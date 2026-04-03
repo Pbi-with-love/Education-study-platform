@@ -1,0 +1,5 @@
+{
+  "name": "Nexus Learning",
+  "description": "A high-performance collaborative study platform with AI-augmented insights and collective growth.",
+  "requestFramePermissions": ["camera", "microphone"]
+}

@@ -1,0 +1,200 @@
+import React, { useState } from 'react';
+import { ArrowLeft, ArrowRight, Lock, Mail, User, Sparkles } from 'lucide-react';
+
+const initialValues = {
+  email: '',
+  password: '',
+  username: '',
+  displayName: '',
+};
+
+const Login = ({ mode, onModeChange, onBack, onSubmit, isSubmitting, errorMessage }) => {
+  const [form, setForm] = useState(initialValues);
+
+  const isRegister = mode === 'register';
+
+  function handleChange(event) {
+    const { name, value } = event.target;
+    setForm((current) => ({
+      ...current,
+      [name]: value,
+    }));
+  }
+
+  async function handleSubmit(event) {
+    event.preventDefault();
+    await onSubmit(form);
+  }
+
+  return (
+    <div className="min-h-screen bg-[#050505] text-white selection:bg-blue-500/30 relative overflow-hidden">
+      <div className="absolute inset-0 bg-[radial-gradient(circle_at_top,_rgba(96,165,250,0.18),_transparent_30%),radial-gradient(circle_at_bottom_right,_rgba(168,85,247,0.14),_transparent_30%)]" />
+
+      <div className="relative min-h-screen grid lg:grid-cols-[1.1fr_0.9fr]">
+        <section className="hidden lg:flex flex-col justify-between px-12 py-10 border-r border-white/5">
+          <div>
+            <button
+              onClick={onBack}
+              className="inline-flex items-center gap-2 text-sm text-white/60 hover:text-white transition-colors"
+            >
+              <ArrowLeft size={16} />
+              Back to landing
+            </button>
+          </div>
+
+          <div className="max-w-xl">
+            <span className="px-4 py-1.5 rounded-full border border-white/10 bg-white/5 text-xs font-medium tracking-widest uppercase text-blue-400 inline-block mb-8">
+              Secure Access
+            </span>
+            <h1 className="text-6xl font-display font-bold tracking-tighter leading-[0.92] mb-6">
+              Enter your <span className="text-gradient">study orbit</span>
+            </h1>
+            <p className="text-white/45 text-lg leading-relaxed">
+              Keep the same Nexus visual language: calm dark surfaces, soft gradients, and a focused path into your rooms, AI copilots, and personal dashboard.
+            </p>
+          </div>
+
+          <div className="glass rounded-[32px] p-8 max-w-xl">
+            <div className="flex items-center gap-3 mb-4">
+              <div className="w-11 h-11 rounded-2xl bg-blue-500/15 flex items-center justify-center">
+                <Sparkles size={20} className="text-blue-400" />
+              </div>
+              <div>
+                <p className="text-sm font-semibold">Session security</p>
+                <p className="text-xs text-white/40">Access token for services, refresh token in secure cookie.</p>
+              </div>
+            </div>
+            <div className="grid grid-cols-3 gap-3 text-xs">
+              {['Realtime rooms', 'Persistent profile', 'AI-assisted flow'].map((item) => (
+                <div key={item} className="rounded-2xl bg-white/5 border border-white/8 px-3 py-4 text-center text-white/65">
+                  {item}
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        <section className="flex items-center justify-center px-4 py-10 sm:px-6 lg:px-12">
+          <div className="w-full max-w-md glass rounded-[32px] p-6 sm:p-8 shadow-2xl shadow-blue-500/5">
+            <button
+              onClick={onBack}
+              className="lg:hidden inline-flex items-center gap-2 text-sm text-white/60 hover:text-white transition-colors mb-6"
+            >
+              <ArrowLeft size={16} />
+              Back
+            </button>
+
+            <div className="flex p-1 rounded-full bg-white/5 border border-white/10 mb-8">
+              <button
+                onClick={() => onModeChange('login')}
+                className={`flex-1 rounded-full px-4 py-2.5 text-sm font-semibold transition-all ${!isRegister ? 'bg-white text-black' : 'text-white/60 hover:text-white'}`}
+              >
+                Login
+              </button>
+              <button
+                onClick={() => onModeChange('register')}
+                className={`flex-1 rounded-full px-4 py-2.5 text-sm font-semibold transition-all ${isRegister ? 'bg-[#B5B5FF] text-black' : 'text-white/60 hover:text-white'}`}
+              >
+                Register
+              </button>
+            </div>
+
+            <div className="mb-8">
+              <h2 className="text-3xl font-display font-bold tracking-tight mb-2">
+                {isRegister ? 'Create your identity' : 'Welcome back'}
+              </h2>
+              <p className="text-sm text-white/45">
+                {isRegister
+                  ? 'Create a focused learner profile and start syncing your study rooms.'
+                  : 'Sign in to continue into your rooms, dashboard, and study streaks.'}
+              </p>
+            </div>
+
+            <form onSubmit={handleSubmit} className="space-y-4">
+              {isRegister && (
+                <>
+                  <label className="block">
+                    <span className="text-xs text-white/45 uppercase tracking-[0.24em]">Username</span>
+                    <div className="mt-2 relative">
+                      <User className="absolute left-4 top-1/2 -translate-y-1/2 text-white/35" size={18} />
+                      <input
+                        name="username"
+                        value={form.username}
+                        onChange={handleChange}
+                        placeholder="alexrivera"
+                        className="w-full rounded-2xl bg-white/5 border border-white/10 py-3.5 pl-12 pr-4 focus:outline-none focus:border-blue-500/50 transition-all"
+                      />
+                    </div>
+                  </label>
+
+                  <label className="block">
+                    <span className="text-xs text-white/45 uppercase tracking-[0.24em]">Display Name</span>
+                    <div className="mt-2 relative">
+                      <Sparkles className="absolute left-4 top-1/2 -translate-y-1/2 text-white/35" size={18} />
+                      <input
+                        name="displayName"
+                        value={form.displayName}
+                        onChange={handleChange}
+                        placeholder="Alex Rivera"
+                        className="w-full rounded-2xl bg-white/5 border border-white/10 py-3.5 pl-12 pr-4 focus:outline-none focus:border-blue-500/50 transition-all"
+                      />
+                    </div>
+                  </label>
+                </>
+              )}
+
+              <label className="block">
+                <span className="text-xs text-white/45 uppercase tracking-[0.24em]">Email</span>
+                <div className="mt-2 relative">
+                  <Mail className="absolute left-4 top-1/2 -translate-y-1/2 text-white/35" size={18} />
+                  <input
+                    type="email"
+                    name="email"
+                    value={form.email}
+                    onChange={handleChange}
+                    placeholder="you@example.com"
+                    className="w-full rounded-2xl bg-white/5 border border-white/10 py-3.5 pl-12 pr-4 focus:outline-none focus:border-blue-500/50 transition-all"
+                    required
+                  />
+                </div>
+              </label>
+
+              <label className="block">
+                <span className="text-xs text-white/45 uppercase tracking-[0.24em]">Password</span>
+                <div className="mt-2 relative">
+                  <Lock className="absolute left-4 top-1/2 -translate-y-1/2 text-white/35" size={18} />
+                  <input
+                    type="password"
+                    name="password"
+                    value={form.password}
+                    onChange={handleChange}
+                    placeholder="Minimum 8 characters"
+                    className="w-full rounded-2xl bg-white/5 border border-white/10 py-3.5 pl-12 pr-4 focus:outline-none focus:border-blue-500/50 transition-all"
+                    required
+                  />
+                </div>
+              </label>
+
+              {errorMessage && (
+                <div className="rounded-2xl border border-red-500/20 bg-red-500/10 px-4 py-3 text-sm text-red-200">
+                  {errorMessage}
+                </div>
+              )}
+
+              <button
+                type="submit"
+                disabled={isSubmitting}
+                className="w-full rounded-2xl bg-[#B5B5FF] text-black font-semibold py-3.5 flex items-center justify-center gap-2 hover:bg-[#A5A5FF] transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
+              >
+                {isSubmitting ? 'Please wait...' : isRegister ? 'Create account' : 'Sign in'}
+                {!isSubmitting && <ArrowRight size={18} />}
+              </button>
+            </form>
+          </div>
+        </section>
+      </div>
+    </div>
+  );
+};
+
+export default Login;

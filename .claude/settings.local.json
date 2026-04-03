@@ -1,0 +1,25 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(node --input-type=module --eval \"import './src/app.js'\")",
+      "Bash(node_modules/.bin/vite build:*)",
+      "Bash(node --input-type=module --eval ':*)",
+      "Bash(npm run:*)",
+      "Bash(node --experimental-vm-modules scripts/seed.js)",
+      "Bash(timeout 5 node src/server.js)",
+      "Bash(node src/server.js)",
+      "Bash(curl -s http://localhost:5000/health)",
+      "Bash(kill %1)",
+      "Bash(node scripts/test-connection.js)",
+      "Bash(npm install:*)",
+      "Bash(npx prisma:*)",
+      "Bash(node --input-type=module --check)",
+      "Bash(npx acorn:*)",
+      "Bash(npx vite:*)",
+      "Bash(ls /Users/camlynh/Documents/Anh_Tai/education_online/backend/cspell*)",
+      "Bash(npx --prefix frontend vite build --mode development)",
+      "Bash(node --experimental-vm-modules -e ':*)",
+      "Bash(node:*)"
+    ]
+  }
+}

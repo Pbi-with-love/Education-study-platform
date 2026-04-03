@@ -1,0 +1,73 @@
+import React from 'react';
+import { 
+  Compass, 
+  LayoutDashboard, 
+  User, 
+  BookOpen, 
+  Settings, 
+  LogOut, 
+  Zap 
+} from 'lucide-react';
+
+const Sidebar = ({ currentScreen, setScreen }) => {
+  const items = [
+    { id: 'explore', icon: Compass, label: 'Explore' },
+    { id: 'dashboard', icon: LayoutDashboard, label: 'Dashboard' },
+    { id: 'profile', icon: User, label: 'Profile' },
+    { id: 'study', icon: BookOpen, label: 'Study Room' },
+  ];
+
+  return (
+    <>
+      {/* Desktop Sidebar */}
+      <div className="hidden md:flex fixed left-0 top-0 h-full w-20 flex-col items-center py-8 glass border-r border-white/10 z-50">
+        <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-blue-500 to-purple-600 flex items-center justify-center mb-12 cursor-pointer" onClick={() => setScreen('landing')}>
+          <Zap className="text-white fill-white" size={24} />
+        </div>
+        
+        <div className="flex-1 flex flex-col gap-8">
+          {items.map((item) => (
+            <button
+              key={item.id}
+              onClick={() => setScreen(item.id)}
+              className={`p-3 rounded-xl transition-all duration-300 group relative ${
+                currentScreen === item.id ? 'bg-white/10 text-blue-400' : 'text-white/40 hover:text-white hover:bg-white/5'
+              }`}
+            >
+              <item.icon size={24} />
+              <span className="absolute left-full ml-4 px-2 py-1 bg-white text-black text-xs rounded opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap pointer-events-none z-50">
+                {item.label}
+              </span>
+            </button>
+          ))}
+        </div>
+
+        <div className="flex flex-col gap-6 mt-auto">
+          <button className="text-white/40 hover:text-white transition-colors">
+            <Settings size={24} />
+          </button>
+          <button className="text-white/40 hover:text-red-400 transition-colors">
+            <LogOut size={24} />
+          </button>
+        </div>
+      </div>
+
+      {/* Mobile Bottom Bar */}
+      <div className="md:hidden fixed bottom-0 left-0 w-full h-16 glass border-t border-white/10 z-50 flex justify-around items-center px-4">
+        {items.map((item) => (
+          <button
+            key={item.id}
+            onClick={() => setScreen(item.id)}
+            className={`p-2 rounded-xl transition-all duration-300 ${
+              currentScreen === item.id ? 'text-blue-400' : 'text-white/40'
+            }`}
+          >
+            <item.icon size={24} />
+          </button>
+        ))}
+      </div>
+    </>
+  );
+};
+
+export default Sidebar;
