@@ -6,7 +6,7 @@ Scope: `backend/schema.sql` (source of truth, 38 tables) against the queries in 
 The model is sound (3NF, FKs, CHECKs, UUID keys, `updated_at` triggers). It will not scale as-is on the hot paths below, and more than half of it is unused.
 
 ## Findings (most important first)
-1. **Bug: `getUserMetrics` queries a column that does not exist.** `userService.js:150` selects `date` from `user_daily_metrics`, but the column is `metric_date`. Postgres rejects the query, so `GET /api/users/me/metrics` returns 500. Fixed inside the refactor spec (001), not here.
+1. **Bug: `getUserMetrics` queries a column that does not exist.** `userService.js:150` selects `date` from `user_daily_metrics`, but the column is `metric_date`. Postgres rejects the query, so `GET /api/users/metrics` returns 500. Fixed inside the refactor spec (001), not here.
 2. **Lobby query does a correlated `COUNT(*)` for every public room on every call** (`roomService.getRoomLobby`): a LATERAL lookup of the open session, then a count of `session_participants WHERE left_at IS NULL`, then a sort by that count. There is no index for "open session of a room" nor for "open participants of a session". Cost grows with rooms × participants per request.
 3. **Knowledge feed scans every message ever written** (`roomService.getKnowledgeFeed`): `room_messages LEFT JOIN message_reactions GROUP BY` over the whole table, with no time window, then a sort. This is O(all messages).
 4. **No integrity guard for live state:** nothing stops two open sessions for one room (`room_sessions.ended_at IS NULL`), or the same user being an open participant twice in a session. Duplicates inflate the participant counts above.
