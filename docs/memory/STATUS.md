@@ -11,16 +11,16 @@ Topic: Education Online
 - 2026-12-21: spec 003 FE UI audit merged (reviewer PASS round 3). 36 audit rows, 32 high/medium fixed, title Nexus Learning, 44px header targets, a11y e2e suite (8 tests). Audit in `frontend/docs/ui-audit.md`.
 - 2026-12-21: spec 007 FE bugfixes merged (reviewer PASS).
 - 2026-12-21: spec 009 BE merged (0adfba3). `pomodoro:ended` now always emits at timer end; dead `userRepository.rooms` removed. Known limit: if `completeCycle` fails, the `pomodoro_cycles` row stays 'running' (log only).
+- 2026-12-21: spec 008 FE merged (4afaaa9). Dashboard Study Velocity bars now render with height; e2e `velocity-bars.spec.ts`; 04-dashboard baseline updated. Test uses Dashboard's real day order Mon..Sun (spec said Sun..Sat).
 
 ## In progress
-- Next: spec 008 FE (running), then final integrate.
+- Next: final integrate.
 
 ## Blockers
 - Spec 002 reviewer risk: StudyRoom emits room:join before hook listeners bind (safe today because the socket is always disconnected before join; bind-before-emit if that changes).
 - Spec 002 preserved quirks: temp msg- reaction ids, hidden StudyRoom mount, localhost:4000 default, darwin-only Playwright baselines.
 - Known bugs still open:
   - PUT /profile cannot clear fields (by design)
-  - Dashboard Study Velocity bars render 0px tall (columns lack height under items-end; pre-existing); for spec 008
 
 ## Factory
 - 2026-12-13: factory roles: BE Codex Astra (decides) + Terra (tests), FE Neon (design) + Hydrogen (UI), Opus plan/spec/review, Sonnet ship/integrate. Not yet smoke-tested.
