@@ -41,15 +41,15 @@ const LandingFeatures: React.FC = () => (
         </div>
       </div>
 
-      {/* AI Co-pilot Card */}
+      {/* Focus Card */}
       <div className="md:col-span-4 bg-[#B5B5FF] rounded-[40px] p-8 md:p-10 text-black flex flex-col justify-between group cursor-pointer hover:bg-[#A5A5FF] transition-colors">
         <div className="w-12 h-12 rounded-2xl bg-black/10 flex items-center justify-center mb-12">
           <Sparkles size={24} />
         </div>
         <div>
-          <h3 className="text-2xl font-bold mb-4">AI-powered co-pilot</h3>
+          <h3 className="text-2xl font-bold mb-4">Focus together</h3>
           <p className="text-black/60 text-sm mb-8">
-            Our specialized AI monitors your study sessions, provides instant resource lookups, and summarizes complex topics in real-time.
+            Shared Pomodoro timers, room phases and live status keep every session on track.
           </p>
           <button className="flex items-center gap-2 font-bold text-sm group-hover:gap-4 transition-all">
             Learn more <ArrowRight size={18} />

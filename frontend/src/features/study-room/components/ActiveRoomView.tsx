@@ -3,19 +3,13 @@ import type { AuthUser, Room, UnlockedAchievement } from '../../../types/api';
 import type { useChat } from '../hooks/useChat';
 import type { useLocalMedia } from '../hooks/useLocalMedia';
 import type { usePomodoro } from '../hooks/usePomodoro';
-import type { useQuestions } from '../hooks/useQuestions';
-import type { useRoomAi } from '../hooks/useRoomAi';
 import type { useRoomSocket } from '../hooks/useRoomSocket';
-import type { CenterTab, MobileTab } from '../types';
+import type { MobileTab } from '../types';
 import { AchievementToast } from './AchievementToast';
 import { QuizModal } from './QuizModal';
 import { RoomHeader } from './RoomHeader';
 import { ParticipantsSidebar } from './ParticipantsSidebar';
-import { CenterTabBar } from './CenterTabBar';
 import { VideoGrid } from './VideoGrid';
-import { RoomAiPanel } from './RoomAiPanel';
-import { PrivateAiPanel } from './PrivateAiPanel';
-import { QuestionsPanel } from './QuestionsPanel';
 import { ChatPanel } from './ChatPanel';
 import { MobileNav } from './MobileNav';
 
@@ -26,8 +20,6 @@ export interface ActiveRoomViewProps {
   isLurking: boolean;
   activeTab: MobileTab;
   onSelectMobileTab: (tab: MobileTab) => void;
-  centerTab: CenterTab;
-  onSelectCenterTab: (tab: CenterTab) => void;
   roomStatusMessage: string;
   achievementToast: UnlockedAchievement | null;
   showQuizModal: boolean;
@@ -41,8 +33,6 @@ export interface ActiveRoomViewProps {
   pomodoro: ReturnType<typeof usePomodoro>;
   localMedia: ReturnType<typeof useLocalMedia>;
   chat: ReturnType<typeof useChat>;
-  questions: ReturnType<typeof useQuestions>;
-  roomAi: ReturnType<typeof useRoomAi>;
 }
 
 export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
@@ -52,8 +42,6 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
   isLurking,
   activeTab,
   onSelectMobileTab,
-  centerTab,
-  onSelectCenterTab,
   roomStatusMessage,
   achievementToast,
   showQuizModal,
@@ -67,8 +55,6 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
   pomodoro,
   localMedia,
   chat,
-  questions,
-  roomAi,
 }) => {
   const chatLocked = roomSocket.roomPhase === 'PROBLEM' && !isLurking;
 
@@ -120,15 +106,7 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
         />
 
         <section className={`overflow-y-auto p-4 md:p-6 space-y-4 ${activeTab === 'video' ? 'block' : 'hidden md:block'}`}>
-          <CenterTabBar
-            centerTab={centerTab}
-            onSelectCenterTab={onSelectCenterTab}
-            questionsCount={questions.questions.length}
-            roomAiCount={roomAi.roomAiMessages.length}
-            privateAiCount={roomAi.privateAiMessages.length}
-          />
           <VideoGrid
-            visible={centerTab === 'video'}
             isLurking={isLurking}
             currentUser={currentUser}
             bindLocalVideo={localMedia.bindLocalVideo}
@@ -140,34 +118,6 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
             roomPhase={roomSocket.roomPhase}
             pomodoroState={pomodoro.pomodoroState}
             formattedPomodoroTime={pomodoro.formattedTime}
-          />
-          <RoomAiPanel
-            visible={centerTab === 'room-ai'}
-            isHost={isHost}
-            messages={roomAi.roomAiMessages}
-            input={roomAi.roomAiInput}
-            onInputChange={roomAi.setRoomAiInput}
-            onSend={roomAi.handleRoomAiSend}
-            endRef={roomAi.roomAiEndRef}
-          />
-          <PrivateAiPanel
-            visible={centerTab === 'my-ai'}
-            currentUser={currentUser}
-            messages={roomAi.privateAiMessages}
-            input={roomAi.privateAiInput}
-            onInputChange={roomAi.setPrivateAiInput}
-            onSend={roomAi.handlePrivateAiSend}
-            endRef={roomAi.privateAiEndRef}
-          />
-          <QuestionsPanel
-            visible={centerTab === 'questions'}
-            questions={questions.questions}
-            questionInput={questions.questionInput}
-            onQuestionInputChange={questions.setQuestionInput}
-            isAnonymous={questions.isAnonymousQ}
-            onAnonymousChange={questions.setIsAnonymousQ}
-            onSubmitQuestion={questions.handleSubmitQuestion}
-            onUpvoteQuestion={questions.handleUpvoteQuestion}
           />
         </section>
 
@@ -189,12 +139,7 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
 
       <MobileNav
         activeTab={activeTab}
-        centerTab={centerTab}
         onSelectMobileTab={onSelectMobileTab}
-        onSelectAiTab={() => {
-          onSelectMobileTab('video');
-          onSelectCenterTab('room-ai');
-        }}
       />
     </div>
   );

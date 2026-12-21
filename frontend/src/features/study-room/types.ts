@@ -1,6 +1,4 @@
 import type {
-  AiPrivateMessage,
-  AiRoomMessage,
   AuthUser,
   ChatMessage,
   Participant,
@@ -9,7 +7,6 @@ import type {
   ReactionType,
   Room,
   RoomPhase,
-  RoomQuestion,
 } from '../../types/api';
 
 export interface StudyRoomProps {
@@ -41,16 +38,12 @@ export interface QuizQuestion {
 }
 
 export type MobileTab = 'people' | 'video' | 'chat';
-export type CenterTab = 'video' | 'questions' | 'room-ai' | 'my-ai';
 
 export interface RoomJoinedInitData {
   pomodoroState?: PomodoroState | null;
-  questions?: RoomQuestion[];
 }
 
 export type {
-  AiPrivateMessage,
-  AiRoomMessage,
   AuthUser,
   ChatMessage,
   Participant,
@@ -59,5 +52,4 @@ export type {
   ReactionType,
   Room,
   RoomPhase,
-  RoomQuestion,
 };

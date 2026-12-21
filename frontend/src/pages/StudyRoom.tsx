@@ -10,17 +10,14 @@ import { useLocalMedia } from '../features/study-room/hooks/useLocalMedia';
 import { useWebRtc } from '../features/study-room/hooks/useWebRtc';
 import { useChat } from '../features/study-room/hooks/useChat';
 import { usePomodoro } from '../features/study-room/hooks/usePomodoro';
-import { useQuestions } from '../features/study-room/hooks/useQuestions';
-import { useRoomAi } from '../features/study-room/hooks/useRoomAi';
 import { useRoomSocket } from '../features/study-room/hooks/useRoomSocket';
 import { UnauthenticatedView } from '../features/study-room/components/UnauthenticatedView';
 import { StudyLobby } from '../features/study-room/components/StudyLobby';
 import { ActiveRoomView } from '../features/study-room/components/ActiveRoomView';
-import type { CenterTab, MobileTab, StudyRoomProps } from '../features/study-room/types';
+import type { MobileTab, StudyRoomProps } from '../features/study-room/types';
 
 const StudyRoom: React.FC<StudyRoomProps> = ({ currentUser, onRequireLogin }) => {
   const [activeTab, setActiveTab] = useState<MobileTab>('video');
-  const [centerTab, setCenterTab] = useState<CenterTab>('video');
   const [isJoiningRoom, setIsJoiningRoom] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState('');
   const [roomStatusMessage, setRoomStatusMessage] = useState(
@@ -52,8 +49,6 @@ const StudyRoom: React.FC<StudyRoomProps> = ({ currentUser, onRequireLogin }) =>
   const localMedia = useLocalMedia({ socket, roomId, onError: setErrorMessage });
   const chat = useChat({ socket, roomId, sessionId: currentSessionId, currentUserId: currentUser?.id ?? null });
   const pomodoro = usePomodoro({ socket, roomId, sessionId: currentSessionId, onStatusMessage: setRoomStatusMessage });
-  const questions = useQuestions({ socket, roomId });
-  const roomAi = useRoomAi({ socket, roomId, sessionId: currentSessionId, currentUser, centerTab });
 
   const attachStreamRef = useRef<(socketId: string, stream: MediaStream) => void>(() => {});
   const removeParticipantRef = useRef<(socketId: string) => void>(() => {});
@@ -71,18 +66,15 @@ const StudyRoom: React.FC<StudyRoomProps> = ({ currentUser, onRequireLogin }) =>
     setCurrentRoom(null);
     setCurrentSessionId(null);
     chat.resetChat();
-    questions.setQuestions([]);
-    roomAi.resetAiMessages();
     pomodoro.setPomodoroState(null);
-  }, [chat, pomodoro, questions, roomAi]);
+  }, [chat, pomodoro]);
 
   const roomSocket = useRoomSocket({
     socket,
     roomId,
     isHost,
-    onJoinedState: ({ pomodoroState: timer, questions: qs }) => {
+    onJoinedState: ({ pomodoroState: timer }) => {
       if (timer) pomodoro.setPomodoroState(timer);
-      if (qs) questions.setQuestions(qs);
     },
     onInitiateOffer: (targetSocketId) => webRtc.initiateOffer(targetSocketId),
     onPeerLeave: (socketId) => webRtc.closePeer(socketId),
@@ -136,21 +128,9 @@ const StudyRoom: React.FC<StudyRoomProps> = ({ currentUser, onRequireLogin }) =>
       setCurrentRoom(data.room);
       setCurrentSessionId(data.sessionId);
 
-      const allMessages = data.messages || [];
-      chat.setMessages(allMessages.filter((m) => m.messageType !== 'ai'));
-      roomAi.setRoomAiMessages(
-        allMessages
-          .filter((m) => m.messageType === 'ai')
-          .map((m) => ({
-            id: m.id, roomId: m.roomId, sessionId: m.sessionId, body: m.body,
-            createdAt: m.createdAt, senderUserId: null, senderName: m.senderName,
-            senderAvatarUrl: m.senderAvatarUrl, messageType: 'ai' as const,
-          })),
-      );
-      roomAi.setPrivateAiMessages([]);
+      chat.setMessages(data.messages || []);
       roomSocket.setParticipants([]);
       chat.setReactions({});
-      questions.setQuestions([]);
       roomSocket.setRoomPhase('PROBLEM');
       pomodoro.setPomodoroState(null);
       setIsLurking(lurk);
@@ -262,8 +242,6 @@ const StudyRoom: React.FC<StudyRoomProps> = ({ currentUser, onRequireLogin }) =>
       isLurking={isLurking}
       activeTab={activeTab}
       onSelectMobileTab={setActiveTab}
-      centerTab={centerTab}
-      onSelectCenterTab={setCenterTab}
       roomStatusMessage={roomStatusMessage}
       achievementToast={achievementToast}
       showQuizModal={showQuizModal}
@@ -277,8 +255,6 @@ const StudyRoom: React.FC<StudyRoomProps> = ({ currentUser, onRequireLogin }) =>
       pomodoro={pomodoro}
       localMedia={localMedia}
       chat={chat}
-      questions={questions}
-      roomAi={roomAi}
     />
   );
 };

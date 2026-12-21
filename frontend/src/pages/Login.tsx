@@ -74,7 +74,7 @@ const Login: React.FC<LoginProps> = ({
               Enter your <span className="text-gradient">study orbit</span>
             </h1>
             <p className="text-white/45 text-lg leading-relaxed">
-              Keep the same Nexus visual language: calm dark surfaces, soft gradients, and a focused path into your rooms, AI copilots, and personal dashboard.
+              Keep the same Nexus visual language: calm dark surfaces, soft gradients, and a focused path into your rooms and personal dashboard.
             </p>
           </div>
 
@@ -89,7 +89,7 @@ const Login: React.FC<LoginProps> = ({
               </div>
             </div>
             <div className="grid grid-cols-3 gap-3 text-xs">
-              {['Realtime rooms', 'Persistent profile', 'AI-assisted flow'].map((item) => (
+              {['Realtime rooms', 'Persistent profile', 'Focused flow'].map((item) => (
                 <div key={item} className="rounded-2xl bg-white/5 border border-white/8 px-3 py-4 text-center text-white/65">
                   {item}
                 </div>

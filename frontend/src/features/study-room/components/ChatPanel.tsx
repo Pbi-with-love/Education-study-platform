@@ -48,14 +48,14 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
       </div>
 
       <div className="flex-1 overflow-y-auto p-4 space-y-3">
-        {messages.filter((m) => m.messageType !== 'ai').map((message) => {
+        {messages.map((message) => {
           const isOwn = message.senderUserId === currentUserId;
 
           return (
             <div key={message.id}>
               <div className={`flex gap-3 ${isOwn ? 'flex-row-reverse' : ''}`}>
                 <div className="w-8 h-8 rounded-full overflow-hidden border border-white/10 shrink-0">
-                  <img src={message.senderAvatarUrl || undefined} alt={message.senderName} className="w-full h-full object-cover" />
+                  <img src={message.senderAvatarUrl || undefined} alt={message.senderName || ''} className="w-full h-full object-cover" />
                 </div>
                 <div className={`max-w-[80%] ${isOwn ? 'text-right' : ''}`}>
                   <p className="text-[11px] text-white/40 mb-1">{message.senderName} · {formatTime(message.createdAt)}</p>
@@ -98,7 +98,7 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
           <button
             onClick={() => {
               const last = messages[messages.length - 1];
-              if (last && last.messageType !== 'ai') onReaction(last.id, '❓');
+              if (last) onReaction(last.id, '❓');
             }}
             className="w-full py-2 rounded-xl bg-white/5 text-white/40 text-xs hover:bg-white/8 hover:text-white/60 transition-colors"
           >

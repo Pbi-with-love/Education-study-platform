@@ -99,7 +99,6 @@ export function useRoomSocket({
       selfSocketId,
       phase,
       pomodoroState,
-      questions,
     }: {
       roomId: string;
       sessionId: string;
@@ -107,13 +106,12 @@ export function useRoomSocket({
       selfSocketId: string;
       phase: RoomPhase;
       pomodoroState: RoomJoinedInitData['pomodoroState'];
-      questions: RoomJoinedInitData['questions'];
     }) => {
       joinedRef.current = true;
       selfSocketIdRef.current = selfSocketId;
       syncParticipants(existing || []);
       if (phase) setRoomPhase(phase);
-      onJoinedStateRef.current?.({ pomodoroState, questions });
+      onJoinedStateRef.current?.({ pomodoroState });
       onStatusMessageRef.current?.('Connected live. Voice, camera, and chat are now active.');
       for (const p of existing || []) {
         await onInitiateOfferRef.current?.(p.socketId);
