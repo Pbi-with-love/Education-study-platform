@@ -89,7 +89,7 @@ export const RoomHeader: React.FC<RoomHeaderProps> = ({
                   type="button"
                   aria-label={pomodoroState.status === 'running' ? 'Pause Pomodoro' : 'Resume Pomodoro'}
                   onClick={onTogglePomodoro}
-                  className="p-2.5 rounded-xl text-fg-muted hover:text-fg transition-colors ml-1"
+                  className="min-w-11 min-h-11 inline-flex items-center justify-center rounded-xl text-fg-muted hover:text-fg transition-colors ml-1"
                 >
                   {pomodoroState.status === 'running' ? <Pause size={13} /> : <Play size={13} />}
                 </button>
@@ -99,7 +99,7 @@ export const RoomHeader: React.FC<RoomHeaderProps> = ({
                   type="button"
                   aria-label="Cancel Pomodoro"
                   onClick={onCancelPomodoro}
-                  className="p-2.5 rounded-xl text-fg-subtle hover:text-red-300 transition-colors"
+                  className="min-w-11 min-h-11 inline-flex items-center justify-center rounded-xl text-fg-subtle hover:text-red-300 transition-colors"
                 >
                   <StopCircle size={13} />
                 </button>
@@ -159,7 +159,7 @@ export const RoomHeader: React.FC<RoomHeaderProps> = ({
                 type="button"
                 aria-label={isMicOn ? 'Mute microphone' : 'Unmute microphone'}
                 onClick={onToggleMic}
-                className={`p-2.5 rounded-xl transition-colors ${isMicOn ? 'bg-white/5 text-white/75 hover:bg-white/10' : 'bg-red-500/15 text-red-300 hover:bg-red-500/20'}`}
+                className={`min-w-11 min-h-11 inline-flex items-center justify-center rounded-xl transition-colors ${isMicOn ? 'bg-white/5 text-white/75 hover:bg-white/10' : 'bg-red-500/15 text-red-300 hover:bg-red-500/20'}`}
               >
                 {isMicOn ? <Mic size={18} /> : <MicOff size={18} />}
               </button>
@@ -167,7 +167,7 @@ export const RoomHeader: React.FC<RoomHeaderProps> = ({
                 type="button"
                 aria-label={isCameraOn ? 'Turn camera off' : 'Turn camera on'}
                 onClick={onToggleCamera}
-                className={`p-2.5 rounded-xl transition-colors ${isCameraOn ? 'bg-white/5 text-white/75 hover:bg-white/10' : 'bg-red-500/15 text-red-300 hover:bg-red-500/20'}`}
+                className={`min-w-11 min-h-11 inline-flex items-center justify-center rounded-xl transition-colors ${isCameraOn ? 'bg-white/5 text-white/75 hover:bg-white/10' : 'bg-red-500/15 text-red-300 hover:bg-red-500/20'}`}
               >
                 {isCameraOn ? <Video size={18} /> : <VideoOff size={18} />}
               </button>
