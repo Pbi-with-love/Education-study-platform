@@ -98,7 +98,7 @@ Base URL `http://127.0.0.1:4000` (FE: `VITE_API_BASE_URL`). JSON bodies. `undefi
 - Request: Bearer (host only)
 - Response: 200 `{ ok: true, roomId, message: 'Room closed successfully.' }` (room archived, open sessions ended, participants left). Spec 006: after the DB work, sockets in the room get `room:closed` (same payload as the socket `room:close` path, `closedByUserId` = caller) and are removed from the room.
 - Errors: 404 `'Room not found.'`; 403 `'Only the room creator can close this room.'`
-- Status: agreed (spec 006)
+- Status: implemented (spec 006)
 
 ### GET /api/users/profile
 - Request: Bearer
@@ -115,7 +115,7 @@ Base URL `http://127.0.0.1:4000` (FE: `VITE_API_BASE_URL`). JSON bodies. `undefi
 ### GET /api/users/metrics
 - Request: Bearer
 - Response: 200 `{ ok: true, weeklyMinutes: [{ date: 'YYYY-MM-DD', minutes }] (≤7, oldest first; from user_daily_metrics, else from session_participants), totalMinutes, focusMinutes, roomsJoined, currentStreak, messagesSent }` (spec 006: `date` is a plain `'YYYY-MM-DD'` string on both paths, no time part; `messagesSent` = the same count as `GET /api/users/profile` `stats.messagesSent`)
-- Status: agreed (spec 006)
+- Status: implemented (spec 006)
 
 ### GET /api/users/skill-tree
 - Request: Bearer
@@ -143,7 +143,7 @@ Base URL `http://127.0.0.1:4000` (FE: `VITE_API_BASE_URL`). JSON bodies. `undefi
 - Status: implemented (spec 001 baseline)
 
 ## Socket.IO (same origin/port, FE uses `transports: ['websocket']`)
-Status of every event: implemented (spec 001 baseline); the spec 006 notes below are agreed (spec 006) until 006 merges. Handlers that fail a guard (missing field, not host, not in room, invalid value) emit nothing. Spec 006: a handler that hits a DB error logs it and emits nothing; the socket stays connected.
+Status of every event: implemented (spec 001 baseline); the spec 006 notes below are implemented (spec 006). Handlers that fail a guard (missing field, not host, not in room, invalid value) emit nothing. Spec 006: a handler that hits a DB error logs it and emits nothing; the socket stays connected.
 
 ### Handshake
 - Client: `io(url, { auth: { token: accessToken } })`
