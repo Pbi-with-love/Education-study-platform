@@ -9,15 +9,17 @@ Topic: Education Online
 - 2026-12-21: spec 005 FE remove AI and questions merged (reviewer PASS round 2). FE no longer references `question:*`/`ai:*` events.
 - 2026-12-21: spec 006 BE bugfixes merged. Fixed: temp chat ids, socket handler try/catch, HTTP close notifies sockets, socket close sets left_at, deprecated cookie maxAge, db:seed CHECK failure, metrics fixes.
 - 2026-12-21: spec 003 FE UI audit merged (reviewer PASS round 3). 36 audit rows, 32 high/medium fixed, title Nexus Learning, 44px header targets, a11y e2e suite (8 tests). Audit in `frontend/docs/ui-audit.md`.
+- 2026-12-21: spec 007 FE bugfixes merged (reviewer PASS).
 
 ## In progress
-- Next: spec 007 FE bugfixes, then integrate.
+- Next: spec 008 FE, spec 009 BE (emit `pomodoro:ended` even when timer-end DB update fails; remove dead `userRepository.rooms`), then final integrate.
 
 ## Blockers
 - Spec 002 reviewer risk: StudyRoom emits room:join before hook listeners bind (safe today because the socket is always disconnected before join; bind-before-emit if that changes).
 - Spec 002 preserved quirks: temp msg- reaction ids, hidden StudyRoom mount, localhost:4000 default, darwin-only Playwright baselines.
 - Known bugs still open:
   - PUT /profile cannot clear fields (by design)
+  - Dashboard Study Velocity bars render 0px tall (columns lack height under items-end; pre-existing); for spec 008
 - Spec 006 review notes:
   - pomodoro timer-end DB failure skips `pomodoro:ended`; clients could see a timer stuck at zero (consider emitting ended anyway)
   - `userRepository.rooms` is now unused dead code
