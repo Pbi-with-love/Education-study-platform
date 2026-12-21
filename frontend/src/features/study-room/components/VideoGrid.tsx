@@ -32,7 +32,7 @@ export const VideoGrid: React.FC<VideoGridProps> = ({
   formattedPomodoroTime,
 }) => {
   return (
-    <div className="space-y-4">
+    <div>
       <>
         {!isLurking && (
           <div className="rounded-[28px] glass overflow-hidden relative min-h-[280px]">
