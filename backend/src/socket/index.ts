@@ -45,14 +45,32 @@ export function createSocketServer(
     }
   });
 
+  function onClosed(roomId: string, closedByUserId: string) {
+    io.to(roomId).emit('room:closed', {
+      roomId,
+      closedByUserId,
+      message: 'The room host has closed this room.',
+    });
+    for (const id of io.sockets.adapter.rooms.get(roomId) ?? []) {
+      const member = io.sockets.sockets.get(id);
+      if (!member) continue;
+      member.leave(roomId);
+      if (member.data.roomId === roomId) {
+        member.data.roomId = null;
+        member.data.sessionId = null;
+      }
+    }
+    store.cleanupRoom(roomId);
+  }
+
   io.on('connection', (socket) => {
     const deps = { socket, io, realtime, pomodoro, store };
-    registerRoom(deps);
+    registerRoom(deps, onClosed);
     registerPresence(deps);
     registerChat(deps);
     registerReactions(deps);
     registerPomodoro(deps);
     registerSignaling(deps);
   });
-  return io;
+  return { io, onClosed };
 }

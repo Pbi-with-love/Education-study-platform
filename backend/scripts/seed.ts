@@ -1,7 +1,7 @@
 import { createPool } from '../src/db.ts';
 import { config } from '../src/config.ts';
 
-const pool = createPool(config.databaseUrl);
+const pool = createPool(config.databaseUrl, config.nodeEnv === 'production');
 
 const TOPICS = [
   { slug: 'dsa', name: 'Data Structures & Algorithms', category: 'programming', levelHint: 'intermediate' },
@@ -75,7 +75,7 @@ const ACHIEVEMENTS = [
     name: 'Communicator',
     description: 'Sent 50 messages in study rooms',
     rarity: 'common',
-    conditionType: 'messages',
+    conditionType: 'contributions',
     conditionValue: 50,
   },
 ];

@@ -75,18 +75,18 @@ export function createTokens({
       sameSite: 'lax' as const,
       secure: isProduction,
       path: '/api/auth',
-      maxAge: REFRESH_TTL_SECONDS * 1000,
     };
   }
 
   function clearRefreshCookie(res: Response) {
-    res.clearCookie(REFRESH_COOKIE_NAME, {
-      ...getRefreshCookieOptions(),
-    });
+    res.clearCookie(REFRESH_COOKIE_NAME, getRefreshCookieOptions());
   }
 
   function setRefreshCookie(res: Response, token: string) {
-    res.cookie(REFRESH_COOKIE_NAME, token, getRefreshCookieOptions());
+    res.cookie(REFRESH_COOKIE_NAME, token, {
+      ...getRefreshCookieOptions(),
+      maxAge: REFRESH_TTL_SECONDS * 1000,
+    });
   }
 
   function getRefreshCookieName() {

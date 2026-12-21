@@ -17,17 +17,13 @@ export function createRealtimeService({ repo }: { repo: RealtimeRepository }) {
   async function close(roomId: string) {
     await repo.archive(roomId);
     await repo.endSessions(roomId);
-  }
-  function recordChat(roomId: string, sessionId: string, userId: string, trimmedBody: string) {
-    repo
-      .persistChat(roomId, sessionId, userId, trimmedBody)
-      .catch((err) => console.error('[chat:send] DB persist error:', err.message));
+    await repo.leaveAll(roomId);
   }
   return {
     loadSocketUser,
     isHost,
     close,
-    recordChat,
+    recordChat: repo.persistChat,
     addReaction: repo.addReaction,
     removeReaction: repo.removeReaction,
   };

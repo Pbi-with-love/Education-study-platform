@@ -64,13 +64,13 @@ function methods(db: Database) {
     },
     daily(userId: string) {
       return db.query<{
-        date: Date;
+        date: string;
         minutes: number;
         focus_minutes: number;
         rooms_joined: number;
         streak_day_hit: boolean;
       }>(
-        `SELECT metric_date AS date, total_study_minutes AS minutes, focus_minutes, rooms_joined, streak_day_hit
+        `SELECT to_char(metric_date, 'YYYY-MM-DD') AS date, total_study_minutes AS minutes, focus_minutes, rooms_joined, streak_day_hit
      FROM user_daily_metrics
      WHERE user_id = $1
      ORDER BY metric_date DESC LIMIT 7`,
@@ -78,8 +78,8 @@ function methods(db: Database) {
       );
     },
     durations(userId: string) {
-      return db.query<{ date: Date; minutes: string }>(
-        `SELECT DATE(joined_at) AS date,
+      return db.query<{ date: string; minutes: string }>(
+        `SELECT to_char(DATE(joined_at), 'YYYY-MM-DD') AS date,
               ROUND(SUM(EXTRACT(EPOCH FROM (COALESCE(left_at, NOW()) - joined_at)) / 60)) AS minutes
        FROM session_participants
        WHERE user_id = $1

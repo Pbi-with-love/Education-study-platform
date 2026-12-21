@@ -1,6 +1,10 @@
+import { guard } from '../guard.ts';
 import type { HandlerDeps } from '../types.ts';
 import type { RoomSocket } from '../types.ts';
-export function registerRoom({ io, socket, store, realtime }: HandlerDeps) {
+export function registerRoom(
+  { io, socket, store, realtime }: HandlerDeps,
+  onClosed: (roomId: string, userId: string) => void,
+) {
   const {
     roomPresence,
     roomLurkers,
@@ -118,7 +122,7 @@ export function registerRoom({ io, socket, store, realtime }: HandlerDeps) {
   });
 
   // ─── Phase Control ──────────────────────────────────────────────────────
-  socket.on('room:phase:set', async ({ roomId, phase }) => {
+  socket.on('room:phase:set', guard('room:phase:set', async ({ roomId, phase }) => {
     if (!roomId || !['PROBLEM', 'DISCUSSION', 'SOLUTION'].includes(phase)) return;
 
     if (!(await realtime.isHost(roomId, socket.data.user.id))) return;
@@ -127,9 +131,9 @@ export function registerRoom({ io, socket, store, realtime }: HandlerDeps) {
     meta.phase = phase;
 
     io.to(roomId).emit('room:phase:changed', { roomId, phase });
-  });
+  }));
 
-  socket.on('room:close', async ({ roomId }) => {
+  socket.on('room:close', guard('room:close', async ({ roomId }) => {
     if (!roomId) return;
 
     if (!(await realtime.isHost(roomId, socket.data.user.id))) {
@@ -139,26 +143,8 @@ export function registerRoom({ io, socket, store, realtime }: HandlerDeps) {
 
     await realtime.close(roomId);
 
-    io.to(roomId).emit('room:closed', {
-      roomId,
-      closedByUserId: socket.data.user.id,
-      message: 'The room host has closed this room.',
-    });
-
-    const state = roomPresence.get(roomId);
-    if (state) {
-      for (const socketId of state.keys()) {
-        const memberSocket = io.sockets.sockets.get(socketId);
-        if (memberSocket) {
-          memberSocket.leave(roomId);
-          memberSocket.data.roomId = null;
-          memberSocket.data.sessionId = null;
-        }
-      }
-    }
-
-    cleanupRoom(roomId);
-  });
+    onClosed(roomId, socket.data.user.id);
+  }));
 
   // ─── Disconnect ──────────────────────────────────────────────────────────
   socket.on('disconnect', () => {
