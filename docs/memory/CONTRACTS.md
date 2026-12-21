@@ -96,9 +96,9 @@ Base URL `http://127.0.0.1:4000` (FE: `VITE_API_BASE_URL`). JSON bodies. `undefi
 
 ### POST /api/rooms/:roomId/close
 - Request: Bearer (host only)
-- Response: 200 `{ ok: true, roomId, message: 'Room closed successfully.' }` (room archived, open sessions ended, participants left)
+- Response: 200 `{ ok: true, roomId, message: 'Room closed successfully.' }` (room archived, open sessions ended, participants left). Spec 006: after the DB work, sockets in the room get `room:closed` (same payload as the socket `room:close` path, `closedByUserId` = caller) and are removed from the room.
 - Errors: 404 `'Room not found.'`; 403 `'Only the room creator can close this room.'`
-- Status: implemented (spec 001 baseline)
+- Status: agreed (spec 006)
 
 ### GET /api/users/profile
 - Request: Bearer
@@ -114,9 +114,8 @@ Base URL `http://127.0.0.1:4000` (FE: `VITE_API_BASE_URL`). JSON bodies. `undefi
 
 ### GET /api/users/metrics
 - Request: Bearer
-- Response: 200 `{ ok: true, weeklyMinutes: [{ date, minutes }] (≤7, oldest first; from user_daily_metrics, else from session_participants), totalMinutes, focusMinutes, roomsJoined, currentStreak }`
-- Errors: today always 500 (selects missing column `date`); spec 001 fixes it to the 200 shape above
-- Status: implemented (spec 001 baseline, bug fixed in 001)
+- Response: 200 `{ ok: true, weeklyMinutes: [{ date: 'YYYY-MM-DD', minutes }] (≤7, oldest first; from user_daily_metrics, else from session_participants), totalMinutes, focusMinutes, roomsJoined, currentStreak, messagesSent }` (spec 006: `date` is a plain `'YYYY-MM-DD'` string on both paths, no time part; `messagesSent` = the same count as `GET /api/users/profile` `stats.messagesSent`)
+- Status: agreed (spec 006)
 
 ### GET /api/users/skill-tree
 - Request: Bearer
@@ -130,7 +129,7 @@ Base URL `http://127.0.0.1:4000` (FE: `VITE_API_BASE_URL`). JSON bodies. `undefi
 
 ### GET /api/users/last-session
 - Request: Bearer
-- Response: 200 `{ ok: true, room: { id, title, slug, description, roomType, status, lastJoinedAt, hostName, topic, activeSessionId } | null }`
+- Response: 200 `{ ok: true, room: { id, title, slug, description, roomType, status, lastJoinedAt, hostName, topic, activeSessionId } | null }` (only rooms with `status = 'active'`; an archived/closed room is never returned)
 - Status: implemented (spec 001 baseline)
 
 ### GET /api/users/achievements
@@ -144,7 +143,7 @@ Base URL `http://127.0.0.1:4000` (FE: `VITE_API_BASE_URL`). JSON bodies. `undefi
 - Status: implemented (spec 001 baseline)
 
 ## Socket.IO (same origin/port, FE uses `transports: ['websocket']`)
-Status of every event: implemented (spec 001 baseline). Handlers that fail a guard (missing field, not host, not in room, invalid value) emit nothing.
+Status of every event: implemented (spec 001 baseline); the spec 006 notes below are agreed (spec 006) until 006 merges. Handlers that fail a guard (missing field, not host, not in room, invalid value) emit nothing. Spec 006: a handler that hits a DB error logs it and emits nothing; the socket stays connected.
 
 ### Handshake
 - Client: `io(url, { auth: { token: accessToken } })`
@@ -159,7 +158,7 @@ Status of every event: implemented (spec 001 baseline). Handlers that fail a gua
 | `participant:status` | `{ roomId, status: 'coding'\|'reading'\|'stuck' }` | in room | room `participant:status` |
 | `participant:media` | `{ roomId, isMicOn, isCameraOn }` | in room | room `participant:media` |
 | `participant:screen-share` | `{ roomId, isScreenSharing }` | in room | room `participant:screen-share` |
-| `chat:send` | `{ roomId, sessionId, body }` | non-empty trimmed body | room `chat:new` (persisted async; no AI message since spec 004) |
+| `chat:send` | `{ roomId, sessionId, body }` | non-empty trimmed body, DB insert ok | room `chat:new` (spec 006: emitted after the row is inserted; nothing on insert failure; no AI message since spec 004) |
 | `reaction:send` | `{ roomId, messageId, reaction: '👍'\|'🤯'\|'❓'\|'🔥'\|'💯' }` | valid reaction, DB insert ok | room `reaction:new` |
 | `reaction:remove` | `{ roomId, messageId, reaction }` | — | room `reaction:removed` |
 | `pomodoro:start` | `{ roomId, sessionId?, cycleType?, durationMinutes? }` (defaults focus, 25) | host | room `pomodoro:sync` (running); at end room `pomodoro:ended { roomId, cycleType }` |
@@ -168,7 +167,7 @@ Status of every event: implemented (spec 001 baseline). Handlers that fail a gua
 | `pomodoro:cancel` | `{ roomId }` | host, a cycle exists | room `pomodoro:ended { roomId }` |
 | `webrtc:offer` / `webrtc:answer` / `screen-share:offer` / `screen-share:answer` | `{ targetSocketId, roomId, description }` | — | target: same event `{ roomId, sourceSocketId, description }` |
 | `webrtc:ice-candidate` / `screen-share:ice-candidate` | `{ targetSocketId, roomId, candidate }` | — | target: same event `{ roomId, sourceSocketId, candidate }` |
-| `room:close` | `{ roomId }` | host | non-host: self `room:close:error { roomId, message: 'Only the room creator can close this room.' }`; host: room `room:closed`, then everyone is removed from the room |
+| `room:close` | `{ roomId }` | host | non-host: self `room:close:error { roomId, message: 'Only the room creator can close this room.' }`; host: room `room:closed`, then everyone is removed from the room (spec 006: also sets `left_at` on the room's open `session_participants`, same DB effect as `POST /api/rooms/:roomId/close`) |
 | `disconnect` | — | was in a room | same as `room:leave` |
 
 ### Server → client payloads
@@ -179,7 +178,7 @@ Status of every event: implemented (spec 001 baseline). Handlers that fail a gua
 - `room:phase:changed`: `{ roomId, phase }`
 - `participant:status`: `{ roomId, socketId, userId, status }`
 - `participant:media` / `participant:screen-share`: `{ roomId, participant: Participant }`
-- `chat:new`: `{ id: 'msg-…', roomId, sessionId, body, createdAt, senderUserId, senderName, senderAvatarUrl, messageType: 'text' }`
+- `chat:new`: `{ id: <room_messages uuid> (spec 006; was a temp 'msg-…' id), roomId, sessionId, body, createdAt, senderUserId, senderName, senderAvatarUrl, messageType: 'text' }`
 - `reaction:new`: `{ roomId, messageId, reaction, userId, username }`
 - `reaction:removed`: `{ roomId, messageId, reaction, userId }`
 - `pomodoro:sync`: `PomodoroState`
