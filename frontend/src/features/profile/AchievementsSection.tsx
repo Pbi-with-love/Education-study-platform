@@ -11,7 +11,7 @@ const AchievementsSection: React.FC<AchievementsSectionProps> = ({ achievements 
   <section>
     <h3 className="text-xl md:text-2xl font-display font-bold mb-6">Achievements</h3>
     {achievements.length === 0 ? (
-      <p className="text-white/40 text-sm">No achievements yet. Join a study room to earn your first badge!</p>
+      <p className="text-fg-muted text-sm">No achievements yet. Join a study room to earn your first badge!</p>
     ) : (
       <div className="flex flex-wrap gap-3 md:gap-4">
         {achievements.map((badge, i) => {

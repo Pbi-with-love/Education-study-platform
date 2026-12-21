@@ -51,17 +51,17 @@ export const VideoGrid: React.FC<VideoGridProps> = ({
                 </div>
                 <div className="text-center">
                   <p className="text-xl font-semibold">{currentUser.displayName || currentUser.username}</p>
-                  <p className="text-sm text-white/45">Camera is off</p>
+                  <p className="text-sm text-fg-muted">Camera is off</p>
                 </div>
               </div>
             )}
             <div className="absolute bottom-4 left-4 right-4 rounded-[20px] bg-black/40 border border-white/10 px-4 py-3 backdrop-blur-md flex items-center justify-between gap-4">
-              <div>
+              <div className="min-w-0">
                 <p className="font-semibold">{currentUser.displayName || currentUser.username}</p>
-                <p className="text-xs text-white/45">{roomStatusMessage}</p>
+                <p className="text-xs text-fg-muted">{roomStatusMessage}</p>
               </div>
-              <div className="flex gap-2 text-xs">
-                <span className={`px-2.5 py-1 rounded-full ${isMicOn ? 'bg-green-500/20 text-green-200' : 'bg-white/10 text-white/50'}`}>{isMicOn ? 'Mic' : 'Muted'}</span>
+              <div className="flex gap-2 text-xs shrink-0">
+                <span className={`px-2.5 py-1 rounded-full ${isMicOn ? 'bg-green-500/20 text-green-200' : 'bg-white/10 text-fg-muted'}`}>{isMicOn ? 'Mic' : 'Muted'}</span>
               </div>
             </div>
           </div>
@@ -81,7 +81,7 @@ export const VideoGrid: React.FC<VideoGridProps> = ({
           )) : (
             <div className="xl:col-span-2 glass my-8 rounded-[28px] p-8 text-center">
               <p className="text-lg font-semibold mb-2">Waiting for others to join</p>
-              <p className="text-sm text-white/45">Video tiles will appear here when participants join.</p>
+              <p className="text-sm text-fg-muted">Video tiles will appear here when participants join.</p>
             </div>
           )}
         </div>
@@ -91,7 +91,7 @@ export const VideoGrid: React.FC<VideoGridProps> = ({
             <Sparkles size={18} className="text-blue-400" />
             <h4 className="font-semibold">Room insight</h4>
           </div>
-          <div className="grid md:grid-cols-2 gap-3 text-sm text-white/55">
+          <div className="grid md:grid-cols-2 gap-3 text-sm text-fg-muted">
             <div className="rounded-[20px] bg-white/[0.03] border border-white/8 p-4">
               <p className="text-white/85 font-medium mb-1">Live session</p>
               <p>{(isLurking ? 0 : 1) + participants.length} connected · Phase: {roomPhase}</p>

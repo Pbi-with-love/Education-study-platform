@@ -14,7 +14,7 @@ const SkillTreeSection: React.FC<SkillTreeSectionProps> = ({ skills }) => (
       <BrainCircuit className="text-blue-400" size={22} /> Skill Tree
     </h3>
     {skills.length === 0 ? (
-      <p className="text-white/40 text-sm">Join study rooms to build your skill tree.</p>
+      <p className="text-fg-muted text-sm">Join study rooms to build your skill tree.</p>
     ) : (
       <div className="space-y-4">
         {skills.map((skill, i) => {
@@ -29,10 +29,10 @@ const SkillTreeSection: React.FC<SkillTreeSectionProps> = ({ skills }) => (
                     {skill.category}
                   </span>
                   {skill.sessionsJoined > 0 && (
-                    <span className="text-[10px] text-white/30">{skill.sessionsJoined} sessions</span>
+                    <span className="text-[10px] text-fg-subtle">{skill.sessionsJoined} sessions</span>
                   )}
                 </div>
-                <span className="text-xs font-bold text-white/60">{pct}%</span>
+                <span className="text-xs font-bold text-fg-muted">{pct}%</span>
               </div>
               <div className="w-full h-2 bg-white/5 rounded-full overflow-hidden">
                 <motion.div

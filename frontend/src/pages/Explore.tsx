@@ -97,7 +97,7 @@ const Explore: React.FC<ExploreProps> = ({
     <div className="p-4 md:p-8 pb-24 md:pb-8">
       <header className="mb-8 md:mb-12">
         <h2 className="text-3xl md:text-4xl font-display font-bold mb-4">Explore the Network</h2>
-        <p className="text-white/40 text-sm md:text-base">Discover active study nodes and trending knowledge clusters.</p>
+        <p className="text-fg-muted text-sm md:text-base">Discover active study nodes and trending knowledge clusters.</p>
       </header>
 
       {error && (
@@ -112,15 +112,17 @@ const Explore: React.FC<ExploreProps> = ({
           className="mb-6 flex items-center gap-3 glass rounded-2xl px-4 py-3"
         >
           <Search size={16} className="text-blue-400 shrink-0" />
-          <span className="text-sm text-white/60 flex-1">
+          <span className="text-sm text-fg-muted flex-1">
             Showing results for <span className="text-white font-semibold">&quot;{searchQuery}&quot;</span>
             {filteredRooms.length > 0 && (
-              <span className="ml-2 text-white/40">— {filteredRooms.length} room{filteredRooms.length !== 1 ? 's' : ''} found</span>
+              <span className="ml-2 text-fg-muted">— {filteredRooms.length} room{filteredRooms.length !== 1 ? 's' : ''} found</span>
             )}
           </span>
           <button
+            type="button"
+            aria-label="Clear search"
             onClick={() => setSearchQuery && setSearchQuery('')}
-            className="p-1 rounded-lg hover:bg-white/10 text-white/40 hover:text-white transition-colors"
+            className="p-1 rounded-lg hover:bg-white/10 text-fg-muted hover:text-white transition-colors"
           >
             <X size={14} />
           </button>

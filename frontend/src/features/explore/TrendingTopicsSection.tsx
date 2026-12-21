@@ -29,7 +29,7 @@ const TrendingTopicsSection: React.FC<TrendingTopicsSectionProps> = ({
         </div>
 
         {topics.length === 0 ? (
-          <p className="text-white/40 text-sm">No trending topics yet. Topics will appear as rooms are created.</p>
+          <p className="text-fg-muted text-sm">No trending topics yet. Topics will appear as rooms are created.</p>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 md:gap-6">
             {topics.slice(0, 6).map((topic, i) => {
@@ -39,7 +39,7 @@ const TrendingTopicsSection: React.FC<TrendingTopicsSectionProps> = ({
                 <motion.div
                   key={topic.id || i}
                   whileHover={{ y: -10 }}
-                  className="glass rounded-3xl p-5 md:p-6 group cursor-pointer overflow-hidden relative"
+                  className="glass rounded-3xl p-5 md:p-6 group overflow-hidden relative"
                 >
                   <div className={`absolute top-0 right-0 w-32 h-32 bg-gradient-to-br ${gradient} opacity-10 blur-3xl group-hover:opacity-20 transition-opacity`} />
                   <div className="flex items-center gap-2 mb-4">
@@ -47,7 +47,7 @@ const TrendingTopicsSection: React.FC<TrendingTopicsSectionProps> = ({
                       {topic.category || 'general'}
                     </span>
                     {topic.levelHint && (
-                      <span className="px-2 py-1 rounded-full bg-white/5 text-[10px] font-bold text-white/40">
+                      <span className="px-2 py-1 rounded-full bg-white/5 text-[10px] font-bold text-fg-subtle">
                         {topic.levelHint}
                       </span>
                     )}
@@ -56,15 +56,17 @@ const TrendingTopicsSection: React.FC<TrendingTopicsSectionProps> = ({
                     {topic.name}
                   </h4>
                   <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2 text-sm text-white/50">
+                    <div className="flex items-center gap-2 text-sm text-fg-muted">
                       <Users size={14} />
                       <span>{topic.learnerCount} learner{topic.learnerCount !== 1 ? 's' : ''}</span>
                       {topic.roomCount > 0 && (
-                        <span className="text-white/30">· {topic.roomCount} room{topic.roomCount !== 1 ? 's' : ''}</span>
+                        <span className="text-fg-subtle">· {topic.roomCount} room{topic.roomCount !== 1 ? 's' : ''}</span>
                       )}
                     </div>
                     <button
+                      type="button"
                       onClick={() => onTopicPlay(topic.name)}
+                      aria-label={`Find rooms for ${topic.name}`}
                       title={`Find rooms for ${topic.name}`}
                       className="w-9 h-9 md:w-10 md:h-10 rounded-xl bg-white/5 flex items-center justify-center group-hover:bg-blue-500 group-hover:text-white transition-all"
                     >
@@ -100,7 +102,7 @@ const TrendingTopicsSection: React.FC<TrendingTopicsSectionProps> = ({
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: i * 0.05 }}
               whileHover={{ y: -6 }}
-              className="glass rounded-3xl p-5 md:p-6 group cursor-pointer overflow-hidden relative"
+              className="glass rounded-3xl p-5 md:p-6 group overflow-hidden relative"
             >
               <div className={`absolute top-0 right-0 w-32 h-32 bg-gradient-to-br ${gradient} opacity-10 blur-3xl group-hover:opacity-20 transition-opacity`} />
               <div className="flex items-center gap-2 mb-4">
@@ -112,12 +114,14 @@ const TrendingTopicsSection: React.FC<TrendingTopicsSectionProps> = ({
                 {topic.name}
               </h4>
               <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2 text-sm text-white/50">
+                <div className="flex items-center gap-2 text-sm text-fg-muted">
                   <Users size={14} />
                   <span>{topic.learnerCount} learner{topic.learnerCount !== 1 ? 's' : ''}</span>
                 </div>
                 <button
+                  type="button"
                   onClick={onJoinRoom}
+                  aria-label={`Find rooms for ${topic.name}`}
                   className="w-9 h-9 md:w-10 md:h-10 rounded-xl bg-white/5 flex items-center justify-center group-hover:bg-blue-500 group-hover:text-white transition-all"
                 >
                   <Play size={14} />

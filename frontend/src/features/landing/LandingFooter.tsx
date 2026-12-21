@@ -11,14 +11,14 @@ const LandingFooter: React.FC = () => (
           </div>
           <span className="font-display font-bold text-xl tracking-tighter italic">Nexus Learning</span>
         </div>
-        <p className="text-white/40 text-sm max-w-xs leading-relaxed mb-8">
+        <p className="text-fg-muted text-sm max-w-xs leading-relaxed mb-8">
           Architecture for the future of collective intelligence. We provide the tools, you provide the spark.
         </p>
         <div className="flex items-center gap-4">
-          <button className="w-10 h-10 rounded-full glass flex items-center justify-center hover:bg-white/10 transition-all">
+          <button type="button" aria-label="Twitter" className="w-10 h-10 rounded-full glass flex items-center justify-center hover:bg-white/10 transition-all">
             <Twitter size={18} />
           </button>
-          <button className="w-10 h-10 rounded-full glass flex items-center justify-center hover:bg-white/10 transition-all">
+          <button type="button" aria-label="Share" className="w-10 h-10 rounded-full glass flex items-center justify-center hover:bg-white/10 transition-all">
             <Share2 size={18} />
           </button>
         </div>
@@ -26,7 +26,7 @@ const LandingFooter: React.FC = () => (
 
       <div className="md:col-span-3">
         <h4 className="text-blue-400 font-bold text-xs uppercase tracking-widest mb-8">Ecosystem</h4>
-        <ul className="space-y-4 text-sm text-white/40">
+        <ul className="space-y-4 text-sm text-fg-muted">
           <li><a href="#" className="hover:text-white transition-colors">Global Labs</a></li>
           <li><a href="#" className="hover:text-white transition-colors">Scholarships</a></li>
           <li><a href="#" className="hover:text-white transition-colors">Community Guilds</a></li>
@@ -36,7 +36,7 @@ const LandingFooter: React.FC = () => (
 
       <div className="md:col-span-4">
         <h4 className="text-blue-400 font-bold text-xs uppercase tracking-widest mb-8">Support</h4>
-        <ul className="space-y-4 text-sm text-white/40">
+        <ul className="space-y-4 text-sm text-fg-muted">
           <li><a href="#" className="hover:text-white transition-colors">Command Center</a></li>
           <li><a href="#" className="hover:text-white transition-colors">Privacy Protocols</a></li>
           <li><a href="#" className="hover:text-white transition-colors">System Status</a></li>
@@ -45,7 +45,7 @@ const LandingFooter: React.FC = () => (
       </div>
     </div>
 
-    <div className="pt-8 border-t border-white/5 flex flex-col md:flex-row justify-between items-center gap-6 text-[10px] font-bold text-white/20 uppercase tracking-widest">
+    <div className="pt-8 border-t border-white/5 flex flex-col md:flex-row justify-between items-center gap-6 text-[10px] font-bold text-fg-subtle uppercase tracking-widest">
       <p>© 2026 NEXUS LEARNING LTD. ALL RIGHTS RESERVED.</p>
       <div className="flex gap-8">
         <a href="#" className="hover:text-white transition-colors">Security</a>

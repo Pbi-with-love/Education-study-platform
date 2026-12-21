@@ -42,14 +42,14 @@ export const VideoTile: React.FC<VideoTileProps> = ({
           </div>
           <div className="text-center">
             <p className="font-semibold">{label}</p>
-            <p className="text-xs text-white/45">{subtitle}</p>
+            <p className="text-xs text-fg-muted">{subtitle}</p>
           </div>
         </div>
       )}
       <div className="absolute bottom-3 left-3 right-3 flex items-center justify-between gap-3 rounded-2xl bg-black/45 border border-white/10 px-3 py-2 backdrop-blur-md">
         <div className="min-w-0">
           <p className="text-sm font-semibold truncate">{label}</p>
-          <p className="text-[11px] text-white/55 truncate">{subtitle}</p>
+          <p className="text-[11px] text-fg-muted truncate">{subtitle}</p>
         </div>
         <div className="flex items-center gap-2">
           <span className={`px-2 py-0.5 rounded-full text-[10px] ${statusCfg.cls}`}>{statusCfg.icon} {statusCfg.label}</span>

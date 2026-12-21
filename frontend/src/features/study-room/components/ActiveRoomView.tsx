@@ -59,7 +59,7 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
   const chatLocked = roomSocket.roomPhase === 'PROBLEM' && !isLurking;
 
   return (
-    <div className="h-[calc(100vh-80px)] flex flex-col overflow-hidden pb-16 md:pb-0">
+    <div className="h-[calc(100vh-80px)] flex flex-col overflow-hidden pb-32 md:pb-0">
       <AchievementToast achievement={achievementToast} />
       <QuizModal
         open={showQuizModal}
@@ -105,7 +105,11 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
           activeTab={activeTab}
         />
 
-        <section className={`overflow-y-auto p-4 md:p-6 space-y-4 ${activeTab === 'video' ? 'block' : 'hidden md:block'}`}>
+        <section
+          tabIndex={0}
+          aria-label="Room video and insights"
+          className={`overflow-y-auto min-w-0 p-4 md:p-6 space-y-4 ${activeTab === 'video' ? 'block' : 'hidden md:block'}`}
+        >
           <VideoGrid
             isLurking={isLurking}
             currentUser={currentUser}

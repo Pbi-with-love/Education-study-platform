@@ -58,8 +58,9 @@ const Login: React.FC<LoginProps> = ({
         <section className="hidden lg:flex flex-col justify-between px-12 py-10 border-r border-white/5">
           <div>
             <button
+              type="button"
               onClick={onBack}
-              className="inline-flex items-center gap-2 text-sm text-white/60 hover:text-white transition-colors"
+              className="inline-flex items-center gap-2 text-sm text-fg-muted hover:text-white transition-colors"
             >
               <ArrowLeft size={16} />
               Back to landing
@@ -73,7 +74,7 @@ const Login: React.FC<LoginProps> = ({
             <h1 className="text-6xl font-display font-bold tracking-tighter leading-[0.92] mb-6">
               Enter your <span className="text-gradient">study orbit</span>
             </h1>
-            <p className="text-white/45 text-lg leading-relaxed">
+            <p className="text-fg-muted text-lg leading-relaxed">
               Keep the same Nexus visual language: calm dark surfaces, soft gradients, and a focused path into your rooms and personal dashboard.
             </p>
           </div>
@@ -85,7 +86,7 @@ const Login: React.FC<LoginProps> = ({
               </div>
               <div>
                 <p className="text-sm font-semibold">Session security</p>
-                <p className="text-xs text-white/40">Access token for services, refresh token in secure cookie.</p>
+                <p className="text-xs text-fg-subtle">Access token for services, refresh token in secure cookie.</p>
               </div>
             </div>
             <div className="grid grid-cols-3 gap-3 text-xs">
@@ -101,8 +102,9 @@ const Login: React.FC<LoginProps> = ({
         <section className="flex items-center justify-center px-4 py-10 sm:px-6 lg:px-12">
           <div className="w-full max-w-md glass rounded-[32px] p-6 sm:p-8 shadow-2xl shadow-blue-500/5">
             <button
+              type="button"
               onClick={onBack}
-              className="lg:hidden inline-flex items-center gap-2 text-sm text-white/60 hover:text-white transition-colors mb-6"
+              className="lg:hidden inline-flex items-center gap-2 text-sm text-fg-muted hover:text-white transition-colors mb-6"
             >
               <ArrowLeft size={16} />
               Back
@@ -110,14 +112,16 @@ const Login: React.FC<LoginProps> = ({
 
             <div className="flex p-1 rounded-full bg-white/5 border border-white/10 mb-8">
               <button
+                type="button"
                 onClick={() => onModeChange('login')}
-                className={`flex-1 rounded-full px-4 py-2.5 text-sm font-semibold transition-all ${!isRegister ? 'bg-white text-black' : 'text-white/60 hover:text-white'}`}
+                className={`flex-1 rounded-full px-4 py-2.5 text-sm font-semibold transition-all ${!isRegister ? 'bg-white text-black' : 'text-fg-muted hover:text-white'}`}
               >
                 Login
               </button>
               <button
+                type="button"
                 onClick={() => onModeChange('register')}
-                className={`flex-1 rounded-full px-4 py-2.5 text-sm font-semibold transition-all ${isRegister ? 'bg-[#B5B5FF] text-black' : 'text-white/60 hover:text-white'}`}
+                className={`flex-1 rounded-full px-4 py-2.5 text-sm font-semibold transition-all ${isRegister ? 'bg-[#B5B5FF] text-black' : 'text-fg-muted hover:text-white'}`}
               >
                 Register
               </button>
@@ -127,7 +131,7 @@ const Login: React.FC<LoginProps> = ({
               <h2 className="text-3xl font-display font-bold tracking-tight mb-2">
                 {isRegister ? 'Create your identity' : 'Welcome back'}
               </h2>
-              <p className="text-sm text-white/45">
+              <p className="text-sm text-fg-muted">
                 {isRegister
                   ? 'Create a focused learner profile and start syncing your study rooms.'
                   : 'Sign in to continue into your rooms, dashboard, and study streaks.'}
@@ -138,7 +142,7 @@ const Login: React.FC<LoginProps> = ({
               {isRegister && (
                 <>
                   <label className="block">
-                    <span className="text-xs text-white/45 uppercase tracking-[0.24em]">Username</span>
+                    <span className="text-xs text-fg-muted uppercase tracking-[0.24em]">Username</span>
                     <div className="mt-2 relative">
                       <User className="absolute left-4 top-1/2 -translate-y-1/2 text-white/35" size={18} />
                       <input
@@ -146,13 +150,13 @@ const Login: React.FC<LoginProps> = ({
                         value={form.username}
                         onChange={handleChange}
                         placeholder="alexrivera"
-                        className="w-full rounded-2xl bg-white/5 border border-white/10 py-3.5 pl-12 pr-4 focus:outline-none focus:border-blue-500/50 transition-all"
+                        className="w-full rounded-2xl bg-white/5 border border-white/10 py-3.5 pl-12 pr-4 focus:border-blue-500/50 transition-all"
                       />
                     </div>
                   </label>
 
                   <label className="block">
-                    <span className="text-xs text-white/45 uppercase tracking-[0.24em]">Display Name</span>
+                    <span className="text-xs text-fg-muted uppercase tracking-[0.24em]">Display Name</span>
                     <div className="mt-2 relative">
                       <Sparkles className="absolute left-4 top-1/2 -translate-y-1/2 text-white/35" size={18} />
                       <input
@@ -160,7 +164,7 @@ const Login: React.FC<LoginProps> = ({
                         value={form.displayName}
                         onChange={handleChange}
                         placeholder="Alex Rivera"
-                        className="w-full rounded-2xl bg-white/5 border border-white/10 py-3.5 pl-12 pr-4 focus:outline-none focus:border-blue-500/50 transition-all"
+                        className="w-full rounded-2xl bg-white/5 border border-white/10 py-3.5 pl-12 pr-4 focus:border-blue-500/50 transition-all"
                       />
                     </div>
                   </label>
@@ -168,7 +172,7 @@ const Login: React.FC<LoginProps> = ({
               )}
 
               <label className="block">
-                <span className="text-xs text-white/45 uppercase tracking-[0.24em]">Email</span>
+                <span className="text-xs text-fg-muted uppercase tracking-[0.24em]">Email</span>
                 <div className="mt-2 relative">
                   <Mail className="absolute left-4 top-1/2 -translate-y-1/2 text-white/35" size={18} />
                   <input
@@ -177,14 +181,14 @@ const Login: React.FC<LoginProps> = ({
                     value={form.email}
                     onChange={handleChange}
                     placeholder="you@example.com"
-                    className="w-full rounded-2xl bg-white/5 border border-white/10 py-3.5 pl-12 pr-4 focus:outline-none focus:border-blue-500/50 transition-all"
+                    className="w-full rounded-2xl bg-white/5 border border-white/10 py-3.5 pl-12 pr-4 focus:border-blue-500/50 transition-all"
                     required
                   />
                 </div>
               </label>
 
               <label className="block">
-                <span className="text-xs text-white/45 uppercase tracking-[0.24em]">Password</span>
+                <span className="text-xs text-fg-muted uppercase tracking-[0.24em]">Password</span>
                 <div className="mt-2 relative">
                   <Lock className="absolute left-4 top-1/2 -translate-y-1/2 text-white/35" size={18} />
                   <input
@@ -193,14 +197,14 @@ const Login: React.FC<LoginProps> = ({
                     value={form.password}
                     onChange={handleChange}
                     placeholder="Minimum 8 characters"
-                    className="w-full rounded-2xl bg-white/5 border border-white/10 py-3.5 pl-12 pr-4 focus:outline-none focus:border-blue-500/50 transition-all"
+                    className="w-full rounded-2xl bg-white/5 border border-white/10 py-3.5 pl-12 pr-4 focus:border-blue-500/50 transition-all"
                     required
                   />
                 </div>
               </label>
 
               {errorMessage && (
-                <div className="rounded-2xl border border-red-500/20 bg-red-500/10 px-4 py-3 text-sm text-red-200">
+                <div role="alert" className="rounded-2xl border border-red-500/20 bg-red-500/10 px-4 py-3 text-sm text-red-200">
                   {errorMessage}
                 </div>
               )}
