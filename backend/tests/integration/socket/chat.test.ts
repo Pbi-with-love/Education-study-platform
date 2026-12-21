@@ -13,7 +13,7 @@ test('trim and persist five discussion messages', async () => {
       host.emit('chat:send', { ...ids, body: ' hi ' + i + ' ' });
       expect(await both('chat:new')).toEqual({
         ...ids,
-        id: expect.stringMatching(/^msg-/),
+        id: expect.stringMatching(/^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/),
         createdAt: iso,
         body: 'hi ' + i,
         senderName: 'Ada',

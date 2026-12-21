@@ -1,8 +1,12 @@
 import { expect, test } from 'vitest';
 import { createUserService } from '../../src/services/userService.ts';
 import { rows, fake } from './fakes.ts';
-const totals = { rooms: () => rows({ count: '2' }), total: () => rows({ total_minutes: '30' }) };
-const date = (i: number) => new Date(2025, 0, i);
+const totals = {
+  rooms: () => rows({ count: '2' }),
+  total: () => rows({ total_minutes: '30' }),
+  stats: () => rows({ rooms_joined: '2', messages_sent: '0', achievement_count: '0' }),
+};
+const date = (i: number) => '2025-01-0' + i;
 test('uses session durations and estimates focus if daily metrics are absent', async () => {
   const service = createUserService({
     repo: fake({
@@ -15,6 +19,7 @@ test('uses session durations and estimates focus if daily metrics are absent', a
     ok: true,
     totalMinutes: 30,
     roomsJoined: 2,
+    messagesSent: 0,
     currentStreak: 0,
     focusMinutes: 23,
     weeklyMinutes: [
@@ -39,6 +44,7 @@ test('streak ends at first miss, focus still includes earlier rows', async () =>
     ok: true,
     totalMinutes: 30,
     roomsJoined: 2,
+    messagesSent: 0,
     currentStreak: 2,
     focusMinutes: 10,
     weeklyMinutes: [1, 2, 3, 4].map((i) => ({ date: date(i), minutes: i * 3 })),

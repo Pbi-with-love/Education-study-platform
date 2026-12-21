@@ -53,7 +53,7 @@ test('five discussion chats keep their shape without AI timers or messages', asy
     host.emit('chat:send', { ...ids, body });
     for (const message of await Promise.all(messages)) {
       expect(message).toEqual({
-        ...ids, body, id: expect.stringMatching(/^msg-/), createdAt: iso,
+        ...ids, body, id: expect.stringMatching(/^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/), createdAt: iso,
         senderName: 'Ada', senderUserId: account.user.id,
         senderAvatarUrl: account.user.avatarUrl, messageType: 'text',
       });
