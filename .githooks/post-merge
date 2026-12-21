@@ -1,0 +1,12 @@
+#!/bin/sh
+# After Opus merges a finished feature: say which area landed and list contract entries still waiting on the other side.
+main=$(git config factory.orchestratorBranch)
+[ "$(git symbolic-ref --short -q HEAD)" = "$main" ] || exit 0
+# Only a finished feature counts: the merged range must contain a feat(NNN) commit (pulls and other merges stay silent).
+git log --format=%s ORIG_HEAD..HEAD 2>/dev/null | grep -qE '^feat\([0-9]+\)' || exit 0
+changed=$(git diff --name-only ORIG_HEAD HEAD 2>/dev/null)
+echo "$changed" | grep -q '^frontend/' && echo "[factory] FE merged → check what FE needs from BE below."
+echo "$changed" | grep -q '^backend/'  && echo "[factory] BE merged → check what is now available to FE below."
+f=docs/memory/CONTRACTS.md
+[ -f "$f" ] || exit 0
+awk '/^### /{ep=$0} /^- Status:/ && !/implemented/ {sub(/^### /,"",ep); print "  " ep "  —" substr($0,10); n++} END{if(n) print "[factory] ^ contract entries not implemented yet: spec them for the delivering area (or add to IDEAS.md)."}' "$f"

@@ -1,0 +1,13 @@
+#!/bin/sh
+# Worker branches may not commit shared memory or rule files (single-writer rule).
+# The orchestrator branch is set once with: git config factory.orchestratorBranch <branch>
+main=$(git config factory.orchestratorBranch)
+branch=$(git symbolic-ref --short -q HEAD)
+[ -z "$main" ] && { echo "[factory] warning: factory.orchestratorBranch not set; guard off" >&2; exit 0; }
+[ "$branch" = "$main" ] && exit 0
+bad=$(git diff --cached --name-only | grep -E '^(docs/memory/|docs/specs/|docs/agents/|\.claude/|\.githooks/|CLAUDE\.md$|AGENTS\.md$|GEMINI\.md$|(backend|frontend)/(CLAUDE|AGENTS|GEMINI)\.md$)')
+[ -z "$bad" ] && exit 0
+echo "[factory] blocked: worker branch '$branch' may not commit:" >&2
+echo "$bad" | sed 's/^/  /' >&2
+echo "Need a memory/contract change? Use: orca orchestration ask --question \"...\"" >&2
+exit 1

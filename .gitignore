@@ -46,3 +46,6 @@ coverage/
 
 # Misc
 .cache/
+
+# Claude
+.claude/settings.local.json
