@@ -68,11 +68,11 @@ export const RoomHeader: React.FC<RoomHeaderProps> = ({
                 {roomPhase}
               </span>
               {isLurking && (
-                <span className="px-2.5 py-1 rounded-full bg-white/5 text-white/40 text-[10px] uppercase tracking-wider">
+                <span className="px-2.5 py-1 rounded-full bg-white/5 text-fg-muted text-[10px] uppercase tracking-wider">
                   <Eye size={10} className="inline mr-1" />Lurking
                 </span>
               )}
-              <span className="text-[11px] text-white/40 hidden md:inline">{room.topic || 'General study'}</span>
+              <span className="text-[11px] text-fg-muted hidden md:inline">{room.topic || 'General study'}</span>
             </div>
             <h3 className="font-semibold truncate">{room.title}</h3>
           </div>
@@ -83,14 +83,24 @@ export const RoomHeader: React.FC<RoomHeaderProps> = ({
             <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white/5 text-sm">
               <Timer size={14} className={pomodoroState.cycleType === 'focus' ? 'text-blue-400' : 'text-green-400'} />
               <span className="font-mono font-semibold tabular-nums">{formattedPomodoroTime}</span>
-              <span className="text-white/35 text-[11px] hidden md:inline">{pomodoroState.cycleType}</span>
+              <span className="text-fg-subtle text-[11px] hidden md:inline">{pomodoroState.cycleType}</span>
               {isHost && (
-                <button onClick={onTogglePomodoro} className="text-white/50 hover:text-white/80 transition-colors ml-1">
+                <button
+                  type="button"
+                  aria-label={pomodoroState.status === 'running' ? 'Pause Pomodoro' : 'Resume Pomodoro'}
+                  onClick={onTogglePomodoro}
+                  className="min-w-11 min-h-11 inline-flex items-center justify-center rounded-xl text-fg-muted hover:text-fg transition-colors ml-1"
+                >
                   {pomodoroState.status === 'running' ? <Pause size={13} /> : <Play size={13} />}
                 </button>
               )}
               {isHost && (
-                <button onClick={onCancelPomodoro} className="text-white/35 hover:text-red-300 transition-colors">
+                <button
+                  type="button"
+                  aria-label="Cancel Pomodoro"
+                  onClick={onCancelPomodoro}
+                  className="min-w-11 min-h-11 inline-flex items-center justify-center rounded-xl text-fg-subtle hover:text-red-300 transition-colors"
+                >
                   <StopCircle size={13} />
                 </button>
               )}
@@ -100,18 +110,21 @@ export const RoomHeader: React.FC<RoomHeaderProps> = ({
           {isHost && !pomodoroState && (
             <div className="relative" style={{ zIndex: 200 }}>
               <button
+                type="button"
+                aria-label="Start Pomodoro"
                 onClick={onTogglePomodoroMenu}
-                className="p-2.5 rounded-xl bg-white/5 text-white/55 hover:bg-white/10 transition-colors"
+                className="p-2.5 rounded-xl bg-white/5 text-fg-muted hover:bg-white/10 transition-colors"
                 title="Start Pomodoro"
               >
                 <Timer size={17} />
               </button>
               {showPomodoroMenu && (
                 <div className="absolute right-0 top-full mt-2 glass rounded-[20px] p-3 min-w-[180px] border border-white/10 space-y-1" style={{ zIndex: 300 }}>
-                  <p className="text-[10px] uppercase tracking-wider text-white/40 px-2 mb-2">Start timer</p>
+                  <p className="text-[10px] uppercase tracking-wider text-fg-muted px-2 mb-2">Start timer</p>
                   {POMODORO_PRESETS.map(([type, mins, label]) => (
                     <button
                       key={type}
+                      type="button"
                       onClick={() => onStartPomodoro(type, mins)}
                       className="w-full text-left px-3 py-2 rounded-xl text-sm hover:bg-white/5 transition-colors"
                     >
@@ -128,9 +141,10 @@ export const RoomHeader: React.FC<RoomHeaderProps> = ({
               {PHASES.map((ph) => (
                 <button
                   key={ph}
+                  type="button"
                   onClick={() => onSetPhase(ph)}
                   className={`px-2.5 py-1.5 rounded-lg text-[10px] font-bold uppercase tracking-wider transition-colors ${
-                    roomPhase === ph ? 'bg-blue-500/30 text-blue-200' : 'text-white/35 hover:text-white/60'
+                    roomPhase === ph ? 'bg-blue-500/30 text-blue-200' : 'text-fg-subtle hover:text-fg-muted'
                   }`}
                 >
                   {ph}
@@ -142,18 +156,26 @@ export const RoomHeader: React.FC<RoomHeaderProps> = ({
           {!isLurking && (
             <>
               <button
+                type="button"
+                aria-label={isMicOn ? 'Mute microphone' : 'Unmute microphone'}
                 onClick={onToggleMic}
-                className={`p-2.5 rounded-xl transition-colors ${isMicOn ? 'bg-white/5 text-white/75 hover:bg-white/10' : 'bg-red-500/15 text-red-300 hover:bg-red-500/20'}`}
+                className={`min-w-11 min-h-11 inline-flex items-center justify-center rounded-xl transition-colors ${isMicOn ? 'bg-white/5 text-white/75 hover:bg-white/10' : 'bg-red-500/15 text-red-300 hover:bg-red-500/20'}`}
               >
                 {isMicOn ? <Mic size={18} /> : <MicOff size={18} />}
               </button>
               <button
+                type="button"
+                aria-label={isCameraOn ? 'Turn camera off' : 'Turn camera on'}
                 onClick={onToggleCamera}
-                className={`p-2.5 rounded-xl transition-colors ${isCameraOn ? 'bg-white/5 text-white/75 hover:bg-white/10' : 'bg-red-500/15 text-red-300 hover:bg-red-500/20'}`}
+                className={`min-w-11 min-h-11 inline-flex items-center justify-center rounded-xl transition-colors ${isCameraOn ? 'bg-white/5 text-white/75 hover:bg-white/10' : 'bg-red-500/15 text-red-300 hover:bg-red-500/20'}`}
               >
                 {isCameraOn ? <Video size={18} /> : <VideoOff size={18} />}
               </button>
-              <button className="hidden md:inline-flex p-2.5 rounded-xl bg-white/5 text-white/55 hover:bg-white/10 transition-colors">
+              <button
+                type="button"
+                aria-label="Share screen"
+                className="hidden md:inline-flex p-2.5 rounded-xl bg-white/5 text-fg-muted hover:bg-white/10 transition-colors"
+              >
                 <Monitor size={18} />
               </button>
             </>
@@ -161,15 +183,17 @@ export const RoomHeader: React.FC<RoomHeaderProps> = ({
 
           {isHost && (
             <button
+              type="button"
               onClick={onCloseRoom}
               disabled={isClosingRoom}
               className="px-3 py-2.5 rounded-xl bg-white/5 text-white/70 hover:bg-white/10 transition-colors text-sm font-semibold inline-flex items-center gap-2 disabled:opacity-60"
             >
               <CircleX size={16} />
-              <span className="hidden md:inline">{isClosingRoom ? 'Closing...' : 'Close'}</span>
+              <span className="sr-only md:not-sr-only">{isClosingRoom ? 'Closing...' : 'Close'}</span>
             </button>
           )}
           <button
+            type="button"
             onClick={onLeaveRoom}
             className="px-3 py-2.5 rounded-xl bg-red-500/12 text-red-300 hover:bg-red-500 hover:text-white transition-colors text-sm font-semibold"
           >
@@ -181,8 +205,8 @@ export const RoomHeader: React.FC<RoomHeaderProps> = ({
       {/* Phase info strip */}
       <div className={`shrink-0 px-4 md:px-6 py-2 text-xs flex items-center gap-2 border-b border-white/5 ${PHASE_COLORS[roomPhase]}`}>
         <span className="font-semibold uppercase tracking-wider">{roomPhase}</span>
-        <span className="text-white/60">·</span>
-        <span className="text-white/60">{PHASE_DESCRIPTIONS[roomPhase]}</span>
+        <span className="text-fg-muted">·</span>
+        <span className="text-fg-muted">{PHASE_DESCRIPTIONS[roomPhase]}</span>
       </div>
     </>
   );

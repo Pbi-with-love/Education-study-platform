@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { motion, AnimatePresence } from 'motion/react';
+import { motion, AnimatePresence, MotionConfig } from 'motion/react';
 
 // Layout Components
 import Sidebar from './components/layout/Sidebar';
@@ -115,93 +115,97 @@ const App: React.FC = () => {
     setScreen('login');
   }
 
-  if (isBootstrapping) {
+  const renderContent = () => {
+    if (isBootstrapping) {
+      return (
+        <div className="min-h-screen bg-[#050505] text-white flex items-center justify-center">
+          <div className="glass rounded-[28px] px-8 py-6 text-center">
+            <p className="text-sm uppercase tracking-[0.28em] text-blue-400 mb-3">Nexus</p>
+            <p className="text-fg-muted">Restoring your session...</p>
+          </div>
+        </div>
+      );
+    }
+
+    if (screen === 'landing') {
+      return (
+        <Landing
+          currentUser={currentUser}
+          onStart={handleEnterApp}
+          onOpenLogin={() => handleOpenLogin('login')}
+          onLogout={handleLogout}
+        />
+      );
+    }
+
+    if (screen === 'login') {
+      return (
+        <Login
+          mode={authMode}
+          onModeChange={setAuthMode}
+          onBack={() => setScreen('landing')}
+          onSubmit={handleAuthSubmit}
+          isSubmitting={isSubmittingAuth}
+          errorMessage={authError}
+        />
+      );
+    }
+
     return (
-      <div className="min-h-screen bg-[#050505] text-white flex items-center justify-center">
-        <div className="glass rounded-[28px] px-8 py-6 text-center">
-          <p className="text-sm uppercase tracking-[0.28em] text-blue-400 mb-3">Nexus</p>
-          <p className="text-white/60">Restoring your session...</p>
+      <div className="min-h-screen flex">
+        <Sidebar currentScreen={screen} setScreen={setScreen} />
+
+        <div className="flex-1 md:ml-20 min-w-0">
+          <Topbar
+            title={getTitle()}
+            currentScreen={screen}
+            setScreen={setScreen}
+            currentUser={currentUser}
+            onLogout={handleLogout}
+            searchQuery={searchQuery}
+            onSearch={(q) => {
+              setSearchQuery(q);
+              if (screen !== 'explore') setScreen('explore');
+            }}
+          />
+
+          <main className="min-h-[calc(100vh-80px)]">
+            <AnimatePresence mode="wait">
+              {screen !== 'study' && (
+                <motion.div
+                  key={screen}
+                  initial={{ opacity: 0, y: 20 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -20 }}
+                  transition={{ duration: 0.3 }}
+                >
+                  {screen === 'explore' && (
+                    <Explore
+                      setScreen={setScreen}
+                      currentUser={currentUser}
+                      searchQuery={searchQuery}
+                      setSearchQuery={setSearchQuery}
+                    />
+                  )}
+                  {screen === 'dashboard' && <Dashboard currentUser={currentUser} />}
+                  {screen === 'profile' && <Profile currentUser={currentUser} />}
+                </motion.div>
+              )}
+            </AnimatePresence>
+            {/* StudyRoom stays mounted to preserve room connection when navigating away */}
+            <div className={screen === 'study' ? '' : 'hidden'}>
+              <StudyRoom
+                currentUser={currentUser}
+                onRequireLogin={() => handleOpenLogin('login')}
+              />
+            </div>
+          </main>
         </div>
       </div>
     );
-  }
+  };
 
-  if (screen === 'landing') {
-    return (
-      <Landing
-        currentUser={currentUser}
-        onStart={handleEnterApp}
-        onOpenLogin={() => handleOpenLogin('login')}
-        onLogout={handleLogout}
-      />
-    );
-  }
-
-  if (screen === 'login') {
-    return (
-      <Login
-        mode={authMode}
-        onModeChange={setAuthMode}
-        onBack={() => setScreen('landing')}
-        onSubmit={handleAuthSubmit}
-        isSubmitting={isSubmittingAuth}
-        errorMessage={authError}
-      />
-    );
-  }
-
-  return (
-    <div className="min-h-screen flex">
-      <Sidebar currentScreen={screen} setScreen={setScreen} />
-
-      <div className="flex-1 ml-20">
-        <Topbar
-          title={getTitle()}
-          currentScreen={screen}
-          setScreen={setScreen}
-          currentUser={currentUser}
-          onLogout={handleLogout}
-          searchQuery={searchQuery}
-          onSearch={(q) => {
-            setSearchQuery(q);
-            if (screen !== 'explore') setScreen('explore');
-          }}
-        />
-
-        <main className="min-h-[calc(100vh-80px)]">
-          <AnimatePresence mode="wait">
-            {screen !== 'study' && (
-              <motion.div
-                key={screen}
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -20 }}
-                transition={{ duration: 0.3 }}
-              >
-                {screen === 'explore' && (
-                  <Explore
-                    setScreen={setScreen}
-                    currentUser={currentUser}
-                    searchQuery={searchQuery}
-                    setSearchQuery={setSearchQuery}
-                  />
-                )}
-                {screen === 'dashboard' && <Dashboard currentUser={currentUser} />}
-                {screen === 'profile' && <Profile currentUser={currentUser} />}
-              </motion.div>
-            )}
-          </AnimatePresence>
-          {/* StudyRoom stays mounted to preserve room connection when navigating away */}
-          <div className={screen === 'study' ? '' : 'hidden'}>
-            <StudyRoom
-              currentUser={currentUser}
-              onRequireLogin={() => handleOpenLogin('login')}
-            />
-          </div>
-        </main>
-      </div>
-    </div>
-  );
+  return <MotionConfig reducedMotion="user">{renderContent()}</MotionConfig>;
 };
 
 export default App;

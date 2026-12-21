@@ -13,7 +13,7 @@ const SkillRadar: React.FC<SkillRadarProps> = ({ radarPoints, labelPoints }) => 
       <Target size={18} className="text-blue-400" /> Skill Archetype
     </h3>
     <div className="relative w-44 h-44 md:w-52 md:h-52 mx-auto">
-      <svg viewBox="0 0 100 100" className="w-full h-full">
+      <svg viewBox="0 0 100 100" className="w-full h-full" role="img" aria-label="Skill archetype radar chart">
         {[38, 28, 18, 8].map((r) => (
           <circle key={r} cx="50" cy="50" r={r} fill="none" stroke="rgba(255,255,255,0.07)" strokeWidth="0.5" />
         ))}
@@ -31,7 +31,7 @@ const SkillRadar: React.FC<SkillRadarProps> = ({ radarPoints, labelPoints }) => 
             textAnchor="middle"
             dominantBaseline="middle"
             fontSize="5"
-            fill="rgba(255,255,255,0.45)"
+            fill="rgba(255,255,255,0.75)"
             fontWeight="bold"
           >
             {lp.label}

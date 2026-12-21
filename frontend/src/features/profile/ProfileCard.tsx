@@ -49,7 +49,7 @@ const ProfileCard: React.FC<ProfileCardProps> = ({
     )}
 
     <div className="mb-6">
-      <div className="flex items-center justify-between text-[10px] text-white/40 mb-1">
+      <div className="flex items-center justify-between text-[10px] text-fg-subtle mb-1">
         <span>Level {level}</span>
         <span>{repScoreNum % xpForNextLevel} / {xpForNextLevel} XP to Level {level + 1}</span>
       </div>
@@ -66,20 +66,21 @@ const ProfileCard: React.FC<ProfileCardProps> = ({
     <div className="flex items-center justify-center gap-3 md:gap-4 mb-6 md:mb-8">
       <div className="text-center">
         <p className="text-lg md:text-xl font-bold">{achievementCount}</p>
-        <p className="text-[8px] md:text-[10px] text-white/40 uppercase tracking-widest">Badges</p>
+        <p className="text-[8px] md:text-[10px] text-fg-subtle uppercase tracking-widest">Badges</p>
       </div>
       <div className="w-px h-6 md:h-8 bg-white/10" />
       <div className="text-center">
         <p className="text-lg md:text-xl font-bold">{rawRepScore}</p>
-        <p className="text-[8px] md:text-[10px] text-white/40 uppercase tracking-widest">Reputation</p>
+        <p className="text-[8px] md:text-[10px] text-fg-subtle uppercase tracking-widest">Reputation</p>
       </div>
       <div className="w-px h-6 md:h-8 bg-white/10" />
       <div className="text-center">
         <p className="text-lg md:text-xl font-bold">{level}</p>
-        <p className="text-[8px] md:text-[10px] text-white/40 uppercase tracking-widest">Level</p>
+        <p className="text-[8px] md:text-[10px] text-fg-subtle uppercase tracking-widest">Level</p>
       </div>
     </div>
     <button
+      type="button"
       onClick={onEditClick}
       className="w-full py-3 md:py-4 bg-white text-black rounded-xl md:rounded-2xl font-bold hover:bg-blue-400 hover:text-white transition-all text-sm md:text-base"
     >

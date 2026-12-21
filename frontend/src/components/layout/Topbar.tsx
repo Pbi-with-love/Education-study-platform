@@ -21,12 +21,14 @@ const Topbar: React.FC<TopbarProps> = ({
   searchQuery = '',
   onSearch,
 }) => (
-  <div className="h-20 flex items-center justify-between px-4 md:px-8 glass border-b border-white/10 sticky top-0 z-40">
+  <header className="h-20 flex items-center justify-between px-4 md:px-8 glass border-b border-white/10 sticky top-0 z-40">
     <div className="flex items-center gap-3 md:gap-4">
       {currentScreen !== 'landing' && (
         <button
+          type="button"
+          aria-label="Go to Landing"
           onClick={() => setScreen('landing')}
-          className="p-2 rounded-lg hover:bg-white/5 text-white/40 hover:text-white transition-all"
+          className="p-2 rounded-lg hover:bg-white/5 text-fg-muted hover:text-white transition-all"
         >
           <Zap size={20} />
         </button>
@@ -38,21 +40,27 @@ const Topbar: React.FC<TopbarProps> = ({
 
     <div className="flex items-center gap-2 md:gap-6">
       <div className="relative group hidden sm:block">
+        <label htmlFor="topbar-search" className="sr-only">
+          Search topics or rooms
+        </label>
         <Search
           className="absolute left-3 top-1/2 -translate-y-1/2 text-white/40 group-focus-within:text-blue-400 transition-colors"
           size={18}
         />
         <input
+          id="topbar-search"
           type="text"
           placeholder="Search topics or rooms..."
           value={searchQuery}
           onChange={(e) => onSearch && onSearch(e.target.value)}
-          className="bg-white/5 border border-white/10 rounded-full py-2 pl-10 pr-4 w-40 md:w-64 focus:outline-none focus:border-blue-500/50 transition-all text-sm"
+          className="bg-white/5 border border-white/10 rounded-full py-2 pl-10 pr-4 w-40 md:w-64 focus:border-blue-500/50 transition-all text-sm"
         />
         {searchQuery && (
           <button
+            type="button"
+            aria-label="Clear search"
             onClick={() => onSearch && onSearch('')}
-            className="absolute right-3 top-1/2 -translate-y-1/2 text-white/30 hover:text-white/70 transition-colors text-xs leading-none"
+            className="absolute right-3 top-1/2 -translate-y-1/2 text-fg-subtle hover:text-white/70 transition-colors text-xs leading-none"
           >
             ✕
           </button>
@@ -60,11 +68,17 @@ const Topbar: React.FC<TopbarProps> = ({
       </div>
 
       <div className="flex items-center gap-2 md:gap-4">
-        <button className="p-2 rounded-full hover:bg-white/5 text-white/60 relative">
+        <button
+          type="button"
+          aria-label="Notifications"
+          className="p-2 rounded-full hover:bg-white/5 text-white/60 relative"
+        >
           <Bell size={20} />
           <span className="absolute top-2 right-2 w-2 h-2 bg-blue-500 rounded-full border-2 border-[#0A0A0A]"></span>
         </button>
         <button
+          type="button"
+          aria-label="Logout"
           onClick={onLogout}
           className="p-2 rounded-full hover:bg-white/5 text-white/50 hover:text-white transition-colors"
           title="Logout"
@@ -76,7 +90,7 @@ const Topbar: React.FC<TopbarProps> = ({
             <p className="text-sm font-medium">
               {currentUser?.displayName || currentUser?.username || 'Guest'}
             </p>
-            <p className="text-xs text-white/40">Level {currentUser?.level || 1} Explorer</p>
+            <p className="text-xs text-fg-muted">Level {currentUser?.level || 1} Explorer</p>
           </div>
           <div className="w-8 h-8 md:w-10 md:h-10 rounded-full bg-gradient-to-br from-orange-400 to-pink-500 border-2 border-white/10 overflow-hidden">
             <img
@@ -87,7 +101,7 @@ const Topbar: React.FC<TopbarProps> = ({
         </div>
       </div>
     </div>
-  </div>
+  </header>
 );
 
 export default Topbar;

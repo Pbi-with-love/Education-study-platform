@@ -80,7 +80,7 @@ const CATEGORY_COLORS: Record<string, string> = {
   programming: 'bg-blue-500/20 text-blue-300',
   engineering: 'bg-purple-500/20 text-purple-300',
   'data-science': 'bg-cyan-500/20 text-cyan-300',
-  default: 'bg-white/10 text-white/50',
+  default: 'bg-white/10 text-fg-muted',
 };
 
 const Dashboard: React.FC<DashboardProps> = ({ currentUser: _currentUser }) => {
@@ -146,11 +146,11 @@ const Dashboard: React.FC<DashboardProps> = ({ currentUser: _currentUser }) => {
       <header className="flex flex-col sm:flex-row items-start sm:items-center justify-between mb-8 md:mb-12 gap-4 sm:gap-0">
         <div>
           <h2 className="text-3xl md:text-4xl font-display font-bold mb-2">Weekly Wrap</h2>
-          <p className="text-white/40 text-sm md:text-base">
+          <p className="text-fg-muted text-sm md:text-base">
             Welcome back{profile?.displayName ? `, ${profile.displayName}` : ''}. Here are your study metrics.
           </p>
         </div>
-        <button className="w-full sm:w-auto px-6 py-3 glass rounded-xl flex items-center justify-center gap-2 font-bold hover:bg-white/10 transition-all">
+        <button type="button" className="w-full sm:w-auto px-6 py-3 glass rounded-xl flex items-center justify-center gap-2 font-bold hover:bg-white/10 transition-all">
           <Sparkles size={18} className="text-blue-400" /> Generate Report
         </button>
       </header>
@@ -181,7 +181,7 @@ const Dashboard: React.FC<DashboardProps> = ({ currentUser: _currentUser }) => {
                   transition={{ duration: 1, delay: i * 0.1 }}
                   className={`w-full rounded-t-lg md:rounded-t-xl bg-gradient-to-t ${day.pct > 60 ? 'from-blue-600 to-blue-400' : 'from-white/5 to-white/10'}`}
                 />
-                <span className="text-[8px] md:text-[10px] font-bold text-white/40 uppercase">{day.label}</span>
+                <span className="text-[8px] md:text-[10px] font-bold text-fg-subtle uppercase">{day.label}</span>
               </div>
             ))}
           </div>
@@ -191,7 +191,7 @@ const Dashboard: React.FC<DashboardProps> = ({ currentUser: _currentUser }) => {
           <div>
             <h3 className="text-lg md:text-xl font-bold mb-2">Total Focus</h3>
             <p className="text-3xl md:text-4xl font-display font-bold text-blue-400">
-              {totalHours} <span className="text-base md:text-lg text-white/40">Hrs</span>
+              {totalHours} <span className="text-base md:text-lg text-fg-muted">Hrs</span>
             </p>
             <p className="text-[10px] md:text-xs text-green-400 mt-2 flex items-center gap-1">
               <ChevronRight size={12} className="-rotate-90" /> All-time study hours
@@ -199,7 +199,7 @@ const Dashboard: React.FC<DashboardProps> = ({ currentUser: _currentUser }) => {
           </div>
           <div className="space-y-4 mt-8 lg:mt-0">
             <div className="flex items-center justify-between text-xs md:text-sm">
-              <span className="text-white/40">Deep Work</span>
+              <span className="text-fg-muted">Deep Work</span>
               <span className="font-bold">{focusHours}h</span>
             </div>
             <div className="w-full h-1.5 bg-white/5 rounded-full overflow-hidden">
@@ -209,7 +209,7 @@ const Dashboard: React.FC<DashboardProps> = ({ currentUser: _currentUser }) => {
               />
             </div>
             <div className="flex items-center justify-between text-xs md:text-sm">
-              <span className="text-white/40">Collaborative</span>
+              <span className="text-fg-muted">Collaborative</span>
               <span className="font-bold">{minutesToHours(Math.max(0, totalMinutes - focusMinutes))}h</span>
             </div>
             <div className="w-full h-1.5 bg-white/5 rounded-full overflow-hidden">
@@ -227,10 +227,10 @@ const Dashboard: React.FC<DashboardProps> = ({ currentUser: _currentUser }) => {
           <div key={i} className="glass rounded-2xl p-4 md:p-6">
             <div className="flex items-center justify-between mb-4">
               <stat.icon className={stat.color} size={18} />
-              <span className="text-[8px] md:text-[10px] font-bold text-white/20 uppercase tracking-widest">Live</span>
+              <span className="text-[8px] md:text-[10px] font-bold text-fg-subtle uppercase tracking-widest">Live</span>
             </div>
             <p className="text-xl md:text-2xl font-display font-bold">{stat.value}</p>
-            <p className="text-[10px] md:text-xs text-white/40 truncate">{stat.label}</p>
+            <p className="text-[10px] md:text-xs text-fg-muted truncate">{stat.label}</p>
           </div>
         ))}
       </div>
@@ -241,7 +241,7 @@ const Dashboard: React.FC<DashboardProps> = ({ currentUser: _currentUser }) => {
           <h3 className="text-lg md:text-xl font-bold">Skill Tree</h3>
         </div>
         {skills.length === 0 ? (
-          <p className="text-white/40 text-sm">Join study rooms to build your skill tree.</p>
+          <p className="text-fg-muted text-sm">Join study rooms to build your skill tree.</p>
         ) : (
           <div className="space-y-4">
             {skills.map((skill, i) => {
@@ -254,7 +254,7 @@ const Dashboard: React.FC<DashboardProps> = ({ currentUser: _currentUser }) => {
                       <span className="font-semibold text-sm">{skill.name}</span>
                       <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${catColor}`}>{skill.category}</span>
                     </div>
-                    <span className="text-xs font-bold text-white/60">{pct}%</span>
+                    <span className="text-xs font-bold text-fg-muted">{pct}%</span>
                   </div>
                   <div className="w-full h-2 bg-white/5 rounded-full overflow-hidden">
                     <motion.div

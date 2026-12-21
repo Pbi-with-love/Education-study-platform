@@ -10,7 +10,7 @@ const ActivityFeedSection: React.FC<ActivityFeedSectionProps> = ({ feed }) => (
   <section>
     <h3 className="text-xl md:text-2xl font-display font-bold mb-6">Activity Feed</h3>
     {feed.length === 0 ? (
-      <p className="text-white/40 text-sm">No activity yet. Start participating in study rooms!</p>
+      <p className="text-fg-muted text-sm">No activity yet. Start participating in study rooms!</p>
     ) : (
       <div className="space-y-3">
         {feed.map((item, i) => {
@@ -18,11 +18,11 @@ const ActivityFeedSection: React.FC<ActivityFeedSectionProps> = ({ feed }) => (
           return (
             <div key={item.id || i} className="glass rounded-2xl p-4 flex items-start gap-4">
               <div className="w-9 h-9 rounded-xl bg-white/5 flex items-center justify-center shrink-0">
-                <IconComponent size={16} className="text-white/50" />
+                <IconComponent size={16} className="text-fg-muted" />
               </div>
               <div className="flex-1 min-w-0">
                 <p className="text-sm text-white/80">{item.summary || item.activity_type}</p>
-                <p className="text-[10px] text-white/30 mt-1">{formatRelativeTime(item.created_at)}</p>
+                <p className="text-[10px] text-fg-subtle mt-1">{formatRelativeTime(item.created_at)}</p>
               </div>
             </div>
           );

@@ -36,13 +36,13 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
   messagesEndRef,
 }) => {
   return (
-    <aside className={`glass border-l border-white/10 flex flex-col ${activeTab === 'chat' ? 'flex' : 'hidden md:flex'}`}>
+    <aside className={`glass border-l border-white/10 flex flex-col min-w-0 ${activeTab === 'chat' ? 'flex' : 'hidden md:flex'}`}>
       <div className="p-5 border-b border-white/10">
         <p className="font-semibold flex items-center gap-2">
           <MessageSquare size={17} className="text-blue-400" />
           Live Chat
         </p>
-        <p className="text-xs text-white/45 mt-1">
+        <p className="text-xs text-fg-muted mt-1">
           {chatLocked ? '🔒 Locked during PROBLEM phase' : 'Messages are live and persisted.'}
         </p>
       </div>
@@ -58,7 +58,7 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
                   <img src={message.senderAvatarUrl || undefined} alt={message.senderName || ''} className="w-full h-full object-cover" />
                 </div>
                 <div className={`max-w-[80%] ${isOwn ? 'text-right' : ''}`}>
-                  <p className="text-[11px] text-white/40 mb-1">{message.senderName} · {formatTime(message.createdAt)}</p>
+                  <p className="text-[11px] text-fg-subtle mb-1">{message.senderName} · {formatTime(message.createdAt)}</p>
                   <div className={`rounded-[18px] px-4 py-3 text-sm ${
                     isOwn
                       ? 'bg-blue-500/20 text-blue-50 rounded-tr-sm'
@@ -77,9 +77,10 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
                   return (
                     <button
                       key={emoji}
+                      type="button"
                       onClick={() => onReaction(message.id, emoji)}
                       className={`px-2 py-0.5 rounded-full text-[11px] transition-colors ${
-                        myReact ? 'bg-blue-500/20 text-blue-200' : 'bg-white/5 text-white/35 hover:bg-white/10'
+                        myReact ? 'bg-blue-500/20 text-blue-200' : 'bg-white/5 text-fg-subtle hover:bg-white/10'
                       }`}
                     >
                       {emoji}{count > 0 ? ` ${count}` : ''}
@@ -96,11 +97,12 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
       {messages.length > 0 && !chatLocked && (
         <div className="px-4 pt-2 border-t border-white/5">
           <button
+            type="button"
             onClick={() => {
               const last = messages[messages.length - 1];
               if (last) onReaction(last.id, '❓');
             }}
-            className="w-full py-2 rounded-xl bg-white/5 text-white/40 text-xs hover:bg-white/8 hover:text-white/60 transition-colors"
+            className="w-full py-2 rounded-xl bg-white/5 text-fg-muted text-xs hover:bg-white/8 hover:text-fg transition-colors"
           >
             ❓ I don&apos;t understand the last message
           </button>
@@ -124,7 +126,7 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
                   className={`flex-1 py-1.5 rounded-xl text-xs font-medium transition-colors ${
                     chatContext === ctx.emoji
                       ? 'bg-blue-500/25 text-blue-200'
-                      : 'bg-white/5 text-white/35 hover:text-white/60'
+                      : 'bg-white/5 text-fg-subtle hover:text-fg-muted'
                   }`}
                 >
                   {ctx.emoji} <span className="hidden sm:inline">{ctx.label}</span>
@@ -132,14 +134,17 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
               ))}
             </div>
             <div className="relative">
+              <label htmlFor="room-chat-input" className="sr-only">Chat message</label>
               <input
+                id="room-chat-input"
                 value={chatInput}
                 onChange={(e) => onChatInputChange(e.target.value)}
                 placeholder={chatContext === '💬' ? 'Send a message...' : `${chatContext} Type here...`}
-                className="w-full rounded-2xl bg-white/5 border border-white/10 py-3 pl-4 pr-12 focus:outline-none focus:border-blue-500/50 transition-all text-sm"
+                className="w-full rounded-2xl bg-white/5 border border-white/10 py-3 pl-4 pr-12 focus:border-blue-500/50 transition-all text-sm"
               />
               <button
                 type="submit"
+                aria-label="Send message"
                 className="absolute right-2 top-1/2 -translate-y-1/2 p-2 rounded-xl text-blue-400 hover:bg-white/5 transition-colors"
               >
                 <Send size={18} />

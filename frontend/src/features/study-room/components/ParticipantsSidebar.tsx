@@ -28,13 +28,13 @@ export const ParticipantsSidebar: React.FC<ParticipantsSidebarProps> = ({
   activeTab,
 }) => {
   return (
-    <aside className={`glass border-r border-white/10 overflow-y-auto ${activeTab === 'people' ? 'block' : 'hidden md:block'}`}>
+    <aside className={`glass border-r border-white/10 overflow-y-auto min-w-0 ${activeTab === 'people' ? 'block' : 'hidden md:block'}`}>
       <div className="p-5 border-b border-white/10">
         <p className="text-sm font-semibold flex items-center gap-2">
           <Users size={17} className="text-blue-400" />
           Participants
         </p>
-        <p className="text-xs text-white/45 mt-1">{(isLurking ? 0 : 1) + participants.length} visible in room</p>
+        <p className="text-xs text-fg-muted mt-1">{(isLurking ? 0 : 1) + participants.length} visible in room</p>
       </div>
 
       <div className="p-4 space-y-3">
@@ -46,16 +46,17 @@ export const ParticipantsSidebar: React.FC<ParticipantsSidebarProps> = ({
               </div>
               <div className="min-w-0">
                 <p className="font-medium truncate">{currentUser.displayName || currentUser.username}</p>
-                <p className="text-xs text-white/45">You {isHost && <span className="text-blue-300 ml-1">· Host</span>}</p>
+                <p className="text-xs text-fg-muted">You {isHost && <span className="text-blue-300 ml-1">· Host</span>}</p>
               </div>
             </div>
             <div className="flex gap-1.5 mt-3">
               {(Object.entries(STATUS_CONFIG) as [ParticipantStatus, typeof STATUS_CONFIG[ParticipantStatus]][]).map(([key, cfg]) => (
                 <button
                   key={key}
+                  type="button"
                   onClick={() => onSetStatus(key)}
                   className={`flex-1 py-2 rounded-lg text-[10px] font-medium transition-all flex flex-col items-center gap-0.5 ${
-                    myStatus === key ? cfg.cls : 'bg-white/5 text-white/30 hover:bg-white/10 hover:text-white/55'
+                    myStatus === key ? cfg.cls : 'bg-white/5 text-fg-subtle hover:bg-white/10 hover:text-fg-muted'
                   }`}
                 >
                   <span className="text-sm">{cfg.icon}</span>
@@ -63,7 +64,7 @@ export const ParticipantsSidebar: React.FC<ParticipantsSidebarProps> = ({
                 </button>
               ))}
             </div>
-            <div className="flex gap-2 mt-2 text-xs text-white/55">
+            <div className="flex gap-2 mt-2 text-xs text-fg-muted">
               <span className={`px-2.5 py-1 rounded-full ${isMicOn ? 'bg-green-500/15 text-green-300' : 'bg-white/5'}`}>{isMicOn ? 'Mic on' : 'Mic off'}</span>
               <span className={`px-2.5 py-1 rounded-full ${isCameraOn ? 'bg-blue-500/15 text-blue-300' : 'bg-white/5'}`}>{isCameraOn ? 'Cam on' : 'Cam off'}</span>
             </div>
@@ -80,12 +81,12 @@ export const ParticipantsSidebar: React.FC<ParticipantsSidebarProps> = ({
                 </div>
                 <div className="min-w-0">
                   <p className="font-medium truncate">{p.displayName || p.username}</p>
-                  <p className="text-xs text-white/45 truncate">{p.headline || 'In session'}</p>
+                  <p className="text-xs text-fg-muted truncate">{p.headline || 'In session'}</p>
                 </div>
               </div>
               <div className="flex gap-2 mt-3 text-xs flex-wrap">
                 <span className={`px-2.5 py-1 rounded-full text-[11px] ${statusCfg.cls}`}>{statusCfg.icon} {statusCfg.label}</span>
-                <span className={`px-2.5 py-1 rounded-full ${p.isMicOn ? 'bg-green-500/15 text-green-300' : 'bg-white/5 text-white/45'}`}>{p.isMicOn ? 'Mic' : 'Muted'}</span>
+                <span className={`px-2.5 py-1 rounded-full ${p.isMicOn ? 'bg-green-500/15 text-green-300' : 'bg-white/5 text-fg-muted'}`}>{p.isMicOn ? 'Mic' : 'Muted'}</span>
               </div>
             </div>
           );

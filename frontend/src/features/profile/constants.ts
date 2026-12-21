@@ -36,7 +36,7 @@ export const RARITY_COLORS: Record<string, string> = {
 };
 
 export const RARITY_BADGE: Record<string, string> = {
-  common: 'bg-white/10 text-white/50',
+  common: 'bg-white/10 text-fg-muted',
   rare: 'bg-blue-500/20 text-blue-300',
   epic: 'bg-purple-500/20 text-purple-300',
   legendary: 'bg-yellow-500/20 text-yellow-300',
@@ -46,7 +46,7 @@ export const CATEGORY_COLORS: Record<string, string> = {
   programming: 'bg-blue-500/20 text-blue-300',
   engineering: 'bg-purple-500/20 text-purple-300',
   'data-science': 'bg-cyan-500/20 text-cyan-300',
-  default: 'bg-white/10 text-white/50',
+  default: 'bg-white/10 text-fg-muted',
 };
 
 export const VIRTUAL_DESK_ITEMS: readonly VirtualDeskItem[] = [

@@ -19,7 +19,7 @@ const Landing: React.FC<LandingProps> = ({
   onLogout,
   currentUser,
 }) => (
-  <div className="min-h-screen bg-[#050505] text-white selection:bg-blue-500/30">
+  <div className="min-h-screen bg-[#050505] text-white selection:bg-blue-500/30 overflow-x-hidden">
     <LandingNav
       currentUser={currentUser}
       onStart={onStart}

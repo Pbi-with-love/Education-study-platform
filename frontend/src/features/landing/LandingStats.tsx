@@ -39,7 +39,7 @@ const LandingStats: React.FC<LandingStatsProps> = ({
 
             <span className="text-[10px] font-bold text-blue-400 uppercase tracking-widest mb-2">System Active</span>
             <h2 className="text-6xl md:text-8xl font-display font-bold tracking-tighter">12,408</h2>
-            <p className="text-xs text-white/40 mt-2">Scholars currently in Focus Flow</p>
+            <p className="text-xs text-fg-muted mt-2">Scholars currently in Focus Flow</p>
 
             <div className="flex gap-1 mt-6">
               <div className="w-1.5 h-1.5 rounded-full bg-blue-400"></div>
@@ -52,7 +52,7 @@ const LandingStats: React.FC<LandingStatsProps> = ({
         <div className="md:col-span-12 glass rounded-[40px] p-8 md:p-16 text-center relative overflow-hidden my-12">
           <div className="absolute top-0 left-1/2 -translate-x-1/2 w-full h-full bg-gradient-to-b from-blue-500/5 to-transparent -z-10"></div>
           <h3 className="text-3xl md:text-5xl font-display font-bold mb-6">Join the Global Collective</h3>
-          <p className="text-white/40 max-w-2xl mx-auto mb-12 text-sm md:text-base">
+          <p className="text-fg-muted max-w-2xl mx-auto mb-12 text-sm md:text-base">
             Nexus is more than a platform; it&apos;s a living ecosystem of learners, researchers, and creators from every corner of the globe.
           </p>
 
@@ -60,14 +60,14 @@ const LandingStats: React.FC<LandingStatsProps> = ({
             {STATS.map((stat, i) => (
               <div key={i}>
                 <p className="text-2xl md:text-4xl font-display font-bold text-blue-400 mb-2">{stat.value}</p>
-                <p className="text-[10px] md:text-xs text-white/20 uppercase tracking-widest font-bold">{stat.label}</p>
+                <p className="text-[10px] md:text-xs text-fg-subtle uppercase tracking-widest font-bold">{stat.label}</p>
               </div>
             ))}
           </div>
         </div>
 
         <h3 className="text-4xl md:text-5xl font-display font-bold mb-12">Ready to transcend?</h3>
-        <button onClick={currentUser ? onStart : onOpenLogin} className="px-12 py-5 bg-[#B5B5FF] text-black rounded-full font-bold text-lg hover:scale-105 transition-all shadow-2xl shadow-purple-500/20">
+        <button type="button" onClick={currentUser ? onStart : onOpenLogin} className="px-12 py-5 bg-[#B5B5FF] text-black rounded-full font-bold text-lg hover:scale-105 transition-all shadow-2xl shadow-purple-500/20">
           {currentUser ? 'Launch Nexus Laboratory' : 'Login and Launch'}
         </button>
       </div>
@@ -76,11 +76,15 @@ const LandingStats: React.FC<LandingStatsProps> = ({
     <div className="w-full py-20 border-y border-white/5 bg-white/[0.02] overflow-hidden">
       <div className="flex gap-20 w-max animate-marquee">
         {[...Array(2)].map((_, copyIndex) => (
-          <div key={copyIndex} className="flex gap-20">
+          <div
+            key={copyIndex}
+            aria-hidden={copyIndex > 0 ? true : undefined}
+            className="flex gap-20"
+          >
             {UNIVERSITIES.map((uni, i) => (
               <div
                 key={i}
-                className="flex items-center gap-4 text-2xl md:text-4xl font-display font-bold text-white/10 uppercase tracking-widest"
+                className="flex items-center gap-4 text-2xl md:text-4xl font-display font-bold text-fg-subtle uppercase tracking-widest"
               >
                 {uni}
                 <span className="w-2 h-2 rounded-full bg-blue-500/30"></span>

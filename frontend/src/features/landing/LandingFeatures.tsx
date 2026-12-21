@@ -1,20 +1,23 @@
 import React from 'react';
-import { motion } from 'motion/react';
+import { motion, useReducedMotion } from 'motion/react';
 import { ArrowRight, Sparkles, Clock, Users } from 'lucide-react';
 
-const LandingFeatures: React.FC = () => (
-  <section className="py-32 px-6 md:px-12 max-w-7xl mx-auto text-center">
-    <motion.div
-      initial={{ opacity: 0, y: 40 }}
-      whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true }}
-      className="mb-20"
-    >
+const LandingFeatures: React.FC = () => {
+  const prefersReduced = useReducedMotion();
+  return (
+    <section className="py-32 px-6 md:px-12 max-w-7xl mx-auto text-center">
+      <motion.div
+        initial={prefersReduced ? false : { opacity: 0, y: 40 }}
+        whileInView={{ opacity: 1, y: 0 }}
+        viewport={{ once: true }}
+        transition={prefersReduced ? { duration: 0 } : undefined}
+        className="mb-20"
+      >
       <h2 className="text-4xl md:text-6xl font-display font-bold mb-6">
         Redefining the <br />
         <span className="text-gradient">Learning Archetype</span>
       </h2>
-      <p className="text-white/40 max-w-2xl mx-auto">
+      <p className="text-fg-muted max-w-2xl mx-auto">
         Static learning is a relic of the past. Nexus Learning introduces a dynamic,
         collaborative environment designed for the modern scholar.
       </p>
@@ -29,7 +32,7 @@ const LandingFeatures: React.FC = () => (
         <div className="absolute inset-0 bg-gradient-to-t from-[#050505] via-[#050505]/40 to-transparent -z-10"></div>
 
         <h3 className="text-3xl font-bold mb-4">Never study alone again</h3>
-        <p className="text-white/60 max-w-md mb-8">
+        <p className="text-fg-muted max-w-md mb-8">
           Find your tribe in persistent study rooms. Whether it&apos;s 3 AM coding or late-night literature, there&apos;s a desk waiting for you in the cloud.
         </p>
         <div className="flex flex-wrap gap-3">
@@ -42,16 +45,16 @@ const LandingFeatures: React.FC = () => (
       </div>
 
       {/* Focus Card */}
-      <div className="md:col-span-4 bg-[#B5B5FF] rounded-[40px] p-8 md:p-10 text-black flex flex-col justify-between group cursor-pointer hover:bg-[#A5A5FF] transition-colors">
+      <div className="md:col-span-4 bg-[#B5B5FF] rounded-[40px] p-8 md:p-10 text-black flex flex-col justify-between group hover:bg-[#A5A5FF] transition-colors">
         <div className="w-12 h-12 rounded-2xl bg-black/10 flex items-center justify-center mb-12">
           <Sparkles size={24} />
         </div>
         <div>
           <h3 className="text-2xl font-bold mb-4">Focus together</h3>
-          <p className="text-black/60 text-sm mb-8">
+          <p className="text-black/80 text-sm mb-8">
             Shared Pomodoro timers, room phases and live status keep every session on track.
           </p>
-          <button className="flex items-center gap-2 font-bold text-sm group-hover:gap-4 transition-all">
+          <button type="button" className="flex items-center gap-2 font-bold text-sm group-hover:gap-4 transition-all">
             Learn more <ArrowRight size={18} />
           </button>
         </div>
@@ -64,7 +67,7 @@ const LandingFeatures: React.FC = () => (
         </div>
         <div>
           <h3 className="text-2xl font-bold mb-4">Pomodoro Sync</h3>
-          <p className="text-white/40 text-sm mb-8">
+          <p className="text-fg-muted text-sm mb-8">
             Align your deep work phases with thousands of others. Collective focus breeds individual success.
           </p>
           <div className="flex items-center gap-2 text-blue-400 text-xs font-bold">
@@ -77,10 +80,10 @@ const LandingFeatures: React.FC = () => (
       <div className="md:col-span-8 glass rounded-[40px] p-8 md:p-10 flex flex-col md:flex-row gap-12 items-center">
         <div className="flex-1">
           <h3 className="text-2xl font-bold mb-4">Real-time Study Rooms</h3>
-          <p className="text-white/40 text-sm mb-8">
+          <p className="text-fg-muted text-sm mb-8">
             Spatial audio and persistent chat mean you&apos;re always just a whisper away from help or motivation.
           </p>
-          <button className="px-6 py-3 bg-white/5 border border-white/10 rounded-xl font-bold text-sm hover:bg-white/10 transition-all">
+          <button type="button" className="px-6 py-3 bg-white/5 border border-white/10 rounded-xl font-bold text-sm hover:bg-white/10 transition-all">
             Browse Rooms
           </button>
         </div>
@@ -104,6 +107,7 @@ const LandingFeatures: React.FC = () => (
       </div>
     </div>
   </section>
-);
+  );
+};
 
 export default LandingFeatures;
