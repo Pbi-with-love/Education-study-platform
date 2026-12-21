@@ -22,7 +22,6 @@ Base URL `http://127.0.0.1:4000` (FE: `VITE_API_BASE_URL`). JSON bodies. `undefi
 - `Room`: `{ id, title, slug, description, roomType, difficultyLevel, visibility, status, hostUserId, hostName, topic, participantCount: number, joinedAt?, lastJoinedAt?, coverImageUrl, activeSessionId, createdAt }` (`joinedAt`/`lastJoinedAt` only present in lobby `history`)
 - `Participant`: `{ socketId, userId, username, displayName, avatarUrl, headline, level, isMicOn, isCameraOn, isScreenSharing, status: 'coding'|'reading'|'stuck' }`
 - `PomodoroState`: `{ roomId, cycleType: 'focus'|'short_break'|'long_break', endsAt: number(ms epoch)|null, status: 'running'|'paused', remainingMs: number|null }`
-- `AiRoomMessage`: `{ id: 'ai-…', roomId, sessionId, body, createdAt, senderUserId: null, senderName: 'NexusAI', senderAvatarUrl: 'https://api.dicebear.com/7.x/bottts/svg?seed=nexus-ai', messageType: 'ai' }`
 - Bearer auth (`Authorization: Bearer <accessToken>`, JWT 15 min): failures → 401 `{ ok: false, message: 'Access token is required.' | 'User not found.' | 'Invalid or expired access token.' }`
 - Unhandled error → 500 `{ ok: false, message }`; a `JsonWebTokenError`/`TokenExpiredError` reaching the error handler → 401 `{ ok: false, message }`.
 - Refresh cookie `refresh_token`: httpOnly, sameSite lax, path `/api/auth`, maxAge 7 days, `secure` only when `NODE_ENV=production`. Rotated on every login/register/refresh.
@@ -81,7 +80,7 @@ Base URL `http://127.0.0.1:4000` (FE: `VITE_API_BASE_URL`). JSON bodies. `undefi
 
 ### GET /api/rooms/knowledge-feed
 - Request: Bearer
-- Response: 200 `{ ok: true, feed: [{ id, body, createdAt, messageType: 'ai'|'text', roomId, roomTitle, senderName (default 'AI Assistant'), reactionCount: number }] }` (≤10; AI messages or messages with ≥1 reaction)
+- Response: 200 `{ ok: true, feed: [{ id, body, createdAt, messageType: 'ai'|'text', roomId, roomTitle, senderName (default 'AI Assistant'), reactionCount: number }] }` (≤10; AI messages or messages with ≥1 reaction; unchanged by spec 004, `'ai'` rows are historic only)
 - Status: implemented (spec 001 baseline)
 
 ### POST /api/rooms/:roomId/join
@@ -154,19 +153,15 @@ Status of every event: implemented (spec 001 baseline). Handlers that fail a gua
 ### Client → server
 | Event | Payload | Guard | Server emits |
 |---|---|---|---|
-| `room:join` | `{ roomId, sessionId, mediaState?: { isMicOn, isCameraOn, isScreenSharing }, lurk? }` | roomId, sessionId | self `room:joined`; if not lurk: others `room:user-joined`, room `room:presence`; first participant: after 4 s room `ai:room:new` (AI warm-up); later participants: room `ai:room:new` body `👋 Welcome **<displayName or username>** to the room!` |
+| `room:join` | `{ roomId, sessionId, mediaState?: { isMicOn, isCameraOn, isScreenSharing }, lurk? }` | roomId, sessionId | self `room:joined`; if not lurk: others `room:user-joined`, room `room:presence` (no AI message since spec 004) |
 | `room:leave` | `{ roomId }` | roomId | lurker: nothing; else others `room:presence` (if anyone left) and `room:user-left` |
 | `room:phase:set` | `{ roomId, phase: 'PROBLEM'\|'DISCUSSION'\|'SOLUTION' }` | host | room `room:phase:changed` |
 | `participant:status` | `{ roomId, status: 'coding'\|'reading'\|'stuck' }` | in room | room `participant:status` |
 | `participant:media` | `{ roomId, isMicOn, isCameraOn }` | in room | room `participant:media` |
 | `participant:screen-share` | `{ roomId, isScreenSharing }` | in room | room `participant:screen-share` |
-| `chat:send` | `{ roomId, sessionId, body }` | non-empty trimmed body | room `chat:new` (persisted async); every 5th message in DISCUSSION/SOLUTION with 30 % chance: after 1.5 s room `ai:room:new` (AI debate challenge); 10 min of silence: room `ai:room:new` (AI hint) |
+| `chat:send` | `{ roomId, sessionId, body }` | non-empty trimmed body | room `chat:new` (persisted async; no AI message since spec 004) |
 | `reaction:send` | `{ roomId, messageId, reaction: '👍'\|'🤯'\|'❓'\|'🔥'\|'💯' }` | valid reaction, DB insert ok | room `reaction:new` |
 | `reaction:remove` | `{ roomId, messageId, reaction }` | — | room `reaction:removed` |
-| `question:ask` | `{ roomId, body, isAnonymous }` | non-empty body | room `question:new` |
-| `question:upvote` | `{ roomId, questionId }` | question exists; toggles per user | room `question:upvoted` |
-| `ai:room:ask` | `{ roomId, sessionId, body }` | host | room `ai:room:new` (the question, `isQuestion: true`), then room `ai:room:new` (AI reply, `AiRoomMessage`) |
-| `ai:private:ask` | `{ body }` | non-empty body | self `ai:private:new` |
 | `pomodoro:start` | `{ roomId, sessionId?, cycleType?, durationMinutes? }` (defaults focus, 25) | host | room `pomodoro:sync` (running); at end room `pomodoro:ended { roomId, cycleType }` |
 | `pomodoro:pause` | `{ roomId }` | host, running | room `pomodoro:sync` (paused, `endsAt: null`, `remainingMs`) |
 | `pomodoro:resume` | `{ roomId }` | host, paused | room `pomodoro:sync` (running) |
@@ -177,7 +172,7 @@ Status of every event: implemented (spec 001 baseline). Handlers that fail a gua
 | `disconnect` | — | was in a room | same as `room:leave` |
 
 ### Server → client payloads
-- `room:joined`: `{ roomId, sessionId, participants: Participant[] (others, before self joined; for a lurker: all), selfSocketId, phase, pomodoroState: PomodoroState | null, questions: [{ id, body, isAnonymous, senderUserId, senderName, voteCount, voters: {}, createdAt }], isLurker }`
+- `room:joined`: `{ roomId, sessionId, participants: Participant[] (others, before self joined; for a lurker: all), selfSocketId, phase, pomodoroState: PomodoroState | null, isLurker }` (exactly these keys since spec 004)
 - `room:user-joined`: `{ roomId, participant: Participant }`
 - `room:presence`: `{ roomId, participants: Participant[] }`
 - `room:user-left`: `{ roomId, socketId }`
@@ -187,11 +182,13 @@ Status of every event: implemented (spec 001 baseline). Handlers that fail a gua
 - `chat:new`: `{ id: 'msg-…', roomId, sessionId, body, createdAt, senderUserId, senderName, senderAvatarUrl, messageType: 'text' }`
 - `reaction:new`: `{ roomId, messageId, reaction, userId, username }`
 - `reaction:removed`: `{ roomId, messageId, reaction, userId }`
-- `question:new`: `{ id: 'q-…', body, isAnonymous, senderName ('Anonymous' when anonymous), voteCount, createdAt }`
-- `question:upvoted`: `{ roomId, questionId, voteCount }`
-- `ai:room:new`: `AiRoomMessage` (persisted async), or for a host question `{ id: 'q-…', body, createdAt, senderName, senderAvatarUrl, isQuestion: true }`
-- `ai:private:new`: `{ id: 'priv-…', body, createdAt }`
 - `pomodoro:sync`: `PomodoroState`
 - `pomodoro:ended`: `{ roomId, cycleType? }`
 - `room:closed`: `{ roomId, closedByUserId, message: 'The room host has closed this room.' }`
 - `room:close:error`: `{ roomId, message }`
+
+## Removed (spec 004)
+Status of every item below: removed (spec 004). The server no longer registers or emits these, and the FE removes its use in spec 005. They will be redesigned later.
+- Client → server events: `question:ask`, `question:upvote`, `ai:room:ask`, `ai:private:ask` (now get no response)
+- Server → client events: `question:new`, `question:upvoted`, `ai:room:new` (AI warm-up, welcome, inactivity hint, debate challenge, host AI question and reply), `ai:private:new`
+- Field `room:joined.questions`, and the shape `AiRoomMessage`
