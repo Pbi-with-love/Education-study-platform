@@ -12,6 +12,7 @@ import type {
 export interface StudyRoomProps {
   currentUser: AuthUser | null;
   onRequireLogin?: () => void;
+  isActive?: boolean;
 }
 
 export interface RoomParticipant extends Participant {

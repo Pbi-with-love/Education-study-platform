@@ -59,15 +59,16 @@ function getTopTopic(skills: SkillNode[]): SkillNode | null {
   );
 }
 
-function buildWeeklyChart(weeklyMinutes: WeeklyMinutesItem[]): WeeklyChartPoint[] {
+export function buildWeeklyChart(weeklyMinutes: WeeklyMinutesItem[]): WeeklyChartPoint[] {
   if (!weeklyMinutes || weeklyMinutes.length === 0) {
     return DAYS.map((d) => ({ label: d, value: 0, pct: 0 }));
   }
   const maxMin = Math.max(...weeklyMinutes.map((w) => w.minutes), 1);
   const byDay: Record<number, number> = {};
   weeklyMinutes.forEach((w) => {
-    const d = new Date(w.date);
-    const dayIdx = (d.getDay() + 6) % 7;
+    const [y, m, d] = w.date.split('-').map(Number);
+    const date = new Date(y, m - 1, d);
+    const dayIdx = (date.getDay() + 6) % 7;
     byDay[dayIdx] = (byDay[dayIdx] ?? 0) + w.minutes;
   });
   return DAYS.map((label, i) => {

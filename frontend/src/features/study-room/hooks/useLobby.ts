@@ -7,9 +7,10 @@ import type { CreateRoomFormState } from '../types';
 export interface UseLobbyOptions {
   currentUser: AuthUser | null;
   onError?: (message: string) => void;
+  active?: boolean;
 }
 
-export function useLobby({ currentUser, onError }: UseLobbyOptions) {
+export function useLobby({ currentUser, onError, active = true }: UseLobbyOptions) {
   const [lobby, setLobby] = useState<{ publicRooms: Room[]; history: Room[] }>({
     publicRooms: [],
     history: [],
@@ -34,8 +35,8 @@ export function useLobby({ currentUser, onError }: UseLobbyOptions) {
           history: lobbyData.value.history || [],
         });
       }
-      if (lastSessionData.status === 'fulfilled' && lastSessionData.value.room) {
-        setLastSession(lastSessionData.value.room);
+      if (lastSessionData.status === 'fulfilled') {
+        setLastSession(lastSessionData.value.room ?? null);
       }
     } catch (error) {
       const message = error instanceof Error && error.message ? error.message : 'Unable to load room lobby.';
@@ -46,10 +47,10 @@ export function useLobby({ currentUser, onError }: UseLobbyOptions) {
   }, [onError]);
 
   useEffect(() => {
-    if (currentUser) {
+    if (currentUser && active) {
       void loadLobby();
     }
-  }, [currentUser, loadLobby]);
+  }, [currentUser, active, loadLobby]);
 
   return {
     lobby,
