@@ -4,11 +4,11 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "node --watch src/server.js",
-    "start": "node src/server.js",
-    "db:apply": "node scripts/apply-schema.js",
-    "db:test": "node scripts/test-connection.js",
-    "db:seed": "node --experimental-vm-modules scripts/seed.js",
+    "dev": "tsx watch src/server.ts",
+    "start": "node src/server.ts",
+    "db:apply": "node scripts/apply-schema.ts",
+    "db:test": "node scripts/test-connection.ts",
+    "db:seed": "node scripts/seed.ts",
     "test": "vitest run",
     "typecheck": "tsc --noEmit"
   },
@@ -40,5 +40,8 @@
     "tsx": "^4.23.16",
     "typescript": "5.9",
     "vitest": "^5.1.2"
+  },
+  "engines": {
+    "node": ">=22.18"
   }
 }
