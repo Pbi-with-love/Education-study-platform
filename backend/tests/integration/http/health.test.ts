@@ -1,0 +1,14 @@
+import { test, expect } from 'vitest';
+import { api, iso } from '../../helpers/fixtures.ts';
+test('health and database probes', async () => {
+  expect((await api.get('/health').expect(200)).body).toEqual({
+    ok: true,
+    service: 'education-online-backend',
+    timestamp: iso,
+  });
+  expect((await api.get('/health/db').expect(200)).body).toEqual({
+    ok: true,
+    database: 'education_online_test',
+    time: iso,
+  });
+});
