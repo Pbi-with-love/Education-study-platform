@@ -95,12 +95,6 @@ function methods(db: Database) {
         [userId],
       );
     },
-    rooms(userId: string) {
-      return db.query<{ count: string }>(
-        `SELECT COUNT(DISTINCT room_id) AS count FROM room_members WHERE user_id = $1`,
-        [userId],
-      );
-    },
     skills(userId: string) {
       return db.query<{
         name: string;

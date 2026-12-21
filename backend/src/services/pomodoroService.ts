@@ -47,7 +47,6 @@ export function createPomodoroService({
             await repo.completeCycle(cycleId);
           } catch (error) {
             console.error('[socket pomodoro:ended]', error);
-            return;
           }
         }
 
@@ -125,7 +124,6 @@ export function createPomodoroService({
           await repo.completeCycle(cycleId);
         } catch (error) {
           console.error('[socket pomodoro:ended]', error);
-          return;
         }
       }
 
