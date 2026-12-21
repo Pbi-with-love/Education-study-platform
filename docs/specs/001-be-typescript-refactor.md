@@ -37,7 +37,7 @@ Move all of `backend/src` and `backend/scripts` from JS to strict TypeScript, la
 - `vitest.config.ts`: `pool: 'forks'`, `fileParallelism: false` (one shared test DB), and a `globalSetup` that applies `schema.sql` to the test DB (it is idempotent), truncates all tables and runs `FLUSHDB` on Redis db 15. Tests create their own users and rooms with unique emails.
 - Nondeterministic values (ids, timestamps, temp ids `msg-…`/`ai-…`/`q-…`/`priv-…`) are asserted by type or prefix, never by value. Randomness and delays: stub `Math.random` in-process for the debate trigger. Wait out real timers ≤ 5 s (cold start 4 s, debate 1.5 s). Use `durationMinutes: 0.01` for pomodoro end. The 10-minute inactivity hint gets unit tests only.
 - `npm start` = `node src/server.ts` (Node ≥ 22.18 strips types natively; local Node is 24). So no build step, and `tsx` stays a dev dependency. tsconfig therefore uses `erasableSyntaxOnly`, `verbatimModuleSyntax`, `allowImportingTsExtensions`, `noEmit` and `module`/`moduleResolution: nodenext`, imports use `.ts` extensions, and `package.json` gets `"engines": { "node": ">=22.18" }`.
-- `socket.io-client` counts as approved even though it is not in the pre-approved list, because the plan and `CONVENTIONS.md` both name it for socket tests. `@types/pg` is not approved, so ask for it (see Open questions).
+- `socket.io-client` counts as approved even though it is not in the pre-approved list, because the plan and `CONVENTIONS.md` both name it for socket tests. `@types/pg` is approved by the coordinator.
 - Socket concerns go beyond the five in the plan (adding `room`, `questions`, `signaling`), because `socket.js` also has them and each must land somewhere with no SQL.
 - `routes/topics.js` inline SQL → `topicController` + `topicService` + `topicRepository`, so that topics follow the same layering as the other modules.
 - Errors stay `Error` with a numeric `status` (a small `HttpError` class is fine). Controllers keep the same status → response mapping.
@@ -55,19 +55,18 @@ Worker commits `test(001)` first; tests are read-only after that commit. These a
 - `backend/tests/integration/http/{health,auth,rooms,users,users-metrics,topics}.test.ts`
 - `backend/tests/integration/socket/{handshake,room,presence,chat,reactions,questions,ai,pomodoro,signaling,close}.test.ts`
 - Added in the refactor commits (new tests are allowed, existing ones never change): `backend/tests/unit/*.test.ts`
-- Runner setup: dev dependencies `typescript`, `tsx`, `vitest`, `supertest`, `socket.io-client`, `@types/node`, `@types/express`, `@types/supertest`, `@types/jsonwebtoken`, `@types/bcryptjs`, `@types/cookie-parser`, `@types/cors` (`@types/pg` after the ask)
+- Runner setup: dev dependencies `typescript`, `tsx`, `vitest`, `supertest`, `socket.io-client`, `@types/node`, `@types/express`, `@types/supertest`, `@types/jsonwebtoken`, `@types/bcryptjs`, `@types/cookie-parser`, `@types/cors`, `@types/pg`
 
 ## Contract changes
 - Added the "Baseline API (spec 001, frozen for the TS refactor)" section to `docs/memory/CONTRACTS.md`: every HTTP route and socket event, status `implemented`. The only behaviour change: `GET /api/users/metrics` goes from 500 to 200.
 
 ## Boundaries
 - Always: run `npm test` and `npm run typecheck` before reporting, follow `docs/memory/CONVENTIONS.md`, keep every SQL statement, message string and emit target identical (moving them is fine), smallest diff that passes. Tests only ever touch `TEST_DATABASE_URL` and `TEST_REDIS_URL`.
-- Ask first (via `orca orchestration ask`): `@types/pg` or any other dependency not listed above, schema changes, edits outside scope, a characterization test that cannot pass on the old code, any contract entry that looks wrong.
+- Ask first (via `orca orchestration ask`): any dependency not listed above, schema changes, edits outside scope, a characterization test that cannot pass on the old code, any contract entry that looks wrong.
 - Never: change behaviour beyond the metrics fix, fix other bugs, edit or delete tests after the `test(001)` commit, write `docs/memory` or `docs/specs`, point tests at the `.env` database, commit secrets, push or merge.
 
 ## Open questions
-- `@types/pg` is not pre-approved. Default: the worker asks at the start. If refused, add a minimal `src/types/pg.d.ts` covering `Pool`, `PoolClient` and `QueryResult`.
-- Known bugs to keep as they are and list (user decides on later specs): anonymous questions leak `senderUserId` in `room:joined.questions`. `chat:new` uses a temp id (`msg-…`), so `reaction:send` on a live message fails silently. Async socket handlers have no try/catch, so a DB error means an unhandled rejection. HTTP `POST /close` does not notify sockets, and socket `room:close` does not set `left_at`. `PUT /profile` cannot clear a field. `ssl` is forced on in the pool. `docs/db-review.md` names the route `/api/users/me/metrics`, but the real path is `/api/users/metrics`.
+- Known bugs to keep as they are and list (user decides on later specs): anonymous questions leak `senderUserId` in `room:joined.questions`. `chat:new` uses a temp id (`msg-…`), so `reaction:send` on a live message fails silently. Async socket handlers have no try/catch, so a DB error means an unhandled rejection. HTTP `POST /close` does not notify sockets, and socket `room:close` does not set `left_at`. `PUT /profile` cannot clear a field. `ssl` is forced on in the pool.
 
 ## Commands
 - Prereq (once): Postgres and Redis running locally; `createdb -h 127.0.0.1 education_online_test` if missing; `cd backend && npm install`
