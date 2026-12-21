@@ -153,7 +153,7 @@ const App: React.FC = () => {
 
     return (
       <div className="min-h-screen flex">
-        <Sidebar currentScreen={screen} setScreen={setScreen} />
+        <Sidebar currentScreen={screen} setScreen={setScreen} onLogout={handleLogout} />
 
         <div className="flex-1 md:ml-20 min-w-0">
           <Topbar

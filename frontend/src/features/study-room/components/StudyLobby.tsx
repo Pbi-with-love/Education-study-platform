@@ -177,14 +177,24 @@ export const StudyLobby: React.FC<StudyLobbyProps> = ({
                       <span className="inline-flex items-center gap-2"><Clock3 size={14} /> {room.lastJoinedAt ? formatTime(room.lastJoinedAt) : 'Recently'}</span>
                       <span className="inline-flex items-center gap-2"><BookOpen size={14} /> {room.topic || 'General'}</span>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => onEnterRoom(room.id)}
-                      disabled={isJoiningRoom === room.id}
-                      className="px-4 py-2.5 rounded-xl bg-white text-black font-semibold hover:bg-[#B5B5FF] transition-colors disabled:opacity-60"
-                    >
-                      {isJoiningRoom === room.id ? 'Joining...' : 'Rejoin room'}
-                    </button>
+                    {room.status !== 'active' ? (
+                      <button
+                        type="button"
+                        disabled
+                        className="px-4 py-2.5 rounded-xl bg-white text-black font-semibold hover:bg-[#B5B5FF] transition-colors disabled:opacity-60"
+                      >
+                        Closed
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => onEnterRoom(room.id)}
+                        disabled={isJoiningRoom === room.id}
+                        className="px-4 py-2.5 rounded-xl bg-white text-black font-semibold hover:bg-[#B5B5FF] transition-colors disabled:opacity-60"
+                      >
+                        {isJoiningRoom === room.id ? 'Joining...' : 'Rejoin room'}
+                      </button>
+                    )}
                   </div>
                 ))}
               </div>
