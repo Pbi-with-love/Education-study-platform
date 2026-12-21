@@ -32,8 +32,9 @@ export function registerRoom(
     });
   }
 
-  socket.on('room:join', ({ roomId, sessionId, mediaState, lurk }) => {
+  socket.on('room:join', guard('room:join', async ({ roomId, sessionId, mediaState, lurk }) => {
     if (!roomId || !sessionId) return;
+    if (!(await realtime.isActive(roomId)) || !socket.connected) return;
 
     const state = getRoomState(roomId);
     const meta = getOrCreateMeta(roomId);
@@ -100,7 +101,7 @@ export function registerRoom(
       roomId,
       participants: Array.from(state.values()).map(mapParticipant),
     });
-  });
+  }));
 
   // ─── Room Leave ─────────────────────────────────────────────────────────
   socket.on('room:leave', ({ roomId }) => {
