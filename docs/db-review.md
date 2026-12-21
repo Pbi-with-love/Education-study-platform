@@ -1,5 +1,7 @@
 # Database review: scalability and fit (2026-12-21)
 
+> Update: finding 1 fixed (spec 001); findings 6 and 7 resolved by dropping the 21 unused tables and Prisma (spec 004, D7 done, D8 obsolete). D1–D6 still open, pending the user's DB redesign.
+
 Scope: `backend/schema.sql` (source of truth, 38 tables) against the queries in `backend/src`. Plan only: nothing below is applied until the user approves it.
 
 ## Verdict

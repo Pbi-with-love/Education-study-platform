@@ -1,5 +1,7 @@
 # Database Design for Education Online
 
+> **Status 2026-12-21:** `backend/schema.sql` is the source of truth (17 tables). Spec 004 removed 21 tables no code used, along with Prisma. They are marked **[REMOVED]** below and kept only as reference for the redesign: whiteboards, whiteboard_events, user_weekly_summaries, user_contributions, user_connections, topic_relations, shared_notes, shared_note_revisions, room_invites, room_daily_metrics, pomodoro_participants, notifications, event_logs, direct_messages, direct_conversations, direct_conversation_members, auth_accounts, ai_user_insights, ai_stuck_signals, ai_room_summaries, ai_interactions. All AI features were removed too (spec 004/005).
+
 ## 1. What exists in the current UI
 
 After reading the current frontend pages, these product domains already exist in the UI:
@@ -108,7 +110,7 @@ Public-facing identity for profile page.
 | created_at | timestamptz |  |
 | updated_at | timestamptz |  |
 
-### `auth_accounts`
+### `auth_accounts` [REMOVED]
 
 For Google/GitHub/login providers.
 
@@ -155,7 +157,7 @@ Supports explore filters and profile skills.
 | is_active | boolean |  |
 | created_at | timestamptz |  |
 
-### `topic_relations`
+### `topic_relations` [REMOVED]
 
 For recommendations like BFS after DFS.
 
@@ -242,7 +244,7 @@ Persistent membership.
 
 Unique key: `(room_id, user_id)`
 
-### `room_invites`
+### `room_invites` [REMOVED]
 
 | column | type | note |
 |---|---|---|
@@ -341,7 +343,7 @@ Supports `👍 🤯 ❓`.
 
 Primary key: `(message_id, user_id, reaction_code)`
 
-### `shared_notes`
+### `shared_notes` [REMOVED]
 
 Used by the center editor/collaborative notes area.
 
@@ -356,7 +358,7 @@ Used by the center editor/collaborative notes area.
 | created_at | timestamptz |  |
 | updated_at | timestamptz |  |
 
-### `shared_note_revisions`
+### `shared_note_revisions` [REMOVED]
 
 | column | type | note |
 |---|---|---|
@@ -369,7 +371,7 @@ Used by the center editor/collaborative notes area.
 
 Unique key: `(shared_note_id, version)`
 
-### `whiteboards`
+### `whiteboards` [REMOVED]
 
 | column | type | note |
 |---|---|---|
@@ -381,7 +383,7 @@ Unique key: `(shared_note_id, version)`
 | last_edited_by | uuid fk users(id) null |  |
 | updated_at | timestamptz |  |
 
-### `whiteboard_events`
+### `whiteboard_events` [REMOVED]
 
 If you want replay/audit. For very high traffic, consider moving this to an event store instead of normal Postgres table.
 
@@ -414,7 +416,7 @@ Synchronized cycles for room focus mode.
 | ended_at | timestamptz null |  |
 | sync_status | varchar(20) | `running`, `paused`, `completed`, `cancelled` |
 
-### `pomodoro_participants`
+### `pomodoro_participants` [REMOVED]
 
 | column | type | note |
 |---|---|---|
@@ -430,7 +432,7 @@ Primary key: `(pomodoro_cycle_id, user_id)`
 
 ## 4.7 AI layer
 
-### `ai_interactions`
+### `ai_interactions` [REMOVED]
 
 Any AI prompt/response inside room or dashboard.
 
@@ -450,7 +452,7 @@ Any AI prompt/response inside room or dashboard.
 | latency_ms | integer | optional |
 | created_at | timestamptz |  |
 
-### `ai_room_summaries`
+### `ai_room_summaries` [REMOVED]
 
 Room/session summaries for the floating AI panel.
 
@@ -466,7 +468,7 @@ Room/session summaries for the floating AI panel.
 | key_topics | jsonb | extracted topics |
 | created_at | timestamptz |  |
 
-### `ai_user_insights`
+### `ai_user_insights` [REMOVED]
 
 For dashboard statements like improvement and suggested next topic.
 
@@ -483,7 +485,7 @@ For dashboard statements like improvement and suggested next topic.
 | valid_to | timestamptz null | expiration |
 | created_at | timestamptz |  |
 
-### `ai_stuck_signals`
+### `ai_stuck_signals` [REMOVED]
 
 Supports proactive messages like `You seem stuck on recursion`.
 
@@ -504,7 +506,7 @@ Supports proactive messages like `You seem stuck on recursion`.
 
 ## 4.8 Social graph and messaging
 
-### `user_connections`
+### `user_connections` [REMOVED]
 
 For follow/friend/social learning network.
 
@@ -518,7 +520,7 @@ For follow/friend/social learning network.
 | created_at | timestamptz |  |
 | responded_at | timestamptz null |  |
 
-### `direct_conversations`
+### `direct_conversations` [REMOVED]
 
 | column | type | note |
 |---|---|---|
@@ -527,7 +529,7 @@ For follow/friend/social learning network.
 | created_by_user_id | uuid fk users(id) |  |
 | created_at | timestamptz |  |
 
-### `direct_conversation_members`
+### `direct_conversation_members` [REMOVED]
 
 | column | type | note |
 |---|---|---|
@@ -538,7 +540,7 @@ For follow/friend/social learning network.
 
 Primary key: `(conversation_id, user_id)`
 
-### `direct_messages`
+### `direct_messages` [REMOVED]
 
 Same structure as room messages, but separated for clarity and scaling.
 
@@ -560,7 +562,7 @@ Same structure as room messages, but separated for clarity and scaling.
 
 ## 4.9 Profile, contribution, achievements
 
-### `user_contributions`
+### `user_contributions` [REMOVED]
 
 Supports profile feed like article/tool/resource/guide.
 
@@ -626,7 +628,7 @@ Denormalized feed for profile/dashboard.
 
 ## 4.10 Notifications and search
 
-### `notifications`
+### `notifications` [REMOVED]
 
 | column | type | note |
 |---|---|---|
@@ -657,7 +659,7 @@ Later, move to Elasticsearch/OpenSearch only if scale requires it.
 
 ## 4.11 Analytics and reporting
 
-### `event_logs`
+### `event_logs` [REMOVED]
 
 Raw product events for analytics and recommendation engine.
 
@@ -693,7 +695,7 @@ Pre-aggregated stats for dashboard.
 
 Primary key: `(user_id, metric_date)`
 
-### `user_weekly_summaries`
+### `user_weekly_summaries` [REMOVED]
 
 Spotify Wrapped style output source.
 
@@ -711,7 +713,7 @@ Spotify Wrapped style output source.
 
 Unique key: `(user_id, week_start_date)`
 
-### `room_daily_metrics`
+### `room_daily_metrics` [REMOVED]
 
 For trending rooms and discover ranking.
 
