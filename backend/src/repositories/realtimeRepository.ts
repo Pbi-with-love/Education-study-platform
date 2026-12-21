@@ -17,9 +17,9 @@ export function createRealtimeRepository(db: Database) {
       );
     },
     persistChat(roomId: string, sessionId: string, userId: string, body: string) {
-      return db.query<Record<string, never>>(
+      return db.query<{ id: string; created_at: Date }>(
         `INSERT INTO room_messages (room_id, session_id, sender_user_id, message_type, body)
-         VALUES ($1, $2, $3, 'text', $4)`,
+         VALUES ($1, $2, $3, 'text', $4) RETURNING id, created_at`,
         [roomId, sessionId, userId, body],
       );
     },
@@ -72,6 +72,19 @@ export function createRealtimeRepository(db: Database) {
       return db.query<Record<string, never>>(`UPDATE study_rooms SET status = 'archived' WHERE id = $1`, [
         roomId,
       ]);
+    },
+    leaveAll(roomId: string) {
+      return db.query<Record<string, never>>(
+        `
+        UPDATE session_participants
+        SET left_at = CURRENT_TIMESTAMP
+        WHERE session_id IN (
+          SELECT id FROM room_sessions WHERE room_id = $1
+        )
+          AND left_at IS NULL
+      `,
+        [roomId],
+      );
     },
     endSessions(roomId: string) {
       return db.query<Record<string, never>>(

@@ -1,6 +1,6 @@
 import pg from 'pg';
-export function createPool(connectionString: string) {
-  return new pg.Pool({ connectionString, ssl: { rejectUnauthorized: false } });
+export function createPool(connectionString: string, production: boolean) {
+  return new pg.Pool({ connectionString, ssl: production ? { rejectUnauthorized: false } : undefined });
 }
 export type Database = Pick<pg.Pool, 'query'>;
 export function transactional<T>(pool: pg.Pool, methods: (db: Database) => T) {

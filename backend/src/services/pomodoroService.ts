@@ -25,18 +25,16 @@ export function createPomodoroService({
 
     const meta = getOrCreateMeta(roomId);
 
+    // Storage requires whole minutes. Keep the requested precision for the timer.
+    const result = await repo.startCycle(roomId, sessionId || null, userId, type, Math.ceil(duration));
+    const cycleId = result.rows[0].id;
+
     // Cancel existing pomodoro if any
     if (meta.pomodoro?.timeoutId) {
       clearTimeout(meta.pomodoro.timeoutId);
     }
 
     const endsAt = Date.now() + duration * 60 * 1000;
-
-    let cycleId: string | null = null;
-    try {
-      const result = await repo.startCycle(roomId, sessionId || null, userId, type, duration);
-      cycleId = result.rows[0].id;
-    } catch (_) {}
 
     const timeoutId = setTimeout(
       async () => {
@@ -47,7 +45,10 @@ export function createPomodoroService({
         if (cycleId) {
           try {
             await repo.completeCycle(cycleId);
-          } catch (_) {}
+          } catch (error) {
+            console.error('[socket pomodoro:ended]', error);
+            return;
+          }
         }
 
         emit('pomodoro:ended', { roomId, cycleType: type });
@@ -80,17 +81,12 @@ export function createPomodoroService({
     if (!meta?.pomodoro || meta.pomodoro.status !== 'running') return;
 
     const p = meta.pomodoro;
+    if (p.cycleId) await repo.pauseCycle(p.cycleId);
     clearTimeout(p.timeoutId!);
     p.remainingMs = Math.max(0, p.endsAt! - Date.now());
     p.endsAt = null;
     p.status = 'paused';
     p.timeoutId = null;
-
-    if (p.cycleId) {
-      try {
-        await repo.pauseCycle(p.cycleId);
-      } catch (_) {}
-    }
 
     emit('pomodoro:sync', {
       roomId,
@@ -115,6 +111,7 @@ export function createPomodoroService({
     if (!meta?.pomodoro || meta.pomodoro.status !== 'paused') return;
 
     const p = meta.pomodoro;
+    if (p.cycleId) await repo.resumeCycle(p.cycleId);
     const endsAt = Date.now() + (p.remainingMs || 0);
     const cycleId = p.cycleId;
 
@@ -126,7 +123,10 @@ export function createPomodoroService({
       if (cycleId) {
         try {
           await repo.completeCycle(cycleId);
-        } catch (_) {}
+        } catch (error) {
+          console.error('[socket pomodoro:ended]', error);
+          return;
+        }
       }
 
       emit('pomodoro:ended', { roomId, cycleType: p.cycleType });
@@ -136,12 +136,6 @@ export function createPomodoroService({
     p.remainingMs = null;
     p.status = 'running';
     p.timeoutId = timeoutId;
-
-    if (p.cycleId) {
-      try {
-        await repo.resumeCycle(p.cycleId);
-      } catch (_) {}
-    }
 
     emit('pomodoro:sync', {
       roomId,
@@ -166,13 +160,8 @@ export function createPomodoroService({
     if (!meta?.pomodoro) return;
 
     const p = meta.pomodoro;
+    if (p.cycleId) await repo.cancelCycle(p.cycleId);
     if (p.timeoutId) clearTimeout(p.timeoutId);
-
-    if (p.cycleId) {
-      try {
-        await repo.cancelCycle(p.cycleId);
-      } catch (_) {}
-    }
 
     meta.pomodoro = null;
     emit('pomodoro:ended', { roomId });

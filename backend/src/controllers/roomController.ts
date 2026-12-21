@@ -1,7 +1,10 @@
 import type { RequestHandler } from 'express';
 import type { RoomService } from '../services/roomService.ts';
 import { HttpError } from '../lib/httpError.ts';
-export function createRoomController(roomService: RoomService) {
+export function createRoomController(
+  roomService: RoomService,
+  onClosed: (roomId: string, userId: string) => void,
+) {
   const getLobby: RequestHandler = async (req, res, next) => {
     try {
       const result = await roomService.getRoomLobby(req.user.id);
@@ -50,6 +53,7 @@ export function createRoomController(roomService: RoomService) {
   const closeRoom: RequestHandler = async (req, res, next) => {
     try {
       const result = await roomService.closeRoomById(req.user.id, req.params.roomId);
+      onClosed(result.roomId, req.user.id);
       res.json(result);
     } catch (e) {
       if (e instanceof HttpError && e.status === 404)

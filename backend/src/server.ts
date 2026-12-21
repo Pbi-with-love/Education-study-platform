@@ -28,7 +28,7 @@ import { createRealtimeService } from './services/realtimeService.ts';
 import { createPomodoroService } from './services/pomodoroService.ts';
 
 const { host, port, corsOrigin } = config;
-const pool = createPool(config.databaseUrl);
+const pool = createPool(config.databaseUrl, config.nodeEnv === 'production');
 const tokens = createTokens({ config, ensureRedis: createRedis(config.redisUrl) });
 const auth = createAuthService({ repo: createAuthRepository(pool), tokens });
 const room = createRoomService({ repo: createRoomRepository(pool) });
@@ -40,7 +40,10 @@ const app = createApp({
   allowedOrigin: corsOrigin,
   probe: createHealthRepository(pool).probe,
   authRoutes: createAuthRoutes(authenticate, createAuthController(auth)),
-  roomRoutes: createRoomRoutes(authenticate, createRoomController(room)),
+  roomRoutes: createRoomRoutes(
+    authenticate,
+    createRoomController(room, (roomId, userId) => sockets.onClosed(roomId, userId)),
+  ),
   userRoutes: createUserRoutes(authenticate, createUserController(user)),
   topicRoutes: createTopicRoutes(authenticate, createTopicController(topic)),
 });
@@ -48,7 +51,12 @@ const server = http.createServer(app);
 const repo = createRealtimeRepository(pool);
 const realtime = createRealtimeService({ repo });
 const pomodoro = createPomodoroService({ repo, isHost: realtime.isHost });
-createSocketServer(server, { corsOrigin, verifyAccessToken: tokens.verifyAccessToken, realtime, pomodoro });
+const sockets = createSocketServer(server, {
+  corsOrigin,
+  verifyAccessToken: tokens.verifyAccessToken,
+  realtime,
+  pomodoro,
+});
 server.listen(port, host, () => {
   console.log(`Backend listening on http://${host}:${port}`);
 });

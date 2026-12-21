@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { createPool } from '../src/db.ts';
 import { config } from '../src/config.ts';
 
-const pool = createPool(config.databaseUrl);
+const pool = createPool(config.databaseUrl, config.nodeEnv === 'production');
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);

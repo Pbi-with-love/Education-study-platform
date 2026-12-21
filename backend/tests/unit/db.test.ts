@@ -1,0 +1,12 @@
+import { expect, test } from 'vitest';
+import { createPool } from '../../src/db.ts';
+
+test.each([true, false])('pool SSL default for production=%s', async (production) => {
+  const pool = createPool('postgres://127.0.0.1/test', production);
+  try {
+    if (production) expect(pool.options.ssl).toEqual({ rejectUnauthorized: false });
+    else expect(pool.options.ssl).toBeFalsy();
+  } finally {
+    await pool.end();
+  }
+});

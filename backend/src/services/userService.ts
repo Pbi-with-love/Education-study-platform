@@ -87,13 +87,12 @@ export function createUserService({ repo }: { repo: UserRepository }) {
     let currentStreak = 0;
 
     if (dailyResult.rows.length > 0) {
-      weeklyMinutes = dailyResult.rows.reverse().map((r) => ({
+      weeklyMinutes = dailyResult.rows.toReversed().map((r) => ({
         date: r.date,
         minutes: Number(r.minutes || 0),
       }));
       focusMinutes = dailyResult.rows.reduce((sum, r) => sum + Number(r.focus_minutes || 0), 0);
-      const sorted = [...dailyResult.rows].sort((a, b) => b.date.getTime() - a.date.getTime());
-      for (const r of sorted) {
+      for (const r of dailyResult.rows) {
         if (r.streak_day_hit) currentStreak++;
         else break;
       }
@@ -108,16 +107,16 @@ export function createUserService({ repo }: { repo: UserRepository }) {
     const totalResult = await repo.total(userId);
     const totalMinutes = Number(totalResult.rows[0]?.total_minutes || 0);
 
-    const roomsResult = await repo.rooms(userId);
-    const roomsJoined = Number(roomsResult.rows[0]?.count || 0);
+    const stats = (await repo.stats(userId)).rows[0];
 
     return {
       ok: true,
       weeklyMinutes,
       totalMinutes,
       focusMinutes: focusMinutes || Math.round(totalMinutes * 0.75),
-      roomsJoined,
+      roomsJoined: Number(stats.rooms_joined || 0),
       currentStreak,
+      messagesSent: Number(stats.messages_sent || 0),
     };
   }
 
