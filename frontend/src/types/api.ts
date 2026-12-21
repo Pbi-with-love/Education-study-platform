@@ -58,49 +58,16 @@ export interface PomodoroState {
   remainingMs: number | null;
 }
 
-export interface AiRoomMessage {
-  id: string;
-  roomId?: string;
-  sessionId?: string;
-  body: string;
-  createdAt: string;
-  senderUserId?: null;
-  senderName: string;
-  senderAvatarUrl: string | null;
-  messageType?: 'ai';
-  isQuestion?: boolean;
-}
-
-export interface AiPrivateMessage {
-  id: string;
-  body: string;
-  createdAt: string;
-  isQuestion?: boolean;
-  senderName?: string;
-  senderAvatarUrl?: string | null;
-}
-
 export interface ChatMessage {
   id: string;
   body: string;
-  messageType: 'text' | 'ai';
+  messageType: string;
   createdAt: string;
   senderUserId: string | null;
-  senderName: string;
+  senderName: string | null;
   senderAvatarUrl: string | null;
   roomId?: string;
   sessionId?: string;
-}
-
-export interface RoomQuestion {
-  id: string;
-  body: string;
-  isAnonymous: boolean;
-  senderUserId?: string;
-  senderName: string;
-  voteCount: number;
-  voters?: Record<string, boolean>;
-  createdAt: string;
 }
 
 export interface UnlockedAchievement {

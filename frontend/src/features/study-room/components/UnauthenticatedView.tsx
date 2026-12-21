@@ -11,7 +11,7 @@ export const UnauthenticatedView: React.FC<UnauthenticatedViewProps> = ({ onRequ
         <p className="text-xs uppercase tracking-[0.3em] text-blue-400 mb-4">Study Rooms</p>
         <h2 className="text-4xl md:text-5xl font-display font-bold mb-4">Login to enter live collaboration</h2>
         <p className="text-white/45 max-w-2xl mx-auto mb-8">
-          Sign in to join or create study rooms with realtime chat, voice, camera, and AI-powered assistance.
+          Sign in to join or create study rooms with realtime chat, voice, and camera.
         </p>
         <button
           onClick={onRequireLogin}

@@ -32,7 +32,7 @@ const LandingHero: React.FC<LandingHeroProps> = ({
       </h1>
       <p className="text-xl text-white/40 max-w-2xl mx-auto mb-12 leading-relaxed">
         Connect your cognitive potential to a global network of high-performance learners.
-        Real-time collaboration, AI-augmented insights, and collective growth.
+        Real-time collaboration, shared insights, and collective growth.
       </p>
       <div className="flex items-center justify-center gap-6">
         <button onClick={currentUser ? onStart : onOpenLogin} className="group px-8 py-4 bg-white text-black rounded-full font-bold text-lg flex items-center gap-2 hover:scale-105 transition-all duration-300">

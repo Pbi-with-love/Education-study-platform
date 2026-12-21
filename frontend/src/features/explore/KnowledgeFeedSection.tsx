@@ -1,5 +1,5 @@
 import React from 'react';
-import { Sparkles, BookOpen, MessageSquare, BrainCircuit } from 'lucide-react';
+import { Sparkles, BookOpen, MessageSquare } from 'lucide-react';
 import type { KnowledgeFeedItem } from '../../types/api';
 
 interface KnowledgeFeedSectionProps {
@@ -24,12 +24,8 @@ const KnowledgeFeedSection: React.FC<KnowledgeFeedSectionProps> = ({ knowledgeFe
         {knowledgeFeed.map((item) => (
           <div key={item.id} className="glass rounded-2xl p-4 md:p-5">
             <div className="flex items-start gap-4">
-              <div className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${item.messageType === 'ai' ? 'bg-blue-500/20' : 'bg-white/5'}`}>
-                {item.messageType === 'ai' ? (
-                  <BrainCircuit size={16} className="text-blue-400" />
-                ) : (
-                  <MessageSquare size={16} className="text-white/40" />
-                )}
+              <div className="w-8 h-8 rounded-xl flex items-center justify-center shrink-0 bg-white/5">
+                <MessageSquare size={16} className="text-white/40" />
               </div>
               <div className="flex-1 min-w-0">
                 <p className="text-sm text-white/80 leading-relaxed mb-2">{item.body}</p>
@@ -51,9 +47,6 @@ const KnowledgeFeedSection: React.FC<KnowledgeFeedSectionProps> = ({ knowledgeFe
                   )}
                 </div>
               </div>
-              {item.messageType === 'ai' && (
-                <span className="px-2 py-0.5 rounded-full bg-blue-500/20 text-blue-300 text-[10px] font-bold shrink-0">AI</span>
-              )}
             </div>
           </div>
         ))}

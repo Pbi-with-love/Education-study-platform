@@ -1,7 +1,5 @@
 import type { Socket } from 'socket.io-client';
 import type {
-  AiPrivateMessage,
-  AiRoomMessage,
   ChatMessage,
   Participant,
   ParticipantStatus,
@@ -9,7 +7,6 @@ import type {
   PomodoroState,
   ReactionType,
   RoomPhase,
-  RoomQuestion,
 } from './api';
 
 export interface ServerToClientEvents {
@@ -20,7 +17,6 @@ export interface ServerToClientEvents {
     selfSocketId: string;
     phase: RoomPhase;
     pomodoroState: PomodoroState | null;
-    questions: RoomQuestion[];
     isLurker: boolean;
   }) => void;
   'room:user-joined': (payload: { roomId: string; participant: Participant }) => void;
@@ -49,14 +45,6 @@ export interface ServerToClientEvents {
     reaction: ReactionType;
     userId: string;
   }) => void;
-  'question:new': (payload: RoomQuestion) => void;
-  'question:upvoted': (payload: {
-    roomId: string;
-    questionId: string;
-    voteCount: number;
-  }) => void;
-  'ai:room:new': (payload: AiRoomMessage) => void;
-  'ai:private:new': (payload: AiPrivateMessage) => void;
   'pomodoro:sync': (payload: PomodoroState) => void;
   'pomodoro:ended': (payload: { roomId: string; cycleType?: PomodoroCycleType }) => void;
   'room:closed': (payload: {
@@ -131,14 +119,6 @@ export interface ClientToServerEvents {
     messageId: string;
     reaction: ReactionType;
   }) => void;
-  'question:ask': (payload: {
-    roomId: string;
-    body: string;
-    isAnonymous: boolean;
-  }) => void;
-  'question:upvote': (payload: { roomId: string; questionId: string }) => void;
-  'ai:room:ask': (payload: { roomId: string; sessionId: string; body: string }) => void;
-  'ai:private:ask': (payload: { body: string }) => void;
   'pomodoro:start': (payload: {
     roomId: string;
     sessionId?: string | null;

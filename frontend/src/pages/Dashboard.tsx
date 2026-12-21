@@ -151,7 +151,7 @@ const Dashboard: React.FC<DashboardProps> = ({ currentUser: _currentUser }) => {
           </p>
         </div>
         <button className="w-full sm:w-auto px-6 py-3 glass rounded-xl flex items-center justify-center gap-2 font-bold hover:bg-white/10 transition-all">
-          <Sparkles size={18} className="text-blue-400" /> Generate AI Report
+          <Sparkles size={18} className="text-blue-400" /> Generate Report
         </button>
       </header>
 
@@ -274,7 +274,7 @@ const Dashboard: React.FC<DashboardProps> = ({ currentUser: _currentUser }) => {
       <div className="glass rounded-3xl p-6 md:p-8 border border-blue-500/20">
         <div className="flex items-center gap-3 mb-4">
           <Zap className="text-yellow-400" size={20} />
-          <h3 className="text-lg font-bold">AI Recap</h3>
+          <h3 className="text-lg font-bold">Recap</h3>
           <span className="px-2 py-0.5 rounded-full bg-blue-500/20 text-blue-300 text-[10px] font-bold uppercase">Smart Insights</span>
         </div>
         <p className="text-white/70 text-sm leading-relaxed">
@@ -282,7 +282,7 @@ const Dashboard: React.FC<DashboardProps> = ({ currentUser: _currentUser }) => {
             ? `Based on your ${weekSessions} active session${weekSessions !== 1 ? 's' : ''} this week, you're making real progress${topTopic ? ` in ${topTopic.name}` : ''}. Keep up the momentum! 🔥`
             : profile
             ? `Welcome back, ${profile.displayName || profile.username}! You're Level ${profile.level || 1} with ${profile.reputationScore || 0} reputation XP. Join a study room to build your skill tree and earn more achievements.`
-            : 'Start your first study session to get personalized AI insights based on your progress.'}
+            : 'Start your first study session to get personalized insights based on your progress.'}
         </p>
       </div>
     </div>

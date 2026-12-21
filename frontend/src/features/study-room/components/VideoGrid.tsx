@@ -5,7 +5,6 @@ import type { RoomParticipant } from '../types';
 import { VideoTile } from './VideoTile';
 
 interface VideoGridProps {
-  visible: boolean;
   isLurking: boolean;
   currentUser: AuthUser;
   bindLocalVideo: (el: HTMLVideoElement | null) => void;
@@ -20,7 +19,6 @@ interface VideoGridProps {
 }
 
 export const VideoGrid: React.FC<VideoGridProps> = ({
-  visible,
   isLurking,
   currentUser,
   bindLocalVideo,
@@ -34,7 +32,7 @@ export const VideoGrid: React.FC<VideoGridProps> = ({
   formattedPomodoroTime,
 }) => {
   return (
-    <div className={visible ? '' : 'hidden'}>
+    <div>
       <>
         {!isLurking && (
           <div className="rounded-[28px] glass overflow-hidden relative min-h-[280px]">
