@@ -86,8 +86,8 @@ Base URL `http://127.0.0.1:4000` (FE: `VITE_API_BASE_URL`). JSON bodies. `undefi
 ### POST /api/rooms/:roomId/join
 - Request: Bearer
 - Response: 200 `{ ok: true, room: Room (participantCount: 0), sessionId, unlockedAchievement: { name, description, code, rarity } | null, messages: [{ id, body, messageType, createdAt, senderUserId, senderName, senderAvatarUrl }] }` (last 50, oldest first; opens a session if none is open)
-- Errors: 404 `'Room not found.'`
-- Status: implemented (spec 001 baseline)
+- Errors: 404 `'Room not found.'`; 409 `'This room is closed.'` when the room's `status` is not `'active'` (archived or paused; no member row, session or session row is written) (spec 010)
+- Status: implemented (spec 001 baseline); the 409 case: planned (spec 010)
 
 ### POST /api/rooms/:roomId/leave
 - Request: Bearer; `{ sessionId }`
@@ -152,7 +152,7 @@ Status of every event: implemented (spec 001 baseline); the spec 006 notes below
 ### Client → server
 | Event | Payload | Guard | Server emits |
 |---|---|---|---|
-| `room:join` | `{ roomId, sessionId, mediaState?: { isMicOn, isCameraOn, isScreenSharing }, lurk? }` | roomId, sessionId | self `room:joined`; if not lurk: others `room:user-joined`, room `room:presence` (no AI message since spec 004) |
+| `room:join` | `{ roomId, sessionId, mediaState?: { isMicOn, isCameraOn, isScreenSharing }, lurk? }` | roomId, sessionId; room exists with `status = 'active'` (spec 010, planned: otherwise emits nothing, also for lurkers; a DB error is logged as `[socket room:join]`) | self `room:joined`; if not lurk: others `room:user-joined`, room `room:presence` (no AI message since spec 004) |
 | `room:leave` | `{ roomId }` | roomId | lurker: nothing; else others `room:presence` (if anyone left) and `room:user-left` |
 | `room:phase:set` | `{ roomId, phase: 'PROBLEM'\|'DISCUSSION'\|'SOLUTION' }` | host | room `room:phase:changed` |
 | `participant:status` | `{ roomId, status: 'coding'\|'reading'\|'stuck' }` | in room | room `participant:status` |

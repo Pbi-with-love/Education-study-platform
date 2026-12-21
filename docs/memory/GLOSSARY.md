@@ -4,6 +4,7 @@ One term per line: `Term` — meaning. Same names in specs, tests and code.
 
 - `Room` — a study room (`study_rooms`); has one host (`hostUserId`) and members (`room_members`).
 - `Host` — the user who created a room; only the host may set the phase, run the pomodoro or close the room.
+- `Closed room` — a room whose `status` is not `'active'` (`'archived'` after the host closes it; `'paused'` is allowed by the schema but unused); it cannot be joined (spec 010).
 - `Session` — one live run of a room (`room_sessions`); a room has at most one open session (`ended_at IS NULL`).
 - `Participant` — a socket present in a room's live session (in-memory presence + `session_participants`).
 - `Lurker` — a participant who joined with `lurk: true`: sees the room, is invisible to others (silent join).
