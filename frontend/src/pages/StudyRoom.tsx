@@ -16,7 +16,7 @@ import { StudyLobby } from '../features/study-room/components/StudyLobby';
 import { ActiveRoomView } from '../features/study-room/components/ActiveRoomView';
 import type { MobileTab, StudyRoomProps } from '../features/study-room/types';
 
-const StudyRoom: React.FC<StudyRoomProps> = ({ currentUser, onRequireLogin }) => {
+const StudyRoom: React.FC<StudyRoomProps> = ({ currentUser, onRequireLogin, isActive = true }) => {
   const [activeTab, setActiveTab] = useState<MobileTab>('video');
   const [isJoiningRoom, setIsJoiningRoom] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState('');
@@ -45,7 +45,7 @@ const StudyRoom: React.FC<StudyRoomProps> = ({ currentUser, onRequireLogin }) =>
   const isHost = Boolean(currentRoom && currentUser && currentRoom.hostUserId === currentUser.id);
   const roomId = currentRoom?.id ?? null;
 
-  const lobbyState = useLobby({ currentUser, onError: setErrorMessage });
+  const lobbyState = useLobby({ currentUser, onError: setErrorMessage, active: isActive && !currentRoom });
   const localMedia = useLocalMedia({ socket, roomId, onError: setErrorMessage });
   const chat = useChat({ socket, roomId, sessionId: currentSessionId, currentUserId: currentUser?.id ?? null });
   const pomodoro = usePomodoro({ socket, roomId, sessionId: currentSessionId, onStatusMessage: setRoomStatusMessage });
@@ -78,13 +78,12 @@ const StudyRoom: React.FC<StudyRoomProps> = ({ currentUser, onRequireLogin }) =>
     },
     onInitiateOffer: (targetSocketId) => webRtc.initiateOffer(targetSocketId),
     onPeerLeave: (socketId) => webRtc.closePeer(socketId),
-    onRoomClosed: async (message) => {
+    onRoomClosed: (message) => {
       webRtc.teardownPeers();
       localMedia.stopLocalStream();
       disconnectSocket();
       resetRoomUi();
       setRoomStatusMessage(message);
-      await lobbyState.loadLobby();
     },
     onStatusMessage: setRoomStatusMessage,
     onError: setErrorMessage,
@@ -209,7 +208,6 @@ const StudyRoom: React.FC<StudyRoomProps> = ({ currentUser, onRequireLogin }) =>
     resetRoomUi();
     setIsLurking(false);
     setRoomStatusMessage('You left the room. Pick up another session whenever you are ready.');
-    await lobbyState.loadLobby();
   }
 
   if (!currentUser) return <UnauthenticatedView onRequireLogin={onRequireLogin} />;

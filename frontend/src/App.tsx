@@ -197,6 +197,7 @@ const App: React.FC = () => {
               <StudyRoom
                 currentUser={currentUser}
                 onRequireLogin={() => handleOpenLogin('login')}
+                isActive={screen === 'study'}
               />
             </div>
           </main>

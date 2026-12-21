@@ -137,7 +137,7 @@ export interface UserMetricsResponse {
   focusMinutes: number;
   roomsJoined: number;
   currentStreak: number;
-  messagesSent?: number;
+  messagesSent: number;
 }
 
 export interface SkillNode {
