@@ -8,7 +8,7 @@ const pool = createPool(config.databaseUrl);
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
-const schemaPath = path.resolve(__dirname, '..', 'schema.sql');
+const schemaPath = path.resolve(__dirname, '..', process.argv[2] ?? 'schema.sql');
 
 async function main() {
   const sql = await fs.readFile(schemaPath, 'utf8');

@@ -1,8 +1,7 @@
 import { test, expect, vi } from 'vitest';
 import { setup, expectNoEvent } from '../../helpers/socket.ts';
 import { db, iso } from '../../helpers/fixtures.ts';
-import { requests } from '../../helpers/gemini-fetch.ts';
-test('trim, persist and trigger a challenge on the fifth discussion message', async () => {
+test('trim and persist five discussion messages', async () => {
   const { account, host, ids, both } = await setup();
   host.emit('chat:send', { ...ids, body: ' ' });
   await expectNoEvent(host, 'chat:new');
@@ -23,12 +22,15 @@ test('trim, persist and trigger a challenge on the fifth discussion message', as
         messageType: 'text',
       });
     }
-    expect(await both('ai:room:new')).toMatchObject({ ...ids, body: 'canned' });
-    expect(requests[0].contents[0].parts[0].text).toContain('Introduce a challenging counterpoint');
-    expect(
-      (await db.query("SELECT id FROM room_messages WHERE room_id=$1 AND message_type='text'", [ids.roomId]))
-        .rowCount,
-    ).toBe(5);
+    await vi.waitFor(
+      async () => {
+        expect(
+          (await db.query("SELECT id FROM room_messages WHERE room_id=$1 AND message_type='text'", [ids.roomId]))
+            .rowCount,
+        ).toBe(5);
+      },
+      { timeout: 3000 },
+    );
   } finally {
     random.mockRestore();
   }

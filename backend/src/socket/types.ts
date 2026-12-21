@@ -20,10 +20,6 @@ type Events = {
   'chat:send': Session & { body: string };
   'reaction:send': Reaction;
   'reaction:remove': Reaction;
-  'question:ask': Room & { body: string; isAnonymous: boolean };
-  'question:upvote': Room & { questionId: string };
-  'ai:room:ask': Session & { body: string };
-  'ai:private:ask': { body: string };
   'pomodoro:start': Cycle;
   'pomodoro:pause': Room;
   'pomodoro:resume': Room;
@@ -35,7 +31,6 @@ export type Outgoing = Record<string, (data: object) => void>;
 export type Data = { user: AuthRow; roomId?: string | null; sessionId?: string | null; isLurker?: boolean };
 export type RoomSocket = Socket<Incoming, Outgoing, Outgoing, Data>;
 export type RoomServer = Server<Incoming, Outgoing, Outgoing, Data>;
-export type Broadcast = (roomId: string, sessionId: string, text: string) => Promise<void>;
 import type { createPomodoroService } from '../services/pomodoroService.ts';
 export type HandlerDeps = {
   pomodoro: ReturnType<typeof createPomodoroService>;
@@ -43,5 +38,4 @@ export type HandlerDeps = {
   socket: RoomSocket;
   store: RoomStore;
   realtime: RealtimeService;
-  broadcast: Broadcast;
 };

@@ -19,7 +19,6 @@ import { config } from './config.ts';
 import { createPool } from './db.ts';
 import { createRedis } from './redis.ts';
 import { createTokens } from './lib/auth.ts';
-import { createGeminiAiClient } from './ai/index.ts';
 import { createApp } from './app.ts';
 import { createAuthenticate } from './middleware/authenticate.ts';
 import { createHealthRepository } from './repositories/healthRepository.ts';
@@ -46,9 +45,8 @@ const app = createApp({
   topicRoutes: createTopicRoutes(authenticate, createTopicController(topic)),
 });
 const server = http.createServer(app);
-const ai = createGeminiAiClient(config.geminiApiKey);
 const repo = createRealtimeRepository(pool);
-const realtime = createRealtimeService({ repo, ai });
+const realtime = createRealtimeService({ repo });
 const pomodoro = createPomodoroService({ repo, isHost: realtime.isHost });
 createSocketServer(server, { corsOrigin, verifyAccessToken: tokens.verifyAccessToken, realtime, pomodoro });
 server.listen(port, host, () => {
