@@ -34,8 +34,8 @@ export function createRoomController(
       const result = await roomService.joinRoomById(req.user.id, req.params.roomId);
       res.json(result);
     } catch (e) {
-      if (e instanceof HttpError && e.status === 404)
-        return res.status(404).json({ ok: false, message: e.message });
+      if (e instanceof HttpError && (e.status === 404 || e.status === 409))
+        return res.status(e.status).json({ ok: false, message: e.message });
       next(e);
     }
   };

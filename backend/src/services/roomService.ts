@@ -158,6 +158,9 @@ export function createRoomService({ repo }: { repo: RoomRepository }) {
       if (!room) {
         throw new HttpError('Room not found.', 404);
       }
+      if (room.status !== 'active') {
+        throw new HttpError('This room is closed.', 409);
+      }
 
       await upsertRoomMember(client, {
         roomId,

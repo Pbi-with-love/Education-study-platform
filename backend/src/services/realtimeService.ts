@@ -10,6 +10,10 @@ export function createRealtimeService({ repo }: { repo: RealtimeRepository }) {
     return result.rows[0] || null;
   }
 
+  async function isActive(roomId: string) {
+    return (await loadRoom(roomId))?.status === 'active';
+  }
+
   async function isHost(roomId: string, userId: string) {
     const room = await loadRoom(roomId);
     return Boolean(room && room.host_user_id === userId);
@@ -21,6 +25,7 @@ export function createRealtimeService({ repo }: { repo: RealtimeRepository }) {
   }
   return {
     loadSocketUser,
+    isActive,
     isHost,
     close,
     recordChat: repo.persistChat,
