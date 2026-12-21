@@ -175,13 +175,15 @@ const Dashboard: React.FC<DashboardProps> = ({ currentUser: _currentUser }) => {
           </div>
           <div className="h-48 md:h-64 flex items-end justify-between gap-2 md:gap-4">
             {chartData.map((day, i) => (
-              <div key={i} className="flex-1 flex flex-col items-center gap-3 md:gap-4">
-                <motion.div
-                  initial={{ height: 0 }}
-                  animate={{ height: `${Math.max(day.pct, 2)}%` }}
-                  transition={{ duration: 1, delay: i * 0.1 }}
-                  className={`w-full rounded-t-lg md:rounded-t-xl bg-gradient-to-t ${day.pct > 60 ? 'from-blue-600 to-blue-400' : 'from-white/5 to-white/10'}`}
-                />
+              <div key={i} className="flex-1 h-full flex flex-col items-center gap-3 md:gap-4">
+                <div className="flex-1 min-h-0 w-full flex items-end">
+                  <motion.div
+                    initial={{ height: 0 }}
+                    animate={{ height: `${Math.max(day.pct, 2)}%` }}
+                    transition={{ duration: 1, delay: i * 0.1 }}
+                    className={`w-full rounded-t-lg md:rounded-t-xl bg-gradient-to-t ${day.pct > 60 ? 'from-blue-600 to-blue-400' : 'from-white/5 to-white/10'}`}
+                  />
+                </div>
                 <span className="text-[8px] md:text-[10px] font-bold text-fg-subtle uppercase">{day.label}</span>
               </div>
             ))}
