@@ -14,6 +14,7 @@ import type { ScreenId } from '../../types/api';
 interface SidebarProps {
   currentScreen: ScreenId;
   setScreen: (screen: ScreenId) => void;
+  onLogout: () => void | Promise<void>;
 }
 
 interface NavItem {
@@ -29,7 +30,7 @@ const items: NavItem[] = [
   { id: 'study', icon: BookOpen, label: 'Study Room' },
 ];
 
-const Sidebar: React.FC<SidebarProps> = ({ currentScreen, setScreen }) => {
+const Sidebar: React.FC<SidebarProps> = ({ currentScreen, setScreen, onLogout }) => {
   return (
     <>
       {/* Desktop Sidebar */}
@@ -78,6 +79,7 @@ const Sidebar: React.FC<SidebarProps> = ({ currentScreen, setScreen }) => {
           <button
             type="button"
             aria-label="Log out"
+            onClick={onLogout}
             className="text-fg-muted hover:text-red-400 transition-colors"
           >
             <LogOut size={24} />
