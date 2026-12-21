@@ -91,5 +91,5 @@ test('room lifecycle, history and knowledge feed', async () => {
       ])
     ).rows,
   ).toEqual([]);
-  expect((await action('join').expect(200)).body.sessionId).not.toBe(sessionId);
+  await action('join').expect(409, error('This room is closed.'));
 });
