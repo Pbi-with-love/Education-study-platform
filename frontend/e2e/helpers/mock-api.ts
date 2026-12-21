@@ -1,0 +1,129 @@
+import type { Page } from '@playwright/test';
+import {
+  fixtureJoinResponse,
+  fixtureKnowledgeFeed,
+  fixtureLastSession,
+  fixtureLobby,
+  fixtureSkillTree,
+  fixtureTrendingTopics,
+  fixtureUser,
+  fixtureUserAchievements,
+  fixtureUserFeed,
+  fixtureUserMetrics,
+  fixtureUserProfile,
+} from '../../tests/helpers/fixtures';
+
+const AVATAR_SVG =
+  '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><rect width="64" height="64" fill="#3b82f6"/><circle cx="32" cy="24" r="12" fill="#e0f2fe"/><rect x="16" y="40" width="32" height="18" rx="9" fill="#e0f2fe"/></svg>';
+
+const BANNER_SVG =
+  '<svg xmlns="http://www.w3.org/2000/svg" width="800" height="400"><rect width="800" height="400" fill="#0f172a"/></svg>';
+
+export async function installMockApi(page: Page) {
+  let loggedIn = false;
+
+  // Deterministic external assets so screenshots never depend on network/CDN
+  await page.route('https://api.dicebear.com/**', (route) =>
+    route.fulfill({ status: 200, contentType: 'image/svg+xml', body: AVATAR_SVG }),
+  );
+  await page.route('https://images.unsplash.com/**', (route) =>
+    route.fulfill({ status: 200, contentType: 'image/svg+xml', body: BANNER_SVG }),
+  );
+
+  await page.route('http://127.0.0.1:4999/api/**', async (route) => {
+    const req = route.request();
+    const url = new URL(req.url());
+    const method = req.method().toUpperCase();
+    const path = url.pathname;
+
+    const json = (status: number, body: unknown) =>
+      route.fulfill({
+        status,
+        contentType: 'application/json',
+        headers: {
+          'access-control-allow-origin': 'http://127.0.0.1:3100',
+          'access-control-allow-credentials': 'true',
+        },
+        body: JSON.stringify(body),
+      });
+
+    if (method === 'OPTIONS') {
+      return route.fulfill({
+        status: 204,
+        headers: {
+          'access-control-allow-origin': 'http://127.0.0.1:3100',
+          'access-control-allow-credentials': 'true',
+          'access-control-allow-methods': 'GET,POST,PUT,DELETE,OPTIONS',
+          'access-control-allow-headers': 'Content-Type,Authorization',
+        },
+      });
+    }
+
+    if (method === 'POST' && path === '/api/auth/refresh') {
+      if (!loggedIn) {
+        return json(401, { ok: false, message: 'Refresh token is required.' });
+      }
+      return json(200, { ok: true, accessToken: 'e2e-access-token', user: fixtureUser });
+    }
+
+    if (method === 'POST' && path === '/api/auth/login') {
+      loggedIn = true;
+      return json(200, { ok: true, accessToken: 'e2e-access-token', user: fixtureUser });
+    }
+
+    if (method === 'GET' && path === '/api/auth/me') {
+      return json(200, { ok: true, user: fixtureUser });
+    }
+
+    if (method === 'POST' && path === '/api/auth/logout') {
+      loggedIn = false;
+      return json(200, { ok: true, message: 'Logged out successfully.' });
+    }
+
+    if (method === 'GET' && path === '/api/rooms') {
+      return json(200, fixtureLobby);
+    }
+
+    if (method === 'GET' && path === '/api/topics/trending') {
+      return json(200, fixtureTrendingTopics);
+    }
+
+    if (method === 'GET' && path === '/api/rooms/knowledge-feed') {
+      return json(200, fixtureKnowledgeFeed);
+    }
+
+    if (method === 'GET' && path === '/api/users/last-session') {
+      return json(200, fixtureLastSession);
+    }
+
+    if (method === 'GET' && path === '/api/users/metrics') {
+      return json(200, fixtureUserMetrics);
+    }
+
+    if (method === 'GET' && path === '/api/users/achievements') {
+      return json(200, fixtureUserAchievements);
+    }
+
+    if (method === 'GET' && path === '/api/users/profile') {
+      return json(200, fixtureUserProfile);
+    }
+
+    if (method === 'GET' && path === '/api/users/skill-tree') {
+      return json(200, fixtureSkillTree);
+    }
+
+    if (method === 'GET' && path === '/api/users/feed') {
+      return json(200, fixtureUserFeed);
+    }
+
+    if (method === 'POST' && path === '/api/rooms/room-1/join') {
+      return json(200, fixtureJoinResponse);
+    }
+
+    if (method === 'POST' && path === '/api/rooms/room-1/leave') {
+      return json(200, { ok: true, message: 'Left room successfully.' });
+    }
+
+    return json(404, { ok: false, message: `Unmocked endpoint: ${method} ${path}` });
+  });
+}

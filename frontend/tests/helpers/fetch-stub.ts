@@ -1,0 +1,102 @@
+import { vi } from 'vitest';
+
+export interface RecordedFetchCall {
+  method: string;
+  path: string;
+  url: string;
+  headers: Record<string, string>;
+  body: string | null;
+  jsonBody: unknown;
+}
+
+export interface StubResponse {
+  status?: number;
+  body?: unknown;
+  rawText?: string;
+}
+
+type RouteHandler = StubResponse | ((req: RecordedFetchCall) => StubResponse | Promise<StubResponse>);
+
+function headersToObject(headers: HeadersInit | undefined): Record<string, string> {
+  const result: Record<string, string> = {};
+  if (!headers) return result;
+  const h = new Headers(headers);
+  h.forEach((value, key) => {
+    result[key.toLowerCase()] = value;
+  });
+  return result;
+}
+
+export function installFetchStub(routes: Record<string, RouteHandler> = {}) {
+  const routeMap = new Map<string, RouteHandler[]>();
+  const calls: RecordedFetchCall[] = [];
+
+  for (const [key, handler] of Object.entries(routes)) {
+    routeMap.set(key.toUpperCase(), [handler]);
+  }
+
+  function routeKey(method: string, path: string) {
+    return `${method.toUpperCase()} ${path}`;
+  }
+
+  function setRoute(method: string, path: string, ...handlers: RouteHandler[]) {
+    routeMap.set(routeKey(method, path), handlers);
+  }
+
+  const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    const urlStr = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+    const url = new URL(urlStr, 'http://localhost:4000');
+    const method = (init?.method || 'GET').toUpperCase();
+    const path = url.pathname + url.search;
+    const body = typeof init?.body === 'string' ? init.body : null;
+    let jsonBody: unknown = null;
+    if (body) {
+      try {
+        jsonBody = JSON.parse(body);
+      } catch {
+        jsonBody = null;
+      }
+    }
+
+    const recorded: RecordedFetchCall = {
+      method,
+      path,
+      url: urlStr,
+      headers: headersToObject(init?.headers),
+      body,
+      jsonBody,
+    };
+    calls.push(recorded);
+
+    const key = routeKey(method, path);
+    const queue = routeMap.get(key) || routeMap.get(key.toUpperCase());
+    if (!queue || queue.length === 0) {
+      throw new Error(`Unexpected fetch request: ${method} ${path}`);
+    }
+
+    const handler = queue.length > 1 ? queue.shift()! : queue[0];
+    const res = typeof handler === 'function' ? await handler(recorded) : handler;
+    const status = res.status ?? 200;
+    const textValue = res.rawText !== undefined ? res.rawText : res.body !== undefined ? JSON.stringify(res.body) : '';
+
+    return {
+      ok: status >= 200 && status < 300,
+      status,
+      headers: new Headers({ 'content-type': 'application/json' }),
+      text: async () => textValue,
+      json: async () => (textValue ? JSON.parse(textValue) : {}),
+    } as unknown as Response;
+  });
+
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = fetchMock as unknown as typeof fetch;
+
+  return {
+    calls,
+    fetchMock,
+    setRoute,
+    restore() {
+      globalThis.fetch = originalFetch;
+    },
+  };
+}

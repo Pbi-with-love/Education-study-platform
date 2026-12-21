@@ -1,0 +1,277 @@
+export const fixtureUser = {
+  id: 'user-1',
+  email: 'alex@example.com',
+  username: 'alexrivera',
+  displayName: 'Alex Rivera',
+  avatarUrl: 'https://api.dicebear.com/7.x/avataaars/svg?seed=alex',
+  headline: 'Distributed Systems Learner',
+  level: 4,
+};
+
+export const fixtureOtherUser = {
+  id: 'user-2',
+  email: 'maya@example.com',
+  username: 'mayachen',
+  displayName: 'Maya Chen',
+  avatarUrl: 'https://api.dicebear.com/7.x/avataaars/svg?seed=maya',
+  headline: 'ML Researcher',
+  level: 6,
+};
+
+export const fixturePublicRoom = {
+  id: 'room-1',
+  title: 'DSA - Graph Sprint',
+  slug: 'dsa-graph-sprint',
+  description: 'Focused graph algorithms practice with live discussion.',
+  roomType: 'focus',
+  difficultyLevel: 'intermediate',
+  visibility: 'public',
+  status: 'active',
+  hostUserId: 'user-1',
+  hostName: 'Alex Rivera',
+  topic: 'Algorithms',
+  participantCount: 2,
+  coverImageUrl: null,
+  activeSessionId: 'session-1',
+  createdAt: '2026-12-20T10:00:00.000Z',
+};
+
+export const fixtureHistoryRoom = {
+  id: 'room-2',
+  title: 'React Architecture Clinic',
+  slug: 'react-architecture-clinic',
+  description: 'Deep dive into state management and hooks.',
+  roomType: 'discussion',
+  difficultyLevel: 'advanced',
+  visibility: 'public',
+  status: 'active',
+  hostUserId: 'user-2',
+  hostName: 'Maya Chen',
+  topic: 'Frontend',
+  participantCount: 1,
+  joinedAt: '2026-12-19T12:00:00.000Z',
+  lastJoinedAt: '2026-12-20T09:00:00.000Z',
+  coverImageUrl: null,
+  activeSessionId: 'session-2',
+  createdAt: '2026-12-18T10:00:00.000Z',
+};
+
+export const fixtureLobby = {
+  ok: true,
+  publicRooms: [fixturePublicRoom],
+  history: [fixtureHistoryRoom],
+};
+
+export const fixtureLastSession = {
+  ok: true,
+  room: {
+    id: fixtureHistoryRoom.id,
+    title: fixtureHistoryRoom.title,
+    slug: fixtureHistoryRoom.slug,
+    description: fixtureHistoryRoom.description,
+    roomType: fixtureHistoryRoom.roomType,
+    status: fixtureHistoryRoom.status,
+    lastJoinedAt: fixtureHistoryRoom.lastJoinedAt,
+    hostName: fixtureHistoryRoom.hostName,
+    topic: fixtureHistoryRoom.topic,
+    activeSessionId: fixtureHistoryRoom.activeSessionId,
+  },
+};
+
+export const fixtureParticipant = {
+  socketId: 'sock-maya',
+  userId: fixtureOtherUser.id,
+  username: fixtureOtherUser.username,
+  displayName: fixtureOtherUser.displayName,
+  avatarUrl: fixtureOtherUser.avatarUrl,
+  headline: fixtureOtherUser.headline,
+  level: fixtureOtherUser.level,
+  isMicOn: true,
+  isCameraOn: false,
+  isScreenSharing: false,
+  status: 'coding' as const,
+};
+
+export const fixtureJoinResponse = {
+  ok: true,
+  room: { ...fixturePublicRoom, participantCount: 0 },
+  sessionId: 'session-1',
+  unlockedAchievement: null,
+  messages: [
+    {
+      id: 'msg-hist-1',
+      body: 'Welcome to the graph sprint!',
+      messageType: 'text',
+      createdAt: '2026-12-20T10:05:00.000Z',
+      senderUserId: fixtureOtherUser.id,
+      senderName: fixtureOtherUser.displayName,
+      senderAvatarUrl: fixtureOtherUser.avatarUrl,
+    },
+  ],
+};
+
+export const fixtureRoomJoinedPayload = {
+  roomId: fixturePublicRoom.id,
+  sessionId: 'session-1',
+  participants: [fixtureParticipant],
+  selfSocketId: 'sock-self',
+  phase: 'DISCUSSION' as const,
+  pomodoroState: null,
+  questions: [
+    {
+      id: 'q-1',
+      body: 'When should we prefer Dijkstra over Bellman-Ford?',
+      isAnonymous: false,
+      senderUserId: fixtureOtherUser.id,
+      senderName: fixtureOtherUser.displayName,
+      voteCount: 3,
+      voters: {},
+      createdAt: '2026-12-20T10:06:00.000Z',
+    },
+  ],
+  isLurker: false,
+};
+
+export const fixtureTrendingTopics = {
+  ok: true,
+  topics: [
+    {
+      id: 'topic-1',
+      name: 'Algorithms',
+      category: 'programming',
+      slug: 'algorithms',
+      levelHint: 'intermediate',
+      roomCount: 3,
+      learnerCount: 24,
+    },
+    {
+      id: 'topic-2',
+      name: 'System Design',
+      category: 'engineering',
+      slug: 'system-design',
+      levelHint: 'advanced',
+      roomCount: 2,
+      learnerCount: 18,
+    },
+  ],
+};
+
+export const fixtureKnowledgeFeed = {
+  ok: true,
+  feed: [
+    {
+      id: 'kf-1',
+      body: 'Use BFS for unweighted shortest paths in O(V + E) time.',
+      createdAt: '2026-12-20T10:15:00.000Z',
+      messageType: 'ai' as const,
+      roomId: 'room-1',
+      roomTitle: 'DSA - Graph Sprint',
+      senderName: 'AI Assistant',
+      reactionCount: 5,
+    },
+  ],
+};
+
+export const fixtureUserProfile = {
+  ok: true,
+  user: {
+    id: fixtureUser.id,
+    email: fixtureUser.email,
+    username: fixtureUser.username,
+    displayName: fixtureUser.displayName,
+    avatarUrl: fixtureUser.avatarUrl,
+    bio: 'Exploring graph theory and distributed consensus.',
+    headline: fixtureUser.headline,
+    level: fixtureUser.level,
+    reputationScore: '240.00',
+  },
+  stats: {
+    roomsJoined: 12,
+    messagesSent: 85,
+    achievementCount: 2,
+  },
+  achievements: [
+    {
+      code: 'FIRST_ROOM',
+      name: 'First Room',
+      description: 'Joined your first study room.',
+      rarity: 'common',
+      earned_at: '2026-12-15T08:00:00.000Z',
+    },
+  ],
+};
+
+export const fixtureUserMetrics = {
+  ok: true,
+  weeklyMinutes: [
+    { date: '2026-12-14', minutes: 45 },
+    { date: '2026-12-15', minutes: 90 },
+    { date: '2026-12-16', minutes: 60 },
+  ],
+  totalMinutes: 360,
+  focusMinutes: 240,
+  roomsJoined: 12,
+  currentStreak: 4,
+};
+
+export const fixtureSkillTree = {
+  ok: true,
+  skills: [
+    {
+      name: 'Algorithms',
+      category: 'programming',
+      slug: 'algorithms',
+      proficiencyScore: 78,
+      confidenceScore: 80,
+      sessionsJoined: 6,
+      totalMinutes: 210,
+    },
+    {
+      name: 'System Design',
+      category: 'engineering',
+      slug: 'system-design',
+      proficiencyScore: 62,
+      confidenceScore: 65,
+      sessionsJoined: 4,
+      totalMinutes: 150,
+    },
+  ],
+};
+
+export const fixtureUserAchievements = {
+  ok: true,
+  achievements: [
+    {
+      code: 'FIRST_ROOM',
+      name: 'First Room',
+      description: 'Joined your first study room.',
+      icon_name: 'trophy',
+      rarity: 'common',
+      earned_at: '2026-12-15T08:00:00.000Z',
+    },
+    {
+      code: 'FOCUS_MASTER',
+      name: 'Focus Master',
+      description: 'Completed 5 Pomodoro focus sessions.',
+      icon_name: 'flame',
+      rarity: 'rare',
+      earned_at: '2026-12-18T14:00:00.000Z',
+    },
+  ],
+};
+
+export const fixtureUserFeed = {
+  ok: true,
+  feed: [
+    {
+      id: 'act-1',
+      activity_type: 'room_join',
+      entity_type: 'room',
+      summary: 'Joined DSA - Graph Sprint',
+      metadata: {},
+      created_at: '2026-12-20T09:30:00.000Z',
+      actor_name: 'Alex Rivera',
+      actor_avatar: fixtureUser.avatarUrl,
+    },
+  ],
+};
