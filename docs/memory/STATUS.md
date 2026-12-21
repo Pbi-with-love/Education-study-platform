@@ -6,9 +6,10 @@ Topic: Education Online
 - 2026-12-21: spec 001 BE TypeScript refactor merged (939c4de). API contract unchanged; `/api/users/metrics` 500 fixed.
 - 2026-12-21: spec 002 FE TypeScript refactor merged (3c0b986). Live-BE check pending for the integrate step.
 - 2026-12-21: spec 004 BE remove AI and unused tables merged (351f879). BE has no AI/Prisma, 17 tables. USER ACTION: run `npm run db:drop-unused` in `backend/` to drop the 21 tables from the dev DB (agents did not run it).
+- 2026-12-21: spec 005 FE remove AI and questions merged (reviewer PASS round 2). FE no longer references `question:*`/`ai:*` events.
 
 ## In progress
-- Spec 005 fe-remove-ai-and-questions (FE still references removed `question:*`/`ai:*` events until it lands).
+- Next: spec 003 UI audit, then integrate.
 
 ## Blockers
 - Spec 002 reviewer risk: StudyRoom emits room:join before hook listeners bind (safe today because the socket is always disconnected before join; bind-before-emit if that changes).
