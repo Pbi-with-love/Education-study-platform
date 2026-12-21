@@ -89,7 +89,7 @@ export const RoomHeader: React.FC<RoomHeaderProps> = ({
                   type="button"
                   aria-label={pomodoroState.status === 'running' ? 'Pause Pomodoro' : 'Resume Pomodoro'}
                   onClick={onTogglePomodoro}
-                  className="text-fg-muted hover:text-fg transition-colors ml-1"
+                  className="p-2.5 rounded-xl text-fg-muted hover:text-fg transition-colors ml-1"
                 >
                   {pomodoroState.status === 'running' ? <Pause size={13} /> : <Play size={13} />}
                 </button>
@@ -99,7 +99,7 @@ export const RoomHeader: React.FC<RoomHeaderProps> = ({
                   type="button"
                   aria-label="Cancel Pomodoro"
                   onClick={onCancelPomodoro}
-                  className="text-fg-subtle hover:text-red-300 transition-colors"
+                  className="p-2.5 rounded-xl text-fg-subtle hover:text-red-300 transition-colors"
                 >
                   <StopCircle size={13} />
                 </button>
@@ -184,13 +184,12 @@ export const RoomHeader: React.FC<RoomHeaderProps> = ({
           {isHost && (
             <button
               type="button"
-              aria-label={isClosingRoom ? 'Closing room' : 'Close room'}
               onClick={onCloseRoom}
               disabled={isClosingRoom}
               className="px-3 py-2.5 rounded-xl bg-white/5 text-white/70 hover:bg-white/10 transition-colors text-sm font-semibold inline-flex items-center gap-2 disabled:opacity-60"
             >
               <CircleX size={16} />
-              <span className="hidden md:inline">{isClosingRoom ? 'Closing...' : 'Close'}</span>
+              <span className="sr-only md:not-sr-only">{isClosingRoom ? 'Closing...' : 'Close'}</span>
             </button>
           )}
           <button

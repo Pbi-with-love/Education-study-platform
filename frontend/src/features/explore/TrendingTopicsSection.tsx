@@ -121,7 +121,7 @@ const TrendingTopicsSection: React.FC<TrendingTopicsSectionProps> = ({
                 <button
                   type="button"
                   onClick={onJoinRoom}
-                  aria-label={`Find rooms for ${topic.name}`}
+                  aria-label={`Open study rooms for ${topic.name}`}
                   className="w-9 h-9 md:w-10 md:h-10 rounded-xl bg-white/5 flex items-center justify-center group-hover:bg-blue-500 group-hover:text-white transition-all"
                 >
                   <Play size={14} />
