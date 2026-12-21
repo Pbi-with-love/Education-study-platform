@@ -16,14 +16,6 @@ export function createRealtimeRepository(db: Database) {
         [roomId],
       );
     },
-    persistAi(roomId: string, sessionId: string, body: string) {
-      return db.query<{ id: string; created_at: Date }>(
-        `INSERT INTO room_messages (room_id, session_id, sender_user_id, message_type, body)
-     VALUES ($1, $2, NULL, 'ai', $3)
-     RETURNING id, created_at`,
-        [roomId, sessionId, body],
-      );
-    },
     persistChat(roomId: string, sessionId: string, userId: string, body: string) {
       return db.query<Record<string, never>>(
         `INSERT INTO room_messages (room_id, session_id, sender_user_id, message_type, body)

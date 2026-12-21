@@ -48,7 +48,7 @@ export async function setup(pair = true) {
   await presence;
   const guest = await connect((await register()).token);
   if (pair) {
-    const ready = Promise.all([host, guest].map((s) => waitFor(s, 'ai:room:new')));
+    const ready = Promise.all([host, guest].map((s) => waitFor(s, 'room:presence')));
     guest.emit('room:join', ids);
     await ready;
   }

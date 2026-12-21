@@ -1,7 +1,7 @@
 import { test, expect } from 'vitest';
 import { setup, waitFor, expectNoEvent } from '../../helpers/socket.ts';
-import { str, iso } from '../../helpers/fixtures.ts';
-test('visible joins, silent lurkers, welcome, host phase, leave and disconnect', async () => {
+import { str } from '../../helpers/fixtures.ts';
+test('visible joins, silent lurkers, host phase, leave and disconnect', async () => {
   const { account, host, guest, ids, first, both } = await setup(false);
   const { roomId } = ids;
   const base = {
@@ -10,7 +10,6 @@ test('visible joins, silent lurkers, welcome, host phase, leave and disconnect',
     selfSocketId: host.id,
     phase: 'PROBLEM',
     pomodoroState: null,
-    questions: [],
     isLurker: false,
   };
   expect(first).toEqual(base);
@@ -41,7 +40,6 @@ test('visible joins, silent lurkers, welcome, host phase, leave and disconnect',
   const joined = waitFor(guest, 'room:joined'),
     notice = waitFor(host, 'room:user-joined'),
     presence = both('room:presence'),
-    welcome = both('ai:room:new'),
     silent = expectNoEvent(guest, 'room:user-joined');
   guest.emit('room:join', { ...ids, mediaState: { isMicOn: true } });
   expect(await joined).toEqual(other);
@@ -57,16 +55,6 @@ test('visible joins, silent lurkers, welcome, host phase, leave and disconnect',
     },
   });
   expect(await presence).toEqual({ roomId, participants: [participant, (await notice).participant] });
-  expect(await welcome).toEqual({
-    ...ids,
-    id: expect.stringMatching(/^ai-/),
-    createdAt: iso,
-    senderUserId: null,
-    senderName: 'NexusAI',
-    senderAvatarUrl: 'https://api.dicebear.com/7.x/bottts/svg?seed=nexus-ai',
-    body: '👋 Welcome **Ada** to the room!',
-    messageType: 'ai',
-  });
   await silent;
   guest.emit('room:phase:set', { roomId, phase: 'SOLUTION' });
   host.emit('room:phase:set', { roomId, phase: 'invalid' });
@@ -83,7 +71,7 @@ test('visible joins, silent lurkers, welcome, host phase, leave and disconnect',
     expect(await remaining).toEqual({ roomId, participants: [participant] });
     if (!disconnect) {
       guest.emit('room:join', ids);
-      await both('ai:room:new');
+      await both('room:presence');
     }
   }
 });

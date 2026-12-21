@@ -10,7 +10,6 @@ function required(name: 'JWT_ACCESS_SECRET' | 'JWT_REFRESH_SECRET') {
 export const config = Object.freeze({
   databaseUrl: env.DATABASE_URL,
   redisUrl: env.REDIS_URL,
-  geminiApiKey: env.GEMINI_API_KEY,
   get jwtAccessSecret() {
     return required('JWT_ACCESS_SECRET');
   },

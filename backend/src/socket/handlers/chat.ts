@@ -1,5 +1,5 @@
 import type { HandlerDeps } from '../types.ts';
-export function registerChat({ io, socket, store, realtime, broadcast }: HandlerDeps) {
+export function registerChat({ io, socket, realtime }: HandlerDeps) {
   socket.on('chat:send', ({ roomId, sessionId, body }) => {
     const trimmedBody = String(body || '').trim();
     if (!roomId || !sessionId || !trimmedBody) return;
@@ -22,6 +22,6 @@ export function registerChat({ io, socket, store, realtime, broadcast }: Handler
       messageType: 'text',
     });
 
-    realtime.recordChat(store, broadcast, roomId, sessionId, user.id, senderName, trimmedBody);
+    realtime.recordChat(roomId, sessionId, user.id, trimmedBody);
   });
 }

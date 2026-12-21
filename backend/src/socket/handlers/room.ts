@@ -1,6 +1,6 @@
 import type { HandlerDeps } from '../types.ts';
 import type { RoomSocket } from '../types.ts';
-export function registerRoom({ io, socket, store, realtime, broadcast }: HandlerDeps) {
+export function registerRoom({ io, socket, store, realtime }: HandlerDeps) {
   const {
     roomPresence,
     roomLurkers,
@@ -19,7 +19,6 @@ export function registerRoom({ io, socket, store, realtime, broadcast }: Handler
 
     if (state.size === 0) {
       cleanupRoom(roomId);
-      realtime.ai.clearRoomHistory(roomId);
       return;
     }
 
@@ -29,13 +28,11 @@ export function registerRoom({ io, socket, store, realtime, broadcast }: Handler
     });
   }
 
-  socket.on('room:join', async ({ roomId, sessionId, mediaState, lurk }) => {
+  socket.on('room:join', ({ roomId, sessionId, mediaState, lurk }) => {
     if (!roomId || !sessionId) return;
 
     const state = getRoomState(roomId);
-    // Load room title for AI context
-    const roomData = await realtime.loadRoom(roomId);
-    const meta = getOrCreateMeta(roomId, roomData?.title || '');
+    const meta = getOrCreateMeta(roomId);
     const currentUser = socket.data.user;
 
     socket.data.roomId = roomId;
@@ -56,7 +53,6 @@ export function registerRoom({ io, socket, store, realtime, broadcast }: Handler
         selfSocketId: socket.id,
         phase: meta.phase,
         pomodoroState: getPomodoroSyncPayload(roomId),
-        questions: meta.questions,
         isLurker: true,
       });
       return;
@@ -78,7 +74,6 @@ export function registerRoom({ io, socket, store, realtime, broadcast }: Handler
     };
 
     const existingParticipants = Array.from(state.values()).map(mapParticipant);
-    const isFirstUser = existingParticipants.length === 0;
 
     state.set(socket.id, participant);
 
@@ -89,7 +84,6 @@ export function registerRoom({ io, socket, store, realtime, broadcast }: Handler
       selfSocketId: socket.id,
       phase: meta.phase,
       pomodoroState: getPomodoroSyncPayload(roomId),
-      questions: meta.questions,
       isLurker: false,
     });
 
@@ -102,24 +96,6 @@ export function registerRoom({ io, socket, store, realtime, broadcast }: Handler
       roomId,
       participants: Array.from(state.values()).map(mapParticipant),
     });
-
-    // Cold start: inject warm-up if first user in empty room
-    if (isFirstUser) {
-      if (meta.coldStartTimeoutId) clearTimeout(meta.coldStartTimeoutId);
-      meta.coldStartTimeoutId = setTimeout(async () => {
-        const currentState = roomPresence.get(roomId);
-        if (!currentState || currentState.size === 0) return;
-        const text = await realtime.ai.warmup(roomId, meta.roomTitle, meta.phase);
-        if (text) await broadcast(roomId, sessionId, text);
-      }, 4000);
-    } else {
-      // Welcome subsequent users with a static message — no API call
-      const userName = currentUser.display_name || currentUser.username;
-      broadcast(roomId, sessionId, `👋 Welcome **${userName}** to the room!`);
-    }
-
-    // Start/reset inactivity timer
-    realtime.resetInactivityTimer(store, broadcast, roomId, sessionId);
   });
 
   // ─── Room Leave ─────────────────────────────────────────────────────────
@@ -182,7 +158,6 @@ export function registerRoom({ io, socket, store, realtime, broadcast }: Handler
     }
 
     cleanupRoom(roomId);
-    realtime.ai.clearRoomHistory(roomId);
   });
 
   // ─── Disconnect ──────────────────────────────────────────────────────────
