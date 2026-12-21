@@ -12,9 +12,10 @@ Topic: Education Online
 - 2026-12-21: spec 007 FE bugfixes merged (reviewer PASS).
 - 2026-12-21: spec 009 BE merged (0adfba3). `pomodoro:ended` now always emits at timer end; dead `userRepository.rooms` removed. Known limit: if `completeCycle` fails, the `pomodoro_cycles` row stays 'running' (log only).
 - 2026-12-21: spec 008 FE merged (4afaaa9). Dashboard Study Velocity bars now render with height; e2e `velocity-bars.spec.ts`; 04-dashboard baseline updated. Test uses Dashboard's real day order Mon..Sun (spec said Sun..Sat).
+- 2026-12-21: spec 010 BE merged (bbcc3a3). Join returns 409 and socket room:join emits nothing for non-active rooms. Risk: room:join now awaits a DB lookup, so an event sent right after it (e.g. participant:status) could be handled before the join completes.
 
 ## In progress
-- Next: final integrate.
+- Spec 011 FE running; then final integrate.
 
 ## Blockers
 - Spec 002 reviewer risk: StudyRoom emits room:join before hook listeners bind (safe today because the socket is always disconnected before join; bind-before-emit if that changes).
