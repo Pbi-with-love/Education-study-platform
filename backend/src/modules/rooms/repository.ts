@@ -25,6 +25,38 @@ export interface RoomRow extends Id {
 }
 function methods(db: Database) {
   return {
+    activeHosted(userId: string) {
+      return db.query<Id>("SELECT id FROM study_rooms WHERE host_user_id=$1 AND status='active' ORDER BY id", [userId]);
+    },
+    lockRooms(ids: string[]) {
+      return db.query('SELECT id FROM study_rooms WHERE id=ANY($1) ORDER BY id FOR NO KEY UPDATE', [ids]);
+    },
+    // The moderator who has been a member longest.
+    successor(roomId: string, userId: string) {
+      return db.query<{ user_id: string }>(
+        `SELECT user_id FROM room_members WHERE room_id=$1 AND user_id<>$2 AND role='moderator' AND member_status='active'
+         ORDER BY joined_at,user_id LIMIT 1`, [roomId, userId]);
+    },
+    async passOn(roomId: string, userId: string) {
+      await db.query('UPDATE study_rooms SET host_user_id=$2 WHERE id=$1', [roomId, userId]);
+      await db.query("UPDATE room_members SET role='host' WHERE room_id=$1 AND user_id=$2", [roomId, userId]);
+    },
+    deleteReportsAbout(userId: string) {
+      return db.query("DELETE FROM reports WHERE target_type='user' AND (target_id=$1 OR reported_user_id=$1)", [userId]);
+    },
+    ownRooms(userId: string) {
+      return db.query(`SELECT id,title,description,slug,room_type AS "roomType",visibility,status,created_at AS "createdAt"
+        FROM study_rooms WHERE host_user_id=$1 ORDER BY created_at,id`, [userId]);
+    },
+    ownMemberships(userId: string) {
+      return db.query(`SELECT room_id AS "roomId",role,member_status AS status,joined_at AS "joinedAt",
+        last_joined_at AS "lastJoinedAt" FROM room_members WHERE user_id=$1 ORDER BY joined_at,room_id`, [userId]);
+    },
+    // Only what the caller sent: a report about them would expose its sender.
+    ownReports(userId: string) {
+      return db.query(`SELECT target_type AS "targetType",reason,created_at AS "createdAt"
+        FROM reports WHERE reporter_user_id=$1 ORDER BY created_at,id`, [userId]);
+    },
     insertReport(userId: string, input: ReportPayload, reported: string | null, content: string | null, anonymous: boolean) {
       return db.query(`INSERT INTO reports(room_id,reporter_user_id,reported_user_id,target_type,target_id,reason,content,is_anonymous)
         VALUES($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT(reporter_user_id,room_id,target_type,target_id) DO NOTHING`,

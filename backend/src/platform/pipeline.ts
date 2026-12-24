@@ -1,3 +1,4 @@
+import { CommandFailure, describeError, type Logger } from './logger.ts';
 import { clientEventSchemas, type AckResult, type RoomSnapshot, type ClientToServerEvents } from '@nexus/contracts';
 import type { RoomSocket, Data } from './socket.ts';
 import { AppError } from './appError.ts';
@@ -19,21 +20,40 @@ function refusal(error: AppError): AckResult {
 export function createPipeline<Access>(
   socket: RoomSocket,
   checkRole: (level: Access, event: Event) => Promise<void>,
+  logger?: Logger,
 ) {
   let queue = Promise.resolve();
   const allow = slidingWindow(500, 10_000);
-  function enqueue(event: string, work: Work, ack?: Ack) {
+  const logCap = slidingWindow(1, 10_000);
+  function trace(event: string, privateEvent = false) {
+    const start = performance.now(), eventId = crypto.randomUUID();
+    const joined = socket.data.roomId;
+    return (result: AckResult, error?: unknown) => {
+      const fields = { event, eventId, roomId: socket.data.roomId ?? joined ?? null, ms: performance.now() - start,
+        ...(!privateEvent && { userId: socket.data.user.id, socketId: socket.id }),
+        ...(result.ok ? { ok: true } : { code: result.code }) };
+      if (error instanceof CommandFailure)
+        logger?.error({ ...fields, err: describeError(error.cause) }, error.message);
+      else if (error !== undefined) logger?.error({ ...fields, err: describeError(error) }, '[socket ' + event + ']');
+      else logger?.info(fields);
+    };
+  }
+  trace('connect')({ ok: true });
+  function enqueue(event: string, work: Work, ack?: Ack, log = trace(event)) {
     queue = queue.then(async () => {
+      let result: AckResult;
       try {
         const data = await work();
-        ack?.(data === undefined ? { ok: true } : { ok: true, data });
+        result = data === undefined ? { ok: true } : { ok: true, data };
       } catch (error) {
-        if (error instanceof AppError) ack?.(refusal(error));
-        else {
-          console.error(`[socket ${event}]`, error);
-          ack?.(refusal(new AppError('INTERNAL')));
-        }
+        const expected = error instanceof AppError;
+        result = refusal(expected ? error : new AppError('INTERNAL'));
+        log(result, expected ? undefined : error);
+        ack?.(result);
+        return;
       }
+      log(result);
+      ack?.(result);
     });
   }
 
@@ -46,8 +66,12 @@ export function createPipeline<Access>(
     function receive(raw: unknown, callback?: Ack) {
       const ack =
         typeof raw === 'function' ? (raw as Ack) : typeof callback === 'function' ? callback : undefined;
+      const privateEvent = event.startsWith('question:') ||
+        (event === 'chat:send' && typeof raw === 'object' && raw !== null && 'questionId' in raw);
       if (!allow(socket.id)) {
-        ack?.(refusal(new AppError('RATE_LIMITED')));
+        const limited = refusal(new AppError('RATE_LIMITED'));
+        if (logCap(socket.id)) trace(event, privateEvent)(limited);
+        ack?.(limited);
         return;
       }
       enqueue(
@@ -65,7 +89,7 @@ export function createPipeline<Access>(
           if (limit && !limit(context.user.id)) throw new AppError('RATE_LIMITED');
           return handler(parsed.data as Payload<K>, context as Context<K>);
         },
-        ack,
+        ack, trace(event, privateEvent),
       );
     }
     socket.on(event as Event, receive);

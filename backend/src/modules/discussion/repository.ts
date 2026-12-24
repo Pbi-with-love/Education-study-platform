@@ -3,6 +3,27 @@ type Id = { id: string };
 
 function methods(db: Database) {
   return {
+    // Erases what the user had already deleted and locks what stays, in lock order.
+    async forgetAuthor(userId: string) {
+      await db.query('SELECT id FROM questions WHERE author_user_id=$1 ORDER BY id FOR NO KEY UPDATE', [userId]);
+      await db.query('DELETE FROM questions WHERE author_user_id=$1 AND deleted_at IS NOT NULL', [userId]);
+      await db.query('SELECT id FROM room_messages WHERE sender_user_id=$1 ORDER BY id FOR NO KEY UPDATE', [userId]);
+      await db.query('DELETE FROM room_messages WHERE sender_user_id=$1 AND deleted_at IS NOT NULL', [userId]);
+    },
+    async ownData(userId: string) {
+      const rows = async (sql: string) => (await db.query(sql, [userId])).rows;
+      // Reactions and votes name only the room: what they point to is usually somebody else's.
+      return {
+        messages: await rows(`SELECT id,room_id AS "roomId",body,created_at AS "createdAt",deleted_at AS "deletedAt"
+          FROM room_messages WHERE sender_user_id=$1 ORDER BY created_at,id`),
+        questions: await rows(`SELECT id,room_id AS "roomId",body,is_anonymous AS "isAnonymous",created_at AS "createdAt",
+          deleted_at AS "deletedAt" FROM questions WHERE author_user_id=$1 ORDER BY created_at,id`),
+        reactions: await rows(`SELECT m.room_id AS "roomId",r.reaction_code AS reaction,r.created_at AS "createdAt"
+          FROM message_reactions r JOIN room_messages m ON m.id=r.message_id WHERE r.user_id=$1 ORDER BY r.created_at,r.message_id`),
+        votes: await rows(`SELECT q.room_id AS "roomId",v.created_at AS "createdAt"
+          FROM question_votes v JOIN questions q ON q.id=v.question_id WHERE v.user_id=$1 ORDER BY v.created_at,v.question_id`),
+      };
+    },
     insertQuestion(roomId: string, sessionId: string, userId: string, body: string, anonymous: boolean) {
       return db.query<Id>(`INSERT INTO questions(room_id,session_id,author_user_id,body,is_anonymous)
         VALUES($1,$2,$3,$4,$5) RETURNING id`, [roomId,sessionId,userId,body,anonymous]);

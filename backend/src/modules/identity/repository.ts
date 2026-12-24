@@ -20,6 +20,38 @@ export function changeZone(tx: Database, userId: string, zone: string) {
 
 function methods(db: Database) {
   return {
+    repeatableRead() {
+      // Must be the first statement of the transaction.
+      return db.query('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ');
+    },
+    async exportOwn(userId: string) {
+      const one = async (sql: string) => (await db.query(sql, [userId])).rows[0] ?? null;
+      return {
+        account: await one('SELECT id,email,created_at AS "createdAt" FROM users WHERE id=$1'),
+        profile: await one(`SELECT username,display_name AS "displayName",bio,headline,avatar_url AS "avatarUrl",locale,
+          level,reputation_score AS "reputationScore",visibility FROM user_profiles WHERE user_id=$1`),
+        settings: await one(`SELECT theme,allow_dm AS "allowDm",allow_room_invites AS "allowRoomInvites",
+          focus_mode_auto_mute AS "focusModeAutoMute",notification_preferences AS "notificationPreferences" FROM user_settings WHERE user_id=$1`),
+        onboarding: await one(`SELECT u.onboarding_stage='completed' AS done,p.topic_ids AS "topicIds",
+          p.study_level AS "studyLevel",p.study_goal AS "studyGoal"
+          FROM users u JOIN user_profiles p ON p.user_id=u.id WHERE u.id=$1`),
+        timeZone: (await one('SELECT timezone FROM user_profiles WHERE user_id=$1'))?.timezone ?? null,
+      };
+    },
+    passwordHash(userId: string) {
+      return db.query<{ password_hash: string | null }>('SELECT password_hash FROM users WHERE id=$1', [userId]);
+    },
+    // The key of `lockUser` in progress.
+    lockUser(userId: string) {
+      return db.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [userId]);
+    },
+    // Waits for transactions that are still writing rows which reference the user.
+    lockAccount(userId: string) {
+      return db.query('SELECT 1 FROM users WHERE id=$1 FOR UPDATE', [userId]);
+    },
+    deleteUser(userId: string) {
+      return db.query('DELETE FROM users WHERE id=$1', [userId]);
+    },
     onboarding(userId: string) {
       return db.query<{ done: boolean; topic_ids: string[]; study_level: 'beginner' | 'intermediate' | 'advanced' | null;
         study_goal: string | null; timezone: string | null }>(

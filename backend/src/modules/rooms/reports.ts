@@ -1,3 +1,4 @@
+import { CommandFailure } from '../../platform/logger.ts';
 import type { ReportPayload, RoomReportsResponse } from '@nexus/contracts';
 import type { Identity } from '../identity/index.ts';
 import { AppError } from '../../platform/appError.ts';
@@ -12,9 +13,7 @@ export type ReportedContent = (type: 'message' | 'question', id: string, tx?: Da
 
 function failure(error: unknown): never {
   if (error instanceof AppError) throw error;
-  const code = error && typeof error === 'object' && 'code' in error ? error.code : null;
-  console.error('Report command failed', typeof code === 'string' && /^[A-Z0-9]{5}$/.test(code) ? code : 'UNKNOWN');
-  throw new AppError('INTERNAL');
+  throw new CommandFailure('Report command failed', error);
 }
 
 export function createReportService(repo: RoomRepository, identity: Pick<Identity, 'publicProfiles'>,

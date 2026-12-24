@@ -66,6 +66,21 @@ function methods(db: Database) {
         [userId, since, JSON.stringify(sessions)],
       );
     },
+    async ownData(userId: string) {
+      const rows = async (sql: string) => (await db.query(sql, [userId])).rows;
+      return {
+        dailyMetrics: await rows(`SELECT to_char(metric_date,'YYYY-MM-DD') AS date,total_study_minutes AS "studyMinutes",
+          focus_minutes AS "focusMinutes",rooms_joined AS "roomsJoined",streak_day_hit AS "streakDay"
+          FROM user_daily_metrics WHERE user_id=$1 ORDER BY metric_date`),
+        topicProgress: await rows(`SELECT topic_id AS "topicId",total_minutes AS "totalMinutes",
+          sessions_joined AS "sessionsJoined",proficiency_score AS "proficiencyScore",confidence_score AS "confidenceScore",
+          last_studied_at AS "lastStudiedAt" FROM user_topic_progress WHERE user_id=$1 ORDER BY topic_id`),
+        achievements: await rows(`SELECT a.code,a.name,u.earned_at AS "earnedAt" FROM user_achievements u
+          JOIN achievements a ON a.id=u.achievement_id WHERE u.user_id=$1 ORDER BY u.earned_at,a.code`),
+        feed: await rows(`SELECT activity_type AS "activityType",summary,metadata,created_at AS "createdAt"
+          FROM activity_feed WHERE user_id=$1 ORDER BY created_at,id`),
+      };
+    },
     lockGroup(sortedIds: string[]) {
       return db.query('SELECT pg_advisory_xact_lock(hashtextextended(id, 0)) FROM unnest($1::text[]) id', [sortedIds]);
     },

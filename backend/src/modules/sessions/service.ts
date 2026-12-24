@@ -1,3 +1,4 @@
+import { describeError, type Logger } from '../../platform/logger.ts';
 import { AppError } from '../../platform/appError.ts';
 import { controllerOf, stateOf } from './policy.ts';
 import type { PomodoroCycleType, RoomSnapshot } from '@nexus/contracts';
@@ -16,7 +17,7 @@ export type JoinMessage = {
   createdAt: Date;
   senderUserId: string | null;
   senderName: string;
-  senderAvatarUrl: string;
+  senderAvatarUrl: string | null;
 };
 export type Departure = ClosedStays & {
   sessionId?: string;
@@ -41,8 +42,8 @@ export function createSessionService({
   repo,
   rooms,
   recentMessages,
-  presence,
-}: SessionPorts & { repo: SessionRepository; presence?: PresencePorts }) {
+  presence, logger,
+}: SessionPorts & { repo: SessionRepository; logger?: Logger; presence?: PresencePorts }) {
   const startSession: RoomSessions['startSession'] = async (room, tx) => {
     const client = repo.within(tx);
     const session = (
@@ -115,7 +116,7 @@ export function createSessionService({
       } catch (error) {
         // A join must finish its own sweep before admitting the user.
         if (roomId) throw error;
-        console.error('[job attendance]', row.room_id, error);
+        logger?.error({ roomId: row.room_id, err: describeError(error) }, '[job attendance]');
       }
     }
   }
@@ -265,6 +266,14 @@ export function createSessionService({
     return (await (tx ? repo.within(tx) : repo).studyTotals(userId)).rows[0];
   }
   const openStaySince = async (userId: string) => (await repo.openStaySince(userId)).rows[0].since;
+  async function openRooms(userId: string, tx: Database) {
+    return (await repo.within(tx).openRooms(userId)).rows.map(row => row.room_id);
+  }
+  async function longestPresent(roomId: string, userId: string, tx: Database) {
+    const users = presence!.visible(roomId).map(tab => tab.userId).filter(id => id !== userId);
+    return (await repo.within(tx).longestStay(roomId, users)).rows[0]?.user_id;
+  }
+  const exportData = (userId: string, tx: Database) => repo.within(tx).ownData(userId);
   async function sessionUserIds(sessionId: string, tx?: Database) {
     return (await (tx ? repo.within(tx) : repo).sessionUserIds(sessionId)).rows.map((row) => row.user_id);
   }
@@ -290,6 +299,7 @@ export function createSessionService({
     studyTotals,
     openStaySince,
     sessionUserIds,
+    openRooms, longestPresent, exportData,
   };
 }
 export type SessionService = ReturnType<typeof createSessionService>;

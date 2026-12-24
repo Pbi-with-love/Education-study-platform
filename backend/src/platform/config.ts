@@ -1,5 +1,5 @@
 import dotenv from 'dotenv';
-dotenv.config();
+if (!process.env.DATABASE_URL) dotenv.config({ quiet: true });
 const env = process.env;
 if (!env.DATABASE_URL) throw Error('DATABASE_URL is required');
 function required(name: 'JWT_ACCESS_SECRET' | 'JWT_REFRESH_SECRET') {
@@ -8,6 +8,7 @@ function required(name: 'JWT_ACCESS_SECRET' | 'JWT_REFRESH_SECRET') {
   return value;
 }
 export const config = Object.freeze({
+  logLevel: env.LOG_LEVEL || 'info',
   databaseUrl: env.DATABASE_URL,
   redisUrl: env.REDIS_URL,
   get jwtAccessSecret() {

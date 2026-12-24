@@ -1,3 +1,4 @@
+import { describeError, type Logger } from './logger.ts';
 type Job = {
   everyMs: number;
   work: () => void | Promise<void>;
@@ -5,7 +6,7 @@ type Job = {
   pending?: Promise<void>;
 };
 
-export function createTicker() {
+export function createTicker(logger: Logger) {
   const jobs = new Map<string, Job>();
   let stopped = false;
   function run(name: string) {
@@ -13,7 +14,7 @@ export function createTicker() {
     const job = jobs.get(name);
     if (!job) throw Error('Unknown job ' + name);
     return job.pending ??= Promise.resolve().then(job.work)
-      .catch((error) => console.error('[job ' + name + ']', error))
+      .catch((error) => logger.error({ err: describeError(error) }, '[job ' + name + ']'))
       .finally(() => { job.pending = undefined; });
   }
   return {

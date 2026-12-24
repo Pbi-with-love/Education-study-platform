@@ -3,6 +3,7 @@ import type { ErrorCode } from '@nexus/contracts';
 const messages: Partial<Record<ErrorCode, string>> = {
   UNAUTHENTICATED: 'Invalid or expired access token.',
   INVALID_CREDENTIALS: 'Invalid credentials.',
+  WRONG_PASSWORD: 'The password is not correct.',
   USER_NOT_FOUND: 'User not found.',
   EMAIL_TAKEN: 'Email is already registered.',
   USERNAME_TAKEN: 'Username is already taken.',
@@ -26,6 +27,7 @@ const statuses: Partial<Record<ErrorCode, number>> = {
   UNAUTHENTICATED: 401,
   INVALID_CREDENTIALS: 401,
   NOT_HOST: 403,
+  WRONG_PASSWORD: 403,
   USER_NOT_FOUND: 404,
   ROOM_NOT_FOUND: 404,
   ROOM_CLOSED: 409,

@@ -1,7 +1,7 @@
 import { Router, type ErrorRequestHandler, type RequestHandler, type Response } from 'express';
 import jwt from 'jsonwebtoken';
 import type { createOnboardingService } from './onboarding.ts';
-import { onboardingSchema, refreshSchema, loginSchema, registerSchema, updateProfileSchema } from '@nexus/contracts';
+import { deleteAccountSchema, onboardingSchema, refreshSchema, loginSchema, registerSchema, updateProfileSchema } from '@nexus/contracts';
 import { AppError } from '../../platform/appError.ts';
 import type { createRedis } from '../../platform/redis.ts';
 import { createLoginLimit } from './loginLimit.ts';
@@ -9,6 +9,7 @@ import { route, validate } from '../../platform/http.ts';
 import type { createProfileService } from './profile.ts';
 import { REFRESH_TTL_SECONDS } from './tokens.ts';
 import type { AuthService } from './service.ts';
+import type { AccountService } from './account.ts';
 function createAuthenticate(auth: AuthService): RequestHandler {
   return async (req, _res, next) => {
     const token = req.headers.authorization?.split(' ')[1];
@@ -29,8 +30,10 @@ export function createHttp(
   profile: ReturnType<typeof createProfileService> & { onboarding: ReturnType<typeof createOnboardingService> },
   secure: boolean,
   ensureRedis: ReturnType<typeof createRedis>,
+  logger?: import('../../platform/logger.ts').Logger,
+  account?: AccountService,
 ) {
-  const limitLogin = createLoginLimit(ensureRedis);
+  const limitLogin = createLoginLimit(ensureRedis, Date.now, logger);
   const authenticate = createAuthenticate(auth);
   const authRoutes = Router(),
     userRoutes = Router();
@@ -91,5 +94,17 @@ export function createHttp(
     validate(updateProfileSchema),
     route(async (req, res) => res.json(await profile.updateUserProfile(req.user.id, req.body))),
   );
+  if (account) {
+    userRoutes.get('/me/export', route(async (req, res) => {
+      const data = await account.exportData(req.user.id);
+      res.set('Cache-Control', 'no-store').attachment('nexus-data.json').json(data);
+    }));
+    userRoutes.delete('/me', validate(deleteAccountSchema), route(async (req, res) => {
+      // A wrong password counts against the same limit as a failed login.
+      await limitLogin(req.ip ?? 'unknown', () => account.deleteAccount(req.user.id, req.body.password));
+      res.clearCookie(cookie, options);
+      res.json({ ok: true });
+    }));
+  }
   return { authenticate, authRoutes, userRoutes };
 }

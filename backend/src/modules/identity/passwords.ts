@@ -1,10 +1,11 @@
+import { describeError, type Logger } from '../../platform/logger.ts';
 import { Worker } from 'node:worker_threads';
 import { AppError } from '../../platform/appError.ts';
 
 type Job = { password: string; hash?: string };
 type Pending = { hashing: boolean; resolve(value: unknown): void; reject(error: Error): void };
 
-export function createPasswords() {
+export function createPasswords(logger?: Logger) {
   // shortcut: one worker, add more when logins wait too long
   let worker: Worker | undefined;
   // The worker answers in order, so the oldest entry owns the next reply.
@@ -24,7 +25,7 @@ export function createPasswords() {
       if (value === undefined) job?.reject(Error('Password job failed'));
       else job?.resolve(value);
     });
-    next.on('error', (error) => console.error('Password worker failed', error));
+    next.on('error', (error) => logger?.error({ err: describeError(error) }, 'Password worker failed'));
     next.on('exit', () => drop(next));
     // After the listeners: adding a 'message' listener refs the worker again.
     next.unref();

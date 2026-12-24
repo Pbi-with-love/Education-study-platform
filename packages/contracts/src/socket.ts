@@ -114,7 +114,7 @@ export interface Question {
   answerCount: number;
   acceptedAnswer: {
     messageId: string; body: string; createdAt: string;
-    senderUserId: string | null; senderName: string; senderAvatarUrl: string;
+    senderUserId: string | null; senderName: string; senderAvatarUrl: string | null;
   } | null;
 }
 export interface MyQuestions { askedIds: string[]; votedIds: string[] }

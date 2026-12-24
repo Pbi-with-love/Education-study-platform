@@ -29,6 +29,11 @@ export function createDiscussionModule({
   const allowAsk = slidingWindow(5, 60_000);
   const allowChat = slidingWindow(5, 5000);
   return {
+    exportData: (userId: string, tx: Database) => repo.within(tx).ownData(userId),
+    async release(userId: string, tx: Database) {
+      await repo.within(tx).forgetAuthor(userId);
+      return () => {};
+    },
     reportedContent: (type: 'message' | 'question', id: string, tx?: Database) =>
       (tx ? repo.within(tx) : repo).reportedContent(type, id),
     roomQuestions: questions.roomQuestions, questionCounts: questions.questionCounts,

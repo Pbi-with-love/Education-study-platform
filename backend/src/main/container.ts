@@ -10,16 +10,36 @@ import { createRedis } from '../platform/redis.ts';
 import { AppError, createPipeline } from '../platform/pipeline.ts';
 import { createSocketServer } from '../platform/socket.ts';
 import { createTicker } from '../platform/ticker.ts';
+import { createLogger, type DestinationStream } from '../platform/logger.ts';
 import { createApp } from './app.ts';
 
-export function createContainer(config: typeof settings) {
+export function createContainer(config: typeof settings, stream?: DestinationStream) {
+  const logger = createLogger({ level: config.logLevel, stream });
   const { corsOrigin } = config;
-  const pool = createPool(config.databaseUrl, config.nodeEnv === 'production');
-  const ensureRedis = createRedis(config.redisUrl);
-  const identity = createIdentityModule({ pool, config, ensureRedis,
+  const pool = createPool(config.databaseUrl, config.nodeEnv === 'production', logger);
+  const ensureRedis = createRedis(config.redisUrl, logger);
+  const identity = createIdentityModule({ logger, pool, config, ensureRedis,
     activeTopics: (ids, tx) => rooms.topicsByIds(ids, true, tx),
+    account: {
+      exporters: {
+        rooms: (id, tx) => rooms.account.exportData(id, tx),
+        sessions: (id, tx) => sessions.exportData(id, tx),
+        discussion: (id, tx) => discussion.exportData(id, tx),
+        progress: (id, tx) => progress.exportData(id, tx),
+      },
+      releasers: [
+        (id, tx) => rooms.account.release(id, tx),
+        (id, tx) => sessions.release(id, tx),
+        (id, tx) => discussion.release(id, tx),
+      ],
+      remains: (id, tx) => rooms.account.holds(id, tx),
+      disconnect(userId) {
+        for (const socket of io.sockets.sockets.values())
+          if (socket.data.user.id === userId) socket.disconnect(true);
+      },
+    },
   });
-  const io = createSocketServer({ corsOrigin, authenticate: identity.authenticateSocket });
+  const io = createSocketServer({ corsOrigin, logger, authenticate: identity.authenticateSocket });
   const rooms = createRoomsModule({
     pool,
     identity,
@@ -31,12 +51,14 @@ export function createContainer(config: typeof settings) {
       removeSockets: (id, userId, reason, result) => sessions.removeSockets(id, userId, reason, result),
       memberChanged: (id, userId) => sessions.memberChanged(id, userId),
       endSessions: (id, tx) => sessions.endSessions(id, tx),
+      openRooms: (userId, tx) => sessions.openRooms(userId, tx),
+      longestPresent: (id, userId, tx) => sessions.longestPresent(id, userId, tx),
       livePreview: (id, userId) => sessions.livePreview(id, userId),
       liveRooms: () => sessions.liveRooms(),
     },
     announceClosed: (id, userId, closed) => sessions.announceClosed(id, userId, closed),
   });
-  const sessions = createSessionsModule({
+  const sessions = createSessionsModule({ logger,
     pool,
     io,
     rooms,
@@ -55,10 +77,10 @@ export function createContainer(config: typeof settings) {
         if (socket.data.user.id === userId) socket.emit('achievement:unlocked', achievement);
     },
   });
-  const ticker = createTicker();
+  const ticker = createTicker(logger);
   ticker.add('timer', 1000, sessions.timer);
   ticker.add('attendance', 10_000, sessions.attendance);
-  ticker.add('events', 1000, () => processEvents(pool, progress.eventHandlers));
+  ticker.add('events', 1000, () => processEvents(pool, logger, progress.eventHandlers));
   const queues = new Set<() => Promise<void>>();
   io.on('connection', (socket) => {
     const check = rooms.roleGuard(socket);
@@ -67,14 +89,14 @@ export function createContainer(config: typeof settings) {
       const isController = await sessions.controller(socket.data.roomId!) === socket.data.user.id;
       const code = canSend(level, { isHost: false, isLurker: false, isController });
       if (code) throw new AppError(code, 'Someone else controls the room right now.', 403);
-    });
+    }, logger);
     rooms.registerSocket(pipe);
     sessions.registerSocket(socket, pipe);
     discussion.registerSocket(pipe);
     queues.add(pipe.drain);
     socket.once('disconnect', () => void pipe.drain().then(() => queues.delete(pipe.drain)));
   });
-  const app = createApp({
+  const app = createApp({ logger,
     allowedOrigin: corsOrigin,
     probe: () => probe(pool),
     authenticate: identity.authenticate,
@@ -87,7 +109,7 @@ export function createContainer(config: typeof settings) {
     topicRoutes: rooms.topicRoutes,
   });
   return {
-    app, io, ticker,
+    app, io, ticker, logger,
     rebuildProgress: progress.rebuild,
     async drain() {
       await Promise.all([...queues].map((drain) => drain()));
