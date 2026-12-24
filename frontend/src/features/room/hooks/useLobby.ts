@@ -2,6 +2,7 @@ import { useCallback, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import type { AuthUser } from '@nexus/contracts';
 import { lastSessionQueryOptions, roomLobbyQueryOptions } from '../../../services/queries';
+import { getTopics } from '../../../services/topicService';
 import { initialCreateForm } from '../constants';
 import type { CreateRoomFormState } from '../types';
 
@@ -25,6 +26,11 @@ export function useLobby({ currentUser, onError: _onError, active = true }: UseL
 
   const lastSessionQuery = useQuery({
     ...lastSessionQueryOptions,
+    enabled,
+  });
+  const topicsQuery = useQuery({
+    queryKey: ['topics', 'all'],
+    queryFn: getTopics,
     enabled,
   });
 
@@ -56,6 +62,7 @@ export function useLobby({ currentUser, onError: _onError, active = true }: UseL
     lastSession,
     createForm,
     setCreateForm,
+    topics: topicsQuery.data?.topics.map((topic) => topic.name) ?? [],
     isLobbyLoading,
     isCreatingRoom,
     setIsCreatingRoom,

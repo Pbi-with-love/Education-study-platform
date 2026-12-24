@@ -5,11 +5,10 @@ import type {
   RoomPhase,
 } from '@nexus/contracts';
 import type { CreateRoomFormState } from './types';
+import { initialCreateRoom } from './state/createRoom';
 
 export const initialCreateForm: CreateRoomFormState = {
-  title: '',
-  topic: '',
-  description: '',
+  ...initialCreateRoom,
 };
 
 export const rtcConfig: RTCConfiguration = {

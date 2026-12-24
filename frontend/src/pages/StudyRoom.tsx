@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router';
+import type { CreateRoomPayload } from '@nexus/contracts';
 import { Page } from '../components/layout/Page';
 import type { HttpError } from '../lib/http';
 import { roomPreviewQueryOptions } from '../services/queries';
@@ -89,16 +90,11 @@ const StudyRoom: React.FC<StudyRoomProps> = ({
     await roomCtx.enterRoom(targetRoomId, lurk, rememberedWishes);
   }
 
-  async function handleCreateRoom(event: FormEvent): Promise<void> {
-    event.preventDefault();
-    if (!lobbyState.createForm.title.trim()) {
-      setErrorMessage('Please add a room title.');
-      return;
-    }
+  async function handleCreateRoom(payload: CreateRoomPayload): Promise<void> {
     lobbyState.setIsCreatingRoom(true);
     setErrorMessage('');
     try {
-      const data = await createRoom(lobbyState.createForm);
+      const data = await createRoom(payload);
       lobbyState.setCreateForm(initialCreateForm);
       await lobbyState.loadLobby();
       void queryClient.invalidateQueries({ queryKey: ['topics'] });
@@ -170,6 +166,7 @@ const StudyRoom: React.FC<StudyRoomProps> = ({
           createForm={lobbyState.createForm}
           onCreateFormChange={lobbyState.setCreateForm}
           onCreateRoom={handleCreateRoom}
+          topics={lobbyState.topics}
           isCreatingRoom={lobbyState.isCreatingRoom}
           roomStatusMessage={roomCtx.statusText}
           errorMessage={roomCtx.errorMessage}

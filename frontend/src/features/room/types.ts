@@ -17,6 +17,10 @@ export interface CreateRoomFormState {
   title: string;
   topic: string;
   description: string;
+  difficultyLevel?: 'beginner' | 'intermediate' | 'advanced';
+  roomType?: 'focus' | 'discussion' | 'chill';
+  visibility?: 'public' | 'private';
+  maxCapacity?: number | string;
 }
 
 export interface ReactionItem {

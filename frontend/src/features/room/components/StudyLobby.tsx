@@ -1,7 +1,5 @@
 import React from 'react';
-import type { FormEvent } from 'react';
 import {
-  AlertCircle,
   BookOpen,
   ChevronRight,
   Clock3,
@@ -11,20 +9,20 @@ import {
   Sparkles,
   Users,
 } from 'lucide-react';
-import type { LastSessionRoom, Room } from '@nexus/contracts';
+import type { CreateRoomPayload, LastSessionRoom, Room } from '@nexus/contracts';
 import { Badge } from '../../../components/ui/badge';
 import { Button } from '../../../components/ui/button';
 import { Card } from '../../../components/ui/card';
-import { Input } from '../../../components/ui/input';
-import { Label } from '../../../components/ui/label';
-import { Textarea } from '../../../components/ui/textarea';
 import { formatTime } from '../format';
 import type { CreateRoomFormState } from '../types';
+import { CreateRoomForm } from './create/CreateRoomForm';
+import { roomTypeLabel } from '../state/roomTypes';
 
 interface StudyLobbyProps {
   createForm: CreateRoomFormState;
   onCreateFormChange: (updater: (prev: CreateRoomFormState) => CreateRoomFormState) => void;
-  onCreateRoom: (event: FormEvent) => void;
+  onCreateRoom: (payload: CreateRoomPayload) => void;
+  topics?: string[];
   isCreatingRoom: boolean;
   roomStatusMessage: string;
   errorMessage: string;
@@ -41,6 +39,7 @@ export const StudyLobby: React.FC<StudyLobbyProps> = ({
   createForm,
   onCreateFormChange,
   onCreateRoom,
+  topics = [],
   isCreatingRoom,
   roomStatusMessage,
   errorMessage,
@@ -120,7 +119,9 @@ export const StudyLobby: React.FC<StudyLobbyProps> = ({
                       >
                         {room.title}
                       </p>
-                      <Badge variant="neutral">{room.roomType}</Badge>
+                      {roomTypeLabel(room.roomType) && (
+                        <Badge variant="neutral">{roomTypeLabel(room.roomType)}</Badge>
+                      )}
                     </div>
                     <p className="text-sm text-fg-muted line-clamp-2 break-words">
                       {room.description || 'A live collaborative room waiting for the next participant.'}
@@ -169,61 +170,15 @@ export const StudyLobby: React.FC<StudyLobbyProps> = ({
             <p className="text-sm text-fg-muted mt-1">Start a focused learning session.</p>
           </div>
 
-          <form onSubmit={onCreateRoom} className="space-y-4">
-            <div>
-              <Label htmlFor="lobby-room-title" className="block mb-2">
-                Room title
-              </Label>
-              <Input
-                id="lobby-room-title"
-                value={createForm.title}
-                onChange={(e) => onCreateFormChange((f) => ({ ...f, title: e.target.value }))}
-                placeholder="DSA - Graph Sprint"
-              />
-            </div>
-            <div>
-              <Label htmlFor="lobby-room-topic" className="block mb-2">
-                Topic
-              </Label>
-              <Input
-                id="lobby-room-topic"
-                value={createForm.topic}
-                onChange={(e) => onCreateFormChange((f) => ({ ...f, topic: e.target.value }))}
-                placeholder="Algorithms"
-              />
-            </div>
-            <div>
-              <Label htmlFor="lobby-room-description" className="block mb-2">
-                Description
-              </Label>
-              <Textarea
-                id="lobby-room-description"
-                value={createForm.description}
-                onChange={(e) => onCreateFormChange((f) => ({ ...f, description: e.target.value }))}
-                rows={3}
-                placeholder="Quiet focus room with live code discussion during breaks."
-                className="resize-none"
-              />
-            </div>
-            <Button
-              type="submit"
-              variant="default"
-              size="lg"
-              disabled={isCreatingRoom}
-              className="w-full"
-            >
-              {isCreatingRoom ? 'Creating room...' : 'Create room and enter'}
-            </Button>
-          </form>
-
+          <CreateRoomForm
+            values={createForm}
+            onChange={onCreateFormChange}
+            topics={topics}
+            isBusy={isCreatingRoom}
+            serverError={errorMessage}
+            onSubmit={onCreateRoom}
+          />
           <p className="text-sm text-fg-muted">{roomStatusMessage}</p>
-
-          {errorMessage && (
-            <div role="alert" className="flex items-start gap-2 text-sm text-danger">
-              <AlertCircle size={16} className="shrink-0 mt-1" aria-hidden="true" />
-              <span>{errorMessage}</span>
-            </div>
-          )}
         </Card>
       </section>
 
