@@ -1,5 +1,5 @@
 import { expect, test, vi } from 'vitest';
-import { createRoomService } from '../../src/services/roomService.ts';
+import { createRoomService } from '../../src/modules/rooms/service.ts';
 import { rows, fake } from './fakes.ts';
 test('maps participant counts and user-specific room history', async () => {
   const room = {
@@ -17,7 +17,15 @@ test('maps participant counts and user-specific room history', async () => {
     participant_count: '3',
   };
   const history = vi.fn(() => rows({ ...room, last_joined_at: room.created_at }));
-  const service = createRoomService({ repo: fake({ publicRooms: () => rows(room), history }) });
+  const service = createRoomService({
+    identity: fake({ publicProfiles: async () => new Map() }),
+    sessions: fake({
+      busyRoomIds: async () => [],
+      liveSessions: async () => new Map([['r', { sessionId: 's', participantCount: 3 }]]),
+    }),
+    announceClosed: vi.fn(),
+    repo: fake({ publicRooms: () => rows(room), history }),
+  });
   expect(await service.getRoomLobby('u')).toMatchObject({
     publicRooms: [{ participantCount: 3, hostUserId: 'u' }],
     history: [{ lastJoinedAt: room.created_at }],

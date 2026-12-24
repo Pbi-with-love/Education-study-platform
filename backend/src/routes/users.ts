@@ -1,4 +1,4 @@
-import express, { type RequestHandler } from 'express';
+import express from 'express';
 import { createUserController } from '../controllers/userController.ts';
 import type { Identity } from '../modules/identity/index.ts';
 import type { UserRepository } from '../repositories/userRepository.ts';
@@ -6,13 +6,13 @@ import { route } from '../platform/http.ts';
 export function createUserRoutes(
   identity: Identity,
   repo: UserRepository,
-  authenticate: RequestHandler,
+
   userController: ReturnType<typeof createUserController>,
 ) {
   const router = express.Router();
-  router.use(authenticate);
 
-  router.use(identity.userRoutes);
+
+
   router.get(
     '/profile',
     route(async (req, res) => {
@@ -34,7 +34,7 @@ export function createUserRoutes(
   router.get('/metrics', userController.getMetrics);
   router.get('/skill-tree', userController.getSkillTree);
   router.get('/feed', userController.getFeed);
-  router.get('/last-session', userController.getLastSession);
+
   router.get('/achievements', userController.getAchievements);
 
   return router;

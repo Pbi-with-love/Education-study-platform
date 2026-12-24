@@ -2,10 +2,12 @@ import type { Participant, PomodoroState, RoomPhase } from '@nexus/contracts';
 
 interface Meta {
   phase: RoomPhase;
-  pomodoro: null | (Omit<PomodoroState, 'roomId'> & {
-    cycleId: string | null;
-    timeoutId: NodeJS.Timeout | null;
-  });
+  pomodoro:
+    | null
+    | (Omit<PomodoroState, 'roomId'> & {
+        cycleId: string | null;
+        timeoutId: NodeJS.Timeout | null;
+      });
 }
 export function createRoomStore() {
   // In-memory room state

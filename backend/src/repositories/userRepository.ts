@@ -96,49 +96,6 @@ function methods(db: Database) {
         [userId],
       );
     },
-    lastSession(userId: string) {
-      return db.query<{
-        id: string;
-        title: string;
-        slug: string;
-        description: string | null;
-        room_type: string;
-        status: string;
-        last_joined_at: Date;
-        host_name: string | null;
-        topic_name: string | null;
-        active_session_id: string | null;
-      }>(
-        `
-      SELECT
-        sr.id,
-        sr.title,
-        sr.slug,
-        sr.description,
-        sr.room_type,
-        sr.status,
-        rm.last_joined_at,
-        up.display_name AS host_name,
-        t.name AS topic_name,
-        rs.id AS active_session_id
-      FROM room_members rm
-      JOIN study_rooms sr ON sr.id = rm.room_id
-      LEFT JOIN user_profiles up ON up.user_id = sr.host_user_id
-      LEFT JOIN room_topics rt ON rt.room_id = sr.id AND rt.is_primary = true
-      LEFT JOIN topics t ON t.id = rt.topic_id
-      LEFT JOIN LATERAL (
-        SELECT id FROM room_sessions
-        WHERE room_id = sr.id AND ended_at IS NULL
-        ORDER BY started_at DESC LIMIT 1
-      ) rs ON true
-      WHERE rm.user_id = $1
-        AND sr.status = 'active'
-      ORDER BY rm.last_joined_at DESC
-      LIMIT 1
-    `,
-        [userId],
-      );
-    },
     achievements(userId: string) {
       return db.query<Achievement & { icon_name: string | null }>(
         `

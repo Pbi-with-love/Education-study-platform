@@ -1,18 +1,19 @@
 import type { ServerToClientEvents } from '@nexus/contracts';
-import type { RealtimeRepository } from '../repositories/realtimeRepository.ts';
-import type { RoomStore } from '../socket/roomStore.ts';
-import type { Cycle } from '../socket/types.ts';
+import type { SessionRepository } from './repository.ts';
+import type { RoomStore } from './roomStore.ts';
+import type { Cycle } from '../../platform/socket.ts';
 
-type Emit = (...args:
-  | ['pomodoro:sync', ...Parameters<ServerToClientEvents['pomodoro:sync']>]
-  | ['pomodoro:ended', ...Parameters<ServerToClientEvents['pomodoro:ended']>]
+type Emit = (
+  ...args:
+    | ['pomodoro:sync', ...Parameters<ServerToClientEvents['pomodoro:sync']>]
+    | ['pomodoro:ended', ...Parameters<ServerToClientEvents['pomodoro:ended']>]
 ) => void;
 
 export function createPomodoroService({
   repo,
   isHost,
 }: {
-  repo: RealtimeRepository;
+  repo: SessionRepository;
   isHost: (roomId: string, userId: string) => Promise<boolean>;
 }) {
   async function start(
@@ -62,7 +63,14 @@ export function createPomodoroService({
       duration * 60 * 1000,
     );
 
-    meta.pomodoro = { cycleId, cycleType: type, endsAt, status: 'running', remainingMs: null, timeoutId };
+    meta.pomodoro = {
+      cycleId,
+      cycleType: type,
+      endsAt,
+      status: 'running',
+      remainingMs: null,
+      timeoutId,
+    };
 
     emit('pomodoro:sync', {
       roomId,
@@ -72,12 +80,7 @@ export function createPomodoroService({
       remainingMs: null,
     });
   }
-  async function pause(
-    store: RoomStore,
-    userId: string,
-    { roomId }: Cycle,
-    emit: Emit,
-  ) {
+  async function pause(store: RoomStore, userId: string, { roomId }: Cycle, emit: Emit) {
     const { roomMeta } = store;
     if (!roomId) return;
 
@@ -102,12 +105,7 @@ export function createPomodoroService({
       remainingMs: p.remainingMs,
     });
   }
-  async function resume(
-    store: RoomStore,
-    userId: string,
-    { roomId }: Cycle,
-    emit: Emit,
-  ) {
+  async function resume(store: RoomStore, userId: string, { roomId }: Cycle, emit: Emit) {
     const { roomMeta } = store;
     if (!roomId) return;
 
@@ -150,12 +148,7 @@ export function createPomodoroService({
       remainingMs: null,
     });
   }
-  async function cancel(
-    store: RoomStore,
-    userId: string,
-    { roomId }: Cycle,
-    emit: Emit,
-  ) {
+  async function cancel(store: RoomStore, userId: string, { roomId }: Cycle, emit: Emit) {
     const { roomMeta } = store;
     if (!roomId) return;
 

@@ -1,6 +1,6 @@
-import type { TopicRepository } from '../repositories/topicRepository.ts';
+import type { RoomRepository } from './repository.ts';
 
-export function createTopicService({ repo }: { repo: TopicRepository }) {
+export function createTopicService({ repo }: { repo: Pick<RoomRepository, 'trending'> }) {
   async function trending() {
     const result = await repo.trending();
 

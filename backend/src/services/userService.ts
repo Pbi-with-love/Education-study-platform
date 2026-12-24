@@ -66,31 +66,6 @@ export function createUserService({ repo }: { repo: UserRepository }) {
     return { ok: true, feed: result.rows };
   }
 
-  async function getLastSession(userId: string) {
-    const result = await repo.lastSession(userId);
-
-    if (result.rowCount === 0) {
-      return { ok: true, room: null };
-    }
-
-    const row = result.rows[0];
-    return {
-      ok: true,
-      room: {
-        id: row.id,
-        title: row.title,
-        slug: row.slug,
-        description: row.description,
-        roomType: row.room_type,
-        status: row.status,
-        lastJoinedAt: row.last_joined_at,
-        hostName: row.host_name,
-        topic: row.topic_name,
-        activeSessionId: row.active_session_id,
-      },
-    };
-  }
-
   async function getUserAchievements(userId: string) {
     const result = await repo.achievements(userId);
 
@@ -101,7 +76,7 @@ export function createUserService({ repo }: { repo: UserRepository }) {
     getUserMetrics,
     getSkillTree,
     getUserFeed,
-    getLastSession,
+
     getUserAchievements,
   };
 }

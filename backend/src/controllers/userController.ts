@@ -29,15 +29,6 @@ export function createUserController(userService: UserService) {
     }
   };
 
-  const getLastSession: RequestHandler = async (req, res, next) => {
-    try {
-      const result = await userService.getLastSession(req.user.id);
-      res.json(result);
-    } catch (e) {
-      next(e);
-    }
-  };
-
   const getAchievements: RequestHandler = async (req, res, next) => {
     try {
       const result = await userService.getUserAchievements(req.user.id);
@@ -47,5 +38,5 @@ export function createUserController(userService: UserService) {
     }
   };
 
-  return { getMetrics, getSkillTree, getFeed, getLastSession, getAchievements };
+  return { getMetrics, getSkillTree, getFeed, getAchievements };
 }

@@ -1,6 +1,6 @@
 import { afterEach, expect, test, vi } from 'vitest';
-import { createRoomStore } from '../../src/socket/roomStore.ts';
-import { createPomodoroService } from '../../src/services/pomodoroService.ts';
+import { createRoomStore } from '../../src/modules/sessions/roomStore.ts';
+import { createPomodoroService } from '../../src/modules/sessions/pomodoro.ts';
 import { rows, fake } from './fakes.ts';
 afterEach(() => {
   vi.useRealTimers();
