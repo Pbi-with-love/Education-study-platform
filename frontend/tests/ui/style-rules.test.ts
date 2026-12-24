@@ -5,13 +5,10 @@ import { describe, expect, it } from 'vitest';
 const SRC_DIR = path.resolve(__dirname, '../../src');
 
 // Room files are migrated in spec 031c; 031c empties this list.
-export const NOT_YET: readonly string[] = [
-  'pages/StudyRoom.tsx',
-  'features/study-room/',
-];
+export const NOT_YET: readonly string[] = [];
 
 // Outside spec 031b May edit scope (bootstrap spinner in session provider).
-const OUT_OF_SCOPE: readonly string[] = ['app/session.tsx'];
+const OUT_OF_SCOPE: readonly string[] = [];
 
 const ALLOWED_SPACE_STEPS = new Set(['0', '1', '2', '3', '4', '6', '8', '12', '16', '24']);
 
