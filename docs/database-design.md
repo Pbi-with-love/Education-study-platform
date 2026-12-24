@@ -135,7 +135,6 @@ For Google/GitHub/login providers.
 | allow_room_invites | boolean | invite permission |
 | focus_mode_auto_mute | boolean | used in study room |
 | notification_preferences | jsonb | push/email/in-app rules |
-| ai_personalization_enabled | boolean | opt-in AI |
 | updated_at | timestamptz |  |
 
 ---
@@ -209,7 +208,6 @@ Persistent room entity shown in Explore.
 | status | varchar(20) | `active`, `paused`, `archived` |
 | has_video | boolean |  |
 | has_whiteboard | boolean |  |
-| has_ai_assistant | boolean |  |
 | language_code | varchar(10) | `en`, `vi` |
 | cover_image_url | text null | explore art |
 | created_at | timestamptz |  |
@@ -278,7 +276,6 @@ Tracks each live session for analytics and presence history.
 | peak_participants | integer default 0 | updated by service |
 | total_messages | integer default 0 | denormalized |
 | total_focus_minutes | integer default 0 | denormalized |
-| ai_summary_status | varchar(20) | `none`, `queued`, `done`, `failed` |
 
 ### `session_participants`
 
@@ -315,7 +312,7 @@ Core chat table for room page and future DM groups.
 | session_id | uuid fk room_sessions(id) null | tie message to a live session |
 | sender_user_id | uuid fk users(id) |  |
 | thread_root_message_id | uuid fk room_messages(id) null | thread support |
-| message_type | varchar(20) | `text`, `system`, `ai`, `file`, `summary` |
+| message_type | varchar(20) | `text`, `system`, `file`, `summary` |
 | body | text | message content |
 | attachments | jsonb | file metadata |
 | mentions | jsonb | mentioned user ids |
@@ -752,7 +749,6 @@ To keep the schema clean, these values should be standardized in code or DB enum
 
 - `text`
 - `system`
-- `ai`
 - `file`
 - `summary`
 
