@@ -145,6 +145,9 @@ export async function installFakeSocketIo(
               ? options.controllerUserId
               : fixtureSnapshot.controllerUserId,
           viewerCount: fixtureSnapshot.viewerCount,
+          goals: fixtureSnapshot.goals,
+          questions: fixtureSnapshot.questions,
+          myQuestions: fixtureSnapshot.myQuestions,
           serverTime: Date.now(),
           participants: currentParticipants.map((p) => ({ ...p })),
           messages: currentMessages.map((m) => ({ ...m, reactions: [...m.reactions] })),
@@ -164,6 +167,7 @@ export async function installFakeSocketIo(
         msgCounter += 1;
         const message = {
           id: `msg-e2e-${msgCounter}`,
+          questionId: (payload.questionId as string | null | undefined) ?? null,
           roomId: payload.roomId as string,
           sessionId: payload.sessionId as string,
           body: payload.body as string,
@@ -316,6 +320,7 @@ export async function installFakeSocketIo(
       msgCounter += 1;
       const message = {
         id: `msg-say-${msgCounter}`,
+        questionId: null,
         roomId: fixtureSnapshot.roomId,
         sessionId: fixtureSnapshot.sessionId ?? 'session-1',
         body,

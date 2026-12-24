@@ -1,3 +1,11 @@
+import type {
+  Goal,
+  ParticipantStatus,
+  Question,
+  RoomPhase,
+  RoomSnapshot,
+} from '@nexus/contracts';
+
 export const fixtureUser = {
   id: 'user-1',
   email: 'alex@example.com',
@@ -26,6 +34,7 @@ export const fixturePublicRoom = {
   roomType: 'focus',
   difficultyLevel: 'intermediate',
   visibility: 'public',
+  maxCapacity: 10,
   status: 'active',
   hostUserId: 'user-1',
   hostName: 'Alex Rivera',
@@ -44,6 +53,7 @@ export const fixtureHistoryRoom = {
   roomType: 'discussion',
   difficultyLevel: 'advanced',
   visibility: 'public',
+  maxCapacity: 10,
   status: 'active',
   hostUserId: 'user-2',
   hostName: 'Maya Chen',
@@ -89,7 +99,7 @@ export const fixtureParticipant = {
   isMicOn: true,
   isCameraOn: false,
   isScreenSharing: false,
-  status: 'coding' as const,
+  status: 'coding' as ParticipantStatus,
 };
 
 export const fixtureJoinResponse = {
@@ -100,6 +110,7 @@ export const fixtureJoinResponse = {
   messages: [
     {
       id: 'msg-hist-1',
+      questionId: null as string | null,
       body: 'Welcome to the graph sprint!',
       messageType: 'text',
       createdAt: '2026-12-20T10:05:00.000Z',
@@ -139,17 +150,20 @@ export const fixtureOtherLiveParticipant = {
   isMicOn: true,
   isCameraOn: false,
   isScreenSharing: false,
-  status: 'coding' as const,
+  status: 'coding' as ParticipantStatus,
 };
 
-export const fixtureSnapshot = {
+export const fixtureSnapshot: RoomSnapshot = {
   roomId: fixturePublicRoom.id,
   sessionId: 'session-1',
   isLurker: false,
-  phase: 'DISCUSSION' as const,
+  phase: 'DISCUSSION' as RoomPhase,
   timer: null,
   controllerUserId: 'user-1',
   viewerCount: 0,
+  goals: [] as { userId: string; goals: Goal[] }[],
+  questions: [] as Question[],
+  myQuestions: { askedIds: [] as string[], votedIds: [] as string[] },
   get serverTime() {
     return Date.now();
   },
@@ -240,6 +254,7 @@ export const fixtureUserMetrics = {
   focusMinutes: 240,
   roomsJoined: 12,
   currentStreak: 4,
+  messagesSent: 85,
 };
 
 export const fixtureSkillTree = {
@@ -295,6 +310,7 @@ export const fixtureUserFeed = {
       id: 'act-1',
       activity_type: 'room_join',
       entity_type: 'room',
+      entity_id: null as string | null,
       summary: 'Joined DSA - Graph Sprint',
       metadata: {},
       created_at: '2026-12-20T09:30:00.000Z',

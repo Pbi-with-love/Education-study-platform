@@ -95,6 +95,7 @@ describe('Pending chat messages, Leave without quiz, and WebRTC first offer (Spe
 
     const serverMsg = {
       id: 'srv-msg-1',
+      questionId: null,
       roomId: 'room-1',
       sessionId: 'session-1',
       body: 'Optimistic hello',
@@ -143,9 +144,15 @@ describe('Pending chat messages, Leave without quiz, and WebRTC first offer (Spe
     // Second message is still Sending...
     expect(screen.getAllByText('Sending...')).toHaveLength(1);
 
-    // Polite live region announces failure
-    const politeRegion = screen.getByText('Not sent').closest('[aria-live="polite"]');
+    // Polite live region announces only the failure text, not own message or Sending...
+    const chatAside = screen.getByText('Live Chat').closest('aside')!;
+    const politeRegion = chatAside.querySelector('[aria-live="polite"]');
     expect(politeRegion).not.toBeNull();
+    expect(politeRegion?.textContent).toContain('Not sent');
+    expect(politeRegion?.textContent).toContain('Chat is locked during PROBLEM phase.');
+    expect(politeRegion?.textContent).not.toContain('First msg');
+    expect(politeRegion?.textContent).not.toContain('Second msg');
+    expect(politeRegion?.textContent).not.toContain('Sending...');
 
     // No toast shown for failed chat message
     expect(document.querySelectorAll('[data-sonner-toast]')).toHaveLength(0);
@@ -327,18 +334,23 @@ describe('Pending chat messages, Leave without quiz, and WebRTC first offer (Spe
     expect(fakeSocket.emitted.filter((e) => e.event === 'webrtc:offer')).toHaveLength(1);
   });
 
-  it('mounts a polite live region in ChatPanel before any failure occurs', async () => {
+  it('mounts a polite live region in ChatPanel before any failure occurs and reads only failure text', async () => {
     const user = userEvent.setup();
     await enterRoom(user);
 
     const chatAside = screen.getByText('Live Chat').closest('aside')!;
-    const liveRegionBefore = chatAside.querySelector('[aria-live="polite"]');
-    expect(liveRegionBefore).not.toBeNull();
 
-    // Trigger a failure and confirm it renders inside the same existing live region
+    // While sending, the polite live region is mounted before failure and stays silent
     const input = screen.getByPlaceholderText('Send a message...');
     await user.type(input, 'Will fail');
     await user.click(screen.getByRole('button', { name: 'Send message' }));
+    expect(screen.getByText('Sending...')).toBeInTheDocument();
+
+    const liveRegionBefore = chatAside.querySelector('[aria-live="polite"]');
+    expect(liveRegionBefore).not.toBeNull();
+    expect(liveRegionBefore?.textContent?.trim()).toBe('');
+
+    // Trigger a failure and confirm only the failure text renders inside the same live region
     await act(async () => {
       fakeSocket.answerLastAck('chat:send', {
         ok: false,
@@ -348,5 +360,8 @@ describe('Pending chat messages, Leave without quiz, and WebRTC first offer (Spe
     });
 
     expect(liveRegionBefore?.contains(screen.getByText('Not sent'))).toBe(true);
+    expect(liveRegionBefore?.textContent).toContain('Chat is locked during PROBLEM phase.');
+    expect(liveRegionBefore?.textContent).not.toContain('Will fail');
+    expect(liveRegionBefore?.textContent).not.toContain('Sending...');
   });
 });

@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createFakeSocket } from '../helpers/fake-socket';
 
 const fakeSocket = createFakeSocket();
-const ioMock = vi.fn(() => fakeSocket);
+const ioMock = vi.fn((..._args: unknown[]) => fakeSocket);
 
 vi.mock('socket.io-client', () => ({
   io: (...args: unknown[]) => ioMock(...args),
