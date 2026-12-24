@@ -37,3 +37,8 @@ Stretch target 25 of 34 insights by morning, run on the normal cycle without ask
 - Spec 015b failed review twice (stale cookie could log B in as A, correct logins could lock the IP, a silent Redis hung logins). A fresh Claude Sonnet 5.6 worker has the last fix.
 - 05:20: spec 015b failed a third time (a silent Redis handshake is never dropped); the user approved one more fix round.
 - The user saw the app and finds the UI weak: spec 031b is a full redesign by Neon with the ui-ux-pro-max design and ui-styling skills and the taste skill, after 031 and before 022.
+- 05:44: spec 015b failed a fourth time (reconnects pile up sockets while Redis is silent and requests are rapid); the user approved this fix round.
+- **05:45, user rule for the rest of the night: the orchestrator decides alone; what is not sound is parked and asked in the morning.** So: pick the redesign direction at the gate (highest score, tie: A). A spec that still fails after its fix rounds is parked unmerged, work that does not depend on it goes on. This does not cover `IDEAS.md`, pushing, `main`, the remote database or secrets.
+
+## Ask the user in the morning
+(nothing yet)
