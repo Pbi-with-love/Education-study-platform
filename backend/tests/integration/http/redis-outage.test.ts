@@ -174,3 +174,52 @@ test('a connection that never answers again is dropped once and replaced', async
     await close();
   }
 });
+
+// Connections whose number is in `mute` are accepted and never answered.
+test.each([
+  { when: 'a reconnect', mute: [2], silenceFirst: true },
+  { when: 'boot', mute: [1], silenceFirst: false },
+])('a silent handshake at $when is dropped and the next connection works', async ({ mute, silenceFirst }) => {
+  const { res } = await register();
+  const cookie = res.headers['set-cookie'][0].split(';')[0];
+  const target = new URL(redisUrl);
+  const sockets: Socket[] = [];
+  let connections = 0;
+  let first: Socket | undefined;
+  const proxy = createServer(client => {
+    sockets.push(client);
+    client.on('error', () => {});
+    if (mute.includes(++connections)) return void client.resume();
+    const upstream = connect(Number(target.port), target.hostname);
+    sockets.push(upstream);
+    first ??= upstream;
+    client.pipe(upstream).pipe(client);
+  }).listen(0, '127.0.0.1');
+  await once(proxy, 'listening');
+  const address = proxy.address();
+  if (!address || typeof address === 'string') throw Error('No proxy port');
+  const local = new URL(redisUrl);
+  local.port = String(address.port);
+  const ensure = createRedis(local.href);
+  let client: Awaited<ReturnType<typeof ensure>> | undefined;
+  const server = await application(async () => (client = await ensure()));
+  const unhandled: unknown[] = [];
+  const record = (reason: unknown) => { unhandled.push(reason); };
+  process.on('unhandledRejection', record);
+  const refresh = () => request(server).post(auth + '/refresh').set('Cookie', cookie).timeout(3000);
+  try {
+    if (silenceFirst) {
+      await refresh().expect(200);
+      first!.pause();
+    }
+    await expect.poll(async () => (await refresh()).status, { timeout: 5000, interval: 200 }).toBe(200);
+    expect(connections).toBe(Math.max(...mute) + 1);
+    expect(unhandled).toEqual([]);
+  } finally {
+    process.off('unhandledRejection', record);
+    server.close();
+    if (client?.isOpen) await client.disconnect();
+    sockets.forEach(socket => socket.destroy());
+    proxy.close();
+  }
+});
