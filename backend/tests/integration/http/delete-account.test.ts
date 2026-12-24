@@ -3,7 +3,7 @@ import { createClient } from 'redis';
 import { redisUrl } from '../../helpers/env.ts';
 import { api, db, register, createRoom } from '../../helpers/fixtures.ts';
 import { client, connect, waitFor } from '../../helpers/socket.ts';
-import { logs } from '../../helpers/boot.ts';
+import { logs, restart } from '../../helpers/boot.ts';
 import { drain } from '../../helpers/events.ts';
 
 type User = Awaited<ReturnType<typeof register>>;
@@ -141,6 +141,8 @@ test('Deleted user in history, join, snapshot, feed and accepted answer', async 
 });
 
 test('wrong password leaves data intact and shares ten login failures and 429 log', async () => {
+  // The login limit also counts in memory, where an earlier test left a failed login.
+  await restart();
   const me = await register();
   const redis = createClient({url:redisUrl});
   await redis.connect();
