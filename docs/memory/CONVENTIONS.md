@@ -12,7 +12,7 @@ Owner: Opus. Workers read only.
 
 ## BE
 - TypeScript (strict), Node ESM, run with `tsx` in dev; tests with Vitest (+ `supertest`, `socket.io-client` for integration).
-- Code lives in `src/modules/<name>/` (see ARCHITECTURE) as `http.ts`, `socket.ts`, `service.ts`, `policy.ts`, `repository.ts`, `index.ts`; skip a file the module does not need. A module imports another module only through its `index.ts`, and never queries another module's tables. Old `src/{routes,controllers,services,repositories}` files move when a spec touches them; do not add new ones there.
+- Code lives in `src/modules/<name>/` (see ARCHITECTURE) as `http.ts`, `socket.ts`, `service.ts`, `policy.ts`, `repository.ts`, `index.ts`; skip a file the module does not need. A module imports another module only through its `index.ts`, and never queries another module's tables. Spec 014b moves all old `src/{routes,controllers,services,repositories,socket}` code there; nothing new goes in those folders. Module boundaries and clean-code rules: ARCHITECTURE.
 - Services get their dependencies passed in; no module-level singletons imported inside services. SQL only in `repository.ts`.
 - Schema changes are new files in `backend/migrations/` (since spec 014). Never edit a merged migration.
 - Integration tests use a real local DB and Redis, one pair per worktree so parallel runs do not collide: `TEST_DATABASE_URL=postgres://camlynh@127.0.0.1:5432/education_online_test_<NNN>` (create it with `createdb`; allowed since spec 012, before that use `education_online_test`), `TEST_REDIS_URL=redis://127.0.0.1:6379/<n>` with n from 1 to 15 (use NNN mod 15 + 1). Tests build the schema and clean up themselves.

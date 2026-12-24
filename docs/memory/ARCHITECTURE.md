@@ -31,6 +31,19 @@ One Express + Socket.IO process, Postgres as the truth, Redis only for refresh t
 
 Allowed imports: discussion → sessions → rooms → identity. `progress` is driven by events and may call read functions exported by the others; nobody imports `progress` except `main`. Shared plumbing (db, redis, http errors, socket pipeline, ticker, logger, events table) is `src/platform/`.
 
+### Module boundaries (modular monolith; user priority 2026-12-24)
+One deployable, modules that could be split later. Checked by `backend/tests/unit/architecture.test.ts` (spec 014b), so a violation fails CI:
+- **One door:** a module is imported only through its `index.ts`. It exports a small set of functions and types, never its repository or row types.
+- **One direction:** only the allowed imports above. No cycles. When a lower module needs something from a higher one, it declares the function it needs as a parameter (a port) and `main/container.ts` passes it in. Example: `rooms` needs live participant counts, `sessions` supplies them.
+- **One owner per table:** only the owning module's `repository.ts` names a table, for reads and writes. Data from another module comes from its exported read functions, in batches (`publicProfiles(ids)`), never one call per row.
+- **Side effects by event:** a module that only reacts (progress, feed, notifications) listens to `domain_events`; the source module does not know it exists.
+- **Layers inside a module:** `http.ts` / `socket.ts` translate and call the service; `service.ts` holds the rules and knows nothing about Express, Socket.IO or SQL; `policy.ts` is pure functions (who may do what); `repository.ts` is SQL only.
+- A transaction that spans modules is started by the service that owns the use case, and the open transaction is passed to the other module's exported function.
+- `platform/` knows no module. `main/` is the only place that builds and connects modules.
+
+### Clean code
+Small functions named after what they do; one reason to change per file; no duplicated rule (one policy function, called by HTTP and socket); no dead code, no commented-out code, no `any`; errors are thrown as typed `HttpError`/`AppError` with a `code`, not swallowed. No abstraction with a single user, except the module door and ports above.
+
 ### Rules
 1. **Socket commands go through one pipeline:** Zod parse → the socket is in that room → role check → rate limit → service → ack `{ ok: true, data }` or `{ ok: false, code, message }`. Room and session come from `socket.data` (set by `room:join`), never trusted from the payload. Signalling events check that both sockets are in the same room.
 2. **HTTP and socket call the same service function.** Closing a room exists once.
