@@ -14,6 +14,7 @@ test('authentication looks up the signed subject and returns the active profile'
   const activeUser = vi.fn(() => rows(profile));
   const auth = createAuthService({
     repo: fake({ activeUser }),
+    passwords: fake({}),
     tokens: fake({ verifyAccessToken: () => ({ sub: 'u' }) }),
   });
   expect(await auth.authenticate('token')).toEqual(profile);
@@ -32,7 +33,7 @@ test('authentication looks up the signed subject and returns the active profile'
   });
 });
 test('rejects short passwords and missing accounts', async () => {
-  const auth = createAuthService({ repo: fake({ byEmail: () => rows<never>() }), tokens: fake({}) });
+  const auth = createAuthService({ repo: fake({ byEmail: () => rows<never>() }), tokens: fake({}), passwords: fake({}) });
   await expect(auth.registerUser({ email: 'a', password: 'short' })).rejects.toMatchObject({
     status: 400,
   });

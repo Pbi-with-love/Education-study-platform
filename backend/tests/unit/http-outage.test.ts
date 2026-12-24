@@ -35,6 +35,11 @@ const user = {
 function outage() {
   const down = vi.fn(async () => { throw Error('redis unavailable'); });
   const auth = createAuthService({
+    passwords: {
+      hash: (password: string) => bcrypt.hash(password, 4),
+      compare: (password: string, hash: string) => bcrypt.compare(password, hash),
+      close: async () => {},
+    },
     repo: fake({
       byEmail: () => rows(user),
       touch: () => rows(),
