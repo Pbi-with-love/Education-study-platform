@@ -23,6 +23,8 @@ export function createIdentityModule({
     authenticateSocket: auth.authenticateSocket,
     publicProfiles: profile.publicProfiles,
     ownProfile: profile.ownProfile,
+    timeZone: profile.timeZone,
+    userIds: profile.userIds,
   };
 }
 export type Identity = ReturnType<typeof createIdentityModule>;

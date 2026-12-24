@@ -53,6 +53,7 @@
    ```
 
 6. Stop the backend, run `npm run db:migrate` from `backend/`, then start the new version after success. This command handles empty databases, first adoption of the old `schema.sql` and every later upgrade. A failure rolls back the entire run.
+   After `0008_domain-events.sql`, also run `npm run progress:rebuild` once, with the same `DATABASE_URL`. Until then older study days show 0.
 7. Check the applied migrations in the SQL editor.
 
    ```sql

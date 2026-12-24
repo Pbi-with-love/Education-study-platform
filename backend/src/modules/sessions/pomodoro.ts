@@ -2,6 +2,21 @@ import type { PomodoroState, RoomPhase } from '@nexus/contracts';
 import { AppError } from '../../platform/appError.ts';
 import type { Cycle } from '../../platform/socket.ts';
 import type { SessionRepository, TimerRow } from './repository.ts';
+import { recordEvents } from '../../platform/events.ts';
+import type { Database } from '../../platform/db.ts';
+import type { SessionEvent } from './events.ts';
+
+// The only way to complete cycles: a completed focus cycle writes its event in the same transaction.
+export async function completeCycles(
+  client: ReturnType<SessionRepository['within']>, tx: Database, roomId?: string,
+) {
+  const { rows } = await client.completeDueCycles(roomId);
+  await recordEvents(tx, rows.filter((row) => row.cycle_type === 'focus').map((row): SessionEvent => ({
+    type: 'focus.completed', roomId: row.room_id, sessionId: row.session_id,
+    payload: { cycleId: row.id, startedAt: row.started_at, endedAt: row.ended_at },
+  })));
+  return rows;
+}
 
 function timerState(row: TimerRow): PomodoroState | null {
   if (row.sync_status !== 'running' && row.sync_status !== 'paused') return null;
@@ -29,16 +44,16 @@ export function createPomodoroService({ repo }: { repo: SessionRepository }) {
   }
 
   async function complete() {
-    const run = (roomId?: string) => repo.transaction(client => client.completeDueCycles(roomId));
+    const run = (roomId?: string) => repo.transaction((client, tx) => completeCycles(client, tx, roomId));
     try {
-      return (await run()).rows;
+      return await run();
     } catch (error) {
       // The batch rolled back. Isolate a broken row so other rooms can still finish.
       console.error('[job timer]', error);
       const completed = [];
       for (const { room_id } of (await repo.dueRooms()).rows) {
         try {
-          completed.push(...(await run(room_id)).rows);
+          completed.push(...await run(room_id));
         } catch (error) {
           console.error('[job timer]', room_id, error);
         }

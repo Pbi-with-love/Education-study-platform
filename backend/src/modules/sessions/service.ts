@@ -4,6 +4,9 @@ import { defaultAvatarUrl, type Identity } from '../identity/index.ts';
 import type { Database } from '../../platform/db.ts';
 import { roomClosedError, type Rooms, type RoomSessions, type ClosedStays } from '../rooms/index.ts';
 import type { SessionRepository } from './repository.ts';
+import { recordEvents } from '../../platform/events.ts';
+import type { SessionEvent } from './events.ts';
+import { completeCycles } from './pomodoro.ts';
 export type JoinMessage = {
   id: string;
   body: string;
@@ -46,9 +49,17 @@ export function createSessionService({
         room.roomType === 'discussion' ? 'discussion' : 'focus',
       )
     ).rows[0];
-    await client.insertAttendance(session.id, room.hostUserId, 'host');
+    await insertStay(client, tx, room.id, session.id, room.hostUserId, 'host');
     return session.id;
   };
+  async function insertStay(client: ReturnType<SessionRepository['within']>, tx: Database,
+    roomId: string, sessionId: string, userId: string, role: string, refresh = false) {
+    const stay = (await client.insertAttendance(sessionId, userId, role, refresh)).rows[0];
+    if (stay?.inserted) await record(tx, [
+      { type: 'session.joined', roomId, sessionId, userId, payload: { joinedAt: stay.joined_at } },
+    ]);
+  }
+  const record = (tx: Database, events: SessionEvent[]) => recordEvents(tx, events);
   async function closeStays(
     roomId: string, tx: Database, reason: 'stale' | 'leave' | 'removal' | 'close',
     userId?: string,
@@ -60,19 +71,25 @@ export function createSessionService({
       ? presence!.visible(roomId).map((tab) => tab.userId) : [];
     const { rows } = await client.closeStays(session.id, userId, reason === 'stale', visible);
     const users = rows.filter(row => row.seen).map(row => row.user_id);
+    await record(tx, rows.map((row) => ({
+      type: 'session.left', roomId, sessionId: session.id, userId: row.user_id,
+      payload: { joinedAt: row.joined_at, leftAt: row.left_at },
+    })));
     if (!rows.length && reason !== 'close') return { ended: false, users };
-    return { users, ...await endSession(client, roomId, session.id) };
+    return { users, ...await endSession(client, tx, roomId, session.id) };
   }
 
-  async function endSession(client: ReturnType<SessionRepository['within']>, roomId: string, sessionId: string) {
+  async function endSession(client: ReturnType<SessionRepository['within']>, tx: Database,
+    roomId: string, sessionId: string) {
     const session = (await client.endSession(sessionId)).rows[0];
     if (!session) return { ended: false };
     const result: Omit<Departure, 'users'> = { ended: true, resetPhase: session.phase !== 'PROBLEM' };
     if ((await client.lockCycle(roomId)).rowCount) {
-      const completed = (await client.completeDueCycles(roomId)).rows[0];
+      const completed = (await completeCycles(client, tx, roomId))[0];
       if (completed) result.timerEnded = { cycleType: completed.cycle_type };
       else if ((await client.cancelSessionCycle(sessionId)).rowCount) result.timerEnded = {};
     }
+    await record(tx, [{ type: 'session.ended', roomId, sessionId, payload: { endedAt: session.ended_at } }]);
     return result;
   }
 
@@ -161,12 +178,12 @@ export function createSessionService({
     const { count, inside } = (await repo.within(tx).places(roomId, userId)).rows[0];
     return { insideCount: count, inside };
   };
-  async function enter(client: ReturnType<SessionRepository['within']>, roomId: string,
+  async function enter(client: ReturnType<SessionRepository['within']>, tx: Database, roomId: string,
     userId: string, title: string, http: boolean) {
     const session = (await client.activeSession(roomId)).rows[0]
       ?? (await client.openSession(roomId, userId, title + ' Live Session', 'focus')).rows[0];
     if (!session) throw roomClosedError();
-    await client.insertAttendance(session.id, userId, 'viewer', http);
+    await insertStay(client, tx, roomId, session.id, userId, 'viewer', http);
     return session.id;
   }
 
@@ -175,7 +192,7 @@ export function createSessionService({
     const result = await repo.transaction(async (client, tx) => {
       const room = await rooms.requireSocketMember(roomId, userId, tx, lurk);
       if (lurk) return { closed: await closeStays(roomId, tx, 'leave', userId), sessionId: null };
-      return { sessionId: await enter(client, roomId, userId, room.title, false) };
+      return { sessionId: await enter(client, tx, roomId, userId, room.title, false) };
     });
     if (result.closed) presence!.announce(roomId, result.closed);
     return { roomId, sessionId: result.sessionId };
@@ -185,7 +202,7 @@ export function createSessionService({
     await sweep(roomId);
     return repo.transaction(async (client, tx) => {
       const room = await rooms.admitMember(userId, roomId, tx, code);
-      const sessionId = await enter(client, roomId, userId, room.title, true);
+      const sessionId = await enter(client, tx, roomId, userId, room.title, true);
       const messages = await recentMessages(roomId, tx);
       const unlockedAchievement = await unlockRoomMilestone(userId, tx);
       return {
@@ -205,14 +222,13 @@ export function createSessionService({
     return { ok: true, message: 'Left room successfully.' };
   }
 
-  async function studyMinutesByDay(userId: string) {
-    return (await repo.durations(userId)).rows.map((row) => ({
-      date: row.date,
-      minutes: Number(row.minutes || 0),
-    }));
+  async function studyDays(userId: string, timeZone: string, since: Date | null, tx?: Database) {
+    return (await (tx ? repo.within(tx) : repo).studyDays(userId, timeZone, since)).rows;
   }
-  async function totalStudyMinutes(userId: string) {
-    return Number((await repo.total(userId)).rows[0]?.total_minutes || 0);
+  const studyTotals = async (userId: string) => (await repo.studyTotals(userId)).rows[0];
+  const openStaySince = async (userId: string) => (await repo.openStaySince(userId)).rows[0].since;
+  async function sessionUserIds(sessionId: string, tx?: Database) {
+    return (await (tx ? repo.within(tx) : repo).sessionUserIds(sessionId)).rows.map((row) => row.user_id);
   }
   return {
     places,
@@ -232,8 +248,10 @@ export function createSessionService({
     endSessions: (roomId: string, tx: Database) => closeStays(roomId, tx, 'close'),
     busyRoomIds,
     liveSessions,
-    studyMinutesByDay,
-    totalStudyMinutes,
+    studyDays,
+    studyTotals,
+    openStaySince,
+    sessionUserIds,
   };
 }
 export type SessionService = ReturnType<typeof createSessionService>;

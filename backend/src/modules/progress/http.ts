@@ -1,5 +1,7 @@
 import { Router } from 'express';
 import { route } from '../../platform/http.ts';
+import { AppError } from '../../platform/appError.ts';
+import { metricsQuerySchema } from '@nexus/contracts';
 import type { ProgressService } from './service.ts';
 export function createUserRoutes(service: ProgressService) {
   const router = Router();
@@ -9,7 +11,11 @@ export function createUserRoutes(service: ProgressService) {
   );
   router.get(
     '/metrics',
-    route(async (req, res) => res.json(await service.getUserMetrics(req.user.id))),
+    route(async (req, res) => {
+      const query = metricsQuerySchema.safeParse(req.query);
+      if (!query.success) throw new AppError('INVALID_INPUT', query.error.issues[0].message);
+      res.json(await service.getUserMetrics(req.user.id, query.data.days));
+    }),
   );
   router.get(
     '/skill-tree',

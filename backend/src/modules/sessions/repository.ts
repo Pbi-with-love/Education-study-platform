@@ -10,6 +10,23 @@ export type TimerRow = {
   remaining_ms: number | null;
 };
 
+// The stays of user $1 merged per session, and their overlap with each segment of a focus timer.
+const TIMES = `WITH mine AS (
+  SELECT p.session_id, s.room_id, range_agg(tstzrange(p.joined_at, COALESCE(p.left_at,p.last_seen_at))) AS m
+  FROM session_participants p JOIN room_sessions s ON s.id=p.session_id
+  WHERE p.user_id=$1 AND COALESCE(p.left_at,p.last_seen_at) > p.joined_at
+  GROUP BY p.session_id, s.room_id
+), focus AS (
+  SELECT c.id AS cycle_id,
+    mine.m * tstzmultirange(tstzrange(g.started_at, GREATEST(g.started_at, COALESCE(g.ended_at,c.ends_at)))) AS m
+  FROM mine
+  JOIN pomodoro_cycles c ON c.session_id=mine.session_id AND c.cycle_type='focus'
+  JOIN pomodoro_segments g ON g.cycle_id=c.id
+  WHERE mine.m && tstzrange(g.started_at, GREATEST(g.started_at, COALESCE(g.ended_at,c.ends_at)))
+)`;
+const minutes = (column: 'study' | 'focus') =>
+  `COALESCE(round(extract(epoch FROM (SELECT sum(upper(r)-lower(r)) FROM unnest(${column}) r))/60),0)::int`;
+
 function methods(db: Database) {
   return {
     places(roomId: string, userId: string) {
@@ -51,13 +68,15 @@ function methods(db: Database) {
       );
     },
     insertAttendance(sessionId: string, userId: string, role: string, refresh = false) {
-      return db.query(
+      // xmax is 0 only for a new row, not for a stay that continues.
+      return db.query<{ joined_at: Date; inserted: boolean }>(
         `WITH stamp AS (SELECT clock_timestamp() AS t)
          INSERT INTO session_participants AS p (session_id,user_id,joined_at,last_seen_at,participation_role)
          SELECT $1,$2,t,t,$3 FROM stamp
          ON CONFLICT (session_id,user_id) WHERE left_at IS NULL
          DO UPDATE SET last_seen_at=EXCLUDED.last_seen_at
-         WHERE $4 AND p.last_seen_at > p.joined_at`,
+         WHERE $4 AND p.last_seen_at > p.joined_at
+         RETURNING joined_at,xmax=0 AS inserted`,
         [sessionId, userId, role, refresh],
       );
     },
@@ -91,25 +110,25 @@ function methods(db: Database) {
       );
     },
     closeStays(sessionId: string, userId: string | undefined, staleOnly: boolean, visible: string[]) {
-      return db.query<{ user_id: string; seen: boolean }>(
+      return db.query<{ user_id: string; seen: boolean; joined_at: Date; left_at: Date }>(
         `UPDATE session_participants
          SET left_at = CASE WHEN last_seen_at < clock_timestamp()-interval '30 seconds'
                             THEN last_seen_at ELSE clock_timestamp() END
          WHERE session_id=$1 AND left_at IS NULL AND ($2::uuid IS NULL OR user_id=$2)
            AND (NOT $3 OR last_seen_at < clock_timestamp()-interval '30 seconds')
            AND user_id <> ALL($4::uuid[])
-         RETURNING user_id,last_seen_at>joined_at AS seen`,
+         RETURNING user_id,last_seen_at>joined_at AS seen,joined_at,left_at`,
         [sessionId, userId, staleOnly, visible],
       );
     },
     endSession(sessionId: string) {
-      return db.query<{ phase: RoomPhase }>(
+      return db.query<{ phase: RoomPhase; ended_at: Date }>(
         `UPDATE room_sessions s
          SET ended_at = GREATEST(started_at, COALESCE(
            (SELECT max(left_at) FROM session_participants WHERE session_id=s.id), clock_timestamp()))
          WHERE id=$1 AND ended_at IS NULL AND NOT EXISTS (
            SELECT 1 FROM session_participants WHERE session_id=s.id AND left_at IS NULL
-         ) RETURNING phase`, [sessionId],
+         ) RETURNING phase,ended_at`, [sessionId],
       );
     },
     controlStays(roomIds: string[]) {
@@ -204,10 +223,12 @@ function methods(db: Database) {
       );
     },
     async completeDueCycles(roomId?: string) {
-      const result = await db.query<{ id: string; room_id: string; cycle_type: PomodoroCycleType }>(
+      const result = await db.query<{
+        id: string; room_id: string; session_id: string; cycle_type: PomodoroCycleType; started_at: Date; ended_at: Date;
+      }>(
         `UPDATE pomodoro_cycles SET sync_status='completed',ended_at=ends_at
          WHERE sync_status='running' AND ends_at<=clock_timestamp() AND ($1::uuid IS NULL OR room_id=$1)
-         RETURNING id,room_id,cycle_type`, [roomId],
+         RETURNING id,room_id,session_id,cycle_type,started_at,ended_at`, [roomId],
       );
       if (result.rowCount) await db.query(
         `UPDATE pomodoro_segments p SET ended_at=c.ends_at FROM pomodoro_cycles c
@@ -230,22 +251,57 @@ function methods(db: Database) {
       );
       return result;
     },
-    durations(userId: string) {
-      return db.query<{ date: string; minutes: string }>(
-        `SELECT to_char(DATE(joined_at), 'YYYY-MM-DD') AS date,
-              ROUND(SUM(EXTRACT(EPOCH FROM (COALESCE(left_at, clock_timestamp()) - joined_at)) / 60)) AS minutes
-       FROM session_participants
-       WHERE user_id = $1
-       GROUP BY DATE(joined_at)
-       ORDER BY date DESC LIMIT 7`,
+    studyDays(userId: string, timeZone: string, since: Date | null) {
+      // shortcut: reads the whole history of the user, filter by session once that is slow.
+      return db.query<{ date: string; studyMinutes: number; focusMinutes: number; rooms: number; streakDay: boolean }>(
+        `${TIMES}, parts AS (
+           SELECT d::date AS day, x.study, x.room_id,
+             x.r * tstzrange(d AT TIME ZONE $2, (d + interval '1 day') AT TIME ZONE $2) AS r
+           FROM (
+             SELECT true AS study, room_id, unnest(m) AS r FROM mine
+             UNION ALL SELECT false, NULL::uuid, unnest(m) FROM focus
+           ) x CROSS JOIN LATERAL generate_series(
+             date_trunc('day', lower(x.r) AT TIME ZONE $2), date_trunc('day', upper(x.r) AT TIME ZONE $2),
+             interval '1 day') AS d
+         ), measured AS (
+           SELECT day, range_agg(r) FILTER (WHERE study) AS study, range_agg(r) FILTER (WHERE NOT study) AS focus,
+             count(DISTINCT room_id)::int AS rooms
+           FROM parts WHERE NOT isempty(r) GROUP BY day
+         ), attended AS (
+           SELECT cycle_id, range_agg(m) AS m FROM focus GROUP BY cycle_id
+         ), streak AS (
+           SELECT DISTINCT (c.ended_at AT TIME ZONE $2)::date AS day
+           FROM attended a JOIN pomodoro_cycles c ON c.id=a.cycle_id
+           WHERE c.sync_status='completed' AND NOT isempty(a.m)
+             AND 2 * (SELECT sum(upper(r)-lower(r)) FROM unnest(a.m) r)
+               >= (SELECT sum(g.ended_at-g.started_at) FROM pomodoro_segments g WHERE g.cycle_id=c.id)
+         )
+         SELECT to_char(day,'YYYY-MM-DD') AS date,
+           ${minutes('study')} AS "studyMinutes", ${minutes('focus')} AS "focusMinutes",
+           COALESCE(rooms,0) AS rooms, streak.day IS NOT NULL AS "streakDay"
+         FROM measured FULL JOIN streak USING (day)
+         WHERE $3::timestamptz IS NULL OR day >= ($3::timestamptz AT TIME ZONE $2)::date
+         ORDER BY day`,
+        [userId, timeZone, since],
+      );
+    },
+    studyTotals(userId: string) {
+      return db.query<{ studyMinutes: number; focusMinutes: number }>(
+        `${TIMES}, total AS (
+           SELECT (SELECT range_agg(m) FROM mine) AS study, (SELECT range_agg(m) FROM focus) AS focus
+         )
+         SELECT ${minutes('study')} AS "studyMinutes", ${minutes('focus')} AS "focusMinutes" FROM total`,
         [userId],
       );
     },
-    total(userId: string) {
-      return db.query<{ total_minutes: string }>(
-        `SELECT COALESCE(ROUND(SUM(EXTRACT(EPOCH FROM (COALESCE(left_at, clock_timestamp()) - joined_at)) / 60)), 0) AS total_minutes
-     FROM session_participants WHERE user_id = $1`,
-        [userId],
+    openStaySince(userId: string) {
+      return db.query<{ since: Date | null }>(
+        'SELECT min(joined_at) AS since FROM session_participants WHERE user_id=$1 AND left_at IS NULL', [userId],
+      );
+    },
+    sessionUserIds(sessionId: string) {
+      return db.query<{ user_id: string }>(
+        'SELECT DISTINCT user_id FROM session_participants WHERE session_id=$1 AND user_id IS NOT NULL', [sessionId],
       );
     },
 

@@ -32,18 +32,27 @@ function methods(db: Database) {
         [userId, achievementId],
       );
     },
+    lockUser(userId: string) {
+      return db.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [userId]);
+    },
+    async replaceDays(userId: string, since: Date | null, timeZone: string, days: unknown[]) {
+      await db.query(
+        `DELETE FROM user_daily_metrics WHERE user_id=$1
+           AND ($2::timestamptz IS NULL OR metric_date >= ($2::timestamptz AT TIME ZONE $3)::date)`,
+        [userId, since, timeZone],
+      );
+      await db.query(
+        `INSERT INTO user_daily_metrics
+           (user_id,metric_date,total_study_minutes,focus_minutes,rooms_joined,streak_day_hit)
+         SELECT $1,date,"studyMinutes","focusMinutes",rooms,"streakDay" FROM jsonb_to_recordset($2::jsonb)
+           AS d(date date,"studyMinutes" int,"focusMinutes" int,rooms int,"streakDay" boolean)`,
+        [userId, JSON.stringify(days)],
+      );
+    },
     daily(userId: string) {
-      return db.query<{
-        date: string;
-        minutes: number;
-        focus_minutes: number;
-        rooms_joined: number;
-        streak_day_hit: boolean;
-      }>(
-        `SELECT to_char(metric_date, 'YYYY-MM-DD') AS date, total_study_minutes AS minutes, focus_minutes, rooms_joined, streak_day_hit
-     FROM user_daily_metrics
-     WHERE user_id = $1
-     ORDER BY metric_date DESC LIMIT 7`,
+      return db.query<{ date: string; minutes: number; hit: boolean }>(
+        `SELECT to_char(metric_date,'YYYY-MM-DD') AS date, total_study_minutes AS minutes, streak_day_hit AS hit
+         FROM user_daily_metrics WHERE user_id=$1`,
         [userId],
       );
     },

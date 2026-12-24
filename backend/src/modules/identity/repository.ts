@@ -49,6 +49,14 @@ function methods(db: Database) {
         [ids],
       );
     },
+    timeZone(userId: string) {
+      return db.query<{ timezone: string | null }>(
+        'SELECT up.timezone FROM users u LEFT JOIN user_profiles up ON up.user_id=u.id WHERE u.id=$1', [userId],
+      );
+    },
+    userIds() {
+      return db.query<{ id: string }>('SELECT id FROM users');
+    },
     byEmail(email: string) {
       return db.query<AuthRow & { password_hash: string | null }>(
         `

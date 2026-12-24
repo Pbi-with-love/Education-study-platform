@@ -5,6 +5,16 @@ export type PublicProfile = { username: string; displayName: string; avatarUrl: 
 export function defaultAvatarUrl(seed: string) {
   return `https://api.dicebear.com/7.x/avataaars/svg?seed=${seed}`;
 }
+// An offset such as +07:00 is read the other way round by Postgres, so only names pass.
+function validTimeZone(zone: string | null) {
+  if (!zone || !/^[a-z]/i.test(zone)) return 'UTC';
+  try {
+    new Intl.DateTimeFormat('en', { timeZone: zone });
+    return zone;
+  } catch {
+    return 'UTC';
+  }
+}
 export function createProfileService(repo: AuthRepository) {
   async function publicProfiles(ids: string[], tx?: Database) {
     const profiles = new Map<string, PublicProfile>();
@@ -81,5 +91,11 @@ export function createProfileService(repo: AuthRepository) {
     };
   }
 
-  return { publicProfiles, ownProfile, updateUserProfile };
+  async function timeZone(userId: string, tx?: Database) {
+    const row = (await (tx ? repo.within(tx) : repo).timeZone(userId)).rows[0];
+    return row ? validTimeZone(row.timezone) : null;
+  }
+  const userIds = async () => (await repo.userIds()).rows.map((row) => row.id);
+
+  return { publicProfiles, ownProfile, updateUserProfile, timeZone, userIds };
 }
