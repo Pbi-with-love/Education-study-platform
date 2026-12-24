@@ -40,10 +40,16 @@ export function createContainer(config: typeof settings) {
     publicProfiles: identity.publicProfiles,
     messagesWithReactions: (id) => discussion.messagesWithReactions(id),
     recentMessages: (id, tx) => discussion.recentMessages(id, tx),
-    unlockRoomMilestone: (id, tx) => progress.unlockRoomMilestone(id, tx),
   });
   const discussion = createDiscussionModule({ pool, io, identity, rooms, phase: sessions.phase });
-  const progress = createProgressModule({ pool, identity, rooms, sessions, discussion });
+  const progress = createProgressModule({
+    pool, identity, rooms, sessions, discussion,
+    notifyUser(userId, achievement) {
+      // shortcut: one server process, use a Socket.IO room per user when a second one runs
+      for (const socket of io.sockets.sockets.values())
+        if (socket.data.user.id === userId) socket.emit('achievement:unlocked', achievement);
+    },
+  });
   const ticker = createTicker();
   ticker.add('timer', 1000, sessions.timer);
   ticker.add('attendance', 10_000, sessions.attendance);

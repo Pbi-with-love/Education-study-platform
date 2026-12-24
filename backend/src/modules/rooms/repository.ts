@@ -319,6 +319,11 @@ function methods(db: Database) {
        ORDER BY room_count DESC, learner_count DESC
        LIMIT 12`);
     },
+    primaryTopics(ids: string[]) {
+      return db.query<{ room_id: string; topic_id: string }>(
+        'SELECT room_id,topic_id FROM room_topics WHERE room_id=ANY($1) AND is_primary', [ids],
+      );
+    },
     titles(ids: string[]) {
       return db.query<Id & { title: string }>('SELECT id,title FROM study_rooms WHERE id=ANY($1)', [
         ids,

@@ -5,7 +5,7 @@ import { createSessionRepository } from './repository.ts';
 import { createHttp } from './http.ts';
 import { createSocketHandlers } from './socket.ts';
 import { createPomodoroService } from './pomodoro.ts';
-export type { JoinMessage, UnlockedAchievement } from './service.ts';
+export type { JoinMessage } from './service.ts';
 export type { SessionEvent } from './events.ts';
 export function createSessionsModule({
   pool,
@@ -25,7 +25,7 @@ export function createSessionsModule({
   const pomodoro = createPomodoroService({ repo });
   const sockets = createSocketHandlers(io, service, pomodoro);
   const { startSession, endSessions, busyRoomIds, liveSessions,
-    studyDays, studyTotals, openStaySince, sessionUserIds } = service;
+    studyDays, studySessions, studyTotals, openStaySince, sessionUserIds } = service;
   return {
     roomRoutes: createHttp(service),
     ...sockets,
@@ -40,6 +40,7 @@ export function createSessionsModule({
     busyRoomIds,
     liveSessions,
     studyDays,
+    studySessions,
     studyTotals,
     openStaySince,
     sessionUserIds,

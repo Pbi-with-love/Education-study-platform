@@ -16,7 +16,6 @@ export type JoinMessage = {
   senderName: string;
   senderAvatarUrl: string;
 };
-export type UnlockedAchievement = { name: string; description: string; code: string; rarity: string };
 export type Departure = ClosedStays & {
   resetPhase?: boolean;
   timerEnded?: { cycleType?: PomodoroCycleType };
@@ -30,13 +29,11 @@ export type PresencePorts = {
 export type SessionPorts = {
   rooms: Pick<Rooms, 'lockRoom' | 'memberRoles' | 'admitMember' | 'touchMember' | 'requireSocketMember' | 'recheckSocketMember'>;
   recentMessages: (roomId: string, tx: Database) => Promise<JoinMessage[]>;
-  unlockRoomMilestone: (userId: string, tx: Database) => Promise<UnlockedAchievement | null>;
 };
 export function createSessionService({
   repo,
   rooms,
   recentMessages,
-  unlockRoomMilestone,
   presence,
 }: SessionPorts & { repo: SessionRepository; presence?: PresencePorts }) {
   const startSession: RoomSessions['startSession'] = async (room, tx) => {
@@ -204,12 +201,11 @@ export function createSessionService({
       const room = await rooms.admitMember(userId, roomId, tx, code);
       const sessionId = await enter(client, tx, roomId, userId, room.title, true);
       const messages = await recentMessages(roomId, tx);
-      const unlockedAchievement = await unlockRoomMilestone(userId, tx);
       return {
         ok: true,
         room: { ...room, participantCount: 0, activeSessionId: sessionId },
         sessionId,
-        unlockedAchievement,
+        unlockedAchievement: null,
         messages,
       };
     });
@@ -225,7 +221,12 @@ export function createSessionService({
   async function studyDays(userId: string, timeZone: string, since: Date | null, tx?: Database) {
     return (await (tx ? repo.within(tx) : repo).studyDays(userId, timeZone, since)).rows;
   }
-  const studyTotals = async (userId: string) => (await repo.studyTotals(userId)).rows[0];
+  async function studySessions(userId: string, tx?: Database) {
+    return (await (tx ? repo.within(tx) : repo).studySessions(userId)).rows;
+  }
+  async function studyTotals(userId: string, tx?: Database) {
+    return (await (tx ? repo.within(tx) : repo).studyTotals(userId)).rows[0];
+  }
   const openStaySince = async (userId: string) => (await repo.openStaySince(userId)).rows[0].since;
   async function sessionUserIds(sessionId: string, tx?: Database) {
     return (await (tx ? repo.within(tx) : repo).sessionUserIds(sessionId)).rows.map((row) => row.user_id);
@@ -249,6 +250,7 @@ export function createSessionService({
     busyRoomIds,
     liveSessions,
     studyDays,
+    studySessions,
     studyTotals,
     openStaySince,
     sessionUserIds,

@@ -1,6 +1,6 @@
 import type { AckResult } from './errors.ts';
 import { z } from 'zod';
-import type { ChatMessage, Participant, PomodoroState } from './http.ts';
+import type { ChatMessage, Participant, PomodoroState, UnlockedAchievement } from './http.ts';
 
 const status = z.enum(['coding', 'reading', 'stuck']);
 const phase = z.enum(['PROBLEM', 'DISCUSSION', 'SOLUTION']);
@@ -107,6 +107,7 @@ export type NewChatMessage = ChatMessage & {
 };
 
 export interface ServerToClientEvents {
+  'achievement:unlocked': (payload: UnlockedAchievement) => void;
   'room:controller': (payload: { roomId: string; controllerUserId: string | null }) => void;
   'room:snapshot': (payload: RoomSnapshot) => void;
   'participant:joined': (payload: { roomId: string; participant: LiveParticipant }) => void;

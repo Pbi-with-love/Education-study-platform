@@ -1,5 +1,9 @@
 import { transactional, type Pool, type Database } from '../../platform/db.ts';
-type Id = { id: string };
+import type { UnlockedAchievement } from '@nexus/contracts';
+import { ACHIEVEMENTS } from './achievements.ts';
+type Rule = typeof ACHIEVEMENTS[number];
+export type Topic = { id: string; seconds: number; sessions: number; last: string };
+export type FeedSession = { id: string; room: string; title: string; study: number; focus: number; last: string };
 type Achievement = { code: string; name: string; description: string; rarity: string; earned_at: Date };
 
 function methods(db: Database) {
@@ -14,23 +18,56 @@ function methods(db: Database) {
         [userId],
       );
     },
-    upsertAchievement(code: string, name: string, description: string, rarity: string, count: number) {
-      return db.query<Id>(
-        `INSERT INTO achievements (code, name, description, rarity, condition_type, condition_value)
-           VALUES ($1, $2, $3, $4, 'rooms', $5)
-           ON CONFLICT (code) DO UPDATE SET code = EXCLUDED.code
-           RETURNING id`,
-        [code, name, description, rarity, count],
+    async award(userId: string, rules: readonly Rule[]) {
+      if (!rules.length) return [];
+      // Populate missing definitions in one fixed order across users and transactions.
+      // A concurrent insert can win while we wait. Read its id in a new statement.
+      await db.query(
+        `INSERT INTO achievements(code,name,description,rarity,condition_type,condition_value)
+         SELECT code,name,description,rarity,"conditionType","conditionValue"
+         FROM jsonb_to_recordset($1::jsonb) AS r(code text,name text,description text,rarity text,
+           "conditionType" text,"conditionValue" int)
+         ORDER BY code ON CONFLICT (code) DO NOTHING`, [JSON.stringify(ACHIEVEMENTS)],
+      );
+      return (await db.query<UnlockedAchievement>(
+        `WITH earned AS (
+           INSERT INTO user_achievements(user_id,achievement_id,earned_at)
+           SELECT $1,id,clock_timestamp() FROM achievements WHERE code=ANY($2)
+           ON CONFLICT (user_id,achievement_id) DO NOTHING RETURNING achievement_id
+         )
+         SELECT code,name,description,rarity FROM earned JOIN achievements ON id=achievement_id`,
+        [userId, rules.map(r => r.code)],
+      )).rows;
+    },
+    async replaceTopics(userId: string, topics: Topic[]) {
+      await db.query('DELETE FROM user_topic_progress WHERE user_id=$1', [userId]);
+      if (topics.length) await db.query(
+        `INSERT INTO user_topic_progress(user_id,topic_id,total_minutes,sessions_joined,last_studied_at)
+         SELECT $1,id,round(seconds/60),sessions,last FROM jsonb_to_recordset($2::jsonb)
+           AS t(id uuid,seconds numeric,sessions int,last timestamptz)`, [userId, JSON.stringify(topics)],
       );
     },
-    award(userId: string, achievementId: string) {
-      return db.query<Id>(
-        `INSERT INTO user_achievements (user_id, achievement_id)
-           VALUES ($1, $2)
-           ON CONFLICT (user_id, achievement_id) DO NOTHING
-           RETURNING id`,
-        [userId, achievementId],
+    writeFeed(userId: string, since: Date | null, sessions: FeedSession[]) {
+      return db.query(
+        `INSERT INTO activity_feed(user_id,actor_user_id,activity_type,entity_type,entity_id,source_key,
+           summary,metadata,created_at)
+         SELECT $1::uuid,$1::uuid,'session_studied','session',id,'session:'||id,
+           'Studied '||study||' min in '||title,
+           jsonb_build_object('roomId',room,'studyMinutes',study,'focusMinutes',focus),last
+         FROM jsonb_to_recordset($3::jsonb) AS s(id uuid,room uuid,title text,study int,focus int,last timestamptz)
+         UNION ALL
+         SELECT $1,$1,'achievement_earned','achievement',a.id,'achievement:'||a.code,
+           'Earned "'||a.name||'"',jsonb_build_object('code',a.code,'rarity',a.rarity),u.earned_at
+         FROM user_achievements u JOIN achievements a ON a.id=u.achievement_id
+         WHERE u.user_id=$1 AND ($2::timestamptz IS NULL OR u.earned_at >= $2)
+         ON CONFLICT (user_id,source_key) DO UPDATE SET
+           summary=excluded.summary,metadata=excluded.metadata,created_at=excluded.created_at,
+           actor_user_id=excluded.actor_user_id,entity_id=excluded.entity_id`,
+        [userId, since, JSON.stringify(sessions)],
       );
+    },
+    lockGroup(sortedIds: string[]) {
+      return db.query('SELECT pg_advisory_xact_lock(hashtextextended(id, 0)) FROM unnest($1::text[]) id', [sortedIds]);
     },
     lockUser(userId: string) {
       return db.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [userId]);
@@ -68,8 +105,7 @@ function methods(db: Database) {
             utp.proficiency_score, utp.confidence_score,
             utp.sessions_joined, utp.total_minutes
      FROM user_topic_progress utp
-     WHERE utp.user_id = $1
-     ORDER BY utp.proficiency_score DESC`,
+     WHERE utp.user_id = $1`,
         [userId],
       );
     },

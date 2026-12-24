@@ -338,8 +338,12 @@ export function createRoomService({
     };
   }
 
-  async function roomTitles(ids: string[]) {
-    const rows = ids.length ? (await repo.titles([...new Set(ids)])).rows : [];
+  async function primaryTopics(ids: string[], tx?: Database) {
+    const rows = ids.length ? (await (tx ? repo.within(tx) : repo).primaryTopics(ids)).rows : [];
+    return new Map(rows.map(row => [row.room_id, row.topic_id]));
+  }
+  async function roomTitles(ids: string[], tx?: Database) {
+    const rows = ids.length ? (await (tx ? repo.within(tx) : repo).titles([...new Set(ids)])).rows : [];
     return new Map(rows.map((row) => [row.id, row.title]));
   }
   async function topicsByIds(ids: string[]) {
@@ -360,6 +364,7 @@ export function createRoomService({
     getLastSession,
     admitMember,
     roomTitles,
+    primaryTopics,
     topicsByIds,
     countJoinedRooms,
     async touchMember(roomId: string, userId: string) {

@@ -96,8 +96,8 @@ export function createDiscussionService(
     if (!first) throw new AppError('INTERNAL');
     return first;
   }
-  async function countMessages(userId: string) {
-    return Number((await repo.countMessages(userId)).rows[0].count);
+  async function countMessages(userId: string, tx?: Database) {
+    return Number((await (tx ? repo.within(tx) : repo).countMessages(userId)).rows[0].count);
   }
   async function getKnowledgeFeed() {
     const result = await repo.knowledgeFeed(await rooms.publicRoomIds());
