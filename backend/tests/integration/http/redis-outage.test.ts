@@ -54,9 +54,12 @@ test.each(['login', 'refresh'])('%s times out on a silent connection and recover
   const cookie = res.headers['set-cookie'][0].split(';')[0];
   const target = new URL(redisUrl);
   let upstream: Socket;
+  let silent = false;
   const proxy = createServer(client => {
     upstream = connect(Number(target.port), target.hostname);
+    client.on('error', () => {}); // late replies to a dropped connection
     client.pipe(upstream).pipe(client);
+    if (silent) upstream.pause();
   }).listen(0, '127.0.0.1');
   await once(proxy, 'listening');
   const address = proxy.address();
@@ -72,11 +75,13 @@ test.each(['login', 'refresh'])('%s times out on a silent connection and recover
     : api.post(auth + '/refresh').set('Cookie', cookie);
   try {
     // Hold responses on this test's connection only, after the Redis handshake.
+    silent = true;
     upstream!.pause();
     const result = await post().timeout(3000).expect(action === 'login' ? 200 : 500);
     expect(result.headers['set-cookie']).toBeUndefined();
     if (action === 'login') expect(result.body.accessToken).toEqual(expect.any(String));
     else expect(result.body.code).toBe('INTERNAL');
+    silent = false;
     upstream!.resume();
     const recovered = await post().timeout(3000).expect(200);
     expect(recovered.headers['set-cookie'][0]).toMatch(/^refresh_token=[^;]+;/);
