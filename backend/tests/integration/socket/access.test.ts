@@ -30,11 +30,11 @@ test('every command enforces payload, room and role before effects', async () =>
   const rows = {
     'room:join': [ids, 'viewer'],
     'room:close': [room, 'host'],
-    'room:phase:set': [{ ...room, phase: 'SOLUTION' }, 'host'],
-    'pomodoro:start': [ids, 'host'],
-    'pomodoro:pause': [room, 'host'],
-    'pomodoro:resume': [room, 'host'],
-    'pomodoro:cancel': [room, 'host'],
+    'room:phase:set': [{ ...room, phase: 'SOLUTION' }, 'controller'],
+    'pomodoro:start': [ids, 'controller'],
+    'pomodoro:pause': [room, 'controller'],
+    'pomodoro:resume': [room, 'controller'],
+    'pomodoro:cancel': [room, 'controller'],
     'participant:status': [{ ...room, status: 'coding' }, 'member'],
     'participant:media': [{ ...room, isMicOn: true, isCameraOn: false }, 'member'],
     'participant:screen-share': [{ ...room, isScreenSharing: true }, 'member'],
@@ -48,7 +48,7 @@ test('every command enforces payload, room and role before effects', async () =>
     'webrtc:answer': [answer, 'viewer'],
     'webrtc:ice-candidate': [ice, 'viewer'],
     'room:leave': [room, 'viewer'],
-  } satisfies { [K in Event]: [Parameters<ClientToServerEvents[K]>[0], 'host' | 'member' | 'viewer'] };
+  } satisfies { [K in Event]: [Parameters<ClientToServerEvents[K]>[0], 'controller' | 'host' | 'member' | 'viewer'] };
   const events = Object.keys(rows) as Event[];
   expect(events.slice().sort()).toEqual(Object.keys(clientEventSchemas).sort());
   const received = vi.fn();
@@ -93,10 +93,10 @@ test('every command enforces payload, room and role before effects', async () =>
     const snapshot = await counts();
     for (const event of events) {
       const [payload, level] = rows[event];
-      if (level === 'host' || (lurk && level === 'member')) {
+      if (level === 'controller' || level === 'host' || (lurk && level === 'member')) {
         expect(await guest.timeout(2000).emitWithAck(event, payload), event).toMatchObject({
           ok: false,
-          code: level === 'host' ? 'NOT_HOST' : 'READ_ONLY',
+          code: level === 'host' ? 'NOT_HOST' : level === 'controller' ? 'NOT_CONTROLLER' : 'READ_ONLY',
         });
       }
     }
@@ -104,7 +104,7 @@ test('every command enforces payload, room and role before effects', async () =>
     expect(await counts()).toEqual(snapshot);
     for (const event of Object.keys(rows) as Event[]) {
       const [payload, level] = rows[event];
-      if (event === 'room:join' || level === 'host' || (lurk && level === 'member')) continue;
+      if (event === 'room:join' || level === 'controller' || level === 'host' || (lurk && level === 'member')) continue;
       expect(await guest.timeout(2000).emitWithAck(event, payload), event).toEqual({ ok: true });
     }
   }

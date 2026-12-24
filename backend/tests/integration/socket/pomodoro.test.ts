@@ -1,5 +1,7 @@
 import { test, expect } from 'vitest';
-import { setup, expectNoEvent } from '../../helpers/socket.ts';
+import { db } from '../../helpers/fixtures.ts';
+import { runJob } from '../../helpers/boot.ts';
+import { setup } from '../../helpers/socket.ts';
 test('host controls, pause/resume, cancel and timed end', async () => {
   const { host, guest, ids, both } = await setup();
   const { roomId } = ids;
@@ -11,8 +13,8 @@ test('host controls, pause/resume, cancel and timed end', async () => {
     remainingMs: null,
   };
   for (const action of ['start', 'pause', 'resume', 'cancel']) {
-    guest.emit('pomodoro:' + action, ids);
-    await expectNoEvent(host, action === 'cancel' ? 'pomodoro:ended' : 'pomodoro:sync');
+    expect(await guest.timeout(2000).emitWithAck('pomodoro:' + action, ids))
+      .toMatchObject({ code: 'NOT_CONTROLLER' });
     host.emit('pomodoro:' + action, ids);
     if (action === 'cancel') expect(await both('pomodoro:ended')).toEqual({ roomId });
     else
@@ -24,5 +26,8 @@ test('host controls, pause/resume, cancel and timed end', async () => {
   }
   host.emit('pomodoro:start', { ...ids, cycleType: 'short_break', durationMinutes: 0.01 });
   expect(await both('pomodoro:sync')).toEqual({ ...running, cycleType: 'short_break' });
-  expect(await both('pomodoro:ended')).toEqual({ roomId, cycleType: 'short_break' });
+  const ended = both('pomodoro:ended');
+  await db.query("UPDATE pomodoro_cycles SET ends_at=started_at WHERE room_id=$1 AND sync_status='running'", [roomId]);
+  await runJob('timer');
+  expect(await ended).toEqual({ roomId, cycleType: 'short_break' });
 });
