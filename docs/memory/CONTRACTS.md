@@ -73,7 +73,7 @@ Clients branch on `code`, never on `message`. `packages/contracts` exports the u
 | `INTERNAL` | 500 | `'Something went wrong.'` (never the raw error) |
 
 Input limits (over them: 400 `INVALID_INPUT`, was 500): `:roomId` and `sessionId` are UUIDs; `title` 160, `topic` 100, `username` 50, `displayName` 100, `headline` 150 characters; `roomType` `focus|discussion|mixed|private` (spec 025 also `chill`); `difficultyLevel` `beginner|intermediate|advanced`. Malformed JSON: 400.
-- Status: agreed (spec 015b)
+- Status: implemented (spec 015b)
 
 ### Codes for room access
 Used by HTTP with the status shown, and by the `room:join` ack where marked.
@@ -118,14 +118,14 @@ Used by HTTP with the status shown, and by the `room:join` ack where marked.
 - Response: 200 `{ ok: true, accessToken, user: AuthUser }` + Set-Cookie `refresh_token`
 - Errors: 400 `'Email and password are required.'`; 401 `'Invalid credentials.'`; 429 `RATE_LIMITED` after 10 failed logins in 15 min from one IP, also for a correct password (spec 015b)
 - If Redis is down: still 200, without the refresh cookie (spec 015b)
-- Status: agreed (spec 015b; without the 015b notes: implemented, spec 001 baseline)
+- Status: implemented (specs 001, 015b)
 
 ### POST /api/auth/refresh
 - Request: cookie `refresh_token`
 - Response: 200 `{ ok: true, accessToken, user: AuthUser }` + new cookie (old token revoked)
 - Errors: 401 `'Refresh token is required.'` | `'Refresh session is no longer valid.'` | `'User not found.'` | JWT error message; cookie cleared on every 401. A 500 keeps the cookie (spec 015b; was cleared)
 - Spec 018b: for 10 s after it was replaced, the old token still answers 200, with the same new cookie as the first time, unless that one was already used. So a lost answer can simply be repeated
-- Status: agreed (specs 015b, 018b; without those notes: implemented, spec 001 baseline)
+- Status: agreed (spec 018b; without that note: implemented, specs 001, 015b)
 
 **Time zone on login, register and refresh** (agreed, spec 026): each takes `timeZone?: string` in the body, from `Intl.DateTimeFormat().resolvedOptions().timeZone`. Send it every time. An invalid one is ignored. After a change, study days and streak follow about 1 s later.
 
