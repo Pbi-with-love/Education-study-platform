@@ -1,5 +1,5 @@
 import { AppError } from '../../platform/appError.ts';
-import { controllerOf } from './policy.ts';
+import { controllerOf, stateOf } from './policy.ts';
 import type { PomodoroCycleType, RoomSnapshot } from '@nexus/contracts';
 import { defaultAvatarUrl, type Identity } from '../identity/index.ts';
 import type { Database } from '../../platform/db.ts';
@@ -180,14 +180,21 @@ export function createSessionService({
     return { stays, roles: roles.get(roomId)!, sessionId: rows[0]?.session_id ?? null };
   }
 
-  async function busyRoomIds() {
-    return (await repo.busy()).rows.map((row) => row.room_id);
+  function onlineBySession() {
+    const users = new Map<string, Set<string>>();
+    for (const { sessionId, userId } of presence!.visible()) {
+      const session = users.get(sessionId) ?? new Set<string>();
+      session.add(userId);
+      users.set(sessionId, session);
+    }
+    return users;
   }
-  async function liveSessions(ids: string[]) {
-    const rows = ids.length ? (await repo.live([...new Set(ids)])).rows : [];
-    return new Map(
-      rows.map((row) => [row.room_id, { sessionId: row.id, participantCount: Number(row.count) }]),
-    );
+  async function liveRooms() {
+    const { rows } = await repo.liveRooms();
+    const users = onlineBySession();
+    return new Map(rows.map(row => [row.room_id, {
+      sessionId: row.id, online: users.get(row.id)?.size ?? 0, state: stateOf(row.cycle_type),
+    }]));
   }
   const places: RoomSessions['places'] = async (roomId, userId, tx) => {
     await repo.within(tx).activeSession(roomId);
@@ -266,8 +273,7 @@ export function createSessionService({
     leaveRoomById,
     startSession,
     endSessions: (roomId: string, tx: Database) => closeStays(roomId, tx, 'close'),
-    busyRoomIds,
-    liveSessions,
+    liveRooms,
     studyDays,
     studySessions,
     studyTotals,

@@ -30,6 +30,16 @@ export const createRoomSchema = z.object({
   roomType: z.enum(['focus', 'discussion', 'mixed', 'private', 'chill'], 'Invalid roomType.').optional(),
   difficultyLevel: z.enum(['beginner', 'intermediate', 'advanced'], 'Invalid difficultyLevel.').optional(),
 });
+const roomState = z.enum(['open', 'focusing', 'break']);
+export type RoomState = z.infer<typeof roomState>;
+export const roomsQuerySchema = z.object({
+  topic: z.string().max(100).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/).optional(),
+  level: createRoomSchema.shape.difficultyLevel,
+  state: roomState.optional(),
+  q: z.string().trim().min(1).max(100).optional(),
+  page: z.string().regex(/^\d+$/).transform(Number).pipe(z.number().int().min(1).max(100)).default(1),
+});
+export type RoomsQuery = z.infer<typeof roomsQuerySchema>;
 export type CreateRoomPayload = z.infer<typeof createRoomSchema>;
 
 export const sessionParamsSchema = z.object({ sessionId: z.guid('Invalid sessionId.').toLowerCase() });
@@ -93,6 +103,7 @@ export interface Room {
   hostUserId: string;
   hostName: string;
   topic: string | null;
+  state: RoomState;
   participantCount: number;
   joinedAt?: string;
   lastJoinedAt?: string;
@@ -256,7 +267,7 @@ export interface LastSessionRoom {
 export interface AuthResponse { ok: boolean; accessToken: string; user: AuthUser; }
 export interface MeResponse { ok: boolean; user: AuthUser; }
 export interface LogoutResponse { ok: boolean; message: string; }
-export interface RoomLobbyResponse { ok: boolean; publicRooms: Room[]; history: Room[]; }
+export interface RoomLobbyResponse { ok: boolean; publicRooms: Room[]; hasMore: boolean; history: Room[]; }
 
 export interface CreateRoomResponse { ok: boolean; room: Room; }
 export interface CloseRoomResponse { ok: boolean; roomId: string; message: string; }

@@ -370,18 +370,11 @@ function methods(db: Database) {
       );
     },
 
-    busy() {
-      return db.query<{ room_id: string }>(`SELECT DISTINCT rs.room_id FROM room_sessions rs
-JOIN session_participants sp ON sp.session_id=rs.id
-WHERE rs.ended_at IS NULL AND sp.left_at IS NULL`);
-    },
-    live(ids: string[]) {
-      return db.query<Id & { room_id: string; count: string }>(
-        `SELECT rs.id,rs.room_id,COUNT(sp.id) AS count FROM room_sessions rs
-LEFT JOIN session_participants sp ON sp.session_id=rs.id AND sp.left_at IS NULL
-WHERE rs.ended_at IS NULL AND rs.room_id=ANY($1)
-GROUP BY rs.id`,
-        [ids],
+    liveRooms() {
+      return db.query<Id & { room_id: string; cycle_type: PomodoroCycleType | null }>(
+        `SELECT s.id,s.room_id,c.cycle_type FROM room_sessions s
+         LEFT JOIN pomodoro_cycles c ON c.session_id=s.id AND c.sync_status IN ('running','paused')
+         WHERE s.ended_at IS NULL`,
       );
     },
   };

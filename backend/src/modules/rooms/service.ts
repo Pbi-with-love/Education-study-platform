@@ -1,6 +1,6 @@
-import type { ErrorCode, MemberCommand } from '@nexus/contracts';
+import type { ErrorCode, MemberCommand, RoomsQuery } from '@nexus/contracts';
 import { AppError } from '../../platform/appError.ts';
-import type { RoomRepository, RoomRow } from './repository.ts';
+import type { RoomRepository, RoomRow, LiveRooms } from './repository.ts';
 import type { Database } from '../../platform/db.ts';
 import type { Identity } from '../identity/index.ts';
 import * as policy from './policy.ts';
@@ -17,8 +17,7 @@ export type RoomSessions = {
   memberChanged(roomId: string, userId: string): Promise<void>;
   removeSockets(roomId: string, userId: string, reason: 'kicked' | 'banned', result: ClosedStays): void;
   endSessions(roomId: string, tx: Database): Promise<ClosedStays>;
-  busyRoomIds(): Promise<string[]>;
-  liveSessions(ids: string[]): Promise<Map<string, { sessionId: string; participantCount: number }>>;
+  liveRooms(): Promise<LiveRooms>;
 };
 function bannedError() {
   return new AppError('BANNED', 'You are banned from this room.', 403);
@@ -73,6 +72,7 @@ function mapRoom(row: RoomRow) {
     hostUserId: row.host_user_id,
     hostName: row.host_name,
     topic: row.topic_name,
+    state: row.state ?? 'open',
     participantCount: Number(row.participant_count || 0),
     joinedAt: row.joined_at,
     lastJoinedAt: row.last_joined_at,
@@ -94,27 +94,26 @@ export function createRoomService({
   sessions: RoomSessions;
   announceClosed: (roomId: string, userId: string, closed: ClosedStays) => void;
 }) {
-  async function getRoomLobby(userId: string) {
-    const visible = (await repo.publicRooms(await sessions.busyRoomIds())).rows;
+  async function getRoomLobby(userId: string, query: RoomsQuery = { page: 1 }) {
+    const live = await sessions.liveRooms();
+    const visible = (await repo.publicRooms(live, query)).rows;
     const history = (await repo.history(userId)).rows;
     const all = [...visible, ...history];
-    const live = await sessions.liveSessions(all.map((row) => row.id));
     const profiles = await identity.publicProfiles(all.map((row) => row.host_user_id));
     function hydrate(row: RoomRow) {
       const session = live.get(row.id);
       return mapRoom({
         ...row,
         host_name: profiles.get(row.host_user_id)?.displayName ?? null,
-        participant_count: session?.participantCount ?? 0,
+        state: session?.state,
+        participant_count: session?.online ?? 0,
         active_session_id: session?.sessionId ?? null,
       });
     }
     return {
       ok: true,
-      publicRooms: visible
-        .map(hydrate)
-        .sort((a, b) => b.participantCount - a.participantCount)
-        .slice(0, 12),
+      publicRooms: visible.slice(0, 12).map(hydrate),
+      hasMore: visible.length > 12,
       history: history.map(hydrate),
     };
   }
@@ -320,7 +319,7 @@ export function createRoomService({
 
     const row = result.rows[0];
     const profiles = await identity.publicProfiles([row.host_user_id]);
-    const live = await sessions.liveSessions([row.id]);
+    const live = await sessions.liveRooms();
     return {
       ok: true,
       room: {
