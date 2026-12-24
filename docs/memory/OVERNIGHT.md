@@ -41,4 +41,4 @@ Stretch target 25 of 34 insights by morning, run on the normal cycle without ask
 - **05:45, user rule for the rest of the night: the orchestrator decides alone; what is not sound is parked and asked in the morning.** So: pick the redesign direction at the gate (highest score, tie: A). A spec that still fails after its fix rounds is parked unmerged, work that does not depend on it goes on. This does not cover `IDEAS.md`, pushing, `main`, the remote database or secrets.
 
 ## Ask the user in the morning
-(nothing yet)
+- Redesign: I chose direction A "Study lamp" (9/10, tie with C) and asked for more colour. Pictures of all three: `~/Downloads/nexus-ui-directions/`. Changing the hue later means changing the tokens in `frontend/src/index.css`.

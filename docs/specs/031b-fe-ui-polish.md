@@ -412,6 +412,7 @@ Files they will also touch, so keep these simple:
 | `components/ui/**` | 022b, 027 to 030, 038, 040 |
 
 ## Decisions (Opus's call, override if wrong)
+- **Gate answered 2026-12-24: direction A.** A and C both scored 9, B 7. Because the user wants more colour and Explore showed only 0.2%: a Button variant `soft` (primary text on primary tint) for the main action of repeated rows such as "Join Room", and section heading icons in accent. This overrides the lines above that say "secondary button" for "Join Room" and `fg-muted` for heading icons. The filled primary stays at one per screen; no new gradients.
 - **Two specs, not one.** Tokens, shell and seven screens are one worker's job; the room is another, and it has layout faults that need their own tests.
 - **All directions are dark.** The room files are full of white text until 031c. A light theme would make the room unreadable in between, video looks better on dark, and people study in the evening.
 - **No purple or violet.** It is what the user sees today together with blue glows, and what every generated page looks like.
