@@ -1,4 +1,7 @@
 import { test, expect } from 'vitest';
+import jwt from 'jsonwebtoken';
+import { createClient } from 'redis';
+import { redisUrl } from '../../helpers/env.ts';
 import { api, register, error, str, db } from '../../helpers/fixtures.ts';
 import type { Response } from 'supertest';
 const path = '/api/auth/';
@@ -44,6 +47,11 @@ test('registration, login, refresh rotation and logout', async () => {
   const next = cookie(rotated);
   expect(next).not.toBe(old);
   const invalid = error('Refresh session is no longer valid.');
+  // End the grace of the old token.
+  const redis = createClient({ url: redisUrl });
+  await redis.connect();
+  await redis.del('refresh:' + (jwt.decode(old.split('=')[1]) as { jti: string }).jti);
+  await redis.quit();
   cookie(await refresh(old).expect(401, invalid), true);
   for (const value of [next, 'refresh_token=bad', '']) {
     cookie(

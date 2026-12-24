@@ -31,6 +31,9 @@ test('room lifecycle, history and knowledge feed', async () => {
   expect(publicRooms).toContainEqual(room);
   expect(history).toEqual([{ ...room, joinedAt: iso, lastJoinedAt: iso }]);
   const messageId = await message(id, sessionId);
+  await db.query("INSERT INTO message_reactions(message_id,user_id,reaction_code) VALUES($1,$2,'🔥')", [
+    messageId, host.user.id,
+  ]);
   const action = (verb: string, auth = guest.auth, roomId = id) =>
     api.post(path + '/' + roomId + '/' + verb).set(auth);
   const join = await action('join').expect(200);
@@ -48,7 +51,7 @@ test('room lifecycle, history and knowledge feed', async () => {
       {
         id: messageId,
         body: 'hello',
-        messageType: 'ai',
+        messageType: 'text',
         createdAt: iso,
         senderUserId: null,
         senderName: 'Unknown',
@@ -67,11 +70,11 @@ test('room lifecycle, history and knowledge feed', async () => {
         id: messageId,
         body: 'hello',
         createdAt: iso,
-        messageType: 'ai',
+        messageType: 'text',
         roomId: id,
         roomTitle: 'Graphs',
-        senderName: 'AI Assistant',
-        reactionCount: 0,
+        senderName: 'Unknown',
+        reactionCount: 1,
       },
     ]),
   });

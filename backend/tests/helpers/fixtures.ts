@@ -49,7 +49,7 @@ export async function createRoom(account: Awaited<ReturnType<typeof register>>, 
 }
 export async function message(roomId: string, sessionId: string) {
   const { rows } = await db.query(
-    "INSERT INTO room_messages(room_id,session_id,body,message_type) VALUES($1,$2,'hello','ai') RETURNING id",
+    "INSERT INTO room_messages(room_id,session_id,body,message_type) VALUES($1,$2,'hello','text') RETURNING id",
     [roomId, sessionId],
   );
   return rows[0].id;

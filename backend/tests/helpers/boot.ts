@@ -1,4 +1,3 @@
-import './gemini-fetch.ts';
 import { createServer } from 'node:net';
 import { once } from 'node:events';
 import { afterAll } from 'vitest';
@@ -15,7 +14,6 @@ Object.assign(process.env, {
   PORT: String(addr.port),
   DATABASE_URL: databaseUrl,
   REDIS_URL: redisUrl,
-  GEMINI_API_KEY: 'test-key',
   JWT_ACCESS_SECRET: 'test-access',
   JWT_REFRESH_SECRET: 'test-refresh',
   NODE_ENV: 'test',

@@ -140,7 +140,9 @@ test('two and eight rows use equal query counts', async () => {
     const room = await createRoom(host, 'Parity' + i);
     roomId ||= room.id;
     await db.query(
-      "INSERT INTO room_messages(room_id,sender_user_id,message_type,body) VALUES($1,$2,'ai','test')",
+      `WITH m AS (
+         INSERT INTO room_messages(room_id,sender_user_id,message_type,body) VALUES($1,$2,'text','test') RETURNING id
+       ) INSERT INTO message_reactions(message_id,user_id,reaction_code) SELECT id,$2,'🔥' FROM m`,
       [roomId, host.user.id],
     );
     await db.query(

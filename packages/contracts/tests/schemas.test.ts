@@ -2,6 +2,7 @@ import { expect, test } from 'vitest';
 import {
   clientEventSchemas, createRoomSchema, leaveRoomSchema, loginSchema,
   registerSchema, updateProfileSchema, joinRoomSchema, memberCommandSchema,
+  messagesQuerySchema,
 } from '../src/index.ts';
 
 const credentials = { email: 'a', password: '12345678' };
@@ -15,6 +16,8 @@ const http = [
   ['command', memberCommandSchema, { action: 'kick' }, { action: 'ban', role: 'member' }],
   ['leave room', leaveRoomSchema, { sessionId: crypto.randomUUID() }, { sessionId: '' }],
   ['update profile', updateProfileSchema, { bio: '' }, { username: null }],
+  ['messages before', messagesQuerySchema, { before: crypto.randomUUID() }, { before: 'x' }],
+  ['newest messages', messagesQuerySchema, {}, { before: '' }],
 ] as const;
 
 for (const [name, schema, valid, invalid] of http) {
@@ -78,6 +81,13 @@ for (const event of Object.keys(events) as (keyof typeof events)[]) {
 
 test('chat messages are trimmed', () => {
   expect(clientEventSchemas['chat:send'].parse({ ...session, body: ' hi ' }).body).toBe('hi');
+});
+
+test('clientMessageId is an optional UUID', () => {
+  const sent = { ...session, body: 'hi', clientMessageId: crypto.randomUUID() };
+  expect(clientEventSchemas['chat:send'].parse(sent)).toEqual(sent);
+  for (const clientMessageId of ['x', '', 1])
+    expect(clientEventSchemas['chat:send'].safeParse({ ...sent, clientMessageId }).success).toBe(false);
 });
 
 test('unknown cycles fail', () => {

@@ -20,6 +20,7 @@ test('trim and persist five discussion messages', async () => {
         senderUserId: account.user.id,
         senderAvatarUrl: account.user.avatarUrl,
         messageType: 'text',
+        clientMessageId: null,
       });
     }
     await vi.waitFor(
