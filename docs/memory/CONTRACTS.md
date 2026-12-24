@@ -145,7 +145,8 @@ Used by HTTP with the status shown, and by the `room:join` ack where marked.
 - Response: 200 `{ ok: true, room: Room (participantCount: 0), sessionId, unlockedAchievement: { name, description, code, rarity } | null, messages: [{ id, body, messageType, createdAt, senderUserId, senderName, senderAvatarUrl }] }` (last 50, oldest first; opens a session if none is open)
 - Errors: 404 `'Room not found.'`; 409 `'This room is closed.'` when the room's `status` is not `'active'` (archived or paused; no member row, session or session row is written) (spec 010). Spec 016, first match wins, nothing is written: 404 `ROOM_NOT_FOUND`, 409 `ROOM_CLOSED`, 403 `BANNED`, 403 `INVITE_REQUIRED` (room not public, caller neither host nor active member; with a bad code `INVITE_INVALID`, spec 016b), 409 `ROOM_FULL` (never for the host or someone already inside)
 - Joining never changes an existing role (spec 016)
-- Status: agreed (specs 016, 016b; without those notes: implemented, specs 001 and 010)
+- Spec 019b: `unlockedAchievement` is deprecated and always `null`; listen to the socket event `achievement:unlocked`
+- Status: agreed (specs 016, 016b, 019b; without those notes: implemented, specs 001 and 010)
 
 ### POST /api/rooms/:roomId/invites
 - Request: Bearer (host or moderator); no body
@@ -196,19 +197,24 @@ Used by HTTP with the status shown, and by the `room:join` ack where marked.
 - Status: implemented (spec 001 baseline)
 
 ### GET /api/users/metrics
-- Request: Bearer
-- Response: 200 `{ ok: true, weeklyMinutes: [{ date: 'YYYY-MM-DD', minutes }] (≤7, oldest first; from user_daily_metrics, else from session_participants), totalMinutes, focusMinutes, roomsJoined, currentStreak, messagesSent }` (spec 006: `date` is a plain `'YYYY-MM-DD'` string on both paths, no time part; `messagesSent` = the same count as `GET /api/users/profile` `stats.messagesSent`)
-- Status: implemented (spec 006)
+- Request: Bearer; query `days?`: whole number 1-90, default 7 (spec 019)
+- Response: 200 `{ ok: true, weeklyMinutes: [{ date: 'YYYY-MM-DD', minutes }], totalMinutes, focusMinutes, roomsJoined, currentStreak, messagesSent }` (`messagesSent` = the same count as `GET /api/users/profile` `stats.messagesSent`)
+- Spec 019: all numbers are measured, 0 without data. `weeklyMinutes` has exactly `days` entries, oldest first, the last one is today in the user's time zone (UTC if none is set). `totalMinutes` and `focusMinutes` are all-time; focus is the time present while a focus timer ran. `currentStreak` stays until the end of today when today has no completed focus cycle yet. Before 019: up to 7 days with data, and `focusMinutes` could be an estimate
+- Numbers follow about 1 s after someone leaves or a cycle ends; a running stay is included up to about 10 s ago
+- Errors: 400 `INVALID_INPUT` (bad `days`)
+- Status: agreed (spec 019; without the 019 notes: implemented, spec 006)
 
 ### GET /api/users/skill-tree
 - Request: Bearer
 - Response: 200 `{ ok: true, skills: [{ name, category, slug, proficiencyScore, confidenceScore, sessionsJoined, totalMinutes }] }`
-- Status: implemented (spec 001 baseline)
+- Spec 019b: one entry per topic studied, by `totalMinutes` descending, then name. `sessionsJoined` and `totalMinutes` are measured. `proficiencyScore` and `confidenceScore` are deprecated and always 0, because nothing measures them; show minutes instead
+- Status: agreed (spec 019b; without the 019b note: implemented, spec 001 baseline)
 
 ### GET /api/users/feed
 - Request: Bearer
-- Response: 200 `{ ok: true, feed: [{ id, activity_type, entity_type, summary, metadata, created_at, actor_name, actor_avatar }] }` (≤20, snake_case rows)
-- Status: implemented (spec 001 baseline)
+- Response: 200 `{ ok: true, feed: [{ id, activity_type, entity_type, summary, metadata, created_at, actor_name, actor_avatar }] }` (≤20, newest first, snake_case rows, only the caller's own)
+- Spec 019b, `activity_type`: `session_studied` (`metadata: { roomId, studyMinutes, focusMinutes }`, one per session, updated when the user returns to it) and `achievement_earned` (`metadata: { code, rarity }`)
+- Status: agreed (spec 019b; without the 019b note: implemented, spec 001 baseline)
 
 ### GET /api/users/last-session
 - Request: Bearer
@@ -277,6 +283,10 @@ Status of every event: implemented (spec 001 baseline); the spec 006 notes below
 - Server → client `room:controller` `{ roomId, controllerUserId: string|null }`: after people or roles change, and every 10 s. It may repeat the same value.
 - When the session ends while viewers stay: `pomodoro:ended { roomId }` if a timer was cancelled, and `room:phase:changed` with `PROBLEM`.
 - Status: agreed (spec 018)
+
+### Achievements
+- Server → client `achievement:unlocked` `{ code, name, description, rarity }`: to every connected socket of the user who earned it, in a room or not, about 1 s after the event that earned it. It can rarely come twice; ignore a repeated `code`. Not sent later to someone who was offline.
+- Status: agreed (spec 019b)
 
 ### Client → server
 The Guard column is the spec 001 baseline; the section above adds to it and wins where they differ (spec 015).

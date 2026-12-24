@@ -40,3 +40,9 @@ One term per line: `Term` — meaning. Same names in specs, tests and code.
 - `Controller` — the one user who may use phase and timer right now: the host, or a stand-in while the host is away for 2 minutes or more (spec 018).
 - `Live cycle` — a pomodoro cycle that is `running` or `paused`; at most one per room (spec 018).
 - `Segment` — one stretch in which a cycle's timer really ran (`pomodoro_segments`); pause closes it, resume opens a new one (spec 018).
+- `Domain event` — a row in `domain_events` written in the same transaction as the change it reports (`session.left`, `focus.completed`, ...); handlers may run more than once (spec 019).
+- `Study minutes` — the time of a user's attendance, merged so two rooms at once count once (spec 019).
+- `Focus minutes` — the part of attendance during which a focus timer of that session really ran (spec 019).
+- `Attended cycle` — a pomodoro cycle whose running time the user was present for at least half (spec 019).
+- `Streak day` — a day in the user's time zone on which an attended focus cycle was completed (spec 019).
+- `Refresh` / `Rebuild` — recompute one user's progress from the source tables after an event / for all users with `npm run progress:rebuild` (spec 019).
