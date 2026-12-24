@@ -7,7 +7,7 @@ const canEnter = (room: object | undefined, entrant: object): unknown =>
 
 const open = { status: 'active', visibility: 'public', host_user_id: 'host', max_capacity: 3 };
 const hidden = { ...open, visibility: 'private' };
-const outsider = { invite: 'none', userId: 'u', memberStatus: undefined, inside: false, insideCount: 0 };
+const outsider = { isGroupMember: false, invite: 'none', userId: 'u', memberStatus: undefined, inside: false, insideCount: 0 };
 const host = { ...outsider, userId: 'host' };
 const member = { ...outsider, memberStatus: 'active' };
 const banned = { ...outsider, memberStatus: 'banned' };
@@ -15,6 +15,12 @@ const full = { insideCount: 3 };
 
 describe('entry policy', () => {
   test.each<[string, object | undefined, object, string | null]>([
+    ['group member of a private room', hidden, { ...outsider, isGroupMember: true }, null],
+    ['group member, silent', hidden, { ...outsider, isGroupMember: true, silent: true }, null],
+    ['group member who left the room', hidden, { ...outsider, isGroupMember: true, memberStatus: 'left' }, null],
+    ['group member who is banned', hidden, { ...banned, isGroupMember: true }, 'BANNED'],
+    ['group member of a full room', hidden, { ...outsider, ...full, isGroupMember: true }, 'ROOM_FULL'],
+    ['group member of a closed room', { ...hidden, status: 'archived' }, { ...outsider, isGroupMember: true }, 'ROOM_CLOSED'],
     ['silent in full room', open, { ...outsider, ...full, silent: true }, null],
     ['silent banned', open, { ...banned, silent: true }, 'BANNED'],
     ['silent private', hidden, { ...outsider, silent: true }, 'INVITE_REQUIRED'],
