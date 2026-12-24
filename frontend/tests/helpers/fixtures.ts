@@ -1,6 +1,7 @@
 import type {
   ActivityFeedItem,
   EntryDecision,
+  OnboardingResponse,
   RoomPreviewResponse,
   TopicsResponse,
   Goal,
@@ -306,6 +307,10 @@ export const fixtureUserMetrics = {
     { date: '2026-12-14', minutes: 45 },
     { date: '2026-12-15', minutes: 90 },
     { date: '2026-12-16', minutes: 60 },
+    { date: '2026-12-17', minutes: 0 },
+    { date: '2026-12-18', minutes: 75 },
+    { date: '2026-12-19', minutes: 30 },
+    { date: '2026-12-20', minutes: 60 },
   ],
   totalMinutes: 360,
   focusMinutes: 240,
@@ -321,8 +326,8 @@ export const fixtureSkillTree = {
       name: 'Algorithms',
       category: 'programming',
       slug: 'algorithms',
-      proficiencyScore: 78,
-      confidenceScore: 80,
+      proficiencyScore: 0,
+      confidenceScore: 0,
       sessionsJoined: 6,
       totalMinutes: 210,
     },
@@ -330,8 +335,8 @@ export const fixtureSkillTree = {
       name: 'System Design',
       category: 'engineering',
       slug: 'system-design',
-      proficiencyScore: 62,
-      confidenceScore: 65,
+      proficiencyScore: 0,
+      confidenceScore: 0,
       sessionsJoined: 4,
       totalMinutes: 150,
     },
@@ -360,6 +365,18 @@ export const fixtureUserAchievements = {
   ],
 };
 
+export const fixtureAchievementEarnedFeedItem: ActivityFeedItem = {
+  id: 'act-ach-1',
+  activity_type: 'achievement_earned',
+  entity_type: 'achievement',
+  entity_id: null,
+  summary: 'Earned First Room',
+  metadata: { code: 'FIRST_ROOM', rarity: 'common', name: 'First Room' },
+  created_at: '2026-12-19T15:00:00.000Z',
+  actor_name: 'Alex Rivera',
+  actor_avatar: fixtureUser.avatarUrl,
+};
+
 export const fixtureUserFeed = {
   ok: true,
   feed: [
@@ -374,7 +391,41 @@ export const fixtureUserFeed = {
       actor_name: 'Alex Rivera',
       actor_avatar: fixtureUser.avatarUrl,
     },
+    fixtureAchievementEarnedFeedItem,
   ],
+};
+
+export const fixtureOnboarding: OnboardingResponse = {
+  ok: true,
+  onboarding: {
+    done: true,
+    topics: [],
+    level: null,
+    goal: null,
+    timeZone: null,
+  },
+};
+
+export const fixtureOnboardingWithTopics: OnboardingResponse = {
+  ok: true,
+  onboarding: {
+    done: true,
+    topics: [{ id: 'topic-1', slug: 'algorithms', name: 'Algorithms' }],
+    level: 'intermediate',
+    goal: 'Prepare for systems interviews',
+    timeZone: 'Europe/Berlin',
+  },
+};
+
+export const fixtureOnboardingPending: OnboardingResponse = {
+  ok: true,
+  onboarding: {
+    done: false,
+    topics: [],
+    level: null,
+    goal: null,
+    timeZone: null,
+  },
 };
 
 export const fixtureSessionStudiedFeedItem: ActivityFeedItem = {
