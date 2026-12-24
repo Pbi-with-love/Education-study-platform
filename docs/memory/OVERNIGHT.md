@@ -83,3 +83,5 @@ Stretch target 25 of 34 insights by morning, run on the normal cycle without ask
 - 13:42: merged 019 (c493e71): domain events, measured minutes and streak; migration 0008.
 - 14:12: merged 019b (7d4e29c): achievements, skill tree and feed from events; migration 0009. One `npm run progress:rebuild` after 0008 and 0009 is enough.
 - 14:51: merged 022 (42e87c9): one room state and reconnect in `features/room`; frontend only, no migration; live flows still to do.
+- 15:25: merged 023 (2b1d6aa): session goals and summary; migration 0010; backend only.
+- 15:25: live run of 022 (integrate-4, HEAD 91625ca): PASS; faults only in the frontend, owned by 028, 030 and 040.

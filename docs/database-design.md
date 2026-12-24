@@ -297,6 +297,23 @@ Historical join/leave tracking.
 Do not persist heartbeat updates directly here every few seconds.
 Use Redis for live presence, then flush summarized intervals into `session_participants`.
 
+### `session_goals`
+
+1 to 3 goals per user per session (spec 023, migration `0010_session-goals.sql`).
+
+| column | type | note |
+|---|---|---|
+| id | uuid pk |  |
+| session_id | uuid fk room_sessions(id) | not null, cascade |
+| user_id | uuid fk users(id) | not null, cascade |
+| position | smallint | 1 to 3 |
+| body | varchar(200) | not null |
+| is_done | boolean | not null, default false |
+| first_done_at | timestamptz null | set on the first tick only |
+| created_at | timestamptz | not null |
+
+Unique `(session_id, user_id, position)`, deferrable initially deferred.
+
 ---
 
 ## 4.5 Realtime collaboration and room content
