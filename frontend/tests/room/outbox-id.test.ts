@@ -188,6 +188,24 @@ describe('Spec 027b: outbox by clientMessageId', () => {
       },
     },
     {
+      name: 'hidden entry stays hidden over a second drop, when its message is already held',
+      runCase: () => {
+        const cid = '99999999-9999-4999-8999-999999999999';
+        const mine = { ...makeChatMsg('srv-new', 'dup', null, ME), reactions: [] };
+        let s = makeLiveState();
+        s = roomReducer(s, { type: 'OUTBOX_ENQUEUE', clientMessageId: cid, body: 'dup' });
+        for (let drop = 0; drop < 2; drop += 1) {
+          s = roomReducer(s, { type: 'CONNECTION_DROPPED' });
+          s = roomReducer(s, {
+            type: 'SNAPSHOT_APPLIED',
+            snapshot: { ...fixtureSnapshot, messages: [mine] },
+            receivedAt: 1_700_000_002_000,
+          });
+          expect(s.outbox[0]).toMatchObject({ state: 'sending', hidden: true });
+        }
+      },
+    },
+    {
       name: 'end of stay clears outbox',
       runCase: () => {
         const cid = '88888888-8888-4888-8888-888888888888';

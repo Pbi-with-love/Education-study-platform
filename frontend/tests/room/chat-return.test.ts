@@ -271,6 +271,16 @@ describe('Spec 027b: chat return (repeat + page walk)', () => {
     conn4.stop();
   });
 
+  it('is loading older messages while the page walk runs, so no second request starts', async () => {
+    const held = [makeMsg('held-1', 0)];
+    const snap50 = Array.from({ length: 50 }, (_, i) => makeMsg(`snap-${i + 1}`, 100_000 + i * 1000));
+    const conn = startConn({ ...fixtureSnapshot, messages: held });
+    getMessagesPage.mockReturnValueOnce(new Promise<RoomMessagesResponse>(() => {}));
+    await dropAndReturn({ ...fixtureSnapshot, messages: snap50 });
+    expect(state.older).toEqual({ status: 'loading', before: null });
+    conn.stop();
+  });
+
   it('leaving during the page walk aborts and ignores late page resolution', async () => {
     const held = [makeMsg('held-1', 0)];
     const snap50 = Array.from({ length: 50 }, (_, i) => makeMsg(`snap-${i + 1}`, 100_000 + i * 1000));

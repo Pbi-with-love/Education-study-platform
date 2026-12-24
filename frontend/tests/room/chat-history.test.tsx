@@ -153,6 +153,7 @@ describe('Spec 027b: Chat history UI', () => {
     fireEvent.scroll(list);
     fireEvent.scroll(list);
     expect(callCount).toBe(1);
+    screen.getByRole('button', { name: 'Loading...' }).focus();
 
     // Fail the request
     await act(async () => {
@@ -162,6 +163,7 @@ describe('Spec 027b: Chat history UI', () => {
     expect(await within(list).findByText('We could not load older messages.')).toBeInTheDocument();
     const tryAgainBtn = screen.getByRole('button', { name: 'Try again' });
     expect(tryAgainBtn).toBeInTheDocument();
+    expect(tryAgainBtn).toHaveFocus();
 
     // Scrolling does NOT retry after failure
     fireEvent.scroll(list);
@@ -185,6 +187,27 @@ describe('Spec 027b: Chat history UI', () => {
     fireEvent.scroll(list);
     const callsAfterOffline = stub.calls.filter((c) => c.path.startsWith('/api/rooms/room-1/messages')).length;
     expect(callsAfterOffline).toBe(callsBeforeOffline);
+  });
+
+  it('does not move focus to the start text after the person clicked elsewhere', async () => {
+    const user = userEvent.setup();
+    let resolveOlder!: (v: StubResponse) => void;
+    stub.setRoute('GET', '/api/rooms/room-1/messages?before=m-51', () => {
+      return new Promise<StubResponse>((resolve) => {
+        resolveOlder = resolve;
+      });
+    });
+    await enterWithSnapshot(user, { messages: makeSnapMessages(50, 51) });
+
+    await user.click(screen.getByRole('button', { name: 'Load older messages' }));
+    // As a browser does it: pointerdown on plain text, then a blur with no focusin.
+    fireEvent.pointerDown(screen.getByText('Message 51'));
+    (document.activeElement as HTMLElement).blur();
+    await act(async () => {
+      resolveOlder({ status: 200, body: { ok: true, messages: makeSnapMessages(1, 50), hasMore: false } });
+    });
+
+    expect(await within(getChatList()).findByText('This is the start of the chat.')).not.toHaveFocus();
   });
 
   it('loads an older answer under its question and replaces old unloaded copy', async () => {
