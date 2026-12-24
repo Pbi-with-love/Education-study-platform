@@ -282,6 +282,20 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
       dialogOpenerRef.current = triggerEl;
       dialogFallbackRef.current = peopleListRef.current;
       setDialog({ kind: 'confirm', action, target });
+      return;
+    }
+    if (action === 'report') {
+      dialogOpenerRef.current = triggerEl;
+      dialogFallbackRef.current = peopleListRef.current;
+      setDialog({
+        kind: 'report',
+        target: {
+          targetType: 'user',
+          targetId: target.userId,
+          previewText: target.name,
+          title: `Report ${target.name}`,
+        },
+      });
     }
   }
 
@@ -290,10 +304,20 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
     message: RoomMessage,
     triggerEl: HTMLButtonElement | null,
   ) {
+    dialogOpenerRef.current = triggerEl;
+    dialogFallbackRef.current = chatListRef.current;
     if (action === 'delete') {
-      dialogOpenerRef.current = triggerEl;
-      dialogFallbackRef.current = chatListRef.current;
       setDialog({ kind: 'confirm_delete_message', messageId: message.id });
+    } else if (action === 'report') {
+      setDialog({
+        kind: 'report',
+        target: {
+          targetType: 'message',
+          targetId: message.id,
+          previewText: message.body,
+          title: 'Report this message',
+        },
+      });
     }
   }
 
@@ -302,10 +326,20 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
     question: Question,
     triggerEl: HTMLButtonElement | null,
   ) {
+    dialogOpenerRef.current = triggerEl;
+    dialogFallbackRef.current = questionsListRef.current;
     if (action === 'delete') {
-      dialogOpenerRef.current = triggerEl;
-      dialogFallbackRef.current = questionsListRef.current;
       setDialog({ kind: 'confirm_delete_question', questionId: question.id });
+    } else if (action === 'report') {
+      setDialog({
+        kind: 'report',
+        target: {
+          targetType: 'question',
+          targetId: question.id,
+          previewText: question.body,
+          title: 'Report this question',
+        },
+      });
     }
   }
   const isReconnecting = connection === 'reconnecting';
@@ -648,7 +682,14 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
       <RoomDialogs
         isActive={isActive}
         room={room}
+        myUserId={currentUser.id}
+        myRole={myRole}
+        isLurking={isLurking}
         isStaff={isStaff}
+        participants={participants}
+        messages={messages}
+        questions={questions}
+        askedIds={askedIds}
         dialog={dialog}
         access={access}
         onDeleteMessage={deleteMessage}

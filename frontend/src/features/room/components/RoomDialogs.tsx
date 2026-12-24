@@ -1,10 +1,14 @@
 import React from 'react';
-import type { Room } from '@nexus/contracts';
+import type { Question, Room } from '@nexus/contracts';
 import type { useRoomAccess } from '../hooks/useRoomAccess';
 import type { Role } from '../state/moderation';
 import type { CommandResult } from '../state/RoomProvider';
+import type { RoomMessage } from '../state/roomReducer';
+import type { RoomParticipant } from '../types';
 import { InviteDialog } from './access/InviteDialog';
 import { ConfirmDialog } from './moderation/ConfirmDialog';
+import { ManageRoomDialog } from './moderation/ManageRoomDialog';
+import { ReportDialog, type ReportTarget } from './moderation/ReportDialog';
 
 export type RoomDialogState =
   | { kind: 'invite' }
@@ -16,12 +20,20 @@ export type RoomDialogState =
     }
   | { kind: 'confirm_delete_message'; messageId: string }
   | { kind: 'confirm_delete_question'; questionId: string }
+  | { kind: 'report'; target: ReportTarget }
   | null;
 
 interface RoomDialogsProps {
   isActive: boolean;
   room: Room;
+  myUserId: string;
+  myRole: Role;
+  isLurking: boolean;
   isStaff: boolean;
+  participants: RoomParticipant[];
+  messages: RoomMessage[];
+  questions: Question[];
+  askedIds: string[];
   dialog: RoomDialogState;
   access: ReturnType<typeof useRoomAccess>;
   onDeleteMessage: (messageId: string) => Promise<CommandResult>;
@@ -33,7 +45,14 @@ interface RoomDialogsProps {
 export const RoomDialogs: React.FC<RoomDialogsProps> = ({
   isActive,
   room,
+  myUserId,
+  myRole,
+  isLurking,
   isStaff,
+  participants,
+  messages,
+  questions,
+  askedIds,
   dialog,
   access,
   onDeleteMessage,
@@ -57,6 +76,26 @@ export const RoomDialogs: React.FC<RoomDialogsProps> = ({
         onRetryAccess={access.refetchAccess}
         onCreateInvite={access.createInviteLink}
         onWithdrawInvite={access.withdrawInvite}
+        onClose={onClose}
+      />
+    );
+  }
+
+  if (dialog.kind === 'manage') {
+    return (
+      <ManageRoomDialog
+        open={isStaff}
+        room={room}
+        myUserId={myUserId}
+        myRole={myRole}
+        isLurking={isLurking}
+        participants={participants}
+        messages={messages}
+        questions={questions}
+        askedIds={askedIds}
+        access={access}
+        onDeleteMessage={onDeleteMessage}
+        onDeleteQuestion={onDeleteQuestion}
         onClose={onClose}
       />
     );
@@ -110,6 +149,19 @@ export const RoomDialogs: React.FC<RoomDialogsProps> = ({
         busyLabel="Deleting..."
         destructive
         onConfirm={() => onDeleteQuestion(dialog.questionId)}
+        onClose={onClose}
+        onAfterCloseFocus={onRestoreFocus}
+      />
+    );
+  }
+
+  if (dialog.kind === 'report') {
+    return (
+      <ReportDialog
+        open
+        roomId={room.id}
+        target={dialog.target}
+        onSubmit={access.submitReport}
         onClose={onClose}
         onAfterCloseFocus={onRestoreFocus}
       />
