@@ -14,6 +14,7 @@ vi.mock('socket.io-client', () => ({
 }));
 
 import StudyRoom from '../helpers/room';
+import { Toaster } from '../../src/components/ui/sonner';
 import { setAccessToken } from '../../src/lib/http';
 import { installFetchStub } from '../helpers/fetch-stub';
 import {
@@ -313,5 +314,39 @@ describe('Spec 027: Goals UI', () => {
     expect(screen.queryByText('What do you want to get done in this session?')).toBeNull();
     expect(screen.queryByRole('button', { name: /Set goals|Edit goals/i })).toBeNull();
     expect(screen.queryByRole('checkbox')).toBeNull();
+  });
+
+  it('offline goal save shows only the toast and no form alert', async () => {
+    const user = userEvent.setup();
+    render(
+      <>
+        <StudyRoom currentUser={fixtureUser} onRequireLogin={() => {}} />
+        <Toaster />
+      </>,
+    );
+    expect(await screen.findByText('DSA - Graph Sprint')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /^Join room$/i }));
+    await waitFor(() => {
+      expect(fakeSocket.emitted.some((e) => e.event === 'room:join')).toBe(true);
+    });
+    await act(async () => {
+      fakeSocket.answerJoin(fixtureSnapshot);
+    });
+    expect(await screen.findByText('Live Chat')).toBeInTheDocument();
+
+    const middle = screen.getByRole('region', { name: 'Room video and insights' });
+    await user.click(within(middle).getByRole('button', { name: 'Set goals' }));
+    const goalInput = await screen.findByLabelText(/Goal 1/i);
+    await user.type(goalInput, 'Offline goal');
+
+    await act(async () => {
+      fakeSocket.connected = false;
+      fakeSocket.trigger('disconnect', 'transport close');
+    });
+
+    await user.click(screen.getByRole('button', { name: /Save goals/i }));
+    expect(await screen.findByText(/You are offline/i)).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(goalInput).toHaveValue('Offline goal');
   });
 });

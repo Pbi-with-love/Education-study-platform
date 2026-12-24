@@ -14,6 +14,7 @@ vi.mock('socket.io-client', () => ({
 }));
 
 import StudyRoom from '../helpers/room';
+import { QuestionsPanel } from '../../src/features/room/components/questions/QuestionsPanel';
 import { Toaster } from '../../src/components/ui/sonner';
 import { setAccessToken } from '../../src/lib/http';
 import { installFetchStub } from '../helpers/fetch-stub';
@@ -376,5 +377,205 @@ describe('Spec 027: Questions UI', () => {
     expect(within(qSection).getByText('Viewer readable answer')).toBeInTheDocument();
     expect(within(qSection).queryByLabelText(/Write an answer/i)).toBeNull();
     expect(within(qSection).queryByRole('button', { name: /Accept answer/i })).toBeNull();
+  });
+
+  it('keeps focus in AskForm when a question arrives or a slow vote ack returns', async () => {
+    const user = userEvent.setup();
+    const q1 = makeQ('q-focus-1', { body: 'First peer question', voteCount: 1 });
+    await enterRoom(user, { questions: [q1] });
+
+    await user.click(screen.getByRole('tab', { name: /Questions/i }));
+    const qSection = screen.getByRole('region', { name: 'Questions' });
+
+    const voteBtn = within(qSection).getByRole('button', { name: /First peer question/i });
+    await user.click(voteBtn);
+    expect(fakeSocket.emitted.filter((e) => e.event === 'question:vote')).toHaveLength(1);
+
+    // Move focus to AskForm while vote ack is still in flight
+    const askInput = within(qSection).getByLabelText(/Ask a question/i);
+    await user.click(askInput);
+    await user.type(askInput, 'Draft text');
+    expect(askInput).toHaveFocus();
+
+    // Another question arrives -> focus must stay in AskForm
+    await act(async () => {
+      fakeSocket.trigger('question:updated', {
+        roomId: 'room-1',
+        question: makeQ('q-focus-2', { body: 'Arriving question', voteCount: 0 }),
+      });
+    });
+    expect(askInput).toHaveFocus();
+
+    // Slow vote ack returns -> focus must stay in AskForm and Space types into textarea
+    await act(async () => {
+      fakeSocket.answerLastAck('question:vote', { ok: true });
+      fakeSocket.trigger('question:mine', {
+        roomId: 'room-1',
+        askedIds: [],
+        votedIds: ['q-focus-1'],
+      });
+    });
+    expect(askInput).toHaveFocus();
+    await user.keyboard(' more');
+    expect(askInput).toHaveValue('Draft text more');
+    expect(fakeSocket.emitted.filter((e) => e.event === 'question:vote')).toHaveLength(1);
+  });
+
+  it('preserves answer draft when collapsing and re-expanding a question', async () => {
+    const user = userEvent.setup();
+    const q1 = makeQ('q-draft-1', { body: 'Draft preservation question' });
+    await enterRoom(user, { questions: [q1] });
+
+    await user.click(screen.getByRole('tab', { name: /Questions/i }));
+    const qSection = screen.getByRole('region', { name: 'Questions' });
+    const card = qSection.querySelector<HTMLElement>('[data-question-id="q-draft-1"]')!;
+
+    const toggleBtn = within(card).getByRole('button', { name: /0 answers/i });
+    await user.click(toggleBtn);
+    const answerInput = within(card).getByLabelText(/Write an answer/i);
+    await user.type(answerInput, 'Work in progress answer');
+
+    // Collapse then re-expand -> draft survives
+    await user.click(toggleBtn);
+    expect(toggleBtn).toHaveAttribute('aria-expanded', 'false');
+    await user.click(toggleBtn);
+    expect(toggleBtn).toHaveAttribute('aria-expanded', 'true');
+    expect(within(card).getByLabelText(/Write an answer/i)).toHaveValue('Work in progress answer');
+  });
+
+  it('offline ask shows only the toast and no form alert', async () => {
+    const user = userEvent.setup();
+    await enterRoom(user);
+
+    await user.click(screen.getByRole('tab', { name: /Questions/i }));
+    const qSection = screen.getByRole('region', { name: 'Questions' });
+    const askInput = within(qSection).getByLabelText(/Ask a question/i);
+    await user.type(askInput, 'Offline question');
+
+    await act(async () => {
+      fakeSocket.connected = false;
+      fakeSocket.trigger('disconnect', 'transport close');
+    });
+
+    await user.click(within(qSection).getByRole('button', { name: /Ask as Alex Rivera/i }));
+    expect(await screen.findByText(/You are offline/i)).toBeInTheDocument();
+    expect(within(qSection).queryByRole('alert')).toBeNull();
+    expect(askInput).toHaveValue('Offline question');
+  });
+
+  it('announces a failed answer in an already-mounted aria-live polite region on the Questions tab', async () => {
+    const user = userEvent.setup();
+    const q1 = makeQ('q-live-1', { body: 'Live region question' });
+    await enterRoom(user, { questions: [q1] });
+
+    await user.click(screen.getByRole('tab', { name: /Questions/i }));
+    const qSection = screen.getByRole('region', { name: 'Questions' });
+    const card = qSection.querySelector<HTMLElement>('[data-question-id="q-live-1"]')!;
+
+    await user.click(within(card).getByRole('button', { name: /0 answers/i }));
+    await user.type(within(card).getByLabelText(/Write an answer/i), 'Answer that will fail');
+    await user.click(within(card).getByRole('button', { name: /Send answer/i }));
+
+    // Already mounted while sending, empty before failure
+    const liveRegion = card.querySelector<HTMLElement>('[aria-live="polite"]');
+    expect(liveRegion).not.toBeNull();
+    expect(liveRegion?.textContent?.trim()).toBe('');
+
+    await act(async () => {
+      fakeSocket.answerLastAck('chat:send', {
+        ok: false,
+        code: 'FORBIDDEN',
+        message: 'Chat is locked.',
+      });
+    });
+
+    expect(liveRegion?.textContent).toContain('Not sent');
+    expect(liveRegion?.textContent).toContain('Chat is locked.');
+    expect(liveRegion?.textContent).not.toContain('Retry');
+    expect(liveRegion?.textContent).not.toContain('Delete');
+  });
+
+  it('clicking "Answer to: ..." brings the question into view and focuses its answers button', async () => {
+    const user = userEvent.setup();
+    const q1 = makeQ('q-jump-1', { body: 'Jump target question', answerCount: 1 });
+    const ans = {
+      id: 'msg-jump-1',
+      questionId: 'q-jump-1',
+      body: 'Jump target answer',
+      messageType: 'text',
+      createdAt: '2026-12-20T10:15:00.000Z',
+      senderUserId: fixtureOtherUser.id,
+      senderName: fixtureOtherUser.displayName,
+      senderAvatarUrl: fixtureOtherUser.avatarUrl,
+      reactions: [],
+    };
+    await enterRoom(user, { questions: [q1], messages: [ans] });
+
+    const origScrollIntoView = HTMLElement.prototype.scrollIntoView;
+    const scrollIntoViewMock = vi.fn();
+    HTMLElement.prototype.scrollIntoView = scrollIntoViewMock;
+    try {
+      const answerLink = screen.getByRole('button', { name: /Answer to: Jump target question/i });
+      await user.click(answerLink);
+
+      const qSection = screen.getByRole('region', { name: 'Questions' });
+      const card = qSection.querySelector<HTMLElement>('[data-question-id="q-jump-1"]')!;
+      const answersBtn = within(card).getByRole('button', { name: /1 answer/i, expanded: true });
+
+      expect(scrollIntoViewMock).toHaveBeenCalled();
+      expect(answersBtn).toHaveFocus();
+    } finally {
+      HTMLElement.prototype.scrollIntoView = origScrollIntoView;
+    }
+  });
+
+  it('QuestionsPanel double-vote guard sends one vote while busy and uses aria-busy instead of disabled', async () => {
+    const user = userEvent.setup();
+    let resolveVote!: () => void;
+    const onVoteQuestion = vi.fn(
+      () =>
+        new Promise<void>((resolve) => {
+          resolveVote = resolve;
+        }),
+    );
+    const q1 = makeQ('q-guard-1', { body: 'Double vote guard question', voteCount: 0 });
+
+    render(
+      <QuestionsPanel
+        selfName="Alex Rivera"
+        isLurking={false}
+        canControl={false}
+        isLive={true}
+        chatLocked={false}
+        questions={[q1]}
+        askedIds={[]}
+        votedIds={[]}
+        messages={[]}
+        outbox={[]}
+        expandedIds={[]}
+        askAnonymous={false}
+        onAskAnonymousChange={() => {}}
+        onToggleExpand={() => {}}
+        onAskQuestion={async () => ({ ok: true })}
+        onVoteQuestion={onVoteQuestion}
+        onAcceptAnswer={async () => {}}
+        onSendAnswer={() => true}
+        onRetryMessage={() => {}}
+        onDeleteMessage={() => {}}
+      />,
+    );
+
+    const voteBtn = screen.getByRole('button', { name: /Double vote guard question/i });
+    await user.click(voteBtn);
+    await user.click(voteBtn);
+
+    expect(onVoteQuestion).toHaveBeenCalledTimes(1);
+    expect(voteBtn).toHaveAttribute('aria-busy', 'true');
+    expect(voteBtn).toBeEnabled();
+
+    await act(async () => {
+      resolveVote();
+    });
+    expect(voteBtn).toHaveAttribute('aria-busy', 'false');
   });
 });

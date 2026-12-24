@@ -84,7 +84,7 @@ test.describe('Spec 027: Goals, Questions, and Session Summary', () => {
     await goalCheck.focus();
     await page.keyboard.press('Space');
     await expect(page.getByText('1 of 1 done')).toBeVisible();
-    await page.screenshot({ path: path.join(SHOT_DIR, '1440-goals.png') });
+    await page.screenshot({ path: path.join(SHOT_DIR, '1440-goals.png'), animations: 'disabled' });
     await assertClean(page, '1440 goals');
 
     // 2. Switch to Questions tab via keyboard
@@ -130,7 +130,7 @@ test.describe('Spec 027: Goals, Questions, and Session Summary', () => {
     await page.keyboard.press('Enter');
     await expect(peerCard.getByText('Accepted answer')).toBeVisible();
 
-    await page.screenshot({ path: path.join(SHOT_DIR, '1440-questions.png') });
+    await page.screenshot({ path: path.join(SHOT_DIR, '1440-questions.png'), animations: 'disabled' });
     await assertClean(page, '1440 questions');
 
     // 5. Leave -> Summary under reduced motion
@@ -141,7 +141,7 @@ test.describe('Spec 027: Goals, Questions, and Session Summary', () => {
     await expect(page.getByText('DSA - Graph Sprint')).toBeVisible();
     await expect(page.getByText('Finish Dijkstra notes')).toBeVisible();
 
-    await page.screenshot({ path: path.join(SHOT_DIR, '1440-summary.png') });
+    await page.screenshot({ path: path.join(SHOT_DIR, '1440-summary.png'), animations: 'disabled' });
     await assertClean(page, '1440 summary');
   });
 
@@ -161,20 +161,20 @@ test.describe('Spec 027: Goals, Questions, and Session Summary', () => {
     await page.getByLabel(/Goal 1/i).fill('Mobile study goal');
     await page.getByRole('button', { name: /Save goals/i }).click();
     await expect(page.getByText('0 of 1 done')).toBeVisible();
-    await page.screenshot({ path: path.join(SHOT_DIR, '375-goals.png') });
+    await page.screenshot({ path: path.join(SHOT_DIR, '375-goals.png'), animations: 'disabled' });
     await assertClean(page, '375 goals');
 
     // Tap Questions in MobileNav
     await page.getByRole('navigation', { name: 'Study room views' }).getByRole('button', { name: /Questions/i }).click();
     await expect(page.getByLabel(/Ask a question/i)).toBeVisible();
-    await page.screenshot({ path: path.join(SHOT_DIR, '375-questions.png') });
+    await page.screenshot({ path: path.join(SHOT_DIR, '375-questions.png'), animations: 'disabled' });
     await assertClean(page, '375 questions');
 
     // Leave -> Summary
     await page.getByRole('button', { name: /^Leave$/i }).click();
     await expect(page).toHaveURL(/\/sessions\/session-1\/summary$/);
     await expect(page.getByText('Finish Dijkstra notes')).toBeVisible();
-    await page.screenshot({ path: path.join(SHOT_DIR, '375-summary.png') });
+    await page.screenshot({ path: path.join(SHOT_DIR, '375-summary.png'), animations: 'disabled' });
     await assertClean(page, '375 summary');
   });
 });

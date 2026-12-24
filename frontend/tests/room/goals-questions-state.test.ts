@@ -300,6 +300,37 @@ describe('Spec 027: goals & questions reducer events', () => {
       questionId: null,
     });
   });
+
+  it('snapshot confirms a pending answer matched by body and questionId only', () => {
+    let s = makeLiveState();
+    s = roomReducer(s, {
+      type: 'OUTBOX_ENQUEUE',
+      localId: 'loc-q1',
+      body: 'Shared answer body',
+      questionId: 'q-1',
+    });
+    s = roomReducer(s, {
+      type: 'OUTBOX_ENQUEUE',
+      localId: 'loc-q2',
+      body: 'Shared answer body',
+      questionId: 'q-2',
+    });
+
+    s = roomReducer(s, { type: 'CONNECTION_DROPPED' });
+    const confirmedQ1 = makeChatMsg('srv-q1', 'Shared answer body', 'q-1', ME);
+    const reconnected = roomReducer(s, {
+      type: 'SNAPSHOT_APPLIED',
+      snapshot: { ...fixtureSnapshot, messages: [{ ...confirmedQ1, reactions: [] }] },
+      receivedAt: 1_700_000_007_000,
+    });
+
+    expect(reconnected.outbox.find((o) => o.localId === 'loc-q1')).toBeUndefined();
+    expect(reconnected.outbox.find((o) => o.localId === 'loc-q2')).toMatchObject({
+      state: 'failed',
+      unconfirmed: true,
+      questionId: 'q-2',
+    });
+  });
 });
 
 describe('Spec 027: pure helpers (goals, questions, afterStay)', () => {
