@@ -4,7 +4,8 @@ import type { Pool } from 'pg';
 import type { CurrentUser as AuthRow } from '../../platform/currentUser.ts';
 const suspended = "(u.status='suspended' AND (u.suspended_until IS NULL OR u.suspended_until>clock_timestamp()))";
 const suspensionFields = `${suspended} AS suspended, u.suspended_until`;
-type Suspension = { suspended: boolean; suspended_until: Date | null };
+export type Suspension = { suspended: true; suspended_until: Date | null }
+  | { suspended?: false; suspended_until?: Date | null };
 type Profile = {
   username: string;
   display_name: string;

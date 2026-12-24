@@ -94,12 +94,14 @@ function mapRoom(row: RoomRow) {
 export type RoomView = ReturnType<typeof mapRoom>;
 export function createRoomService({
   repo,
+  hasPass,
   identity,
   sessions,
   announceClosed,
 }: {
   repo: RoomRepository;
-  identity: Pick<Identity, 'requireAccount' | 'publicProfiles' | 'topicIds'>;
+  hasPass?: (userId: string, roomId: string, tx?: Database) => Promise<boolean>;
+  identity: Pick<Identity, 'checkEntryAccount' | 'requireAccount' | 'publicProfiles' | 'topicIds'>;
   sessions: RoomSessions;
   announceClosed: (roomId: string, userId: string | null, closed: ClosedStays) => void;
 }) {
@@ -138,27 +140,35 @@ export function createRoomService({
     }
     return { userId, memberStatus, invite };
   }
+  async function decideEntry(room: RoomRow | undefined, who: Parameters<typeof policy.canEnter>[1], tx?: Database) {
+    const denial = policy.canEnter(room, who);
+    if (room && who.silent && (denial === 'BANNED' || denial === 'INVITE_REQUIRED' || denial === 'INVITE_INVALID')
+        && await hasPass?.(who.userId,room.id,tx))
+      return { denial: policy.canEnter(room,{...who,hasPass:true}), passViewer: true };
+    return { denial, passViewer: false };
+  }
   async function checkEntry(userId: string, roomId: string, tx: Database, code?: string, silent = false) {
     const client = repo.within(tx);
-    const room = (await client.lockForEntry(roomId)).rows[0];
+    await identity.checkEntryAccount(userId, tx);
+    await client.lockForEntry(roomId);
+    const room = (await client.preview(roomId)).rows[0];
     const who = await entrant(client, room, userId, code);
     const places = silent ? { inside: false, insideCount: 0 } : await sessions.places(roomId, userId, tx);
-    const denial = policy.canEnter(room, { ...who, ...places, silent });
+    const { denial } = await decideEntry(room, { ...who, ...places, silent }, tx);
     if (denial) throw entryError(denial);
     return { room, memberStatus: who.memberStatus };
   }
   async function admitMember(userId: string, roomId: string, tx: Database, code?: string, silent = false) {
     const { room } = await checkEntry(userId, roomId, tx, code, silent);
-    await identity.requireAccount(userId, tx);
     const role = policy.isHost(room, userId) ? 'host' : 'member';
     if (!silent) await repo.within(tx).upsertMember(roomId, userId, role);
     const host = (await identity.publicProfiles([room.host_user_id], tx)).get(room.host_user_id);
     return mapRoom({ ...room, host_name: nameHost(room.host_user_id, host) });
   }
-  async function readAccess(roomId: string, userId: string, code?: string) {
+  async function silentAccess(roomId: string, userId: string, code?: string) {
     const room = (await repo.findRoom(roomId)).rows[0];
     const who = await entrant(repo, room, userId, code);
-    return policy.canEnter(room, { ...who, silent: true, inside: false, insideCount: 0 });
+    return decideEntry(room, { ...who, silent: true, inside: false, insideCount: 0 });
   }
   async function authorize(
     client: ReturnType<RoomRepository['within']>,
@@ -256,7 +266,7 @@ export function createRoomService({
     }
 
     return repo.transaction(async (client, tx) => {
-      await identity.requireAccount(userId, tx);
+      await identity.checkEntryAccount(userId, tx);
       const roomInsert = await client.insertRoom(
         userId,
         title.trim(),
@@ -335,20 +345,20 @@ export function createRoomService({
         state: session?.state, participant_count: session?.online ?? 0, active_session_id: session?.sessionId ?? null });
     }), hasMore: rows.length > 20 };
   }
-  async function access(room: RoomRow, userId: string, code?: string) {
+  async function access(room: RoomRow, userId: string, code?: string, preview = false) {
     const who = await entrant(repo, room, userId, code);
     const live = await sessions.livePreview(room.id, userId);
-    function decide(silent: boolean) {
-      const denial = policy.canEnter(room, { ...who, inside: live.inside, insideCount: live.insideCount, silent });
-      return { allowed: denial === null, code: denial };
-    }
-    return { live, join: decide(false), silent: decide(true) };
+    const facts = { ...who, inside: live.inside, insideCount: live.insideCount };
+    const decision = (code: ErrorCode | null) => ({ allowed: code === null, code });
+    const join = decision(policy.canEnter(room, { ...facts, silent: false }));
+    const silent = preview ? decision((await decideEntry(room, { ...facts, silent: true })).denial) : join;
+    return { live, join, silent };
   }
 
   async function preview(userId: string, key: string, code?: string) {
     const room = (await repo.preview(key)).rows[0];
     if (!room) throw new AppError('ROOM_NOT_FOUND');
-    const { live, join, silent } = await access(room, userId, code);
+    const { live, join, silent } = await access(room, userId, code, true);
     const result = { ok: true, roomId: room.id, join, silent };
     if (!silent.allowed) return { ...result, preview: null };
     const host = (await identity.publicProfiles([room.host_user_id])).get(room.host_user_id);
@@ -428,12 +438,23 @@ export function createRoomService({
     async isHost(roomId: string, userId: string) {
       return policy.isHost((await repo.findRoom(roomId)).rows[0], userId);
     },
-    readAccess,
-    async recheckSocketMember(roomId: string, userId: string, lurk = false, code?: string) {
+    async entrySlug(id: string, tx: Database) {
+      const client = repo.within(tx);
+      await client.lockForEntry(id);
+      const room = (await client.findRoom(id)).rows[0];
+      if (!room) throw new AppError('ROOM_NOT_FOUND');
+      if (!policy.isOpen(room)) throw roomClosedError();
+      return room.slug;
+    },
+    async readAccess(roomId: string, userId: string, code?: string) {
+      return (await silentAccess(roomId,userId,code)).denial;
+    },
+    async recheckSocketMember(roomId: string, userId: string, lurk = false, code?: string): Promise<boolean | void> {
+      await identity.checkEntryAccount(userId);
       if (lurk) {
-        const denial = await readAccess(roomId, userId, code);
+        const { denial, passViewer } = await silentAccess(roomId, userId, code);
         if (denial) throw entryError(denial);
-        return;
+        return passViewer;
       }
       const access = (await repo.socketAccess(roomId, userId)).rows[0];
       if (!policy.isOpen(access)) throw roomClosedError();

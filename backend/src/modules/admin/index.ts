@@ -10,3 +10,4 @@ export function createAdminModule(...args: Parameters<typeof createAdminService>
 export function grantAdmin(pool: Pool, email: string) {
   return changeRole(pool,{actor:null,email});
 }
+export { hasPass } from './service.ts';

@@ -23,7 +23,7 @@ type HandlerDeps = {
 function detach(socket: RoomSocket) {
   if (socket.data.roomId) void socket.leave(socket.data.roomId);
   Object.assign(socket.data, {
-    roomId: null, sessionId: null, isLurker: false, participant: undefined, ready: false,
+    roomId: null, sessionId: null, isLurker: false, passViewer: false, participant: undefined, ready: false,
   });
 }
 
@@ -176,7 +176,7 @@ export function createSocketHandlers(
       try {
         await socket.join(roomId);
         Object.assign(socket.data, { ...entry, isLurker: lurk, closed: false });
-        await sessions.recheckSocketMember(roomId, user.id, lurk, inviteCode);
+        socket.data.passViewer = !!await sessions.recheckSocketMember(roomId, user.id, lurk, inviteCode);
         ensureMember();
         if (!socket.connected) return;
         let seen = false;

@@ -1,5 +1,5 @@
 import { describeError, type Logger } from '../../platform/logger.ts';
-import type { AuthRepository } from './repository.ts';
+import type { AuthRepository, Suspension } from './repository.ts';
 import { AppError } from '../../platform/appError.ts';
 import crypto from 'node:crypto';
 import { defaultAvatarUrl } from './profile.ts';
@@ -9,7 +9,7 @@ import type { CurrentUser } from '../../platform/currentUser.ts';
 import { saveTimeZone } from './onboarding.ts';
 type Credentials = { timeZone?: string; email?: string; password?: string; username?: string; displayName?: string };
 
-export function assertUsable(row: { suspended: boolean; suspended_until: Date | null }) {
+export function assertUsable(row: Suspension) {
   if (row.suspended) throw new AppError('SUSPENDED', undefined, 403, row.suspended_until?.toISOString() ?? null);
 }
 

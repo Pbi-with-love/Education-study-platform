@@ -32,7 +32,7 @@ export function createRoomsModule({
     countJoinedRooms,
   } = service;
   return {
-    allRooms: service.allRooms, closeByAdmin: service.closeByAdmin,
+    entrySlug: service.entrySlug, allRooms: service.allRooms, closeByAdmin: service.closeByAdmin,
     account: createRoomAccount(repo, deps.sessions, deps.announceClosed),
     ...createHttp(service, createTopicService({ repo }), createReportService(repo, deps.identity, reportedContent)),
     roleGuard: roleGuard(service),

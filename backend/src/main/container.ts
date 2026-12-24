@@ -2,7 +2,7 @@ import { createIdentityModule } from '../modules/identity/index.ts';
 import { canSend, createRoomsModule, type Access } from '../modules/rooms/index.ts';
 import { createSessionsModule } from '../modules/sessions/index.ts';
 import { createDiscussionModule } from '../modules/discussion/index.ts';
-import { createAdminModule, exportData as moderation } from '../modules/admin/index.ts';
+import { createAdminModule, hasPass, exportData as moderation } from '../modules/admin/index.ts';
 import { createProgressModule } from '../modules/progress/index.ts';
 import type { config as settings } from '../platform/config.ts';
 import { createPool, probe } from '../platform/db.ts';
@@ -19,6 +19,13 @@ export function createContainer(config: typeof settings, stream?: DestinationStr
   const { corsOrigin } = config;
   const pool = createPool(config.databaseUrl, config.nodeEnv === 'production', logger);
   const ensureRedis = createRedis(config.redisUrl, logger);
+  function disconnectUser(userId: string) {
+    for (const socket of io.sockets.sockets.values()) {
+      if (socket.data.user.id !== userId) continue;
+      socket.data.revoked = true;
+      socket.disconnect(true);
+    }
+  }
   const identity = createIdentityModule({ logger, pool, config, ensureRedis,
     activeTopics: (ids, tx) => rooms.topicsByIds(ids, true, tx),
     account: {
@@ -35,16 +42,14 @@ export function createContainer(config: typeof settings, stream?: DestinationStr
         (id, tx) => discussion.release(id, tx),
       ],
       remains: (id, tx) => rooms.account.holds(id, tx),
-      disconnect(userId) {
-        for (const socket of io.sockets.sockets.values())
-          if (socket.data.user.id === userId) socket.disconnect(true);
-      },
+      disconnect: disconnectUser,
     },
   });
   const io = createSocketServer({ corsOrigin, logger, authenticate: identity.authenticateSocket });
   const rooms = createRoomsModule({
     pool,
     identity,
+    hasPass: (userId,roomId,tx) => hasPass(userId,roomId,tx ?? pool),
     reportedContent: (type, id, tx) => discussion.reportedContent(type, id, tx),
     sessions: {
       places: (id, userId, tx) => sessions.places(id, userId, tx),
@@ -65,6 +70,7 @@ export function createContainer(config: typeof settings, stream?: DestinationStr
     io,
     rooms,
     publicProfiles: identity.publicProfiles,
+    suspendedIds: identity.suspendedIds,
     roomQuestions: (id, userId) => discussion.roomQuestions(id, userId),
     questionCounts: (id) => discussion.questionCounts(id),
     messagesWithReactions: (id) => discussion.messagesWithReactions(id),
@@ -87,6 +93,7 @@ export function createContainer(config: typeof settings, stream?: DestinationStr
   io.on('connection', (socket) => {
     const check = rooms.roleGuard(socket);
     const pipe = createPipeline<Access>(socket, async (level, event) => {
+      if (socket.data.passViewer && level !== 'viewer') throw new AppError('READ_ONLY');
       if (level !== 'controller') return check(level, event);
       const isController = await sessions.controller(socket.data.roomId!) === socket.data.user.id;
       const code = canSend(level, { isHost: false, isLurker: false, isController });
@@ -103,7 +110,7 @@ export function createContainer(config: typeof settings, stream?: DestinationStr
     probe: () => probe(pool),
     authenticate: identity.authenticate,
     authRoutes: identity.authRoutes,
-    adminRoutes: createAdminModule(pool,identity,rooms,discussion),
+    adminRoutes: createAdminModule(pool,identity,rooms,discussion,sessions,disconnectUser),
     inviteRoutes: rooms.inviteRoutes,
     reportRoutes: rooms.reportRoutes,
     sessionRoutes: sessions.sessionRoutes,

@@ -1,11 +1,12 @@
-import type { AdminHandle, AdminReportsQuery, AdminRoomsQuery, AdminUsersQuery, SystemRole } from '@nexus/contracts';
+import type { AdminSuspension, AdminHandle, AdminReportsQuery, AdminRoomsQuery, AdminUsersQuery, SystemRole } from '@nexus/contracts';
 import { AppError } from '../../platform/appError.ts';
 import { transactional, type Database, type Pool } from '../../platform/db.ts';
-import { accountByEmail, countAdmins, findUsers, lockAdmins, setSystemRole, systemRole, type Identity } from '../identity/index.ts';
+import { suspensionTarget, setSuspension, accountByEmail, countAdmins, findUsers, lockAdmins, setSystemRole, systemRole, type Identity } from '../identity/index.ts';
 import { adminReports, handleReport, reportForUpdate, reportsAbout, type Rooms } from '../rooms/index.ts';
 import { contentStates, type Discussion } from '../discussion/index.ts';
 import { adminDenial, type Command } from './policy.ts';
-import { actions, logAction, readSnapshot } from './repository.ts';
+import type { Sessions } from '../sessions/index.ts';
+import { actions, livePass, logAction, readSnapshot } from './repository.ts';
 
 async function requireAdmin(actor: string, command: Command, tx: Database) {
   const caller = await systemRole(actor,tx);
@@ -13,8 +14,8 @@ async function requireAdmin(actor: string, command: Command, tx: Database) {
 }
 
 type Change = { actor: string; id: string; role: SystemRole; reason: string } | { actor: null; email: string };
-export function changeRole(pool: Pool, change: Change) {
-  return transactional(pool,()=>({})).transaction(async (_,tx) => {
+export async function changeRole(pool: Pool, change: Change, disconnect?: (id: string) => void) {
+  const result = await transactional(pool,()=>({})).transaction(async (_,tx) => {
     await lockAdmins(tx);
     const { actor } = change;
     const role = actor === null ? 'admin' : change.role;
@@ -33,11 +34,14 @@ export function changeRole(pool: Pool, change: Change) {
       await logAction(tx,{actor,action,targetType:'user',targetUser:id,
         reason:actor === null ? 'Granted on the server' : change.reason});
     }
-    return (await findUsers({id},tx))[0];
+    return {user:(await findUsers({id},tx))[0],revoked:target.role !== role && role === 'user'};
   });
+  if (result.revoked) disconnect?.(result.user.person.userId);
+  return result.user;
 }
 
-export function createAdminService(pool: Pool, identity: Identity, rooms: Rooms, discussion: Discussion) {
+export function createAdminService(pool: Pool, identity: Identity, rooms: Rooms, discussion: Discussion,
+  sessions: Pick<Sessions,'release'|'openRooms'>, disconnect: (id:string) => void) {
   const { transaction } = transactional(pool,()=>({}));
   async function people(ids: (string|null)[], tx: Database) {
     const profiles = await identity.publicProfiles(ids.flatMap(id=>id ?? []),tx);
@@ -86,6 +90,47 @@ export function createAdminService(pool: Pool, identity: Identity, rooms: Rooms,
 
   return {
     act,
+    async entry(actor: string, id: string, reason: string) {
+      return transaction(async (_,tx) => {
+        await requireAdmin(actor,'room.enter',tx);
+        const slug = await rooms.entrySlug(id,tx);
+        const {rows} = await logAction(tx,{actor,action:'room.enter',targetType:'room',targetId:id,reason});
+        return {slug,expiresAt:rows[0].expires_at};
+      });
+    },
+    async suspension(actor: string, id: string, input: AdminSuspension | {reason:string}) {
+      const result = await transaction(async (_,tx) => {
+        const lift = !('until' in input), until = lift ? null : input.until;
+        const action = lift ? 'user.lift' : 'user.suspend';
+        await lockAdmins(tx);
+        await requireAdmin(actor,action,tx);
+        const reportId = 'reportId' in input ? input.reportId : undefined;
+        if (reportId) {
+          const report = await reportForUpdate(actor,reportId,tx);
+          if (!report || report.isSelf) throw new AppError('REPORT_NOT_FOUND');
+          if (report.isAnonymous) throw new AppError('INVALID_INPUT');
+        }
+        const target = await suspensionTarget(id,until,tx);
+        if (!target) throw new AppError('USER_NOT_FOUND');
+        if (!target.valid) throw new AppError('INVALID_INPUT');
+        if (!lift && target.role === 'admin') throw new AppError('INVALID_TARGET','An admin cannot be suspended.',403);
+        let after;
+        if (lift ? target.suspended : !target.suspended || !target.same) {
+          await setSuspension(id,until,lift,tx);
+          if (!lift) {
+            for (const roomId of await sessions.openRooms(id,tx)) await rooms.lockRoom(roomId,tx);
+            after = await sessions.release(id,tx);
+          }
+          await logAction(tx,{actor,action,targetType:'user',targetUser:id,reason:input.reason,reportId,expiresAt:until});
+        }
+        return {user:(await findUsers({id},tx))[0],after};
+      });
+      if (result.after) {
+        disconnect(id);
+        result.after();
+      }
+      return {user:result.user};
+    },
     reports: (actor: string, query: AdminReportsQuery) => transaction(async (_,tx)=>{
       await readSnapshot(tx);
       return reports(actor,query,tx);
@@ -93,7 +138,7 @@ export function createAdminService(pool: Pool, identity: Identity, rooms: Rooms,
     users: (query: AdminUsersQuery) => transaction(async (_,tx)=>({users:await findUsers(query,tx)})),
     rooms: (query: AdminRoomsQuery) => transaction((_,tx)=>rooms.allRooms(query,tx)),
     role: async (actor: string,id: string,input: {role:SystemRole;reason:string}) =>
-      ({user:await changeRole(pool,{actor,id,...input})}),
+      ({user:await changeRole(pool,{actor,id,...input},disconnect)}),
     actions: (actor: string,before?: string) => transaction(async (_,tx)=>{
       await readSnapshot(tx);
       const rows = await actions(tx,await reportsAbout(actor,tx),before);
@@ -112,3 +157,7 @@ export function createAdminService(pool: Pool, identity: Identity, rooms: Rooms,
   };
 }
 export type AdminService = ReturnType<typeof createAdminService>;
+
+export async function hasPass(userId: string, roomId: string, tx: Database) {
+  return await livePass(userId,roomId,tx) && (await systemRole(userId,tx))?.role === 'admin';
+}

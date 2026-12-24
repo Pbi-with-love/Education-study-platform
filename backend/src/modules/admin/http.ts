@@ -1,7 +1,7 @@
 import express from 'express';
 import type { ZodType } from 'zod';
 import { adminReportsQuerySchema, adminUsersQuerySchema, adminRoomsQuerySchema, adminActionsQuerySchema,
-  adminHandleSchema, adminContentSchema, adminRoleSchema, adminReasonSchema, userParamsSchema,
+  adminHandleSchema, adminContentSchema, adminRoleSchema, adminReasonSchema, adminSuspensionSchema, userParamsSchema,
   reportParamsSchema, roomParamsSchema } from '@nexus/contracts';
 import { route, validate } from '../../platform/http.ts';
 import { AppError } from '../../platform/appError.ts';
@@ -31,6 +31,12 @@ export function createAdminRoutes(service: AdminService) {
   const act = route(async (req,res) => res.json({ok:true,...await service.act(req.user.id,req.params.reportId,req.body)}));
   router.patch('/reports/:reportId',validate(adminHandleSchema,reportParamsSchema),act);
   router.put('/reports/:reportId/content',validate(adminContentSchema,reportParamsSchema),act);
+  router.put('/users/:userId/suspension',validate(adminSuspensionSchema,userParamsSchema),route(async (req,res) =>
+    res.json({ok:true,...await service.suspension(req.user.id,req.params.userId,req.body)})));
+  router.delete('/users/:userId/suspension',validate(adminReasonSchema,userParamsSchema),route(async (req,res) =>
+    res.json({ok:true,...await service.suspension(req.user.id,req.params.userId,req.body)})));
+  router.post('/rooms/:roomId/entry',validate(adminReasonSchema,roomParamsSchema),route(async (req,res) =>
+    res.status(201).json({ok:true,...await service.entry(req.user.id,req.params.roomId,req.body.reason)})));
   router.patch('/users/:userId',validate(adminRoleSchema,userParamsSchema),route(async (req,res) =>
     res.json({ok:true,...await service.role(req.user.id,req.params.userId,req.body)})));
   router.post('/rooms/:roomId/close',validate(adminReasonSchema,roomParamsSchema),route(async (req,res) => {

@@ -435,8 +435,8 @@ export async function adminReports(userId: string, query: import('@nexus/contrac
 
 export async function reportForUpdate(userId: string, id: string, tx: Database) {
   await tx.query('SELECT id FROM reports WHERE id=$1 FOR UPDATE',[id]);
-  return (await tx.query<Pick<AdminRow,'targetId'|'targetType'|'status'> & { roomId: string; isSelf: boolean }>(
-    `SELECT target_type AS "targetType",target_id AS "targetId",status,room_id AS "roomId",
+  return (await tx.query<Pick<AdminRow,'targetId'|'targetType'|'status'|'isAnonymous'> & { roomId: string; isSelf: boolean }>(
+    `SELECT target_type AS "targetType",target_id AS "targetId",status,room_id AS "roomId",is_anonymous AS "isAnonymous",
       reported_user_id IS NOT DISTINCT FROM $2 AS "isSelf" FROM reports WHERE id=$1`, [id,userId])).rows[0];
 }
 
