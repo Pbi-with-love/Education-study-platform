@@ -216,6 +216,9 @@ function applyLiveEvent(state: RoomState, action: QueuedRoomEvent): RoomState {
     case 'EVENT_PARTICIPANT_UPDATED': {
       const p = action.payload.participant;
       const idx = state.participants.findIndex((c) => c.userId === p.userId);
+      if (idx < 0 && !p.connected) {
+        return state;
+      }
       const participants =
         idx >= 0
           ? state.participants.map((c, i) => (i === idx ? p : c))

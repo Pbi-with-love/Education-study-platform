@@ -299,8 +299,8 @@ export function useWebRtc({
       sourceSocketId: string;
       candidate: RTCIceCandidateInit;
     }) => {
-      const pc = createPeerConnection(sourceSocketId);
-      if (candidate) {
+      const pc = peersRef.current.get(sourceSocketId);
+      if (pc && candidate) {
         try {
           await pc.addIceCandidate(new RTCIceCandidate(candidate));
         } catch {

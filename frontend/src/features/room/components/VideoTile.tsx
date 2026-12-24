@@ -39,9 +39,14 @@ export const VideoTile: React.FC<VideoTileProps> = ({
       data-slot="video-tile"
       className="relative aspect-video rounded-2xl overflow-hidden bg-surface-2 border border-line"
     >
-      {stream && isCameraOn ? (
-        <video ref={videoRef} autoPlay playsInline muted={muted} className="size-full object-cover bg-surface" />
-      ) : (
+      <video
+        ref={videoRef}
+        autoPlay
+        playsInline
+        muted={muted}
+        className={`size-full object-cover bg-surface ${stream && isCameraOn ? 'block' : 'hidden'}`}
+      />
+      {(!stream || !isCameraOn) && (
         <div className="absolute inset-0 flex items-center justify-center bg-surface-2 p-4">
           <div className="size-20 rounded-full overflow-hidden bg-surface-3 border border-line shrink-0">
             <img src={avatarUrl || undefined} alt={label} className="size-full object-cover" />

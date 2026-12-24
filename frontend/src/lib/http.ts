@@ -53,27 +53,37 @@ function getErrorCode(data: unknown): string | undefined {
   return undefined;
 }
 
+const REFRESH_TIMEOUT_MS = 5_000;
+
 async function doRefreshFetch(): Promise<AuthResponse> {
-  const response = await fetch(buildUrl('/api/auth/refresh'), {
-    method: 'POST',
-    credentials: 'include',
-    headers: {
-      'Content-Type': 'application/json',
-    },
-  });
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), REFRESH_TIMEOUT_MS);
 
-  const data = await parseJson<AuthResponse & { code?: string; message?: string }>(response);
+  try {
+    const response = await fetch(buildUrl('/api/auth/refresh'), {
+      method: 'POST',
+      credentials: 'include',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      signal: controller.signal,
+    });
 
-  if (!response.ok) {
-    const error: HttpError = new Error(getErrorMessage(data, 'Session refresh failed.'));
-    error.status = response.status;
-    error.code = getErrorCode(data);
-    error.data = data;
-    throw error;
+    const data = await parseJson<AuthResponse & { code?: string; message?: string }>(response);
+
+    if (!response.ok) {
+      const error: HttpError = new Error(getErrorMessage(data, 'Session refresh failed.'));
+      error.status = response.status;
+      error.code = getErrorCode(data);
+      error.data = data;
+      throw error;
+    }
+
+    setAccessToken(data.accessToken);
+    return data;
+  } finally {
+    clearTimeout(timeoutId);
   }
-
-  setAccessToken(data.accessToken);
-  return data;
 }
 
 export async function refreshSession(): Promise<AuthResponse> {

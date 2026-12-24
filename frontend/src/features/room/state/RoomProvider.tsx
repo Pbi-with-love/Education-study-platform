@@ -243,7 +243,7 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
             );
 
         if (joinAttemptIdRef.current !== myJoinId || currentUserRef.current?.id !== user.id) {
-          localMediaRef.current.stopLocalStream();
+          media.stream?.getTracks().forEach((t) => t.stop());
           if (!lurk && data.sessionId) {
             void leaveRoom(data.room.id, data.sessionId).catch(() => {});
           }

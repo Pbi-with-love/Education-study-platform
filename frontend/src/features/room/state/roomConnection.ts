@@ -3,6 +3,7 @@ import type {
   ClientToServerEvents,
   ParticipantStatus,
   RoomSnapshot,
+  ServerToClientEvents,
 } from '@nexus/contracts';
 import type { HttpError } from '../../../lib/http';
 import type { TypedSocket } from '../../../lib/socket';
@@ -140,7 +141,7 @@ export function createRoomConnection(options: RoomConnectionOptions): RoomConnec
   }
 
   async function runAttempt() {
-    if (!active || inFlightAttempt) return;
+    if (!active || live || inFlightAttempt) return;
     clearRetryTimer();
     inFlightAttempt = true;
     const myAttempt = ++attemptId;
@@ -176,14 +177,18 @@ export function createRoomConnection(options: RoomConnectionOptions): RoomConnec
       refreshedForOutage = true;
     }
 
-    if (!socket || !active || myAttempt !== attemptId) {
+    if (!socket || !active || live || myAttempt !== attemptId) {
       inFlightAttempt = false;
       return;
     }
 
     const token = getAccessToken();
     socket.auth = { token };
-    socket.connect();
+    if (socket.connected) {
+      emitJoinOnConnect();
+    } else {
+      socket.connect();
+    }
   }
 
   function handleOnline() {
@@ -351,60 +356,57 @@ export function createRoomConnection(options: RoomConnectionOptions): RoomConnec
       scheduleNextAttempt();
     };
 
-    const onParticipantJoined = (payload: Parameters<TypedSocket['on']>[0] extends never ? never : { roomId: string; participant: RoomSnapshot['participants'][number] }) => {
+    const onParticipantJoined: ServerToClientEvents['participant:joined'] = (payload) => {
       if (!active) return;
       onDispatch({ type: 'EVENT_PARTICIPANT_JOINED', payload });
     };
 
-    const onParticipantUpdated = (payload: { roomId: string; participant: RoomSnapshot['participants'][number] }) => {
+    const onParticipantUpdated: ServerToClientEvents['participant:updated'] = (payload) => {
       if (!active) return;
       onDispatch({ type: 'EVENT_PARTICIPANT_UPDATED', payload });
     };
 
-    const onParticipantLeft = (payload: { roomId: string; userId: string }) => {
+    const onParticipantLeft: ServerToClientEvents['participant:left'] = (payload) => {
       if (!active) return;
       onDispatch({ type: 'EVENT_PARTICIPANT_LEFT', payload });
     };
 
-    const onPhaseChanged = (payload: { roomId: string; phase: RoomSnapshot['phase'] }) => {
+    const onPhaseChanged: ServerToClientEvents['room:phase:changed'] = (payload) => {
       if (!active) return;
       onDispatch({ type: 'EVENT_PHASE_CHANGED', payload });
     };
 
-    const onController = (payload: { roomId: string; controllerUserId: string | null }) => {
+    const onController: ServerToClientEvents['room:controller'] = (payload) => {
       if (!active) return;
       onDispatch({ type: 'EVENT_CONTROLLER_CHANGED', payload });
     };
 
-    const onPomodoroSync = (payload: NonNullable<RoomSnapshot['timer']>) => {
+    const onPomodoroSync: ServerToClientEvents['pomodoro:sync'] = (payload) => {
       if (!active) return;
       onDispatch({ type: 'EVENT_POMODORO_SYNC', payload });
     };
 
-    const onPomodoroEnded = (payload: { roomId: string; cycleType?: NonNullable<RoomSnapshot['timer']>['cycleType'] }) => {
+    const onPomodoroEnded: ServerToClientEvents['pomodoro:ended'] = (payload) => {
       if (!active) return;
       onDispatch({ type: 'EVENT_POMODORO_ENDED', payload });
     };
 
-    const onChatNew = (payload: Parameters<NonNullable<Parameters<TypedSocket['on']>[1]>>[0]) => {
+    const onChatNew: ServerToClientEvents['chat:new'] = (payload) => {
       if (!active) return;
-      onDispatch({
-        type: 'EVENT_CHAT_NEW',
-        payload: payload as RoomAction & { type: 'EVENT_CHAT_NEW' } extends { payload: infer P } ? P : never,
-      });
+      onDispatch({ type: 'EVENT_CHAT_NEW', payload });
     };
 
-    const onReactionNew = (payload: RoomAction & { type: 'EVENT_REACTION_NEW' } extends { payload: infer P } ? P : never) => {
+    const onReactionNew: ServerToClientEvents['reaction:new'] = (payload) => {
       if (!active) return;
       onDispatch({ type: 'EVENT_REACTION_NEW', payload });
     };
 
-    const onReactionRemoved = (payload: RoomAction & { type: 'EVENT_REACTION_REMOVED' } extends { payload: infer P } ? P : never) => {
+    const onReactionRemoved: ServerToClientEvents['reaction:removed'] = (payload) => {
       if (!active) return;
       onDispatch({ type: 'EVENT_REACTION_REMOVED', payload });
     };
 
-    const onRoomClosed = (payload: { roomId: string; closedByUserId: string; message: string }) => {
+    const onRoomClosed: ServerToClientEvents['room:closed'] = (payload) => {
       if (!active) return;
       const params = getJoinParams();
       if (payload.roomId !== params.roomId) return;
@@ -416,7 +418,7 @@ export function createRoomConnection(options: RoomConnectionOptions): RoomConnec
       });
     };
 
-    const onMemberRemoved = (payload: { roomId: string; userId: string; reason: 'kicked' | 'banned' }) => {
+    const onMemberRemoved: ServerToClientEvents['member:removed'] = (payload) => {
       if (!active) return;
       const params = getJoinParams();
       if (payload.roomId !== params.roomId) return;
@@ -438,7 +440,7 @@ export function createRoomConnection(options: RoomConnectionOptions): RoomConnec
     s.on('room:controller', onController);
     s.on('pomodoro:sync', onPomodoroSync);
     s.on('pomodoro:ended', onPomodoroEnded);
-    s.on('chat:new', onChatNew as never);
+    s.on('chat:new', onChatNew);
     s.on('reaction:new', onReactionNew);
     s.on('reaction:removed', onReactionRemoved);
     s.on('room:closed', onRoomClosed);
@@ -455,7 +457,7 @@ export function createRoomConnection(options: RoomConnectionOptions): RoomConnec
       s.off('room:controller', onController);
       s.off('pomodoro:sync', onPomodoroSync);
       s.off('pomodoro:ended', onPomodoroEnded);
-      s.off('chat:new', onChatNew as never);
+      s.off('chat:new', onChatNew);
       s.off('reaction:new', onReactionNew);
       s.off('reaction:removed', onReactionRemoved);
       s.off('room:closed', onRoomClosed);
