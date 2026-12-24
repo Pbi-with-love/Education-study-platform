@@ -1,5 +1,5 @@
 import dotenv from 'dotenv';
-if (!process.env.DATABASE_URL) dotenv.config({ quiet: true });
+dotenv.config({ quiet: true });
 const env = process.env;
 if (!env.DATABASE_URL) throw Error('DATABASE_URL is required');
 function required(name: 'JWT_ACCESS_SECRET' | 'JWT_REFRESH_SECRET') {

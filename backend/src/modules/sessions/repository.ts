@@ -94,6 +94,10 @@ function methods(db: Database) {
         [roomId],
       );
     },
+    lockStarted(userId: string) {
+      return db.query(`SELECT id FROM room_sessions WHERE started_by_user_id=$1 AND ended_at IS NULL
+        ORDER BY id FOR NO KEY UPDATE`, [userId]);
+    },
     openRooms(userId: string) {
       return db.query<{ room_id: string }>(
         `SELECT DISTINCT s.room_id FROM room_sessions s JOIN session_participants p ON p.session_id=s.id

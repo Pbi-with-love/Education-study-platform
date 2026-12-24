@@ -33,6 +33,8 @@ export function createSessionsModule({
   // Closes the stays of a deleted account; the rest of the room is told after the commit.
   async function release(userId: string, tx: Database) {
     const closed: [string, Awaited<ReturnType<typeof service.closeAttendance>>][] = [];
+    // Deleting the user writes these rows: lock them before the questions, as a vote does.
+    await repo.within(tx).lockStarted(userId);
     for (const roomId of await service.openRooms(userId, tx))
       closed.push([roomId, await service.closeAttendance(roomId, userId, tx)]);
     return () => { for (const [roomId, result] of closed) sockets.announce(roomId, result); };
