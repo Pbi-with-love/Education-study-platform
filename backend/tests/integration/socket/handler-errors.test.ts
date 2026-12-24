@@ -1,3 +1,4 @@
+import { errors } from '../../helpers/boot.ts';
 import { db } from '../../helpers/fixtures.ts';
 import { expect, test, vi } from 'vitest';
 import { setup } from '../../helpers/socket.ts';
@@ -6,7 +7,7 @@ test('socket DB errors are logged without events or unhandled rejections', async
   const { host, ids, both } = await setup();
   const rejection = vi.fn();
   const received = vi.fn();
-  const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+  const log = errors();
   process.on('unhandledRejection', rejection);
   host.onAny(received);
   try {
@@ -23,7 +24,7 @@ test('socket DB errors are logged without events or unhandled rejections', async
         await host.timeout(2000).emitWithAck(event, { roomId: 'bad', phase: 'DISCUSSION' }),
       ).toMatchObject({ ok: false, code: 'INVALID_INPUT' });
     }
-    expect(log).not.toHaveBeenCalled();
+    expect(log()).toHaveLength(0);
     expect(received).not.toHaveBeenCalled();
     await host.timeout(2000).emitWithAck('room:phase:set', { ...ids, phase: 'DISCUSSION' });
     received.mockClear();
@@ -34,9 +35,9 @@ test('socket DB errors are logged without events or unhandled rejections', async
         code: 'INTERNAL',
         message: 'Something went wrong.',
       });
-      expect(log).toHaveBeenCalledWith('[socket ' + event + ']', expect.anything());
+      expect(log()).toContainEqual(expect.objectContaining({ msg: '[socket ' + event + ']', err: expect.anything() }));
     }
-    expect(log).toHaveBeenCalledTimes(2);
+    expect(log()).toHaveLength(2);
     expect(rejection).not.toHaveBeenCalled();
     expect(received).not.toHaveBeenCalled();
     expect(host.connected).toBe(true);
@@ -45,6 +46,6 @@ test('socket DB errors are logged without events or unhandled rejections', async
   } finally {
     process.off('unhandledRejection', rejection);
     host.offAny(received);
-    log.mockRestore();
+
   }
 });

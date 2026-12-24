@@ -1,3 +1,5 @@
+import pino from 'pino';
+const logger = pino({ level: 'silent' });
 import { once } from 'node:events';
 import { monitorEventLoopDelay, performance } from 'node:perf_hooks';
 import type { Worker } from 'node:worker_threads';
@@ -61,9 +63,9 @@ afterEach(async () => {
 
 async function application(ensureRedis: ReturnType<typeof createRedis>) {
   const { config } = await import('../../../src/platform/config.ts');
-  const { authRoutes } = createIdentityModule({ pool: db, config, ensureRedis });
+  const { authRoutes } = createIdentityModule({ logger, pool: db, config, ensureRedis });
   const app = express();
-  app.use(auth, express.json(), cookieParser(), authRoutes, errorHandler);
+  app.use(auth, express.json(), cookieParser(), authRoutes, errorHandler(logger));
   const server = app.listen(0, '127.0.0.1');
   await once(server, 'listening');
   return server;
@@ -83,7 +85,7 @@ function block(ms: number) {
 
 test('ten parallel logins leave the event loop free', async () => {
   const { credentials } = await register();
-  const ensure = createRedis(redisUrl);
+  const ensure = createRedis(redisUrl, logger);
   await ensure();
   const server = await application(ensure);
   const delay = monitorEventLoopDelay({ resolution: 10 });
@@ -110,9 +112,8 @@ async function burst(server: Awaited<ReturnType<typeof application>>, credential
 }
 
 test.each(['up', 'down'])('20 parallel wrong passwords get ten tries with Redis %s', async (state) => {
-  const log = vi.spyOn(console, 'error').mockImplementation(() => {});
   const { credentials } = await register();
-  const ensure = createRedis(redisUrl);
+  const ensure = createRedis(redisUrl, logger);
   await ensure();
   const server = await application(state === 'up' ? ensure : async () => { throw Error('Redis unavailable'); });
   try {
@@ -121,14 +122,12 @@ test.each(['up', 'down'])('20 parallel wrong passwords get ten tries with Redis 
   } finally {
     server.close();
     await ensure.close?.();
-    log.mockRestore();
   }
 });
 
 test('Redis lost during a burst still allows ten tries, and stays blocked when it returns', async () => {
-  vi.spyOn(console, 'error').mockImplementation(() => {});
   const { credentials } = await register();
-  const ensure = createRedis(redisUrl);
+  const ensure = createRedis(redisUrl, logger);
   const client = await ensure();
   let calls = 0;
   let down = false;
@@ -152,7 +151,7 @@ test('Redis lost during a burst still allows ten tries, and stays blocked when i
 
 test('a count of ten in Redis alone blocks the next login', async () => {
   const { credentials } = await register();
-  const ensure = createRedis(redisUrl);
+  const ensure = createRedis(redisUrl, logger);
   await ensure();
   const server = await application(ensure);
   try {
@@ -167,7 +166,7 @@ test('a count of ten in Redis alone blocks the next login', async () => {
 });
 
 test('a slow event loop does not drop a Redis connection', async () => {
-  const ensure = createRedis(redisUrl);
+  const ensure = createRedis(redisUrl, logger);
   const disconnect = spies.disconnects.at(-1)!;
   const release = block(400);
   try {

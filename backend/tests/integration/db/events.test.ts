@@ -1,3 +1,10 @@
+import pino from 'pino';
+const lines: string[] = [];
+const logger = pino({ base: null }, { write(line: string) { lines.push(line); } });
+function errors() {
+  const offset = lines.length;
+  return () => lines.slice(offset).map(line => JSON.parse(line)).filter(line => line.level >= 50);
+}
 import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, beforeEach, expect, test, vi } from 'vitest';
 import { createPool, type Database } from '../../../src/platform/db.ts';
@@ -5,7 +12,7 @@ import { databaseUrl } from '../../helpers/env.ts';
 
 // The shapes these tests rely on:
 //   recordEvents(tx, [{ type, roomId?, sessionId?, userId?, payload? }])
-//   processEvents(pool, { [type]: (event, tx) => Promise<void> })
+//   processEvents(pool, logger, { [type]: (event, tx) => Promise<void> })
 //   event = { type, roomId, sessionId, userId, payload }
 const events = () => import('../../../src/platform/events.ts');
 const pool = createPool(databaseUrl, false);
@@ -36,7 +43,7 @@ const fail = {
     throw Error('boom in handler');
   },
 };
-const silence = () => vi.spyOn(console, 'error').mockImplementation(() => {});
+const silence = () => errors();
 
 test('the table and both indexes', async () => {
   const columns = (await pool.query(
@@ -102,13 +109,13 @@ test('events are handled in id order, with their ids and payload', async () => {
   // An update moves the first row to the end of the table, so only ORDER BY id keeps the order.
   await pool.query("UPDATE domain_events SET attempts=0 WHERE payload->>'n'='3'");
   const seen: Seen[] = [];
-  await processEvents(pool, {
+  await processEvents(pool, logger, {
     'test.ok': async (event: Seen) => { seen.push(event); },
   });
   expect(seen.map((e) => e.payload.n)).toEqual([3, 1, 2]);
   expect(seen[0]).toMatchObject({ type: 'test.ok', roomId, sessionId, userId });
   expect((await rows()).every((r) => r.processed_at)).toBe(true);
-  await processEvents(pool, ok);
+  await processEvents(pool, logger, ok);
   expect(await effects()).toEqual([]);
 });
 
@@ -119,14 +126,14 @@ test('one failing event among three leaves no writes and does not stop the other
   await add('test.fail', 2);
   await add('test.ok', 3);
   const id = (await pool.query("SELECT id FROM domain_events WHERE type='test.fail'")).rows[0].id;
-  await processEvents(pool, { ...ok, ...fail });
+  await processEvents(pool, logger, { ...ok, ...fail });
   expect(await effects()).toEqual([1, 3]);
   expect(await rows()).toEqual([
     { type: 'test.ok', processed_at: expect.any(Date), attempts: 0, last_error: null },
     { type: 'test.fail', processed_at: null, attempts: 1, last_error: expect.stringContaining('boom in handler') },
     { type: 'test.ok', processed_at: expect.any(Date), attempts: 0, last_error: null },
   ]);
-  expect(log.mock.calls.map((c) => c.map(String).join(' ')))
+  expect(log().map(line => line.msg))
     .toEqual([expect.stringContaining('[event test.fail ' + id + ']')]);
 });
 
@@ -135,18 +142,18 @@ test('given up after 5 runs, and tried again after attempts is set to 0', async 
   const log = silence();
   await add('test.fail');
   for (let run = 1; run <= 5; run++) {
-    await processEvents(pool, fail);
+    await processEvents(pool, logger, fail);
     expect((await rows())[0].attempts).toBe(run);
   }
-  const lines = log.mock.calls.map((c) => c.map(String).join(' '));
+  const lines = log().map(line => line.msg);
   expect(lines).toHaveLength(5);
   expect(lines[4]).toMatch(/giving up|gave up|given up/i);
   expect(lines.slice(0, 4).join()).not.toMatch(/giving up|gave up|given up/i);
-  await processEvents(pool, fail);
+  await processEvents(pool, logger, fail);
   expect((await rows())[0]).toMatchObject({ attempts: 5, processed_at: null });
-  expect(log).toHaveBeenCalledTimes(5);
+  expect(log()).toHaveLength(5);
   await pool.query('UPDATE domain_events SET attempts=0');
-  await processEvents(pool, { 'test.fail': ok['test.ok'] });
+  await processEvents(pool, logger, { 'test.fail': ok['test.ok'] });
   expect((await rows())[0].processed_at).toBeInstanceOf(Date);
   expect(await effects()).toEqual([1]);
 });
@@ -154,16 +161,16 @@ test('given up after 5 runs, and tried again after attempts is set to 0', async 
 test('an event without a handler is marked as processed', async () => {
   const { processEvents } = await events();
   await add('test.nobody');
-  await processEvents(pool, ok);
+  await processEvents(pool, logger, ok);
   expect((await rows())[0]).toMatchObject({ processed_at: expect.any(Date), attempts: 0 });
 });
 
 test('one run handles at most 100 events', async () => {
   const { processEvents } = await events();
   await add('test.ok', 1, 130);
-  await processEvents(pool, ok);
+  await processEvents(pool, logger, ok);
   expect(await effects()).toEqual(Array.from({ length: 100 }, (_, i) => i + 1));
-  await processEvents(pool, ok);
+  await processEvents(pool, logger, ok);
   expect(await effects()).toHaveLength(130);
 });
 
@@ -174,20 +181,20 @@ test('an event locked by another client is skipped', async () => {
   try {
     await locker.query('BEGIN');
     await locker.query("SELECT id FROM domain_events WHERE payload->>'n'='1' FOR UPDATE");
-    await processEvents(pool, ok);
+    await processEvents(pool, logger, ok);
     expect(await effects()).toEqual([2]);
     await locker.query('COMMIT');
   } finally {
     locker.release();
   }
-  await processEvents(pool, ok);
+  await processEvents(pool, logger, ok);
   expect(await effects()).toEqual([2, 1]);
 });
 
 test('two runs at the same time handle each event once', async () => {
   const { processEvents } = await events();
   await add('test.ok', 1, 40);
-  await Promise.all([processEvents(pool, ok), processEvents(pool, ok)]);
+  await Promise.all([processEvents(pool, logger, ok), processEvents(pool, logger, ok)]);
   expect((await effects()).sort((a, b) => a - b)).toEqual(Array.from({ length: 40 }, (_, i) => i + 1));
 });
 
@@ -198,8 +205,8 @@ test('an event written by a handler is handled', async () => {
     ...ok,
     'test.first': async (_: Seen, tx: Database) => { await recordEvents(tx, [{ type: 'test.ok', payload: { n: 2 } }]); },
   };
-  await processEvents(pool, handlers);
-  await processEvents(pool, handlers);
+  await processEvents(pool, logger, handlers);
+  await processEvents(pool, logger, handlers);
   expect(await effects()).toEqual([2]);
   expect((await rows()).every((r) => r.processed_at)).toBe(true);
 });

@@ -1,3 +1,4 @@
+import pino from 'pino';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { createLoginLimit } from '../../src/modules/identity/loginLimit.ts';
 import { AppError } from '../../src/platform/appError.ts';
@@ -6,11 +7,10 @@ const window = 15 * 60 * 1000;
 let time = 0;
 beforeEach(() => {
   time = 0;
-  vi.spyOn(console, 'error').mockImplementation(() => {});
 });
 afterEach(() => { vi.restoreAllMocks(); });
 
-const limiter = () => createLoginLimit(async () => { throw Error('Redis unavailable'); }, () => time);
+const limiter = () => createLoginLimit(async () => { throw Error('Redis unavailable'); }, () => time, pino({ level: 'silent' }));
 const reject = (code: 'INVALID_CREDENTIALS' | 'RATE_LIMITED' | 'INTERNAL') => async () => {
   throw new AppError(code);
 };

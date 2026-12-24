@@ -1,4 +1,5 @@
-import { expect, test, vi } from 'vitest';
+import { errors } from '../../helpers/boot.ts';
+import { expect, test } from 'vitest';
 import { setup, expectNoEvent, waitFor } from '../../helpers/socket.ts';
 import { db } from '../../helpers/fixtures.ts';
 
@@ -20,14 +21,10 @@ test('failed chat insert logs without broadcasting or disconnecting', async () =
   const { host, guest, ids } = await setup();
   host.emit('room:phase:set', { ...ids, phase: 'DISCUSSION' });
   await waitFor(host, 'room:phase:changed');
-  const log = vi.spyOn(console, 'error').mockImplementation(() => {});
-  try {
-    await db.query('DELETE FROM room_sessions WHERE id=$1', [ids.sessionId]);
-    host.emit('chat:send', { ...ids, body: 'hello' });
-    await Promise.all([host, guest].map((s) => expectNoEvent(s, 'chat:new')));
-    expect(log).toHaveBeenCalledWith('[socket chat:send]', expect.anything());
-    expect(host.connected).toBe(true);
-  } finally {
-    log.mockRestore();
-  }
+  const log = errors();
+  await db.query('DELETE FROM room_sessions WHERE id=$1', [ids.sessionId]);
+  host.emit('chat:send', { ...ids, body: 'hello' });
+  await Promise.all([host, guest].map((s) => expectNoEvent(s, 'chat:new')));
+  expect(log()).toContainEqual(expect.objectContaining({ msg: '[socket chat:send]', err: expect.anything() }));
+  expect(host.connected).toBe(true);
 });

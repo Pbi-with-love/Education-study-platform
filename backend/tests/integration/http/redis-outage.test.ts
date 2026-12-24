@@ -1,3 +1,5 @@
+import pino from 'pino';
+const logger = pino({ level: 'silent' });
 import { once } from 'node:events';
 import { connect, createServer, type Socket } from 'node:net';
 import express from 'express';
@@ -13,9 +15,9 @@ import { errorHandler } from '../../../src/platform/http.ts';
 const auth = '/api/auth';
 async function application(ensureRedis: ReturnType<typeof createRedis>) {
   const { config } = await import('../../../src/platform/config.ts');
-  const { authRoutes } = createIdentityModule({ pool: db, config, ensureRedis });
+  const { authRoutes } = createIdentityModule({ logger, pool: db, config, ensureRedis });
   const app = express();
-  app.use(auth, express.json(), cookieParser(), authRoutes, errorHandler);
+  app.use(auth, express.json(), cookieParser(), authRoutes, errorHandler(logger));
   const server = app.listen(0, '127.0.0.1');
   await once(server, 'listening');
   return server;
@@ -25,7 +27,7 @@ test.each(['login', 'register'])('%s during an outage removes the previous accou
   const first = await register();
   const second = action === 'login' ? (await register()).credentials
     : { email: crypto.randomUUID() + '@example.test', password: 'password' };
-  const ensure = createRedis(redisUrl);
+  const ensure = createRedis(redisUrl, logger);
   const redis = await ensure();
   let down = false;
   const server = await application(async () => {
@@ -66,7 +68,7 @@ test.each(['login', 'refresh'])('%s times out on a silent connection and recover
   if (!address || typeof address === 'string') throw Error('No proxy port');
   const local = new URL(redisUrl);
   local.port = String(address.port);
-  const ensure = createRedis(local.href);
+  const ensure = createRedis(local.href, logger);
   const redis = await ensure();
   const server = await application(ensure);
   const api = request(server);
@@ -109,7 +111,7 @@ async function silenceable() {
   if (!address || typeof address === 'string') throw Error('No proxy port');
   const local = new URL(redisUrl);
   local.port = String(address.port);
-  const ensure = createRedis(local.href);
+  const ensure = createRedis(local.href, logger);
   const redis = await ensure();
   const unhandled: unknown[] = [];
   const record = (reason: unknown) => { unhandled.push(reason); };
@@ -200,7 +202,7 @@ test.each([
   if (!address || typeof address === 'string') throw Error('No proxy port');
   const local = new URL(redisUrl);
   local.port = String(address.port);
-  const ensure = createRedis(local.href);
+  const ensure = createRedis(local.href, logger);
   let client: Awaited<ReturnType<typeof ensure>> | undefined;
   const server = await application(async () => (client = await ensure()));
   const unhandled: unknown[] = [];
@@ -227,7 +229,6 @@ test.each([
 
 test('no orphan sockets while Redis is silent', async () => {
   const target = new URL(redisUrl);
-  const log = vi.spyOn(console, 'error').mockImplementation(() => {});
   // The race hits about one client in eight, so run many at once, each behind its own proxy.
   const clients = await Promise.all(Array.from({ length: 40 }, async () => {
     const open = new Set<Socket>();
@@ -247,7 +248,7 @@ test('no orphan sockets while Redis is silent', async () => {
     if (!address || typeof address === 'string') throw Error('No proxy port');
     const local = new URL(redisUrl);
     local.port = String(address.port);
-    const ensure = createRedis(local.href);
+    const ensure = createRedis(local.href, logger);
     return { proxy, open, ensure, redis: await ensure(), connections: () => connections };
   }));
   try {
@@ -270,6 +271,5 @@ test('no orphan sockets while Redis is silent', async () => {
   } finally {
     await Promise.all(clients.map(({ redis }) => redis.isOpen ? redis.disconnect() : undefined));
     clients.forEach(({ open, proxy }) => { open.forEach(socket => socket.destroy()); proxy.close(); });
-    log.mockRestore();
   }
 }, 15_000);

@@ -1,3 +1,4 @@
+import { errors, stream } from '../../helpers/boot.ts';
 import { runJob } from '../../helpers/boot.ts';
 import { afterAll, expect, test, vi } from 'vitest';
 import { api, createRoom, db, register } from '../../helpers/fixtures.ts';
@@ -115,12 +116,12 @@ test('100 waiting events of one session with 20 people, two runners, people join
 
   const { createContainer } = await import('../../../src/main/container.ts');
   const { config } = await import('../../../src/platform/config.ts');
-  const second = createContainer(config);
+  const second = createContainer(config, stream);
   stopSecond = async () => {
     await second.ticker.stop();
     await second.closeStores();
   };
-  const log = vi.spyOn(console, 'error');
+  const log = errors();
   const locker = await db.connect();
   let work: Promise<unknown>[] = [];
   try {
@@ -149,8 +150,7 @@ test('100 waiting events of one session with 20 people, two runners, people join
   expect(await waiting()).toBe(0);
   expect((await db.query('SELECT type, last_error FROM domain_events WHERE session_id=$1 AND attempts>0',
     [ids.sessionId])).rows).toEqual([]);
-  expect(log).not.toHaveBeenCalled();
-  log.mockRestore();
+  expect(log()).toHaveLength(0);
   expect((await db.query('SELECT count(DISTINCT user_id)::int AS n FROM user_daily_metrics WHERE user_id=ANY($1)',
     [past])).rows[0].n).toBe(14);
 }, 90_000);

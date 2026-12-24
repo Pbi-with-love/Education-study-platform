@@ -1,3 +1,4 @@
+import { errors } from '../../helpers/boot.ts';
 import { expect, test, vi } from 'vitest';
 import { api, createRoom, db, register } from '../../helpers/fixtures.ts';
 import { connect, waitFor } from '../../helpers/socket.ts';
@@ -109,7 +110,7 @@ test('segment failure rolls back only its cycle and the next tick retries', asyn
     r.events.length = 0;
   }
   const id = (await a.cycles())[0].id;
-  const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+  const log = errors();
   try {
     await db.query(`CREATE FUNCTION fail_segment() RETURNS trigger LANGUAGE plpgsql AS $$
       BEGIN RAISE EXCEPTION 'segment failed'; END $$;
@@ -117,13 +118,13 @@ test('segment failure rolls back only its cycle and the next tick retries', asyn
       WHEN (OLD.cycle_id='${id}') EXECUTE FUNCTION fail_segment()`);
     await runJob('timer');
     await a.ask('room:join');
-    expect(log).toHaveBeenCalled();
+    expect(log().length).toBeGreaterThan(0);
     expect(a.events).toEqual([]);
     expect((await a.cycles())[0].sync_status).toBe('running');
     expect((await a.segments())[0].ended_at).toBeNull();
     await vi.waitFor(() => expect(b.events).toEqual([{ roomId: b.roomId, cycleType: 'focus' }]));
   } finally {
-    log.mockRestore();
+
     await db.query('DROP FUNCTION IF EXISTS fail_segment() CASCADE');
   }
   await runJob('timer');

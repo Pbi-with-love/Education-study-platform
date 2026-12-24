@@ -9,8 +9,8 @@ const jobs = vi.hoisted(() => new Map<string, number>());
 vi.mock('../../../src/platform/ticker.ts', async (original) => {
   const real = await original<typeof import('../../../src/platform/ticker.ts')>();
   return {
-    createTicker() {
-      const ticker = real.createTicker();
+    createTicker(...args: Parameters<typeof real.createTicker>) {
+      const ticker = real.createTicker(...args);
       const add: typeof ticker.add = (name, everyMs, work) => {
         jobs.set(name, everyMs);
         ticker.add(name, everyMs, work);
@@ -200,13 +200,13 @@ test('a due focus cycle completed by the end of the session writes focus.complet
 });
 
 async function rejecting(sql: string, work: () => Promise<void>) {
-  const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+
   try {
     await db.query("CREATE FUNCTION reject_test() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE 'rejected'; END $$");
     await db.query(sql);
     await work();
   } finally {
-    log.mockRestore();
+
     await db.query('DROP FUNCTION IF EXISTS reject_test() CASCADE');
   }
 }
