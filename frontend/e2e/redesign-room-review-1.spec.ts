@@ -3,7 +3,7 @@ import {
   fixtureJoinResponse,
   fixtureOtherUser,
   fixturePublicRoom,
-  fixtureRoomJoinedPayload,
+  fixtureSnapshot,
   fixtureUser,
 } from '../tests/helpers/fixtures';
 import { installMockApi } from './helpers/mock-api';
@@ -83,26 +83,31 @@ async function installControlledSocket(
         ws.send('40{"sid":"e2e-ns-r1"}');
         return;
       }
-      if (!msg.startsWith('42')) return;
+      const match = /^42(\d*)(\[[\s\S]*\])$/.exec(msg);
+      if (!match) return;
+      const [, ackId, jsonStr] = match;
       let parsed: unknown;
       try {
-        parsed = JSON.parse(msg.slice(2));
+        parsed = JSON.parse(jsonStr);
       } catch {
         return;
       }
       if (!Array.isArray(parsed) || typeof parsed[0] !== 'string') return;
       const [event] = parsed as [string, Record<string, unknown>];
       if (event === 'room:join') {
-        ws.send(
-          `42${JSON.stringify([
-            'room:joined',
-            {
-              ...fixtureRoomJoinedPayload,
-              phase: opts.phase ?? 'DISCUSSION',
-              pomodoroState: opts.pomodoroState ?? null,
-            },
-          ])}`,
-        );
+        const snapshot = {
+          ...fixtureSnapshot,
+          phase: opts.phase ?? 'DISCUSSION',
+          timer: opts.pomodoroState ?? null,
+          serverTime: Date.now(),
+        };
+        if (ackId) {
+          ws.send(`43${ackId}${JSON.stringify([{ ok: true, data: snapshot }])}`);
+        }
+        return;
+      }
+      if (ackId) {
+        ws.send(`43${ackId}${JSON.stringify([{ ok: true }])}`);
       }
     });
   });

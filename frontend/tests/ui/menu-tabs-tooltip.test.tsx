@@ -8,7 +8,8 @@ import {
   fixtureJoinResponse,
   fixtureLastSession,
   fixtureLobby,
-  fixtureRoomJoinedPayload,
+  fixtureSelfLiveParticipant,
+  fixtureSnapshot,
   fixtureUser,
 } from '../helpers/fixtures';
 import { render } from '../helpers/render';
@@ -21,9 +22,9 @@ vi.mock('socket.io-client', () => ({
 
 import Sidebar from '../../src/components/layout/Sidebar';
 import Login from '../../src/pages/Login';
-import StudyRoom from '../../src/pages/StudyRoom';
+import StudyRoom from '../helpers/room';
 import { setAccessToken } from '../../src/lib/http';
-import { QUIZ_QUESTIONS } from '../../src/features/study-room/constants';
+import { QUIZ_QUESTIONS } from '../../src/features/room/constants';
 import type { AuthMode } from '../../src/types/ui';
 
 function LoginTabsHarness() {
@@ -67,7 +68,7 @@ describe('UI Menu, Tabs, Tooltip, and aria-pressed (Spec 021)', () => {
     await screen.findByText('DSA - Graph Sprint');
     await user.click(screen.getByRole('button', { name: /^Join room$/i }));
     await act(async () => {
-      fakeSocket.trigger('room:joined', fixtureRoomJoinedPayload);
+      fakeSocket.answerJoin(fixtureSnapshot);
     });
     await screen.findByText('Live Chat');
   }
@@ -177,6 +178,13 @@ describe('UI Menu, Tabs, Tooltip, and aria-pressed (Spec 021)', () => {
     expect(stuckBtn).toHaveAttribute('aria-pressed', 'false');
 
     await user.click(codingBtn);
+    await act(async () => {
+      fakeSocket.answerLastAck('participant:status', { ok: true });
+      fakeSocket.trigger('participant:updated', {
+        roomId: 'room-1',
+        participant: { ...fixtureSelfLiveParticipant, status: 'coding' },
+      });
+    });
     expect(codingBtn).toHaveAttribute('aria-pressed', 'true');
     expect(readingBtn).toHaveAttribute('aria-pressed', 'false');
 

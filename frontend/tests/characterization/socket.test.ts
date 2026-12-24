@@ -37,6 +37,8 @@ describe('lib/socket characterization', () => {
     expect(ioMock).toHaveBeenCalledWith(expect.any(String), {
       autoConnect: false,
       transports: ['websocket'],
+      reconnection: false,
+      timeout: 5000,
     });
     expect(fakeSocket.auth).toEqual({ token: 'tok-alpha' });
     expect(fakeSocket.connect).toHaveBeenCalledTimes(1);

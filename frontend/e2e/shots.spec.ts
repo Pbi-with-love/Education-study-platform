@@ -10,7 +10,8 @@ import {
   fixtureOtherUser,
   fixtureParticipant,
   fixturePublicRoom,
-  fixtureRoomJoinedPayload,
+  fixtureSelfLiveParticipant,
+  fixtureSnapshot,
   fixtureSkillTree,
   fixtureTrendingTopics,
   fixtureUser,
@@ -539,28 +540,38 @@ test.describe('Screenshots capture (Spec 031b)', () => {
           ws.send('40{"sid":"e2e-ns-1"}');
           return;
         }
-        if (!msg.startsWith('42')) return;
+        const match = /^42(\d*)(\[[\s\S]*\])$/.exec(msg);
+        if (!match) return;
+        const [, ackId, jsonStr] = match;
         let parsed: unknown;
         try {
-          parsed = JSON.parse(msg.slice(2));
+          parsed = JSON.parse(jsonStr);
         } catch {
           return;
         }
         if (!Array.isArray(parsed) || typeof parsed[0] !== 'string') return;
         const [event, payload] = parsed as [string, Record<string, unknown>];
         if (event === 'room:join') {
-          ws.send(
-            `42${JSON.stringify([
-              'room:joined',
-              {
-                ...fixtureRoomJoinedPayload,
-                participants: opts.participants ?? fixtureRoomJoinedPayload.participants,
-                phase: opts.phase ?? fixtureRoomJoinedPayload.phase,
-                pomodoroState: opts.pomodoroState ?? null,
-                isLurker: opts.isLurker ?? Boolean(payload.lurk),
-              },
-            ])}`,
-          );
+          const isLurker = opts.isLurker ?? Boolean(payload.lurk);
+          const rawOthers = opts.participants
+            ? opts.participants.map((p) => ({ role: 'member' as const, connected: true, ...p }))
+            : fixtureSnapshot.participants.filter((p) => p.userId !== fixtureUser.id);
+          const participants = isLurker ? rawOthers : [fixtureSelfLiveParticipant, ...rawOthers];
+          const snapshot = {
+            ...fixtureSnapshot,
+            participants,
+            phase: opts.phase ?? fixtureSnapshot.phase,
+            timer: opts.pomodoroState ?? null,
+            isLurker,
+            serverTime: Date.now(),
+          };
+          if (ackId) {
+            ws.send(`43${ackId}${JSON.stringify([{ ok: true, data: snapshot }])}`);
+          }
+          return;
+        }
+        if (ackId) {
+          ws.send(`43${ackId}${JSON.stringify([{ ok: true }])}`);
         }
       });
     });
@@ -817,12 +828,14 @@ test.describe('Screenshots capture (Spec 031b)', () => {
     await page.getByRole('button', { name: 'Join room', exact: true }).click();
     await expect(page.getByTitle('Start Pomodoro')).toBeVisible();
     await captureSizes(page, 'room-menu', false, async (w) => {
-      await selectPaneUnder1024(page, w, 'Video');
       const menu = page.getByRole('menu');
-      if (!(await menu.isVisible())) {
-        await page.getByTitle('Start Pomodoro').click();
-        await expect(menu).toBeVisible();
+      if (await menu.isVisible()) {
+        await page.keyboard.press('Escape');
+        await expect(menu).toBeHidden();
       }
+      await selectPaneUnder1024(page, w, 'Video');
+      await page.getByTitle('Start Pomodoro').click();
+      await expect(menu).toBeVisible();
     });
   });
 

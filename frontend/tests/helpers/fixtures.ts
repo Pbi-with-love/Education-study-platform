@@ -110,26 +110,52 @@ export const fixtureJoinResponse = {
   ],
 };
 
-export const fixtureRoomJoinedPayload = {
+export const fixtureSelfLiveParticipant = {
+  userId: fixtureUser.id,
+  username: fixtureUser.username,
+  displayName: fixtureUser.displayName,
+  avatarUrl: fixtureUser.avatarUrl,
+  headline: fixtureUser.headline,
+  level: fixtureUser.level,
+  role: 'host' as const,
+  connected: true,
+  socketId: 'sock-self',
+  isMicOn: false,
+  isCameraOn: false,
+  isScreenSharing: false,
+  status: 'reading' as const,
+};
+
+export const fixtureOtherLiveParticipant = {
+  userId: fixtureOtherUser.id,
+  username: fixtureOtherUser.username,
+  displayName: fixtureOtherUser.displayName,
+  avatarUrl: fixtureOtherUser.avatarUrl,
+  headline: fixtureOtherUser.headline,
+  level: fixtureOtherUser.level,
+  role: 'member' as const,
+  connected: true,
+  socketId: 'sock-maya',
+  isMicOn: true,
+  isCameraOn: false,
+  isScreenSharing: false,
+  status: 'coding' as const,
+};
+
+export const fixtureSnapshot = {
   roomId: fixturePublicRoom.id,
   sessionId: 'session-1',
-  participants: [fixtureParticipant],
-  selfSocketId: 'sock-self',
-  phase: 'DISCUSSION' as const,
-  pomodoroState: null,
-  questions: [
-    {
-      id: 'q-1',
-      body: 'When should we prefer Dijkstra over Bellman-Ford?',
-      isAnonymous: false,
-      senderUserId: fixtureOtherUser.id,
-      senderName: fixtureOtherUser.displayName,
-      voteCount: 3,
-      voters: {},
-      createdAt: '2026-12-20T10:06:00.000Z',
-    },
-  ],
   isLurker: false,
+  phase: 'DISCUSSION' as const,
+  timer: null,
+  controllerUserId: 'user-1',
+  viewerCount: 0,
+  serverTime: Date.parse('2026-12-20T10:10:00.000Z'),
+  participants: [fixtureSelfLiveParticipant, fixtureOtherLiveParticipant],
+  messages: fixtureJoinResponse.messages.map((m) => ({
+    ...m,
+    reactions: [] as { reaction: string; userId: string; username: string }[],
+  })),
 };
 
 export const fixtureTrendingTopics = {

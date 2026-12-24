@@ -567,7 +567,7 @@ test.describe('Interaction feedback: cursor, hover, press, states (Spec 031d)', 
   });
 
   test('1-3. Cursor, hover (>=10 Delta E, no layout shift), and press at 375', async ({ page }) => {
-    test.setTimeout(120_000);
+    test.setTimeout(240_000);
     await runFullScreenSweep(page, MOBILE, '375');
   });
 

@@ -18,7 +18,7 @@ import {
   fixtureKnowledgeFeed,
   fixtureLastSession,
   fixtureLobby,
-  fixtureRoomJoinedPayload,
+  fixtureSnapshot,
   fixtureSkillTree,
   fixtureTrendingTopics,
   fixtureUser,
@@ -155,7 +155,7 @@ describe('app/room-routing', () => {
 
     await user.click(screen.getByRole('button', { name: /^Join room$/i }));
     await act(async () => {
-      fakeSocket.trigger('room:joined', fixtureRoomJoinedPayload);
+      fakeSocket.answerJoin(fixtureSnapshot);
     });
 
     expect(await screen.findByText('Live Chat')).toBeInTheDocument();
@@ -223,7 +223,7 @@ describe('app/room-routing', () => {
     // Join via join screen
     await user.click(await screen.findByRole('button', { name: /^Join room$/i }));
     await act(async () => {
-      fakeSocket.trigger('room:joined', fixtureRoomJoinedPayload);
+      fakeSocket.answerJoin(fixtureSnapshot);
     });
     expect(await screen.findByText('Live Chat')).toBeInTheDocument();
 
@@ -261,7 +261,7 @@ describe('app/room-routing', () => {
 
     await user.click(await screen.findByRole('button', { name: /^Join room$/i }));
     await act(async () => {
-      fakeSocket.trigger('room:joined', fixtureRoomJoinedPayload);
+      fakeSocket.answerJoin(fixtureSnapshot);
     });
     expect(await screen.findByText('Live Chat')).toBeInTheDocument();
 

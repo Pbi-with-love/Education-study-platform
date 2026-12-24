@@ -8,7 +8,8 @@ import {
   fixtureOtherUser,
   fixtureParticipant,
   fixturePublicRoom,
-  fixtureRoomJoinedPayload,
+  fixtureSelfLiveParticipant,
+  fixtureSnapshot,
   fixtureUser,
 } from '../tests/helpers/fixtures';
 import { installMockApi } from './helpers/mock-api';
@@ -83,10 +84,12 @@ async function installCustomFakeSocket(page: Page, opts: FakeSocketOptions = {})
         ws.send('40{"sid":"e2e-ns-1"}');
         return;
       }
-      if (!msg.startsWith('42')) return;
+      const match = /^42(\d*)(\[[\s\S]*\])$/.exec(msg);
+      if (!match) return;
+      const [, ackId, jsonStr] = match;
       let parsed: unknown;
       try {
-        parsed = JSON.parse(msg.slice(2));
+        parsed = JSON.parse(jsonStr);
       } catch {
         return;
       }
@@ -94,23 +97,30 @@ async function installCustomFakeSocket(page: Page, opts: FakeSocketOptions = {})
       const [event, payload] = parsed as [string, Record<string, unknown>];
 
       if (event === 'room:join') {
-        ws.send(
-          `42${JSON.stringify([
-            'room:joined',
-            {
-              ...fixtureRoomJoinedPayload,
-              participants: opts.participants ?? fixtureRoomJoinedPayload.participants,
-              phase: opts.phase ?? fixtureRoomJoinedPayload.phase,
-              pomodoroState: opts.pomodoroState ?? null,
-              isLurker: opts.isLurker ?? Boolean(payload.lurk),
-            },
-          ])}`,
-        );
+        const isLurker = opts.isLurker ?? Boolean(payload.lurk);
+        const rawOthers = opts.participants
+          ? opts.participants.map((p) => ({ role: 'member' as const, connected: true, ...p }))
+          : fixtureSnapshot.participants.filter((p) => p.userId !== fixtureUser.id);
+        const participants = isLurker ? rawOthers : [fixtureSelfLiveParticipant, ...rawOthers];
+        const snapshot = {
+          ...fixtureSnapshot,
+          participants,
+          phase: opts.phase ?? fixtureSnapshot.phase,
+          timer: opts.pomodoroState ?? null,
+          isLurker,
+          serverTime: Date.now(),
+        };
+        if (ackId) {
+          ws.send(`43${ackId}${JSON.stringify([{ ok: true, data: snapshot }])}`);
+        }
         return;
       }
 
       if (event === 'chat:send') {
         msgCounter += 1;
+        if (ackId) {
+          ws.send(`43${ackId}${JSON.stringify([{ ok: true }])}`);
+        }
         ws.send(
           `42${JSON.stringify([
             'chat:new',
@@ -131,6 +141,9 @@ async function installCustomFakeSocket(page: Page, opts: FakeSocketOptions = {})
       }
 
       if (event === 'pomodoro:start') {
+        if (ackId) {
+          ws.send(`43${ackId}${JSON.stringify([{ ok: true }])}`);
+        }
         ws.send(
           `42${JSON.stringify([
             'pomodoro:sync',
@@ -143,6 +156,11 @@ async function installCustomFakeSocket(page: Page, opts: FakeSocketOptions = {})
             },
           ])}`,
         );
+        return;
+      }
+
+      if (ackId) {
+        ws.send(`43${ackId}${JSON.stringify([{ ok: true }])}`);
       }
     });
   });

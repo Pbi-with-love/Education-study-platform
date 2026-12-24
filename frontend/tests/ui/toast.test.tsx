@@ -8,7 +8,7 @@ import {
   fixtureJoinResponse,
   fixtureLastSession,
   fixtureLobby,
-  fixtureRoomJoinedPayload,
+  fixtureSnapshot,
   fixtureUser,
 } from '../helpers/fixtures';
 
@@ -19,7 +19,7 @@ vi.mock('socket.io-client', () => ({
 }));
 
 import { AppProviders } from '../../src/app/providers';
-import StudyRoom from '../../src/pages/StudyRoom';
+import StudyRoom from '../helpers/room';
 import { setAccessToken } from '../../src/lib/http';
 
 describe('UI Achievement Toast via Sonner (Spec 021)', () => {
@@ -95,7 +95,7 @@ describe('UI Achievement Toast via Sonner (Spec 021)', () => {
     await screen.findByText('DSA - Graph Sprint');
     fireEvent.click(screen.getByRole('button', { name: /^Join room$/i }));
     await act(async () => {
-      fakeSocket.trigger('room:joined', fixtureRoomJoinedPayload);
+      fakeSocket.answerJoin(fixtureSnapshot);
     });
 
     expect(await screen.findByText('First Room')).toBeInTheDocument();
