@@ -60,7 +60,7 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
   const chatLocked = roomSocket.roomPhase === 'PROBLEM' && !isLurking;
 
   return (
-    <div className="h-[calc(100dvh-var(--topbar-h))] flex flex-col overflow-hidden pb-32 md:pb-0">
+    <div className="h-[calc(100dvh-var(--topbar-h)-64px)] md:h-[calc(100dvh-var(--topbar-h))] flex flex-col overflow-hidden bg-surface">
       <QuizModal
         open={isActive && showQuizModal}
         quizSubmitted={quizSubmitted}
@@ -93,7 +93,12 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
         onLeaveRoom={onLeaveRoom}
       />
 
-      <div className="flex-1 overflow-y-auto grid md:grid-cols-[260px_1fr_360px]">
+      <MobileNav
+        activeTab={activeTab}
+        onSelectMobileTab={onSelectMobileTab}
+      />
+
+      <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-[216px_minmax(0,1fr)_320px] xl:grid-cols-[240px_minmax(0,1fr)_344px] grid-rows-[minmax(0,1fr)] overflow-hidden">
         <ParticipantsSidebar
           currentUser={currentUser}
           participants={roomSocket.participants}
@@ -109,7 +114,7 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
         <section
           tabIndex={0}
           aria-label="Room video and insights"
-          className={`overflow-y-auto min-w-0 p-4 md:p-6 space-y-4 ${activeTab === 'video' ? 'block' : 'hidden md:block'}`}
+          className={`min-h-0 min-w-0 overflow-y-auto p-4 lg:p-6 space-y-4 ${activeTab === 'video' ? 'block' : 'hidden lg:block'}`}
         >
           <VideoGrid
             isLurking={isLurking}
@@ -141,11 +146,6 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
           messagesEndRef={chat.messagesEndRef}
         />
       </div>
-
-      <MobileNav
-        activeTab={activeTab}
-        onSelectMobileTab={onSelectMobileTab}
-      />
     </div>
   );
 };

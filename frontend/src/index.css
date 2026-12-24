@@ -156,6 +156,12 @@
   }
 }
 
+@media (max-width: 767px) {
+  body:has(#room-chat-input) [data-sonner-toaster][data-x-position='left'][data-y-position='bottom'] {
+    bottom: 204px !important;
+  }
+}
+
 [data-sonner-toast] {
   transition: transform 0.2s ease, height 0.2s ease !important;
 }
