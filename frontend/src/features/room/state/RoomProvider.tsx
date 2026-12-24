@@ -45,7 +45,7 @@ import {
   type RoomMessage,
 } from './roomReducer';
 
-export interface RoomContextValue {
+interface RoomContextValue {
   room: Room | null;
   sessionId: string | null;
   connection: ConnectionState;
@@ -90,7 +90,7 @@ export interface RoomContextValue {
 
 const RoomContext = createContext<RoomContextValue | null>(null);
 
-export interface RoomProviderProps {
+interface RoomProviderProps {
   currentUser: AuthUser | null;
   onSessionLost?: (roomId: string, message: string) => void;
   children: React.ReactNode;
@@ -445,6 +445,7 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
               type: 'OUTBOX_ACK_FAIL',
               localId,
               reason: res.message || 'Could not send message.',
+              unconfirmed: res.message === ROOM_MESSAGES.ACK_TIMEOUT,
             });
           }
         });

@@ -19,7 +19,7 @@ import { VideoGrid } from './VideoGrid';
 import { ChatPanel } from './ChatPanel';
 import { MobileNav } from './MobileNav';
 
-export interface ActiveRoomViewProps {
+interface ActiveRoomViewProps {
   currentUser: AuthUser;
   room: Room;
   connection: ConnectionState;

@@ -4,7 +4,7 @@ import type { LiveParticipant } from '@nexus/contracts';
 import type { TypedSocket } from '../../../lib/socket';
 import { rtcConfig } from '../constants';
 
-export interface UseWebRtcOptions {
+interface UseWebRtcOptions {
   socket: TypedSocket | null;
   roomId: string | null;
   localStreamRef: RefObject<MediaStream | null>;

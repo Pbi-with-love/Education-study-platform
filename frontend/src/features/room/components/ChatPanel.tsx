@@ -223,73 +223,75 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
           );
         })}
 
-        {outbox.map((item) => {
-          const isFailed = item.state === 'failed';
-          const senderName = currentUser.displayName || currentUser.username || '';
+        <div
+          aria-live="polite"
+          className={outbox.length > 0 ? 'space-y-4' : '!mt-0 h-0 overflow-hidden'}
+        >
+          {outbox.map((item) => {
+            const isFailed = item.state === 'failed';
+            const senderName = currentUser.displayName || currentUser.username || '';
 
-          return (
-            <div key={item.localId}>
-              <div className="flex gap-2 min-w-0 flex-row-reverse">
-                <div className="size-8 shrink-0 rounded-full overflow-hidden bg-surface-3 border border-line">
-                  <img
-                    src={currentUser.avatarUrl || undefined}
-                    alt={senderName}
-                    className="size-full object-cover"
-                  />
-                </div>
-                <div className="min-w-0 max-w-[85%] flex flex-col items-end">
-                  <div
-                    className={`rounded-2xl rounded-tr-lg px-4 py-3 text-sm text-left whitespace-pre-wrap break-words [overflow-wrap:anywhere] max-w-full ${
-                      isFailed
-                        ? 'bg-danger-tint border border-danger text-fg'
-                        : 'bg-primary-tint text-fg opacity-80'
-                    }`}
-                  >
-                    {item.body}
+            return (
+              <div key={item.localId}>
+                <div className="flex gap-2 min-w-0 flex-row-reverse">
+                  <div className="size-8 shrink-0 rounded-full overflow-hidden bg-surface-3 border border-line">
+                    <img
+                      src={currentUser.avatarUrl || undefined}
+                      alt={senderName}
+                      className="size-full object-cover"
+                    />
                   </div>
-                  {isFailed ? (
-                    <>
-                      <p
-                        aria-live="polite"
-                        className="text-xs text-danger mt-1 flex items-center gap-1 justify-end flex-wrap text-right"
-                      >
-                        <AlertCircle size={14} className="shrink-0" aria-hidden="true" />
-                        <span>Not sent</span>
-                        {item.reason ? (
-                          <>
-                            <span aria-hidden="true">·</span>
-                            <span>{item.reason}</span>
-                          </>
-                        ) : null}
+                  <div className="min-w-0 max-w-[85%] flex flex-col items-end">
+                    <div
+                      className={`rounded-2xl rounded-tr-lg px-4 py-3 text-sm text-left whitespace-pre-wrap break-words [overflow-wrap:anywhere] max-w-full ${
+                        isFailed
+                          ? 'bg-danger-tint border border-danger text-fg'
+                          : 'bg-primary-tint text-fg opacity-80'
+                      }`}
+                    >
+                      {item.body}
+                    </div>
+                    {isFailed ? (
+                      <>
+                        <p className="text-xs text-danger mt-1 flex items-center gap-1 justify-end flex-wrap text-right">
+                          <AlertCircle size={14} className="shrink-0" aria-hidden="true" />
+                          <span>Not sent</span>
+                          {item.reason ? (
+                            <>
+                              <span aria-hidden="true">·</span>
+                              <span>{item.reason}</span>
+                            </>
+                          ) : null}
+                        </p>
+                        <div className="flex items-center justify-end gap-2 mt-2 flex-wrap">
+                          <Button
+                            type="button"
+                            variant="secondary"
+                            disabled={!isLive}
+                            onClick={() => onRetryMessage(item.localId)}
+                          >
+                            Retry
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            onClick={() => onDeleteMessage(item.localId)}
+                          >
+                            Delete
+                          </Button>
+                        </div>
+                      </>
+                    ) : (
+                      <p className="text-xs text-fg-muted mt-1 flex items-center gap-1 justify-end">
+                        Sending...
                       </p>
-                      <div className="flex items-center justify-end gap-2 mt-2 flex-wrap">
-                        <Button
-                          type="button"
-                          variant="secondary"
-                          disabled={!isLive}
-                          onClick={() => onRetryMessage(item.localId)}
-                        >
-                          Retry
-                        </Button>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          onClick={() => onDeleteMessage(item.localId)}
-                        >
-                          Delete
-                        </Button>
-                      </div>
-                    </>
-                  ) : (
-                    <p className="text-xs text-fg-muted mt-1 flex items-center gap-1 justify-end">
-                      Sending...
-                    </p>
-                  )}
+                    )}
+                  </div>
                 </div>
               </div>
-            </div>
-          );
-        })}
+            );
+          })}
+        </div>
       </div>
 
       {hasUnread && (

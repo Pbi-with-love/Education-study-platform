@@ -15,7 +15,7 @@ export const ROOM_MESSAGES = {
   UNCONFIRMED_MESSAGE: 'We could not confirm this message.',
 } as const;
 
-export const RECONNECT_REFUSAL_BY_CODE: Record<string, string> = {
+const RECONNECT_REFUSAL_BY_CODE: Record<string, string> = {
   BANNED: ROOM_MESSAGES.MEMBER_BANNED,
   ROOM_CLOSED: 'This room was closed while you were away.',
   ROOM_NOT_FOUND: 'This room no longer exists.',
