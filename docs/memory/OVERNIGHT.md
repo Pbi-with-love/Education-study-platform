@@ -52,6 +52,8 @@ Stretch target 25 of 34 insights by morning, run on the normal cycle without ask
 - **Friends ranking (050), the main question:** only public rooms count, so people who study only in their group's room have 0. Counting private rooms would let friends see that someone studies privately. Friends = follow each other and both opted in; only places 1 to 3 are shown. The week starts Monday 07:00 in Vietnam. OK?
 - Virtual desk (051): a surprise item has a 1 in 3 chance once a day after a completed focus timer, no duplicates, misses are not announced (alternative: a sure item every third such day, less like gambling). Surprises are on at first, showing the desk to others is off. OK?
 - Share links (052): never expire by themselves but can be revoked; the numbers are frozen on the day the link is made and include private-room minutes as one total. OK?
+- Challenge and profile pages (053, 054): a challenge result never says "won" or "lost", only which group had more timer time; the challenge code is pasted, not a link; desk items are placed through a menu, no dragging; the share page has only a "What is Nexus?" link, no invitation to register. OK?
+- When hosting the frontend: send `X-Robots-Tag: noindex` for `/share/*`.
 
 ## State at 06:12 (the orchestrator hit its Claude usage limit)
 - Merged: 012, 013, 014, 014b, 015, 015b, 020, 021, 031 (9 specs). Insights complete: 0 of 34.

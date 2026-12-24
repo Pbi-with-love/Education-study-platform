@@ -36,7 +36,7 @@ Let the host and moderators invite people to a private room (FR-07), and let the
 - [ ] `GET /api/rooms/:roomId/access` (host, moderator) returns live invites, moderators and banned users, as in `CONTRACTS.md`.
 
 **Removal at once**
-- [ ] Kick and ban close the target's open attendance in the room, in the same transaction as the member row (`left_at = now()`).
+- [ ] Kick and ban close the target's open attendance in the room, in the same transaction as the member row (`left_at = clock_timestamp()`, never `now()`: that is the start of the transaction and can lie before a join that got the lock first, see the 016 review).
 - [ ] After the commit and before the HTTP response, every socket of that user in that room (all tabs, lurkers too) gets `member:removed { roomId, userId, reason: 'kicked' | 'banned' }` and is then taken out with the effects of `room:leave`. The others see the usual `room:presence` and `room:user-left`; they do not get `member:removed`.
 - [ ] After that, the removed sockets receive nothing from the room, their events ack `NOT_IN_ROOM`, and they stay connected. Their sockets in other rooms are untouched.
 - [ ] A `room:join` in flight during a kick, a ban or a close never ends with the user in the room.

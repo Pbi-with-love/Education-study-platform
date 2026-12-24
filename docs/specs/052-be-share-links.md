@@ -34,7 +34,7 @@ A learner makes a link that shows one badge, or a few badges and numbers they ti
 
 **Opening: `GET /api/shares/:code`, without an account**
 - [ ] 200 with `name` (the display name of today, or `null`), `badges` (name, description, rarity, in the order ticked), the three numbers or `null`, and `asOf`, the UTC date it was made. No further field.
-- [ ] `name` is `null` if not ticked, and also if there is no display name. The username never takes its place.
+- [ ] `name` is `null` if not ticked, and also if there is no display name. The username never takes its place: registering without a display name stores the username as the display name, so an equal name also gives `null`.
 - [ ] Unknown, malformed, taken back, or its owner's account deleted: the same 404 `SHARE_NOT_FOUND` with the same body.
 - [ ] A token or cookie sent along is ignored and changes nothing. No cookie is set. Nothing is written: no counter of visits, and the owner is not told.
 - [ ] Every answer, errors included, has `Cache-Control: no-store`, `X-Robots-Tag: noindex, nofollow` and `Referrer-Policy: no-referrer`. So taking back works with the next request.
