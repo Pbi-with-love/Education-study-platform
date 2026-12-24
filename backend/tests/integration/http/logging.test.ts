@@ -40,6 +40,10 @@ test('database failures share request and event ids without detail', async () =>
     expect(lines).toMatchObject([{level:50,reqId:response.headers['x-request-id'],err},
       {level:50,event:'chat:send',eventId:expect.any(String),err}]);
     expect(JSON.stringify(lines)).not.toMatch(/secret026b|detail026b/);
+    const closed = new Promise(resolve => tab.once("disconnect", resolve));
+    tab.disconnect();
+    await closed;
+    await vi.waitFor(() => expect(logs().some(line => line.event === "disconnect")).toBe(true));
   } finally { await db.query('DROP FUNCTION refuse026b() CASCADE'); }
 });
 
