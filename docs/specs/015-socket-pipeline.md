@@ -41,6 +41,9 @@ Send every client → server event through one pipeline that checks payload, roo
 - [ ] Event names, payloads and server events do not change; today's frontend works without passing an ack. `npm run typecheck` passes in `frontend/` with no edit there.
 - [ ] `architecture.test.ts` (014b) passes unchanged.
 
+**Tighter architecture test (added after the 014b review)**
+- [ ] `backend/tests/unit/architecture.test.ts` also catches, each with a negative example: comma joins (`FROM a, user_profiles`), quoted or schema-qualified tables (`"public"."t"`), `UPDATE ONLY`, `TRUNCATE`, `db.query?.(`, `import()` with a backtick path or an inner comment, paths that climb out through `src/` and back in, and `pg/...` subpaths. A table name built with `${...}` is refused outright. Existing checks stay; no exceptions list. Changing this file is allowed in the `test(015)` commit only.
+
 ## Decisions (Opus's call, override if wrong)
 - **HTTP codes, HTTP validation and the login limit are spec 015b.** Together they are too much for one worker.
 - **The event cap runs first**, before the checks in the architecture rule's order. Otherwise a flood still costs one role query per event and an unbounded queue. The chat limit keeps the documented place, after the role check.
