@@ -1,9 +1,8 @@
 import { createRoomsModule } from '../modules/rooms/index.ts';
 import { createSessionsModule } from '../modules/sessions/index.ts';
-import { registerChat } from '../socket/handlers/chat.ts';
-import { registerReactions } from '../socket/handlers/reactions.ts';
+import { createDiscussionModule } from '../modules/discussion/index.ts';
 import { createIdentityModule } from '../modules/identity/index.ts';
-import { createRoomRoutes } from '../routes/rooms.ts';
+
 import { createRoomService } from '../services/roomService.ts';
 import { createRoomRepository } from '../repositories/roomRepository.ts';
 import { createUserRoutes } from '../routes/users.ts';
@@ -38,24 +37,24 @@ export function createContainer(config: typeof settings) {
     pool,
     io,
     rooms,
-    recentMessages: (id, tx) => legacy.recentMessages(id, tx),
+    recentMessages: (id, tx) => discussion.recentMessages(id, tx),
     unlockRoomMilestone: (id, tx) => legacy.unlockRoomMilestone(id, tx),
   });
+  const discussion = createDiscussionModule({ pool, io, identity, rooms });
   const legacy = createRoomService(createRoomRepository(pool));
   const userRepo = createUserRepository(pool);
   const user = createUserService({ repo: userRepo });
   io.on('connection', (socket) => {
     rooms.registerSocket(socket);
     sessions.registerSocket(socket);
-    registerChat({ socket, io, realtime: legacy });
-    registerReactions({ socket, io, realtime: legacy });
+    discussion.registerSocket(socket);
   });
   const app = createApp({
     allowedOrigin: corsOrigin,
     probe: () => probe(pool),
     authenticate: identity.authenticate,
     authRoutes: identity.authRoutes,
-    roomRoutes: [rooms.roomRoutes, sessions.roomRoutes, createRoomRoutes(legacy)],
+    roomRoutes: [rooms.roomRoutes, sessions.roomRoutes, discussion.roomRoutes],
     userRoutes: [
       identity.userRoutes,
       rooms.userRoutes,
