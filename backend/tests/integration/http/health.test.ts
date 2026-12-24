@@ -8,7 +8,7 @@ test('health and database probes', async () => {
   });
   expect((await api.get('/health/db').expect(200)).body).toEqual({
     ok: true,
-    database: 'education_online_test',
+    database: new URL(process.env.TEST_DATABASE_URL!).pathname.slice(1),
     time: iso,
   });
 });
