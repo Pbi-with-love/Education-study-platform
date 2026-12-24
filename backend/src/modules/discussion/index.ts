@@ -20,15 +20,17 @@ export function createDiscussionModule({
   pool: Pool;
   io: RoomServer;
   identity: Pick<Identity, 'publicProfiles'>;
-  rooms: Pick<Rooms, 'roomTitles' | 'publicRoomIds' | 'readAccess'>;
+  rooms: Pick<Rooms, 'roomTitles' | 'publicRoomIds' | 'readAccess' | 'memberRoles' | 'lockRoom'>;
   sessions: Pick<Sessions, 'lockDiscussion' | 'controller' | 'rhythm'>;
 }) {
   const repo = createDiscussionRepository(pool);
-  const questions = createQuestionService(repo, identity, sessions);
+  const questions = createQuestionService(repo, identity, sessions, rooms);
   const service = createDiscussionService(repo, identity, questions, rooms);
   const allowAsk = slidingWindow(5, 60_000);
   const allowChat = slidingWindow(5, 5000);
   return {
+    reportedContent: (type: 'message' | 'question', id: string, tx: import('../../platform/db.ts').Database) =>
+      repo.within(tx).reportedContent(type, id),
     roomQuestions: questions.roomQuestions, questionCounts: questions.questionCounts,
     roomRoutes: createRoomRoutes(service),
     registerSocket: (pipe: Pipeline<Access>) => registerDiscussion(pipe, io, service, sessions.rhythm, allowChat, questions, allowAsk),

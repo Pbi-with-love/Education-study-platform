@@ -106,7 +106,7 @@ export function createProgressService({
     return awards;
   }
 
-  async function live(userId: string, since: Date, tx: Database) {
+  async function live(userId: string, since: Date | null, tx: Database) {
     const awards = await refreshUser(userId, since, tx);
     await recordEvents(tx, awards.map(payload => ({ type: 'achievement.unlocked', userId, payload })));
   }
@@ -114,6 +114,7 @@ export function createProgressService({
   const attendance = ({ userId, payload }: DomainEvent, tx: Database) =>
     live(userId!, new Date(payload.joinedAt as string), tx);
   const eventHandlers: EventHandlers = {
+    'user.timezone_changed': ({ userId }, tx) => live(userId!, null, tx),
     'session.joined': attendance,
     'session.left': attendance,
     'focus.completed': async ({ sessionId, payload }, tx) => {

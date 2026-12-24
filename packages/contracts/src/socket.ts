@@ -38,6 +38,8 @@ const goal = z.object({
 export type GoalInput = z.infer<typeof goal>;
 
 export const clientEventSchemas = {
+  'message:delete': room.extend({ messageId: id.toLowerCase() }),
+  'question:delete': room.extend({ questionId: id.toLowerCase() }),
   'question:ask': room.extend({ body: inputText().trim().min(1).max(1000), isAnonymous: z.boolean() }),
   'question:vote': room.extend({ questionId: id.toLowerCase(), vote: z.boolean() }),
   'question:accept': room.extend({ questionId: id.toLowerCase(), messageId: id.toLowerCase() }),
@@ -144,6 +146,8 @@ export type NewChatMessage = ChatMessage & {
 };
 
 export interface ServerToClientEvents {
+  'message:deleted': (payload: { roomId: string; messageId: string }) => void;
+  'question:deleted': (payload: { roomId: string; questionId: string }) => void;
   'question:updated': (payload: { roomId: string; question: Question }) => void;
   'question:mine': (payload: { roomId: string } & MyQuestions) => void;
   'goal:updated': (payload: { roomId: string; userId: string; goals: Goal[] }) => void;

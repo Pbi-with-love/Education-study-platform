@@ -7,18 +7,48 @@ function methods(db: Database) {
       return db.query<Id>(`INSERT INTO questions(room_id,session_id,author_user_id,body,is_anonymous)
         VALUES($1,$2,$3,$4,$5) RETURNING id`, [roomId,sessionId,userId,body,anonymous]);
     },
-    lockQuestion(roomId: string, sessionId: string, id: string) {
-      return db.query<Id>(`SELECT id FROM questions WHERE room_id=$1 AND session_id=$2 AND id=$3
+    async reportedContent(type: 'question' | 'message', id: string) {
+      const result = await db.query<{ roomId: string; authorUserId: string | null; text: string; isAnonymous: boolean }>(
+        type === 'question'
+          ? `SELECT room_id AS "roomId",author_user_id AS "authorUserId",body AS text,is_anonymous AS "isAnonymous"
+             FROM questions WHERE id=$1`
+          : `SELECT room_id AS "roomId",sender_user_id AS "authorUserId",body AS text,false AS "isAnonymous"
+             FROM room_messages WHERE id=$1`, [id]);
+      return result.rows[0] ?? null;
+    },
+    messageLink(roomId: string, id: string) {
+      return db.query<{ question_id: string | null; session_id: string | null }>(
+        'SELECT question_id,session_id FROM room_messages WHERE room_id=$1 AND id=$2', [roomId,id]);
+    },
+    async isSender(id: string, userId: string) {
+      return !!(await db.query('SELECT 1 FROM room_messages WHERE id=$1 AND sender_user_id=$2', [id,userId])).rowCount;
+    },
+    deleteMessage(roomId: string, id: string) {
+      return db.query<{ question_id: string | null }>(`UPDATE room_messages SET deleted_at=clock_timestamp()
+        WHERE room_id=$1 AND id=$2 AND deleted_at IS NULL RETURNING question_id`, [roomId,id]);
+    },
+    async deleteQuestion(id: string) {
+      const changed = await db.query(`UPDATE questions SET deleted_at=clock_timestamp(),accepted_message_id=NULL
+        WHERE id=$1 AND deleted_at IS NULL`, [id]);
+      if (!changed.rowCount) return false;
+      await db.query('DELETE FROM question_votes WHERE question_id=$1', [id]);
+      await db.query('UPDATE room_messages SET question_id=NULL WHERE question_id=$1', [id]);
+      return true;
+    },
+    async lockQuestion(roomId: string, sessionId: string, id: string, includeDeleted = false) {
+      const locked = await db.query<Id>(`SELECT id FROM questions WHERE room_id=$1 AND session_id=$2 AND id=$3
         FOR NO KEY UPDATE`, [roomId,sessionId,id]);
+      if (!locked.rowCount || includeDeleted) return locked;
+      return db.query<Id>('SELECT id FROM questions WHERE id=$1 AND deleted_at IS NULL', [id]);
     },
     async isAsker(id: string, userId: string) {
       return !!(await db.query('SELECT 1 FROM questions WHERE id=$1 AND author_user_id=$2', [id,userId])).rowCount;
     },
     async mine(sessionId: string, userId: string) {
       return (await db.query<{ askedIds: string[]; votedIds: string[] }>(`
-        SELECT ARRAY(SELECT id FROM questions WHERE session_id=$1 AND author_user_id=$2 ORDER BY created_at,id) AS "askedIds",
+        SELECT ARRAY(SELECT id FROM questions WHERE session_id=$1 AND deleted_at IS NULL AND author_user_id=$2 ORDER BY created_at,id) AS "askedIds",
           ARRAY(SELECT q.id FROM questions q JOIN question_votes v ON v.question_id=q.id
-            WHERE q.session_id=$1 AND v.user_id=$2 ORDER BY q.created_at,q.id) AS "votedIds"`, [sessionId,userId])).rows[0];
+            WHERE q.session_id=$1 AND q.deleted_at IS NULL AND v.user_id=$2 ORDER BY q.created_at,q.id) AS "votedIds"`, [sessionId,userId])).rows[0];
     },
     vote(id: string, userId: string, wanted: boolean) {
       return db.query(wanted
@@ -36,7 +66,7 @@ function methods(db: Database) {
     async questionCounts(sessionId: string) {
       return (await db.query<{total: number; answered: number}>(`SELECT count(*)::int AS total,
         count(*) FILTER (WHERE EXISTS (SELECT 1 FROM room_messages m WHERE m.question_id=q.id AND m.deleted_at IS NULL))::int AS answered
-        FROM questions q WHERE session_id=$1`, [sessionId])).rows[0];
+        FROM questions q WHERE session_id=$1 AND q.deleted_at IS NULL`, [sessionId])).rows[0];
     },
     // shortcut: the snapshot only includes the newest 100, but mine and totals cover the session.
     questions(sessionId: string, id?: string) {
@@ -49,7 +79,7 @@ function methods(db: Database) {
           (SELECT count(*)::int FROM room_messages WHERE question_id=q.id AND deleted_at IS NULL) AS answers,
           m.id AS message,m.body AS answer,m.created_at AS sent,m.sender_user_id AS sender
         FROM questions q LEFT JOIN room_messages m ON m.id=q.accepted_message_id AND m.deleted_at IS NULL
-        WHERE q.session_id=$1 AND ($2::uuid IS NULL OR q.id=$2) ORDER BY q.created_at DESC,q.id DESC LIMIT 100`,
+        WHERE q.session_id=$1 AND q.deleted_at IS NULL AND ($2::uuid IS NULL OR q.id=$2) ORDER BY q.created_at DESC,q.id DESC LIMIT 100`,
         [sessionId,id]);
     },
     countMessages(userId: string) {

@@ -25,6 +25,16 @@ export function registerDiscussion(
     }
   }
 
+  pipe.on('message:delete', 'member', async ({ roomId, messageId }, sender) => {
+    const change = await questions.deleteMessage(sender, messageId);
+    if (!change) return;
+    io.to(roomId).emit('message:deleted', { roomId, messageId });
+    if (change.question) io.to(roomId).emit('question:updated', { roomId, question: change.question });
+  });
+  pipe.on('question:delete', 'member', async ({ roomId, questionId }, sender) => {
+    if (await questions.deleteQuestion(sender, questionId))
+      io.to(roomId).emit('question:deleted', { roomId, questionId });
+  });
   pipe.on('question:ask', 'member', async (input, sender) => {
     publish(sender.roomId, sender.user.id, await questions.ask(sender, input));
   }, allowAsk);

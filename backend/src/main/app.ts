@@ -9,6 +9,7 @@ export function createApp({
   authRoutes,
   authenticate,
   inviteRoutes,
+  reportRoutes,
   roomRoutes,
   sessionRoutes,
   userRoutes,
@@ -19,6 +20,7 @@ export function createApp({
   authRoutes: Router;
   authenticate: RequestHandler;
   inviteRoutes: Router;
+  reportRoutes: Router;
   roomRoutes: Router[];
   sessionRoutes: Router;
   userRoutes: Router[];
@@ -56,6 +58,7 @@ export function createApp({
   });
 
   app.use('/api/auth', json, authRoutes);
+  app.use('/api/reports', authenticate, json, reportRoutes);
   app.use('/api/invites', authenticate, json, inviteRoutes);
   app.use('/api/rooms', authenticate, json, ...roomRoutes);
   app.use('/api/sessions', authenticate, json, sessionRoutes);

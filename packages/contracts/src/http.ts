@@ -9,7 +9,10 @@ const limited = (field: string, max: number) =>
   text(field).max(max, field + ' must be at most ' + max + ' characters.').optional();
 const names = { username: limited('username', 50), displayName: limited('displayName', 100) };
 
-export const loginSchema = z.object({
+// Unusable time-zone hints must never prevent authentication.
+export const refreshSchema = z.object({ timeZone: inputText().optional().catch(undefined) });
+export type RefreshPayload = z.infer<typeof refreshSchema>;
+export const loginSchema = refreshSchema.extend({
   email: inputText(required).min(1, required),
   password: inputText(required).min(1, required),
 });
@@ -34,6 +37,7 @@ export const createRoomSchema = z.object({
 const roomState = z.enum(['open', 'focusing', 'break']);
 export type RoomState = z.infer<typeof roomState>;
 export const roomsQuerySchema = z.object({
+  sort: z.enum(['popular', 'for_you']).optional(),
   topic: inputText().max(100).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/).optional(),
   level: createRoomSchema.shape.difficultyLevel,
   state: roomState.optional(),
@@ -335,4 +339,35 @@ export interface UpdateProfileResponse {
     level: number;
     reputationScore: string;
   };
+}
+
+const studyLevel = z.enum(['beginner', 'intermediate', 'advanced']);
+const zone = { timeZone: inputText().optional() };
+export const onboardingSchema = z.union([
+  z.strictObject({ skip: z.literal(true), ...zone }),
+  z.strictObject({
+    topicIds: z.array(z.guid().toLowerCase()).min(1).max(5).refine(ids => new Set(ids).size === ids.length),
+    level: studyLevel, goal: inputText().refine(value => [...value].length <= 300).optional(), ...zone,
+  }),
+]);
+export type OnboardingPayload = z.infer<typeof onboardingSchema>;
+export interface OnboardingResponse {
+  ok: true;
+  onboarding: {
+    done: boolean; topics: { id: string; name: string; slug: string }[];
+    level: z.infer<typeof studyLevel> | null; goal: string | null; timeZone: string | null;
+  };
+}
+
+export const reportSchema = roomParamsSchema.extend({
+  targetType: z.enum(['message', 'question', 'user']), targetId: z.guid().toLowerCase(),
+  reason: inputText().trim().min(1).refine(value => [...value].length <= 500),
+});
+export type ReportPayload = z.infer<typeof reportSchema>;
+export interface ReportResponse { ok: true }
+export interface RoomReportsResponse {
+  ok: true;
+  reports: (Omit<ReportPayload, 'roomId'> & {
+    id: string; content: string | null; isAnonymous: boolean; reportedUser: Person | null; createdAt: string;
+  })[];
 }
