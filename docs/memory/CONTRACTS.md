@@ -579,6 +579,59 @@ All need Bearer. Every path with `:groupId` answers 404 `GROUP_NOT_FOUND` to a n
 - Response: 200 `{ ok: true, streak: { weeks: number, thisWeek: boolean, timeZone } }`. A week (Monday to Sunday in the group's time zone) counts when, in one session of the group's room, at least two members were there together for 10 minutes. `weeks` stays until the end of this week if `thisWeek` is false. It moves about 1 s after someone leaves or a focus timer completes
 - Status: agreed (spec 033)
 
+### Weekly goal and challenge
+- **What is measured:** the time a completed focus timer ran in the group's room while at least two members were there. Time on the clock, not added up per person; no answer holds one person's minutes. It moves about 1 s after a timer completes, without a live event: load again on focus. Say "timer time together", not "effort"
+- `GroupWeek`: `{ startsAt, endsAt, timeZone, minutes, goalMinutes: number | null }` (Monday to Sunday in the group's time zone)
+- `GroupChallenge`: `{ startsAt, endsAt (7 days later), state: 'running'|'ended'|'stopped', asOf, us: { minutes }, them: { name, icon, color, minutes }, ourMinutesNow: number | null (only while running), outcome: 'won'|'lost'|'tie'|null (only when ended) }`
+- Both `minutes` are as of `asOf`, the end of the last finished block of 24 hours, at first the start with 0 and 0. Compare only these two and show `asOf`; `ourMinutesNow` is ahead of the other side. At most 240 minutes count per block. `ended` comes one minute after `endsAt`
+- The owner passes the code on outside the app. Who does not want to play leaves it unopened; nobody is told
+- `group:changed` comes when the goal, the code or the challenge changes
+- `CHALLENGE_INVALID`: 403, the code is expired, withdrawn, used or unknown. `CHALLENGE_RUNNING`: 409, my group is in a challenge. `INVALID_TARGET` here: 403, my group's own code
+- Status: agreed (spec 049)
+
+### GET /api/groups/:groupId/week
+- Response: 200 `{ ok: true, week: GroupWeek }`
+- Status: agreed (spec 049)
+
+### PUT /api/groups/:groupId/weekly-goal
+- Request: owner; `{ minutes: whole number 30-2400 | null }`. Stays for the following weeks; `null` is no goal
+- Response: 200 `{ ok: true, week: GroupWeek }`
+- Errors: 400 `INVALID_INPUT`; 403 `NOT_OWNER`
+- Status: agreed (spec 049)
+
+### GET /api/groups/:groupId/challenge
+- Response: 200 `{ ok: true, challenge: GroupChallenge | null, link: { code, expiresAt } | null }`. The newest challenge, until 7 days after it is over. `link` is `null` for everyone but the owner
+- Status: agreed (spec 049)
+
+### POST /api/groups/:groupId/challenge/link
+- Request: owner; no body. Replaces an older code
+- Response: 201 `{ ok: true, link: { code, expiresAt } }` (7 days, for one group)
+- Errors: 403 `NOT_OWNER`; 409 `CHALLENGE_RUNNING`
+- Status: agreed (spec 049)
+
+### DELETE /api/groups/:groupId/challenge/link
+- Response: 200 `{ ok: true }`, also when there is none (owner)
+- Errors: 403 `NOT_OWNER`
+- Status: agreed (spec 049)
+
+### GET /api/groups/:groupId/challenge/preview
+- Request: owner; `:groupId` is **my** group, the one that would take part; query `code`
+- Response: 200 `{ ok: true, from: { name, icon, color } }`
+- Errors: 403 `NOT_OWNER` | `CHALLENGE_INVALID` | `INVALID_TARGET`; 409 `CHALLENGE_RUNNING`
+- Status: agreed (spec 049)
+
+### POST /api/groups/:groupId/challenge/accept
+- Request: owner; `:groupId` is my group; `{ code }`. It starts at once. My group's name, icon, colour and total become visible to the other group: say so before
+- Response: 201 `{ ok: true, challenge: GroupChallenge }`
+- Errors: as the preview; 400 `INVALID_INPUT`
+- Status: agreed (spec 049)
+
+### POST /api/groups/:groupId/challenge/stop
+- Request: the owner of either group; no body. Ends it for both, without a winner
+- Response: 200 `{ ok: true, challenge: GroupChallenge }`
+- Errors: 403 `NOT_OWNER`; 409 `INVALID_STATE` (none is running)
+- Status: agreed (spec 049)
+
 ### Live changes of a group
 - Server → client `group:changed` `{ groupId }`, to every connected socket of all members and of the person it is about, in a room or not: load the group and the list again. A 404 then means: you are no longer in it
 - Status: agreed (spec 032)

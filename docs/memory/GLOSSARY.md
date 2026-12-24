@@ -104,3 +104,6 @@ One term per line: `Term` — meaning. Same names in specs, tests and code.
 - `Notable` — published in the last 7 days with at least 5 marks from accounts older than 7 days, not covered, one per author (spec 045).
 - `Person page` — `/people/:userId`: name, picture, at most two counts and the way to follow; never activity. Not `Profile`, which is my own page with my measured progress (spec 046).
 - `Community` — the part of the app with the pages People, Board and Posts, under one Sidebar entry (specs 047, 048); it has no data of its own.
+- `Shared focus` — time a completed focus timer ran in a group room while at least two members were there; time on the clock, not added up per person (`group_focus`, spec 049).
+- `Weekly goal` — the shared focus a group wants to reach in a group week, set by the owner (spec 049); not a `Goal`, which is one person's text in one session.
+- `Challenge` — two groups comparing their shared focus for 7 days, agreed with a `Challenge code`; one at a time per group (`group_challenges`, spec 049).
