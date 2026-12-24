@@ -182,7 +182,7 @@ describe('UI Menu, Tabs, Tooltip, and aria-pressed (Spec 021)', () => {
 
     // 3. Chat context buttons (chat unlocked in DISCUSSION)
     const chatBtn = screen.getByTitle('Chat');
-    const hintBtn = screen.getByTitle('Hint');
+    const hintBtn = screen.getByTitle('Insight');
     const questionBtn = screen.getByTitle('Question');
     expect(chatBtn).toHaveAttribute('aria-pressed', 'true');
     expect(hintBtn).toHaveAttribute('aria-pressed', 'false');

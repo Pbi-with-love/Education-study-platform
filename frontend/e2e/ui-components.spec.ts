@@ -262,6 +262,7 @@ test.describe('shadcn/ui interactive & accessibility checks (Spec 021)', () => {
     const dashboardBtn = page.locator('nav[aria-label="Primary navigation"] button', {
       hasText: 'Dashboard',
     });
+    await expect(page.locator('[role="main"] > div').first()).toHaveCSS('opacity', '1');
     await dashboardBtn.focus();
     await expect(page.getByRole('tooltip')).toBeVisible();
     await assertNoAxeViolations(page);
