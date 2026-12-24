@@ -20,7 +20,7 @@ it.each([
   undefined,
   'postgres://user@evil.test/education_online_test',
   'postgres://user@127.0.0.1.evil.test/education_online_test',
-  'postgres://user:local@127.0.0.1' + '@evil.test/education_online_test',
+  'postgres://user:local' + '@127.0.0.1@evil.test/education_online_test',
   database + '?host=evil.test',
   database + '#fragment',
   'postgres://user@localhost/education_online',
