@@ -19,6 +19,7 @@ Topic: Education Online
 - 2026-12-24: spec 013 npm workspaces and `packages/contracts` merged (30349fe). After merge: typecheck and frontend build pass; tests contracts 28, backend 81, frontend 55 (Playwright not run at ship). Run `npm install` at the repo root; per-app lockfiles are gone. Build warns that the JS chunk is over 500 kB.
 - 2026-12-24: spec 014 versioned migrations and live-state guards merged (b510ade). `backend/schema.sql` and `db:apply` are replaced by `backend/migrations/` and `npm run db:migrate`; the DB now enforces one open session per room and one open attendance row per user; parallel joins both succeed. Tests not re-run at ship.
 - USER ACTION: the remote database still needs the migrations. Follow `backend/migrations/README.md`: take the backup first; check the fourth preview count, because those messages are deleted for good; the backup command needs the URL to end exactly in `sslmode=no-verify`. Not tested against real Supabase.
+- 2026-12-24: spec 014b backend modular monolith merged (c82e0b8). `backend/src` is now `server.ts`, `main/`, `platform/`, `modules/`; HTTP and socket behaviour unchanged except socket close is atomic and a failed refresh clears the cookie once. Lint added to CI. Tests not re-run at ship.
 
 ## In progress
 - Final integrate (spec 011 FE).
