@@ -53,7 +53,10 @@ test.each(['message', 'question'])('%s roles, receivers, second ack and foreign 
 
 test.each(['message', 'question'])('%s stand-in can only delete their own', async type => {
   const { host, guest, send, ids, make, account } = await scene();
-  const theirs = await make(host, type), mine = await make(guest, type);
+  const earlier = type === 'question' ? waitFor(guest, 'question:updated') : undefined;
+  const theirs = await make(host, type);
+  if (earlier) expect(await earlier).toMatchObject({ question: { id: theirs.questionId } });
+  const mine = await make(guest, type);
   const change = waitFor(guest, 'room:controller');
   host.disconnect();
   await change;
@@ -66,6 +69,8 @@ test.each(['message', 'question'])('%s stand-in can only delete their own', asyn
 
 test('accepted and ordinary answers disappear from every read and retry', async () => {
   const { host, guest, send, make, account, ids, viewer } = await scene();
+  // The viewer receives the question, both answers, then acceptance before either deletion.
+  const accepted = waitFor(viewer, 'question:updated', 4);
   const { questionId } = await make(host, 'question');
   const body = crypto.randomUUID(), clientMessageId = crypto.randomUUID();
   const answer = { body, questionId, clientMessageId };
@@ -73,6 +78,7 @@ test('accepted and ordinary answers disappear from every read and retry', async 
   const other = (await send(guest, 'chat:send', { body: 'second', questionId })).data.id;
   await send(host, 'reaction:send', { messageId, reaction: '🔥' });
   expect(await send(host, 'question:accept', { messageId, questionId })).toEqual({ ok: true });
+  expect(await accepted).toMatchObject({ question: { id: questionId, answerCount: 2, acceptedAnswer: { messageId } } });
   expect(clientEventSchemas).toHaveProperty('message:delete');
   const log: string[] = [];
   host.onAny(event => log.push(event));
