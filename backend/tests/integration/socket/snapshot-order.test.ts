@@ -47,3 +47,66 @@ test.each(['updates', 'end'])('a blocked snapshot cannot undo delivered %s', asy
     lock.release(true);
   }
 });
+
+test('three overtaken reads still ack and replay the final goals, question and vote in order', async () => {
+  const { host, guest, ids } = await setup();
+  const send = (event: string, data: object) => host.timeout(5000).emitWithAck(event, { ...ids, ...data });
+  const gates = await Promise.all([db.connect(), db.connect(), db.connect()]);
+  const block = async (index: number) => {
+    await gates[index].query('BEGIN');
+    await gates[index].query('LOCK TABLE pomodoro_cycles IN ACCESS EXCLUSIVE MODE');
+  };
+  const waiting = (mode: string) => vi.waitFor(async () => {
+    const { rowCount } = await db.query(`SELECT 1 FROM pg_locks WHERE NOT granted AND mode=$1
+      AND relation='pomodoro_cycles'::regclass AND database=(SELECT oid FROM pg_database WHERE datname=current_database())`, [mode]);
+    expect(rowCount).toBe(1);
+  });
+  const afterSnapshot: string[] = [];
+  let latestGoal = '', latestQuestion = '', votes = 0;
+  guest.on('room:snapshot', snapshot => {
+    afterSnapshot.length = 0;
+    latestGoal = snapshot.goals[0]?.goals[0]?.text;
+    latestQuestion = snapshot.questions.at(-1)?.body;
+    votes = snapshot.questions.at(-1)?.voteCount;
+  });
+  guest.on('goal:updated', ({ goals }) => {
+    afterSnapshot.push('goal');
+    latestGoal = goals[0].text;
+  });
+  guest.on('question:updated', ({ question }) => {
+    afterSnapshot.push(question.body);
+    latestQuestion = question.body;
+    votes = question.voteCount;
+  });
+  // A third member votes while the guest's pipeline is occupied by the join.
+  const { api, register } = await import('../../helpers/fixtures.ts');
+  const { connect } = await import('../../helpers/socket.ts');
+  const member = await register();
+  await api.post('/api/rooms/' + ids.roomId + '/join').set(member.auth).expect(200);
+  const voter = await connect(member.token);
+  await voter.timeout(5000).emitWithAck('room:join', ids);
+  try {
+    await block(0);
+    const joining = guest.timeout(8000).emitWithAck('room:join', ids);
+    for (let i = 0; i < 3; i++) {
+      await waiting('AccessShareLock');
+      // Queue the next exclusive lock behind this read and ahead of its retry.
+      const next = i < 2 ? block(i + 1) : undefined;
+      if (next) await waiting('AccessExclusiveLock');
+      const delivery = waitFor(guest, 'question:updated', 2);
+      const asked = waitFor<{ question: { id: string } }>(host, 'question:updated');
+      await send('goal:set', { goals: [{ text: 'g' + i }] });
+      await send('question:ask', { body: 'q' + i, isAnonymous: true });
+      const questionId = (await asked).question.id;
+      await voter.timeout(5000).emitWithAck('question:vote', { ...ids, questionId, vote: true });
+      await delivery;
+      await gates[i].query('COMMIT');
+      await next;
+    }
+    expect(await joining).toMatchObject({ ok: true });
+    expect(afterSnapshot).toEqual(['goal', 'q2', 'q2']);
+    expect([latestGoal, latestQuestion, votes]).toEqual(['g2', 'q2', 1]);
+  } finally {
+    for (const gate of gates) gate.release(true);
+  }
+});

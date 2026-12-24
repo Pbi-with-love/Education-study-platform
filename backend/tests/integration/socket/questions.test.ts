@@ -153,3 +153,36 @@ test('constant snapshot queries at 2, 20 and newest 100', async () => {
   expect(counts[0]).toEqual(expect.any(Number));
   expect(new Set(counts).size).toBe(1);
 });
+
+test('moderator demoted while accept waits on the question loses control', async () => {
+  const { host, guest, account, ids, ask, send } = await fixture();
+  const questionId = await ask();
+  await send(host, 'room:phase:set', { phase: 'DISCUSSION' });
+  const messageId = (await send(guest, 'chat:send', { questionId, body: 'answer' })).data.id;
+  const mod = await register();
+  const path = '/api/rooms/' + ids.roomId;
+  await api.post(path + '/join').set(mod.auth).expect(200);
+  const socket = await connect(mod.token);
+  await send(socket, 'room:join');
+  const change = (role: string) => api.patch(path + '/members/' + mod.user.id).set(account.auth).send({ role }).expect(200);
+  await change('moderator');
+  await send(host, 'room:leave');
+  await db.query(`UPDATE session_participants SET joined_at=joined_at-interval '121 seconds',
+    left_at=left_at-interval '121 seconds', last_seen_at=last_seen_at-interval '121 seconds'
+    WHERE session_id=$1 AND user_id=$2`, [ids.sessionId, account.user.id]);
+  expect((await send(socket, 'room:join')).data.controllerUserId).toBe(mod.user.id);
+  const lock = await db.connect();
+  try {
+    await lock.query('BEGIN');
+    await lock.query('SELECT id FROM questions WHERE id=$1 FOR UPDATE', [questionId]);
+    const pending = send(socket, 'question:accept', { questionId, messageId });
+    await vi.waitFor(async () => expect((await db.query(`SELECT 1 FROM pg_stat_activity
+      WHERE datname=current_database() AND wait_event_type='Lock' AND query ILIKE '%FROM questions%'`)).rowCount).toBe(1));
+    await change('member');
+    await lock.query('COMMIT');
+    expect(await pending).toMatchObject({ code: 'NOT_ASKER' });
+    expect((await db.query('SELECT accepted_message_id FROM questions WHERE id=$1', [questionId])).rows[0].accepted_message_id).toBeNull();
+  } finally {
+    lock.release(true);
+  }
+});

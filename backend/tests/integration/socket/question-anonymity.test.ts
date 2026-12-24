@@ -141,3 +141,21 @@ test('failed insert stays private and events job has no progress effects', async
   tabs.forEach(t => expect(t.log).toEqual([]));
   expect((await db.query('SELECT id FROM questions WHERE room_id=$1',[roomId])).rowCount).toBe(1);
 });
+
+test('question failure logs only a fixed label and SQLSTATE, never author or details', async () => {
+  const { tabs } = await scene(await people());
+  const asker = tabs[1];
+  const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+  try {
+    await db.query(`CREATE FUNCTION refuse_private() RETURNS trigger LANGUAGE plpgsql AS $$
+      BEGIN RAISE EXCEPTION 'asker %', NEW.author_user_id USING DETAIL = NEW.body; END $$;
+      CREATE TRIGGER refuse_private BEFORE INSERT ON questions FOR EACH ROW EXECUTE FUNCTION refuse_private()`);
+    expect(await asker.send('question:ask', { ...ask, body: asker.account.credentials.username })).toMatchObject({ code: 'INTERNAL' });
+    expect(log.mock.calls).toEqual([['Question command failed', 'P0001']]);
+    for (const secret of [asker.account.user.id, asker.account.credentials.username])
+      expect(JSON.stringify(log.mock.calls)).not.toContain(secret);
+  } finally {
+    log.mockRestore();
+    await db.query('DROP FUNCTION IF EXISTS refuse_private() CASCADE');
+  }
+});
