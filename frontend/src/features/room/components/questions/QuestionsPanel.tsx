@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import type { Question } from '@nexus/contracts';
+import type { ContentAction, Role } from '../../state/moderation';
 import { answersOf, canAccept, canVote, sortQuestions } from '../../state/questions';
 import type { CommandResult } from '../../state/RoomProvider';
 import type { OlderState, OutboxMessage, RoomMessage } from '../../state/roomReducer';
@@ -31,6 +32,13 @@ interface QuestionsPanelProps {
   onSendAnswer: (questionId: string, body: string) => boolean;
   onRetryMessage: (clientMessageId: string) => void;
   onDeleteMessage: (clientMessageId: string) => void;
+  myRole?: Role;
+  listRef?: React.RefObject<HTMLDivElement | null>;
+  onQuestionAction?: (
+    action: ContentAction,
+    question: Question,
+    triggerEl: HTMLButtonElement | null,
+  ) => void;
 }
 
 export const QuestionsPanel: React.FC<QuestionsPanelProps> = ({
@@ -58,6 +66,9 @@ export const QuestionsPanel: React.FC<QuestionsPanelProps> = ({
   onSendAnswer,
   onRetryMessage,
   onDeleteMessage,
+  myRole = 'member',
+  listRef,
+  onQuestionAction,
 }) => {
   const [votingIds, setVotingIds] = useState<ReadonlySet<string>>(() => new Set());
   const votingIdsRef = useRef<Set<string>>(new Set());
@@ -93,7 +104,7 @@ export const QuestionsPanel: React.FC<QuestionsPanelProps> = ({
       aria-label="Questions"
       className="flex-1 min-h-0 flex flex-col overflow-hidden bg-surface-1"
     >
-      <div className="flex-1 min-h-0 overflow-y-auto p-4">
+      <div ref={listRef} tabIndex={-1} className="flex-1 min-h-0 overflow-y-auto p-4 focus:outline-none">
         {!isLurking && (
           <AskForm
             selfName={selfName}
@@ -150,6 +161,8 @@ export const QuestionsPanel: React.FC<QuestionsPanelProps> = ({
                   answersButtonRef={(el) => {
                     answersButtonRefs.current[question.id] = el;
                   }}
+                  myRole={myRole}
+                  onQuestionAction={onQuestionAction}
                 />
               );
             })}

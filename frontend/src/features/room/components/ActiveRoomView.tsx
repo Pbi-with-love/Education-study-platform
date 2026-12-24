@@ -18,7 +18,13 @@ import type {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../../../components/ui/tabs';
 import { useRoomAccess } from '../hooks/useRoomAccess';
 import { ROOM_MESSAGES } from '../state/messages';
-import { memberActions, type MemberAction, type Role } from '../state/moderation';
+import {
+  canDelete,
+  memberActions,
+  type ContentAction,
+  type MemberAction,
+  type Role,
+} from '../state/moderation';
 import { openCount } from '../state/questions';
 import { useRoom, type CommandResult } from '../state/RoomProvider';
 import type { ConnectionState, OutboxMessage, RoomMessage } from '../state/roomReducer';
@@ -165,10 +171,14 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
     focusHolding,
     openPanel,
     myRole,
+    deleteMessage,
+    deleteQuestion,
   } = useRoom();
   const isStaff = myRole === 'host' || myRole === 'moderator';
   const [dialog, setDialog] = useState<RoomDialogState>(null);
   const peopleListRef = useRef<HTMLDivElement | null>(null);
+  const chatListRef = useRef<HTMLDivElement | null>(null);
+  const questionsListRef = useRef<HTMLDivElement | null>(null);
   const dialogOpenerRef = useRef<HTMLElement | null>(null);
   const dialogFallbackRef = useRef<HTMLElement | null>(null);
 
@@ -194,8 +204,45 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
       if (!allowed.includes(dialog.action)) {
         setDialog(null);
       }
+    } else if (dialog.kind === 'confirm_delete_message') {
+      const msg = messages.find((m) => m.id === dialog.messageId);
+      const allowed =
+        msg &&
+        canDelete({
+          isAuthor: msg.senderUserId === currentUser.id,
+          isHost: myRole === 'host',
+          isModerator: myRole === 'moderator',
+          isWatching: isLurking,
+        });
+      if (!allowed) {
+        setDialog(null);
+      }
+    } else if (dialog.kind === 'confirm_delete_question') {
+      const q = questions.find((item) => item.id === dialog.questionId);
+      const allowed =
+        q &&
+        canDelete({
+          isAuthor: askedIds.includes(q.id),
+          isHost: myRole === 'host',
+          isModerator: myRole === 'moderator',
+          isWatching: isLurking,
+        });
+      if (!allowed) {
+        setDialog(null);
+      }
     }
-  }, [currentUser.id, dialog, isStaff, myRole, participants, room.visibility]);
+  }, [
+    askedIds,
+    currentUser.id,
+    dialog,
+    isLurking,
+    isStaff,
+    messages,
+    myRole,
+    participants,
+    questions,
+    room.visibility,
+  ]);
 
   const access = useRoomAccess({
     roomId: room.id,
@@ -235,6 +282,30 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
       dialogOpenerRef.current = triggerEl;
       dialogFallbackRef.current = peopleListRef.current;
       setDialog({ kind: 'confirm', action, target });
+    }
+  }
+
+  function handleMessageAction(
+    action: ContentAction,
+    message: RoomMessage,
+    triggerEl: HTMLButtonElement | null,
+  ) {
+    if (action === 'delete') {
+      dialogOpenerRef.current = triggerEl;
+      dialogFallbackRef.current = chatListRef.current;
+      setDialog({ kind: 'confirm_delete_message', messageId: message.id });
+    }
+  }
+
+  function handleQuestionAction(
+    action: ContentAction,
+    question: Question,
+    triggerEl: HTMLButtonElement | null,
+  ) {
+    if (action === 'delete') {
+      dialogOpenerRef.current = triggerEl;
+      dialogFallbackRef.current = questionsListRef.current;
+      setDialog({ kind: 'confirm_delete_question', questionId: question.id });
     }
   }
   const isReconnecting = connection === 'reconnecting';
@@ -514,6 +585,9 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
                 onRetryMessage={onRetryMessage}
                 onDeleteMessage={onDeleteMessage}
                 onOpenQuestion={handleOpenQuestion}
+                myRole={myRole}
+                scrollContainerRef={chatListRef}
+                onMessageAction={handleMessageAction}
               />
             </TabsContent>
 
@@ -551,6 +625,9 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
                 onSendAnswer={onSendAnswer}
                 onRetryMessage={onRetryMessage}
                 onDeleteMessage={onDeleteMessage}
+                myRole={myRole}
+                listRef={questionsListRef}
+                onQuestionAction={handleQuestionAction}
               />
             </TabsContent>
           </Tabs>
@@ -574,6 +651,8 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
         isStaff={isStaff}
         dialog={dialog}
         access={access}
+        onDeleteMessage={deleteMessage}
+        onDeleteQuestion={deleteQuestion}
         onClose={() => setDialog(null)}
         onRestoreFocus={restoreDialogFocus}
       />

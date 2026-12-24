@@ -35,7 +35,12 @@ import type { StayEndCause } from './afterStay';
 import { CAMERA_LIMIT_TEXT, canTurnCameraOn } from './entry';
 import { useFocusMode } from './useFocusMode';
 import { errorText } from '../../../lib/errors';
-import { getGoalErrorMessage, getQuestionErrorMessage, ROOM_MESSAGES } from './messages';
+import {
+  ackErrorText,
+  getGoalErrorMessage,
+  getQuestionErrorMessage,
+  ROOM_MESSAGES,
+} from './messages';
 import {
   createRoomConnection,
   extractChatMessage,
@@ -131,6 +136,8 @@ interface RoomContextValue {
   askQuestion: (body: string, isAnonymous: boolean) => Promise<CommandResult>;
   voteQuestion: (questionId: string, vote: boolean) => Promise<void>;
   acceptAnswer: (questionId: string, messageId: string) => Promise<void>;
+  deleteMessage: (messageId: string) => Promise<CommandResult>;
+  deleteQuestion: (questionId: string) => Promise<CommandResult>;
   setPhase: (phase: RoomPhase) => Promise<void>;
   setStatus: (status: ParticipantStatus) => Promise<void>;
   startPomodoro: (cycleType: PomodoroCycleType, durationMinutes: number) => Promise<void>;
@@ -835,6 +842,44 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
     }
   }, []);
 
+  const deleteMessage = useCallback(async (messageId: string): Promise<CommandResult> => {
+    const s = stateRef.current;
+    const conn = connectionRef.current;
+    if (!s.room || !conn || !conn.isLive()) {
+      return { ok: false, message: ROOM_MESSAGES.OFFLINE };
+    }
+    const res = await conn.send(
+      'message:delete',
+      { roomId: s.room.id, messageId },
+      { silent: true },
+    );
+    if (res.ok) return { ok: true };
+    return {
+      ok: false,
+      code: res.code,
+      message: ackErrorText(res, { MESSAGE_NOT_FOUND: ROOM_MESSAGES.MESSAGE_DELETED }),
+    };
+  }, []);
+
+  const deleteQuestion = useCallback(async (questionId: string): Promise<CommandResult> => {
+    const s = stateRef.current;
+    const conn = connectionRef.current;
+    if (!s.room || !conn || !conn.isLive()) {
+      return { ok: false, message: ROOM_MESSAGES.OFFLINE };
+    }
+    const res = await conn.send(
+      'question:delete',
+      { roomId: s.room.id, questionId },
+      { silent: true },
+    );
+    if (res.ok) return { ok: true };
+    return {
+      ok: false,
+      code: res.code,
+      message: ackErrorText(res, { QUESTION_NOT_FOUND: ROOM_MESSAGES.QUESTION_NOT_FOUND }),
+    };
+  }, []);
+
   const toggleReaction = useCallback(async (messageId: string, reaction: ReactionType) => {
     const s = stateRef.current;
     const userId = currentUserRef.current?.id;
@@ -973,6 +1018,8 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
     askQuestion,
     voteQuestion,
     acceptAnswer,
+    deleteMessage,
+    deleteQuestion,
     setPhase,
     setStatus,
     startPomodoro,

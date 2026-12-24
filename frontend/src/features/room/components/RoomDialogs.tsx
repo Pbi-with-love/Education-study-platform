@@ -2,6 +2,7 @@ import React from 'react';
 import type { Room } from '@nexus/contracts';
 import type { useRoomAccess } from '../hooks/useRoomAccess';
 import type { Role } from '../state/moderation';
+import type { CommandResult } from '../state/RoomProvider';
 import { InviteDialog } from './access/InviteDialog';
 import { ConfirmDialog } from './moderation/ConfirmDialog';
 
@@ -13,6 +14,8 @@ export type RoomDialogState =
       action: 'kick' | 'ban';
       target: { userId: string; name: string; role: Role };
     }
+  | { kind: 'confirm_delete_message'; messageId: string }
+  | { kind: 'confirm_delete_question'; questionId: string }
   | null;
 
 interface RoomDialogsProps {
@@ -21,6 +24,8 @@ interface RoomDialogsProps {
   isStaff: boolean;
   dialog: RoomDialogState;
   access: ReturnType<typeof useRoomAccess>;
+  onDeleteMessage: (messageId: string) => Promise<CommandResult>;
+  onDeleteQuestion: (questionId: string) => Promise<CommandResult>;
   onClose: () => void;
   onRestoreFocus?: () => void;
 }
@@ -31,6 +36,8 @@ export const RoomDialogs: React.FC<RoomDialogsProps> = ({
   isStaff,
   dialog,
   access,
+  onDeleteMessage,
+  onDeleteQuestion,
   onClose,
   onRestoreFocus,
 }) => {
@@ -72,6 +79,37 @@ export const RoomDialogs: React.FC<RoomDialogsProps> = ({
         onConfirm={() =>
           access.runMemberCommand(dialog.target.userId, { action: dialog.action })
         }
+        onClose={onClose}
+        onAfterCloseFocus={onRestoreFocus}
+      />
+    );
+  }
+
+  if (dialog.kind === 'confirm_delete_message') {
+    return (
+      <ConfirmDialog
+        open
+        title="Delete this message for everyone?"
+        confirmLabel="Delete"
+        busyLabel="Deleting..."
+        destructive
+        onConfirm={() => onDeleteMessage(dialog.messageId)}
+        onClose={onClose}
+        onAfterCloseFocus={onRestoreFocus}
+      />
+    );
+  }
+
+  if (dialog.kind === 'confirm_delete_question') {
+    return (
+      <ConfirmDialog
+        open
+        title="Delete this question for everyone?"
+        text="Its votes go too. Its answers stay in the chat."
+        confirmLabel="Delete"
+        busyLabel="Deleting..."
+        destructive
+        onConfirm={() => onDeleteQuestion(dialog.questionId)}
         onClose={onClose}
         onAfterCloseFocus={onRestoreFocus}
       />
