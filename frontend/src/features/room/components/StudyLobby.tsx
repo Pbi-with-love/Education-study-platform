@@ -32,8 +32,6 @@ interface StudyLobbyProps {
   lobby: { publicRooms: Room[]; history: Room[] };
   isLobbyLoading: boolean;
   isJoiningRoom: string | null;
-  lurkModeRoomId: string | null;
-  onLurkModeChange: (roomId: string | null) => void;
   onReloadLobby: () => void;
   onEnterRoom: (roomId: string, lurk?: boolean) => void;
   onViewRoom?: (room: Room) => void;
@@ -50,15 +48,13 @@ export const StudyLobby: React.FC<StudyLobbyProps> = ({
   lobby,
   isLobbyLoading,
   isJoiningRoom,
-  lurkModeRoomId,
-  onLurkModeChange,
   onReloadLobby,
   onEnterRoom,
   onViewRoom,
 }) => {
   return (
     <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_400px] gap-6 md:gap-8 items-start">
-      {lastSession && (
+      {lastSession && (lastSession.join.allowed || lastSession.join.code === 'ROOM_FULL') && (
         <section className="xl:col-start-1 min-w-0">
           <Card className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="min-w-0">
@@ -73,12 +69,15 @@ export const StudyLobby: React.FC<StudyLobbyProps> = ({
                 {lastSession.topic && <span>{lastSession.topic} · </span>}
                 Hosted by {lastSession.hostName || 'Nexus member'}
               </p>
+              {!lastSession.join.allowed && (
+                <p className="text-sm text-fg-muted mt-1">This room is full right now.</p>
+              )}
             </div>
             <Button
               type="button"
               variant="soft"
               onClick={() => onEnterRoom(lastSession.id)}
-              disabled={isJoiningRoom === lastSession.id}
+              disabled={!lastSession.join.allowed || isJoiningRoom === lastSession.id}
               className="w-full sm:w-auto shrink-0"
             >
               <ChevronRight size={16} aria-hidden="true" />
@@ -129,7 +128,7 @@ export const StudyLobby: React.FC<StudyLobbyProps> = ({
                     <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-fg-subtle">
                       <span className="inline-flex items-center gap-2">
                         <Radio size={16} aria-hidden="true" />
-                        {room.participantCount} connected
+                        {room.participantCount} of {room.maxCapacity} people online
                       </span>
                       <span className="inline-flex items-center gap-2">
                         <BookOpen size={16} aria-hidden="true" />

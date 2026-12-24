@@ -1,14 +1,15 @@
 import React, { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router';
 import { Page } from '../components/layout/Page';
+import type { HttpError } from '../lib/http';
+import { roomPreviewQueryOptions } from '../services/queries';
 import { createRoom } from '../services/roomService';
 import { getPreference } from '../lib/preferences';
 import {
   ActiveRoomView,
   initialCreateForm,
-  JoinRoomView,
   RoomPreview,
   StudyLobby,
   UnauthenticatedView,
@@ -53,6 +54,20 @@ const StudyRoom: React.FC<StudyRoomProps> = ({
     active: isActive && !roomCtx.room && !urlRoomId && !roomCtx.isLeaving,
   });
 
+  const previewQuery = useQuery({
+    ...roomPreviewQueryOptions(urlRoomId ?? ''),
+    enabled: Boolean(currentUser && urlRoomId && !roomCtx.room && isActive),
+  });
+  const previewData = urlRoomId ? previewQuery.data : undefined;
+  const resolvedSlug = previewData?.preview?.slug;
+  useEffect(() => {
+    if (!urlRoomId || !resolvedSlug || resolvedSlug === urlRoomId) return;
+    // Only while the address is still this room's.
+    if (window.location.pathname !== `/rooms/${encodeURIComponent(urlRoomId)}`) return;
+    queryClient.setQueryData(roomPreviewQueryOptions(resolvedSlug).queryKey, previewData);
+    void navigate(`/rooms/${encodeURIComponent(resolvedSlug)}`, { replace: true });
+  }, [navigate, previewData, queryClient, resolvedSlug, urlRoomId]);
+
   async function handleEnterRoom(
     targetRoomId: string,
     lurk = false,
@@ -71,7 +86,6 @@ const StudyRoom: React.FC<StudyRoomProps> = ({
             microphone: getPreference('microphone', false),
           });
     setActiveTab('video');
-    lobbyState.setLurkModeRoomId(null);
     await roomCtx.enterRoom(targetRoomId, lurk, rememberedWishes);
   }
 
@@ -124,9 +138,18 @@ const StudyRoom: React.FC<StudyRoomProps> = ({
     return (
       <Page className="pt-12 md:pt-16">
         <RoomPreview
-          room={urlRoomId}
-          isJoiningRoomId={roomCtx.isJoiningRoom}
+          data={previewData}
+          dataUpdatedAt={previewQuery.dataUpdatedAt}
+          failure={
+            previewData || !previewQuery.isError
+              ? null
+              : (previewQuery.error as HttpError).status === 404
+                ? 'not-found'
+                : 'failed'
+          }
+          isJoining={roomCtx.isJoiningRoom !== null}
           errorMessage={roomCtx.errorMessage}
+          onRetry={() => void previewQuery.refetch()}
           onJoin={(roomId, camera, microphone) =>
             void handleEnterRoom(roomId, false, { camera, microphone })
           }
@@ -135,13 +158,6 @@ const StudyRoom: React.FC<StudyRoomProps> = ({
             roomCtx.cancelPendingJoin();
             setErrorMessage('');
             onBackToRooms?.();
-          }}
-          onResolvedSlug={(slug) => {
-            const addressStillMatches =
-              window.location.pathname === `/rooms/${encodeURIComponent(urlRoomId)}`;
-            if (slug !== urlRoomId && addressStillMatches) {
-              void navigate(`/rooms/${encodeURIComponent(slug)}`, { replace: true });
-            }
           }}
         />
       </Page>
@@ -161,8 +177,6 @@ const StudyRoom: React.FC<StudyRoomProps> = ({
           lobby={lobbyState.lobby}
           isLobbyLoading={lobbyState.isLobbyLoading}
           isJoiningRoom={roomCtx.isJoiningRoom}
-          lurkModeRoomId={lobbyState.lurkModeRoomId}
-          onLurkModeChange={lobbyState.setLurkModeRoomId}
           onReloadLobby={lobbyState.loadLobby}
           onEnterRoom={handleEnterRoom}
           onViewRoom={(room) =>

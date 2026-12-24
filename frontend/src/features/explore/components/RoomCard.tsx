@@ -23,7 +23,9 @@ export const RoomCard: React.FC<{ room: Room; onView: (slug: string) => void }> 
           {room.title}
         </h4>
         <p className="text-sm text-fg-muted break-words">
-          {[room.topic ?? 'General', room.difficultyLevel, room.roomType].map(capitalize).join(' · ')}
+          {[room.topic ?? 'General', room.difficultyLevel, room.roomType === 'chill' ? 'chill' : 'mixed']
+            .map(capitalize)
+            .join(' · ')}
         </p>
         <p className="text-sm text-fg-muted break-words">
           Hosted by {room.hostName || 'Nexus member'} · {room.participantCount} of {room.maxCapacity}{' '}
