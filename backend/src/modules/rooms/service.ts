@@ -99,7 +99,7 @@ export function createRoomService({
   announceClosed,
 }: {
   repo: RoomRepository;
-  identity: Pick<Identity, 'publicProfiles' | 'topicIds'>;
+  identity: Pick<Identity, 'requireAccount' | 'publicProfiles' | 'topicIds'>;
   sessions: RoomSessions;
   announceClosed: (roomId: string, userId: string, closed: ClosedStays) => void;
 }) {
@@ -149,6 +149,7 @@ export function createRoomService({
   }
   async function admitMember(userId: string, roomId: string, tx: Database, code?: string, silent = false) {
     const { room } = await checkEntry(userId, roomId, tx, code, silent);
+    await identity.requireAccount(userId, tx);
     const role = policy.isHost(room, userId) ? 'host' : 'member';
     if (!silent) await repo.within(tx).upsertMember(roomId, userId, role);
     const host = (await identity.publicProfiles([room.host_user_id], tx)).get(room.host_user_id);
@@ -255,6 +256,7 @@ export function createRoomService({
     }
 
     return repo.transaction(async (client, tx) => {
+      await identity.requireAccount(userId, tx);
       const roomInsert = await client.insertRoom(
         userId,
         title.trim(),

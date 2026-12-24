@@ -16,7 +16,7 @@ function failure(error: unknown): never {
   throw new CommandFailure('Report command failed', error);
 }
 
-export function createReportService(repo: RoomRepository, identity: Pick<Identity, 'publicProfiles'>,
+export function createReportService(repo: RoomRepository, identity: Pick<Identity, 'requireAccount' | 'publicProfiles'>,
   reportedContent: ReportedContent) {
   const allow = slidingWindow(10, 10 * 60_000);
 
@@ -26,6 +26,7 @@ export function createReportService(repo: RoomRepository, identity: Pick<Identit
     return repo.transaction(async (client, tx) => {
       await client.lockForEntry(roomId);
       const room = (await client.findRoom(roomId)).rows[0];
+      await identity.requireAccount(userId, tx);
       const member = (await client.membership(roomId, userId)).rows[0];
       const denial = canReport(room, userId, member?.member_status);
       if (denial) throw entryError(denial);

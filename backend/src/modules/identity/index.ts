@@ -1,4 +1,5 @@
-import type { Pool } from '../../platform/db.ts';
+import { AppError } from '../../platform/appError.ts';
+import type { Database, Pool } from '../../platform/db.ts';
 import type { config as settings } from '../../platform/config.ts';
 import { createOnboardingService, type ActiveTopics } from './onboarding.ts';
 import { createTokens } from './tokens.ts';
@@ -29,6 +30,9 @@ export function createIdentityModule({
   const onboarding = createOnboardingService(repo, activeTopics);
   const accounts = createAccountService({ repo, passwords, logger, ...account });
   return {
+    async requireAccount(userId: string, tx: Database) {
+      if (!(await repo.within(tx).keepAccount(userId)).rowCount) throw new AppError('UNAUTHENTICATED');
+    },
     topicIds: onboarding.topicIds,
     ...createHttp(auth, { ...profile, onboarding }, config.nodeEnv === 'production', ensureRedis, logger, accounts),
     authenticateSocket: auth.authenticateSocket,

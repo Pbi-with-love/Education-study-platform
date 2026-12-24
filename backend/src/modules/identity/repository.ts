@@ -46,6 +46,9 @@ function methods(db: Database) {
       return db.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [userId]);
     },
     // Waits for transactions that are still writing rows which reference the user.
+    keepAccount(userId: string) {
+      return db.query('SELECT 1 FROM users WHERE id=$1 FOR KEY SHARE', [userId]);
+    },
     lockAccount(userId: string) {
       return db.query('SELECT 1 FROM users WHERE id=$1 FOR UPDATE', [userId]);
     },
