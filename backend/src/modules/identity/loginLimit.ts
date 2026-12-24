@@ -1,5 +1,5 @@
 import { AppError } from '../../platform/appError.ts';
-import type { createRedis } from '../../platform/redis.ts';
+import { withDeadline, type createRedis } from '../../platform/redis.ts';
 
 export function createLoginLimit(ensureRedis: ReturnType<typeof createRedis>) {
   return async function limitLogin<T>(ip: string, login: () => Promise<T>) {
@@ -7,7 +7,7 @@ export function createLoginLimit(ensureRedis: ReturnType<typeof createRedis>) {
     let redis, count;
     try {
       redis = await ensureRedis();
-      [count] = await redis.multi().incr(key).expire(key, 900, 'NX').exec();
+      [count] = await withDeadline(redis, redis.multi().incr(key).expire(key, 900, 'NX').exec());
     } catch (error) {
       console.error('Login limit unavailable', error);
       return login();
@@ -23,10 +23,10 @@ export function createLoginLimit(ensureRedis: ReturnType<typeof createRedis>) {
     } finally {
       if (!failed) {
         // Remove an empty window atomically so a success cannot start the next window.
-        await redis.eval(
+        await withDeadline(redis, redis.eval(
           "if redis.call('DECR', KEYS[1]) <= 0 then redis.call('DEL', KEYS[1]) end",
           { keys: [key] },
-        ).catch((error) => console.error('Login counter release failed', error));
+        )).catch((error) => console.error('Login counter release failed', error));
       }
     }
   };

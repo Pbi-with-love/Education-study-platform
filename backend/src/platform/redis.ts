@@ -1,13 +1,22 @@
 import { createClient } from 'redis';
 
-async function withDeadline(operation: Promise<unknown>) {
+// A connection that misses the deadline is dropped: it can stay open and silent for minutes.
+// Dropping rejects its other pending commands, and the next ensureRedis() opens a new one.
+export async function withDeadline<T>(
+  redis: { isReady: boolean; disconnect(): Promise<void> },
+  operation: Promise<T>,
+) {
+  const expired = Error('Redis unavailable');
   let timer: NodeJS.Timeout | undefined;
   const deadline = new Promise<never>((_, reject) => {
     // Under bcrypt load, give queued socket replies a poll phase before declaring an outage.
-    timer = setTimeout(() => setImmediate(() => reject(Error('Redis unavailable'))), 1000);
+    timer = setTimeout(() => setImmediate(() => reject(expired)), 1000);
   });
   try {
-    await Promise.race([operation, deadline]);
+    return await Promise.race([operation, deadline]);
+  } catch (error) {
+    if (error === expired && redis.isReady) await redis.disconnect();
+    throw error;
   } finally {
     clearTimeout(timer);
   }
@@ -25,9 +34,9 @@ export function createRedis(url?: string) {
 
   let checking: Promise<void> | undefined;
   return async function ensureRedis() {
-    // Keep a timed-out probe until it settles. Later calls fail fast instead of
-    // queuing more pings or waiting a second time during the same login.
-    checking ??= withDeadline(checkConnection().finally(() => { checking = undefined; }));
+    // Callers share one probe, so a silent connection is dropped once. While still
+    // connecting, a timed-out probe stays until it settles and later calls fail fast.
+    checking ??= withDeadline(redis, checkConnection().finally(() => { checking = undefined; }));
     await checking;
     return redis;
   };
