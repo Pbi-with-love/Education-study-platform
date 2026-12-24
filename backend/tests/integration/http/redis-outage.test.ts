@@ -181,7 +181,7 @@ test.each([
   { when: 'boot', mute: [1], silenceFirst: false },
 ])('a silent handshake at $when is dropped and the next connection works', async ({ mute, silenceFirst }) => {
   const { res } = await register();
-  const cookie = res.headers['set-cookie'][0].split(';')[0];
+  let cookie = res.headers['set-cookie'][0].split(';')[0];
   const target = new URL(redisUrl);
   const sockets: Socket[] = [];
   let connections = 0;
@@ -209,7 +209,8 @@ test.each([
   const refresh = () => request(server).post(auth + '/refresh').set('Cookie', cookie).timeout(3000);
   try {
     if (silenceFirst) {
-      await refresh().expect(200);
+      const rotated = await refresh().expect(200);
+      cookie = rotated.headers['set-cookie'][0].split(';')[0];
       first!.pause();
     }
     await expect.poll(async () => (await refresh()).status, { timeout: 5000, interval: 200 }).toBe(200);
