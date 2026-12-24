@@ -12,11 +12,10 @@ export function createLoginLimit(ensureRedis: ReturnType<typeof createRedis>) {
       console.error('Login limit unavailable', error);
       return login();
     }
-    if (Number(count) > 10)
-      throw new AppError('RATE_LIMITED', 'Too many failed logins. Try again later.');
-
     let failed = false;
     try {
+      if (Number(count) > 10)
+        throw new AppError('RATE_LIMITED', 'Too many failed logins. Try again later.');
       return await login();
     } catch (error) {
       failed = error instanceof AppError && error.code === 'INVALID_CREDENTIALS';

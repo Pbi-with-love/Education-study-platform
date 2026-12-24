@@ -40,6 +40,7 @@ export function createHttp(
     { refreshToken, ...result }: Awaited<ReturnType<AuthService['loginUser']>>,
   ) {
     if (refreshToken) res.cookie(cookie, refreshToken, { ...options, maxAge: REFRESH_TTL_SECONDS * 1000 });
+    else if (res.req.cookies?.[cookie] !== undefined) res.clearCookie(cookie, options);
     res.json(result);
   }
   authRoutes.post(
