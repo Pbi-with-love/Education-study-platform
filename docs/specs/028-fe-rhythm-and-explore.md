@@ -33,6 +33,7 @@ The room follows its rhythm: quiet while a focus timer runs, talkative in breaks
 - [ ] A chill room (`phase: null`) shows the badge "Chill room" and no phase badge, strip or buttons. Its chat is never locked. Its timer works as elsewhere.
 - [ ] "Room insight" makes no claim about people who are not there: it counts statuses of connected people, or says "Nobody else is here yet."
 - [ ] My own video tile shows no status sentence. The room has one polite live region: today's `role="status"` strip, visible only while reconnecting, otherwise for screen readers only. It announces who joined, "You are in the room." on entry (today's text claims that voice, camera and chat are active), the return after a drop, the phase with its text from the table, and timer changes with the Focus Mode texts or, without Focus Mode, by timer name ("Short break is over."). Each change is announced once and never with a raw type. Sighted people read phase and timer in the header and the phase strip.
+- [ ] One exception: "The last session ended while you were away. You are in a new one." is a normal toast, shown once per return, also during Focus Mode, because my goals and session changed. The toast is announced by itself, so the live region stays silent about it.
 
 ### Focus Mode
 - [ ] When focus starts running, or I enter while it is running: the right column folds to a slim bar with "Chat" and "Questions" buttons; my mic is switched off if it was on, and the others see that; achievement toasts and the question count wait. A `role="status"` text says "Focus started. Chat is folded and your mic is off." (without the mic part if it was off).
@@ -111,7 +112,7 @@ lib/preferences.ts                 get/set with try/catch: focusMode, camera, mi
 - **5 s, not a socket,** gives FR-03 its limit without a connection outside rooms.
 - **The camera limit is kept by the client.** Known limit: two people who switch on in the same second can make five. Mark it `shortcut: client-side limit, move to the server with LiveKit`.
 - **Older tabs keep their picture, not their sound.** Viewers need the same peer rule anyway, so a steady picture costs nothing extra to build, and a "Video is on in your other tab" screen would be more code. The others already show only the newest tab's stream, so an older tab's mic and camera would run unheard and unseen. Known limits: each open tab is one more connection for everyone; a phone and a laptop also count as two tabs; two viewer tabs both play sound, because the server does not list viewers.
-- **Status leaves the tile and gets no new visible place:** a new tile, the phase strip and the timer already show the same news.
+- **Status leaves the tile and gets no new visible place, except the toast for a new session:** a new tile, the phase strip and the timer already show the same news.
 - **Hosts' names are no longer searched.** The server searches title, description and topic.
 - **No jump from watching to joining inside the room:** leave, then join. Nobody asked for it.
 
@@ -128,7 +129,7 @@ Worker commits `test(028)` red first; tests are read-only after that commit, exc
 - `frontend/tests/room/webrtc-late-media.test.ts`: join without media calls no `getUserMedia`; transceivers for participant and viewer; `replaceTrack` on a late camera; `ontrack` without a stream; a peer from an unlisted socket survives chat, join and phase changes with no new offer in 20 s, and closes when its connection ends; the peers of a person's older and newer socket stay when `socketId` changes, and close when they are away or gone.
 - `frontend/tests/app/explore-filters.test.tsx` (`<App/>`): URL to request and back, bad values, debounce, page reset, pager, clear, 5 s refresh keeps focus, the Rejoin card in all its cases.
 - `frontend/tests/app/room-preview.test.tsx`: contents; each refusal and `preview: null`; no media or join before the click; camera and mic choices and memory; silent entry; id link becomes slug; refused after the click; the encoded slug case.
-- `frontend/tests/room/tabs-and-status.test.tsx`: older tab muted, mic and camera off, buttons disabled, line shown; all but mic and camera undone when it is the newest again; a viewer is not muted; no status sentence in my tile; join, phase, return and timer end each announced once in the one live region.
+- `frontend/tests/room/tabs-and-status.test.tsx`: older tab muted, mic and camera off, buttons disabled, line shown; all but mic and camera undone when it is the newest again; a viewer is not muted; no status sentence in my tile; join, phase, return and timer end each announced once in the one live region; a return with a new `sessionId` shows one toast and leaves the live region without that text, a return in the same session shows none.
 - `frontend/e2e/rhythm-explore.spec.ts`: filter, preview, join, focus, break, leave at 1440 px by keyboard and at 375 px; axe and overflow for Explore with filters open, preview (open, full, private), room folded, chill room; reduced motion.
 - `frontend/e2e/webrtc-late.spec.ts`, two pages with Chromium's fake devices, signalling passed between them by the fake server: one enters without media, then switches the camera on; the other's `<video>` gets frames. Also a viewer, and an older tab after a drop of both tabs: their `<video>` keeps getting frames for 20 s of chat.
 
@@ -152,7 +153,6 @@ Worker commits `test(028)` red first; tests are read-only after that commit, exc
 ## Open questions
 - Should a person who switched their mic on during focus be muted for the others? Default: no, it is their choice; the host can speak to them.
 - `ui/sheet` was copied in 021 for a preview panel; the preview is a full screen now, because a link must open it. Default: leave the file, and delete it if 029 does not use it either.
-- "The last session ended while you were away. You are in a new one." was visible only in the tile. Default: now for screen readers only, like other status; a toast would be the visible alternative.
 
 ## Commands
 - Prereq: `npm install` at the repo root, then `cd frontend && npx playwright install chromium`
