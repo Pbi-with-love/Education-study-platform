@@ -86,7 +86,7 @@ test('every command enforces payload, room and role before effects', async () =>
   expect(await counts()).toEqual(before);
   await host.timeout(2000).emitWithAck('room:phase:set', { ...room, phase: 'DISCUSSION' });
   for (const lurk of [true, false]) {
-    const presence = lurk ? undefined : waitFor(host, 'room:presence');
+    const presence = waitFor(host, lurk ? 'room:viewers' : 'room:presence');
     expect(await guest.timeout(2000).emitWithAck('room:join', { ...ids, lurk })).toMatchObject({ ok: true, data: { roomId: ids.roomId } });
     await presence;
     received.mockClear();
