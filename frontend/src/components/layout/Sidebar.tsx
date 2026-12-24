@@ -86,9 +86,15 @@ const Sidebar: React.FC<SidebarProps> = ({ currentScreen, setScreen, onLogout })
           <button
             type="button"
             aria-label="Settings"
-            className="min-h-14 w-full px-1 py-2 rounded-xl flex flex-col items-center justify-center gap-1 text-fg-muted hover:bg-surface-2 hover:text-fg active:bg-surface-1 active:text-fg"
+            aria-current={currentScreen === 'settings' ? 'page' : undefined}
+            onClick={() => setScreen('settings')}
+            className={`min-h-14 w-full px-1 py-2 rounded-xl flex flex-col items-center justify-center gap-1 ${
+              currentScreen === 'settings'
+                ? 'bg-surface-3 text-fg hover:bg-surface-3-hover active:bg-surface-3-active'
+                : 'text-fg-muted hover:bg-surface-2 hover:text-fg active:bg-surface-1 active:text-fg'
+            }`}
           >
-            <Settings size={20} />
+            <Settings size={20} className={currentScreen === 'settings' ? 'text-primary' : undefined} />
             <span className="text-xs leading-4 text-center">Settings</span>
           </button>
           <button

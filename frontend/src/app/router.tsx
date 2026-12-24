@@ -12,6 +12,7 @@ import Login from '../pages/Login';
 import Onboarding from '../pages/Onboarding';
 import Profile from '../pages/Profile';
 import SessionSummary from '../pages/SessionSummary';
+import Settings from '../pages/Settings';
 import { AppShell } from './layout';
 import { useSession } from './session';
 import type { AuthMode } from '../types/ui';
@@ -171,6 +172,10 @@ const OnboardingRoute: React.FC = () => {
   return <Onboarding onDone={() => void navigate(returnTarget, { replace: true })} />;
 };
 
+const SettingsRoute: React.FC = () => {
+  return <Settings />;
+};
+
 const NotFound: React.FC = () => {
   const navigate = useNavigate();
 
@@ -208,6 +213,7 @@ export const AppRouter: React.FC = () => (
         <Route path="/dashboard" element={<DashboardRoute />} />
         <Route path="/profile" element={<ProfileRoute />} />
         <Route path="/onboarding" element={<OnboardingRoute />} />
+        <Route path="/settings" element={<SettingsRoute />} />
         <Route path="/sessions/:sessionId/summary" element={<SessionSummaryRoute />} />
         <Route path="/rooms" element={null} />
         <Route path="/rooms/:roomId" element={null} />
