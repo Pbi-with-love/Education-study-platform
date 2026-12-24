@@ -18,6 +18,7 @@ export interface OutboxMessage {
   body: string;
   state: 'sending' | 'failed';
   reason?: string;
+  unconfirmed?: boolean;
 }
 
 export interface RoomMessage extends ChatMessage {
@@ -97,7 +98,6 @@ export interface RoomState {
   messages: RoomMessage[];
   outbox: OutboxMessage[];
   knownMessageIdsBeforeDrop: string[];
-  unconfirmedOutboxIds: string[];
   controllerUserId: string | null;
   statusText: string;
   eventQueue: QueuedRoomEvent[];
@@ -117,7 +117,6 @@ export const initialRoomState: RoomState = {
   messages: [],
   outbox: [],
   knownMessageIdsBeforeDrop: [],
-  unconfirmedOutboxIds: [],
   controllerUserId: null,
   statusText: ROOM_MESSAGES.DEFAULT_LOBBY,
   eventQueue: [],
@@ -212,42 +211,33 @@ function mergeMessages(
 
 function consumeMatchingPendingOutbox(
   outbox: OutboxMessage[],
-  unconfirmedOutboxIds: string[],
   incoming: Pick<ChatMessage, 'body' | 'senderUserId'>,
   myUserId: string | null,
-): { outbox: OutboxMessage[]; unconfirmedOutboxIds: string[] } {
+): OutboxMessage[] {
   if (!myUserId || incoming.senderUserId !== myUserId) {
-    return { outbox, unconfirmedOutboxIds };
+    return outbox;
   }
-  const unconfirmedSet = new Set(unconfirmedOutboxIds);
   let idx = outbox.findIndex((item) => item.state === 'sending' && item.body === incoming.body);
   if (idx < 0) {
     idx = outbox.findIndex(
       (item) =>
         item.state === 'failed' &&
-        unconfirmedSet.has(item.localId) &&
+        Boolean(item.unconfirmed) &&
         item.body === incoming.body,
     );
   }
   if (idx < 0) {
-    return { outbox, unconfirmedOutboxIds };
+    return outbox;
   }
-  const removedId = outbox[idx].localId;
-  return {
-    outbox: [...outbox.slice(0, idx), ...outbox.slice(idx + 1)],
-    unconfirmedOutboxIds: unconfirmedSet.has(removedId)
-      ? unconfirmedOutboxIds.filter((id) => id !== removedId)
-      : unconfirmedOutboxIds,
-  };
+  return [...outbox.slice(0, idx), ...outbox.slice(idx + 1)];
 }
 
 function reconcileOutboxOnSnapshot(
   outbox: OutboxMessage[],
-  unconfirmedOutboxIds: string[],
   snapshotMessages: RoomSnapshot['messages'],
   knownIdsBeforeDrop: string[],
   myUserId: string | null,
-): { outbox: OutboxMessage[]; unconfirmedOutboxIds: string[] } {
+): OutboxMessage[] {
   const knownIds = new Set(knownIdsBeforeDrop);
   const newCountsByBody = new Map<string, number>();
   if (myUserId) {
@@ -258,9 +248,7 @@ function reconcileOutboxOnSnapshot(
     }
   }
 
-  const unconfirmedSet = new Set(unconfirmedOutboxIds);
   const resolved: (OutboxMessage | null)[] = new Array(outbox.length).fill(null);
-  const nextUnconfirmed = new Set<string>();
 
   // Pass 1: match 'sending' items first (oldest first)
   for (let i = 0; i < outbox.length; i++) {
@@ -274,8 +262,8 @@ function reconcileOutboxOnSnapshot(
         ...item,
         state: 'failed',
         reason: ROOM_MESSAGES.UNCONFIRMED_MESSAGE,
+        unconfirmed: true,
       };
-      nextUnconfirmed.add(item.localId);
     }
   }
 
@@ -283,23 +271,19 @@ function reconcileOutboxOnSnapshot(
   for (let i = 0; i < outbox.length; i++) {
     const item = outbox[i];
     if (item.state !== 'failed') continue;
-    if (unconfirmedSet.has(item.localId)) {
+    if (item.unconfirmed) {
       const count = newCountsByBody.get(item.body) ?? 0;
       if (count > 0) {
         newCountsByBody.set(item.body, count - 1);
       } else {
         resolved[i] = item;
-        nextUnconfirmed.add(item.localId);
       }
     } else {
       resolved[i] = item;
     }
   }
 
-  return {
-    outbox: resolved.filter((item): item is OutboxMessage => item !== null),
-    unconfirmedOutboxIds: Array.from(nextUnconfirmed),
-  };
+  return resolved.filter((item): item is OutboxMessage => item !== null);
 }
 
 function applyLiveEvent(state: RoomState, action: QueuedRoomEvent): RoomState {
@@ -364,17 +348,15 @@ function applyLiveEvent(state: RoomState, action: QueuedRoomEvent): RoomState {
       if (state.messages.some((m) => m.id === action.payload.id)) {
         return state;
       }
-      const matched = consumeMatchingPendingOutbox(
+      const nextOutbox = consumeMatchingPendingOutbox(
         state.outbox,
-        state.unconfirmedOutboxIds,
         action.payload,
         state.myUserId,
       );
       return {
         ...state,
         messages: [...state.messages, { ...action.payload, reactions: [] }],
-        outbox: matched.outbox,
-        unconfirmedOutboxIds: matched.unconfirmedOutboxIds,
+        outbox: nextOutbox,
       };
     }
 
@@ -462,15 +444,14 @@ export function roomReducer(state: RoomState, action: RoomAction): RoomState {
 
       const incomingMessages = normalizeSnapshotMessages(snapshot.messages);
       const mergedMessages = mergeMessages(state.messages, incomingMessages, wasReconnecting);
-      const reconciled = wasReconnecting
+      const nextOutbox = wasReconnecting
         ? reconcileOutboxOnSnapshot(
             state.outbox,
-            state.unconfirmedOutboxIds,
             snapshot.messages,
             state.knownMessageIdsBeforeDrop,
             state.myUserId,
           )
-        : { outbox: state.outbox, unconfirmedOutboxIds: state.unconfirmedOutboxIds };
+        : state.outbox;
 
       let next: RoomState = {
         ...state,
@@ -482,9 +463,8 @@ export function roomReducer(state: RoomState, action: RoomAction): RoomState {
         clockOffsetMs: snapshot.serverTime - receivedAt,
         participants: dedupeParticipants(snapshot.participants),
         messages: mergedMessages,
-        outbox: reconciled.outbox,
+        outbox: nextOutbox,
         knownMessageIdsBeforeDrop: [],
-        unconfirmedOutboxIds: reconciled.unconfirmedOutboxIds,
         controllerUserId: snapshot.controllerUserId,
         statusText,
         eventQueue: [],
@@ -544,7 +524,6 @@ export function roomReducer(state: RoomState, action: RoomAction): RoomState {
     case 'OUTBOX_ACK_OK': {
       if (!state.room) return state;
       const outbox = state.outbox.filter((item) => item.localId !== action.localId);
-      const unconfirmedOutboxIds = state.unconfirmedOutboxIds.filter((id) => id !== action.localId);
       if (
         action.message &&
         !state.messages.some((m) => m.id === action.message?.id)
@@ -552,11 +531,10 @@ export function roomReducer(state: RoomState, action: RoomAction): RoomState {
         return {
           ...state,
           outbox,
-          unconfirmedOutboxIds,
           messages: [...state.messages, { ...action.message, reactions: [] }],
         };
       }
-      return { ...state, outbox, unconfirmedOutboxIds };
+      return { ...state, outbox };
     }
 
     case 'OUTBOX_ACK_FAIL': {
@@ -565,15 +543,20 @@ export function roomReducer(state: RoomState, action: RoomAction): RoomState {
       const outbox = state.outbox.map((item) => {
         if (item.localId === action.localId && item.state === 'sending') {
           changed = true;
-          return { ...item, state: 'failed' as const, reason: action.reason };
+          const failed: OutboxMessage = {
+            ...item,
+            state: 'failed',
+            reason: action.reason,
+          };
+          if (action.unconfirmed) {
+            failed.unconfirmed = true;
+          }
+          return failed;
         }
         return item;
       });
       if (!changed) return state;
-      const unconfirmedOutboxIds = action.unconfirmed
-        ? [...state.unconfirmedOutboxIds, action.localId]
-        : state.unconfirmedOutboxIds;
-      return { ...state, outbox, unconfirmedOutboxIds };
+      return { ...state, outbox };
     }
 
     case 'OUTBOX_RETRY': {
@@ -587,7 +570,6 @@ export function roomReducer(state: RoomState, action: RoomAction): RoomState {
       return {
         ...state,
         outbox: [...rest, { localId: action.newLocalId, body: item.body, state: 'sending' }],
-        unconfirmedOutboxIds: state.unconfirmedOutboxIds.filter((id) => id !== action.oldLocalId),
       };
     }
 
@@ -598,7 +580,6 @@ export function roomReducer(state: RoomState, action: RoomAction): RoomState {
       return {
         ...state,
         outbox,
-        unconfirmedOutboxIds: state.unconfirmedOutboxIds.filter((id) => id !== action.localId),
       };
     }
 

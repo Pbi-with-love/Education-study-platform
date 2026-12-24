@@ -440,16 +440,9 @@ export function createRoomConnection(options: RoomConnectionOptions): RoomConnec
       onAchievementUnlocked?.(payload);
     };
 
-    const onManagerClose = () => {
-      if (!active || live || !inFlightAttempt || s.connected) return;
-      inFlightAttempt = false;
-      scheduleNextAttempt();
-    };
-
     s.on('connect', onConnect);
     s.on('disconnect', onDisconnect);
     s.on('connect_error', onConnectError);
-    s.io?.on('close', onManagerClose);
     s.on('participant:joined', onParticipantJoined);
     s.on('participant:updated', onParticipantUpdated);
     s.on('participant:left', onParticipantLeft);
@@ -468,7 +461,6 @@ export function createRoomConnection(options: RoomConnectionOptions): RoomConnec
       s.off('connect', onConnect);
       s.off('disconnect', onDisconnect);
       s.off('connect_error', onConnectError);
-      s.io?.off('close', onManagerClose);
       s.off('participant:joined', onParticipantJoined);
       s.off('participant:updated', onParticipantUpdated);
       s.off('participant:left', onParticipantLeft);

@@ -223,11 +223,9 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
           );
         })}
 
-        <div
-          aria-live="polite"
-          className={outbox.length > 0 ? 'space-y-4' : '!mt-0 h-0 overflow-hidden'}
-        >
-          {outbox.map((item) => {
+        {outbox.length > 0 && (
+          <div className="space-y-4">
+            {outbox.map((item) => {
             const isFailed = item.state === 'failed';
             const senderName = currentUser.displayName || currentUser.username || '';
 
@@ -251,8 +249,8 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
                     >
                       {item.body}
                     </div>
-                    {isFailed ? (
-                      <>
+                    <div aria-live="polite">
+                      {isFailed ? (
                         <p className="text-xs text-danger mt-1 flex items-center gap-1 justify-end flex-wrap text-right">
                           <AlertCircle size={14} className="shrink-0" aria-hidden="true" />
                           <span>Not sent</span>
@@ -263,24 +261,26 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
                             </>
                           ) : null}
                         </p>
-                        <div className="flex items-center justify-end gap-2 mt-2 flex-wrap">
-                          <Button
-                            type="button"
-                            variant="secondary"
-                            disabled={!isLive}
-                            onClick={() => onRetryMessage(item.localId)}
-                          >
-                            Retry
-                          </Button>
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            onClick={() => onDeleteMessage(item.localId)}
-                          >
-                            Delete
-                          </Button>
-                        </div>
-                      </>
+                      ) : null}
+                    </div>
+                    {isFailed ? (
+                      <div className="flex items-center justify-end gap-2 mt-2 flex-wrap">
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          disabled={!isLive}
+                          onClick={() => onRetryMessage(item.localId)}
+                        >
+                          Retry
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          onClick={() => onDeleteMessage(item.localId)}
+                        >
+                          Delete
+                        </Button>
+                      </div>
                     ) : (
                       <p className="text-xs text-fg-muted mt-1 flex items-center gap-1 justify-end">
                         Sending...
@@ -291,7 +291,8 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
               </div>
             );
           })}
-        </div>
+          </div>
+        )}
       </div>
 
       {hasUnread && (
