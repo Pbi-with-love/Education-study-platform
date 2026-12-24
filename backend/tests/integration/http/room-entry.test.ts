@@ -1,6 +1,10 @@
 import { describe, expect, test, vi } from 'vitest';
 import { api, createRoom, db, error, register } from '../../helpers/fixtures.ts';
 import { connect } from '../../helpers/socket.ts';
+import { createRoomRepository } from '../../../src/modules/rooms/repository.ts';
+import { createSessionRepository } from '../../../src/modules/sessions/repository.ts';
+import { createSessionService } from '../../../src/modules/sessions/service.ts';
+import { fake } from '../../unit/fakes.ts';
 
 type Account = Awaited<ReturnType<typeof register>>;
 
@@ -189,6 +193,31 @@ test.each([
   const mine = (rows: { user_id: string }[]) => rows.filter((row) => row.user_id === loser);
   expect(mine(after.members)).toEqual(mine(before.members));
   expect(mine(after.participants)).toEqual(mine(before.participants));
+});
+
+test('close after a join that committed first', async () => {
+  const room = await createRoom(await register());
+  const guest = await register();
+  const sessions = createSessionService({
+    repo: createSessionRepository(db),
+    rooms: fake({}),
+    recentMessages: vi.fn(),
+    unlockRoomMilestone: vi.fn(),
+  });
+  await createRoomRepository(db).transaction(async (client, tx) => {
+    // The close transaction starts first, but the join gets the room lock first.
+    await client.findRoom(room.id);
+    await join(guest, room.id).expect(200);
+    await client.archive(room.id);
+    await sessions.endSessions(room.id, tx);
+  });
+  const { rows } = await db.query(
+    `SELECT r.status, s.ended_at >= s.started_at AS ended, p.left_at >= p.joined_at AS left
+     FROM study_rooms r JOIN room_sessions s ON s.room_id = r.id
+     JOIN session_participants p ON p.session_id = s.id WHERE r.id = $1`,
+    [room.id],
+  );
+  expect(rows).toEqual(Array(2).fill({ status: 'archived', ended: true, left: true }));
 });
 
 describe.each(['http', 'socket'])('%s join against closing the room', (kind) => {
