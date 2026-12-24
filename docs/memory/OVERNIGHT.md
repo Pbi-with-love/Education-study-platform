@@ -68,3 +68,4 @@ Stretch target 25 of 34 insights by morning, run on the normal cycle without ask
 - Colours of the redesign stay. Missing pointer cursors and stiff hover: spec 031d (Neon, before 022).
 - Friends ranking (050, 053): count all focus time, private and group rooms too.
 - Reports: the user wants roles (RBAC) and a redesign of the ERD. Under discussion; nothing is specified or built until the user agrees to the design.
+- Roles, decided by the user: system roles are only `user` and `admin`; an admin can see every room; a moderator belongs to one group or room, never to the whole app; more roles later. Permissions are fixed in code. Specs 055 (backend, after 026b) and 056 (frontend); 032 to 036, 044, 045 and 049 are amended.
