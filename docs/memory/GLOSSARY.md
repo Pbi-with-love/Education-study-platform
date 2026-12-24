@@ -20,3 +20,7 @@ One term per line: `Term` — meaning. Same names in specs, tests and code.
 - `Baseline` — migration `0001`: the schema as it was in `schema.sql`; safe to run on a DB that already has it.
 - `Attendance` — a `session_participants` row: one stay of a user in a session; open while `left_at IS NULL`, at most one open per user and session.
 - `Room link` — `/rooms/:roomId`; opening it shows the join screen, and one click joins (spec 020; becomes `/rooms/:slug` once a by-slug endpoint exists).
+- `Socket pipeline` — the one path in `src/platform/` that every client → server event goes through: event cap, schema, room, role, limit, handler, ack (spec 015).
+- `Ack` — the answer to one socket event: `{ ok: true, data? }` or `{ ok: false, code, message }`.
+- `Error code` — the fixed `code` next to a human `message`, listed in `CONTRACTS.md`; clients branch on it.
+- `Outsider` — a signed-in user whose socket has not joined the room, member or not.

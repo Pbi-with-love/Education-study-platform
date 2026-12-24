@@ -26,6 +26,42 @@ Base URL `http://127.0.0.1:4000` (FE: `VITE_API_BASE_URL`). JSON bodies. `undefi
 - Unhandled error → 500 `{ ok: false, message }`; a `JsonWebTokenError`/`TokenExpiredError` reaching the error handler → 401 `{ ok: false, message }`.
 - Refresh cookie `refresh_token`: httpOnly, sameSite lax, path `/api/auth`, maxAge 7 days, `secure` only when `NODE_ENV=production`. Rotated on every login/register/refresh.
 
+## Error codes
+Clients branch on `code`, never on `message`. `packages/contracts` exports the union as `ErrorCode`. HTTP body: `{ ok: false, code, message }`. Socket: the failed ack below. Existing messages and HTTP statuses stay as listed per endpoint.
+
+### Codes used by sockets
+| Code | When |
+|---|---|
+| `INVALID_INPUT` | payload fails its schema |
+| `NOT_IN_ROOM` | the socket has not joined `payload.roomId` |
+| `NOT_A_MEMBER` | `room:join` without an active `room_members` row (`POST /api/rooms/:roomId/join` creates it) |
+| `ROOM_NOT_FOUND` / `ROOM_CLOSED` | `room:join`: no such room / not active or no open session |
+| `READ_ONLY` | a lurker sent something only participants may send |
+| `NOT_HOST` | a host-only event from someone else |
+| `CHAT_LOCKED` | `chat:send` while the phase is `PROBLEM`, for everyone including the host |
+| `MESSAGE_NOT_FOUND` | reaction to a message that is not in this room, or is deleted |
+| `PEER_NOT_FOUND` | signalling target is not a participant of the same room |
+| `INVALID_STATE` | pause, resume or cancel when the timer cannot do it |
+| `RATE_LIMITED` | over 5 chat messages per 5 s per user, or 500 events per 10 s per socket |
+| `INTERNAL` | unexpected error (logged on the server, details never sent) |
+- Status: agreed (spec 015)
+
+### Codes used by HTTP
+| Code | Status | Message |
+|---|---|---|
+| `INVALID_INPUT` | 400 (413 if the body is too large) | the endpoint's 400 message, else one naming the bad field |
+| `UNAUTHENTICATED` | 401 | every 401 except the next row |
+| `INVALID_CREDENTIALS` | 401 | `'Invalid credentials.'` |
+| `NOT_HOST` | 403 | `'Only the room creator can close this room.'` |
+| `ROOM_NOT_FOUND`, `USER_NOT_FOUND` | 404 | `'Room not found.'`, `'User not found.'` |
+| `ROOM_CLOSED` | 409 | `'This room is closed.'` |
+| `EMAIL_TAKEN`, `USERNAME_TAKEN` | 409 | as today |
+| `RATE_LIMITED` | 429 | `'Too many failed logins. Try again later.'` |
+| `INTERNAL` | 500 | `'Something went wrong.'` (never the raw error) |
+
+Input limits (over them: 400 `INVALID_INPUT`, was 500): `:roomId` and `sessionId` are UUIDs; `title` 160, `topic` 100, `username` 50, `displayName` 100, `headline` 150 characters; `roomType` `focus|discussion|mixed|private`; `difficultyLevel` `beginner|intermediate|advanced`. Malformed JSON: 400.
+- Status: agreed (spec 015b)
+
 ## HTTP
 
 ### GET /health
@@ -48,14 +84,15 @@ Base URL `http://127.0.0.1:4000` (FE: `VITE_API_BASE_URL`). JSON bodies. `undefi
 ### POST /api/auth/login
 - Request: `{ email, password }`
 - Response: 200 `{ ok: true, accessToken, user: AuthUser }` + Set-Cookie `refresh_token`
-- Errors: 400 `'Email and password are required.'`; 401 `'Invalid credentials.'`
-- Status: implemented (spec 001 baseline)
+- Errors: 400 `'Email and password are required.'`; 401 `'Invalid credentials.'`; 429 `RATE_LIMITED` after 10 failed logins in 15 min from one IP, also for a correct password (spec 015b)
+- If Redis is down: still 200, without the refresh cookie (spec 015b)
+- Status: agreed (spec 015b; without the 015b notes: implemented, spec 001 baseline)
 
 ### POST /api/auth/refresh
 - Request: cookie `refresh_token`
 - Response: 200 `{ ok: true, accessToken, user: AuthUser }` + new cookie (old token revoked)
-- Errors: 401 `'Refresh token is required.'` | `'Refresh session is no longer valid.'` | `'User not found.'` | JWT error message; cookie cleared on every failure
-- Status: implemented (spec 001 baseline)
+- Errors: 401 `'Refresh token is required.'` | `'Refresh session is no longer valid.'` | `'User not found.'` | JWT error message; cookie cleared on every 401. A 500 keeps the cookie (spec 015b; was cleared)
+- Status: agreed (spec 015b; without the 015b note: implemented, spec 001 baseline)
 
 ### GET /api/auth/me
 - Request: Bearer
@@ -80,8 +117,8 @@ Base URL `http://127.0.0.1:4000` (FE: `VITE_API_BASE_URL`). JSON bodies. `undefi
 
 ### GET /api/rooms/knowledge-feed
 - Request: Bearer
-- Response: 200 `{ ok: true, feed: [{ id, body, createdAt, messageType: 'ai'|'text', roomId, roomTitle, senderName (default 'AI Assistant'), reactionCount: number }] }` (≤10; AI messages or messages with ≥1 reaction; unchanged by spec 004, `'ai'` rows are historic only)
-- Status: implemented (spec 001 baseline)
+- Response: 200 `{ ok: true, feed: [{ id, body, createdAt, messageType: 'ai'|'text', roomId, roomTitle, senderName (default 'AI Assistant'), reactionCount: number }] }` (≤10; AI messages or messages with ≥1 reaction; unchanged by spec 004, `'ai'` rows are historic only). Spec 015: only messages of rooms with `visibility = 'public'` and `status` `active` or `archived`; the 10 are picked after that filter
+- Status: agreed (spec 015; without the 015 filter: implemented, spec 001 baseline)
 
 ### POST /api/rooms/:roomId/join
 - Request: Bearer
@@ -149,7 +186,27 @@ Status of every event: implemented (spec 001 baseline); the spec 006 notes below
 - Client: `io(url, { auth: { token: accessToken } })`
 - Failure → `connect_error` with message `'Access token is required.'` | `'User not found.'` | `'Socket authentication failed.'`
 
+### Ack and checks for every client → server event
+- Optional last argument `ack(result)`: `{ ok: true, data? }` or `{ ok: false, code, message }` (`AckResult` in `packages/contracts`). A client that passes no callback works as before. No event returns `data` yet.
+- Order: event cap → payload schema → the socket is in `payload.roomId` → role → chat limit → handler → ack. A refused event changes nothing and emits nothing, except `room:close:error`. The socket stays connected.
+- Events of one socket run one after the other in the order sent, so an event sent right after `room:join` is handled once the join has finished.
+- `sessionId` stays in the payloads but its value is ignored; the server uses the room's open session.
+- IDs are UUIDs (`targetSocketId`: string up to 64); `chat:send.body` up to 4000 characters after trim; `durationMinutes` up to 180; every `mediaState` field is optional.
+- Who may send:
+
+| Events | Allowed | Otherwise |
+|---|---|---|
+| `room:join` | active member of an active room | `NOT_A_MEMBER`, `ROOM_NOT_FOUND`, `ROOM_CLOSED` |
+| `room:leave` | anyone in the room | `NOT_IN_ROOM` |
+| `participant:*`, `chat:send`, `reaction:*`, `webrtc:*`, `screen-share:*` | anyone in the room except lurkers | `NOT_IN_ROOM`, `READ_ONLY` |
+| `room:phase:set`, `pomodoro:*`, `room:close` | the host, in the room (also while lurking) | `NOT_IN_ROOM`, `NOT_HOST` |
+- `room:join` for another room, or with another `lurk` value, first leaves the current one with the effects of `room:leave`.
+- `room:close:error` goes only to a non-host who is in the room.
+- Status: agreed (spec 015)
+
 ### Client → server
+The Guard column is the spec 001 baseline; the section above adds to it and wins where they differ (spec 015).
+
 | Event | Payload | Guard | Server emits |
 |---|---|---|---|
 | `room:join` | `{ roomId, sessionId, mediaState?: { isMicOn, isCameraOn, isScreenSharing }, lurk? }` | roomId, sessionId; room exists with `status = 'active'` (spec 010, implemented: otherwise emits nothing, also for lurkers; a DB error is logged as `[socket room:join]`) | self `room:joined`; if not lurk: others `room:user-joined`, room `room:presence` (no AI message since spec 004) |
