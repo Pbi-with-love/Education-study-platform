@@ -81,10 +81,10 @@ export const RoomHeader: React.FC<RoomHeaderProps> = ({
         : 'text-timer-break';
 
   const mediaToggleClass = (isOn: boolean) =>
-    `size-11 rounded-xl inline-flex items-center justify-center transition-colors duration-150 ${
+    `size-11 rounded-xl inline-flex items-center justify-center ${
       isOn
-        ? 'bg-surface-2 border border-control text-fg hover:bg-surface-3'
-        : 'bg-danger-tint text-danger hover:bg-danger hover:text-primary-ink'
+        ? 'bg-surface-2 border border-control text-fg hover:bg-surface-2-hover hover:border-fg-muted active:bg-surface-2-active'
+        : 'bg-danger-tint text-danger hover:bg-danger hover:text-primary-ink active:bg-danger-active active:text-primary-ink'
     }`;
 
   return (
@@ -227,10 +227,16 @@ export const RoomHeader: React.FC<RoomHeaderProps> = ({
                 type="button"
                 aria-pressed={roomPhase === ph}
                 onClick={() => onSetPhase(ph)}
-                className={`min-h-11 px-3 rounded-lg text-xs lg:text-sm font-bold transition-colors duration-150 ${
+                className={`min-h-11 px-3 rounded-lg text-xs lg:text-sm font-bold ${
                   roomPhase === ph
-                    ? PHASE_COLORS[ph]
-                    : 'text-fg-muted hover:text-fg hover:bg-surface-3'
+                    ? `${PHASE_COLORS[ph]} ${
+                        ph === 'PROBLEM'
+                          ? 'hover:bg-warning-tint-hover active:bg-warning-tint-active'
+                          : ph === 'DISCUSSION'
+                            ? 'hover:bg-info-tint-hover active:bg-info-tint-active'
+                            : 'hover:bg-success-tint-hover active:bg-success-tint-active'
+                      }`
+                    : 'text-fg-muted hover:text-fg hover:bg-surface-3 active:bg-surface-1'
                 }`}
               >
                 <span className="inline-block lowercase first-letter:uppercase">{ph}</span>

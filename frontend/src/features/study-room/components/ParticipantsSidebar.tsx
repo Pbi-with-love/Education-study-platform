@@ -73,10 +73,10 @@ export const ParticipantsSidebar: React.FC<ParticipantsSidebarProps> = ({
                     type="button"
                     aria-pressed={myStatus === key}
                     onClick={() => onSetStatus(key)}
-                    className={`min-h-11 px-1 py-1 rounded-xl text-xs font-bold flex flex-col items-center justify-center gap-1 transition-colors duration-150 border ${
+                    className={`min-h-11 px-1 py-1 rounded-xl text-xs font-bold flex flex-col items-center justify-center gap-1 border ${
                       myStatus === key
-                        ? 'bg-surface-3 border-control text-fg'
-                        : 'bg-surface-2 border-transparent text-fg-muted hover:bg-surface-3 hover:text-fg'
+                        ? 'bg-surface-3 border-control text-fg hover:bg-surface-3-hover active:bg-surface-3-active'
+                        : 'bg-surface-2 border-transparent text-fg-muted hover:bg-surface-2-hover hover:text-fg active:bg-surface-1'
                     }`}
                   >
                     <span aria-hidden="true">{cfg.icon}</span>

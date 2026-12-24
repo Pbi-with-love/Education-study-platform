@@ -48,7 +48,7 @@ const Sidebar: React.FC<SidebarProps> = ({ currentScreen, setScreen, onLogout })
           type="button"
           aria-label="Go to Landing"
           data-gradient="mark"
-          className="size-11 rounded-xl bg-gradient-to-br from-primary to-accent text-primary-ink flex items-center justify-center mb-8 cursor-pointer"
+          className="size-11 rounded-xl bg-gradient-to-br from-primary to-accent text-primary-ink flex items-center justify-center mb-8 hover:opacity-80 active:opacity-65"
           onClick={() => setScreen('landing')}
         >
           <Zap size={20} />
@@ -64,10 +64,10 @@ const Sidebar: React.FC<SidebarProps> = ({ currentScreen, setScreen, onLogout })
                     type="button"
                     aria-current={isCurrent ? 'page' : undefined}
                     onClick={() => setScreen(item.id)}
-                    className={`min-h-14 w-full px-1 py-2 rounded-xl flex flex-col items-center justify-center gap-1 transition-colors duration-150 ${
+                    className={`min-h-14 w-full px-1 py-2 rounded-xl flex flex-col items-center justify-center gap-1 ${
                       isCurrent
-                        ? 'bg-surface-3 text-fg'
-                        : 'text-fg-muted hover:bg-surface-2 hover:text-fg'
+                        ? 'bg-surface-3 text-fg hover:bg-surface-3-hover active:bg-surface-3-active'
+                        : 'text-fg-muted hover:bg-surface-2 hover:text-fg active:bg-surface-1 active:text-fg'
                     }`}
                   >
                     <item.icon size={20} className={isCurrent ? 'text-primary' : undefined} />
@@ -86,7 +86,7 @@ const Sidebar: React.FC<SidebarProps> = ({ currentScreen, setScreen, onLogout })
           <button
             type="button"
             aria-label="Settings"
-            className="min-h-14 w-full px-1 py-2 rounded-xl flex flex-col items-center justify-center gap-1 text-fg-muted hover:bg-surface-2 hover:text-fg transition-colors duration-150"
+            className="min-h-14 w-full px-1 py-2 rounded-xl flex flex-col items-center justify-center gap-1 text-fg-muted hover:bg-surface-2 hover:text-fg active:bg-surface-1 active:text-fg"
           >
             <Settings size={20} />
             <span className="text-xs leading-4 text-center">Settings</span>
@@ -95,7 +95,7 @@ const Sidebar: React.FC<SidebarProps> = ({ currentScreen, setScreen, onLogout })
             type="button"
             aria-label="Log out"
             onClick={onLogout}
-            className="min-h-14 w-full px-1 py-2 rounded-xl flex flex-col items-center justify-center gap-1 text-fg-muted hover:bg-surface-2 hover:text-danger transition-colors duration-150"
+            className="min-h-14 w-full px-1 py-2 rounded-xl flex flex-col items-center justify-center gap-1 text-fg-muted hover:bg-surface-2 hover:text-danger active:bg-surface-1 active:text-danger"
           >
             <LogOut size={20} />
             <span className="text-xs leading-4 text-center">Log out</span>
@@ -117,8 +117,10 @@ const Sidebar: React.FC<SidebarProps> = ({ currentScreen, setScreen, onLogout })
               aria-label={item.label}
               aria-current={isCurrent ? 'page' : undefined}
               onClick={() => setScreen(item.id)}
-              className={`min-w-16 min-h-12 px-2 py-1 rounded-xl flex flex-col items-center justify-center gap-1 transition-colors duration-150 ${
-                isCurrent ? 'bg-surface-3 text-primary' : 'text-fg-muted'
+              className={`min-w-16 min-h-12 px-2 py-1 rounded-xl flex flex-col items-center justify-center gap-1 ${
+                isCurrent
+                  ? 'bg-surface-3 text-primary hover:bg-surface-3-hover active:bg-surface-3-active'
+                  : 'text-fg-muted hover:bg-surface-2 hover:text-fg active:bg-surface-1 active:text-fg'
               }`}
             >
               <item.icon size={20} />
