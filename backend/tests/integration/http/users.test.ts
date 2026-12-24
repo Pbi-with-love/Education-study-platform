@@ -95,5 +95,5 @@ test('profile, updates, skill progress, activity, last session and achievements'
     ],
   });
   await db.query('DELETE FROM user_profiles WHERE user_id=$1', [user.id]);
-  await put({}).expect(404, error('User not found.'));
+  await put({}).expect(404, error('User not found.', 'USER_NOT_FOUND'));
 });

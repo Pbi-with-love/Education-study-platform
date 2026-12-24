@@ -191,9 +191,10 @@ CREATE TRIGGER reject_attendance BEFORE INSERT OR UPDATE ON session_participants
 });
 test('malformed JSON and suspended account transport rules', async () => {
   const host = await register();
-  expect((await api.post(rooms).set(host.auth).type('json').send('{').expect(500)).body).toEqual({
+  expect((await api.post(rooms).set(host.auth).type('json').send('{').expect(400)).body).toEqual({
     ok: false,
-    message: expect.any(String),
+    code: 'INVALID_INPUT',
+    message: 'Invalid request body.',
   });
   await db.query("UPDATE users SET status='suspended' WHERE id=$1", [host.user.id]);
   await api.get(rooms).set(host.auth).expect(401);

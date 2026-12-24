@@ -8,7 +8,24 @@ export const db = new pg.Pool({ connectionString: databaseUrl });
 afterAll(() => db.end());
 export const iso = expect.stringMatching(/^\d{4}-\d\d-\d\dT.*Z$/);
 export const str = expect.any(String);
-export const error = (message: string) => ({ ok: false, message });
+const codes: Record<string, string> = {
+  'Email and password are required.': 'INVALID_INPUT',
+  'Password must be at least 8 characters.': 'INVALID_INPUT',
+  'Room title is required.': 'INVALID_INPUT',
+  'Invalid credentials.': 'INVALID_CREDENTIALS',
+  'Email is already registered.': 'EMAIL_TAKEN',
+  'Username is already taken.': 'USERNAME_TAKEN',
+  'Room not found.': 'ROOM_NOT_FOUND',
+  'Only the room creator can close this room.': 'NOT_HOST',
+  'This room is closed.': 'ROOM_CLOSED',
+  'User not found.': 'UNAUTHENTICATED',
+  'Invalid or expired access token.': 'UNAUTHENTICATED',
+  'Access token is required.': 'UNAUTHENTICATED',
+  'Refresh session is no longer valid.': 'UNAUTHENTICATED',
+  'Refresh token is required.': 'UNAUTHENTICATED',
+  'jwt malformed': 'UNAUTHENTICATED',
+};
+export const error = (message: string, code = codes[message]) => ({ ok: false, code, message });
 export async function register() {
   const username = 'u' + crypto.randomUUID().slice(0, 8);
   const credentials = {
