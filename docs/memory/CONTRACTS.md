@@ -859,6 +859,24 @@ All need Bearer.
 - Errors: 400 `INVALID_INPUT`
 - Status: agreed (spec 043)
 
+## Ranking among friends
+All need Bearer.
+- Friends are two people who follow each other. Only those who switched the ranking on see it and are in it; off at first
+- `Ranking`: `{ on: boolean, week: { startsAt, endsAt }, me: { minutes, place: 1|2|3|null } | null, top: [{ person: Person, isMe, minutes, place: 1|2|3 }] }`. `me` is `null` when off. Equal minutes share a place, so `top` can be longer than 3; it is empty with fewer than two people to compare
+- `me.place: null`: show my minutes and no place. Do not say "last" or guess how many others there are
+- Minutes: completed focus timers in public rooms, after the session has ended, since I switched it on, at most 240 a day. The week starts on Monday 00:00 UTC for everyone. Say all this at the switch, and that friends who take part can see my name and minutes
+- The export key `social` gains `ranking` (since when it is on)
+
+### GET /api/social/ranking
+- Response: 200 `{ ok: true, ranking: Ranking }`. No live event; load again on focus
+- Status: agreed (spec 050)
+
+### PUT /api/social/ranking
+- Request: `{ on: boolean }`. Off takes me out of everyone's ranking with their next request; on again starts at 0
+- Response: 200 `{ ok: true, on }`; load the ranking again
+- Errors: 400 `INVALID_INPUT`
+- Status: agreed (spec 050)
+
 ## Question board
 All need Bearer. Questions that found no answer in their room, put here by the person who asked.
 - `BoardQuestion`: `{ id, body, topic: { id, name }, isAnonymous, author: Contributor | null, publishedAt, answerCount, acceptedAnswer: BoardAnswer | null, isMine, isCovered }`

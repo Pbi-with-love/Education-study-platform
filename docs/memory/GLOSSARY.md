@@ -107,3 +107,5 @@ One term per line: `Term` — meaning. Same names in specs, tests and code.
 - `Shared focus` — time a completed focus timer ran in a group room while at least two members were there; time on the clock, not added up per person (`group_focus`, spec 049).
 - `Weekly goal` — the shared focus a group wants to reach in a group week, set by the owner (spec 049); not a `Goal`, which is one person's text in one session.
 - `Challenge` — two groups comparing their shared focus for 7 days, agreed with a `Challenge code`; one at a time per group (`group_challenges`, spec 049).
+- `Friends` — two people who follow each other (spec 050); there is no friend request.
+- `Ranking` — the first three places by focus minutes this week among friends who all switched it on; never of all users (`friend_ranking`, spec 050).
