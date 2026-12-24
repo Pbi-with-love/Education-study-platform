@@ -21,6 +21,7 @@ export function roomsQueryOptions(filters: {
   topic?: string;
   level?: 'beginner' | 'intermediate' | 'advanced';
   state?: 'open' | 'focusing' | 'break';
+  sort?: 'popular' | 'for_you';
   page?: number;
 }) {
   return queryOptions({

@@ -109,6 +109,7 @@ const ExploreRoute: React.FC = () => {
       onSearchChange={(search, replace) => setSearchParams(search, { replace })}
       onOpenRoom={(slug) => void navigate(`/rooms/${encodeURIComponent(slug)}`)}
       onCreateRoom={() => void navigate('/rooms')}
+      onChooseTopics={() => void navigate('/onboarding', { state: { from: '/explore' } })}
       rejoin={{
         inRoom: Boolean(room.room),
         errorMessage: room.errorMessage,

@@ -52,6 +52,7 @@ export function getRooms(filters: Partial<RoomsQuery> = {}): Promise<RoomLobbyRe
   if (filters.level) params.set('level', filters.level);
   if (filters.state) params.set('state', filters.state);
   if (filters.page) params.set('page', String(filters.page));
+  params.set('sort', filters.sort ?? 'for_you');
   const search = params.toString();
   return http<RoomLobbyResponse>(`/api/rooms${search ? `?${search}` : ''}`);
 }
