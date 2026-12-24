@@ -675,7 +675,7 @@ Partition this table by month once traffic grows.
 
 ### `user_daily_metrics`
 
-Pre-aggregated stats for dashboard.
+Pre-aggregated stats for dashboard. Computed by `progress` from `session_participants`, `pomodoro_cycles` and `pomodoro_segments`, one row per local day with study time in the user's time zone. `total_study_minutes`, `focus_minutes`, `rooms_joined` (different rooms studied in that day) and `streak_day_hit` (an attended focus cycle completed that day) are written; the other columns stay 0.
 
 | column | type | note |
 |---|---|---|
@@ -728,6 +728,23 @@ For trending rooms and discover ranking.
 Primary key: `(room_id, metric_date)`
 
 ---
+
+### `domain_events`
+
+Events written in the same transaction as the data, handled later by the ticker (spec 019).
+
+| column | type | note |
+|---|---|---|
+| id | bigint identity pk | handling order |
+| type | text | |
+| room_id | uuid | nullable, no fk |
+| session_id | uuid | nullable, no fk |
+| user_id | uuid | nullable, no fk |
+| payload | jsonb | default `{}` |
+| created_at | timestamptz | |
+| processed_at | timestamptz | null while waiting |
+| attempts | integer | not picked after 5 |
+| last_error | text | |
 
 ## 5. Suggested enum values
 
