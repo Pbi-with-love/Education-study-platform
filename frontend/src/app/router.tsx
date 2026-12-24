@@ -126,7 +126,8 @@ const ExploreRoute: React.FC = () => {
 
 const DashboardRoute: React.FC = () => {
   const { currentUser } = useSession();
-  return <Dashboard currentUser={currentUser} />;
+  const navigate = useNavigate();
+  return <Dashboard currentUser={currentUser} onFindRoom={() => navigate('/explore')} />;
 };
 
 const ProfileRoute: React.FC = () => {
