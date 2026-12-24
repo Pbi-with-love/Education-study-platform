@@ -47,20 +47,6 @@ export function createRoomService({ repo }: { repo: RoomRepository }) {
     };
   }
 
-  async function upsertRoomMember(
-    client: Omit<RoomRepository, 'transaction'>,
-    { roomId, userId, role = 'member' }: { roomId: string; userId: string; role?: string },
-  ) {
-    const existingMemberResult = await client.member(roomId, userId);
-
-    if (existingMemberResult.rows.length > 0) {
-      await client.updateMember(roomId, userId, role);
-      return;
-    }
-
-    await client.insertMember(roomId, userId, role);
-  }
-
   async function getRoomLobby(userId: string) {
     const publicRoomsResult = await repo.publicRooms();
 
@@ -101,11 +87,7 @@ export function createRoomService({ repo }: { repo: RoomRepository }) {
 
       const room = roomInsert.rows[0];
 
-      await upsertRoomMember(client, {
-        roomId: room.id,
-        userId,
-        role: 'host',
-      });
+      await client.upsertMember(room.id, userId, 'host');
 
       let topicRow = null;
 
@@ -162,25 +144,17 @@ export function createRoomService({ repo }: { repo: RoomRepository }) {
         throw new HttpError('This room is closed.', 409);
       }
 
-      await upsertRoomMember(client, {
-        roomId,
-        userId,
-        role: 'member',
-      });
+      await client.upsertMember(roomId, userId, 'member');
 
-      let activeSessionResult = await client.activeSession(roomId);
-
-      if (activeSessionResult.rowCount === 0) {
-        activeSessionResult = await client.openSession(roomId, userId, `${room.title} Live Session`);
+      let session = (await client.activeSession(roomId)).rows[0];
+      if (!session) {
+        const opened = await client.openSession(roomId, userId, `${room.title} Live Session`);
+        session = opened.rows[0] ?? (await client.activeSession(roomId)).rows[0];
+        if (!session) throw new HttpError('This room is closed.', 409);
       }
 
-      const sessionId = activeSessionResult.rows[0].id;
-
-      const activeParticipantResult = await client.activeParticipant(sessionId, userId);
-
-      if (activeParticipantResult.rowCount === 0) {
-        await client.insertViewer(sessionId, userId);
-      }
+      const sessionId = session.id;
+      await client.insertViewer(sessionId, userId);
 
       const messagesResult = await client.messages(roomId);
 

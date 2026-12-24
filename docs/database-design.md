@@ -1,6 +1,6 @@
 # Database Design for Education Online
 
-> **Status 2026-12-21:** `backend/schema.sql` is the source of truth (17 tables). Spec 004 removed 21 tables no code used, along with Prisma. They are marked **[REMOVED]** below and kept only as reference for the redesign: whiteboards, whiteboard_events, user_weekly_summaries, user_contributions, user_connections, topic_relations, shared_notes, shared_note_revisions, room_invites, room_daily_metrics, pomodoro_participants, notifications, event_logs, direct_messages, direct_conversations, direct_conversation_members, auth_accounts, ai_user_insights, ai_stuck_signals, ai_room_summaries, ai_interactions. All AI features were removed too (spec 004/005).
+> **Status 2026-12-24:** `backend/migrations/` is the source of truth (17 application tables). Run `npm run db:migrate` from `backend/`. Spec 004 removed 21 tables no code used, along with Prisma. They are marked **[REMOVED]** below and kept only as reference for the redesign: whiteboards, whiteboard_events, user_weekly_summaries, user_contributions, user_connections, topic_relations, shared_notes, shared_note_revisions, room_invites, room_daily_metrics, pomodoro_participants, notifications, event_logs, direct_messages, direct_conversations, direct_conversation_members, auth_accounts, ai_user_insights, ai_stuck_signals, ai_room_summaries, ai_interactions. All AI features were removed too (spec 004/005).
 
 ## 1. What exists in the current UI
 

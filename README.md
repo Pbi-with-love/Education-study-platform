@@ -69,7 +69,7 @@ education_online/
 │       ├── lib/
 │       │   ├── auth.js         # Token helpers
 │       │   └── gemini.js       # Gemini AI wrapper
-│       └── schema.sql          # PostgreSQL schema
+│   └── migrations/             # Versioned PostgreSQL migrations
 ├── frontend/
 │   └── src/
 │       ├── App.jsx             # Screen switching + auth bootstrap
@@ -270,7 +270,7 @@ GEMINI_API_KEY=your_gemini_api_key
 
 ```bash
 npm run db:test     # verify DB connection
-npm run db:apply    # apply schema.sql to DB
+npm run db:migrate  # apply pending migrations from backend/migrations/
 npm run start       # start server
 ```
 
