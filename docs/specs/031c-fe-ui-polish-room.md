@@ -35,7 +35,7 @@ The direction, tokens, components, gradient rules, checklist, traps and the look
 **First thing to see:** the room to go back to, or else the public rooms. **Layout**
 - Order in the DOM: continue card (if any), public rooms, create form, history.
 - 1440: two columns. Left (1fr): continue, public rooms, history. Right 400 px: create form, starting at the top. Use grid areas, so that the DOM order above stays. 768 and 375: one column in DOM order.
-- **"Create room and enter" is the only primary button.** "Rejoin", "Rejoin room" and "Join room" are secondary.
+- **"Create room and enter" is the only primary button.** The row actions "Rejoin", "Rejoin room" and "Join room" use the `soft` button, as "Join Room" on Explore does since the 031b gate.
 - Public rooms and history: one Card each, rows with dividers. Row: title at most two lines, badge of the type, description at most two lines, meta 14 px, action at the right; at 375 the action is full width below.
 - The small line above a heading becomes `fg-muted` text in sentence case, or part of the same line. The words stay.
 - Room status: plain text under the button, no box. The error is there too, in danger with an icon and `role="alert"`.
@@ -111,7 +111,16 @@ The direction, tokens, components, gradient rules, checklist, traps and the look
 ### Quiz (`quiz`) and achievement toast (`toast`)
 Only what the new dialog and toast give: opaque, tokens, 44 px answers, chosen answer with a `control` border and surface 3. Do not spend a round on the quiz; 022b deletes it. The trophy is 20 px, warning colour, without a tile.
 
+### Left over from 031b (first commit after the red one: `fix(031c): leftovers of 031b`)
+1. `pages/Dashboard.tsx`, Recap: "240.00 reputation XP" becomes a whole number, as on Profile.
+2. `app/layout.tsx`: with reduced motion the page fade is off (`useReducedMotion`), as the style guide says.
+3. `ProfileCard.tsx`: remove the unused prop `rawRepScore` (also in `Profile.tsx` and `review-round-1.test.tsx`); round the XP of the bar down, so 399.6 never reads "400 / 400".
+4. `index.css`: `--color-primary-tint-hover` is defined once.
+5. `waitForFiniteAnimations` exists in three e2e files: move it to `e2e/helpers/`, no assertion changes.
+6. `app/session.tsx`: the start-up spinner uses the tokens instead of `#050505`; take the file out of `OUT_OF_SCOPE` in `style-rules.test.ts`.
+
 ## Acceptance criteria
+- [ ] The six leftovers of 031b are done; 1 and 2 have a test.
 - [ ] With 100 messages the composer is fully inside the screen at 1440x900, 1280x720, 1024x768, 768x1024 and 375x812, and the page does not scroll. Focusing it moves nothing.
 - [ ] The panes follow the width table. No pane is under 216 px, no video tile under 200 px.
 - [ ] Every row of the "Today" tables is fixed; the report names the picture for each.
@@ -132,7 +141,8 @@ Only what the new dialog and toast give: opaque, tokens, 44 px answers, chosen a
 
 ## Scope
 - May edit: the room files (JSX structure, classes and the look constants in `constants.ts`; hooks only if a ref has to move), `frontend/src/components/ui/{button,badge,card,sonner}.tsx`, `frontend/src/components/layout/Page.tsx`, `frontend/src/index.css` (missing tokens), `frontend/docs/style-guide.md`, the tests and baselines below, `artifacts/screenshots/031c/**`
-- Must not touch: socket, WebRTC and timer logic, `frontend/src/{app,lib,services,types}/**`, other features and pages, any `package.json` or lockfile, `packages/**`, `backend/**`, `docs/**`
+- For the leftovers only: `frontend/src/pages/{Dashboard,Profile}.tsx`, `frontend/src/features/profile/ProfileCard.tsx`, `frontend/src/app/{layout,session}.tsx`, the e2e files that hold the helper
+- Must not touch: socket, WebRTC and timer logic, otherwise `frontend/src/{app,lib,services,types}/**`, other features and pages, any `package.json` or lockfile, `packages/**`, `backend/**`, `docs/**`
 
 ## Tests (written test-first by the area worker)
 Worker commits `test(031c)` red first; tests are read-only after that commit, except the baselines.
@@ -147,7 +157,7 @@ Worker commits `test(031c)` red first; tests are read-only after that commit, ex
   - sideways scrolling, font sizes, radii, gradients and blur as in `redesign.spec.ts`, for lobby (new, long, many), join, room;
   - lobby: exactly one primary button; the order in the DOM is as given;
   - axe: lobby new and many, join with error, room in each phase, locked chat, running and paused timer, each pane at 375.
-- `frontend/tests/ui/style-rules.test.ts`: `NOT_YET` becomes empty. This is the only change.
+- `frontend/tests/ui/style-rules.test.ts`: `NOT_YET` becomes empty, and `app/session.tsx` leaves `OUT_OF_SCOPE`. These are the only changes.
 - `frontend/e2e/review-fixes.spec.ts`: the 37 x 37 check of "Start Pomodoro" becomes "at least 44 x 44". Nothing else in it changes.
 - `frontend/e2e/shots.spec.ts` gets these screens: `rooms-new`, `rooms-long`, `rooms-many`, `rooms-error`, `join`, `join-error`, `room-alone`, `room-2`, `room-5`, `room-9`, `room-viewer`, `room-guest` (not host), `room-problem`, `room-solution`, `room-timer`, `room-paused`, `room-menu`, `chat-empty`, `chat-long`, `chat-100`, `people`, `quiz`, `toast`. Under 1024 the shot shows the pane the name is about.
 - All other existing tests stay as they are and pass.
