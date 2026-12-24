@@ -1,5 +1,5 @@
 {
-  "name": "Nexus Learning",
-  "description": "A high-performance collaborative study platform with shared insights and collective growth.",
+  "name": "Nexus",
+  "description": "Small-group live study rooms with a shared Pomodoro timer.",
   "requestFramePermissions": ["camera", "microphone"]
 }

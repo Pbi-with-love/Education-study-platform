@@ -6,19 +6,12 @@ import {
   Users,
   type LucideIcon,
 } from 'lucide-react';
-import type { SkillNode } from '@nexus/contracts';
 
 export interface VirtualDeskItem {
   emoji: string;
   label: string;
   required: number;
   description: string;
-}
-
-export interface RadarLabelPoint {
-  label: string;
-  x: number;
-  y: number;
 }
 
 export interface EditProfileForm {
@@ -73,40 +66,4 @@ export function formatRelativeTime(dateStr: string | null | undefined): string {
   const days = Math.floor(hours / 24);
   if (days < 7) return `${days}d ago`;
   return new Date(dateStr).toLocaleDateString();
-}
-
-export function buildRadarPoints(skills: SkillNode[]): {
-  points: string;
-  labelPoints: RadarLabelPoint[];
-} {
-  const labels =
-    skills.length >= 5
-      ? skills.slice(0, 5).map((s) => s.name.split(' ')[0].toUpperCase())
-      : ['LOGIC', 'CREATIVITY', 'SPEED', 'SOCIAL', 'FOCUS'];
-
-  const values =
-    skills.length >= 5
-      ? skills.slice(0, 5).map((s) => Math.min(100, s.proficiencyScore) / 100)
-      : [0.6, 0.7, 0.5, 0.8, 0.65];
-
-  const cx = 50;
-  const cy = 50;
-  const r = 38;
-  const n = 5;
-
-  const points = values.map((v, i) => {
-    const angle = (Math.PI * 2 * i) / n - Math.PI / 2;
-    const x = cx + r * v * Math.cos(angle);
-    const y = cy + r * v * Math.sin(angle);
-    return `${x.toFixed(2)},${y.toFixed(2)}`;
-  });
-
-  const labelPoints = labels.map((label, i) => {
-    const angle = (Math.PI * 2 * i) / n - Math.PI / 2;
-    const lx = cx + (r + 14) * Math.cos(angle);
-    const ly = cy + (r + 14) * Math.sin(angle);
-    return { label, x: lx, y: ly };
-  });
-
-  return { points: points.join(' '), labelPoints };
 }

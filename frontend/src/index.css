@@ -96,19 +96,6 @@
   @apply bg-white/10 rounded-full hover:bg-white/20 transition-colors;
 }
 
-@keyframes marquee {
-  0% {
-    transform: translateX(0%);
-  }
-  100% {
-    transform: translateX(-50%);
-  }
-}
-
-.animate-marquee {
-  animation: marquee 20s linear infinite;
-}
-
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -117,7 +104,6 @@
   }
 
   .animate-float,
-  .animate-marquee,
   .animate-pulse {
     animation: none !important;
   }
