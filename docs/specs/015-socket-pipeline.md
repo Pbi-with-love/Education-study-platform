@@ -39,7 +39,7 @@ Send every client → server event through one pipeline that checks payload, roo
 
 **Compatibility**
 - [ ] Event names, payloads and server events do not change; today's frontend works without passing an ack. `npm run typecheck` passes in `frontend/` with no edit there.
-- [ ] `architecture.test.ts` (014b) passes unchanged.
+- [ ] `architecture.test.ts` (014b) passes with its existing checks unchanged; it only gains the ones below.
 
 **Tighter architecture test (added after the 014b review)**
 - [ ] `backend/tests/unit/architecture.test.ts` also catches, each with a negative example: comma joins (`FROM a, user_profiles`), quoted or schema-qualified tables (`"public"."t"`), `UPDATE ONLY`, `TRUNCATE`, `db.query?.(`, `import()` with a backtick path or an inner comment, paths that climb out through `src/` and back in, and `pg/...` subpaths. A table name built with `${...}` is refused outright. Existing checks stay; no exceptions list. Changing this file is allowed in the `test(015)` commit only.
@@ -63,12 +63,13 @@ Send every client → server event through one pipeline that checks payload, roo
 ## Scope
 014b defines the exact paths, so files are named by module and kind.
 - May edit:
+  - `backend/tests/unit/architecture.test.ts` (in the `test(015)` commit only)
   - `packages/contracts/src/**` (tighten socket schemas; optional `ack` in `ClientToServerEvents`; new `errors.ts` with the types `ErrorCode` and `AckResult`), `packages/contracts/tests/schemas.test.ts`
   - `backend/src/platform/**` (pipeline, limiter, `AppError`), `backend/src/main/container.ts` and the socket server wiring
   - `backend/src/modules/{rooms,sessions,discussion}/**`: `socket.ts`, `policy.ts`, and the smallest needed parts of `service.ts`, `repository.ts`, `index.ts`
   - `backend/tests/**` as listed under Tests
 - Delete: the old socket `guard` helper, once nothing uses it
-- Must not touch: any `package.json` or lockfile, `backend/migrations/**`, `backend/tests/unit/architecture.test.ts`, `frontend/**`, `docs/**`, HTTP handlers and HTTP errors (015b), private/full/banned entry and the host-role bug (016), presence by user and `room:snapshot` (017), timer storage (018)
+- Must not touch: any `package.json` or lockfile, `backend/migrations/**`, `frontend/**`, `docs/**`, HTTP handlers and HTTP errors (015b), private/full/banned entry and the host-role bug (016), presence by user and `room:snapshot` (017), timer storage (018)
 
 ## Tests (written test-first by the area worker)
 Worker commits `test(015)` red first; tests are read-only after that commit. Assert on acks (`socket.timeout(2000).emitWithAck`) instead of waiting for silence where possible.

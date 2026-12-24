@@ -98,6 +98,10 @@ features/room/
 - If both sides offer at once, the one with the smaller own socket id ignores the incoming offer and the other accepts it. Errors from candidates of an ignored offer are dropped.
 - Signalling is sent without an ack: a target that has just left is normal, and the 3 s rule repairs the rest.
 
+**Joins that are no longer wanted (found in the 020 review)**
+- [ ] Logging out, leaving or closing the join screen while a join is pending never turns the camera or mic on afterwards; any stream that still arrives is stopped at once.
+- [ ] Starting a join of room B while room A's join is pending ends in room B only: A's result is dropped and A is left.
+
 ## Decisions (Opus's call, override if wrong)
 - **Split in two.** State and reconnect are one worker's job; lint, boundaries, pending chat, the achievement event and the quiz are 022b.
 - **Fixed 1 s between attempts,** no growing delay, because of the 3 s promise. Mark it `shortcut: fixed delay, add backoff when many users reconnect at once`.
