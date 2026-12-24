@@ -15,7 +15,7 @@ A burst of logins no longer blocks the server, and no longer gets past the limit
 **Password work off the main thread**
 - [ ] No bcrypt call runs on the main thread in `backend/src`: register hashes and login compares in one worker thread, which does one job at a time.
 - [ ] Hashes made before this spec still work. New ones keep the format (`$2a$12$…`, 60 characters).
-- [ ] At most 32 jobs wait or run. One more is refused at once with `AppError('RATE_LIMITED')`: 429, default message `'Too many requests. Try again later.'`. A login refused this way does not count as a failed login.
+- [ ] At most 32 jobs wait or run, and at most 16 of them are registrations (`hash`); logins (`compare`) may use all 32. One more is refused at once with `AppError('RATE_LIMITED')`: 429, default message `'Too many requests. Try again later.'`. A login refused this way does not count as a failed login.
 - [ ] A job that throws (a stored hash of 60 characters that is not bcrypt) fails alone. If the worker dies, every waiting job rejects (500 `INTERNAL`), and the next job starts a new worker.
 - [ ] No database connection is held while a password is hashed.
 
@@ -35,6 +35,7 @@ A burst of logins no longer blocks the server, and no longer gets past the limit
 - **One worker, not a pool.** Throughput is what it is today (about 4 a second), and the other cores stay free for the server and Postgres. Mark it `shortcut: one worker, add more when logins wait too long`.
 - **32 jobs** is about 9 s of waiting here. The queue is the list of pending promises. The worker answers in order, so no job ids are needed.
 - **New files `identity/passwords.ts` and `identity/passwordWorker.ts`.** `createPasswords()` returns `{ hash, compare, close }`. The worker starts at the first job and is `unref()`ed. It catches a throwing job and posts the error back. `exit` rejects what is pending; `error` is logged. `createAuthService` receives `passwords` as a dependency; `createIdentityModule` builds it and exports `close`.
+- **Registrations get half of the places.** Register has no limit per IP (none is added here), so a flood of registrations must only refuse registrations. A login then waits behind at most 16 of them, about 4.5 s here.
 - **429 `RATE_LIMITED` when the queue is full.** The code and status exist and mean "try again later"; a 503 would need a new code.
 - **Register hashes before it opens its transaction.** Today it hashes inside it. With a queue, ten waiting registrations would hold all ten database connections and stop the whole app. Cost: a taken e-mail or username now also costs one hash.
 - **Memory first, then Redis; the stricter one wins.** Take a slot in memory synchronously. Over 10: answer 429 without asking Redis. Otherwise count in Redis as today, and refuse if its count is over 10. If Redis fails, memory alone decides. Counting in memory only during an outage would give up to ten more guesses each time Redis drops or returns. Release both slots unless the attempt failed with `INVALID_CREDENTIALS`.
@@ -42,7 +43,7 @@ A burst of logins no longer blocks the server, and no longer gets past the limit
 - **Lost at a restart:** failures counted only in memory go when the process restarts during an outage. Mark it `shortcut: one server process, needs a shared store when a second one runs`.
 - **What 015b decided for the rest stays:** Redis commands, keys and expiry, login without a refresh cookie, 500 on refresh, no limit on register.
 - **One helper for both 1 s timers in `platform/redis.ts`** (`withDeadline` and the handshake). It keeps the last `setImmediate`, so a reply that is already waiting is read first. Cancelling also cancels that immediate, or a handshake that has just finished would be dropped. Checked with a loop blocked 400 ms per turn: today the connection fails after 4 turns, with this helper it is ready after 6. A silent handshake was dropped after 1,014 ms.
-- **Unknown e-mail stays as it is:** see Open questions.
+- **Known limit: an unknown e-mail answers faster than a wrong password**, as today, because `loginUser` returns 401 before any bcrypt work. No dummy compare: register already tells whether an e-mail is taken (`EMAIL_TAKEN`), so it would hide nothing.
 
 ## Scope
 - May edit: `backend/src/platform/redis.ts`, `backend/src/modules/identity/{passwords,passwordWorker,service,index,loginLimit,http}.ts`, in `backend/src/main/container.ts` one line (`closeStores` first awaits `identity.close()`), `backend/tests/**` as listed
@@ -53,6 +54,7 @@ Worker commits `test(024b)` red first; tests are read-only after that commit. No
 - `backend/tests/unit/passwords.test.ts` (new):
   - a hash made with `bcrypt.hashSync` is accepted and a wrong password is not; a new hash matches `/^\$2a\$12\$.{53}$/`
   - with cost-4 hashes, 40 compares at once: 32 answer, 8 reject with `RATE_LIMITED`; afterwards a new one works
+  - 17 hashes at once: the 17th rejects at once with `RATE_LIMITED`, and a compare started then still gives its normal answer (test timeout 30 s, as it waits for 16 real hashes)
   - a broken 60-character hash rejects alone, its neighbours answer
   - `close()` with jobs pending rejects them all; a later job works again
 - `backend/tests/unit/loginLimit.test.ts` (new; Redis always throws, injected clock, `console.error` silenced):
@@ -82,8 +84,7 @@ In `docs/memory/CONTRACTS.md` (same commit as this spec): the second message of 
 - Never: edit or delete tests after the red commit, stop the local Redis server or flush another Redis database, read a `.env` file, log a password or a hash, write docs/memory or docs/specs, commit secrets, push or merge
 
 ## Open questions
-- **An unknown e-mail answers faster than a wrong password, today and after this spec.** `loginUser` returns 401 before any bcrypt work when the account does not exist, so the time tells whether an e-mail is registered. Register says the same openly (`EMAIL_TAKEN`). Default: unchanged, as this is a fix of the limit only. Closing it means one compare against a fixed dummy hash.
-- Register has no limit per IP, so one client can keep the 32 places full, and other people then get 429 at login. Today the same client freezes the whole server. Default: no new limit here.
+- None.
 
 ## Commands
 From the repo root, after `npm install`:
