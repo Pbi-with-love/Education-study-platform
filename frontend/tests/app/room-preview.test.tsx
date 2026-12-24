@@ -95,7 +95,7 @@ describe('spec 028: room preview', () => {
       expect(screen.getByText(text)).toBeInTheDocument();
     }
     expect(screen.getByText(/intermediate/i)).toBeInTheDocument();
-    expect(screen.getByText(/mixed/i)).toBeInTheDocument();
+    expect(screen.getByText(/^Focus$/)).toBeInTheDocument();
     expect(screen.getByText(/Focus, 19:(52|51|50) left/)).toBeInTheDocument();
     expect(screen.getByText(WATCH_TEXT)).toBeInTheDocument();
   });
