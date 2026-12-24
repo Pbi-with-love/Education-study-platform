@@ -1,11 +1,11 @@
 # Architecture
 Owner: Opus. `shipper` updates it at Ship.
 
-## Stack (as of 2026-12-24, after spec 013)
+## Stack (as of 2026-12-24, after spec 014)
 - npm workspaces (spec 013): `packages/*`, `backend`, `frontend`; Node >= 22.18; one root `package-lock.json`, `npm install` at the root. Root `test`, `typecheck`, `build` run in every workspace.
 - `packages/contracts` (`@nexus/contracts`): the one source of HTTP and socket shapes (Zod schemas in `src/http.ts`, `src/socket.ts`), loaded from TypeScript source with no build step. FE imports types only; BE does not call the schemas at runtime yet (spec 015).
 - BE `backend/` (TypeScript, `npm run typecheck`, vitest): Node ESM + Express 4 + Socket.IO 4, `pg` (`src/db.ts`), Redis 4 (`src/redis.ts`). No AI, no Gemini, no Prisma (removed by spec 004). JWT access + refresh-cookie auth. Port `PORT` (default 4000) on `HOST` (default 127.0.0.1).
-- DB: Postgres 17, 17 tables. Source of truth is `backend/schema.sql` (applied by `npm run db:apply`). Existing dev DBs still hold the 21 dropped tables until `npm run db:drop-unused` is run in `backend/` (user-run only).
+- DB: Postgres 17, 17 tables. Source of truth is `backend/migrations/` (SQL files run by node-pg-migrate, `npm run db:migrate`; forward only). Unique partial indexes allow one open session per room and one open attendance row per user in a session.
 - FE `frontend/` (TypeScript since spec 002): React 19 + Vite 6 + Tailwind 4 + `motion` + `lucide-react` + `socket.io-client`. No router: `App.tsx` switches pages by state. API base `VITE_API_BASE_URL` (default `http://localhost:4000`). FE AI/questions UI is removed (spec 005).
 
 - FE design tokens in `frontend/src/index.css`: `--color-fg`, `--color-fg-muted`, `--color-fg-subtle`, `--color-surface`, `--color-focus` (used for the 2px focus outline). Accessibility e2e suite: `frontend/e2e/a11y.spec.ts` (8 tests). Audit: `frontend/docs/ui-audit.md`.

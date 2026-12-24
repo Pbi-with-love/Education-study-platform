@@ -5,7 +5,7 @@ Topic: Education Online
 ## Done
 - 2026-12-21: spec 001 BE TypeScript refactor merged (939c4de). API contract unchanged; `/api/users/metrics` 500 fixed.
 - 2026-12-21: spec 002 FE TypeScript refactor merged (3c0b986). Live-BE check pending for the integrate step.
-- 2026-12-21: spec 004 BE remove AI and unused tables merged (351f879). BE has no AI/Prisma, 17 tables. USER ACTION: run `npm run db:drop-unused` in `backend/` to drop the 21 tables from the dev DB (agents did not run it).
+- 2026-12-21: spec 004 BE remove AI and unused tables merged (351f879). BE has no AI/Prisma, 17 tables. `db:drop-unused` was removed by spec 014, so any of the 21 dropped tables still in a dev DB must now be dropped by hand.
 - 2026-12-21: spec 005 FE remove AI and questions merged (reviewer PASS round 2). FE no longer references `question:*`/`ai:*` events.
 - 2026-12-21: spec 006 BE bugfixes merged. Fixed: temp chat ids, socket handler try/catch, HTTP close notifies sockets, socket close sets left_at, deprecated cookie maxAge, db:seed CHECK failure, metrics fixes.
 - 2026-12-21: spec 003 FE UI audit merged (reviewer PASS round 3). 36 audit rows, 32 high/medium fixed, title Nexus Learning, 44px header targets, a11y e2e suite (8 tests). Audit in `frontend/docs/ui-audit.md`.
@@ -17,6 +17,8 @@ Topic: Education Online
 - 2026-12-24: spec 012 CI and secrets merged (6a6626c). `.github/workflows/ci.yml` (backend, frontend, gitleaks jobs), leaked file deleted, test-store guard accepts `education_online_test_<suffix>`. CI has not run on GitHub yet, and its `npm ci` needs spec 013. USER ACTION: change the leaked database password in Supabase (it remains in git history).
 
 - 2026-12-24: spec 013 npm workspaces and `packages/contracts` merged (30349fe). After merge: typecheck and frontend build pass; tests contracts 28, backend 81, frontend 55 (Playwright not run at ship). Run `npm install` at the repo root; per-app lockfiles are gone. Build warns that the JS chunk is over 500 kB.
+- 2026-12-24: spec 014 versioned migrations and live-state guards merged (b510ade). `backend/schema.sql` and `db:apply` are replaced by `backend/migrations/` and `npm run db:migrate`; the DB now enforces one open session per room and one open attendance row per user; parallel joins both succeed. Tests not re-run at ship.
+- USER ACTION: the remote database still needs the migrations. Follow `backend/migrations/README.md`: take the backup first; check the fourth preview count, because those messages are deleted for good; the backup command needs the URL to end exactly in `sslmode=no-verify`. Not tested against real Supabase.
 
 ## In progress
 - Final integrate (spec 011 FE).
