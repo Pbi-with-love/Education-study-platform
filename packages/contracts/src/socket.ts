@@ -34,6 +34,7 @@ export const clientEventSchemas = {
   'room:join': room.extend({
     sessionId: id,
     mediaState: z.object({ ...media, isScreenSharing: z.boolean() }).partial().optional(),
+    status: status.optional(),
     lurk: z.boolean().optional(),
   }),
   'room:leave': room.extend({ sessionId: id.nullish() }),
@@ -64,7 +65,7 @@ export const clientEventSchemas = {
 export type ClientToServerEvents = {
   [K in keyof typeof clientEventSchemas]: (
     payload: z.input<typeof clientEventSchemas[K]>,
-    ack?: (result: AckResult) => void,
+    ack?: (result: AckResult<K extends 'room:join' ? RoomSnapshot : unknown>) => void,
   ) => void;
 };
 
@@ -72,7 +73,32 @@ type Source = { roomId: string; sourceSocketId: string };
 type DescriptionEvent = (payload: Source & { description: z.infer<typeof description> }) => void;
 type CandidateEvent = (payload: Source & { candidate: z.infer<typeof candidate> }) => void;
 
+export type LiveParticipant = Omit<Participant, 'socketId'> & {
+  role: 'host' | 'moderator' | 'member';
+  connected: boolean;
+  socketId: string | null;
+};
+
+export interface RoomSnapshot {
+  roomId: string;
+  sessionId: string | null;
+  isLurker: boolean;
+  phase: RoomPhase;
+  timer: PomodoroState | null;
+  participants: LiveParticipant[];
+  viewerCount: number;
+  messages: (ChatMessage & {
+    reactions: { reaction: string; userId: string; username: string }[];
+  })[];
+  serverTime: number;
+}
+
 export interface ServerToClientEvents {
+  'room:snapshot': (payload: RoomSnapshot) => void;
+  'participant:joined': (payload: { roomId: string; participant: LiveParticipant }) => void;
+  'participant:updated': (payload: { roomId: string; participant: LiveParticipant }) => void;
+  'participant:left': (payload: { roomId: string; userId: string }) => void;
+  'room:viewers': (payload: { roomId: string; count: number }) => void;
   'member:removed': (payload: { roomId: string; userId: string; reason: 'kicked' | 'banned' }) => void;
   'room:joined': (payload: {
     roomId: string;

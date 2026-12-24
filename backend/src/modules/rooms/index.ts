@@ -7,7 +7,7 @@ import { createRoomRepository } from './repository.ts';
 import { createTopicService } from './topics.ts';
 import { createHttp } from './http.ts';
 import { registerClose, roleGuard } from './socket.ts';
-export { roomClosedError, type RoomView, type RoomSessions } from './service.ts';
+export { roomClosedError, type RoomView, type RoomSessions, type ClosedStays } from './service.ts';
 export function createRoomsModule({
   pool,
   ...deps
@@ -15,6 +15,8 @@ export function createRoomsModule({
   const repo = createRoomRepository(pool);
   const service = createRoomService({ repo, ...deps });
   const {
+    lockRoom,
+    memberRoles,
     admitMember,
     touchMember,
     recheckSocketMember,
@@ -28,6 +30,8 @@ export function createRoomsModule({
     ...createHttp(service, createTopicService({ repo })),
     roleGuard: roleGuard(service),
     registerSocket: (pipe: Pipeline<Access>) => registerClose(pipe, service.closeRoom),
+    lockRoom,
+    memberRoles,
     admitMember,
     touchMember,
     recheckSocketMember,

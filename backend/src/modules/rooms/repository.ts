@@ -33,7 +33,7 @@ function methods(db: Database) {
         joined_at,
         last_joined_at
       )
-      VALUES ($1, $2, $3, 'active', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+      VALUES ($1, $2, $3, 'active', clock_timestamp(), clock_timestamp())
       ON CONFLICT (room_id, user_id) DO UPDATE
       SET member_status = 'active', last_joined_at = EXCLUDED.last_joined_at
     `,
@@ -178,7 +178,7 @@ function methods(db: Database) {
       return db.query<Record<string, never>>(
         `
       UPDATE room_members
-      SET last_joined_at = CURRENT_TIMESTAMP
+      SET last_joined_at = clock_timestamp()
       WHERE room_id = $1
         AND user_id = $2
     `,
@@ -235,6 +235,12 @@ function methods(db: Database) {
       return db.query(
         'UPDATE room_members SET role=$3, member_status=$4 WHERE room_id=$1 AND user_id=$2',
         [roomId, userId, role, status],
+      );
+    },
+    roles(ids: string[]) {
+      return db.query<{ room_id: string; user_id: string; role: 'host' | 'moderator' | 'member' }>(
+        "SELECT room_id,user_id,role FROM room_members WHERE room_id=ANY($1) AND member_status='active'",
+        [ids],
       );
     },
     membership(roomId: string, userId: string) {

@@ -8,12 +8,14 @@ import { createPool, probe } from '../platform/db.ts';
 import { createRedis } from '../platform/redis.ts';
 import { createPipeline } from '../platform/pipeline.ts';
 import { createSocketServer } from '../platform/socket.ts';
+import { createTicker } from '../platform/ticker.ts';
 import { createApp } from './app.ts';
 
 export function createContainer(config: typeof settings) {
   const { corsOrigin } = config;
   const pool = createPool(config.databaseUrl, config.nodeEnv === 'production');
-  const identity = createIdentityModule({ pool, config, ensureRedis: createRedis(config.redisUrl) });
+  const ensureRedis = createRedis(config.redisUrl);
+  const identity = createIdentityModule({ pool, config, ensureRedis });
   const io = createSocketServer({ corsOrigin, authenticate: identity.authenticateSocket });
   const rooms = createRoomsModule({
     pool,
@@ -22,27 +24,35 @@ export function createContainer(config: typeof settings) {
       places: (id, userId, tx) => sessions.places(id, userId, tx),
       startSession: (room, tx) => sessions.startSession(room, tx),
       closeAttendance: (id, userId, tx) => sessions.closeAttendance(id, userId, tx),
-      removeSockets: (id, userId, reason) => sessions.removeSockets(id, userId, reason),
+      removeSockets: (id, userId, reason, result) => sessions.removeSockets(id, userId, reason, result),
+      memberChanged: (id, userId) => sessions.memberChanged(id, userId),
       endSessions: (id, tx) => sessions.endSessions(id, tx),
       busyRoomIds: () => sessions.busyRoomIds(),
       liveSessions: (ids) => sessions.liveSessions(ids),
     },
-    announceClosed: (id, userId) => sessions.announceClosed(id, userId),
+    announceClosed: (id, userId, closed) => sessions.announceClosed(id, userId, closed),
   });
   const sessions = createSessionsModule({
     pool,
     io,
     rooms,
+    publicProfiles: identity.publicProfiles,
+    messagesWithReactions: (id) => discussion.messagesWithReactions(id),
     recentMessages: (id, tx) => discussion.recentMessages(id, tx),
     unlockRoomMilestone: (id, tx) => progress.unlockRoomMilestone(id, tx),
   });
   const discussion = createDiscussionModule({ pool, io, identity, rooms, phase: sessions.phase });
   const progress = createProgressModule({ pool, identity, rooms, sessions, discussion });
+  const ticker = createTicker();
+  ticker.add('attendance', 10_000, sessions.attendance);
+  const queues = new Set<() => Promise<void>>();
   io.on('connection', (socket) => {
     const pipe = createPipeline<Access>(socket, rooms.roleGuard(socket));
     rooms.registerSocket(pipe);
     sessions.registerSocket(socket, pipe);
     discussion.registerSocket(pipe);
+    queues.add(pipe.drain);
+    socket.once('disconnect', () => void pipe.drain().then(() => queues.delete(pipe.drain)));
   });
   const app = createApp({
     allowedOrigin: corsOrigin,
@@ -54,5 +64,15 @@ export function createContainer(config: typeof settings) {
     userRoutes: [identity.userRoutes, rooms.userRoutes, progress.userRoutes],
     topicRoutes: rooms.topicRoutes,
   });
-  return { app, io };
+  return {
+    app, io, ticker,
+    async drain() {
+      await Promise.all([...queues].map((drain) => drain()));
+      sessions.clearTimers();
+    },
+    async closeStores() {
+      await pool.end();
+      await ensureRedis.close?.();
+    },
+  };
 }

@@ -44,8 +44,8 @@ function methods(db: Database) {
       );
     },
     profiles(ids: string[]) {
-      return db.query<Pick<Profile, 'username' | 'display_name' | 'avatar_url'> & { user_id: string }>(
-        'SELECT user_id,username,display_name,avatar_url FROM user_profiles WHERE user_id=ANY($1)',
+      return db.query<Pick<Profile, 'username' | 'display_name' | 'avatar_url' | 'headline' | 'level'> & { user_id: string }>(
+        'SELECT user_id,username,display_name,avatar_url,headline,level FROM user_profiles WHERE user_id=ANY($1)',
         [ids],
       );
     },

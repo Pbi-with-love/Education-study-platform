@@ -9,6 +9,12 @@ function methods(db: Database) {
         [userId],
       );
     },
+    reactions(messageIds: string[]) {
+      return db.query<{ message_id: string; user_id: string; reaction_code: string }>(
+        'SELECT message_id,user_id,reaction_code FROM message_reactions WHERE message_id=ANY($1)',
+        [messageIds],
+      );
+    },
     messages(roomId: string) {
       return db.query<
         Id & {
@@ -28,7 +34,7 @@ function methods(db: Database) {
         FROM room_messages rm
         WHERE rm.room_id = $1
           AND rm.deleted_at IS NULL
-        ORDER BY rm.created_at DESC
+        ORDER BY rm.created_at DESC, rm.id DESC
         LIMIT 50
       `,
         [roomId],

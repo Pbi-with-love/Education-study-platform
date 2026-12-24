@@ -9,8 +9,8 @@ export function createDiscussionService(
   identity: Pick<Identity, 'publicProfiles'>,
   rooms: Pick<Rooms, 'roomTitles' | 'publicRoomIds'>,
 ) {
-  async function recentMessages(roomId: string, tx: Database): Promise<JoinMessage[]> {
-    const { rows } = await repo.within(tx).messages(roomId);
+  async function recentMessages(roomId: string, tx?: Database): Promise<JoinMessage[]> {
+    const { rows } = await (tx ? repo.within(tx) : repo).messages(roomId);
     const profiles = await identity.publicProfiles(
       rows.flatMap((row) => row.sender_user_id ?? []),
       tx,
@@ -55,6 +55,18 @@ export function createDiscussionService(
 
   return {
     recentMessages,
+    async messagesWithReactions(roomId: string) {
+      const messages = await recentMessages(roomId);
+      const { rows } = await repo.reactions(messages.map((m) => m.id));
+      const profiles = await identity.publicProfiles(rows.map((r) => r.user_id));
+      return messages.map((message) => ({
+        ...message,
+        createdAt: message.createdAt.toISOString(),
+        reactions: rows.filter((r) => r.message_id === message.id).map((r) => ({
+          reaction: r.reaction_code, userId: r.user_id, username: profiles.get(r.user_id)!.username,
+        })),
+      }));
+    },
     countMessages,
     getKnowledgeFeed,
     recordChat: repo.persistChat,

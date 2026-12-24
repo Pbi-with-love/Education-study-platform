@@ -1,7 +1,7 @@
 import type { AuthRepository } from './repository.ts';
 import type { Database } from '../../platform/db.ts';
 import { AppError } from '../../platform/appError.ts';
-export type PublicProfile = { username: string; displayName: string; avatarUrl: string | null };
+export type PublicProfile = { username: string; displayName: string; avatarUrl: string | null; headline: string | null; level: number };
 export function defaultAvatarUrl(seed: string) {
   return `https://api.dicebear.com/7.x/avataaars/svg?seed=${seed}`;
 }
@@ -15,6 +15,8 @@ export function createProfileService(repo: AuthRepository) {
         username: row.username,
         displayName: row.display_name,
         avatarUrl: row.avatar_url,
+        headline: row.headline,
+        level: row.level,
       });
     return profiles;
   }

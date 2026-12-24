@@ -1,6 +1,6 @@
 import { Server, type Socket } from 'socket.io';
 import type { CurrentUser } from './currentUser.ts';
-import type { ClientToServerEvents, ServerToClientEvents } from '@nexus/contracts';
+import type { Participant, ClientToServerEvents, ServerToClientEvents } from '@nexus/contracts';
 
 export type Cycle = Parameters<ClientToServerEvents['pomodoro:start']>[0];
 export type Data = {
@@ -8,6 +8,9 @@ export type Data = {
   roomId?: string | null;
   sessionId?: string | null;
   isLurker?: boolean;
+  participant?: Participant;
+  ready?: boolean;
+  closed?: boolean;
 };
 export type RoomSocket = Socket<ClientToServerEvents, ServerToClientEvents, ServerToClientEvents, Data>;
 export type RoomServer = Server<ClientToServerEvents, ServerToClientEvents, ServerToClientEvents, Data>;

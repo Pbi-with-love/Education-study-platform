@@ -19,7 +19,7 @@ function methods(db: Database) {
         WHERE room_id = $1
           AND ended_at IS NULL
         ORDER BY started_at DESC
-        LIMIT 1
+        LIMIT 1 FOR NO KEY UPDATE
       `,
         [roomId],
       );
@@ -35,57 +35,80 @@ function methods(db: Database) {
             started_at,
             ai_summary_status
           )
-          VALUES ($1, $2, $3, $4, CURRENT_TIMESTAMP, 'none')
+          VALUES ($1, $2, $3, $4, clock_timestamp(), 'none')
           ON CONFLICT (room_id) WHERE ended_at IS NULL DO NOTHING
           RETURNING id
         `,
         [roomId, userId, title, mode],
       );
     },
-    insertAttendance(sessionId: string, userId: string, role: string) {
-      return db.query<Record<string, never>>(
-        `
-          INSERT INTO session_participants (
-            session_id,
-            user_id,
-            joined_at,
-            participation_role
-          )
-          VALUES ($1, $2, CURRENT_TIMESTAMP, $3)
-          ON CONFLICT (session_id, user_id) WHERE left_at IS NULL DO NOTHING
-        `,
-        [sessionId, userId, role],
+    insertAttendance(sessionId: string, userId: string, role: string, refresh = false) {
+      return db.query(
+        `WITH stamp AS (SELECT clock_timestamp() AS t)
+         INSERT INTO session_participants AS p (session_id,user_id,joined_at,last_seen_at,participation_role)
+         SELECT $1,$2,t,t,$3 FROM stamp
+         ON CONFLICT (session_id,user_id) WHERE left_at IS NULL
+         DO UPDATE SET last_seen_at=EXCLUDED.last_seen_at
+         WHERE $4 AND p.last_seen_at > p.joined_at`,
+        [sessionId, userId, role, refresh],
       );
     },
-    leaveSession(sessionId: string, userId: string) {
-      return db.query<Record<string, never>>(
-        `
-      UPDATE session_participants
-      SET left_at = clock_timestamp()
-      WHERE session_id = $1
-        AND user_id = $2
-        AND left_at IS NULL
-    `,
-        [sessionId, userId],
+    confirm(sessionId: string, userId: string) {
+      return db.query<{ seen: boolean }>(
+        `WITH stay AS (
+           SELECT id,last_seen_at>joined_at AS seen FROM session_participants
+           WHERE session_id=$1 AND user_id=$2 AND left_at IS NULL FOR NO KEY UPDATE
+         )
+         UPDATE session_participants p SET last_seen_at=clock_timestamp()
+         FROM stay WHERE p.id=stay.id RETURNING stay.seen`, [sessionId, userId],
       );
     },
-    endSessions(roomId: string) {
-      return db.query<Record<string, never>>(
-        `UPDATE room_sessions SET ended_at = clock_timestamp() WHERE room_id = $1 AND ended_at IS NULL`,
-        [roomId],
+    heartbeat(sessions: string[], users: string[]) {
+      return db.query(
+        `WITH visible AS (
+           SELECT p.id FROM session_participants p
+           JOIN unnest($1::uuid[], $2::uuid[]) AS v(session_id,user_id)
+             USING (session_id,user_id)
+           WHERE p.left_at IS NULL FOR NO KEY UPDATE OF p SKIP LOCKED
+         )
+         UPDATE session_participants p SET last_seen_at=clock_timestamp()
+         FROM visible WHERE p.id=visible.id`, [sessions, users],
       );
     },
-    leaveAll(roomId: string, userId?: string) {
-      return db.query<Record<string, never>>(
-        `
-        UPDATE session_participants
-        SET left_at = clock_timestamp()
-        WHERE session_id IN (
-          SELECT id FROM room_sessions WHERE room_id = $1
-        )
-          AND left_at IS NULL AND ($2::uuid IS NULL OR user_id = $2)
-      `,
-        [roomId, userId],
+    staleRooms(roomId?: string) {
+      return db.query<{ room_id: string }>(
+        `SELECT DISTINCT s.room_id FROM room_sessions s JOIN session_participants p ON p.session_id=s.id
+         WHERE s.ended_at IS NULL AND p.left_at IS NULL AND ($1::uuid IS NULL OR s.room_id=$1)
+           AND p.last_seen_at < clock_timestamp()-interval '30 seconds'`, [roomId],
+      );
+    },
+    closeStays(sessionId: string, userId: string | undefined, staleOnly: boolean, visible: string[]) {
+      return db.query<{ user_id: string; seen: boolean }>(
+        `UPDATE session_participants
+         SET left_at = CASE WHEN last_seen_at < clock_timestamp()-interval '30 seconds'
+                            THEN last_seen_at ELSE clock_timestamp() END
+         WHERE session_id=$1 AND left_at IS NULL AND ($2::uuid IS NULL OR user_id=$2)
+           AND (NOT $3 OR last_seen_at < clock_timestamp()-interval '30 seconds')
+           AND user_id <> ALL($4::uuid[])
+         RETURNING user_id,last_seen_at>joined_at AS seen`,
+        [sessionId, userId, staleOnly, visible],
+      );
+    },
+    endSession(sessionId: string) {
+      return db.query(
+        `UPDATE room_sessions s
+         SET ended_at = GREATEST(started_at, COALESCE(
+           (SELECT max(left_at) FROM session_participants WHERE session_id=s.id), clock_timestamp()))
+         WHERE id=$1 AND ended_at IS NULL AND NOT EXISTS (
+           SELECT 1 FROM session_participants WHERE session_id=s.id AND left_at IS NULL
+         )`, [sessionId],
+      );
+    },
+    openStays(roomId: string) {
+      return db.query<{ session_id: string; user_id: string | null; seen: boolean }>(
+        `SELECT s.id AS session_id, p.user_id, p.last_seen_at>p.joined_at AS seen
+         FROM room_sessions s LEFT JOIN session_participants p ON p.session_id=s.id AND p.left_at IS NULL
+         WHERE s.room_id=$1 AND s.ended_at IS NULL`, [roomId],
       );
     },
     startCycle(
@@ -129,7 +152,7 @@ function methods(db: Database) {
     durations(userId: string) {
       return db.query<{ date: string; minutes: string }>(
         `SELECT to_char(DATE(joined_at), 'YYYY-MM-DD') AS date,
-              ROUND(SUM(EXTRACT(EPOCH FROM (COALESCE(left_at, NOW()) - joined_at)) / 60)) AS minutes
+              ROUND(SUM(EXTRACT(EPOCH FROM (COALESCE(left_at, clock_timestamp()) - joined_at)) / 60)) AS minutes
        FROM session_participants
        WHERE user_id = $1
        GROUP BY DATE(joined_at)
@@ -139,7 +162,7 @@ function methods(db: Database) {
     },
     total(userId: string) {
       return db.query<{ total_minutes: string }>(
-        `SELECT COALESCE(ROUND(SUM(EXTRACT(EPOCH FROM (COALESCE(left_at, NOW()) - joined_at)) / 60)), 0) AS total_minutes
+        `SELECT COALESCE(ROUND(SUM(EXTRACT(EPOCH FROM (COALESCE(left_at, clock_timestamp()) - joined_at)) / 60)), 0) AS total_minutes
      FROM session_participants WHERE user_id = $1`,
         [userId],
       );
