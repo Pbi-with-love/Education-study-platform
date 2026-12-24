@@ -135,3 +135,48 @@ test('a vote on the question of a host who started the session, left and is bein
     await db.query('DROP FUNCTION attempt026b() CASCADE; DROP SEQUENCE attempts026b');
   }
 });
+
+async function waitingForLock() {
+  await vi.waitFor(async () => expect((await db.query(`SELECT 1 FROM pg_stat_activity
+    WHERE datname=current_database() AND wait_event_type='Lock'`)).rowCount).toBeGreaterThan(0));
+}
+
+test.each(['room', 'event'])('deletion rechecks a late %s after the user advisory lock', async kind => {
+  const who = await register(), id = who.user.id;
+  const lock = await db.connect();
+  try {
+    await lock.query('BEGIN');
+    await lock.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))', [id]);
+    const deletion = remove(who).then(r => r);
+    await waitingForLock();
+    const room = kind === 'room' ? await createRoom(who) : undefined;
+    if (!room) await lock.query("INSERT INTO domain_events(type,user_id,payload) VALUES('session.left',$1,'{}')", [id]);
+    await lock.query('COMMIT');
+    expect((await deletion).status).toBe(200);
+    if (room) expect(await orphans(room.id)).toEqual([]);
+    expect((await db.query('SELECT 1 FROM domain_events WHERE user_id=$1', [id])).rows).toEqual([]);
+  } finally {
+    await lock.query('ROLLBACK');
+    lock.release();
+  }
+});
+
+test.each(['join','report','create'])('%s after authentication loses to account deletion without an error log', async kind => {
+  const who = await register(), owner = await register(), room = await createRoom(owner);
+  const lock = await db.connect(), offset = logs().length;
+  try {
+    await lock.query('BEGIN');
+    await lock.query('DELETE FROM users WHERE id=$1', [who.user.id]);
+    const response = (kind === 'join' ? api.post('/api/rooms/' + room.id + '/join') :
+      kind === 'create' ? api.post('/api/rooms').send({ title: 'Race' }) :
+        api.post('/api/reports').send({ roomId: room.id, targetType: 'user', targetId: owner.user.id, reason: 'test' }))
+      .set(who.auth).then(r => r);
+    await waitingForLock();
+    await lock.query('COMMIT');
+    expect((await response).status).toBe(401);
+    expect(logs().slice(offset).filter(l => l.level >= 50)).toEqual([]);
+  } finally {
+    await lock.query('ROLLBACK');
+    lock.release();
+  }
+});
