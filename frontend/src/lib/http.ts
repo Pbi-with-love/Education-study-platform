@@ -1,4 +1,5 @@
 import type { AuthResponse } from '@nexus/contracts';
+import { getTimeZone } from './timeZone';
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:4000';
 
@@ -10,6 +11,7 @@ export interface HttpError extends Error {
   status?: number;
   code?: string;
   data?: unknown;
+  requestId?: string;
 }
 
 let accessToken: string | null = null;
@@ -53,11 +55,21 @@ function getErrorCode(data: unknown): string | undefined {
   return undefined;
 }
 
+function toHttpError(response: Response, data: unknown, fallback: string): HttpError {
+  const error: HttpError = new Error(getErrorMessage(data, fallback));
+  error.status = response.status;
+  error.code = getErrorCode(data);
+  error.data = data;
+  error.requestId = response.headers?.get('X-Request-Id') || undefined;
+  return error;
+}
+
 const REFRESH_TIMEOUT_MS = 5_000;
 
 async function doRefreshFetch(timeoutMs: number): Promise<AuthResponse> {
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+  const timeZone = getTimeZone();
 
   try {
     const response = await fetch(buildUrl('/api/auth/refresh'), {
@@ -66,17 +78,14 @@ async function doRefreshFetch(timeoutMs: number): Promise<AuthResponse> {
       headers: {
         'Content-Type': 'application/json',
       },
+      body: JSON.stringify(timeZone ? { timeZone } : {}),
       signal: controller.signal,
     });
 
     const data = await parseJson<AuthResponse & { code?: string; message?: string }>(response);
 
     if (!response.ok) {
-      const error: HttpError = new Error(getErrorMessage(data, 'Session refresh failed.'));
-      error.status = response.status;
-      error.code = getErrorCode(data);
-      error.data = data;
-      throw error;
+      throw toHttpError(response, data, 'Session refresh failed.');
     }
 
     setAccessToken(data.accessToken);
@@ -140,11 +149,7 @@ export async function http<T = unknown>(path: string, options: HttpOptions = {})
   const data = await parseJson<T>(response);
 
   if (!response.ok) {
-    const error: HttpError = new Error(getErrorMessage(data, 'Request failed.'));
-    error.status = response.status;
-    error.code = getErrorCode(data);
-    error.data = data;
-    throw error;
+    throw toHttpError(response, data, 'Request failed.');
   }
 
   return data;

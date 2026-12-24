@@ -1,4 +1,5 @@
 import { http, refreshSession, setAccessToken } from '../lib/http';
+import { getTimeZone } from '../lib/timeZone';
 import type {
   AuthResponse,
   LoginPayload,
@@ -10,7 +11,7 @@ import type {
 export async function register(payload: RegisterPayload): Promise<AuthResponse> {
   const data = await http<AuthResponse>('/api/auth/register', {
     method: 'POST',
-    body: JSON.stringify(payload),
+    body: JSON.stringify({ ...payload, timeZone: payload.timeZone ?? getTimeZone() }),
     skipAuthRetry: true,
   });
 
@@ -21,7 +22,7 @@ export async function register(payload: RegisterPayload): Promise<AuthResponse> 
 export async function login(payload: LoginPayload): Promise<AuthResponse> {
   const data = await http<AuthResponse>('/api/auth/login', {
     method: 'POST',
-    body: JSON.stringify(payload),
+    body: JSON.stringify({ ...payload, timeZone: payload.timeZone ?? getTimeZone() }),
     skipAuthRetry: true,
   });
 
