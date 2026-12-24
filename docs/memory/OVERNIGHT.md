@@ -7,7 +7,7 @@ Stretch target 25 of 34 insights by morning, run on the normal cycle without ask
 ## Only the user can do
 - Change the Supabase database password. It is in plain text in the git history of a public repo (`CLAUDE_AlreadyImplement.md`). Deleting the file does not remove it from history.
 - Apply the new migrations to the remote database after reading them (command in the spec 014 section of STATUS).
-- After migrations 0007 and 0008 are on the remote database, run `npm run progress:rebuild` in `backend/` once (specs 019, 019b); older days show 0 until then.
+- After migrations 0008 and 0009 are on the remote database, run `npm run progress:rebuild` in `backend/` once (specs 019, 019b); older days show 0 until then.
 
 ## Choices made alone
 - Work stays on `Pbi-with-love/r1-foundation`; `main` was not pushed, because nothing here needs it.
