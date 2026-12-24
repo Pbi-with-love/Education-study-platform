@@ -269,7 +269,7 @@ export async function accountByEmail(email: string, tx: Database) {
 }
 
 export function setSystemRole(userId: string, role: SystemRole, tx: Database) {
-  return tx.query(`UPDATE users SET role=$2,
+  return tx.query(`UPDATE users SET role=$2::varchar,
     status=CASE WHEN $2='admin' THEN 'active' ELSE status END,
     suspended_until=CASE WHEN $2='admin' THEN NULL ELSE suspended_until END WHERE id=$1`,[userId,role]);
 }

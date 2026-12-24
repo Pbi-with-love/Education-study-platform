@@ -7,7 +7,7 @@ type Entry = Pick<AdminAction,'action'|'targetType'|'reason'> & {
 
 export function logAction(tx: Database, entry: Entry) {
   return tx.query<{expires_at: Date | null}>(`INSERT INTO admin_actions(actor_user_id,action,target_type,target_id,target_user_id,report_id,reason,created_at,expires_at)
-    SELECT $1,$2,$3,$4,$5,$6,$7,t,CASE WHEN $2='room.enter' THEN t+interval '2 hours' ELSE $8::timestamptz END
+    SELECT $1,$2::varchar,$3,$4,$5,$6,$7,t,CASE WHEN $2='room.enter' THEN t+interval '2 hours' ELSE $8::timestamptz END
     FROM (SELECT clock_timestamp() AS t) stamp RETURNING expires_at`,
     [entry.actor,entry.action,entry.targetType,entry.targetId,entry.targetUser,entry.reportId,entry.reason,entry.expiresAt]);
 }
