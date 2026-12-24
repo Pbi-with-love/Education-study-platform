@@ -1,7 +1,7 @@
 import type { RoomPhase } from '@nexus/contracts';
 
-export function canChat(phase: RoomPhase) {
-  return phase === 'PROBLEM' ? 'CHAT_LOCKED' : null;
+export function canChat({ phase, onBreak }: { phase: RoomPhase | null; onBreak: boolean }) {
+  return phase === 'PROBLEM' && !onBreak ? 'CHAT_LOCKED' : null;
 }
 
 export function canVote(isAsker: boolean) {

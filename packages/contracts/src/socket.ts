@@ -3,7 +3,7 @@ import { z } from 'zod';
 import type { Goal, ChatMessage, Participant, PomodoroState, UnlockedAchievement } from './http.ts';
 
 const status = z.enum(['coding', 'reading', 'stuck']);
-const phase = z.enum(['PROBLEM', 'DISCUSSION', 'SOLUTION']);
+const phase = z.enum(['PROBLEM', 'DISCUSSION', 'SOLUTION', 'SUMMARY']);
 const cycleType = z.enum(['focus', 'short_break', 'long_break']);
 const reaction = z.enum(['👍', '🤯', '❓', '🔥', '💯']);
 
@@ -123,7 +123,7 @@ export interface RoomSnapshot {
   roomId: string;
   sessionId: string | null;
   isLurker: boolean;
-  phase: RoomPhase;
+  phase: RoomPhase | null;
   timer: PomodoroState | null;
   participants: LiveParticipant[];
   viewerCount: number;
@@ -159,7 +159,7 @@ export interface ServerToClientEvents {
     sessionId: string;
     participants: Participant[];
     selfSocketId: string;
-    phase: RoomPhase;
+    phase: RoomPhase | null;
     pomodoroState: PomodoroState | null;
     isLurker: boolean;
   }) => void;

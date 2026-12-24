@@ -333,7 +333,7 @@ export function createSocketHandlers(
       for (const row of await pomodoro.complete())
         io.to(row.room_id).emit('pomodoro:ended', { roomId: row.room_id, cycleType: row.cycle_type });
     },
-    phase: pomodoro.phase,
+    rhythm: pomodoro.rhythm,
   };
 }
 

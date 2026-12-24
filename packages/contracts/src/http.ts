@@ -27,7 +27,7 @@ export const createRoomSchema = z.object({
   visibility: z.enum(['public', 'private']).optional(),
   maxCapacity: z.number().int().min(2).max(20).optional(),
   topic: limited('topic', 100),
-  roomType: z.enum(['focus', 'discussion', 'mixed', 'private'], 'Invalid roomType.').optional(),
+  roomType: z.enum(['focus', 'discussion', 'mixed', 'private', 'chill'], 'Invalid roomType.').optional(),
   difficultyLevel: z.enum(['beginner', 'intermediate', 'advanced'], 'Invalid difficultyLevel.').optional(),
 });
 export type CreateRoomPayload = z.infer<typeof createRoomSchema>;

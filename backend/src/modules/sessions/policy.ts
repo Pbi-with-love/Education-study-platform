@@ -1,3 +1,9 @@
+import type { PomodoroCycleType } from '@nexus/contracts';
+
+export function stateOf(type: PomodoroCycleType | null) {
+  return type === null ? 'open' : type === 'focus' ? 'focusing' : 'break';
+}
+
 type Candidate = { userId: string; role: 'member' | 'moderator'; joinedAt: number };
 
 export function controllerOf(

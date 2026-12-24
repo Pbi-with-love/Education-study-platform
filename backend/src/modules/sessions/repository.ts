@@ -205,11 +205,11 @@ function methods(db: Database) {
     sessionExists(sessionId: string) {
       return db.query('SELECT id FROM room_sessions WHERE id=$1', [sessionId]);
     },
-    phase(roomId: string) {
-      // An ended session reads as PROBLEM; no row at all means the room's history is gone.
-      return db.query<{ phase: RoomPhase }>(
-        `SELECT CASE WHEN ended_at IS NULL THEN phase ELSE 'PROBLEM' END AS phase FROM room_sessions
-         WHERE room_id=$1 ORDER BY ended_at IS NULL DESC LIMIT 1`, [roomId],
+    rhythm(roomId: string) {
+      return db.query<{ phase: RoomPhase; ended: boolean; cycle_type: PomodoroCycleType | null }>(
+        `SELECT s.phase, s.ended_at IS NOT NULL AS ended, c.cycle_type
+         FROM room_sessions s LEFT JOIN pomodoro_cycles c ON c.session_id=s.id AND c.sync_status IN ('running','paused')
+         WHERE s.room_id=$1 ORDER BY s.ended_at IS NULL DESC LIMIT 1`, [roomId],
       );
     },
     setPhase(roomId: string, phase: RoomPhase) {

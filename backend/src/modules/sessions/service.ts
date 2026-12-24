@@ -34,7 +34,7 @@ export type PresencePorts = {
   announce(roomId: string, closed: Departure): void;
 };
 export type SessionPorts = {
-  rooms: Pick<Rooms, 'isBanned' | 'roomTitles' | 'lockRoom' | 'memberRoles' | 'admitMember' | 'touchMember' | 'requireSocketMember' | 'recheckSocketMember'>;
+  rooms: Pick<Rooms, 'isChill' | 'isBanned' | 'roomTitles' | 'lockRoom' | 'memberRoles' | 'admitMember' | 'touchMember' | 'requireSocketMember' | 'recheckSocketMember'>;
   recentMessages: (roomId: string, tx: Database) => Promise<JoinMessage[]>;
 };
 export function createSessionService({
@@ -50,7 +50,7 @@ export function createSessionService({
         room.id,
         room.hostUserId,
         room.title + ' Live Session',
-        room.roomType === 'discussion' ? 'discussion' : 'focus',
+        ['discussion', 'chill'].includes(room.roomType) ? 'discussion' : 'focus',
       )
     ).rows[0];
     await insertStay(client, tx, room.id, session.id, room.hostUserId, 'host');

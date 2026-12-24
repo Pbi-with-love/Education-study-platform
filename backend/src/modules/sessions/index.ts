@@ -24,7 +24,7 @@ export function createSessionsModule({
       announce: (id, closed) => sockets.announce(id, closed),
     },
   });
-  const pomodoro = createPomodoroService({ repo });
+  const pomodoro = createPomodoroService({ repo, isChill: ports.rooms.isChill });
   const goals = createGoalService(repo);
   const summary = createSummaryService(repo, ports.rooms, publicProfiles, questionCounts);
   const sockets = createSocketHandlers(io, { ...service, ...goals, roomQuestions }, pomodoro);

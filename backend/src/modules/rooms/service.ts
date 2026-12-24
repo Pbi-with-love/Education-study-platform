@@ -370,6 +370,9 @@ export function createRoomService({
     async touchMember(roomId: string, userId: string) {
       await repo.touchMember(roomId, userId);
     },
+    async isChill(roomId: string, tx?: Database) {
+      return (await (tx ? repo.within(tx) : repo).findRoom(roomId)).rows[0]?.room_type === 'chill';
+    },
     async isBanned(roomId: string, userId: string) {
       return (await repo.membership(roomId, userId)).rows[0]?.member_status === 'banned';
     },

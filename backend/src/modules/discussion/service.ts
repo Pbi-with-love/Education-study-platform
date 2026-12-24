@@ -2,7 +2,6 @@ import { AppError } from '../../platform/appError.ts';
 import type { Database } from '../../platform/db.ts';
 import { defaultAvatarUrl, type Identity } from '../identity/index.ts';
 import { entryError, type Rooms } from '../rooms/index.ts';
-import type { RoomPhase } from '@nexus/contracts';
 import type { CurrentUser } from '../../platform/currentUser.ts';
 import type { QuestionService } from './questions.ts';
 import { canChat } from './policy.ts';
@@ -64,7 +63,7 @@ export function createDiscussionService(
   async function sendChat(
     { roomId, sessionId, user }: { roomId: string; sessionId: string; user: CurrentUser },
     { body, clientMessageId, questionId }: { body: string; clientMessageId?: string; questionId?: string },
-    phase: () => Promise<RoomPhase>,
+    rhythm: () => Promise<Parameters<typeof canChat>[0]>,
   ) {
     const message = (row: { question_id: string | null; id: string; session_id: string; body: string; created_at: Date }) => ({
       id: row.id, questionId: row.question_id,
@@ -92,7 +91,7 @@ export function createDiscussionService(
     const insert = async (client: ReturnType<DiscussionRepository['within']>) =>
       (await client.persistChat(roomId, sessionId, user.id, body, clientMessageId, questionId)).rows[0];
     if (!questionId) {
-      const denial = canChat(await phase());
+      const denial = canChat(await rhythm());
       if (denial) throw new AppError(denial);
     }
     const result = questionId ? await questions.answer({ roomId, sessionId, user }, questionId, insert)

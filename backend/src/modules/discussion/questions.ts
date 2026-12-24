@@ -12,7 +12,7 @@ type Client = ReturnType<DiscussionRepository['within']>;
 const missing = () => new AppError('QUESTION_NOT_FOUND', 'Question not found.', 404);
 
 export function createQuestionService(repo: DiscussionRepository, identity: Pick<Identity, 'publicProfiles'>,
-  sessions: Pick<Sessions, 'lockDiscussion' | 'controller'>) {
+  sessions: Pick<Sessions, 'lockDiscussion' | 'controller' | 'rhythm'>) {
   async function load(sessionId: string, id?: string, tx?: Database): Promise<Question[]> {
     const { rows } = await (tx ? repo.within(tx) : repo).questions(sessionId, id);
     const profiles = await identity.publicProfiles(rows.flatMap(r => [...(r.author ? [r.author] : []),
@@ -43,7 +43,7 @@ export function createQuestionService(repo: DiscussionRepository, identity: Pick
     return repo.transaction(async (client, tx) => {
       const phase = await sessions.lockDiscussion(roomId, sessionId, user.id, tx);
       if (!phase || (id && !(await client.lockQuestion(roomId, sessionId, id)).rowCount)) throw missing();
-      if (chat && canChat(phase)) throw new AppError('CHAT_LOCKED');
+      if (chat && canChat(await sessions.rhythm(roomId, tx))) throw new AppError('CHAT_LOCKED');
       return work(client, tx, user.id);
     }).catch((error: unknown) => {
       // Database details (including trigger errors) can contain the private author.
