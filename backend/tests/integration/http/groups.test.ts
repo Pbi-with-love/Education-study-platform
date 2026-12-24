@@ -158,7 +158,9 @@ test('the owner runs every command, but not against themselves', async () => {
     await api[method](gurl(id, '/members/' + x.stranger.user.id)).set(owner.auth).send(body).expect(404, noMember);
   await api.put(gurl(id, '/owner')).set(owner.auth).send({ userId: x.stranger.user.id }).expect(404, noMember);
   await api.patch(gurl(id, '/members/' + x.member.user.id)).set(owner.auth).send({ role: 'owner' }).expect(400);
-  for (const command of all(x).filter(([name]) => !['remove owner', 'hand over', 'make member'].includes(name)))
+  // 'remove member' last: the commands before it still need that member.
+  const rest = all(x).filter(([name]) => !['remove owner', 'hand over', 'make member'].includes(name));
+  for (const command of rest.sort((a, b) => Number(a[0] === 'remove member') - Number(b[0] === 'remove member')))
     expect((await run(id, owner, command)).status, command[0]).toBeLessThan(300);
 });
 
