@@ -65,3 +65,5 @@ One term per line: `Term` — meaning. Same names in specs, tests and code.
 - `Study level` — `beginner`, `intermediate` or `advanced`, chosen by the user (`study_level`); not the experience `level` in the profile (spec 026).
 - `Report` — a complaint about a message, question or user in one room, with the text as it was then (`reports`, spec 026).
 - `Reporter` — the user who sent a report; stored, never shown (spec 026).
+- `Deleted user` — the name shown for messages and rooms whose account was deleted; the texts stay, the person is gone from the database (spec 026b).
+- `Request id` — the random id of one HTTP request (`X-Request-Id`, `reqId`) or socket event (`eventId`) in the logs (spec 026b).

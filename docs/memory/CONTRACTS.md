@@ -30,6 +30,9 @@ Base URL `http://127.0.0.1:4000` (FE: `VITE_API_BASE_URL`). JSON bodies. `undefi
 - Unhandled error → 500 `{ ok: false, message }`; a `JsonWebTokenError`/`TokenExpiredError` reaching the error handler → 401 `{ ok: false, message }`.
 - Refresh cookie `refresh_token`: httpOnly, sameSite lax, path `/api/auth`, maxAge 7 days, `secure` only when `NODE_ENV=production`. Rotated on every login/register/refresh.
 
+- Deleted accounts (agreed, spec 026b): their messages stay with `senderUserId: null`, `senderName: 'Deleted user'`, `senderAvatarUrl: null`; a room without a host has `hostUserId: null`, `hostName: 'Deleted user'`
+- Every HTTP response has the header `X-Request-Id` (agreed, spec 026b); show it with an unexpected error so it can be found in the logs
+
 ## Error codes
 Clients branch on `code`, never on `message`. `packages/contracts` exports the union as `ErrorCode`. HTTP body: `{ ok: false, code, message }`. Socket: the failed ack below. Existing messages and HTTP statuses stay as listed per endpoint.
 
@@ -257,6 +260,17 @@ Used by HTTP with the status shown, and by the `room:join` ack where marked.
 - Response: 200, as `GET /api/users/onboarding`
 - Errors: 400 `INVALID_INPUT` (also an unknown topic or time zone; nothing is saved)
 - Status: agreed (spec 026)
+
+### GET /api/users/me/export
+- Request: Bearer
+- Response: 200, a JSON file (`Content-Disposition: attachment; filename="nexus-data.json"`): `{ identity, rooms, sessions, discussion, progress }`, only the caller's own data. For saving, not for display; the inner shape may grow
+- Status: agreed (spec 026b)
+
+### DELETE /api/users/me
+- Request: Bearer; `{ password }`
+- Response: 200 `{ ok: true }`, refresh cookie cleared, all sockets of the user disconnected. Cannot be undone. Messages and questions stay without a name; hosted rooms go to a moderator or someone present, else they close
+- Errors: 400 `INVALID_INPUT`; 403 `WRONG_PASSWORD` `'The password is not correct.'`; 429 `RATE_LIMITED` (shared with login)
+- Status: agreed (spec 026b)
 
 ### GET /api/users/metrics
 - Request: Bearer; query `days?`: whole number 1-90, default 7 (spec 019)
