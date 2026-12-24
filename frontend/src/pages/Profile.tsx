@@ -9,13 +9,15 @@ import {
   userSkillTreeQueryOptions,
 } from '../services/queries';
 import { Page, PageHeader } from '../components/layout/Page';
-import type { EditProfileForm } from '../features/profile/constants';
-import ProfileCard from '../features/profile/ProfileCard';
-import VirtualDesk from '../features/profile/VirtualDesk';
-import SkillTreeSection from '../features/profile/SkillTreeSection';
-import AchievementsSection from '../features/profile/AchievementsSection';
-import ActivityFeedSection from '../features/profile/ActivityFeedSection';
-import EditProfileModal from '../features/profile/EditProfileModal';
+import {
+  AchievementsSection,
+  ActivityFeedSection,
+  EditProfileModal,
+  ProfileCard,
+  SkillTreeSection,
+  VirtualDesk,
+  type EditProfileForm,
+} from '../features/profile';
 import type { AuthUser, UserProfileResponse } from '@nexus/contracts';
 
 interface ProfileProps {

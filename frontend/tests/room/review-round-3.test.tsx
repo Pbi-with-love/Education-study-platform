@@ -24,12 +24,14 @@ describe('Spec 022 Review Round 3', () => {
       { ...fixtureOtherLiveParticipant, userId: 'user-3', socketId: 'sock-peer-3', connected: true },
     ];
 
+    const localStreamRef = { current: null };
+
     const { result, rerender } = renderHook(
       ({ isLive }: { isLive: boolean }) =>
         useWebRtc({
           socket: fakeSocket as unknown as TypedSocket,
           roomId: 'room-1',
-          localStreamRef: { current: null },
+          localStreamRef,
           onRemoteStream: vi.fn(),
           onPeerDisconnected: vi.fn(),
           participants,

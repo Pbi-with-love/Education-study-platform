@@ -459,17 +459,16 @@ test.describe('Screenshots capture (Spec 031b)', () => {
   test('toast', async ({ page }) => {
     test.skip(!shouldRun('toast'));
     await authenticateMock(page);
-    await jsonRoute(page, 'http://127.0.0.1:4999/api/rooms/room-1/join', 200, {
-      ...fixtureJoinResponse,
-      unlockedAchievement: {
-        code: 'FIRST_ROOM',
-        name: 'First Room',
-        description: 'Joined your first study room.',
-        rarity: 'common',
-      },
-    });
+    const socket = await installFakeSocketIo(page);
     await page.goto('/rooms');
     await page.getByRole('button', { name: 'Join room', exact: true }).click();
+    await expect(page.getByText('Live Chat')).toBeVisible();
+    socket.sendAchievement({
+      code: 'FIRST_ROOM',
+      name: 'First Room',
+      description: 'Joined your first study room.',
+      rarity: 'common',
+    });
     await expect(page.getByText('Achievement unlocked')).toBeVisible();
     await captureSizes(page, 'toast', false);
   });
@@ -937,17 +936,6 @@ test.describe('Screenshots capture (Spec 031b)', () => {
     await page.getByRole('button', { name: 'Join room', exact: true }).click();
     await expect(page.getByText('Learner 11').first()).toBeVisible();
     await captureSizes(page, 'people', false, (w) => selectPaneUnder1024(page, w, 'People'));
-  });
-
-  test('quiz', async ({ page }) => {
-    test.skip(!shouldRun('quiz'));
-    await authenticateMock(page);
-    await installShotSocket(page, { participants: makeShotParticipants(1), phase: 'DISCUSSION' });
-    await page.goto('/rooms');
-    await page.getByRole('button', { name: 'Join room', exact: true }).click();
-    await page.getByRole('button', { name: /^Leave$/i }).click();
-    await expect(page.getByRole('dialog')).toBeVisible();
-    await captureSizes(page, 'quiz', false);
   });
 });
 

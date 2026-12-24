@@ -5,7 +5,7 @@ import { lastSessionQueryOptions, roomLobbyQueryOptions } from '../../../service
 import { initialCreateForm } from '../constants';
 import type { CreateRoomFormState } from '../types';
 
-export interface UseLobbyOptions {
+interface UseLobbyOptions {
   currentUser: AuthUser | null;
   onError?: (message: string) => void;
   active?: boolean;

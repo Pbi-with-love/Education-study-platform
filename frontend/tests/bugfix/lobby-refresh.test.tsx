@@ -140,7 +140,7 @@ describe('bugfix/lobby-refresh', () => {
     expect(await screen.findByText('007 Fresh Room')).toBeInTheDocument();
   });
 
-  it('refetches GET /api/rooms exactly once after joining, then Leave and Skip', async () => {
+  it('refetches GET /api/rooms exactly once after joining, then Leave', async () => {
     const user = userEvent.setup();
     render(<StudyRoom currentUser={fixtureUser} onRequireLogin={() => {}} />);
 
@@ -156,8 +156,6 @@ describe('bugfix/lobby-refresh', () => {
     });
 
     await user.click(screen.getByRole('button', { name: /^Leave$/i }));
-    expect(await screen.findByText('Quick Post-Session Check')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: /^Skip$/i }));
 
     await waitFor(() => {
       expect(screen.getByText('Live rooms available right now')).toBeInTheDocument();

@@ -1,16 +1,16 @@
 import { useCallback, useRef, useState } from 'react';
 
-export interface LocalMediaState {
+interface LocalMediaState {
   isMicOn: boolean;
   isCameraOn: boolean;
 }
 
-export interface UseLocalMediaOptions {
+interface UseLocalMediaOptions {
   onMediaChange?: (media: LocalMediaState) => void;
   onError?: (message: string) => void;
 }
 
-export interface PreparedMedia {
+interface PreparedMedia {
   stream: MediaStream | null;
   isMicOn: boolean;
   isCameraOn: boolean;

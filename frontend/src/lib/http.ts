@@ -2,7 +2,7 @@ import type { AuthResponse } from '@nexus/contracts';
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:4000';
 
-export interface HttpOptions extends RequestInit {
+interface HttpOptions extends RequestInit {
   skipAuthRetry?: boolean;
 }
 

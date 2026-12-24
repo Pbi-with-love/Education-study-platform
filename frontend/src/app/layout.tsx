@@ -95,22 +95,22 @@ const AppShellContent: React.FC = () => {
     (screen: ScreenId) => {
       switch (screen) {
         case 'landing':
-          navigate('/');
+          void navigate('/');
           break;
         case 'login':
-          navigate('/login');
+          void navigate('/login');
           break;
         case 'explore':
-          navigate('/explore');
+          void navigate('/explore');
           break;
         case 'dashboard':
-          navigate('/dashboard');
+          void navigate('/dashboard');
           break;
         case 'profile':
-          navigate('/profile');
+          void navigate('/profile');
           break;
         case 'study':
-          navigate(
+          void navigate(
             effectiveActiveRoomId ? `/rooms/${encodeURIComponent(effectiveActiveRoomId)}` : '/rooms',
           );
           break;
@@ -130,7 +130,7 @@ const AppShellContent: React.FC = () => {
         }
         setSearchParams(next, { replace: true });
       } else {
-        navigate(query ? `/explore?q=${encodeURIComponent(query)}` : '/explore');
+        void navigate(query ? `/explore?q=${encodeURIComponent(query)}` : '/explore');
       }
     },
     [isExploreRoute, navigate, searchParams, setSearchParams],
@@ -145,9 +145,9 @@ const AppShellContent: React.FC = () => {
     if (!isRoomsPath(pathnameRef.current)) return;
 
     if (effectiveActiveRoomId) {
-      navigate(`/rooms/${encodeURIComponent(effectiveActiveRoomId)}`, { replace: true });
+      void navigate(`/rooms/${encodeURIComponent(effectiveActiveRoomId)}`, { replace: true });
     } else {
-      navigate('/rooms', { replace: true });
+      void navigate('/rooms', { replace: true });
     }
   }, [effectiveActiveRoomId, navigate]);
 
@@ -159,7 +159,7 @@ const AppShellContent: React.FC = () => {
       isRoomsRoute &&
       urlRoomId !== effectiveActiveRoomId
     ) {
-      navigate(`/rooms/${encodeURIComponent(effectiveActiveRoomId)}`, { replace: true });
+      void navigate(`/rooms/${encodeURIComponent(effectiveActiveRoomId)}`, { replace: true });
     }
   }, [currentUser, effectiveActiveRoomId, isRoomsRoute, navigate, urlRoomId]);
 
@@ -242,7 +242,7 @@ export const AppShell: React.FC = () => {
   const onSessionLost = useCallback(
     (roomId: string, message: string) => {
       handleSessionLost(message);
-      navigate('/login', {
+      void navigate('/login', {
         replace: true,
         state: { from: `/rooms/${encodeURIComponent(roomId)}`, sessionMessage: message },
       });

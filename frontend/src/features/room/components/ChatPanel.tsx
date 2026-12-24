@@ -1,13 +1,13 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
-import { MessageSquare, Send } from 'lucide-react';
-import type { ReactionType } from '@nexus/contracts';
+import { AlertCircle, MessageSquare, Send } from 'lucide-react';
+import type { AuthUser, ReactionType } from '@nexus/contracts';
 import { Button } from '../../../components/ui/button';
 import { Input } from '../../../components/ui/input';
 import { Label } from '../../../components/ui/label';
 import { CHAT_CONTEXTS, CHAT_REACTION_OPTIONS } from '../constants';
 import { formatTime } from '../format';
-import type { RoomMessage } from '../state/roomReducer';
+import type { OutboxMessage, RoomMessage } from '../state/roomReducer';
 import type { MobileTab } from '../types';
 
 interface ChatPanelProps {
@@ -15,13 +15,17 @@ interface ChatPanelProps {
   activeTab: MobileTab;
   chatLocked: boolean;
   messages: RoomMessage[];
-  currentUserId: string;
+  outbox: OutboxMessage[];
+  currentUser: AuthUser;
+  isLive: boolean;
   chatContext: string;
   chatInput: string;
   onChatContextChange: (emoji: string) => void;
   onChatInputChange: (value: string) => void;
   onSendMessage: (event: FormEvent) => void;
   onReaction: (messageId: string, reaction: ReactionType) => void;
+  onRetryMessage: (localId: string) => void;
+  onDeleteMessage: (localId: string) => void;
 }
 
 export const ChatPanel: React.FC<ChatPanelProps> = ({
@@ -29,18 +33,24 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
   activeTab,
   chatLocked,
   messages,
-  currentUserId,
+  outbox,
+  currentUser,
+  isLive,
   chatContext,
   chatInput,
   onChatContextChange,
   onChatInputChange,
   onSendMessage,
   onReaction,
+  onRetryMessage,
+  onDeleteMessage,
 }) => {
+  const currentUserId = currentUser.id;
   const listRef = useRef<HTMLDivElement | null>(null);
   const isAtBottomRef = useRef(true);
   const savedScrollTopRef = useRef<number | null>(null);
   const prevLastMessageIdRef = useRef<string | null>(null);
+  const prevOutboxLenRef = useRef(outbox.length);
   const [hasUnread, setHasUnread] = useState(false);
 
   useLayoutEffect(() => {
@@ -51,6 +61,17 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
     const prevLastId = prevLastMessageIdRef.current;
     const isNewMessage = lastId !== null && lastId !== prevLastId;
     prevLastMessageIdRef.current = lastId;
+
+    const outboxGrew = outbox.length > prevOutboxLenRef.current;
+    prevOutboxLenRef.current = outbox.length;
+
+    if (outboxGrew) {
+      list.scrollTop = list.scrollHeight;
+      isAtBottomRef.current = true;
+      savedScrollTopRef.current = list.scrollTop;
+      setHasUnread(false);
+      return;
+    }
 
     if (prevLastId === null) {
       if (isAtBottomRef.current) {
@@ -78,7 +99,7 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
     } else if (savedScrollTopRef.current !== null) {
       list.scrollTop = savedScrollTopRef.current;
     }
-  }, [activeTab, chatLocked, currentUserId, isActive, messages]);
+  }, [activeTab, chatLocked, currentUserId, isActive, messages, outbox.length]);
 
   useEffect(() => {
     const list = listRef.current;
@@ -201,6 +222,76 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
             </div>
           );
         })}
+
+        <div
+          aria-live="polite"
+          className={outbox.length > 0 ? 'space-y-4' : '!mt-0 h-0 overflow-hidden'}
+        >
+          {outbox.map((item) => {
+            const isFailed = item.state === 'failed';
+            const senderName = currentUser.displayName || currentUser.username || '';
+
+            return (
+              <div key={item.localId}>
+                <div className="flex gap-2 min-w-0 flex-row-reverse">
+                  <div className="size-8 shrink-0 rounded-full overflow-hidden bg-surface-3 border border-line">
+                    <img
+                      src={currentUser.avatarUrl || undefined}
+                      alt={senderName}
+                      className="size-full object-cover"
+                    />
+                  </div>
+                  <div className="min-w-0 max-w-[85%] flex flex-col items-end">
+                    <div
+                      className={`rounded-2xl rounded-tr-lg px-4 py-3 text-sm text-left whitespace-pre-wrap break-words [overflow-wrap:anywhere] max-w-full ${
+                        isFailed
+                          ? 'bg-danger-tint border border-danger text-fg'
+                          : 'bg-primary-tint text-fg opacity-80'
+                      }`}
+                    >
+                      {item.body}
+                    </div>
+                    {isFailed ? (
+                      <>
+                        <p className="text-xs text-danger mt-1 flex items-center gap-1 justify-end flex-wrap text-right">
+                          <AlertCircle size={14} className="shrink-0" aria-hidden="true" />
+                          <span>Not sent</span>
+                          {item.reason ? (
+                            <>
+                              <span aria-hidden="true">·</span>
+                              <span>{item.reason}</span>
+                            </>
+                          ) : null}
+                        </p>
+                        <div className="flex items-center justify-end gap-2 mt-2 flex-wrap">
+                          <Button
+                            type="button"
+                            variant="secondary"
+                            disabled={!isLive}
+                            onClick={() => onRetryMessage(item.localId)}
+                          >
+                            Retry
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            onClick={() => onDeleteMessage(item.localId)}
+                          >
+                            Delete
+                          </Button>
+                        </div>
+                      </>
+                    ) : (
+                      <p className="text-xs text-fg-muted mt-1 flex items-center gap-1 justify-end">
+                        Sending...
+                      </p>
+                    )}
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
       </div>
 
       {hasUnread && (

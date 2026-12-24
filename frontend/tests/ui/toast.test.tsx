@@ -33,15 +33,7 @@ describe('UI Achievement Toast via Sonner (Spec 021)', () => {
       'GET /api/users/last-session': { status: 200, body: fixtureLastSession },
       'POST /api/rooms/room-1/join': {
         status: 200,
-        body: {
-          ...fixtureJoinResponse,
-          unlockedAchievement: {
-            code: 'FIRST_ROOM',
-            name: 'First Room',
-            description: 'Joined your first study room.',
-            rarity: 'common',
-          },
-        },
+        body: fixtureJoinResponse,
       },
       'POST /api/rooms/room-1/leave': {
         status: 200,
@@ -68,6 +60,17 @@ describe('UI Achievement Toast via Sonner (Spec 021)', () => {
 
     await screen.findByText('DSA - Graph Sprint');
     fireEvent.click(screen.getByRole('button', { name: /^Join room$/i }));
+    await waitFor(() => {
+      expect(fakeSocket.emitted.some((e) => e.event === 'room:join')).toBe(true);
+    });
+    await act(async () => {
+      fakeSocket.trigger('achievement:unlocked', {
+        code: 'FIRST_ROOM',
+        name: 'First Room',
+        description: 'Joined your first study room.',
+        rarity: 'common',
+      });
+    });
 
     expect(await screen.findByText('Achievement unlocked')).toBeInTheDocument();
     expect(screen.getByText('First Room')).toBeInTheDocument();
@@ -94,32 +97,37 @@ describe('UI Achievement Toast via Sonner (Spec 021)', () => {
 
     await screen.findByText('DSA - Graph Sprint');
     fireEvent.click(screen.getByRole('button', { name: /^Join room$/i }));
+    await waitFor(() => {
+      expect(fakeSocket.emitted.some((e) => e.event === 'room:join')).toBe(true);
+    });
     await act(async () => {
       fakeSocket.answerJoin(fixtureSnapshot);
+      fakeSocket.trigger('achievement:unlocked', {
+        code: 'FIRST_ROOM',
+        name: 'First Room',
+        description: 'Joined your first study room.',
+        rarity: 'common',
+      });
     });
 
     expect(await screen.findByText('First Room')).toBeInTheDocument();
 
-    // Leave via Skip and rejoin with a second achievement unlock
+    // Leave and rejoin with a second achievement unlock
     fireEvent.click(screen.getByRole('button', { name: /^Leave$/i }));
-    await screen.findByRole('dialog', { name: /Quick Post-Session Check/i });
-    fireEvent.click(screen.getByRole('button', { name: /^Skip$/i }));
     await screen.findByText('Create a new room');
 
-    stub.setRoute('POST', '/api/rooms/room-1/join', {
-      status: 200,
-      body: {
-        ...fixtureJoinResponse,
-        unlockedAchievement: {
-          code: 'FOCUS_MASTER',
-          name: 'Focus Master',
-          description: 'Completed a second focus entry.',
-          rarity: 'rare',
-        },
-      },
-    });
-
     fireEvent.click(screen.getByRole('button', { name: /^Join room$/i }));
+    await waitFor(() => {
+      expect(fakeSocket.emitted.filter((e) => e.event === 'room:join').length).toBeGreaterThanOrEqual(2);
+    });
+    await act(async () => {
+      fakeSocket.trigger('achievement:unlocked', {
+        code: 'FOCUS_MASTER',
+        name: 'Focus Master',
+        description: 'Completed a second focus entry.',
+        rarity: 'rare',
+      });
+    });
 
     expect(await screen.findByText('Focus Master')).toBeInTheDocument();
     expect(screen.getByText('First Room')).toBeInTheDocument();

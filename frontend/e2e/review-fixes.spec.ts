@@ -1,5 +1,4 @@
 import { expect, test, type Page } from '@playwright/test';
-import { fixtureJoinResponse } from '../tests/helpers/fixtures';
 import { installFakeSocketIo } from './helpers/fake-socket-io';
 import { installMockApi } from './helpers/mock-api';
 
@@ -17,60 +16,43 @@ async function loginToExplore(page: Page) {
 }
 
 test.describe('Spec 021 review fixes: stacked toasts and same look', () => {
+  let socket: Awaited<ReturnType<typeof installFakeSocketIo>>;
+
   test.beforeEach(async ({ page }) => {
     await installMockApi(page);
-    await installFakeSocketIo(page);
+    socket = await installFakeSocketIo(page);
   });
 
   test('two achievement unlocks in a row are both fully visible without overlapping boxes', async ({
     page,
   }) => {
-    let joinCount = 0;
-    await page.route('http://127.0.0.1:4999/api/rooms/room-1/join', (route) => {
-      joinCount += 1;
-      const unlockedAchievement =
-        joinCount === 1
-          ? {
-              code: 'FIRST_ROOM',
-              name: 'First Room',
-              description: 'Joined your first study room.',
-              rarity: 'common',
-            }
-          : {
-              code: 'FOCUS_MASTER',
-              name: 'Focus Master',
-              description: 'Completed a second focus entry.',
-              rarity: 'rare',
-            };
-      return route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        headers: {
-          'access-control-allow-origin': 'http://127.0.0.1:3100',
-          'access-control-allow-credentials': 'true',
-        },
-        body: JSON.stringify({
-          ...fixtureJoinResponse,
-          unlockedAchievement,
-        }),
-      });
-    });
-
     await loginToExplore(page);
     await page.locator('button', { hasText: 'Study Room' }).first().click();
     await expect(page.getByText('Create a new room')).toBeVisible();
 
     // First unlock
     await page.getByRole('button', { name: 'Join room', exact: true }).click();
+    await expect(page.getByText('Live Chat')).toBeVisible();
+    socket.sendAchievement({
+      code: 'FIRST_ROOM',
+      name: 'First Room',
+      description: 'Joined your first study room.',
+      rarity: 'common',
+    });
     await expect(page.getByText('First Room')).toBeVisible();
 
-    // Leave via Skip and rejoin for second unlock
+    // Leave and rejoin for second unlock
     await page.getByRole('button', { name: /^Leave$/i }).click();
-    await expect(page.getByRole('dialog')).toBeVisible();
-    await page.getByRole('button', { name: /^Skip$/i }).click();
     await expect(page.getByText('Create a new room')).toBeVisible();
 
     await page.getByRole('button', { name: 'Join room', exact: true }).click();
+    await expect(page.getByText('Live Chat')).toBeVisible();
+    socket.sendAchievement({
+      code: 'FOCUS_MASTER',
+      name: 'Focus Master',
+      description: 'Completed a second focus entry.',
+      rarity: 'rare',
+    });
     await expect(page.getByText('Focus Master')).toBeVisible();
     await expect(page.getByText('First Room')).toBeVisible();
 

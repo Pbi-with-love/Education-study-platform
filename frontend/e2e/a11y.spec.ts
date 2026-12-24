@@ -1,8 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
-import { fixtureJoinResponse } from '../tests/helpers/fixtures';
 import { waitForFiniteAnimations } from './helpers/animations';
-import { installFakeSocketIo } from './helpers/fake-socket-io';
+import { installFakeSocketIo, type FakeSocketIoController } from './helpers/fake-socket-io';
 import { installMockApi } from './helpers/mock-api';
 
 const DESKTOP = { width: 1440, height: 900 };
@@ -136,9 +135,11 @@ async function assertVisibleFocus(page: Page) {
 }
 
 test.describe('Frontend accessibility and responsive audit (Spec 003)', () => {
+  let socket: FakeSocketIoController;
+
   test.beforeEach(async ({ page }) => {
     await installMockApi(page);
-    await installFakeSocketIo(page);
+    socket = await installFakeSocketIo(page);
   });
 
   test('Landing: axe (desktop & mobile), visible focus, 375px overflow', async ({ page }) => {
@@ -259,36 +260,21 @@ test.describe('Frontend accessibility and responsive audit (Spec 003)', () => {
     await assertNoAxeViolations(page);
   });
 
-  test('StudyRoom in-room, achievement toast, and quiz modal: axe, focus, overflow, dialog', async ({
+  test('StudyRoom in-room and achievement toast: axe, focus, overflow', async ({
     page,
   }) => {
-    // Override join response to also exercise AchievementToast
-    await page.route('http://127.0.0.1:4999/api/rooms/room-1/join', (route) =>
-      route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        headers: {
-          'access-control-allow-origin': 'http://127.0.0.1:3100',
-          'access-control-allow-credentials': 'true',
-        },
-        body: JSON.stringify({
-          ...fixtureJoinResponse,
-          unlockedAchievement: {
-            code: 'FIRST_ROOM',
-            name: 'First Room',
-            description: 'Joined your first study room.',
-            rarity: 'common',
-          },
-        }),
-      }),
-    );
-
     await loginToExplore(page);
     await page.locator('button', { hasText: 'Study Room' }).first().click();
     await expect(page.getByText('Create a new room')).toBeVisible();
 
     await page.getByRole('button', { name: 'Join room', exact: true }).click();
     await expect(page.getByText('Live Chat')).toBeVisible();
+    socket.sendAchievement({
+      code: 'FIRST_ROOM',
+      name: 'First Room',
+      description: 'Joined your first study room.',
+      rarity: 'common',
+    });
     await expect(page.getByText('Achievement unlocked')).toBeVisible();
     await settleAnimations(page);
 
@@ -308,34 +294,9 @@ test.describe('Frontend accessibility and responsive audit (Spec 003)', () => {
       await assertNoHorizontalOverflow(page);
     }
 
-    // Quiz modal on Leave
+    // Leave goes straight to lobby with no dialog
     await page.setViewportSize(DESKTOP);
     await page.getByRole('button', { name: /^Leave$/i }).click();
-    const dialog = page.getByRole('dialog');
-    await expect(dialog).toBeVisible();
-    await expect(dialog).toHaveAttribute('aria-modal', 'true');
-
-    // Accessible name check (aria-labelledby or aria-label)
-    const accessibleName = await dialog.evaluate((el) => {
-      const label = el.getAttribute('aria-label');
-      if (label && label.trim()) return label.trim();
-      const labelledBy = el.getAttribute('aria-labelledby');
-      if (labelledBy) {
-        const target = document.getElementById(labelledBy);
-        return target?.textContent?.trim() || '';
-      }
-      return '';
-    });
-    expect(accessibleName.length).toBeGreaterThan(0);
-
-    // Focus moves inside dialog when it opens
-    const focusInsideDialog = await dialog.evaluate((el) => el.contains(document.activeElement));
-    expect(focusInsideDialog).toBe(true);
-
-    await assertNoAxeViolations(page, ['video']);
-
-    await page.setViewportSize(MOBILE);
-    await assertNoHorizontalOverflow(page);
-    await assertNoAxeViolations(page, ['video']);
+    await expect(page.getByText('Create a new room')).toBeVisible();
   });
 });

@@ -12,8 +12,10 @@ import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import type {
   AuthUser,
+  ChatMessage,
   ParticipantStatus,
   PomodoroCycleType,
+  PomodoroState,
   ReactionType,
   Room,
   RoomPhase,
@@ -32,27 +34,31 @@ import {
   initialRoomState,
   roomReducer,
   selectCanControl,
+  selectChatLocked,
   selectConnectedCount,
   selectIsHost,
   selectMe,
   selectOthers,
   selectVisibleCount,
   type ConnectionState,
+  type OutboxMessage,
   type RoomMessage,
 } from './roomReducer';
 
-export interface RoomContextValue {
+interface RoomContextValue {
   room: Room | null;
   sessionId: string | null;
   connection: ConnectionState;
   isLurking: boolean;
   phase: RoomPhase;
-  timer: ReturnType<typeof initialTimerType>;
+  timer: PomodoroState | null;
   formattedPomodoroTime: string;
   participants: RoomParticipant[];
   visibleCount: number;
   connectedCount: number;
   messages: RoomMessage[];
+  outbox: OutboxMessage[];
+  chatLocked: boolean;
   myStatus: ParticipantStatus;
   isHost: boolean;
   canControl: boolean;
@@ -70,7 +76,9 @@ export interface RoomContextValue {
   enterRoom: (targetRoomId: string, lurk?: boolean) => Promise<void>;
   cancelPendingJoin: () => void;
   leaveCurrentRoom: () => Promise<void>;
-  sendMessage: (body: string) => Promise<boolean>;
+  sendMessage: (body: string) => boolean;
+  retryMessage: (localId: string) => void;
+  deleteOutboxMessage: (localId: string) => void;
   toggleReaction: (messageId: string, reaction: ReactionType) => Promise<void>;
   setPhase: (phase: RoomPhase) => Promise<void>;
   setStatus: (status: ParticipantStatus) => Promise<void>;
@@ -80,13 +88,9 @@ export interface RoomContextValue {
   closeRoom: () => Promise<void>;
 }
 
-function initialTimerType() {
-  return initialRoomState.timer;
-}
-
 const RoomContext = createContext<RoomContextValue | null>(null);
 
-export interface RoomProviderProps {
+interface RoomProviderProps {
   currentUser: AuthUser | null;
   onSessionLost?: (roomId: string, message: string) => void;
   children: React.ReactNode;
@@ -96,6 +100,18 @@ function isOnRoomsPath(): boolean {
   if (typeof window === 'undefined') return true;
   const p = window.location.pathname;
   return p === '/rooms' || p.startsWith('/rooms/');
+}
+
+function extractChatMessage(data: unknown): ChatMessage | undefined {
+  if (
+    typeof data === 'object' &&
+    data !== null &&
+    'id' in data &&
+    typeof (data as { id: unknown }).id === 'string'
+  ) {
+    return data as ChatMessage;
+  }
+  return undefined;
 }
 
 export const RoomProvider: React.FC<RoomProviderProps> = ({
@@ -109,6 +125,10 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
   const [isJoiningRoom, setIsJoiningRoom] = useState<string | null>(null);
   const [isClosingRoom, setIsClosingRoom] = useState(false);
   const [activeSocket, setActiveSocket] = useState<TypedSocket | null>(null);
+  const [snapshotRebuild, setSnapshotRebuild] = useState<{
+    seq: number;
+    targets: string[];
+  } | null>(null);
   const [streamsBySocketId, setStreamsBySocketId] = useState<Record<string, MediaStream>>({});
   const [nowMs, setNowMs] = useState(() => Date.now());
 
@@ -122,6 +142,11 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
   const connectionRef = useRef<RoomConnection | null>(null);
   const joinAttemptIdRef = useRef(0);
   const prevUserIdRef = useRef<string | null>(currentUser?.id ?? null);
+  const snapshotRebuildSeqRef = useRef(0);
+  const lastRebuiltSeqRef = useRef(0);
+  const outboxSeqRef = useRef(0);
+  const retriedIdsRef = useRef<Set<string>>(new Set());
+  const shownAchievementsRef = useRef<Set<string>>(new Set());
 
   const localMedia = useLocalMedia({
     onError: setErrorMessage,
@@ -151,6 +176,7 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
   const me = useMemo(() => selectMe(state), [state]);
   const isHost = useMemo(() => selectIsHost(state), [state]);
   const canControl = useMemo(() => selectCanControl(state), [state]);
+  const chatLocked = useMemo(() => selectChatLocked(state), [state]);
   const visibleCount = useMemo(() => selectVisibleCount(state), [state]);
   const connectedCount = useMemo(() => selectConnectedCount(state), [state]);
   const myStatus: ParticipantStatus = me?.status ?? 'reading';
@@ -185,6 +211,9 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
       connectionRef.current = null;
     }
     setActiveSocket(null);
+    setSnapshotRebuild(null);
+    lastRebuiltSeqRef.current = 0;
+    retriedIdsRef.current.clear();
     webRtcRef.current.teardownPeers();
     localMediaRef.current.stopLocalStream();
     setStreamsBySocketId({});
@@ -196,12 +225,26 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
     const nextId = currentUser?.id ?? null;
     if (prevUserIdRef.current !== nextId) {
       prevUserIdRef.current = nextId;
+      shownAchievementsRef.current.clear();
       joinAttemptIdRef.current += 1;
       setIsJoiningRoom(null);
       cleanupStay();
       dispatch({ type: 'STAY_ENDED' });
     }
   }, [cleanupStay, currentUser?.id]);
+
+  // Rebuild WebRTC peers after activeSocket and room.id are committed
+  useEffect(() => {
+    if (
+      activeSocket &&
+      state.room?.id &&
+      snapshotRebuild &&
+      snapshotRebuild.seq !== lastRebuiltSeqRef.current
+    ) {
+      lastRebuiltSeqRef.current = snapshotRebuild.seq;
+      void webRtcRef.current.rebuildForSnapshot(snapshotRebuild.targets);
+    }
+  }, [activeSocket, state.room?.id, snapshotRebuild]);
 
   // Unmount cleanup
   useEffect(() => {
@@ -281,6 +324,9 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
           onEnded: (reason) => {
             connectionRef.current = null;
             setActiveSocket(null);
+            setSnapshotRebuild(null);
+            lastRebuiltSeqRef.current = 0;
+            retriedIdsRef.current.clear();
             webRtcRef.current.teardownPeers();
             localMediaRef.current.stopLocalStream();
             disconnectSocket();
@@ -310,7 +356,15 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
             const targets = snapshot.participants
               .filter((p) => p.userId !== user.id && p.connected && p.socketId)
               .map((p) => p.socketId as string);
-            void webRtcRef.current.rebuildForSnapshot(targets);
+            setSnapshotRebuild({ seq: ++snapshotRebuildSeqRef.current, targets });
+          },
+          onAchievementUnlocked: (payload) => {
+            if (shownAchievementsRef.current.has(payload.code)) return;
+            shownAchievementsRef.current.add(payload.code);
+            toast.custom(() => <AchievementToast achievement={payload} />, {
+              duration: 6000,
+              dismissible: false,
+            });
           },
           getJoinParams: () => {
             const s = stateRef.current;
@@ -328,14 +382,6 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
         connectionRef.current = conn;
         conn.start();
         setActiveSocket(conn.getActiveSocket());
-
-        if (data.unlockedAchievement) {
-          const unlocked = data.unlockedAchievement;
-          toast.custom(() => <AchievementToast achievement={unlocked} />, {
-            duration: 6000,
-            dismissible: false,
-          });
-        }
 
         void queryClient.invalidateQueries({ queryKey: ['me'] });
       } catch (error) {
@@ -383,16 +429,72 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
     dispatch({ type: 'STAY_ENDED', statusText: ROOM_MESSAGES.LEFT_ROOM });
   }, [cleanupStay, queryClient]);
 
-  const sendMessage = useCallback(async (body: string): Promise<boolean> => {
-    const trimmed = body.trim();
-    const s = stateRef.current;
-    if (!trimmed || !s.room || !s.sessionId || !connectionRef.current) return false;
-    const res = await connectionRef.current.send('chat:send', {
-      roomId: s.room.id,
-      sessionId: s.sessionId,
-      body: trimmed,
-    });
-    return res.ok;
+  const emitChatAck = useCallback(
+    (conn: RoomConnection, roomId: string, sessionId: string, body: string, localId: string) => {
+      void conn
+        .send('chat:send', { roomId, sessionId, body }, { silent: true })
+        .then((res) => {
+          if (res.ok) {
+            dispatch({
+              type: 'OUTBOX_ACK_OK',
+              localId,
+              message: extractChatMessage(res.data),
+            });
+          } else if (res.message !== ROOM_MESSAGES.ACK_DROPPED) {
+            dispatch({
+              type: 'OUTBOX_ACK_FAIL',
+              localId,
+              reason: res.message || 'Could not send message.',
+              unconfirmed: res.message === ROOM_MESSAGES.ACK_TIMEOUT,
+            });
+          }
+        });
+    },
+    [],
+  );
+
+  const sendMessage = useCallback(
+    (body: string): boolean => {
+      const trimmed = body.trim();
+      const s = stateRef.current;
+      const conn = connectionRef.current;
+      if (!trimmed || !s.room || !s.sessionId || !conn) return false;
+      if (!conn.isLive()) {
+        void conn.send('chat:send', {
+          roomId: s.room.id,
+          sessionId: s.sessionId,
+          body: trimmed,
+        });
+        return false;
+      }
+      const localId = `outbox-${++outboxSeqRef.current}`;
+      dispatch({ type: 'OUTBOX_ENQUEUE', localId, body: trimmed });
+      emitChatAck(conn, s.room.id, s.sessionId, trimmed, localId);
+      return true;
+    },
+    [emitChatAck],
+  );
+
+  const retryMessage = useCallback(
+    (localId: string): void => {
+      const s = stateRef.current;
+      const conn = connectionRef.current;
+      if (!conn?.isLive() || !s.room || !s.sessionId) return;
+      if (retriedIdsRef.current.has(localId)) return;
+      const item = s.outbox.find(
+        (entry) => entry.localId === localId && entry.state === 'failed',
+      );
+      if (!item) return;
+      retriedIdsRef.current.add(localId);
+      const newLocalId = `outbox-${++outboxSeqRef.current}`;
+      dispatch({ type: 'OUTBOX_RETRY', oldLocalId: localId, newLocalId });
+      emitChatAck(conn, s.room.id, s.sessionId, item.body, newLocalId);
+    },
+    [emitChatAck],
+  );
+
+  const deleteOutboxMessage = useCallback((localId: string): void => {
+    dispatch({ type: 'OUTBOX_DELETE', localId });
   }, []);
 
   const toggleReaction = useCallback(async (messageId: string, reaction: ReactionType) => {
@@ -483,6 +585,8 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
     visibleCount,
     connectedCount,
     messages: state.messages,
+    outbox: state.outbox,
+    chatLocked,
     myStatus,
     isHost,
     canControl,
@@ -501,6 +605,8 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
     cancelPendingJoin,
     leaveCurrentRoom,
     sendMessage,
+    retryMessage,
+    deleteOutboxMessage,
     toggleReaction,
     setPhase,
     setStatus,

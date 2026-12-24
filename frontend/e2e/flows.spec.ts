@@ -97,10 +97,8 @@ test.describe('Frontend E2E characterization flows', () => {
       mask: [page.locator('video'), page.locator('.font-mono'), page.locator('text=/left/')],
     });
 
-    // Leave -> quiz modal -> Skip -> back to lobby
+    // Leave -> back to lobby
     await page.getByRole('button', { name: /^Leave$/i }).click();
-    await expect(page.getByText('Quick Post-Session Check')).toBeVisible();
-    await page.getByRole('button', { name: /^Skip$/i }).click();
     await expect(page.getByText('Create a new room')).toBeVisible();
     await settleAnimations(page);
     await expect(page).toHaveScreenshot('10-study-after-leave.png');

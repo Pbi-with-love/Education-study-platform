@@ -229,7 +229,7 @@ describe('Spec 005: remove AI and anonymous questions', () => {
     expect(screen.queryByText('Injected private AI reply')).toBeNull();
     expect(screen.queryByText('Injected anonymous question body')).toBeNull();
 
-    // Send a chat message, toggle a reaction, leave via quiz (Skip)
+    // Send a chat message, toggle a reaction, leave
     const chatInput = screen.getByPlaceholderText('Send a message...');
     const chatForm = chatInput.closest('form')!;
     const submitBtn = chatForm.querySelector('button[type="submit"]') as HTMLButtonElement;
@@ -239,8 +239,6 @@ describe('Spec 005: remove AI and anonymous questions', () => {
     await user.click(within(messageWrapper!).getByRole('button', { name: /👍/ }));
 
     await user.click(screen.getByRole('button', { name: /^Leave$/i }));
-    expect(await screen.findByText('Quick Post-Session Check')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: /^Skip$/i }));
 
     await waitFor(() => {
       expect(fakeSocket.emitted.some((e) => e.event === 'room:leave')).toBe(true);

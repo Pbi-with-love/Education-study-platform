@@ -4,6 +4,7 @@ import type {
   ParticipantStatus,
   RoomSnapshot,
   ServerToClientEvents,
+  UnlockedAchievement,
 } from '@nexus/contracts';
 import type { HttpError } from '../../../lib/http';
 import type { TypedSocket } from '../../../lib/socket';
@@ -23,7 +24,7 @@ export type RoomEndReason =
     }
   | { kind: 'left' };
 
-export interface JoinParams {
+interface JoinParams {
   roomId: string;
   sessionId: string;
   lurk: boolean;
@@ -31,7 +32,7 @@ export interface JoinParams {
   status: ParticipantStatus;
 }
 
-export interface RoomConnectionOptions {
+interface RoomConnectionOptions {
   getSocket: () => TypedSocket;
   refreshSession: () => Promise<{ accessToken: string }>;
   getAccessToken: () => string | null;
@@ -41,6 +42,7 @@ export interface RoomConnectionOptions {
   onEnded: (reason: RoomEndReason) => void;
   onToast: (message: string) => void;
   onSnapshotApplied?: (snapshot: RoomSnapshot) => void;
+  onAchievementUnlocked?: (payload: UnlockedAchievement) => void;
   getJoinParams: () => JoinParams;
 }
 
@@ -51,6 +53,7 @@ interface PendingCommand {
   timer: ReturnType<typeof setTimeout>;
   settle: (result: AckResult) => void;
   isJoin: boolean;
+  silent?: boolean;
 }
 
 export interface RoomConnection {
@@ -59,6 +62,7 @@ export interface RoomConnection {
   send: <E extends keyof ClientToServerEvents>(
     event: E,
     payload: Parameters<ClientToServerEvents[E]>[0],
+    sendOptions?: { silent?: boolean },
   ) => Promise<AckResult>;
   getActiveSocket: () => TypedSocket | null;
   isLive: () => boolean;
@@ -75,6 +79,7 @@ export function createRoomConnection(options: RoomConnectionOptions): RoomConnec
     onEnded,
     onToast,
     onSnapshotApplied,
+    onAchievementUnlocked,
     getJoinParams,
   } = options;
 
@@ -101,7 +106,7 @@ export function createRoomConnection(options: RoomConnectionOptions): RoomConnec
     for (const cmd of [...pendingCommands]) {
       pendingCommands.delete(cmd);
       clearTimeout(cmd.timer);
-      if (notifyDrop && !cmd.isJoin) {
+      if (notifyDrop && !cmd.isJoin && !cmd.silent) {
         onToast(ROOM_MESSAGES.ACK_DROPPED);
       }
       cmd.settle({ ok: false, code: 'INTERNAL', message: ROOM_MESSAGES.ACK_DROPPED });
@@ -430,9 +435,21 @@ export function createRoomConnection(options: RoomConnectionOptions): RoomConnec
       });
     };
 
+    const onAchievementUnlockedEvent: ServerToClientEvents['achievement:unlocked'] = (payload) => {
+      if (!active) return;
+      onAchievementUnlocked?.(payload);
+    };
+
+    const onManagerClose = () => {
+      if (!active || live || !inFlightAttempt || s.connected) return;
+      inFlightAttempt = false;
+      scheduleNextAttempt();
+    };
+
     s.on('connect', onConnect);
     s.on('disconnect', onDisconnect);
     s.on('connect_error', onConnectError);
+    s.io?.on('close', onManagerClose);
     s.on('participant:joined', onParticipantJoined);
     s.on('participant:updated', onParticipantUpdated);
     s.on('participant:left', onParticipantLeft);
@@ -445,11 +462,13 @@ export function createRoomConnection(options: RoomConnectionOptions): RoomConnec
     s.on('reaction:removed', onReactionRemoved);
     s.on('room:closed', onRoomClosed);
     s.on('member:removed', onMemberRemoved);
+    s.on('achievement:unlocked', onAchievementUnlockedEvent);
 
     cleanupListeners = () => {
       s.off('connect', onConnect);
       s.off('disconnect', onDisconnect);
       s.off('connect_error', onConnectError);
+      s.io?.off('close', onManagerClose);
       s.off('participant:joined', onParticipantJoined);
       s.off('participant:updated', onParticipantUpdated);
       s.off('participant:left', onParticipantLeft);
@@ -462,6 +481,7 @@ export function createRoomConnection(options: RoomConnectionOptions): RoomConnec
       s.off('reaction:removed', onReactionRemoved);
       s.off('room:closed', onRoomClosed);
       s.off('member:removed', onMemberRemoved);
+      s.off('achievement:unlocked', onAchievementUnlockedEvent);
     };
   }
 
@@ -502,6 +522,7 @@ export function createRoomConnection(options: RoomConnectionOptions): RoomConnec
   function send<E extends keyof ClientToServerEvents>(
     event: E,
     payload: Parameters<ClientToServerEvents[E]>[0],
+    sendOptions?: { silent?: boolean },
   ): Promise<AckResult> {
     if (!active || !live || !socket) {
       onToast(ROOM_MESSAGES.OFFLINE);
@@ -512,10 +533,13 @@ export function createRoomConnection(options: RoomConnectionOptions): RoomConnec
       });
     }
 
+    const silent = Boolean(sendOptions?.silent);
+
     return new Promise<AckResult>((resolve) => {
       let settled = false;
       const cmd: PendingCommand = {
         isJoin: false,
+        silent,
         timer: setTimeout(() => {
           if (settled) return;
           settled = true;
@@ -524,7 +548,9 @@ export function createRoomConnection(options: RoomConnectionOptions): RoomConnec
             resolve({ ok: false, code: 'INTERNAL', message: ROOM_MESSAGES.ACK_TIMEOUT });
             return;
           }
-          onToast(ROOM_MESSAGES.ACK_TIMEOUT);
+          if (!silent) {
+            onToast(ROOM_MESSAGES.ACK_TIMEOUT);
+          }
           resolve({ ok: false, code: 'INTERNAL', message: ROOM_MESSAGES.ACK_TIMEOUT });
         }, ACK_TIMEOUT_MS),
         settle: (res) => {
@@ -549,7 +575,7 @@ export function createRoomConnection(options: RoomConnectionOptions): RoomConnec
             return;
           }
 
-          if (!result.ok) {
+          if (!result.ok && !silent) {
             onToast(result.message || 'Action failed.');
           }
           resolve(result);

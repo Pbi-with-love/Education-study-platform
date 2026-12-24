@@ -1,8 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
-import { fixtureJoinResponse } from '../tests/helpers/fixtures';
 import { waitForFiniteAnimations } from './helpers/animations';
-import { installFakeSocketIo } from './helpers/fake-socket-io';
+import { installFakeSocketIo, type FakeSocketIoController } from './helpers/fake-socket-io';
 import { installMockApi } from './helpers/mock-api';
 
 const DESKTOP = { width: 1440, height: 900 };
@@ -61,9 +60,11 @@ async function assertFocusTrap(page: Page) {
 }
 
 test.describe('shadcn/ui interactive & accessibility checks (Spec 021)', () => {
+  let socket: FakeSocketIoController;
+
   test.beforeEach(async ({ page }) => {
     await installMockApi(page);
-    await installFakeSocketIo(page);
+    socket = await installFakeSocketIo(page);
   });
 
   test('EditProfileModal: focus trap, scroll lock/unlock, 375x500 fit & scroll, axe clean, reduced motion', async ({
@@ -147,34 +148,20 @@ test.describe('shadcn/ui interactive & accessibility checks (Spec 021)', () => {
     expect(runningAnimations).toEqual([]);
   });
 
-  test('StudyRoom: Quiz focus trap, 375x500 fit, Back hides quiz; Pomodoro menu >=44px, focus outline, axe; Toast focus outline & axe', async ({
+  test('StudyRoom: Pomodoro menu >=44px, focus outline, axe; Toast focus outline & axe', async ({
     page,
   }) => {
-    await page.route('http://127.0.0.1:4999/api/rooms/room-1/join', (route) =>
-      route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        headers: {
-          'access-control-allow-origin': 'http://127.0.0.1:3100',
-          'access-control-allow-credentials': 'true',
-        },
-        body: JSON.stringify({
-          ...fixtureJoinResponse,
-          unlockedAchievement: {
-            code: 'FIRST_ROOM',
-            name: 'First Room',
-            description: 'Joined your first study room.',
-            rarity: 'common',
-          },
-        }),
-      }),
-    );
-
     await loginToExplore(page);
     await page.locator('button', { hasText: 'Study Room' }).first().click();
     await expect(page.getByText('Create a new room')).toBeVisible();
     await page.getByRole('button', { name: 'Join room', exact: true }).click();
     await expect(page.getByText('Live Chat')).toBeVisible();
+    socket.sendAchievement({
+      code: 'FIRST_ROOM',
+      name: 'First Room',
+      description: 'Joined your first study room.',
+      rarity: 'common',
+    });
     await expect(page.getByText('Achievement unlocked')).toBeVisible();
 
     // Toast: axe clean + focusable with visible outline
@@ -209,27 +196,6 @@ test.describe('shadcn/ui interactive & accessibility checks (Spec 021)', () => {
     expect(menuItemOutline).not.toBe('none');
     await assertNoAxeViolations(page, ['video']);
     await page.keyboard.press('Escape');
-
-    // Quiz dialog: focus trap, 375x500 no horizontal overflow, axe clean
-    await page.getByRole('button', { name: /^Leave$/i }).click();
-    await expect(page.getByRole('dialog', { name: /Quick Post-Session Check/i })).toBeVisible();
-    await assertFocusTrap(page);
-    await assertNoAxeViolations(page, ['video']);
-
-    await page.setViewportSize({ width: 375, height: 500 });
-    await page.waitForTimeout(150);
-    const quizOverflow = await page.evaluate(() => ({
-      scrollWidth: document.documentElement.scrollWidth,
-      innerWidth: window.innerWidth,
-    }));
-    expect(quizOverflow.scrollWidth).toBeLessThanOrEqual(quizOverflow.innerWidth);
-    await page.setViewportSize(DESKTOP);
-
-    // Browser Back with quiz open hides it; Forward brings it back
-    await page.goBack();
-    await expect(page.getByRole('dialog')).toHaveCount(0);
-    await page.goForward();
-    await expect(page.getByRole('dialog', { name: /Quick Post-Session Check/i })).toBeVisible();
   });
 
   test('Sidebar tooltip axe clean; Login tab focus outline; light/dark colorScheme parity', async ({

@@ -30,7 +30,7 @@ const LandingRoute: React.FC = () => {
       onStart={() => navigate(currentUser ? '/explore' : '/login')}
       onOpenLogin={() => {
         setAuthError('');
-        navigate('/login');
+        void navigate('/login');
       }}
       onLogout={handleLogout}
     />
@@ -64,7 +64,7 @@ const AuthRouteLayout: React.FC = () => {
       mode={mode}
       onModeChange={(nextMode) => {
         setAuthError('');
-        navigate(nextMode === 'register' ? '/register' : '/login', {
+        void navigate(nextMode === 'register' ? '/register' : '/login', {
           replace: true,
           state: location.state,
         });

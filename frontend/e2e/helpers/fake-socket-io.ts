@@ -1,5 +1,11 @@
 import type { Page, WebSocketRoute } from '@playwright/test';
-import type { LiveParticipant, PomodoroState, RoomPhase, RoomSnapshot } from '@nexus/contracts';
+import type {
+  LiveParticipant,
+  PomodoroState,
+  RoomPhase,
+  RoomSnapshot,
+  UnlockedAchievement,
+} from '@nexus/contracts';
 import {
   fixtureOtherUser,
   fixtureSnapshot,
@@ -16,6 +22,8 @@ export interface FakeSocketIoOptions {
   sessionId?: string | null;
 }
 
+export type ChatAckMode = 'normal' | 'hold' | 'hold-and-save' | 'refuse';
+
 export interface FakeSocketIoController {
   drop: () => void;
   restore: () => void;
@@ -24,6 +32,8 @@ export interface FakeSocketIoController {
     sender?: { id: string; displayName: string; avatarUrl: string | null },
   ) => void;
   emit: (event: string, payload: unknown) => void;
+  sendAchievement: (achievement: UnlockedAchievement) => void;
+  setChatAckMode: (mode: ChatAckMode, refusal?: { code: string; message: string }) => void;
   getJoinCount: () => number;
   getConnectionCount: () => number;
 }
@@ -38,6 +48,11 @@ export async function installFakeSocketIo(
   let joinCount = 0;
   let connectionCount = 0;
   let msgCounter = 0;
+  let chatAckMode: ChatAckMode = 'normal';
+  let chatRefusal: { code: string; message: string } = {
+    code: 'CHAT_LOCKED',
+    message: 'Chat is locked during PROBLEM phase.',
+  };
   const activeSockets = new Set<WebSocketRoute>();
 
   let currentPhase: RoomPhase = options.phase ?? fixtureSnapshot.phase;
@@ -139,6 +154,13 @@ export async function installFakeSocketIo(
       }
 
       if (event === 'chat:send') {
+        if (chatAckMode === 'hold') {
+          return;
+        }
+        if (chatAckMode === 'refuse') {
+          sendAck(ws, ackId, { ok: false, code: chatRefusal.code, message: chatRefusal.message });
+          return;
+        }
         msgCounter += 1;
         const message = {
           id: `msg-e2e-${msgCounter}`,
@@ -150,9 +172,13 @@ export async function installFakeSocketIo(
           senderName: fixtureUser.displayName,
           senderAvatarUrl: fixtureUser.avatarUrl,
           messageType: 'text' as const,
+          clientMessageId: null,
         };
         currentMessages.push({ ...message, reactions: [] });
-        sendAck(ws, ackId, { ok: true });
+        if (chatAckMode === 'hold-and-save') {
+          return;
+        }
+        sendAck(ws, ackId, { ok: true, data: message });
         broadcast('chat:new', message);
         return;
       }
@@ -304,6 +330,15 @@ export async function installFakeSocketIo(
     },
     emit(event, payload) {
       broadcast(event, payload);
+    },
+    sendAchievement(achievement) {
+      broadcast('achievement:unlocked', achievement);
+    },
+    setChatAckMode(mode, refusal) {
+      chatAckMode = mode;
+      if (refusal) {
+        chatRefusal = refusal;
+      }
     },
     getJoinCount() {
       return joinCount;

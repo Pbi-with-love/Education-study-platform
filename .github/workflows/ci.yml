@@ -56,6 +56,7 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
+      - run: npm run lint -w frontend
       - run: npm run typecheck -w frontend
       - run: npm test -w frontend
       - run: npm run build -w frontend
