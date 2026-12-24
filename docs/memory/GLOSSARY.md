@@ -19,4 +19,4 @@ One term per line: `Term` — meaning. Same names in specs, tests and code.
 - `Migration` — a numbered SQL file in `backend/migrations/`, run once by `npm run db:migrate` and never edited after merge (spec 014).
 - `Baseline` — migration `0001`: the schema as it was in `schema.sql`; safe to run on a DB that already has it.
 - `Attendance` — a `session_participants` row: one stay of a user in a session; open while `left_at IS NULL`, at most one open per user and session.
-- `Room link` — `/rooms/:roomId`; opening it joins that room (spec 020; becomes `/rooms/:slug` once a by-slug endpoint exists).
+- `Room link` — `/rooms/:roomId`; opening it shows the join screen, and one click joins (spec 020; becomes `/rooms/:slug` once a by-slug endpoint exists).

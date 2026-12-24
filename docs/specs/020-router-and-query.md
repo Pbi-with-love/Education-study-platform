@@ -8,7 +8,7 @@ reads: [docs/memory/CONVENTIONS.md, docs/memory/ARCHITECTURE.md]
 # Spec 020: Pages have URLs, API reads go through TanStack Query
 
 ## Goal
-Replace the `screen` state in `App.tsx` with React Router, so F5 keeps the page and the login, and a room can be opened from a link (FR-01). Move API reads to TanStack Query, so pages refresh on mount and focus (fixes the stale-dashboard line in `IDEAS.md`). Nothing changes visually.
+Replace the `screen` state in `App.tsx` with React Router, so F5 keeps the page and the login, and a link opens a room's join screen (FR-01). Move API reads to TanStack Query, so pages refresh on mount and focus (fixes the stale-dashboard line in `IDEAS.md`). Nothing changes visually apart from the new join screen and not-found page.
 
 ## Acceptance criteria
 
@@ -20,7 +20,7 @@ Replace the `screen` state in `App.tsx` with React Router, so F5 keeps the page 
 | `/explore` (`?q=`) | Explore | to `/login` |
 | `/dashboard`, `/profile` | as today | to `/login` |
 | `/rooms` | StudyRoom's lobby | to `/login` |
-| `/rooms/:roomId` | the live room | to `/login` |
+| `/rooms/:roomId` | the live room if the user is in it, else the join screen | to `/login` |
 | anything else | "Page not found" and a button to `/` | allowed |
 
 - [ ] Sidebar, Topbar, Landing and Login buttons navigate to these paths and stay `<button>`s with the same names, `aria-current` and titles. Page buttons add a history entry, so browser Back/Forward move between pages.
@@ -36,14 +36,15 @@ Replace the `screen` state in `App.tsx` with React Router, so F5 keeps the page 
 
 ### Room
 "In a room" means StudyRoom holds a `currentRoom`.
-- [ ] Opening or reloading `/rooms/:roomId` joins that room: one `POST /api/rooms/:roomId/join`, then one `room:join`, also under `StrictMode`. "Joining room..." shows meanwhile, not the lobby.
-- [ ] If that join fails (404, 409, any error), the URL becomes `/rooms` (`replace`) and the lobby shows the server's message in its existing error line. No automatic retry.
-- [ ] Joining or creating a room from the lobby still works through the same buttons, lurk included. On success the URL becomes `/rooms/<id>` (`replace`), but only if the user is still on a `/rooms` path.
+- [ ] Opening or reloading `/rooms/:roomId` while not in a room shows the **join screen** inside StudyRoom: a glass card styled like `UnauthenticatedView`, one "Join room" button and a "Back to rooms" button to `/rooms`. It shows no room details. Until the click there is no join POST, no socket, no `getUserMedia` call and no lobby fetch.
+- [ ] Clicking "Join room" there runs the same `enterRoom` as the lobby's Join button (one `POST /api/rooms/:roomId/join`, then one `room:join`). The button is disabled and reads "Joining..." meanwhile.
+- [ ] If that join fails (404, 409, any error), the join screen stays, shows the server's message with `role="alert"`, and the button works again.
+- [ ] Joining or creating a room from the lobby still joins directly through the same buttons, lurk included, with no join screen. On success the URL becomes `/rooms/<id>` (`replace`), but only if the user is still on a `/rooms` path.
 - [ ] While in a room, visiting any other page, including `/`, by button or by Back/Forward keeps the room: no second join, no `room:leave`, no socket disconnect; chat, media, participants and timer are intact on return. The Sidebar "Study Room" button returns to it.
 - [ ] Only one room at a time: while in room A, reaching `/rooms` or `/rooms/B` inside the app replaces the URL with `/rooms/A`. No join of B.
 - [ ] After Leave, or `room:closed` while on a `/rooms` path, the URL becomes `/rooms` (`replace`) and the lobby shows with its usual status message. If `room:closed` arrives on another page, the user stays there.
-- [ ] Pressing Back onto a room the user left or was closed out of in this page load shows the lobby at `/rooms`. It does not rejoin, so it never turns the camera on. A reload or a click on Join does join.
-- [ ] A `roomId` from the URL cannot change which endpoint is called: `/rooms/..%2F..%2Fauth%2Flogout` requests `/api/rooms/..%2F..%2Fauth%2Flogout/join`.
+- [ ] Pressing Back onto a room the user left or was closed out of shows its join screen. It never joins or turns the camera on by itself.
+- [ ] A `roomId` from the URL cannot change which endpoint is called: `/rooms/..%2F..%2Fauth%2Flogout` followed by a click on Join requests `/api/rooms/..%2F..%2Fauth%2Flogout/join`.
 
 ### Data
 - [ ] These reads use `useQuery`: lobby, last session, knowledge feed, trending topics, profile, metrics, skill tree, feed, achievements. `services/*` stay the fetch functions. Pages have no `useEffect` that fetches.
@@ -63,10 +64,10 @@ Replace the `screen` state in `App.tsx` with React Router, so F5 keeps the page 
 - **The return target is React Router `location.state`, set by the guard.** A crafted link cannot set it, so no URL-checking code is needed. It survives F5.
 - **`<BrowserRouter useTransitions={false}>` with `<Routes>`** (v7, import from `react-router`). We use no loaders. The prop matters: by default v7 wraps navigation in `startTransition`, which breaks an input controlled by the URL and lets the guard redirect to `/login` during logout. On logout, navigate and clear the user in the same tick.
 - **StudyRoom is mounted once for the whole login, above the routed pages, hidden unless the path is under `/rooms`.** Today opening Landing unmounts it and drops the room; Back can now reach `/`, so it must survive there too (ARCHITECTURE rule 9). The shell therefore keeps one stable tree position for StudyRoom and drops only Sidebar and Topbar on `/`, `/login`, `/register` and not-found. Render none of the shell when logged out, because jsdom tests see `hidden` elements.
-- **StudyRoom does not import the router.** It gets two optional props: the room id from the URL, and a callback with the current room id or `null`. The shell does the navigation. Existing tests that render `<StudyRoom>` alone keep working.
+- **StudyRoom does not import the router.** It gets optional props: the room id from the URL, a callback when the current room changes (id after a join, `null` after leave or close), and one for "Back to rooms". The shell does the navigation. Existing tests that render `<StudyRoom>` alone keep working.
 - **Page components keep their props and files.** Small route wrappers in `src/app/` pass `searchQuery`, `setScreen` and so on. Sidebar and Topbar keep `currentScreen`/`setScreen`; the shell maps `ScreenId` to a path. `src/App.tsx` stays as a thin composition, because tests import it.
 - **Session restore uses a "started" ref, with no cancel on unmount.** The backend rotates refresh tokens, so the second StrictMode call would be rejected and log the user out.
-- **A link join uses camera and mic exactly like the Join button.** `useLocalMedia` cannot turn media on after joining without it. Spec 026 adds a preview step.
+- **A link or F5 never starts the camera and mic by itself.** It shows the join screen, and the click joins with media exactly like the lobby's Join button. Spec 026 turns this screen into the real preview (topic, phase, people, silent join) once the preview endpoint exists.
 - **Query defaults:** `retry: false` (as today), `staleTime: 0`, refetch on mount and focus. One `createQueryClient()` in `src/lib/queryClient.ts`, used by the app and the tests; the app creates one client per `App` mount.
 - **Keys and options live in one file, `src/services/queries.ts`** (`queryOptions` objects): `['rooms','lobby']`, `['rooms','last-session']`, `['rooms','knowledge-feed']`, `['topics','trending']`, `['me','profile' | 'metrics' | 'skill-tree' | 'feed' | 'achievements']`.
 
@@ -78,7 +79,7 @@ Replace the `screen` state in `App.tsx` with React Router, so F5 keeps the page 
 | save profile | merge the PUT response into `['me','profile']` with `setQueryData`; if nothing is cached, invalidate it instead |
 | logout | `queryClient.clear()` |
 
-- **`useLobby` keeps its signature and return value**, built on `useQuery` with `enabled: Boolean(currentUser) && active`. `loadLobby` refetches both queries. `isLobbyLoading` is true for the first load and for `loadLobby`, not for background refetches.
+- **`useLobby` keeps its signature and return value**, built on `useQuery` with `enabled: Boolean(currentUser) && active`. StudyRoom passes `active` as false in a room and on the join screen. `loadLobby` refetches both queries. `isLobbyLoading` is true for the first load and for `loadLobby`, not for background refetches.
 - **Explore's "Join Room" buttons still open the lobby.** Joining straight from Explore belongs to spec 026.
 - **The search box is empty on pages other than Explore**, since the text now lives in Explore's URL. Search is the only Explore filter today, so `q` is the only parameter.
 - Animate pages with the `useOutlet()` element, not `<Outlet/>`, inside `AnimatePresence`: `<Outlet/>` would show the new page during the old page's exit. Key it by page, not by the full URL, so typing in search does not remount Explore.
@@ -88,7 +89,7 @@ Replace the `screen` state in `App.tsx` with React Router, so F5 keeps the page 
   - `frontend/src/app/**` (new: `router.tsx`, `providers.tsx`, `layout.tsx`, plus a session context file if needed), `frontend/src/App.tsx`
   - `frontend/src/lib/queryClient.ts` (new), `frontend/src/services/queries.ts` (new)
   - `frontend/src/services/roomService.ts` (only `encodeURIComponent` on the ids in the join and leave paths)
-  - `frontend/src/pages/{Explore,Dashboard,Profile,StudyRoom}.tsx`, `frontend/src/features/study-room/hooks/useLobby.ts`, `frontend/src/features/study-room/types.ts` (props only)
+  - `frontend/src/pages/{Explore,Dashboard,Profile,StudyRoom}.tsx`, `frontend/src/features/study-room/hooks/useLobby.ts`, `frontend/src/features/study-room/types.ts` (props only), `frontend/src/features/study-room/components/JoinRoomView.tsx` (new, the join screen)
   - the test files listed under Tests
 - Must not touch: `frontend/src/lib/http.ts`, `frontend/src/lib/socket.ts`, the other `study-room/hooks/*`, `frontend/src/components/**`, `frontend/src/pages/{Login,Landing}.tsx`, `frontend/e2e/flows.spec.ts-snapshots/**`, `package.json` and lockfiles, `packages/**`, `backend/**`, `docs/**`
 
@@ -103,9 +104,9 @@ Worker commits `test(020)` red first; tests are read-only after that commit.
 
 **New tests:**
 - `frontend/tests/app/routing.test.tsx` (renders `<App/>`, sets the URL first with `history.pushState`): restore before redirect; one refresh under `StrictMode`; guard and return with query; `/login?next=` ignored; toggle keeps the return target and form; logout to `/` and an empty cache for the next user; not found; `?q=` restore, `replace` vs push, clear, and typing in the middle of the text.
-- `frontend/tests/app/room-routing.test.tsx` (`<App/>`, fake socket): link join sends one POST and one emit under `StrictMode`; failed join goes to `/rooms` with the message; room survives Dashboard, `/` and Back; `/rooms/B` while in A; Leave then Back does not join; `room:closed` on Dashboard stays on Dashboard; the encoded id case.
+- `frontend/tests/app/room-routing.test.tsx` (`<App/>`, fake socket): a room link shows the join screen with no POST, no emit and no `getUserMedia` call; clicking Join sends one POST and one emit; a failed join shows the message and can be retried; "Back to rooms" opens the lobby; Join in the lobby enters directly; room survives Dashboard, `/` and Back; `/rooms/B` while in A; Leave then Back shows the join screen without joining; `room:closed` on Dashboard stays on Dashboard; the encoded id case.
 - `frontend/tests/app/queries.test.tsx`: Dashboard shows new metrics after leaving and returning, and after a `visibilitychange`; Explore's 10 s poll (fake timers) keeps content on screen; failed first load shows the error line, failed refetch keeps data; three parallel 401s cause one refresh and one retry each; profile save shows the new headline.
-- `frontend/e2e/router.spec.ts` (reuses `mock-api` and `fake-socket-io`; override single routes with `page.route` in the test): F5 on `/dashboard`; `/rooms/room-1` logged out, then login, then in the room; F5 in the room rejoins; in the room, Dashboard, browser Back, chat text still there and one join POST in total.
+- `frontend/e2e/router.spec.ts` (reuses `mock-api` and `fake-socket-io`; override single routes with `page.route` in the test): F5 on `/dashboard`; `/rooms/room-1` logged out, then login, then the join screen (axe clean, no overflow at 375 px), then Join, then in the room; F5 in the room shows the join screen; in the room, Dashboard, browser Back, chat text still there and one join POST in total.
 - Runner setup: none (`react-router` 7 and `@tanstack/react-query` 5 come from spec 013).
 
 ## Contract changes
@@ -118,7 +119,6 @@ Worker commits `test(020)` red first; tests are read-only after that commit.
 - Never: edit or delete tests after the red commit, update snapshots, write `docs/memory` or `docs/specs`, touch lockfiles, commit secrets, push or merge.
 
 ## Open questions
-- Should a link or F5 join with the camera and mic off? Default: same as the Join button, until the preview step in spec 026.
 - When the session expires for good while a page is open, today the page just stops updating. Default: keep that; the next F5 goes to `/login`.
 - Production hosting must serve `index.html` for unknown paths. Default: spec 029 (Vite dev and preview already do).
 
@@ -135,8 +135,8 @@ With `playwright-cli` at 1440x900 on `http://127.0.0.1:3000`. Screenshots go to 
 1. Logged out, open `/dashboard?x=1` -> `/login`; log in -> `/dashboard?x=1`. F5 -> same page, still logged in. Save `f5-dashboard.png`.
 2. Type a topic in the Topbar on Dashboard -> `/explore?q=...` with filtered results; F5 -> same results. Save `explore-q.png`.
 3. Create a room -> `/rooms/<id>`; send a chat message; open Dashboard, then browser Back -> the message is still there. Save `room-after-back.png`.
-4. Copy the room URL to a second browser session as another user -> login, then in the same room. Save `room-link.png`.
-5. Leave -> `/rooms`; browser Back until the old room URL -> the lobby, not the room. Save `back-after-leave.png`.
+4. Copy the room URL to a second browser session as another user -> login, then the join screen with no camera prompt (save `join-screen.png`); click "Join room" -> in the same room. Save `room-link.png`. F5 -> the join screen again.
+5. Leave -> `/rooms`; browser Back until the old room URL -> the join screen, not the room. Save `back-after-leave.png`.
 6. Open `/nope` -> not-found page. Save `not-found.png`.
 
 ## Evidence required in worker_done (one consolidated report)
