@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import type { PomodoroState, RoomPreviewResponse } from '@nexus/contracts';
+import { waitForFiniteAnimations } from './helpers/animations';
 import { enterThroughPreview, PREVIEW_MARKER } from './helpers/entry';
 import { installFakeSocketIo, type FakeSocketIoOptions } from './helpers/fake-socket-io';
 import { installMockApi } from './helpers/mock-api';
@@ -29,8 +30,8 @@ async function logIn(page: Page, options: FakeSocketIoOptions = {}) {
   return socket;
 }
 
-async function check(page: Page, label: string) {
-  const axe = await new AxeBuilder({ page }).withTags(WCAG_TAGS).analyze();
+async function check(page: Page, label: string, disabledRules: string[] = []) {
+  const axe = await new AxeBuilder({ page }).withTags(WCAG_TAGS).disableRules(disabledRules).analyze();
   expect(axe.violations, `${label}: axe`).toEqual([]);
   const overflow = await page.evaluate(
     () => document.documentElement.scrollWidth - window.innerWidth,
@@ -121,7 +122,9 @@ test.describe('Spec 028: Explore, preview, focus and break', () => {
       page.getByRole('combobox', { name: 'State' }),
     ]);
     await level.click();
-    await check(page, 'explore with a filter open');
+    // An open Radix Select aria-hides the page behind its focus trap: that one rule is off here.
+    await waitForFiniteAnimations(page);
+    await check(page, 'explore with a filter open', ['aria-hidden-focus']);
     await page.getByRole('option', { name: 'Intermediate' }).click();
     await expect(page).toHaveURL(/level=intermediate/);
     await check(page, 'explore filtered');

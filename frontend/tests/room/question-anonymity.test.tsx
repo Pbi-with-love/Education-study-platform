@@ -167,6 +167,7 @@ describe('Spec 027: Question anonymity guarantee', () => {
       myQuestions: { askedIds: [], votedIds: [] },
     });
     cleanup();
+    window.history.replaceState(null, '', '/rooms');
     fakeSocket.reset();
     const htmlAskB = await renderQuestionsPanelAs(userC, {
       questions: [qBase],
@@ -180,6 +181,7 @@ describe('Spec 027: Question anonymity guarantee', () => {
     expect(htmlAskA).not.toContain('user-b');
     expect(htmlAskA).not.toContain('Asked by you');
     cleanup();
+    window.history.replaceState(null, '', '/rooms');
     fakeSocket.reset();
 
     // 2. After vote, answer, and accept (same visible message & acceptedAnswer)
@@ -213,6 +215,7 @@ describe('Spec 027: Question anonymity guarantee', () => {
       myQuestions: { askedIds: [], votedIds: ['q-anon-1'] },
     });
     cleanup();
+    window.history.replaceState(null, '', '/rooms');
     fakeSocket.reset();
     const htmlAfterB = await renderQuestionsPanelAs(userC, {
       questions: [qAccepted],

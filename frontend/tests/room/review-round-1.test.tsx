@@ -34,7 +34,7 @@ vi.mock('socket.io-client', () => ({
 }));
 
 import StudyRoom from '../helpers/room';
-import { enterThroughPreview, joinFromLobby, PREVIEW_MARKER } from '../helpers/entry';
+import { enterThroughPreview, PREVIEW_MARKER } from '../helpers/entry';
 
 function makeLiveState(): RoomState {
   const started = roomReducer(initialRoomState, {
@@ -291,7 +291,7 @@ describe('Spec 022 Review Round 1', () => {
       expect(await screen.findByText('DSA - Graph Sprint')).toBeInTheDocument();
 
       // Choose the microphone on the preview and join room A: the prompt comes after its snapshot
-      await joinFromLobby(user);
+      await user.click(await screen.findByRole('button', { name: /^Join room$/i }));
       await screen.findByText(PREVIEW_MARKER);
       await user.click(screen.getByRole('switch', { name: 'Microphone' }));
       await enterThroughPreview(user);

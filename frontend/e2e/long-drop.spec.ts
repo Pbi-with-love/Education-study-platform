@@ -74,7 +74,7 @@ test.describe('Spec 027b: Long drop, reliable repeat, and history pagination', (
     socket.setChatAckMode('normal');
     socket.restore();
     await page.evaluate(() => window.dispatchEvent(new Event('online')));
-    await expect(page.getByRole('status')).toHaveText('', { timeout: 5_000 });
+    await expect(page.getByRole('status')).toContainText('You are back in the room.', { timeout: 5_000 });
 
     // Wait for missed banner & settled repeat
     const chatList = page.locator('aside:has-text("Live Chat") .overflow-y-auto');
