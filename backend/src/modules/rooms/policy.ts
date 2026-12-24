@@ -11,18 +11,20 @@ export type Access = 'controller' | 'viewer' | 'member' | 'host';
 
 export function canEnter(
   room: { status: string; visibility: string; host_user_id: string; max_capacity: number } | undefined,
-  { userId, memberStatus, isGroupMember, invite, inside, insideCount, silent }: {
+  { userId, memberStatus, isGroupMember, invite, inside, insideCount, silent, hasPass }: {
     userId: string;
     isGroupMember: boolean;
     memberStatus: string | null | undefined;
     invite: 'none' | 'valid' | 'invalid';
     silent: boolean;
+    hasPass?: boolean;
     inside: boolean;
     insideCount: number;
   },
 ): ErrorCode | null {
   if (!room) return 'ROOM_NOT_FOUND';
   if (!isOpen(room)) return 'ROOM_CLOSED';
+  if (silent && hasPass) return null;
   if (memberStatus === 'banned') return 'BANNED';
   if (isHost(room, userId)) return null;
   if (room.visibility !== 'public' && memberStatus !== 'active' && !isGroupMember) {

@@ -21,6 +21,7 @@ test('registration, login, refresh rotation and logout', async () => {
     accessToken: str,
     user: {
       id: str,
+      role: 'user',
       email,
       username,
       displayName: 'Ada',

@@ -2,7 +2,7 @@ import { test, expect, vi } from 'vitest';
 import pg from 'pg';
 import { api, register, createRoom, db } from '../../helpers/fixtures.ts';
 import { drain } from '../../helpers/events.ts';
-import { connect } from '../../helpers/socket.ts';
+import { client, connect, waitFor } from '../../helpers/socket.ts';
 const rooms = '/api/rooms';
 test('busy rooms outrank newest rooms, history keeps eight', async () => {
   await db.query("UPDATE study_rooms SET visibility='private'");
@@ -207,6 +207,6 @@ test('malformed JSON and suspended account transport rules', async () => {
     message: 'Invalid request body.',
   });
   await db.query("UPDATE users SET status='suspended' WHERE id=$1", [host.user.id]);
-  await api.get(rooms).set(host.auth).expect(401);
-  expect((await connect(host.token)).connected).toBe(true);
+  expect((await api.get(rooms).set(host.auth).expect(403)).body).toMatchObject({code:'SUSPENDED',until:null});
+  expect(await waitFor(client(host.token),'connect_error')).toMatchObject({data:{code:'SUSPENDED',until:null}});
 });

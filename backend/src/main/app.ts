@@ -6,7 +6,7 @@ import type { Router, RequestHandler } from 'express';
 export function createApp({
   logger, allowedOrigin,
   probe,
-  authRoutes,
+  authRoutes, adminRoutes,
   authenticate,
   groupRoutes,
   inviteRoutes,
@@ -20,6 +20,7 @@ export function createApp({
   allowedOrigin: string;
   probe: () => Promise<{ database: string; time: Date }>;
   authRoutes: Router;
+  adminRoutes: Router;
   authenticate: RequestHandler;
   groupRoutes: Router[];
   inviteRoutes: Router;
@@ -66,6 +67,7 @@ export function createApp({
     }
   });
 
+  app.use('/api/admin', mount, authenticate, adminRoutes);
   app.use('/api/auth', mount, json, authRoutes);
   app.use('/api/groups', mount, authenticate, json, ...groupRoutes);
   app.use('/api/reports', mount, authenticate, json, reportRoutes);

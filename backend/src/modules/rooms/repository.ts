@@ -148,6 +148,14 @@ function methods(db: Database) {
         [[...live.keys()], values.map(v => v.online), values.map(v => v.state), topic, level, state, q, (page-1)*12, preferred],
       );
     },
+    allRooms({q,status,page}: import('@nexus/contracts').AdminRoomsQuery) {
+      return db.query<RoomRow>(`SELECT sr.*,t.name AS topic_name FROM study_rooms sr
+        LEFT JOIN room_topics rt ON rt.room_id=sr.id AND rt.is_primary
+        LEFT JOIN topics t ON t.id=rt.topic_id
+        WHERE sr.status=$1 AND ($2::text IS NULL OR strpos(lower(sr.title),lower($2))>0)
+        ORDER BY sr.created_at DESC,sr.id DESC LIMIT 21 OFFSET $3`,
+        [status === 'closed' ? 'archived' : 'active',q,(page-1)*20]);
+    },
     history(userId: string) {
       return db.query<RoomRow>(
         `
@@ -427,3 +435,39 @@ export function createRoomRepository(pool: Pool) {
   return transactional(pool, methods);
 }
 export type RoomRepository = ReturnType<typeof createRoomRepository>;
+
+type AdminRow = Omit<import('@nexus/contracts').AdminReport,
+  'contentState'|'reportedUser'|'handledBy'|'handledAt'|'createdAt'> & {
+  subject: string | null; handler: string | null; handledAt: Date | null; createdAt: Date;
+};
+
+export async function reportsAbout(userId: string, tx: Database) {
+  return (await tx.query<Id>('SELECT id FROM reports WHERE reported_user_id=$1',[userId])).rows.map(r=>r.id);
+}
+
+export async function adminReports(userId: string, query: import('@nexus/contracts').AdminReportsQuery | Id, tx: Database) {
+  const before = 'before' in query ? query.before : undefined;
+  if (before && !(await tx.query('SELECT 1 FROM reports WHERE id=$1 AND reported_user_id IS DISTINCT FROM $2',
+    [before,userId])).rowCount) return;
+  return (await tx.query<AdminRow>(`SELECT r.id,r.status,r.target_type AS "targetType",r.target_id AS "targetId",
+    r.reason,r.content,r.is_anonymous AS "isAnonymous",CASE WHEN NOT r.is_anonymous THEN r.reported_user_id END AS subject,
+    json_build_object('id',s.id,'slug',s.slug,'title',s.title,'visibility',s.visibility,'status',s.status) AS room,
+    r.created_at AS "createdAt",r.handled_by AS handler,r.handled_at AS "handledAt",r.note
+    FROM reports r JOIN study_rooms s ON s.id=r.room_id
+    WHERE r.reported_user_id IS DISTINCT FROM $1 AND (r.id=$2 OR r.status=$3)
+      AND ($4::uuid IS NULL OR (r.created_at,r.id)<(SELECT created_at,id FROM reports WHERE id=$4))
+    ORDER BY r.created_at DESC,r.id DESC LIMIT 21`,
+  [userId,'id' in query ? query.id : null,'status' in query ? query.status : null,before])).rows;
+}
+
+export async function reportForUpdate(userId: string, id: string, tx: Database) {
+  await tx.query('SELECT id FROM reports WHERE id=$1 FOR UPDATE',[id]);
+  return (await tx.query<Pick<AdminRow,'targetId'|'targetType'|'status'|'isAnonymous'> & { roomId: string; isSelf: boolean }>(
+    `SELECT target_type AS "targetType",target_id AS "targetId",status,room_id AS "roomId",is_anonymous AS "isAnonymous",
+      reported_user_id IS NOT DISTINCT FROM $2 AS "isSelf" FROM reports WHERE id=$1`, [id,userId])).rows[0];
+}
+
+export function handleReport(userId: string, id: string, input: import('@nexus/contracts').AdminHandle, tx: Database) {
+  return tx.query('UPDATE reports SET status=$2,note=$3,handled_by=$4,handled_at=clock_timestamp() WHERE id=$1',
+    [id,input.status,input.note,userId]);
+}

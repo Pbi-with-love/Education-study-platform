@@ -5,6 +5,7 @@ import type { Pipeline } from '../../platform/pipeline.ts';
 import { slidingWindow } from '../../platform/limiter.ts';
 import type { Access, Rooms } from '../rooms/index.ts';
 import type { Sessions } from '../sessions/index.ts';
+import { AppError } from '../../platform/appError.ts';
 import { createQuestionService } from './questions.ts';
 import { createDiscussionService } from './service.ts';
 import { createDiscussionRepository } from './repository.ts';
@@ -21,14 +22,42 @@ export function createDiscussionModule({
   io: RoomServer;
   identity: Pick<Identity, 'publicProfiles'>;
   rooms: Pick<Rooms, 'roomTitles' | 'publicRoomIds' | 'readAccess' | 'memberRoles' | 'lockRoom'>;
-  sessions: Pick<Sessions, 'lockDiscussion' | 'controller' | 'rhythm'>;
+  sessions: Pick<Sessions, 'lockCurrentSession' | 'lockDiscussion' | 'controller' | 'rhythm'>;
 }) {
   const repo = createDiscussionRepository(pool);
   const questions = createQuestionService(repo, identity, sessions, rooms);
   const service = createDiscussionService(repo, identity, questions, rooms);
   const allowAsk = slidingWindow(5, 60_000);
   const allowChat = slidingWindow(5, 5000);
+  type Text = { roomId: string; type: 'message'|'question'; id: string };
+  async function moderate({roomId,type,id}: Text, hide: boolean, tx: Database) {
+    const client = repo.within(tx);
+    await rooms.lockRoom(roomId,tx);
+    const current = await sessions.lockCurrentSession(roomId,tx);
+    const row = await client.lockContent(roomId,type,id);
+    if (!row || (row.deleted && !row.hidden)) {
+      if (type === 'question') throw new AppError('QUESTION_NOT_FOUND','Question not found.',404);
+      throw new AppError('MESSAGE_NOT_FOUND',undefined,404);
+    }
+    if (row.hidden === hide) return;
+    if (!hide) {
+      await client.restoreContent(type,id);
+      return () => {};
+    }
+    if (type === 'question') {
+      await client.deleteQuestion(id,true);
+      return () => { io.to(roomId).emit('question:deleted',{roomId,questionId:id}); };
+    }
+    const { question_id } = (await client.deleteMessage(roomId,id,true)).rows[0];
+    const question = current && question_id ? (await questions.load(current,question_id,tx))[0] : undefined;
+    return () => {
+      io.to(roomId).emit('message:deleted',{roomId,messageId:id});
+      if (question) io.to(roomId).emit('question:updated',{roomId,question});
+    };
+  }
   return {
+    hideContent: (text: Text, tx: Database) => moderate(text,true,tx),
+    restoreContent: (text: Text, tx: Database) => moderate(text,false,tx),
     exportData: (userId: string, tx: Database) => repo.within(tx).ownData(userId),
     async release(userId: string, tx: Database) {
       await repo.within(tx).forgetAuthor(userId);
@@ -45,3 +74,4 @@ export function createDiscussionModule({
   };
 }
 export type Discussion = ReturnType<typeof createDiscussionModule>;
+export { contentStates } from './repository.ts';

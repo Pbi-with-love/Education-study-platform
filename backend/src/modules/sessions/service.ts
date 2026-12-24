@@ -35,13 +35,14 @@ export type PresencePorts = {
   announce(roomId: string, closed: Departure): void;
 };
 export type SessionPorts = {
+  suspendedIds?: Identity['suspendedIds'];
   rooms: Pick<Rooms, 'isChill' | 'isBanned' | 'roomTitles' | 'lockRoom' | 'memberRoles' | 'admitMember' | 'touchMember' | 'requireSocketMember' | 'recheckSocketMember' | 'groupIdOf' | 'groupRoomIds'>;
   recentMessages: (roomId: string, tx: Database) => Promise<JoinMessage[]>;
 };
 export function createSessionService({
   repo,
   rooms,
-  recentMessages,
+  recentMessages, suspendedIds,
   presence, logger,
 }: SessionPorts & { repo: SessionRepository; logger?: Logger; presence?: PresencePorts }) {
   const startSession: RoomSessions['startSession'] = async (room, tx) => {
@@ -149,6 +150,9 @@ export function createSessionService({
     const [{ rows }, roles] = await Promise.all([
       (tx ? repo.within(tx) : repo).controlStays(roomIds), rooms.memberRoles(roomIds, tx),
     ]);
+    const hosts = [...roles.values()].flatMap(members =>
+      [...members].flatMap(([id,role]) => role === 'host' ? [id] : []));
+    const unavailable = hosts.length ? await suspendedIds?.(hosts,tx) : undefined;
     const byRoom = new Map<string, typeof rows>();
     for (const row of rows) {
       const group = byRoom.get(row.room_id) ?? [];
@@ -159,7 +163,7 @@ export function createSessionService({
       const members = roles.get(roomId)!;
       const host = [...members].find(([, role]) => role === 'host')?.[0] ?? null;
       const stays = byRoom.get(roomId) ?? [];
-      const away = stays.find(row => row.user_id === host)?.away_ms ?? null;
+      const away = host && unavailable?.has(host) ? null : stays.find(row => row.user_id === host)?.away_ms ?? null;
       const visible = new Set(tabs.filter(tab => tab.socketId).map(tab => tab.userId));
       const candidates = stays.flatMap(({ user_id: userId, joined }) => {
         const role = members.get(userId);
@@ -200,8 +204,8 @@ export function createSessionService({
       state: stateOf(row.cycle_type), ...timerSnapshot(row, await rooms.isChill(roomId)),
     };
   };
-  const liveRooms: RoomSessions['liveRooms'] = async () => {
-    const { rows } = await repo.liveRooms();
+  const liveRooms: RoomSessions['liveRooms'] = async (tx) => {
+    const { rows } = await (tx ? repo.within(tx) : repo).liveRooms();
     const users = onlineBySession();
     return new Map(rows.map(row => [row.room_id, {
       sessionId: row.id, online: users.get(row.id)?.size ?? 0, state: stateOf(row.cycle_type),
