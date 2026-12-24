@@ -18,6 +18,13 @@ async function loginToExplore(page: Page) {
   await expect(page.getByText('Explore the Network')).toBeVisible();
 }
 
+async function waitForRouteTransition(page: Page, outgoingText?: string) {
+  if (outgoingText) {
+    await expect(page.getByText(outgoingText)).toHaveCount(0);
+  }
+  await expect(page.locator('[role="main"] > div:not(.hidden)').first()).toHaveCSS('opacity', '1');
+}
+
 async function assertNoAxeViolations(page: Page, exclude: string[] = []) {
   let builder = new AxeBuilder({ page }).withTags(WCAG_TAGS);
   for (const selector of exclude) {
@@ -72,6 +79,7 @@ test.describe('shadcn/ui interactive & accessibility checks (Spec 021)', () => {
     await assertFocusTrap(page);
 
     // Axe clean with profile dialog open
+    await waitForRouteTransition(page, 'Explore the Network');
     await assertNoAxeViolations(page);
 
     // Page behind does not scroll while dialog is open
@@ -162,6 +170,7 @@ test.describe('shadcn/ui interactive & accessibility checks (Spec 021)', () => {
     await expect(page.getByText('Achievement unlocked')).toBeVisible();
 
     // Toast: axe clean + focusable with visible outline
+    await waitForRouteTransition(page, 'Explore the Network');
     await assertNoAxeViolations(page, ['video']);
     const toastItem = page.locator('[data-sonner-toast]').first();
     await expect(toastItem).toBeVisible();
@@ -262,7 +271,7 @@ test.describe('shadcn/ui interactive & accessibility checks (Spec 021)', () => {
     const dashboardBtn = page.locator('nav[aria-label="Primary navigation"] button', {
       hasText: 'Dashboard',
     });
-    await expect(page.locator('[role="main"] > div').first()).toHaveCSS('opacity', '1');
+    await waitForRouteTransition(page);
     await dashboardBtn.focus();
     await expect(page.getByRole('tooltip')).toBeVisible();
     await assertNoAxeViolations(page);
