@@ -1,3 +1,4 @@
+import type { AdminUsersQuery, SystemRole } from '@nexus/contracts';
 import { transactional, type Database } from '../../platform/db.ts';
 import type { Pool } from 'pg';
 import type { CurrentUser as AuthRow } from '../../platform/currentUser.ts';
@@ -27,6 +28,7 @@ function methods(db: Database) {
     async exportOwn(userId: string) {
       const one = async (sql: string) => (await db.query(sql, [userId])).rows[0] ?? null;
       return {
+        role: (await one('SELECT role FROM users WHERE id=$1'))?.role,
         account: await one('SELECT id,email,created_at AS "createdAt" FROM users WHERE id=$1'),
         profile: await one(`SELECT username,display_name AS "displayName",bio,headline,avatar_url AS "avatarUrl",locale,
           level,reputation_score AS "reputationScore",visibility FROM user_profiles WHERE user_id=$1`),
@@ -117,7 +119,7 @@ function methods(db: Database) {
         `
       SELECT
         u.id,
-        u.email,
+        u.email, u.role,
         u.password_hash,
         up.username,
         up.display_name,
@@ -137,7 +139,7 @@ function methods(db: Database) {
         `
       SELECT
         u.id,
-        u.email,
+        u.email, u.role,
         up.username,
         up.display_name,
         up.avatar_url,
@@ -162,11 +164,11 @@ function methods(db: Database) {
       );
     },
     insertUser(email: string, passwordHash: string) {
-      return db.query<{ id: string; email: string }>(
+      return db.query<{ id: string; email: string; role: SystemRole }>(
         `
         INSERT INTO users (email, password_hash)
         VALUES ($1, $2)
-        RETURNING id, email
+        RETURNING id, email, role
       `,
         [email, passwordHash],
       );
@@ -178,7 +180,7 @@ function methods(db: Database) {
       headline: string,
       avatarUrl: string,
     ) {
-      return db.query<Omit<AuthRow, 'id' | 'email'>>(
+      return db.query<Omit<AuthRow, 'id' | 'email' | 'role'>>(
         `
         INSERT INTO user_profiles (
           user_id,
@@ -214,7 +216,7 @@ function methods(db: Database) {
         `
         SELECT
           u.id,
-          u.email,
+          u.email, u.role,
           up.username,
           up.display_name,
           up.avatar_url,
@@ -234,3 +236,35 @@ export function createAuthRepository(pool: Pool) {
   return transactional(pool, methods);
 }
 export type AuthRepository = ReturnType<typeof createAuthRepository>;
+
+// Separate two-integer advisory namespace from progress's per-user bigint keys.
+export function lockAdmins(tx: Database) {
+  return tx.query('SELECT pg_advisory_xact_lock(55, 1)');
+}
+
+export async function countAdmins(tx: Database) {
+  return (await tx.query<{ count: number }>("SELECT count(*)::int FROM users WHERE role='admin'")).rows[0].count;
+}
+
+export async function systemRole(userId: string, tx: Database) {
+  await tx.query('SELECT id FROM users WHERE id=$1 FOR SHARE',[userId]);
+  return (await tx.query<{ role: SystemRole; status: string }>('SELECT role,status FROM users WHERE id=$1',[userId])).rows[0];
+}
+
+export async function accountByEmail(email: string, tx: Database) {
+  return (await tx.query<{ id: string }>('SELECT id FROM users WHERE email=$1',[email])).rows[0]?.id;
+}
+
+export function setSystemRole(userId: string, role: SystemRole, tx: Database) {
+  return tx.query('UPDATE users SET role=$2 WHERE id=$1',[userId,role]);
+}
+
+export async function findUsers(query: AdminUsersQuery | { id: string }, tx: Database) {
+  const result = await tx.query<{ userId: string; username: string; displayName: string; avatarUrl: string | null;
+    role: SystemRole; createdAt: Date }>(
+    `SELECT u.id AS "userId",p.username,p.display_name AS "displayName",p.avatar_url AS "avatarUrl",
+      u.role,u.created_at AS "createdAt" FROM users u JOIN user_profiles p ON p.user_id=u.id
+      WHERE u.id=$1 OR u.role=$2 OR strpos(lower(p.username),lower($3))>0 OR strpos(lower(p.display_name),lower($3))>0
+      ORDER BY p.username LIMIT 50`,['id' in query ? query.id : null,'role' in query ? query.role : null,'q' in query ? query.q : null]);
+  return result.rows.map(({role,createdAt,...person}) => ({role,createdAt:createdAt.toISOString(),person}));
+}

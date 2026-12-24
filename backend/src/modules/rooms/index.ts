@@ -32,6 +32,7 @@ export function createRoomsModule({
     countJoinedRooms,
   } = service;
   return {
+    allRooms: service.allRooms, closeByAdmin: service.closeByAdmin,
     account: createRoomAccount(repo, deps.sessions, deps.announceClosed),
     ...createHttp(service, createTopicService({ repo }), createReportService(repo, deps.identity, reportedContent)),
     roleGuard: roleGuard(service),
@@ -52,3 +53,4 @@ export function createRoomsModule({
   };
 }
 export type Rooms = ReturnType<typeof createRoomsModule>;
+export { adminReports, reportsAbout, reportForUpdate, handleReport } from './repository.ts';

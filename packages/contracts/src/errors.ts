@@ -1,4 +1,8 @@
 export type ErrorCode =
+  | 'NOT_ADMIN'
+  | 'LAST_ADMIN'
+  | 'REPORT_HANDLED'
+  | 'REPORT_NOT_FOUND'
   | 'UNAUTHENTICATED'
   | 'INVALID_CREDENTIALS'
   | 'WRONG_PASSWORD'

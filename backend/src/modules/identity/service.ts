@@ -43,6 +43,7 @@ export function createAuthService({
     return {
       id: row.id,
       email: row.email,
+      role: row.role,
       username: row.username,
       displayName: row.display_name,
       avatarUrl: row.avatar_url,

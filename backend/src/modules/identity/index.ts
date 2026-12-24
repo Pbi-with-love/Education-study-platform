@@ -45,3 +45,4 @@ export function createIdentityModule({
 }
 export type Identity = ReturnType<typeof createIdentityModule>;
 export type OwnProfile = Awaited<ReturnType<Identity['ownProfile']>>;
+export { lockAdmins, countAdmins, systemRole, setSystemRole, findUsers, accountByEmail } from './repository.ts';

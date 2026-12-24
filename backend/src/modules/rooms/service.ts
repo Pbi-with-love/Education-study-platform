@@ -101,7 +101,7 @@ export function createRoomService({
   repo: RoomRepository;
   identity: Pick<Identity, 'requireAccount' | 'publicProfiles' | 'topicIds'>;
   sessions: RoomSessions;
-  announceClosed: (roomId: string, userId: string, closed: ClosedStays) => void;
+  announceClosed: (roomId: string, userId: string | null, closed: ClosedStays) => void;
 }) {
   async function getRoomLobby(userId: string, query: RoomsQuery = { page: 1 }) {
     const live = await sessions.liveRooms();
@@ -306,25 +306,34 @@ export function createRoomService({
     });
   }
 
+  async function close(userId: string | null, roomId: string, tx: Database) {
+    const client = repo.within(tx);
+    await client.lockForEntry(roomId);
+    const room = (await client.findRoom(roomId)).rows[0];
+    if (!room) throw new AppError('ROOM_NOT_FOUND');
+    if (userId && !policy.isHost(room, userId))
+      throw new AppError('NOT_HOST', 'Only the room creator can close this room.');
+    if (!userId && !policy.isOpen(room)) throw roomClosedError();
+    await client.archive(roomId);
+    const closed = await sessions.endSessions(roomId, tx);
+    return () => announceClosed(roomId, userId, closed);
+  }
+
   async function closeRoom(userId: string, roomId: string) {
-    const closed = await repo.transaction(async (client, tx) => {
-      const roomResult = await client.lockForEntry(roomId);
-      const room = roomResult.rows[0] || null;
-
-      if (!room) {
-        throw new AppError('ROOM_NOT_FOUND');
-      }
-
-      if (!policy.isHost(room, userId)) {
-        throw new AppError('NOT_HOST', 'Only the room creator can close this room.');
-      }
-
-      await client.archive(roomId);
-
-      return sessions.endSessions(roomId, tx);
-    });
-    announceClosed(roomId, userId, closed);
+    const announce = await repo.transaction((_, tx) => close(userId, roomId, tx));
+    announce();
     return { ok: true, roomId, message: 'Room closed successfully.' };
+  }
+
+  async function allRooms(query: import('@nexus/contracts').AdminRoomsQuery, tx: Database) {
+    const { rows } = await repo.within(tx).allRooms(query);
+    const profiles = await identity.publicProfiles(rows.map(row => row.host_user_id), tx);
+    const live = await sessions.liveRooms();
+    return { rooms: rows.slice(0,20).map(row => {
+      const session = live.get(row.id);
+      return mapRoom({ ...row, host_name: nameHost(row.host_user_id, profiles.get(row.host_user_id)),
+        state: session?.state, participant_count: session?.online ?? 0, active_session_id: session?.sessionId ?? null });
+    }), hasMore: rows.length > 20 };
   }
   async function access(room: RoomRow, userId: string, code?: string) {
     const who = await entrant(repo, room, userId, code);
@@ -400,7 +409,7 @@ export function createRoomService({
     changeMember,
     getRoomLobby,
     createRoom,
-    closeRoom,
+    closeRoom, allRooms, closeByAdmin: (id: string, tx: Database) => close(null, id, tx),
     preview, getLastSession,
     admitMember,
     roomTitles,

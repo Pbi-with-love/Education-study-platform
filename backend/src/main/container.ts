@@ -2,6 +2,7 @@ import { createIdentityModule } from '../modules/identity/index.ts';
 import { canSend, createRoomsModule, type Access } from '../modules/rooms/index.ts';
 import { createSessionsModule } from '../modules/sessions/index.ts';
 import { createDiscussionModule } from '../modules/discussion/index.ts';
+import { createAdminModule, exportData as moderation } from '../modules/admin/index.ts';
 import { createProgressModule } from '../modules/progress/index.ts';
 import type { config as settings } from '../platform/config.ts';
 import { createPool, probe } from '../platform/db.ts';
@@ -25,6 +26,7 @@ export function createContainer(config: typeof settings, stream?: DestinationStr
         rooms: (id, tx) => rooms.account.exportData(id, tx),
         sessions: (id, tx) => sessions.exportData(id, tx),
         discussion: (id, tx) => discussion.exportData(id, tx),
+        moderation,
         progress: (id, tx) => progress.exportData(id, tx),
       },
       releasers: [
@@ -101,6 +103,7 @@ export function createContainer(config: typeof settings, stream?: DestinationStr
     probe: () => probe(pool),
     authenticate: identity.authenticate,
     authRoutes: identity.authRoutes,
+    adminRoutes: createAdminModule(pool,identity,rooms,discussion),
     inviteRoutes: rooms.inviteRoutes,
     reportRoutes: rooms.reportRoutes,
     sessionRoutes: sessions.sessionRoutes,

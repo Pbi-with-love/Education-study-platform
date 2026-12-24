@@ -1,6 +1,10 @@
 import type { ErrorCode } from '@nexus/contracts';
 
 const messages: Partial<Record<ErrorCode, string>> = {
+  NOT_ADMIN: 'Only admins can do this.',
+  LAST_ADMIN: 'Make someone else an admin first.',
+  REPORT_HANDLED: 'This report has already been handled.',
+  REPORT_NOT_FOUND: 'Report not found.',
   UNAUTHENTICATED: 'Invalid or expired access token.',
   INVALID_CREDENTIALS: 'Invalid credentials.',
   WRONG_PASSWORD: 'The password is not correct.',
@@ -23,6 +27,10 @@ const messages: Partial<Record<ErrorCode, string>> = {
 };
 
 const statuses: Partial<Record<ErrorCode, number>> = {
+  NOT_ADMIN: 403,
+  LAST_ADMIN: 409,
+  REPORT_HANDLED: 409,
+  REPORT_NOT_FOUND: 404,
   INVALID_INPUT: 400,
   UNAUTHENTICATED: 401,
   INVALID_CREDENTIALS: 401,

@@ -2,7 +2,7 @@ import { AppError } from '../../platform/appError.ts';
 import { Conflict, isConflict, type Database } from '../../platform/db.ts';
 import { forgetUser } from '../../platform/events.ts';
 import { describeError, type Logger } from '../../platform/logger.ts';
-import type { AuthRepository } from './repository.ts';
+import { lockAdmins, countAdmins, type AuthRepository } from './repository.ts';
 import type { Passwords } from './passwords.ts';
 
 /** What the other modules add to the export and to the deletion of an account. */
@@ -31,6 +31,9 @@ export function createAccountService({ repo, passwords, logger, exporters = {}, 
 
   function erase(userId: string) {
     return repo.transaction(async (client, tx) => {
+      await lockAdmins(tx);
+      if ((await client.activeUser(userId)).rows[0]?.role === 'admin' && await countAdmins(tx) === 1)
+        throw new AppError('LAST_ADMIN');
       const after = [];
       for (const release of releasers) after.push(await release(userId, tx));
       await forgetUser(tx, userId);

@@ -291,8 +291,10 @@ export interface LastSessionRoom {
   activeSessionId: string | null;
 }
 
-export interface AuthResponse { ok: boolean; accessToken: string; user: AuthUser; }
-export interface MeResponse { ok: boolean; user: AuthUser; }
+export type SystemRole = 'user' | 'admin';
+export type SessionUser = AuthUser & { role: SystemRole };
+export interface AuthResponse { ok: boolean; accessToken: string; user: SessionUser; }
+export interface MeResponse { ok: boolean; user: SessionUser; }
 export interface LogoutResponse { ok: boolean; message: string; }
 export interface RoomLobbyResponse { ok: boolean; publicRooms: Room[]; hasMore: boolean; history: Room[]; }
 
@@ -371,4 +373,42 @@ export interface RoomReportsResponse {
   reports: (Omit<ReportPayload, 'roomId'> & {
     id: string; content: string | null; isAnonymous: boolean; reportedUser: Person | null; createdAt: string;
   })[];
+}
+
+const reportStatus = z.enum(['open','resolved','dismissed']);
+const before = z.guid().toLowerCase().optional();
+export const adminReportsQuerySchema = z.strictObject({ status: reportStatus.default('open'), before });
+export const adminActionsQuerySchema = z.strictObject({ before });
+export const adminUsersQuerySchema = z.union([
+  z.strictObject({ q: inputText().trim().min(1).max(50) }),
+  z.strictObject({ role: z.literal('admin') }),
+]);
+export const adminRoomsQuerySchema = z.strictObject({
+  q: inputText().trim().min(1).max(100).optional(),
+  status: z.enum(['active','closed']).default('active'),
+  page: z.union([z.number(),inputText().regex(/^\d+$/).transform(Number)]).pipe(z.number().int().min(1).max(100)).default(1),
+});
+export const adminHandleSchema = z.strictObject({ status: reportStatus.exclude(['open']), note: reportSchema.shape.reason });
+export const adminReasonSchema = z.strictObject({ reason: reportSchema.shape.reason });
+export const adminContentSchema = adminReasonSchema.extend({ hidden: z.boolean() });
+export const adminRoleSchema = adminReasonSchema.extend({ role: z.enum(['user','admin']) });
+export const reportParamsSchema = z.object({ reportId: z.guid().toLowerCase() });
+export const userParamsSchema = z.object({ userId: z.guid().toLowerCase() });
+export type AdminReportsQuery = z.infer<typeof adminReportsQuerySchema>;
+export type AdminRoomsQuery = z.infer<typeof adminRoomsQuerySchema>;
+export type AdminUsersQuery = z.infer<typeof adminUsersQuerySchema>;
+export type AdminHandle = z.infer<typeof adminHandleSchema>;
+export type AdminReport = RoomReportsResponse['reports'][number] & {
+  status: AdminReportsQuery['status'];
+  contentState: 'visible' | 'hidden' | 'gone' | null;
+  room: Pick<Room,'id'|'slug'|'title'|'visibility'|'status'> | null;
+  handledBy: Person | null;
+  handledAt: string | null;
+  note: string | null;
+};
+export interface AdminUser { person: Person; role: SystemRole; createdAt: string }
+export interface AdminAction {
+  id: string; action: 'role.grant'|'role.revoke'|'report.resolve'|'report.dismiss'|'content.hide'|'content.restore'|'room.close';
+  actor: Person | null; targetType: 'user'|'room'|'report'|'message'|'question'; targetId: string | null;
+  targetUser: Person | null; reportId: string | null; reason: string; createdAt: string;
 }

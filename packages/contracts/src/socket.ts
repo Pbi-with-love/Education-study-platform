@@ -199,7 +199,7 @@ export interface ServerToClientEvents {
   'pomodoro:ended': (payload: { roomId: string; cycleType?: PomodoroCycleType }) => void;
   'room:closed': (payload: {
     roomId: string;
-    closedByUserId: string;
+    closedByUserId: string | null;
     message: string;
   }) => void;
   'room:close:error': (payload: { roomId: string; message: string }) => void;

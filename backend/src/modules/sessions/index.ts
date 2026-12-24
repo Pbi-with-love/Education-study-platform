@@ -51,6 +51,9 @@ export function createSessionsModule({
       await service.attendance();
       await sockets.refreshAll();
     },
+    async lockCurrentSession(roomId: string, tx: Database) {
+      return (await repo.within(tx).activeSession(roomId)).rows[0]?.id;
+    },
     lockDiscussion: service.lockDiscussion,
     places: service.places,
     closeAttendance: service.closeAttendance,

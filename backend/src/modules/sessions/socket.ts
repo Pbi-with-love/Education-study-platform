@@ -101,11 +101,11 @@ export function createSocketHandlers(
     if (closed.resetPhase) io.to(roomId).emit('room:phase:changed', { roomId, phase: 'PROBLEM' });
   }
 
-  function announceClosed(roomId: string, closedByUserId: string, closed: Departure) {
+  function announceClosed(roomId: string, closedByUserId: string | null, closed: Departure) {
     if (closed.timerEnded?.cycleType)
       io.to(roomId).emit('pomodoro:ended', { roomId, cycleType: closed.timerEnded.cycleType });
     io.to(roomId).emit('room:closed', {
-      roomId, closedByUserId, message: 'The room host has closed this room.',
+      roomId, closedByUserId, message: closedByUserId ? 'The room host has closed this room.' : 'An admin has closed this room.',
     });
     for (const socket of members(roomId)) {
       socket.data.closed = true;
