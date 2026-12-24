@@ -1,5 +1,6 @@
 import type { PomodoroState, RoomPhase } from '@nexus/contracts';
 import { AppError } from '../../platform/appError.ts';
+import { stateOf } from './policy.ts';
 import type { Cycle } from '../../platform/socket.ts';
 import type { SessionRepository, TimerRow } from './repository.ts';
 import { recordEvents } from '../../platform/events.ts';
@@ -18,7 +19,7 @@ export async function completeCycles(
   return rows;
 }
 
-function timerState(row: TimerRow): PomodoroState | null {
+export function timerState(row: TimerRow): PomodoroState | null {
   if (row.sync_status !== 'running' && row.sync_status !== 'paused') return null;
   return {
     roomId: row.room_id, cycleType: row.cycle_type, status: row.sync_status,
@@ -26,7 +27,9 @@ function timerState(row: TimerRow): PomodoroState | null {
   };
 }
 
-export function createPomodoroService({ repo }: { repo: SessionRepository }) {
+export function createPomodoroService({ repo, isChill }: {
+  repo: SessionRepository; isChill: (roomId: string, tx?: Database) => Promise<boolean>;
+}) {
   async function command(
     action: 'start' | 'pause' | 'resume' | 'cancel', userId: string,
     { roomId, cycleType = 'focus', durationMinutes = 25 }: Cycle, sessionId: string | null,
@@ -64,17 +67,18 @@ export function createPomodoroService({ repo }: { repo: SessionRepository }) {
 
   async function snapshot(roomId: string) {
     const row = (await repo.state(roomId)).rows[0];
-    return { phase: row.phase ?? 'PROBLEM', timer: timerState(row), serverTime: row.stamp.getTime() };
+    return { phase: await isChill(roomId) ? null : row.phase ?? 'PROBLEM', timer: timerState(row), serverTime: row.stamp.getTime() };
   }
 
-  async function phase(roomId: string) {
-    const row = (await repo.phase(roomId)).rows[0];
+  async function rhythm(roomId: string, tx?: Database) {
+    const row = (await (tx ? repo.within(tx) : repo).rhythm(roomId)).rows[0];
     if (!row) throw Error('Missing session for chat');
-    return row.phase;
+    if (row.ended) return { phase: 'PROBLEM' as const, onBreak: false };
+    return { phase: await isChill(roomId, tx) ? null : row.phase, onBreak: stateOf(row.cycle_type) === 'break' };
   }
 
   async function setPhase(roomId: string, value: RoomPhase) {
-    if (!(await repo.setPhase(roomId, value)).rowCount) throw new AppError('INVALID_STATE');
+    if (await isChill(roomId) || !(await repo.setPhase(roomId, value)).rowCount) throw new AppError('INVALID_STATE');
   }
-  return { command, complete, snapshot, phase, setPhase };
+  return { command, complete, snapshot, rhythm, setPhase };
 }

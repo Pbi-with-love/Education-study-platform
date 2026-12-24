@@ -24,11 +24,11 @@ export function createSessionsModule({
       announce: (id, closed) => sockets.announce(id, closed),
     },
   });
-  const pomodoro = createPomodoroService({ repo });
+  const pomodoro = createPomodoroService({ repo, isChill: ports.rooms.isChill });
   const goals = createGoalService(repo);
   const summary = createSummaryService(repo, ports.rooms, publicProfiles, questionCounts);
   const sockets = createSocketHandlers(io, { ...service, ...goals, roomQuestions }, pomodoro);
-  const { startSession, endSessions, busyRoomIds, liveSessions,
+  const { startSession, endSessions, liveRooms,
     studyDays, studySessions, studyTotals, openStaySince, sessionUserIds } = service;
   return {
     roomRoutes: createHttp(service),
@@ -43,8 +43,7 @@ export function createSessionsModule({
     closeAttendance: service.closeAttendance,
     startSession,
     endSessions,
-    busyRoomIds,
-    liveSessions,
+    livePreview: service.livePreview, liveRooms,
     studyDays,
     studySessions,
     studyTotals,

@@ -1,6 +1,6 @@
 import type { RoomRepository } from './repository.ts';
 
-export function createTopicService({ repo }: { repo: Pick<RoomRepository, 'trending'> }) {
+export function createTopicService({ repo }: { repo: Pick<RoomRepository, 'trending' | 'listTopics'> }) {
   async function trending() {
     const result = await repo.trending();
 
@@ -17,6 +17,10 @@ export function createTopicService({ repo }: { repo: Pick<RoomRepository, 'trend
       })),
     };
   }
-  return { trending };
+  async function list() {
+    const { rows } = await repo.listTopics();
+    return { ok: true, topics: rows.map(({ level_hint, ...topic }) => ({ ...topic, levelHint: level_hint })) };
+  }
+  return { list, trending };
 }
 export type TopicService = ReturnType<typeof createTopicService>;

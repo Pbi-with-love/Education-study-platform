@@ -1,4 +1,5 @@
-import type { RoomPhase, RoomSnapshot } from '@nexus/contracts';
+import type { Sessions } from '../sessions/index.ts';
+import type { RoomSnapshot } from '@nexus/contracts';
 import type { Pipeline } from '../../platform/pipeline.ts';
 import type { RoomServer } from '../../platform/socket.ts';
 import type { Access } from '../rooms/index.ts';
@@ -9,7 +10,7 @@ export function registerDiscussion(
   pipe: Pipeline<Access>,
   io: RoomServer,
   service: DiscussionService,
-  phase: (roomId: string) => Promise<RoomPhase>,
+  rhythm: Sessions['rhythm'],
   allowChat: (userId: string) => boolean,
   questions: QuestionService,
   allowAsk: (userId: string) => boolean,
@@ -38,7 +39,7 @@ export function registerDiscussion(
     'chat:send',
     'member',
     async (payload, context) => {
-      const { message, isNew, question } = await service.sendChat(context, payload, () => phase(context.roomId));
+      const { message, isNew, question } = await service.sendChat(context, payload, () => rhythm(context.roomId));
       if (isNew) io.to(context.roomId).emit('chat:new', message);
       if (question) io.to(context.roomId).emit('question:updated', { roomId: context.roomId, question });
       // shortcut: the pipeline only types a snapshot as ack data; widen it when platform/ is in scope.

@@ -28,8 +28,8 @@ export function createContainer(config: typeof settings) {
       removeSockets: (id, userId, reason, result) => sessions.removeSockets(id, userId, reason, result),
       memberChanged: (id, userId) => sessions.memberChanged(id, userId),
       endSessions: (id, tx) => sessions.endSessions(id, tx),
-      busyRoomIds: () => sessions.busyRoomIds(),
-      liveSessions: (ids) => sessions.liveSessions(ids),
+      livePreview: (id, userId) => sessions.livePreview(id, userId),
+      liveRooms: () => sessions.liveRooms(),
     },
     announceClosed: (id, userId, closed) => sessions.announceClosed(id, userId, closed),
   });
@@ -43,7 +43,7 @@ export function createContainer(config: typeof settings) {
     messagesWithReactions: (id) => discussion.messagesWithReactions(id),
     recentMessages: (id, tx) => discussion.recentMessages(id, tx),
   });
-  const discussion = createDiscussionModule({ pool, io, identity, rooms, sessions, phase: sessions.phase });
+  const discussion = createDiscussionModule({ pool, io, identity, rooms, sessions });
   const progress = createProgressModule({
     pool, identity, rooms, sessions, discussion,
     notifyUser(userId, achievement) {

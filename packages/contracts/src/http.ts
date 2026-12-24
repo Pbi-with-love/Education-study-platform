@@ -27,16 +27,27 @@ export const createRoomSchema = z.object({
   visibility: z.enum(['public', 'private']).optional(),
   maxCapacity: z.number().int().min(2).max(20).optional(),
   topic: limited('topic', 100),
-  roomType: z.enum(['focus', 'discussion', 'mixed', 'private'], 'Invalid roomType.').optional(),
+  roomType: z.enum(['focus', 'discussion', 'mixed', 'private', 'chill'], 'Invalid roomType.').optional(),
   difficultyLevel: z.enum(['beginner', 'intermediate', 'advanced'], 'Invalid difficultyLevel.').optional(),
 });
+const roomState = z.enum(['open', 'focusing', 'break']);
+export type RoomState = z.infer<typeof roomState>;
+export const roomsQuerySchema = z.object({
+  topic: z.string().max(100).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/).optional(),
+  level: createRoomSchema.shape.difficultyLevel,
+  state: roomState.optional(),
+  q: z.string().trim().min(1).max(100).optional(),
+  page: z.string().regex(/^\d+$/).transform(Number).pipe(z.number().int().min(1).max(100)).default(1),
+});
+export type RoomsQuery = z.infer<typeof roomsQuerySchema>;
 export type CreateRoomPayload = z.infer<typeof createRoomSchema>;
 
 export const sessionParamsSchema = z.object({ sessionId: z.guid('Invalid sessionId.').toLowerCase() });
 export const roomParamsSchema = z.object({ roomId: z.guid('Invalid roomId.').toLowerCase() });
 export const inviteParamsSchema = z.object({ inviteId: z.guid('Invalid inviteId.') });
 export const memberParamsSchema = roomParamsSchema.extend({ userId: z.guid('Invalid userId.').toLowerCase() });
-export const joinRoomSchema = z.object({ inviteCode: limited('inviteCode', 64) });
+export const previewQuerySchema = z.object({ inviteCode: limited('inviteCode', 64) });
+export const joinRoomSchema = previewQuerySchema.extend({ silent: z.boolean().optional() });
 export type JoinRoomPayload = z.infer<typeof joinRoomSchema>;
 export const memberCommandSchema = z.union([
   z.strictObject({ role: z.enum(['moderator', 'member']) }),
@@ -57,7 +68,7 @@ const days = 'days must be a whole number from 1 to 90.';
 export const metricsQuerySchema = z.object({
   days: z.coerce.number(days).int(days).min(1, days).max(90, days).default(7),
 });
-export const messagesQuerySchema = z.object({ before: z.guid('Invalid before.').optional() });
+export const messagesQuerySchema = previewQuerySchema.extend({ before: z.guid('Invalid before.').optional() });
 export const leaveRoomSchema = z.object({ sessionId: z.guid('Invalid sessionId.') });
 export type LeaveRoomPayload = z.infer<typeof leaveRoomSchema>;
 
@@ -93,6 +104,7 @@ export interface Room {
   hostUserId: string;
   hostName: string;
   topic: string | null;
+  state: RoomState;
   participantCount: number;
   joinedAt?: string;
   lastJoinedAt?: string;
@@ -152,6 +164,11 @@ export interface KnowledgeFeedItem {
   roomTitle: string;
   senderName: string;
   reactionCount: number;
+}
+
+export interface TopicsResponse {
+  ok: true;
+  topics: { id: string; slug: string; name: string; category: string | null; levelHint: string | null }[];
 }
 
 export interface TrendingTopic {
@@ -240,7 +257,22 @@ export interface ActivityFeedItem {
   actor_avatar: string | null;
 }
 
+export type EntryDecision = { allowed: boolean; code: import('./errors.ts').ErrorCode | null };
+export interface RoomPreviewResponse {
+  ok: true;
+  roomId: string;
+  join: EntryDecision;
+  silent: EntryDecision;
+  preview: Pick<Room, 'slug' | 'title' | 'description' | 'topic' | 'difficultyLevel' | 'roomType' |
+    'visibility' | 'hostName' | 'maxCapacity' | 'participantCount' | 'state'> & {
+    phase: import('./socket.ts').RoomPhase | null; timer: PomodoroState | null; serverTime: number;
+  } | null;
+}
+
 export interface LastSessionRoom {
+  state: RoomState;
+  participantCount: number;
+  join: EntryDecision;
   id: string;
   title: string;
   slug: string;
@@ -256,7 +288,7 @@ export interface LastSessionRoom {
 export interface AuthResponse { ok: boolean; accessToken: string; user: AuthUser; }
 export interface MeResponse { ok: boolean; user: AuthUser; }
 export interface LogoutResponse { ok: boolean; message: string; }
-export interface RoomLobbyResponse { ok: boolean; publicRooms: Room[]; history: Room[]; }
+export interface RoomLobbyResponse { ok: boolean; publicRooms: Room[]; hasMore: boolean; history: Room[]; }
 
 export interface CreateRoomResponse { ok: boolean; room: Room; }
 export interface CloseRoomResponse { ok: boolean; roomId: string; message: string; }
@@ -277,7 +309,7 @@ export interface RoomMessagesResponse {
 export interface JoinRoomResponse {
   ok: boolean;
   room: Room;
-  sessionId: string;
+  sessionId: string | null;
   unlockedAchievement: UnlockedAchievement | null;
   messages: ChatMessage[];
 }

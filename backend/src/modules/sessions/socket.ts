@@ -163,9 +163,9 @@ export function createSocketHandlers(
     pipe.on('room:leave', 'viewer', () => leave(socket, false));
     pipe.disconnect(() => leave(socket, true));
 
-    pipe.on('room:join', 'viewer', async ({ roomId, mediaState, lurk = false, status }, { user }) => {
+    pipe.on('room:join', 'viewer', async ({ roomId, mediaState, lurk = false, status, inviteCode }, { user }) => {
       if (socket.data.roomId !== roomId || socket.data.isLurker !== lurk) await leave(socket, false);
-      const entry = await sessions.socketRoom(roomId, user.id, lurk);
+      const entry = await sessions.socketRoom(roomId, user.id, lurk, inviteCode);
       if (!socket.connected) return;
       const repeated = socket.data.ready;
       const ensureMember = () => {
@@ -175,7 +175,7 @@ export function createSocketHandlers(
       try {
         await socket.join(roomId);
         Object.assign(socket.data, { ...entry, isLurker: lurk, closed: false });
-        await sessions.recheckSocketMember(roomId, user.id);
+        await sessions.recheckSocketMember(roomId, user.id, lurk, inviteCode);
         ensureMember();
         if (!socket.connected) return;
         let seen = false;
@@ -333,7 +333,7 @@ export function createSocketHandlers(
       for (const row of await pomodoro.complete())
         io.to(row.room_id).emit('pomodoro:ended', { roomId: row.room_id, cycleType: row.cycle_type });
     },
-    phase: pomodoro.phase,
+    rhythm: pomodoro.rhythm,
   };
 }
 

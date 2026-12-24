@@ -26,7 +26,7 @@ export type RoomEndReason =
 
 interface JoinParams {
   roomId: string;
-  sessionId: string;
+  sessionId?: string;
   lurk: boolean;
   mediaState: { isMicOn: boolean; isCameraOn: boolean };
   status: ParticipantStatus;

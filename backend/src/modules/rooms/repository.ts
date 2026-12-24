@@ -1,6 +1,8 @@
+import type { RoomsQuery, RoomState } from '@nexus/contracts';
 import { transactional, type Pool, type Database } from '../../platform/db.ts';
 type Invite = { id: string; code: string; expiresAt: Date };
 type Id = { id: string };
+export type LiveRooms = Map<string, { sessionId: string; online: number; state: RoomState }>;
 export interface RoomRow extends Id {
   title: string;
   slug: string;
@@ -13,6 +15,7 @@ export interface RoomRow extends Id {
   host_user_id: string;
   host_name?: string | null;
   topic_name?: string | null;
+  state?: RoomState;
   participant_count?: string | number;
   joined_at?: Date;
   last_joined_at?: Date;
@@ -40,7 +43,9 @@ function methods(db: Database) {
         [roomId, userId, role],
       );
     },
-    publicRooms(busyIds: string[]) {
+    publicRooms(live: LiveRooms, { topic, level, state, q, page }: RoomsQuery) {
+      // shortcut: sends all live rooms to the query, revisit at thousands of live rooms
+      const values = [...live.values()];
       return db.query<RoomRow>(
         `
       SELECT
@@ -60,15 +65,17 @@ function methods(db: Database) {
       FROM study_rooms sr
       LEFT JOIN room_topics rt ON rt.room_id = sr.id AND rt.is_primary = true
       LEFT JOIN topics t ON t.id = rt.topic_id
-      WHERE sr.visibility = 'public'
-        AND sr.status = 'active'
-      AND (sr.id=ANY($1) OR sr.id IN (
-        SELECT id FROM study_rooms WHERE visibility='public' AND status='active'
-        ORDER BY created_at DESC LIMIT 12
-      ))
-      ORDER BY sr.created_at DESC
+      LEFT JOIN unnest($1::uuid[], $2::int[], $3::text[]) AS live(room_id, online, state) ON live.room_id=sr.id
+      WHERE sr.visibility='public' AND sr.status='active'
+        AND ($4::text IS NULL OR t.slug=$4)
+        AND ($5::text IS NULL OR sr.difficulty_level=$5)
+        AND ($6::text IS NULL OR coalesce(live.state,'open')=$6)
+        AND ($7::text IS NULL OR strpos(lower(sr.title),lower($7))>0
+          OR strpos(lower(sr.description),lower($7))>0 OR strpos(lower(t.name),lower($7))>0)
+      ORDER BY coalesce(live.online,0) DESC, sr.created_at DESC, sr.id
+      LIMIT 13 OFFSET $8
     `,
-        [busyIds],
+        [[...live.keys()], values.map(v => v.online), values.map(v => v.state), topic, level, state, q, (page-1)*12],
       );
     },
     history(userId: string) {
@@ -128,6 +135,11 @@ function methods(db: Database) {
         RETURNING *
       `,
         [userId, title, slug, description, roomType, difficulty, visibility, maxCapacity],
+      );
+    },
+    topicByName(name: string) {
+      return db.query<Id & { name: string }>(
+        'SELECT id,name FROM topics WHERE lower(name)=lower($1) ORDER BY created_at,id LIMIT 1', [name],
       );
     },
     upsertTopic(slug: string, name: string, rename: boolean) {
@@ -254,6 +266,15 @@ function methods(db: Database) {
         "SELECT id FROM study_rooms WHERE visibility='public' AND status IN ('active', 'archived')",
       );
     },
+    preview(key: string) {
+      const byId = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(key);
+      return db.query<RoomRow>(
+        `SELECT sr.*,t.name AS topic_name FROM study_rooms sr
+         LEFT JOIN room_topics rt ON rt.room_id=sr.id AND rt.is_primary
+         LEFT JOIN topics t ON t.id=rt.topic_id
+         WHERE sr.id=$1 OR sr.slug=$2`, byId ? [key, null] : [null, key],
+      );
+    },
     findRoom(roomId: string) {
       return db.query<RoomRow>(`SELECT * FROM study_rooms WHERE id = $1 LIMIT 1`, [roomId]);
     },
@@ -264,27 +285,11 @@ function methods(db: Database) {
       );
     },
     lastSession(userId: string) {
-      return db.query<{
-        id: string;
-        title: string;
-        slug: string;
-        description: string | null;
-        room_type: string;
-        status: string;
-        last_joined_at: Date;
-        host_user_id: string;
-        topic_name: string | null;
-      }>(
+      return db.query<RoomRow>(
         `
       SELECT
-        sr.id,
-        sr.title,
-        sr.slug,
-        sr.description,
-        sr.room_type,
-        sr.status,
+        sr.*,
         rm.last_joined_at,
-        sr.host_user_id,
         t.name AS topic_name
       FROM room_members rm
       JOIN study_rooms sr ON sr.id = rm.room_id
@@ -296,6 +301,15 @@ function methods(db: Database) {
       LIMIT 1
     `,
         [userId],
+      );
+    },
+    listTopics() {
+      return db.query<Id & { name: string; slug: string; category: string | null; level_hint: string | null }>(
+        `SELECT t.id,t.slug,t.name,t.category,t.level_hint FROM topics t
+         LEFT JOIN room_topics rt ON rt.topic_id=t.id
+         LEFT JOIN study_rooms sr ON sr.id=rt.room_id
+         WHERE t.is_active AND (rt.room_id IS NULL OR sr.visibility='public')
+         GROUP BY t.id ORDER BY count(*) FILTER (WHERE sr.status='active') DESC,t.name,t.id LIMIT 100`,
       );
     },
     trending() {

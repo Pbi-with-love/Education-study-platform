@@ -15,7 +15,7 @@ export function createRoomRoutes(service: DiscussionService) {
     route(async (req, res) => {
       const query = messagesQuerySchema.safeParse(req.query);
       if (!query.success) throw new AppError('INVALID_INPUT', query.error.issues[0].message);
-      res.json(await service.history(String(req.params.roomId), req.user.id, query.data.before));
+      res.json(await service.history(String(req.params.roomId), req.user.id, query.data.before, query.data.inviteCode));
     }),
   );
   return router;

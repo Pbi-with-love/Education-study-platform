@@ -21,8 +21,7 @@ test('maps participant counts and user-specific room history', async () => {
   const service = createRoomService({
     identity: fake({ publicProfiles: async () => new Map() }),
     sessions: fake({
-      busyRoomIds: async () => [],
-      liveSessions: async () => new Map([['r', { sessionId: 's', participantCount: 3 }]]),
+      liveRooms: async () => new Map([['r', { sessionId: 's', online: 3, state: 'open' }]]),
     }),
     announceClosed: vi.fn(),
     repo: fake({ publicRooms: () => rows(room), history }),

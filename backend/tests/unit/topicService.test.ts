@@ -4,7 +4,7 @@ import { rows } from './fakes.ts';
 test('converts trending counts to numbers', async () => {
   const topic = { id: 't', slug: 'trees', name: 'Trees', category: 'programming' };
   const service = createTopicService({
-    repo: { trending: () => rows({ ...topic, room_count: '2', learner_count: '5', level_hint: null }) },
+    repo: { listTopics: () => rows({ ...topic, level_hint: null }), trending: () => rows({ ...topic, room_count: '2', learner_count: '5', level_hint: null }) },
   });
   expect(await service.trending()).toEqual({
     ok: true,

@@ -23,6 +23,12 @@ test('busy rooms outrank newest rooms, history keeps eight', async () => {
     guest.user.id,
     list[0].activeSessionId,
   ]);
+  for (const [user, room] of [[host, list[0]], [guest, list[0]], [host, list[1]]] as const) {
+    const socket = await connect(user.token);
+    expect(await socket.timeout(5000).emitWithAck('room:join', {
+      roomId: room.id, sessionId: room.activeSessionId,
+    })).toMatchObject({ ok: true });
+  }
   const { body } = await api.get(rooms).set(guest.auth).expect(200);
   expect(body.publicRooms).toEqual(
     [0, 1, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4].map((i) =>

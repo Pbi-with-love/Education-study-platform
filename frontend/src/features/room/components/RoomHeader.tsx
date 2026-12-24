@@ -25,7 +25,7 @@ import { PHASES, PHASE_COLORS, PHASE_DESCRIPTIONS, POMODORO_PRESETS } from '../c
 
 interface RoomHeaderProps {
   room: Room;
-  roomPhase: RoomPhase;
+  roomPhase: RoomPhase | null;
   isLurking: boolean;
   isHost: boolean;
   canControl: boolean;
@@ -253,7 +253,7 @@ export const RoomHeader: React.FC<RoomHeaderProps> = ({
           </Badge>
         )}
         <p className="min-w-0 text-xs lg:text-sm text-fg-muted truncate">
-          {PHASE_DESCRIPTIONS[roomPhase]}
+          {roomPhase && PHASE_DESCRIPTIONS[roomPhase]}
         </p>
       </div>
     </div>
