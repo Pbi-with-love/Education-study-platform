@@ -5,6 +5,7 @@ import { createHttp } from './http.ts';
 import { createAuthRepository } from './repository.ts';
 import { createAuthService } from './service.ts';
 import { createProfileService } from './profile.ts';
+import { createPasswords } from './passwords.ts';
 export { defaultAvatarUrl, type PublicProfile } from './profile.ts';
 export function createIdentityModule({
   pool,
@@ -16,11 +17,13 @@ export function createIdentityModule({
   ensureRedis: Parameters<typeof createTokens>[0]['ensureRedis'];
 }) {
   const repo = createAuthRepository(pool);
-  const auth = createAuthService({ repo, tokens: createTokens({ config, ensureRedis }) });
+  const passwords = createPasswords();
+  const auth = createAuthService({ repo, tokens: createTokens({ config, ensureRedis }), passwords });
   const profile = createProfileService(repo);
   return {
     ...createHttp(auth, profile, config.nodeEnv === 'production', ensureRedis),
     authenticateSocket: auth.authenticateSocket,
+    close: passwords.close,
     publicProfiles: profile.publicProfiles,
     ownProfile: profile.ownProfile,
     timeZone: profile.timeZone,

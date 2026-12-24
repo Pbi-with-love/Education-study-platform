@@ -194,8 +194,8 @@ function methods(db: Database) {
       );
     },
     state(roomId: string) {
-      return db.query<TimerRow & { phase: RoomPhase | null; stamp: Date }>(
-        `SELECT clock_timestamp() AS stamp,s.phase,c.room_id,c.cycle_type,c.sync_status,c.ends_at,c.remaining_ms
+      return db.query<TimerRow & { session_id: string | null; phase: RoomPhase | null; stamp: Date }>(
+        `SELECT clock_timestamp() AS stamp,s.id AS session_id,s.phase,c.room_id,c.cycle_type,c.sync_status,c.ends_at,c.remaining_ms
          FROM (SELECT $1::uuid AS id) r
          LEFT JOIN room_sessions s ON s.room_id=r.id AND s.ended_at IS NULL
          LEFT JOIN pomodoro_cycles c ON c.room_id=r.id AND c.session_id=s.id AND c.sync_status IN ('running','paused')`,
@@ -205,11 +205,11 @@ function methods(db: Database) {
     sessionExists(sessionId: string) {
       return db.query('SELECT id FROM room_sessions WHERE id=$1', [sessionId]);
     },
-    phase(roomId: string) {
-      // An ended session reads as PROBLEM; no row at all means the room's history is gone.
-      return db.query<{ phase: RoomPhase }>(
-        `SELECT CASE WHEN ended_at IS NULL THEN phase ELSE 'PROBLEM' END AS phase FROM room_sessions
-         WHERE room_id=$1 ORDER BY ended_at IS NULL DESC LIMIT 1`, [roomId],
+    rhythm(roomId: string) {
+      return db.query<{ phase: RoomPhase; ended: boolean; cycle_type: PomodoroCycleType | null }>(
+        `SELECT s.phase, s.ended_at IS NOT NULL AS ended, c.cycle_type
+         FROM room_sessions s LEFT JOIN pomodoro_cycles c ON c.session_id=s.id AND c.sync_status IN ('running','paused')
+         WHERE s.room_id=$1 ORDER BY s.ended_at IS NULL DESC LIMIT 1`, [roomId],
       );
     },
     setPhase(roomId: string, phase: RoomPhase) {
@@ -370,18 +370,11 @@ function methods(db: Database) {
       );
     },
 
-    busy() {
-      return db.query<{ room_id: string }>(`SELECT DISTINCT rs.room_id FROM room_sessions rs
-JOIN session_participants sp ON sp.session_id=rs.id
-WHERE rs.ended_at IS NULL AND sp.left_at IS NULL`);
-    },
-    live(ids: string[]) {
-      return db.query<Id & { room_id: string; count: string }>(
-        `SELECT rs.id,rs.room_id,COUNT(sp.id) AS count FROM room_sessions rs
-LEFT JOIN session_participants sp ON sp.session_id=rs.id AND sp.left_at IS NULL
-WHERE rs.ended_at IS NULL AND rs.room_id=ANY($1)
-GROUP BY rs.id`,
-        [ids],
+    liveRooms() {
+      return db.query<Id & { room_id: string; cycle_type: PomodoroCycleType | null }>(
+        `SELECT s.id,s.room_id,c.cycle_type FROM room_sessions s
+         LEFT JOIN pomodoro_cycles c ON c.session_id=s.id AND c.sync_status IN ('running','paused')
+         WHERE s.ended_at IS NULL`,
       );
     },
   };

@@ -44,6 +44,11 @@ Modular monolith since spec 014b. `backend/src` holds only:
 - `discussion/questions.ts` holds questions, votes and accepted answers; an answer is a chat message with `question_id`. The query for sending never returns the author of an anonymous question. `sessions` gets `roomQuestions` and `questionCounts` as ports.
 - The `room:join` snapshot is read at most 3 times, again while goal, question or session-end events went to the socket during the read. Only the events of the last read are replayed after it, the latest per key.
 
+## Passwords and login limit (spec 024b)
+- `identity/passwords.ts` hashes and compares in one worker thread (`passwordWorker.ts`): 32 places, of which registrations hold at most 16; when full, 429 `RATE_LIMITED`.
+- `identity/loginLimit.ts` counts login attempts per IP in process memory and in Redis (10 failed in 15 min); the stricter count wins, so it also holds while Redis is down.
+- The Redis deadline and handshake timers (`platform/redis.ts`) count 10 turns of 100 ms, so a blocked event loop costs one turn.
+
 ## FE modules
 `pages/` (Landing, Login, Explore, Dashboard, Profile, StudyRoom: thin page shells), `features/<area>/` (explore, landing, profile, room, see below), `app/` (spec 020: `providers`, `router`, `session`, and `layout`, the app shell), `components/layout` (Sidebar, Topbar), `services/` (API calls; query keys and options in `queries.ts`), `lib/` (http with token refresh, socket, `queryClient`), `types/` (UI-only types; wire types come from `@nexus/contracts`).
 

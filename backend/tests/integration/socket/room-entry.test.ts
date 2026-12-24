@@ -63,7 +63,7 @@ test.each([
   await ask(host, 'room:phase:set', { ...ids, phase: 'DISCUSSION' });
   await excluded;
   if (code === 'ROOM_FULL')
-    expect(await ask(guest, 'room:join', { ...ids, lurk: true })).toMatchObject({ code: 'NOT_A_MEMBER' });
+    expect(await ask(guest, 'room:join', { ...ids, lurk: true })).toMatchObject({ ok: true, data: { isLurker: true } });
 });
 
 test('room:join after an HTTP leave opens one attendance row, once', async () => {

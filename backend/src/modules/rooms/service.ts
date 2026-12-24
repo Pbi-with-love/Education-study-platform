@@ -1,6 +1,6 @@
-import type { ErrorCode, MemberCommand } from '@nexus/contracts';
+import type { ErrorCode, MemberCommand, RoomsQuery, RoomState, RoomPhase, PomodoroState } from '@nexus/contracts';
 import { AppError } from '../../platform/appError.ts';
-import type { RoomRepository, RoomRow } from './repository.ts';
+import type { RoomRepository, RoomRow, LiveRooms } from './repository.ts';
 import type { Database } from '../../platform/db.ts';
 import type { Identity } from '../identity/index.ts';
 import * as policy from './policy.ts';
@@ -17,8 +17,11 @@ export type RoomSessions = {
   memberChanged(roomId: string, userId: string): Promise<void>;
   removeSockets(roomId: string, userId: string, reason: 'kicked' | 'banned', result: ClosedStays): void;
   endSessions(roomId: string, tx: Database): Promise<ClosedStays>;
-  busyRoomIds(): Promise<string[]>;
-  liveSessions(ids: string[]): Promise<Map<string, { sessionId: string; participantCount: number }>>;
+  livePreview(roomId: string, userId: string): Promise<{
+    sessionId: string | null; inside: boolean; insideCount: number; online: number; state: RoomState;
+    phase: RoomPhase | null; timer: PomodoroState | null; serverTime: number;
+  }>;
+  liveRooms(): Promise<LiveRooms>;
 };
 function bannedError() {
   return new AppError('BANNED', 'You are banned from this room.', 403);
@@ -73,6 +76,7 @@ function mapRoom(row: RoomRow) {
     hostUserId: row.host_user_id,
     hostName: row.host_name,
     topic: row.topic_name,
+    state: row.state ?? 'open',
     participantCount: Number(row.participant_count || 0),
     joinedAt: row.joined_at,
     lastJoinedAt: row.last_joined_at,
@@ -94,51 +98,60 @@ export function createRoomService({
   sessions: RoomSessions;
   announceClosed: (roomId: string, userId: string, closed: ClosedStays) => void;
 }) {
-  async function getRoomLobby(userId: string) {
-    const visible = (await repo.publicRooms(await sessions.busyRoomIds())).rows;
+  async function getRoomLobby(userId: string, query: RoomsQuery = { page: 1 }) {
+    const live = await sessions.liveRooms();
+    const visible = (await repo.publicRooms(live, query)).rows;
     const history = (await repo.history(userId)).rows;
     const all = [...visible, ...history];
-    const live = await sessions.liveSessions(all.map((row) => row.id));
     const profiles = await identity.publicProfiles(all.map((row) => row.host_user_id));
     function hydrate(row: RoomRow) {
       const session = live.get(row.id);
       return mapRoom({
         ...row,
         host_name: profiles.get(row.host_user_id)?.displayName ?? null,
-        participant_count: session?.participantCount ?? 0,
+        state: session?.state,
+        participant_count: session?.online ?? 0,
         active_session_id: session?.sessionId ?? null,
       });
     }
     return {
       ok: true,
-      publicRooms: visible
-        .map(hydrate)
-        .sort((a, b) => b.participantCount - a.participantCount)
-        .slice(0, 12),
+      publicRooms: visible.slice(0, 12).map(hydrate),
+      hasMore: visible.length > 12,
       history: history.map(hydrate),
     };
   }
-  async function checkEntry(userId: string, roomId: string, tx: Database, code?: string, lurk = false) {
-    const client = repo.within(tx);
-    const room = (await client.lockForEntry(roomId)).rows[0];
-    const memberStatus = (await client.membership(roomId, userId)).rows[0]?.member_status;
-    const places = lurk ? { inside: true, insideCount: 0 } : await sessions.places(roomId, userId, tx);
+  async function entrant(client: ReturnType<RoomRepository['within']>, room: RoomRow | undefined,
+    userId: string, code?: string) {
+    const memberStatus = room ? (await client.membership(room.id, userId)).rows[0]?.member_status : undefined;
     let invite: 'none' | 'valid' | 'invalid' = 'none';
     if (code !== undefined && room && room.visibility !== 'public' &&
         !policy.isHost(room, userId) && memberStatus !== 'active') {
-      invite = /^[\w-]{22}$/.test(code) && (await client.validInvite(roomId, code)).rowCount
+      invite = /^[\w-]{22}$/.test(code) && (await client.validInvite(room.id, code)).rowCount
         ? 'valid' : 'invalid';
     }
-    const denial = policy.canEnter(room, { userId, memberStatus, invite, ...places });
-    if (denial) throw entryError(denial);
-    return { room, memberStatus };
+    return { userId, memberStatus, invite };
   }
-  async function admitMember(userId: string, roomId: string, tx: Database, code?: string) {
-    const { room } = await checkEntry(userId, roomId, tx, code);
+  async function checkEntry(userId: string, roomId: string, tx: Database, code?: string, silent = false) {
+    const client = repo.within(tx);
+    const room = (await client.lockForEntry(roomId)).rows[0];
+    const who = await entrant(client, room, userId, code);
+    const places = silent ? { inside: false, insideCount: 0 } : await sessions.places(roomId, userId, tx);
+    const denial = policy.canEnter(room, { ...who, ...places, silent });
+    if (denial) throw entryError(denial);
+    return { room, memberStatus: who.memberStatus };
+  }
+  async function admitMember(userId: string, roomId: string, tx: Database, code?: string, silent = false) {
+    const { room } = await checkEntry(userId, roomId, tx, code, silent);
     const role = policy.isHost(room, userId) ? 'host' : 'member';
-    await repo.within(tx).upsertMember(roomId, userId, role);
+    if (!silent) await repo.within(tx).upsertMember(roomId, userId, role);
     const host = (await identity.publicProfiles([room.host_user_id], tx)).get(room.host_user_id);
     return mapRoom({ ...room, host_name: host?.displayName ?? null });
+  }
+  async function readAccess(roomId: string, userId: string, code?: string) {
+    const room = (await repo.findRoom(roomId)).rows[0];
+    const who = await entrant(repo, room, userId, code);
+    return policy.canEnter(room, { ...who, silent: true, inside: false, insideCount: 0 });
   }
   async function authorize(
     client: ReturnType<RoomRepository['within']>,
@@ -265,9 +278,8 @@ export function createRoomService({
           .replace(/[^a-z0-9]+/g, '-')
           .replace(/^-+|-+$/g, '');
 
-        const topicResult = await client.upsertTopic(topicSlug, topic.trim(), visibility === 'public');
-
-        topicRow = topicResult.rows[0];
+        topicRow = (await client.topicByName(topic.trim())).rows[0]
+          ?? (await client.upsertTopic(topicSlug, topic.trim(), visibility === 'public')).rows[0];
 
         await client.linkTopic(room.id, topicRow.id);
       }
@@ -311,6 +323,31 @@ export function createRoomService({
     announceClosed(roomId, userId, closed);
     return { ok: true, roomId, message: 'Room closed successfully.' };
   }
+  async function access(room: RoomRow, userId: string, code?: string) {
+    const who = await entrant(repo, room, userId, code);
+    const live = await sessions.livePreview(room.id, userId);
+    function decide(silent: boolean) {
+      const denial = policy.canEnter(room, { ...who, inside: live.inside, insideCount: live.insideCount, silent });
+      return { allowed: denial === null, code: denial };
+    }
+    return { live, join: decide(false), silent: decide(true) };
+  }
+
+  async function preview(userId: string, key: string, code?: string) {
+    const room = (await repo.preview(key)).rows[0];
+    if (!room) throw new AppError('ROOM_NOT_FOUND');
+    const { live, join, silent } = await access(room, userId, code);
+    const result = { ok: true, roomId: room.id, join, silent };
+    if (!silent.allowed) return { ...result, preview: null };
+    const host = (await identity.publicProfiles([room.host_user_id])).get(room.host_user_id);
+    return { ...result, preview: {
+      slug: room.slug, title: room.title, description: room.description, topic: room.topic_name,
+      difficultyLevel: room.difficulty_level, roomType: room.room_type, visibility: room.visibility,
+      hostName: host?.displayName ?? null, maxCapacity: room.max_capacity, participantCount: live.online,
+      state: live.state, phase: live.phase, timer: live.timer, serverTime: live.serverTime,
+    } };
+  }
+
   async function getLastSession(userId: string) {
     const result = await repo.lastSession(userId);
 
@@ -320,7 +357,7 @@ export function createRoomService({
 
     const row = result.rows[0];
     const profiles = await identity.publicProfiles([row.host_user_id]);
-    const live = await sessions.liveSessions([row.id]);
+    const { live, join } = await access(row, userId);
     return {
       ok: true,
       room: {
@@ -333,7 +370,7 @@ export function createRoomService({
         lastJoinedAt: row.last_joined_at,
         hostName: profiles.get(row.host_user_id)?.displayName ?? null,
         topic: row.topic_name,
-        activeSessionId: live.get(row.id)?.sessionId ?? null,
+        activeSessionId: live.sessionId, state: live.state, participantCount: live.online, join,
       },
     };
   }
@@ -361,7 +398,7 @@ export function createRoomService({
     getRoomLobby,
     createRoom,
     closeRoom,
-    getLastSession,
+    preview, getLastSession,
     admitMember,
     roomTitles,
     primaryTopics,
@@ -370,18 +407,22 @@ export function createRoomService({
     async touchMember(roomId: string, userId: string) {
       await repo.touchMember(roomId, userId);
     },
+    async isChill(roomId: string, tx?: Database) {
+      return (await (tx ? repo.within(tx) : repo).findRoom(roomId)).rows[0]?.room_type === 'chill';
+    },
     async isBanned(roomId: string, userId: string) {
       return (await repo.membership(roomId, userId)).rows[0]?.member_status === 'banned';
     },
     async isHost(roomId: string, userId: string) {
       return policy.isHost((await repo.findRoom(roomId)).rows[0], userId);
     },
-    async readAccess(roomId: string, userId: string) {
-      const room = (await repo.findRoom(roomId)).rows[0];
-      const member = (await repo.membership(roomId, userId)).rows[0];
-      return policy.canRead(room, { userId, memberStatus: member?.member_status });
-    },
-    async recheckSocketMember(roomId: string, userId: string) {
+    readAccess,
+    async recheckSocketMember(roomId: string, userId: string, lurk = false, code?: string) {
+      if (lurk) {
+        const denial = await readAccess(roomId, userId, code);
+        if (denial) throw entryError(denial);
+        return;
+      }
       const access = (await repo.socketAccess(roomId, userId)).rows[0];
       if (!policy.isOpen(access)) throw roomClosedError();
       if (access.member_status === 'banned')
@@ -398,9 +439,9 @@ export function createRoomService({
         result.get(row.room_id)!.set(row.user_id, row.role);
       return result;
     },
-    async requireSocketMember(roomId: string, userId: string, tx: Database, lurk = false) {
-      const { memberStatus, room } = await checkEntry(userId, roomId, tx, undefined, lurk);
-      if (memberStatus !== 'active') throw new AppError('NOT_A_MEMBER');
+    async requireSocketMember(roomId: string, userId: string, tx: Database, lurk = false, code?: string) {
+      const { memberStatus, room } = await checkEntry(userId, roomId, tx, lurk ? code : undefined, lurk);
+      if (!lurk && memberStatus !== 'active') throw new AppError('NOT_A_MEMBER');
       return room;
     },
     async publicRoomIds() {

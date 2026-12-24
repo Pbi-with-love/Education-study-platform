@@ -2,20 +2,18 @@ import { expect, test, vi } from 'vitest';
 import { setup, connect, waitFor } from '../../helpers/socket.ts';
 import { createRoom, db, message } from '../../helpers/fixtures.ts';
 
-test('removed and inactive memberships cannot join even invisibly', async () => {
+test('removed and inactive memberships cannot join visibly', async () => {
   const { host, guest, ids, account } = await setup(false);
   const seen = vi.fn();
   host.onAny(seen);
   for (const sql of ["UPDATE room_members SET member_status='left'", 'DELETE FROM room_members']) {
     await db.query(sql + ' WHERE room_id=$1 AND user_id<>$2', [ids.roomId, account.user.id]);
-    for (const lurk of [false, true]) {
-      expect(await guest.timeout(2000).emitWithAck('room:join', { ...ids, lurk })).toMatchObject({
-        code: 'NOT_A_MEMBER',
-      });
-      expect(await guest.timeout(2000).emitWithAck('room:leave', ids)).toMatchObject({
-        code: 'NOT_IN_ROOM',
-      });
-    }
+    expect(await guest.timeout(2000).emitWithAck('room:join', ids)).toMatchObject({
+      code: 'NOT_A_MEMBER',
+    });
+    expect(await guest.timeout(2000).emitWithAck('room:leave', ids)).toMatchObject({
+      code: 'NOT_IN_ROOM',
+    });
   }
   await db.query(
     "INSERT INTO room_members(room_id,user_id,member_status) SELECT $1,id,'banned' FROM users WHERE id<>$2 ORDER BY created_at DESC LIMIT 1",

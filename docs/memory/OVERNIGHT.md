@@ -88,7 +88,12 @@ Stretch target 25 of 34 insights by morning, run on the normal cycle without ask
 - 16:25: merged 022b (8c5c583): pending chat messages, achievement toast, quiz removed, frontend boundaries and lint; frontend only, no migration.
 - About 16:30 to 18:00: all work stood still because of the Claude usage limit.
 - 18:40: merged 024 (759b19d): questions, votes, accepted answer; migration 0011; backend only; three review rounds; Astra ran out of quota at 16:29 and a Sonnet worker finished.
+- 19:32: merged 024b (1334a8c): password hashing in a worker thread, login limit also while Redis is down; backend only, no migration.
 
 ## Later / open points
 - The toast for the very first achievement is missed when the award is sent before the socket is connected (2 of 3 live runs; it is in the profile). 028 narrows this; notifications (035, 040) could close it.
 - Tests in `session-summary.test.ts` time out at 12 s under heavy load because of password hashing (024b helps; the test timeout is raised with 025).
+- A school behind one IP gets ten logins at a time; the rest are told "Too many failed logins" although none failed. They get in on a retry; the text should say something else (024b).
+- IPv6: count login attempts per /64 before a public IPv6 deployment (024b).
+- Behind a reverse proxy, `trust proxy` must be set at deployment, or all users share one IP and its ten places (024b).
+- If a Redis reply is lost, a correct login can stay counted for up to 15 minutes (024b).

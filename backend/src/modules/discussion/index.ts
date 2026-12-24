@@ -1,7 +1,6 @@
 import type { Pool } from '../../platform/db.ts';
 import type { RoomServer } from '../../platform/socket.ts';
 import type { Identity } from '../identity/index.ts';
-import type { RoomPhase } from '@nexus/contracts';
 import type { Pipeline } from '../../platform/pipeline.ts';
 import { slidingWindow } from '../../platform/limiter.ts';
 import type { Access, Rooms } from '../rooms/index.ts';
@@ -16,14 +15,13 @@ export function createDiscussionModule({
   io,
   identity,
   rooms,
-  phase, sessions,
+  sessions,
 }: {
   pool: Pool;
   io: RoomServer;
   identity: Pick<Identity, 'publicProfiles'>;
   rooms: Pick<Rooms, 'roomTitles' | 'publicRoomIds' | 'readAccess'>;
-  sessions: Pick<Sessions, 'lockDiscussion' | 'controller'>;
-  phase: (roomId: string) => Promise<RoomPhase>;
+  sessions: Pick<Sessions, 'lockDiscussion' | 'controller' | 'rhythm'>;
 }) {
   const repo = createDiscussionRepository(pool);
   const questions = createQuestionService(repo, identity, sessions);
@@ -33,7 +31,7 @@ export function createDiscussionModule({
   return {
     roomQuestions: questions.roomQuestions, questionCounts: questions.questionCounts,
     roomRoutes: createRoomRoutes(service),
-    registerSocket: (pipe: Pipeline<Access>) => registerDiscussion(pipe, io, service, phase, allowChat, questions, allowAsk),
+    registerSocket: (pipe: Pipeline<Access>) => registerDiscussion(pipe, io, service, sessions.rhythm, allowChat, questions, allowAsk),
     messagesWithReactions: service.messagesWithReactions,
     recentMessages: service.recentMessages,
     countMessages: service.countMessages,

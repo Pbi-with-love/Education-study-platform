@@ -1,5 +1,5 @@
 import { AppError } from '../../platform/appError.ts';
-import { controllerOf } from './policy.ts';
+import { controllerOf, stateOf } from './policy.ts';
 import type { PomodoroCycleType, RoomSnapshot } from '@nexus/contracts';
 import { defaultAvatarUrl, type Identity } from '../identity/index.ts';
 import type { Database } from '../../platform/db.ts';
@@ -7,7 +7,7 @@ import { roomClosedError, type Rooms, type RoomSessions, type ClosedStays } from
 import type { SessionRepository } from './repository.ts';
 import { recordEvents } from '../../platform/events.ts';
 import type { SessionEvent } from './events.ts';
-import { completeCycles } from './pomodoro.ts';
+import { completeCycles, timerState } from './pomodoro.ts';
 export type JoinMessage = {
   questionId: string | null;
   id: string;
@@ -34,7 +34,7 @@ export type PresencePorts = {
   announce(roomId: string, closed: Departure): void;
 };
 export type SessionPorts = {
-  rooms: Pick<Rooms, 'isBanned' | 'roomTitles' | 'lockRoom' | 'memberRoles' | 'admitMember' | 'touchMember' | 'requireSocketMember' | 'recheckSocketMember'>;
+  rooms: Pick<Rooms, 'isChill' | 'isBanned' | 'roomTitles' | 'lockRoom' | 'memberRoles' | 'admitMember' | 'touchMember' | 'requireSocketMember' | 'recheckSocketMember'>;
   recentMessages: (roomId: string, tx: Database) => Promise<JoinMessage[]>;
 };
 export function createSessionService({
@@ -50,7 +50,7 @@ export function createSessionService({
         room.id,
         room.hostUserId,
         room.title + ' Live Session',
-        room.roomType === 'discussion' ? 'discussion' : 'focus',
+        ['discussion', 'chill'].includes(room.roomType) ? 'discussion' : 'focus',
       )
     ).rows[0];
     await insertStay(client, tx, room.id, session.id, room.hostUserId, 'host');
@@ -180,15 +180,32 @@ export function createSessionService({
     return { stays, roles: roles.get(roomId)!, sessionId: rows[0]?.session_id ?? null };
   }
 
-  async function busyRoomIds() {
-    return (await repo.busy()).rows.map((row) => row.room_id);
+  function onlineBySession() {
+    const users = new Map<string, Set<string>>();
+    for (const { sessionId, userId } of presence!.visible()) {
+      const session = users.get(sessionId) ?? new Set<string>();
+      session.add(userId);
+      users.set(sessionId, session);
+    }
+    return users;
   }
-  async function liveSessions(ids: string[]) {
-    const rows = ids.length ? (await repo.live([...new Set(ids)])).rows : [];
-    return new Map(
-      rows.map((row) => [row.room_id, { sessionId: row.id, participantCount: Number(row.count) }]),
-    );
-  }
+  const livePreview: RoomSessions['livePreview'] = async (roomId, userId) => {
+    const row = (await repo.state(roomId)).rows[0];
+    const { inside, count } = (await repo.places(roomId, userId)).rows[0];
+    return {
+      sessionId: row.session_id, inside, insideCount: count,
+      online: row.session_id ? onlineBySession().get(row.session_id)?.size ?? 0 : 0,
+      state: stateOf(row.cycle_type), phase: await rooms.isChill(roomId) ? null : row.phase ?? 'PROBLEM',
+      timer: timerState(row), serverTime: row.stamp.getTime(),
+    };
+  };
+  const liveRooms: RoomSessions['liveRooms'] = async () => {
+    const { rows } = await repo.liveRooms();
+    const users = onlineBySession();
+    return new Map(rows.map(row => [row.room_id, {
+      sessionId: row.id, online: users.get(row.id)?.size ?? 0, state: stateOf(row.cycle_type),
+    }]));
+  };
   const places: RoomSessions['places'] = async (roomId, userId, tx) => {
     await repo.within(tx).activeSession(roomId);
     const { count, inside } = (await repo.within(tx).places(roomId, userId)).rows[0];
@@ -203,10 +220,10 @@ export function createSessionService({
     return session.id;
   }
 
-  async function socketRoom(roomId: string, userId: string, lurk = false) {
-    await sweep(roomId);
+  async function socketRoom(roomId: string, userId: string, lurk = false, code?: string) {
+    if (!lurk) await sweep(roomId);
     const result = await repo.transaction(async (client, tx) => {
-      const room = await rooms.requireSocketMember(roomId, userId, tx, lurk);
+      const room = await rooms.requireSocketMember(roomId, userId, tx, lurk, code);
       if (lurk) return { closed: await closeStays(roomId, tx, 'leave', userId), sessionId: null };
       return { sessionId: await enter(client, tx, roomId, userId, room.title, false) };
     });
@@ -214,15 +231,17 @@ export function createSessionService({
     return { roomId, sessionId: result.sessionId };
   }
 
-  async function joinRoomById(userId: string, roomId: string, code?: string) {
-    await sweep(roomId);
+  async function joinRoomById(userId: string, roomId: string, code?: string, silent = false) {
+    if (!silent) await sweep(roomId);
     return repo.transaction(async (client, tx) => {
-      const room = await rooms.admitMember(userId, roomId, tx, code);
-      const sessionId = await enter(client, tx, roomId, userId, room.title, true);
+      const room = await rooms.admitMember(userId, roomId, tx, code, silent);
+      if (!silent) await enter(client, tx, roomId, userId, room.title, true);
+      const live = (await client.state(roomId)).rows[0];
+      const sessionId = live.session_id;
       const messages = await recentMessages(roomId, tx);
       return {
         ok: true,
-        room: { ...room, participantCount: 0, activeSessionId: sessionId },
+        room: { ...room, state: stateOf(live.cycle_type), participantCount: 0, activeSessionId: sessionId },
         sessionId,
         unlockedAchievement: null,
         messages,
@@ -266,8 +285,7 @@ export function createSessionService({
     leaveRoomById,
     startSession,
     endSessions: (roomId: string, tx: Database) => closeStays(roomId, tx, 'close'),
-    busyRoomIds,
-    liveSessions,
+    livePreview, liveRooms,
     studyDays,
     studySessions,
     studyTotals,

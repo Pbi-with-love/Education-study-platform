@@ -12,7 +12,7 @@ test('viewer, member and host permissions are independent of chat phase', () => 
         expect(canSend('controller', { ...role, isController })).toBe(isController ? null : 'NOT_CONTROLLER');
       expect(canSend('host', role)).toBe(isHost ? null : 'NOT_HOST');
     }
-  expect(canChat('PROBLEM')).toBe('CHAT_LOCKED');
-  expect(canChat('DISCUSSION')).toBeNull();
-  expect(canChat('SOLUTION')).toBeNull();
+  expect(canChat({ phase: 'PROBLEM', onBreak: false })).toBe('CHAT_LOCKED');
+  expect(canChat({ phase: 'DISCUSSION', onBreak: false })).toBeNull();
+  expect(canChat({ phase: 'SOLUTION', onBreak: false })).toBeNull();
 });

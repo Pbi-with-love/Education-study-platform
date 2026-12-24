@@ -2,6 +2,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, expect, test } from 'vitest
 import { createClient } from 'redis';
 import { redisUrl } from '../../helpers/env.ts';
 import { api, register } from '../../helpers/fixtures.ts';
+import { restart } from '../../helpers/boot.ts';
 
 const redis = createClient({ url: redisUrl });
 beforeAll(async () => { await redis.connect(); });
@@ -10,7 +11,8 @@ async function clean() {
   const keys = await redis.keys('login:*');
   if (keys.length) await redis.del(keys);
 }
-beforeEach(clean);
+// The count also lives in the server process.
+beforeEach(async () => { await clean(); await restart(); });
 afterEach(clean);
 const login = (data: object) => api.post('/api/auth/login').send(data);
 const wrong = () => login({ email: 'unknown@example.test', password: 'no' });

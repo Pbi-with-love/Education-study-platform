@@ -1,5 +1,22 @@
 import { createClient } from 'redis';
 
+// Gives up after 10 turns of a 100 ms interval, not after 1 s of wall time: a blocked event loop
+// spends one turn however long the block. Returns the cancel function.
+function afterDeadline(expire: () => void) {
+  let turns = 10;
+  let last: NodeJS.Immediate | undefined;
+  const timer = setInterval(() => {
+    if (--turns) return;
+    clearInterval(timer);
+    // A reply that is already waiting is read first.
+    last = setImmediate(expire);
+  }, 100);
+  return () => {
+    clearInterval(timer);
+    clearImmediate(last);
+  };
+}
+
 // A connection that misses the deadline is dropped: it can stay open and silent for minutes.
 // Dropping rejects its other pending commands, and the next ensureRedis() opens a new one.
 export async function withDeadline<T>(
@@ -7,10 +24,9 @@ export async function withDeadline<T>(
   operation: Promise<T>,
 ) {
   const expired = Error('Redis unavailable');
-  let timer: NodeJS.Timeout | undefined;
+  let cancel: (() => void) | undefined;
   const deadline = new Promise<never>((_, reject) => {
-    // Under bcrypt load, give queued socket replies a poll phase before declaring an outage.
-    timer = setTimeout(() => setImmediate(() => reject(expired)), 1000);
+    cancel = afterDeadline(() => reject(expired));
   });
   try {
     return await Promise.race([operation, deadline]);
@@ -18,7 +34,7 @@ export async function withDeadline<T>(
     if (error === expired && redis.isReady) await redis.disconnect();
     throw error;
   } finally {
-    clearTimeout(timer);
+    cancel?.();
   }
 }
 
@@ -30,16 +46,17 @@ export function createRedis(url?: string): (() => Promise<ReturnType<typeof crea
   redis.on('error', (error) => console.error('Redis connection error', error));
 
   // connectTimeout covers only TCP, so an accepted but silent handshake needs its own limit.
-  let handshake: NodeJS.Timeout | undefined;
+  let cancelHandshake: (() => void) | undefined;
+  const handshakeOver = () => cancelHandshake?.();
   redis.on('connect', () => {
-    clearTimeout(handshake);
-    handshake = setTimeout(() => {
+    handshakeOver();
+    cancelHandshake = afterDeadline(() => {
       redis.disconnect().catch((error) => console.error('Redis disconnect failed', error));
-    }, 1000);
+    });
   });
-  redis.on('ready', () => clearTimeout(handshake));
-  redis.on('error', () => clearTimeout(handshake));
-  redis.on('end', () => clearTimeout(handshake));
+  redis.on('ready', handshakeOver);
+  redis.on('error', handshakeOver);
+  redis.on('end', handshakeOver);
 
   async function checkConnection() {
     if (!redis.isOpen) await redis.connect();

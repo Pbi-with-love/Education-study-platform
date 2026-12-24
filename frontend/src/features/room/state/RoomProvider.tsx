@@ -57,7 +57,7 @@ interface RoomContextValue {
   sessionId: string | null;
   connection: ConnectionState;
   isLurking: boolean;
-  phase: RoomPhase;
+  phase: RoomPhase | null;
   timer: PomodoroState | null;
   formattedPomodoroTime: string;
   participants: RoomParticipant[];
@@ -417,7 +417,7 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
             const selfEntry = selectMe(s);
             return {
               roomId: stayRoomId,
-              sessionId: s.sessionId ?? staySessionId,
+              sessionId: s.sessionId ?? staySessionId ?? undefined,
               lurk,
               mediaState: { ...localMediaRef.current.mediaStateRef.current },
               status: selfEntry?.status ?? 'reading',

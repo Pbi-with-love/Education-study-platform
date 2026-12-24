@@ -71,7 +71,7 @@ export type RoomAction =
   | {
       type: 'STAY_START';
       room: Room;
-      sessionId: string;
+      sessionId: string | null;
       myUserId: string;
       isLurking: boolean;
       initialMessages?: ChatMessage[];
@@ -101,7 +101,7 @@ export interface RoomState {
   myUserId: string | null;
   connection: ConnectionState;
   isLurking: boolean;
-  phase: RoomPhase;
+  phase: RoomPhase | null;
   timer: PomodoroState | null;
   clockOffsetMs: number;
   participants: LiveParticipant[];

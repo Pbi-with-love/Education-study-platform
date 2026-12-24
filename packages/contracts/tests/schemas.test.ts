@@ -2,11 +2,14 @@ import { expect, test } from 'vitest';
 import {
   clientEventSchemas, createRoomSchema, leaveRoomSchema, loginSchema,
   registerSchema, updateProfileSchema, joinRoomSchema, memberCommandSchema,
-  messagesQuerySchema,
+  messagesQuerySchema, roomsQuerySchema, previewQuerySchema,
 } from '../src/index.ts';
 
 const credentials = { email: 'a', password: '12345678' };
 const http = [
+  ['silent join', joinRoomSchema, { silent: true }, { silent: 1 }],
+  ['preview invite', previewQuerySchema, { inviteCode: 'a' }, { inviteCode: 1 }],
+  ['messages invite', messagesQuerySchema, { inviteCode: 'a' }, { inviteCode: 'x'.repeat(65) }],
   ['register', registerSchema, credentials, { ...credentials, password: '1234567' }],
   ['login', loginSchema, { email: 'a', password: 'b' }, { ...credentials, email: '' }],
   ['create room', createRoomSchema, { title: 'Study' }, { title: '   ' }],
@@ -49,7 +52,7 @@ const ice = { ...signal, candidate: { candidate: 'ice' } };
 const offer = { ...signal, description: { type: 'offer' } };
 const answer = { ...signal, description: { type: 'answer', sdp: 'sdp' } };
 const events = {
-  'room:join': [session, room],
+  'room:join': [room, { ...room, sessionId: 'bad' }],
   'room:leave': [{ ...room, sessionId: null }, { ...room, sessionId: 1 }],
   'goal:set': [{ ...room, goals: [{ text: 'a' }] }, { ...room, goals: [{ id: 'bad', text: 'a' }] }],
   'goal:toggle': [{ ...room, goalId: session.sessionId, done: true }, { ...room, goalId: session.sessionId, done: 1 }],
@@ -135,7 +138,7 @@ for (const [schema, base, field, limit] of [
 }
 
 test('room enums and session UUIDs', () => {
-  for (const roomType of ['focus', 'discussion', 'mixed', 'private'])
+  for (const roomType of ['focus', 'discussion', 'mixed', 'private', 'chill'])
     for (const difficultyLevel of ['beginner', 'intermediate', 'advanced'])
       createRoomSchema.parse({ title: 'a', roomType, difficultyLevel });
   for (const field of ['roomType', 'difficultyLevel'])
@@ -148,4 +151,15 @@ test('room:join accepts only supported statuses and retains them', () => {
   for (const status of ['stuck', 'coding', 'reading'])
     expect(schema.parse({ ...session, status }).status).toBe(status);
   expect(schema.safeParse({ ...session, status: 'away' }).success).toBe(false);
+});
+
+test('summary, silent socket invite and explore queries', () => {
+  const input = { ...room, lurk: true, inviteCode: 'abc' };
+  expect(clientEventSchemas['room:join'].parse(input)).toEqual(input);
+  expect(clientEventSchemas['room:join'].safeParse({ ...input, inviteCode: 1 }).success).toBe(false);
+  expect(clientEventSchemas['room:phase:set'].parse({ ...room, phase: 'SUMMARY' }).phase).toBe('SUMMARY');
+  const filters = { topic: 'dsa', level: 'beginner', state: 'break' };
+  expect(roomsQuerySchema.parse({ ...filters, q: ' a ', page: '100' })).toEqual({ ...filters, q: 'a', page: 100 });
+  expect(roomsQuerySchema.parse({})).toEqual({ page: 1 });
+  expect(roomsQuerySchema.safeParse({ page: '101' }).success).toBe(false);
 });
