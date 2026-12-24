@@ -93,7 +93,7 @@ describe('app/queries', () => {
       value: 'visible',
     });
     await act(async () => {
-      document.dispatchEvent(new Event('visibilitychange'));
+      document.dispatchEvent(new Event('visibilitychange', { bubbles: true }));
     });
 
     expect(await screen.findByText('12.0')).toBeInTheDocument();
@@ -108,7 +108,7 @@ describe('app/queries', () => {
       await vi.advanceTimersByTimeAsync(0);
     });
     expect(screen.getByText('Explore the Network')).toBeInTheDocument();
-    expect(screen.getByText('DSA - Graph Sprint')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'DSA - Graph Sprint' })).toBeInTheDocument();
 
     const updatedRoom = {
       ...fixturePublicRoom,
@@ -132,7 +132,7 @@ describe('app/queries', () => {
 
     // While polling refetch is in flight, existing content stays visible (no full-page spinner)
     expect(screen.getByText('Explore the Network')).toBeInTheDocument();
-    expect(screen.getByText('DSA - Graph Sprint')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'DSA - Graph Sprint' })).toBeInTheDocument();
 
     await act(async () => {
       resolvePoll({
@@ -166,7 +166,7 @@ describe('app/queries', () => {
     stub.setRoute('GET', '/api/rooms/knowledge-feed', { status: 200, body: fixtureKnowledgeFeed });
 
     render(<Explore currentUser={fixtureUser} />);
-    expect(await screen.findByText('DSA - Graph Sprint')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'DSA - Graph Sprint' })).toBeInTheDocument();
 
     // Now fail subsequent fetches and trigger visibilitychange refocus
     stub.setRoute('GET', '/api/rooms', { status: 500, body: { message: 'Boom' } });
@@ -178,7 +178,7 @@ describe('app/queries', () => {
       value: 'visible',
     });
     await act(async () => {
-      document.dispatchEvent(new Event('visibilitychange'));
+      document.dispatchEvent(new Event('visibilitychange', { bubbles: true }));
     });
 
     await waitFor(() => {
@@ -188,7 +188,7 @@ describe('app/queries', () => {
     });
 
     // Last data remains visible
-    expect(screen.getByText('DSA - Graph Sprint')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'DSA - Graph Sprint' })).toBeInTheDocument();
   });
 
   it('handles three parallel 401s with one refresh and one retry each (no Query retry)', async () => {
@@ -213,7 +213,7 @@ describe('app/queries', () => {
 
     render(<Explore currentUser={fixtureUser} />);
 
-    expect(await screen.findByText('DSA - Graph Sprint')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'DSA - Graph Sprint' })).toBeInTheDocument();
 
     expect(
       stub.calls.filter((c) => c.method === 'POST' && c.path === '/api/auth/refresh'),
