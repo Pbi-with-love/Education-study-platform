@@ -9,7 +9,7 @@ One term per line: `Term` — meaning. Same names in specs, tests and code.
 - `Participant` — a user in a room's live session, one entry however many tabs: a visible socket, or an open attendance waiting out the 30 s (spec 017; before that, one per socket).
 - `Lurker` — a socket that joined with `lurk: true`: sees the room, is invisible to others (silent join).
 - `Viewer` — a user with only lurking sockets in a room; counted, never named, no attendance and no place (spec 017).
-- `Phase` — a room's workshop stage: `PROBLEM`, `DISCUSSION`, `SOLUTION`.
+- `Phase` — a room's workshop stage: `PROBLEM`, `DISCUSSION`, `SOLUTION`, and since spec 025 `SUMMARY`; a chill room has none.
 - `Pomodoro cycle` — a shared timer in a room (`focus`, `short_break`, `long_break`).
 - `Lobby` — `GET /api/rooms`: public active rooms plus the user's room history.
 - `Knowledge feed` — reacted messages (and historic AI messages) across rooms (`GET /api/rooms/knowledge-feed`).
@@ -54,3 +54,10 @@ One term per line: `Term` — meaning. Same names in specs, tests and code.
 - `Answer` — a chat message linked to a question by `question_id`; the `Accepted answer` is the one picked by the asker or the controller (spec 024).
 - `Client message id` — a UUID the client makes for each message it writes; sending it again returns the first message instead of a second one (spec 018b).
 - `Successor` — the refresh token that replaced a used one; for the 10 s `Refresh grace` the used one returns it again (spec 018b).
+- `Break` — the live cycle is a `short_break` or `long_break`, running or paused; chat is open (spec 025).
+- `Chill room` — a room with `roomType: 'chill'`: no phases, chat never locked (spec 025).
+- `Chat lock` — chat is refused while the phase is `PROBLEM` and there is no break (spec 025).
+- `Room state` — `focusing`, `break` or `open`, from the live cycle (spec 025).
+- `Online` — people with a visible socket in the room right now, each once; what `participantCount` shows in lists (spec 025).
+- `Silent entry` — entering as a `Viewer`: same entry policy without `ROOM_FULL`, no member row, nothing written (spec 025).
+- `Preview` — what someone may see of a room before entering; nothing at all if they may not watch it (spec 025).

@@ -19,7 +19,7 @@ Base URL `http://127.0.0.1:4000` (FE: `VITE_API_BASE_URL`). JSON bodies. `undefi
 
 ## Shared shapes
 - `AuthUser`: `{ id, email, username, displayName, avatarUrl, headline, level }`
-- `Room`: `{ id, title, slug, description, roomType, difficultyLevel, visibility, status, hostUserId, hostName, topic, participantCount: number, joinedAt?, lastJoinedAt?, coverImageUrl, activeSessionId, createdAt }` (`joinedAt`/`lastJoinedAt` only present in lobby `history`). Spec 016 adds `maxCapacity: number`
+- `Room`: `{ id, title, slug, description, roomType, difficultyLevel, visibility, status, hostUserId, hostName, topic, participantCount: number, joinedAt?, lastJoinedAt?, coverImageUrl, activeSessionId, createdAt }` (`joinedAt`/`lastJoinedAt` only present in lobby `history`). Spec 016 adds `maxCapacity: number`. Spec 025 adds `state: 'focusing'|'break'|'open'` (the live timer is a focus, a break, or there is none), and in lists `participantCount` is the number of people online now (no viewers, nobody who dropped)
 - `Participant`: `{ socketId, userId, username, displayName, avatarUrl, headline, level, isMicOn, isCameraOn, isScreenSharing, status: 'coding'|'reading'|'stuck' }`
 - `LiveParticipant` (one per user; agreed, spec 017): `{ userId, username, displayName, avatarUrl, headline, level, role: 'host'|'moderator'|'member', connected: boolean, socketId: string|null, isMicOn, isCameraOn, isScreenSharing, status }`. `socketId` is the user's newest socket, for signalling only. While the user is away for up to 30 s: `connected: false`, `socketId: null`, media `false`, status `'reading'`
 - `RoomSnapshot` (agreed, spec 017): `{ roomId, sessionId: string|null (null: only viewers are there), isLurker, phase, timer: PomodoroState|null, participants: LiveParticipant[] (yourself included unless you lurk), viewerCount: number, messages: [{ id, body, messageType, createdAt, senderUserId, senderName, senderAvatarUrl, reactions: [{ reaction, userId, username }] }] (last 50, oldest first), serverTime: number (ms epoch) }`. Spec 018 adds `controllerUserId: string|null`. Spec 023 adds `goals: [{ userId, goals: Goal[] }]` (everyone with goals in this session, also people who left). Spec 024 adds `questions: Question[]` (newest 100 of this session, oldest first), `myQuestions: { askedIds: string[], votedIds: string[] }` (yours only) and `questionId: string|null` in each message
@@ -68,7 +68,7 @@ Clients branch on `code`, never on `message`. `packages/contracts` exports the u
 | `RATE_LIMITED` | 429 | `'Too many failed logins. Try again later.'` |
 | `INTERNAL` | 500 | `'Something went wrong.'` (never the raw error) |
 
-Input limits (over them: 400 `INVALID_INPUT`, was 500): `:roomId` and `sessionId` are UUIDs; `title` 160, `topic` 100, `username` 50, `displayName` 100, `headline` 150 characters; `roomType` `focus|discussion|mixed|private`; `difficultyLevel` `beginner|intermediate|advanced`. Malformed JSON: 400.
+Input limits (over them: 400 `INVALID_INPUT`, was 500): `:roomId` and `sessionId` are UUIDs; `title` 160, `topic` 100, `username` 50, `displayName` 100, `headline` 150 characters; `roomType` `focus|discussion|mixed|private` (spec 025 also `chill`); `difficultyLevel` `beginner|intermediate|advanced`. Malformed JSON: 400.
 - Status: agreed (spec 015b)
 
 ### Codes for room access
@@ -136,13 +136,22 @@ Used by HTTP with the status shown, and by the `room:join` ack where marked.
 ### GET /api/rooms
 - Request: Bearer
 - Response: 200 `{ ok: true, publicRooms: Room[] (public+active, ≤12, by participantCount desc then createdAt desc), history: Room[] (rooms the user is a member of, ≤8, by lastJoinedAt desc) }`. Spec 016: `history` only has rooms where the user is an active member (not removed or banned)
-- Status: agreed (spec 016; without the 016 note: implemented, spec 001 baseline)
+- Spec 025: query, all optional and combined: `topic` (slug), `level` (`difficultyLevel`), `state`, `q` (1-100 characters, in title, description or topic name), `page` (1-100, default 1; 12 per page). The response adds `hasMore: boolean` for `publicRooms`; `history` is not filtered or paged. Counts move, so a room can appear on two pages: drop repeated ids
+- Errors: 400 `INVALID_INPUT`
+- Status: agreed (specs 016, 025; without those notes: implemented, spec 001 baseline)
+
+### GET /api/rooms/:slugOrId/preview
+- Request: Bearer; query `inviteCode?`
+- Response: 200 `{ ok: true, roomId, join: { allowed: boolean, code: ErrorCode|null }, silent: { allowed, code }, preview: { slug, title, description, topic, difficultyLevel, roomType, visibility, hostName, maxCapacity, participantCount, state, phase: Phase|null, timer: PomodoroState|null, serverTime } | null }`
+- `join` is entering visibly, `silent` watching (never `ROOM_FULL`). `preview` is `null` when `silent.allowed` is false: closed, banned, or private without a valid invite. Never contains chat, or names other than the host's
+- Errors: 404 `ROOM_NOT_FOUND`
+- Status: agreed (spec 025)
 
 ### POST /api/rooms
-- Request: Bearer; `{ title, description?, topic?, roomType? = 'focus', difficultyLevel? = 'intermediate' }`; spec 016: `visibility?: 'public' | 'private' = 'public'`, `maxCapacity?: integer 2-20 = 10`
+- Request: Bearer; `{ title, description?, topic?, roomType? = 'focus', difficultyLevel? = 'intermediate' }`; spec 016: `visibility?: 'public' | 'private' = 'public'`, `maxCapacity?: integer 2-20 = 10`; spec 025: `roomType` also `chill`, and a `topic` equal to an existing topic's name (ignoring case) uses that topic
 - Response: 201 `{ ok: true, room: Room }` (`participantCount: 1`, `activeSessionId` = new session; creator is host member and session participant)
 - Errors: 400 `'Room title is required.'`
-- Status: agreed (spec 016; without the 016 fields: implemented, spec 001 baseline)
+- Status: agreed (specs 016, 025; without those notes: implemented, spec 001 baseline)
 
 ### GET /api/rooms/knowledge-feed
 - Request: Bearer
@@ -154,14 +163,16 @@ Used by HTTP with the status shown, and by the `room:join` ack where marked.
 - Response: 200 `{ ok: true, room: Room (participantCount: 0), sessionId, unlockedAchievement: { name, description, code, rarity } | null, messages: [{ id, body, messageType, createdAt, senderUserId, senderName, senderAvatarUrl }] }` (last 50, oldest first; opens a session if none is open). Spec 024: each message has `questionId: string|null`
 - Errors: 404 `'Room not found.'`; 409 `'This room is closed.'` when the room's `status` is not `'active'` (archived or paused; no member row, session or session row is written) (spec 010). Spec 016, first match wins, nothing is written: 404 `ROOM_NOT_FOUND`, 409 `ROOM_CLOSED`, 403 `BANNED`, 403 `INVITE_REQUIRED` (room not public, caller neither host nor active member; with a bad code `INVITE_INVALID`, spec 016b), 409 `ROOM_FULL` (never for the host or someone already inside)
 - Joining never changes an existing role (spec 016)
+- Spec 025: `silent?: boolean` in the body. `true`: checks entry without `ROOM_FULL`, writes nothing, makes nobody a member; `sessionId` is `null` if no session is open. Then send `room:join` with `lurk: true`
 - Spec 019b: `unlockedAchievement` is deprecated and always `null`; listen to the socket event `achievement:unlocked`
-- Status: agreed (specs 016, 016b, 019b, 024; without those notes: implemented, specs 001 and 010)
+- Status: agreed (specs 016, 016b, 019b, 024, 025; without those notes: implemented, specs 001 and 010)
 
 ### GET /api/rooms/:roomId/messages
 - Request: Bearer; query `before?`: id of a message in this room
 - Response: 200 `{ ok: true, messages: [as RoomSnapshot.messages] (the 50 just before it, or the newest 50; oldest first), hasMore: boolean }`. To fill a gap after a reconnect, start at the first message of the snapshot and go back until you meet a message you know
 - Errors: 400 `INVALID_INPUT`; the refusals of `POST /api/rooms/:roomId/join` except `ROOM_FULL`; 403 `NOT_A_MEMBER` `'You are not a member of this room.'`; 404 `MESSAGE_NOT_FOUND` `'Message not found.'`
-- Status: agreed (spec 018b)
+- Spec 025: whoever may watch the room may read (no `NOT_A_MEMBER` any more); query `inviteCode?` for a viewer of a private room
+- Status: agreed (specs 018b, 025)
 
 ### POST /api/rooms/:roomId/invites
 - Request: Bearer (host or moderator); no body
@@ -243,12 +254,18 @@ Used by HTTP with the status shown, and by the `room:join` ack where marked.
 ### GET /api/users/last-session
 - Request: Bearer
 - Response: 200 `{ ok: true, room: { id, title, slug, description, roomType, status, lastJoinedAt, hostName, topic, activeSessionId } | null }` (only rooms with `status = 'active'`; an archived/closed room is never returned). Spec 016: only rooms where the user is an active member
-- Status: agreed (spec 016; without the 016 note: implemented, spec 001 baseline)
+- Spec 025: `room` also has `state`, `participantCount` (online now) and `join: { allowed: boolean, code: ErrorCode|null }`. Silent visits do not count as a last session
+- Status: agreed (specs 016, 025; without those notes: implemented, spec 001 baseline)
 
 ### GET /api/users/achievements
 - Request: Bearer
 - Response: 200 `{ ok: true, achievements: [{ code, name, description, icon_name, rarity, earned_at }] }`
 - Status: implemented (spec 001 baseline)
+
+### GET /api/topics
+- Request: Bearer
+- Response: 200 `{ ok: true, topics: [{ id, slug, name, category, levelHint }] }` (active, most used by public rooms first, then by name, ≤100; a topic used only by non-public rooms is not listed)
+- Status: agreed (spec 025)
 
 ### GET /api/topics/trending
 - Request: Bearer
@@ -279,7 +296,7 @@ Status of every event: implemented (spec 001 baseline); the spec 006 notes below
 | `room:phase:set`, `pomodoro:*` | spec 018: whoever controls the room now (see "Timer, phase and control"); before that the host | `NOT_IN_ROOM`, `NOT_CONTROLLER` (before 018 `NOT_HOST`) |
 - `room:join` for another room, or with another `lurk` value, first leaves the current one with the effects of `room:leave`.
 - `room:close:error` goes only to a non-host who is in the room.
-- `room:join` applies the same entry rule as `POST /api/rooms/:roomId/join`, so it can also ack `BANNED`, `INVITE_REQUIRED` or `ROOM_FULL`; it opens an attendance row if the user has none (agreed, spec 016). Spec 017: it also opens a session if none is open. With `lurk: true` it opens neither, needs no place (never `ROOM_FULL`), and closes the user's attendance if they have no other visible socket.
+- `room:join` applies the same entry rule as `POST /api/rooms/:roomId/join`, so it can also ack `BANNED`, `INVITE_REQUIRED` or `ROOM_FULL`; it opens an attendance row if the user has none (agreed, spec 016). Spec 017: it also opens a session if none is open. With `lurk: true` it opens neither, needs no place (never `ROOM_FULL`), and closes the user's attendance if they have no other visible socket. Spec 025: with `lurk: true` it needs no member row (never `NOT_A_MEMBER`) and takes `inviteCode?` for a private room, sent again on every reconnect (`INVITE_INVALID` if it has expired); `sessionId` is optional.
 - Known limit: the server does not inspect SDP. That a lurker only receives media is kept by the client.
 - Status: agreed (spec 015)
 
@@ -307,6 +324,12 @@ Status of every event: implemented (spec 001 baseline); the spec 006 notes below
 - Server → client `room:controller` `{ roomId, controllerUserId: string|null }`: after people or roles change, and every 10 s. It may repeat the same value.
 - When the session ends while viewers stay: `pomodoro:ended { roomId }` if a timer was cancelled, and `room:phase:changed` with `PROBLEM`.
 - Status: agreed (spec 018)
+
+### Chat lock, phases and room types
+- Phases (spec 025): `PROBLEM`, `DISCUSSION`, `SOLUTION`, `SUMMARY`, in any order.
+- Chat is locked only when the phase is `PROBLEM` and the live timer is not a break. During `short_break` and `long_break`, running or paused, chat is open in every phase. A focus timer does not lock chat.
+- A room with `roomType: 'chill'` has no phase: `phase` is `null` in `RoomSnapshot` and the preview, `room:phase:changed` never comes, `room:phase:set` acks `INVALID_STATE`, chat is never locked. The timer works.
+- Status: agreed (spec 025)
 
 ### Reliable chat
 - `chat:send` also takes `clientMessageId?: UUID`, new for each message the user writes. `chat:new` has `clientMessageId: string|null`.
