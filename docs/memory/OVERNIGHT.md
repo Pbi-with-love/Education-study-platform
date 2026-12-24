@@ -11,4 +11,9 @@ Stretch target 25 of 34 insights by morning, run on the normal cycle without ask
 ## Choices made alone
 - Work stays on `Pbi-with-love/r1-foundation`; `main` was not pushed, because nothing here needs it.
 
+- Opening a room link or pressing F5 shows a "Join room" button; camera and mic never start without a click (spec 020).
+- Added spec 014b: the backend becomes a modular monolith before new features, checked by a test in CI (user asked for modular code).
+- Silent viewers keep receiving video, as today (spec 015).
+- Login limit is per IP: 10 wrong passwords lock login for everyone on that network for up to 15 minutes (spec 015b).
+
 ## Problems
