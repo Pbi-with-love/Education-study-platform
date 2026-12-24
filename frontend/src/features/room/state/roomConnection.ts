@@ -16,17 +16,10 @@ import {
   getReconnectRefusalMessage,
   ROOM_MESSAGES,
 } from './messages';
-import { repeatSendingOutbox, walkPagesOnReturn } from './chatRecovery';
+import { repeatSendingOutbox, walkPagesOnReturn, type SendResult } from './chatRecovery';
 import type { OutboxMessage, RoomAction, RoomMessage } from './roomReducer';
 
-export type SendResult =
-  | AckResult
-  | {
-      ok: false;
-      code: ErrorCode;
-      message: string;
-      local: 'offline' | 'dropped' | 'timeout';
-    };
+export type { SendResult };
 
 export function extractChatMessage(data: unknown): ChatMessage | undefined {
   if (

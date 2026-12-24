@@ -1,7 +1,15 @@
-import type { ChatMessage, RoomMessagesResponse, RoomSnapshot } from '@nexus/contracts';
+import type { AckResult, ChatMessage, ErrorCode, RoomMessagesResponse, RoomSnapshot } from '@nexus/contracts';
 import { mergeOlder, reaches } from './history';
 import type { OutboxMessage, RoomAction, RoomMessage } from './roomReducer';
-import type { SendResult } from './roomConnection';
+
+export type SendResult =
+  | AckResult
+  | {
+      ok: false;
+      code: ErrorCode;
+      message: string;
+      local: 'offline' | 'dropped' | 'timeout';
+    };
 
 interface RepeatOutboxOptions {
   entries: OutboxMessage[];
@@ -19,7 +27,7 @@ interface RepeatOutboxOptions {
   extractChatMessage: (data: unknown) => ChatMessage | undefined;
   mapChatSendFailure: (res: Extract<SendResult, { ok: false }>) => {
     reason: string;
-    code?: import('@nexus/contracts').ErrorCode;
+    code?: ErrorCode;
   };
   onDispatch: (action: RoomAction) => void;
 }
