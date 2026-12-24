@@ -297,4 +297,122 @@ describe('Spec 027b: Chat history UI', () => {
     expect(screen.getByRole('button', { name: /^Delete$/i })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^Retry$/i })).toBeNull();
   });
+
+  it('keeps the end of the list in view when the message at the bottom fails', async () => {
+    const user = userEvent.setup();
+    await enterWithSnapshot(user, { messages: makeSnapMessages(10, 1) });
+
+    const list = getChatList();
+    let height = 2000;
+    let top = 1600;
+    Object.defineProperty(list, 'clientHeight', { value: 400, configurable: true });
+    Object.defineProperty(list, 'scrollHeight', { get: () => height, configurable: true });
+    Object.defineProperty(list, 'scrollTop', {
+      get: () => top,
+      set: (v: number) => {
+        top = v;
+      },
+      configurable: true,
+    });
+
+    await user.type(screen.getByPlaceholderText('Send a message...'), 'Will fail');
+    await user.click(screen.getByRole('button', { name: 'Send message' }));
+    expect(top).toBe(2000);
+
+    // "Not sent", "Retry" and "Delete" make the entry taller.
+    height = 2070;
+    await act(async () => {
+      fakeSocket.answerLastAck('chat:send', { ok: false, code: 'INTERNAL', message: 'Nope.' });
+    });
+
+    expect(screen.getByRole('button', { name: /^Retry$/i })).toBeInTheDocument();
+    expect(top).toBe(2070);
+  });
+
+  it('keeps focus in the chat when "Go to newest" goes away after Enter', async () => {
+    const user = userEvent.setup();
+    await enterWithSnapshot(user, { messages: makeSnapMessages(50, 1) });
+
+    const list = getChatList();
+    let top = 1400;
+    Object.defineProperty(list, 'clientHeight', { value: 400, configurable: true });
+    Object.defineProperty(list, 'scrollHeight', { value: 2000, configurable: true });
+    Object.defineProperty(list, 'scrollTop', {
+      get: () => top,
+      set: (v: number) => {
+        top = v;
+      },
+      configurable: true,
+    });
+    fireEvent.scroll(list);
+
+    (await screen.findByRole('button', { name: 'Go to newest' })).focus();
+    await user.keyboard('{Enter}');
+
+    expect(screen.queryByRole('button', { name: 'Go to newest' })).toBeNull();
+    expect(document.activeElement).not.toBe(document.body);
+    expect(screen.getByText('Live Chat').closest('aside')).toContainElement(
+      document.activeElement as HTMLElement,
+    );
+  });
+
+  it('keeps focus in the question when its "Load older messages" goes away after Enter', async () => {
+    const user = userEvent.setup();
+    const q1: Question = {
+      id: 'q-1',
+      body: 'How does Dijkstra work?',
+      isAnonymous: false,
+      author: { userId: fixtureOtherUser.id, displayName: 'Maya Chen', avatarUrl: '' },
+      createdAt: new Date(T0).toISOString(),
+      voteCount: 1,
+      answerCount: 1,
+      acceptedAnswer: null,
+    };
+    const oldAnswer = { ...makeSnapMessages(1, 1)[0], id: 'ans-old-1', questionId: 'q-1', body: 'Min-heap.' };
+    stub.setRoute('GET', '/api/rooms/room-1/messages?before=m-2', {
+      status: 200,
+      body: { ok: true, messages: [oldAnswer], hasMore: false },
+    });
+    await enterWithSnapshot(user, { messages: makeSnapMessages(50, 2), questions: [q1] });
+
+    await user.click(screen.getByRole('tab', { name: /Questions/i }));
+    const section = screen.getByRole('region', { name: 'Questions' });
+    await user.click(within(section).getByRole('button', { name: /1 answer/i }));
+    within(section).getByRole('button', { name: 'Load older messages' }).focus();
+    await user.keyboard('{Enter}');
+
+    expect(await within(section).findByText('Min-heap.')).toBeInTheDocument();
+    expect(within(section).queryByRole('button', { name: 'Load older messages' })).toBeNull();
+    expect(document.activeElement).not.toBe(document.body);
+    expect(section).toContainElement(document.activeElement as HTMLElement);
+  });
+
+  it('gives up on an older page after 10 s and offers "Try again"', async () => {
+    const user = userEvent.setup();
+    await enterWithSnapshot(user, { messages: makeSnapMessages(50, 51) });
+
+    // The stub never answers; like fetch, it rejects when the request is aborted.
+    const stubFetch = globalThis.fetch;
+    globalThis.fetch = ((_input: RequestInfo | URL, init?: RequestInit) =>
+      new Promise<Response>((_resolve, reject) => {
+        init?.signal?.addEventListener('abort', () =>
+          reject(new DOMException('aborted', 'AbortError')),
+        );
+      })) as typeof fetch;
+    vi.useFakeTimers();
+    try {
+      fireEvent.click(screen.getByRole('button', { name: 'Load older messages' }));
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(9_999);
+      });
+      expect(screen.getByRole('button', { name: 'Loading...' })).toBeInTheDocument();
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(1);
+      });
+      expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+      globalThis.fetch = stubFetch;
+    }
+  });
 });

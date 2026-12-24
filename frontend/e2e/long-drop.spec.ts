@@ -153,7 +153,8 @@ test.describe('Spec 027b: Long drop, reliable repeat, and history pagination', (
     expect(allIds).toHaveLength(421);
     expect(new Set(allIds).size).toBe(421);
     expect(allIds[0]).toBe('msg-init-1');
-    expect(allIds[20]).toBeTruthy();
+    expect(allIds[20]).toBe('msg-e2e-1');
+    expect(allIds).toEqual(socket.getMessages().map((m) => m.id));
     await expect(page.getByText('My reliable message')).toHaveCount(1);
 
     // 375px overflow, axe, and start.png

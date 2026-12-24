@@ -378,4 +378,25 @@ describe('Pending chat messages, Leave without quiz, and WebRTC first offer (Spe
     expect(liveRegionBefore?.textContent).not.toContain('Will fail');
     expect(liveRegionBefore?.textContent).not.toContain('Sending...');
   });
+
+  it('blocks a second Retry that arrives before the screen has updated', async () => {
+    const user = userEvent.setup();
+    await enterRoom(user);
+
+    await user.type(screen.getByPlaceholderText('Send a message...'), 'Twice');
+    await user.click(screen.getByRole('button', { name: 'Send message' }));
+    await act(async () => {
+      fakeSocket.answerLastAck('chat:send', { ok: false, code: 'INTERNAL', message: 'Nope.' });
+    });
+    const sends = () => fakeSocket.emitted.filter((e) => e.event === 'chat:send');
+    const before = sends().length;
+
+    const retry = screen.getByRole('button', { name: /^Retry$/i });
+    act(() => {
+      retry.click();
+      retry.click();
+    });
+
+    expect(sends()).toHaveLength(before + 1);
+  });
 });
