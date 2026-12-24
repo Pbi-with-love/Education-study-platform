@@ -1,4 +1,3 @@
-import { AppError } from '../../platform/appError.ts';
 import type { ServerToClientEvents } from '@nexus/contracts';
 import type { SessionRepository } from './repository.ts';
 import type { RoomStore } from './roomStore.ts';
@@ -18,8 +17,11 @@ export function createPomodoroService({ repo }: { repo: SessionRepository }) {
     emit: Emit,
   ) {
     const { roomMeta, getOrCreateMeta } = store;
-    const type = cycleType ?? 'focus';
-    const duration = durationMinutes ?? 25;
+    if (!roomId) return;
+
+    const validTypes = ['focus', 'short_break', 'long_break'];
+    const type = cycleType && validTypes.includes(cycleType) ? cycleType : 'focus';
+    const duration = Number(durationMinutes) > 0 ? Number(durationMinutes) : 25;
 
     const meta = getOrCreateMeta(roomId);
 
@@ -72,8 +74,10 @@ export function createPomodoroService({ repo }: { repo: SessionRepository }) {
   }
   async function pause(store: RoomStore, _userId: string, { roomId }: Cycle, emit: Emit) {
     const { roomMeta } = store;
+    if (!roomId) return;
+
     const meta = roomMeta.get(roomId);
-    if (!meta?.pomodoro || meta.pomodoro.status !== 'running') throw new AppError('INVALID_STATE');
+    if (!meta?.pomodoro || meta.pomodoro.status !== 'running') return;
 
     const p = meta.pomodoro;
     if (p.cycleId) await repo.pauseCycle(p.cycleId);
@@ -93,8 +97,10 @@ export function createPomodoroService({ repo }: { repo: SessionRepository }) {
   }
   async function resume(store: RoomStore, _userId: string, { roomId }: Cycle, emit: Emit) {
     const { roomMeta } = store;
+    if (!roomId) return;
+
     const meta = roomMeta.get(roomId);
-    if (!meta?.pomodoro || meta.pomodoro.status !== 'paused') throw new AppError('INVALID_STATE');
+    if (!meta?.pomodoro || meta.pomodoro.status !== 'paused') return;
 
     const p = meta.pomodoro;
     if (p.cycleId) await repo.resumeCycle(p.cycleId);
@@ -132,8 +138,10 @@ export function createPomodoroService({ repo }: { repo: SessionRepository }) {
   }
   async function cancel(store: RoomStore, _userId: string, { roomId }: Cycle, emit: Emit) {
     const { roomMeta } = store;
+    if (!roomId) return;
+
     const meta = roomMeta.get(roomId);
-    if (!meta?.pomodoro) throw new AppError('INVALID_STATE');
+    if (!meta?.pomodoro) return;
 
     const p = meta.pomodoro;
     if (p.cycleId) await repo.cancelCycle(p.cycleId);

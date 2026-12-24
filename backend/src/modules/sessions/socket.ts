@@ -1,4 +1,4 @@
-import type { Pipeline } from '../../platform/pipeline.ts';
+import { AppError, type Pipeline } from '../../platform/pipeline.ts';
 import type { RoomSocket, RoomServer } from '../../platform/socket.ts';
 import type { Access, Rooms } from '../rooms/index.ts';
 import { defaultAvatarUrl } from '../identity/index.ts';
@@ -199,10 +199,14 @@ function registerPresence({ socket, io, store, pipe }: HandlerDeps) {
 function registerPomodoro({ io, pipe, store, pomodoro }: HandlerDeps) {
   for (const action of ['start', 'pause', 'resume', 'cancel'] as const) {
     const event = `pomodoro:${action}` as const;
-    pipe.on(event, 'host', (payload, { roomId, sessionId, user }) =>
-      pomodoro[action](store, user.id, { ...payload, roomId, sessionId }, (name, data) =>
-        io.to(roomId).emit(name, data),
-      ),
-    );
+    pipe.on(event, 'host', async (payload, { roomId, sessionId, user }) => {
+      // The timer service signals a transition by emitting sync or ended before returning.
+      let changed = false;
+      await pomodoro[action](store, user.id, { ...payload, roomId, sessionId }, (name, data) => {
+        changed = true;
+        io.to(roomId).emit(name, data);
+      });
+      if (!changed) throw new AppError('INVALID_STATE');
+    });
   }
 }
