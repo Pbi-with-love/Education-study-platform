@@ -33,7 +33,7 @@ test('snapshot equals ack and contains the last 50 messages with reactions', asy
   expect(ack).toEqual({ ok: true, data: await event });
   const { messages, ...snapshot } = ack.data;
   expect(snapshot).toEqual({ ...ids, isLurker: false, phase: 'PROBLEM', timer: null, viewerCount: 0,
-    serverTime: expect.any(Number), participants: [{
+    controllerUserId: owner.user.id, serverTime: expect.any(Number), participants: [{
       userId: owner.user.id, displayName: 'Ada', username: owner.user.username, avatarUrl: owner.user.avatarUrl,
       headline: owner.user.headline, level: 1, role: 'host', connected: true, socketId: host.id,
       isMicOn: false, isCameraOn: false, isScreenSharing: false, status: 'reading',

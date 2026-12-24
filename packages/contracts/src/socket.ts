@@ -80,6 +80,7 @@ export type LiveParticipant = Omit<Participant, 'socketId'> & {
 };
 
 export interface RoomSnapshot {
+  controllerUserId: string | null;
   roomId: string;
   sessionId: string | null;
   isLurker: boolean;
@@ -94,6 +95,7 @@ export interface RoomSnapshot {
 }
 
 export interface ServerToClientEvents {
+  'room:controller': (payload: { roomId: string; controllerUserId: string | null }) => void;
   'room:snapshot': (payload: RoomSnapshot) => void;
   'participant:joined': (payload: { roomId: string; participant: LiveParticipant }) => void;
   'participant:updated': (payload: { roomId: string; participant: LiveParticipant }) => void;

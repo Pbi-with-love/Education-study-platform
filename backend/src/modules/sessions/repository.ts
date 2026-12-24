@@ -1,5 +1,14 @@
+import type { RoomPhase, PomodoroState, PomodoroCycleType } from '@nexus/contracts';
 import { transactional, type Pool, type Database } from '../../platform/db.ts';
 type Id = { id: string };
+
+export type TimerRow = {
+  room_id: string;
+  cycle_type: PomodoroCycleType;
+  sync_status: PomodoroState['status'] | 'cancelled';
+  ends_at: Date | null;
+  remaining_ms: number | null;
+};
 
 function methods(db: Database) {
   return {
@@ -95,13 +104,24 @@ function methods(db: Database) {
       );
     },
     endSession(sessionId: string) {
-      return db.query(
+      return db.query<{ phase: RoomPhase }>(
         `UPDATE room_sessions s
          SET ended_at = GREATEST(started_at, COALESCE(
            (SELECT max(left_at) FROM session_participants WHERE session_id=s.id), clock_timestamp()))
          WHERE id=$1 AND ended_at IS NULL AND NOT EXISTS (
            SELECT 1 FROM session_participants WHERE session_id=s.id AND left_at IS NULL
-         )`, [sessionId],
+         ) RETURNING phase`, [sessionId],
+      );
+    },
+    controlStays(roomIds: string[]) {
+      return db.query<{
+        room_id: string; user_id: string; joined: number | null; away_ms: number;
+      }>(
+        `SELECT s.room_id,p.user_id,
+           extract(epoch FROM min(p.joined_at) FILTER (WHERE p.left_at IS NULL))::float8 AS joined,
+           extract(epoch FROM clock_timestamp()-max(coalesce(p.left_at,p.last_seen_at)))::float8*1000 AS away_ms
+         FROM room_sessions s JOIN session_participants p ON p.session_id=s.id
+         WHERE s.room_id=ANY($1) AND s.ended_at IS NULL GROUP BY s.room_id,p.user_id`, [roomIds],
       );
     },
     openStays(roomId: string) {
@@ -111,43 +131,105 @@ function methods(db: Database) {
          WHERE s.room_id=$1 AND s.ended_at IS NULL`, [roomId],
       );
     },
-    startCycle(
-      roomId: string,
-      sessionId: string | null,
-      userId: string,
-      type: string,
-      duration: number,
-    ) {
-      return db.query<{ id: string }>(
-        `INSERT INTO pomodoro_cycles (room_id, session_id, started_by_user_id, cycle_type, duration_minutes, sync_status)
-           VALUES ($1, $2, $3, $4, $5, 'running')
-           RETURNING id`,
-        [roomId, sessionId, userId, type, duration],
+    state(roomId: string) {
+      return db.query<TimerRow & { phase: RoomPhase | null; stamp: Date }>(
+        `SELECT clock_timestamp() AS stamp,s.phase,c.room_id,c.cycle_type,c.sync_status,c.ends_at,c.remaining_ms
+         FROM (SELECT $1::uuid AS id) r
+         LEFT JOIN room_sessions s ON s.room_id=r.id AND s.ended_at IS NULL
+         LEFT JOIN pomodoro_cycles c ON c.room_id=r.id AND c.session_id=s.id AND c.sync_status IN ('running','paused')`,
+        [roomId],
       );
     },
-    completeCycle(cycleId: string) {
-      return db.query<Record<string, never>>(
-        `UPDATE pomodoro_cycles SET sync_status='completed', ended_at=clock_timestamp() WHERE id=$1`,
-        [cycleId],
+    sessionExists(sessionId: string) {
+      return db.query('SELECT id FROM room_sessions WHERE id=$1', [sessionId]);
+    },
+    phase(roomId: string) {
+      // An ended session reads as PROBLEM; no row at all means the room's history is gone.
+      return db.query<{ phase: RoomPhase }>(
+        `SELECT CASE WHEN ended_at IS NULL THEN phase ELSE 'PROBLEM' END AS phase FROM room_sessions
+         WHERE room_id=$1 ORDER BY ended_at IS NULL DESC LIMIT 1`, [roomId],
       );
     },
-    pauseCycle(cycleId: string) {
-      return db.query<Record<string, never>>(
-        `UPDATE pomodoro_cycles SET sync_status='paused' WHERE id=$1`,
-        [cycleId],
+    setPhase(roomId: string, phase: RoomPhase) {
+      return db.query('UPDATE room_sessions SET phase=$2 WHERE room_id=$1 AND ended_at IS NULL', [roomId, phase]);
+    },
+    startCycle(roomId: string, userId: string, type: PomodoroCycleType, duration: number) {
+      return db.query<TimerRow>(
+        `WITH session AS (
+           SELECT id FROM room_sessions WHERE room_id=$1 AND ended_at IS NULL FOR NO KEY UPDATE
+         ), stamp AS (SELECT id,clock_timestamp() AS t FROM session), started AS (
+           INSERT INTO pomodoro_cycles(room_id,session_id,started_by_user_id,cycle_type,duration_minutes,started_at,ends_at)
+           SELECT $1,id,$2,$3,ceil($4::float8)::int,t,t+$4*interval '1 minute' FROM stamp
+           ON CONFLICT (room_id) WHERE sync_status IN ('running','paused') DO NOTHING RETURNING *
+         ), opened AS (
+           INSERT INTO pomodoro_segments(cycle_id,started_at) SELECT id,started_at FROM started
+         ) SELECT * FROM started`, [roomId, userId, type, duration],
       );
     },
-    resumeCycle(cycleId: string) {
-      return db.query<Record<string, never>>(
-        `UPDATE pomodoro_cycles SET sync_status='running' WHERE id=$1`,
-        [cycleId],
+    async changeCycle(roomId: string, action: 'pause' | 'resume' | 'cancel') {
+      const result = await db.query<TimerRow & { id: string; moment: string }>(
+        `WITH live AS (
+           SELECT id FROM pomodoro_cycles WHERE room_id=$1 AND sync_status IN ('running','paused')
+           FOR NO KEY UPDATE
+         ), stamp AS (SELECT id,clock_timestamp() AS t FROM live)
+           UPDATE pomodoro_cycles c SET
+             sync_status=CASE $2 WHEN 'pause' THEN 'paused' WHEN 'resume' THEN 'running' ELSE 'cancelled' END,
+             remaining_ms=CASE WHEN $2='pause' THEN round(extract(epoch FROM ends_at-t)*1000)::int END,
+             ends_at=CASE WHEN $2='resume' THEN t+remaining_ms*interval '1 ms' END,
+             ended_at=CASE WHEN $2='cancel' THEN t END
+           FROM stamp WHERE c.id=stamp.id AND (
+             (sync_status='running' AND ends_at>t AND $2 IN ('pause','cancel')) OR
+             (sync_status='paused' AND $2 IN ('resume','cancel'))
+           ) RETURNING c.*,t::text AS moment`, [roomId, action],
+      );
+      // A concurrent resume can insert a segment while we wait on the cycle lock.
+      // Use a fresh statement snapshot, retaining the exact Postgres timestamp.
+      const row = result.rows[0];
+      if (row) {
+        await db.query(action === 'resume'
+          ? 'INSERT INTO pomodoro_segments(cycle_id,started_at) VALUES ($1,$2)'
+          : 'UPDATE pomodoro_segments SET ended_at=$2 WHERE cycle_id=$1 AND ended_at IS NULL',
+        [row.id, row.moment]);
+      }
+      return result;
+    },
+    lockCycle(roomId: string) {
+      return db.query(
+        `SELECT id FROM pomodoro_cycles WHERE room_id=$1 AND sync_status IN ('running','paused')
+         FOR NO KEY UPDATE`, [roomId],
       );
     },
-    cancelCycle(cycleId: string) {
-      return db.query<Record<string, never>>(
-        `UPDATE pomodoro_cycles SET sync_status='cancelled', ended_at=clock_timestamp() WHERE id=$1`,
-        [cycleId],
+    dueRooms() {
+      return db.query<{ room_id: string }>(
+        "SELECT room_id FROM pomodoro_cycles WHERE sync_status='running' AND ends_at<=clock_timestamp()",
       );
+    },
+    async completeDueCycles(roomId?: string) {
+      const result = await db.query<{ id: string; room_id: string; cycle_type: PomodoroCycleType }>(
+        `UPDATE pomodoro_cycles SET sync_status='completed',ended_at=ends_at
+         WHERE sync_status='running' AND ends_at<=clock_timestamp() AND ($1::uuid IS NULL OR room_id=$1)
+         RETURNING id,room_id,cycle_type`, [roomId],
+      );
+      if (result.rowCount) await db.query(
+        `UPDATE pomodoro_segments p SET ended_at=c.ends_at FROM pomodoro_cycles c
+         WHERE p.cycle_id=c.id AND c.id=ANY($1) AND p.ended_at IS NULL`,
+        [result.rows.map(row => row.id)],
+      );
+      return result;
+    },
+    async cancelSessionCycle(sessionId: string) {
+      const result = await db.query<{ id: string }>(
+        `UPDATE pomodoro_cycles c SET sync_status='cancelled', ended_at=greatest(c.started_at,s.ended_at)
+         FROM room_sessions s WHERE s.id=$1 AND c.session_id=s.id AND c.sync_status IN ('running','paused')
+         RETURNING c.id`, [sessionId],
+      );
+      // A second statement sees a segment opened while the first one waited for the cycle.
+      if (result.rowCount) await db.query(
+        `UPDATE pomodoro_segments p SET ended_at=greatest(p.started_at,c.ended_at) FROM pomodoro_cycles c
+         WHERE p.cycle_id=c.id AND c.id=ANY($1) AND p.ended_at IS NULL`,
+        [result.rows.map(row => row.id)],
+      );
+      return result;
     },
     durations(userId: string) {
       return db.query<{ date: string; minutes: string }>(

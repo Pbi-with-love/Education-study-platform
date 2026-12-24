@@ -7,7 +7,7 @@ export function isOpen(room: { status: string } | undefined) {
   return room?.status === 'active';
 }
 
-export type Access = 'viewer' | 'member' | 'host';
+export type Access = 'controller' | 'viewer' | 'member' | 'host';
 
 export function canEnter(
   room: { status: string; visibility: string; host_user_id: string; max_capacity: number } | undefined,
@@ -47,7 +47,8 @@ export function canManage(
   return null;
 }
 
-export function canSend(level: Access, role: { isHost: boolean; isLurker: boolean }) {
+export function canSend(level: Access, role: { isHost: boolean; isLurker: boolean; isController?: boolean }) {
+  if (level === 'controller' && !role.isController) return 'NOT_CONTROLLER';
   if (level === 'host' && !role.isHost) return 'NOT_HOST';
   if (level === 'member' && role.isLurker) return 'READ_ONLY';
   return null;

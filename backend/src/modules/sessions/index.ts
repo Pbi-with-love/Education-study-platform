@@ -28,7 +28,10 @@ export function createSessionsModule({
   return {
     roomRoutes: createHttp(service),
     ...sockets,
-    attendance: service.attendance,
+    async attendance() {
+      await service.attendance();
+      await sockets.refreshAll();
+    },
     places: service.places,
     closeAttendance: service.closeAttendance,
     startSession,

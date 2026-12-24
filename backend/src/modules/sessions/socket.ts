@@ -1,17 +1,15 @@
 import type { Participant, RoomSnapshot } from '@nexus/contracts';
 import { AppError, type Pipeline } from '../../platform/pipeline.ts';
 import type { RoomSocket, RoomServer } from '../../platform/socket.ts';
-import type { SessionService } from './service.ts';
+import type { Departure, SessionService } from './service.ts';
 import type { Access, ClosedStays } from '../rooms/index.ts';
 import { defaultAvatarUrl } from '../identity/index.ts';
-import { createRoomStore, type RoomStore } from './roomStore.ts';
 import type { createPomodoroService } from './pomodoro.ts';
 import { registerSignaling } from './signaling.socket.ts';
 import { groupTiles } from './tiles.ts';
 
 type HandlerDeps = {
   io: RoomServer;
-  store: RoomStore;
   pipe: Pipeline<Access>;
   pomodoro: ReturnType<typeof createPomodoroService>;
 };
@@ -26,10 +24,9 @@ function detach(socket: RoomSocket) {
 export function createSocketHandlers(
   io: RoomServer,
   sessions: Pick<SessionService, 'socketRoom' | 'recheckSocketMember'> &
-    Partial<Pick<SessionService, 'confirm' | 'leave' | 'roster' | 'messages'>>,
+    Partial<Pick<SessionService, 'confirm' | 'leave' | 'roster' | 'messages' | 'controls'>>,
   pomodoro: HandlerDeps['pomodoro'],
 ) {
-  const store = createRoomStore();
 
   function members(roomId: string) {
     // shortcut: one server process, store a join time when a second one runs.
@@ -53,6 +50,28 @@ export function createSocketHandlers(
       .map(({ data }) => data.participant ?? { userId: data.user.id });
   }
 
+  async function controller(roomId: string) {
+    const resolve = await sessions.controls!([roomId]);
+    return resolve(roomId, tabs(roomId));
+  }
+
+  function publish(roomId: string, controllerUserId: string | null) {
+    io.to(roomId).emit('room:controller', { roomId, controllerUserId });
+  }
+
+  async function refresh(roomId: string) {
+    if (members(roomId).length) publish(roomId, await controller(roomId));
+  }
+
+  async function refreshAll() {
+    const ids = new Set<string>();
+    for (const { data } of io.sockets.sockets.values())
+      if (data.ready && data.roomId) ids.add(data.roomId);
+    if (!ids.size) return;
+    const resolve = await sessions.controls!([...ids]);
+    for (const id of ids) publish(id, resolve(id, tabs(id)));
+  }
+
   function connected(roomId: string) {
     const people = new Map<string, Participant>();
     for (const tab of tabs(roomId)) if ('socketId' in tab) people.set(tab.userId, tab);
@@ -68,14 +87,15 @@ export function createSocketHandlers(
     if (count !== before) io.to(roomId).emit('room:viewers', { roomId, count });
   }
 
-  function announce(roomId: string, closed: ClosedStays, archived = false) {
-    if (closed.ended || archived) store.cleanupRoom(roomId);
-    if (!archived)
-      for (const userId of closed.users) io.to(roomId).emit('participant:left', { roomId, userId });
+  function announce(roomId: string, closed: Departure) {
+    for (const userId of closed.users) io.to(roomId).emit('participant:left', { roomId, userId });
+    if (closed.timerEnded) io.to(roomId).emit('pomodoro:ended', { roomId, ...closed.timerEnded });
+    if (closed.resetPhase) io.to(roomId).emit('room:phase:changed', { roomId, phase: 'PROBLEM' });
   }
 
-  function announceClosed(roomId: string, closedByUserId: string, closed: ClosedStays) {
-    announce(roomId, closed, true);
+  function announceClosed(roomId: string, closedByUserId: string, closed: Departure) {
+    if (closed.timerEnded?.cycleType)
+      io.to(roomId).emit('pomodoro:ended', { roomId, cycleType: closed.timerEnded.cycleType });
     io.to(roomId).emit('room:closed', {
       roomId, closedByUserId, message: 'The room host has closed this room.',
     });
@@ -102,6 +122,7 @@ export function createSocketHandlers(
     for (const id of removed) legacyLeft(roomId, id);
     announceViewers(roomId, before);
     announce(roomId, closed);
+    void refresh(roomId).catch(error => console.error('[room:controller]', error));
   }
 
   async function memberChanged(roomId: string, userId: string) {
@@ -128,6 +149,7 @@ export function createSocketHandlers(
         await memberChanged(roomId, user.id);
     }
     announceViewers(roomId, before);
+    await refresh(roomId);
   }
 
   function registerSocket(socket: RoomSocket, pipe: Pipeline<Access>) {
@@ -173,6 +195,7 @@ export function createSocketHandlers(
         const [roster, messages] = await Promise.all([
           sessions.roster!(roomId), sessions.messages!(roomId),
         ]);
+        const [state, resolve] = await Promise.all([pomodoro.snapshot(roomId), sessions.controls!([roomId])]);
         ensureMember();
         if (!socket.connected) return;
         const before = viewers(roomId);
@@ -183,8 +206,7 @@ export function createSocketHandlers(
         const live = groupTiles(tabs(roomId), roster.stays, roster.roles);
         const snapshot: RoomSnapshot = {
           roomId, sessionId: roster.sessionId, isLurker: lurk, ...live,
-          phase: store.getOrCreateMeta(roomId).phase, timer: store.getPomodoroSyncPayload(roomId),
-          messages, serverTime: Date.now(),
+          ...state, messages, controllerUserId: resolve(roomId, tabs(roomId)),
         };
         const participants = connected(roomId);
         socket.emit('room:snapshot', snapshot);
@@ -202,6 +224,7 @@ export function createSocketHandlers(
             io.to(roomId).emit('room:presence', { roomId, participants });
           }
         }
+        publish(roomId, snapshot.controllerUserId);
         return snapshot;
       } catch (error) {
         if (socket.data.roomId === roomId) detach(socket);
@@ -209,8 +232,8 @@ export function createSocketHandlers(
       }
     });
 
-    pipe.on('room:phase:set', 'host', ({ phase }, { roomId }) => {
-      store.getOrCreateMeta(roomId).phase = phase;
+    pipe.on('room:phase:set', 'controller', async ({ phase }, { roomId }) => {
+      await pomodoro.setPhase(roomId, phase);
       io.to(roomId).emit('room:phase:changed', { roomId, phase });
     });
     pipe.on('participant:status', 'member', async ({ status }, { roomId, user }) => {
@@ -230,7 +253,7 @@ export function createSocketHandlers(
       io.to(roomId).emit('participant:screen-share', { roomId, participant });
       await memberChanged(roomId, user.id);
     });
-    registerPomodoro({ pipe, io, store, pomodoro });
+    registerPomodoro({ pipe, io, pomodoro });
     registerSignaling(socket, pipe);
   }
 
@@ -240,24 +263,26 @@ export function createSocketHandlers(
   }
 
   return {
-    registerSocket, visible, announce, removeSockets, memberChanged, announceClosed,
-    clearTimers() {
-      for (const id of store.roomMeta.keys()) store.cleanupRoom(id);
+    registerSocket, visible, announce, removeSockets, announceClosed, controller, refreshAll,
+    async memberChanged(roomId: string, userId: string) {
+      await memberChanged(roomId, userId);
+      await refresh(roomId);
     },
-    phase: (id: string) => store.getOrCreateMeta(id).phase,
+    async timer() {
+      for (const row of await pomodoro.complete())
+        io.to(row.room_id).emit('pomodoro:ended', { roomId: row.room_id, cycleType: row.cycle_type });
+    },
+    phase: pomodoro.phase,
   };
 }
-function registerPomodoro({ io, pipe, store, pomodoro }: HandlerDeps) {
+
+function registerPomodoro({ io, pipe, pomodoro }: HandlerDeps) {
   for (const action of ['start', 'pause', 'resume', 'cancel'] as const) {
     const event = `pomodoro:${action}` as const;
-    pipe.on(event, 'host', async (payload, { roomId, sessionId, user }) => {
-      // The timer service signals a transition by emitting sync or ended before returning.
-      let changed = false;
-      await pomodoro[action](store, user.id, { ...payload, roomId, sessionId }, (name, data) => {
-        changed = true;
-        io.to(roomId).emit(name, data);
-      });
-      if (!changed) throw new AppError('INVALID_STATE');
+    pipe.on(event, 'controller', async (payload, { roomId, user, isLurker, sessionId }) => {
+      const state = await pomodoro.command(action, user.id, { ...payload, roomId }, isLurker ? null : sessionId);
+      if (state) io.to(roomId).emit('pomodoro:sync', state);
+      else io.to(roomId).emit('pomodoro:ended', { roomId });
     });
   }
 }
