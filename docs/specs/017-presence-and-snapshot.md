@@ -77,7 +77,7 @@ Lock order everywhere: `study_rooms`, `room_sessions`, `session_participants`. T
 
 HTTP join sets `last_seen_at` only on a stay that is already seen; otherwise a user who never connected would turn into a tile.
 
-**Announcing.** Every emit happens after the commit. All callers of `closeStays` hand its result to one function that sends `participant:left` and, if the session ended, clears the room's phase and timer.
+**Announcing.** Every emit happens after the commit. All callers of `closeStays` hand its result to one function that sends `participant:left` and, if the session ended, clears the room's phase and timer. For kick and ban, `rooms` owns the transaction: the 016b port that closes attendance returns the result, and `rooms` hands it unread to the port that removes the sockets after the commit.
 
 **Ports and exports**
 - `rooms` exports `memberRoles(roomIds): Promise<Map<roomId, Map<userId, role>>>`.
