@@ -3,7 +3,7 @@ Owner: Opus. `shipper` updates it at Ship.
 
 ## Stack (as of 2026-12-24, after spec 014)
 - npm workspaces (spec 013): `packages/*`, `backend`, `frontend`; Node >= 22.18; one root `package-lock.json`, `npm install` at the root. Root `test`, `typecheck`, `build` run in every workspace.
-- `packages/contracts` (`@nexus/contracts`): the one source of HTTP and socket shapes (Zod schemas in `src/http.ts`, `src/socket.ts`), loaded from TypeScript source with no build step. FE imports types only; BE does not call the schemas at runtime yet (spec 015).
+- `packages/contracts` (`@nexus/contracts`): the one source of HTTP and socket shapes (Zod schemas in `src/http.ts`, `src/socket.ts`), loaded from TypeScript source with no build step. FE imports types only; BE parses every client socket event with them (spec 015); HTTP bodies not yet (spec 015b). `src/errors.ts` has `ErrorCode` and `AckResult`.
 - BE `backend/` (TypeScript, `npm run typecheck`, vitest): Node ESM + Express 4 + Socket.IO 4, `pg` (`src/platform/db.ts`), Redis 4 (`src/platform/redis.ts`). No AI, no Gemini, no Prisma (removed by spec 004). JWT access + refresh-cookie auth. Port `PORT` (default 4000) on `HOST` (default 127.0.0.1).
 - DB: Postgres 17, 17 tables. Source of truth is `backend/migrations/` (SQL files run by node-pg-migrate, `npm run db:migrate`; forward only). Unique partial indexes allow one open session per room and one open attendance row per user in a session.
 - FE `frontend/` (TypeScript since spec 002): React 19 + Vite 6 + Tailwind 4 + `motion` + `lucide-react` + `socket.io-client`. Routing by `react-router`, server data through TanStack Query (spec 020). API base `VITE_API_BASE_URL` (default `http://localhost:4000`). FE AI/questions UI is removed (spec 005).
@@ -16,6 +16,11 @@ Modular monolith since spec 014b. `backend/src` holds only:
 - `server.ts` (entry: config, container, listen) and `main/` (`container.ts` builds and connects modules and ports, `app.ts` mounts routers).
 - `platform/`: config, db (`transactional`), redis, HTTP errors and error handler, socket server and guard, `CurrentUser`. Knows no module.
 - `modules/{identity,rooms,sessions,discussion,progress}`: `http.ts`/`socket.ts` → `service.ts` → `repository.ts` (the only SQL); the only door is `index.ts`. Enforced by `tests/unit/architecture.test.ts`; `npm run lint` (root `eslint.config.js`) runs in CI for backend and contracts.
+
+## Socket pipeline (spec 015)
+- `platform/pipeline.ts` is the only `socket.on` for client events: per-socket cap (500 per 10 s) → Zod parse → `payload.roomId` equals `socket.data.roomId` (except `room:join`) → role check (passed in by `main/container.ts`) → optional limit → handler → ack. `AppError` acks its `code`, anything else `INTERNAL`.
+- Events of one socket, and its `disconnect`, run in order through one queue. Handlers take room, session and user from `socket.data`, never `sessionId` from the payload.
+- Each module's `socket.ts` declares the access level (`viewer`, `member`, `host`) when it registers an event; the rules are pure functions in `policy.ts`. Sliding-window limits (`platform/limiter.ts`) live in process memory.
 
 ## FE modules
 `pages/` (Landing, Login, Explore, Dashboard, Profile, StudyRoom: thin page shells), `features/<area>/` (explore, landing, profile, study-room with `components/`, `hooks/`, `types.ts`, `constants.ts`, `format.ts`), `app/` (spec 020: `providers`, `router`, `session`, and `layout`, the app shell), `components/layout` (Sidebar, Topbar), `services/` (API calls; query keys and options in `queries.ts`), `lib/` (http with token refresh, socket, `queryClient`), `types/` (UI-only types; wire types come from `@nexus/contracts`).

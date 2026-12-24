@@ -21,6 +21,7 @@ Topic: Education Online
 - USER ACTION: the remote database still needs the migrations. Follow `backend/migrations/README.md`: take the backup first; check the fourth preview count, because those messages are deleted for good; the backup command needs the URL to end exactly in `sslmode=no-verify`. Not tested against real Supabase.
 - 2026-12-24: spec 014b backend modular monolith merged (c82e0b8). `backend/src` is now `server.ts`, `main/`, `platform/`, `modules/`; HTTP and socket behaviour unchanged except socket close is atomic and a failed refresh clears the cookie once. Lint added to CI. Tests not re-run at ship.
 - 2026-12-24: spec 020 FE router and TanStack Query merged (7d8dcd1). Pages have URLs; returning to Dashboard refetches metrics. After merge: 86 unit tests, typecheck, build and 13 Playwright tests pass, baselines unchanged; not run against a live backend. Build still warns that the JS chunk is over 500 kB (616 kB).
+- 2026-12-24: spec 015 socket pipeline merged (9f6bac3). Every client event is validated, room-checked, role-checked and acked; join needs an active membership, lurkers are read-only, the knowledge feed shows public rooms only. After merge: typecheck, backend and contracts lint pass; tests contracts 29, backend 130, frontend 86 (Playwright and live app not run). Limits: rate limits live in process memory (one server); "receive only" for lurkers' video is kept by the client; the feed loads all public room ids.
 
 ## In progress
 - Final integrate (spec 011 FE).
