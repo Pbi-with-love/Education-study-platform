@@ -93,7 +93,7 @@ test('a scan of the answer finds nothing but what was ticked', async () => {
     [who.user.id, mark + 'bio', mark + 'headline']);
   await db.query('INSERT INTO session_goals(session_id,user_id,position,body) VALUES($1,$2,1,$3)',
     [room.activeSessionId, who.user.id, mark + 'goal']);
-  await db.query('INSERT INTO questions(room_id,session_id,author_user_id,body) VALUES($1,$2,$3,$4)',
+  await db.query('INSERT INTO questions(room_id,session_id,author_user_id,body,is_anonymous) VALUES($1,$2,$3,$4,false)',
     [room.id, room.activeSessionId, who.user.id, mark + 'question']);
   await db.query('INSERT INTO room_messages(room_id,session_id,sender_user_id,body) VALUES($1,$2,$3,$4)',
     [room.id, room.activeSessionId, who.user.id, mark + 'message']);

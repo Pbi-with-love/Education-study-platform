@@ -112,11 +112,8 @@ test('badges keep the order in which they were ticked', async () => {
   }
 });
 
-const { showName: _a, ...noName } = everything;
-const { badges: _b, ...noBadges } = everything;
-const { studyMinutes: _c, ...noStudy } = everything;
-const { focusMinutes: _d, ...noFocus } = everything;
-const { streakDays: _e, ...noStreak } = everything;
+const without = (field: keyof typeof everything) =>
+  Object.fromEntries(Object.entries(everything).filter(([key]) => key !== field));
 test.each([
   ['nothing ticked', nothing],
   ['a name alone', { ...nothing, showName: true }],
@@ -126,8 +123,9 @@ test.each([
   ['badges not a list', { ...everything, badges: 'first_room' }],
   ['a number from the client', { ...everything, studyMinutes: 500 }],
   ['a further field', { ...everything, name: 'x' }],
-  ['no showName', noName], ['no badges', noBadges], ['no studyMinutes', noStudy],
-  ['no focusMinutes', noFocus], ['no streakDays', noStreak],
+  ['no showName', without('showName')], ['no badges', without('badges')],
+  ['no studyMinutes', without('studyMinutes')], ['no focusMinutes', without('focusMinutes')],
+  ['no streakDays', without('streakDays')],
   ['an empty body', {}],
 ])('400 and nothing made: %s', async (_, body) => {
   const who = await studied();
