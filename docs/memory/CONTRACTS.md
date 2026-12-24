@@ -92,7 +92,7 @@ Used by HTTP with the status shown, and by the `room:join` ack where marked.
 `SESSION_NOT_FOUND` is 404 `'Session not found.'`, the same for an unknown session and one the caller did not attend (agreed, spec 023).
 
 `NOT_HOST` on a role change has the message `'Only the host can change roles.'` (016b).
-- Status: agreed (specs 016, 016b)
+- Status: agreed (spec 016b; the 016 rows `BANNED`, `INVITE_REQUIRED` and `ROOM_FULL` are live. Still missing: invite codes (`INVITE_INVALID`, `INVITE_NOT_FOUND`) and moderation codes)
 
 ## HTTP
 
@@ -145,7 +145,7 @@ Used by HTTP with the status shown, and by the `room:join` ack where marked.
 - Spec 025: query, all optional and combined: `topic` (slug), `level` (`difficultyLevel`), `state`, `q` (1-100 characters, in title, description or topic name), `page` (1-100, default 1; 12 per page). The response adds `hasMore: boolean` for `publicRooms`; `history` is not filtered or paged. Counts move, so a room can appear on two pages: drop repeated ids
 - Spec 026: `sort?: 'popular' | 'for_you' = 'popular'`; `for_you` puts rooms with one of my onboarding topics first
 - Errors: 400 `INVALID_INPUT`
-- Status: agreed (specs 016, 025, 026; without those notes: implemented, spec 001 baseline)
+- Status: agreed (specs 025, 026; without those notes: implemented, specs 001, 016)
 
 ### GET /api/rooms/:slugOrId/preview
 - Request: Bearer; query `inviteCode?`
@@ -158,7 +158,7 @@ Used by HTTP with the status shown, and by the `room:join` ack where marked.
 - Request: Bearer; `{ title, description?, topic?, roomType? = 'focus', difficultyLevel? = 'intermediate' }`; spec 016: `visibility?: 'public' | 'private' = 'public'`, `maxCapacity?: integer 2-20 = 10`; spec 025: `roomType` also `chill`, and a `topic` equal to an existing topic's name (ignoring case) uses that topic
 - Response: 201 `{ ok: true, room: Room }` (`participantCount: 1`, `activeSessionId` = new session; creator is host member and session participant)
 - Errors: 400 `'Room title is required.'`
-- Status: agreed (specs 016, 025; without those notes: implemented, spec 001 baseline)
+- Status: agreed (spec 025; without that note: implemented, specs 001, 016)
 
 ### GET /api/rooms/knowledge-feed
 - Request: Bearer
@@ -173,7 +173,7 @@ Used by HTTP with the status shown, and by the `room:join` ack where marked.
 - Spec 033: a member of the group that the room belongs to never needs an invite, here, in the preview, in `room:join` and for messages
 - Spec 025: `silent?: boolean` in the body. `true`: checks entry without `ROOM_FULL`, writes nothing, makes nobody a member; `sessionId` is `null` if no session is open. Then send `room:join` with `lurk: true`
 - Spec 019b: `unlockedAchievement` is deprecated and always `null`; listen to the socket event `achievement:unlocked`
-- Status: agreed (specs 016, 016b, 019b, 024, 025; without those notes: implemented, specs 001 and 010)
+- Status: agreed (specs 016b, 019b, 024, 025; without those notes: implemented, specs 001, 010, 016. Invite codes are still missing, 016b)
 
 ### GET /api/rooms/:roomId/messages
 - Request: Bearer; query `before?`: id of a message in this room
@@ -302,7 +302,7 @@ Used by HTTP with the status shown, and by the `room:join` ack where marked.
 - Request: Bearer
 - Response: 200 `{ ok: true, room: { id, title, slug, description, roomType, status, lastJoinedAt, hostName, topic, activeSessionId } | null }` (only rooms with `status = 'active'`; an archived/closed room is never returned). Spec 016: only rooms where the user is an active member
 - Spec 025: `room` also has `state`, `participantCount` (online now) and `join: { allowed: boolean, code: ErrorCode|null }`. Silent visits do not count as a last session
-- Status: agreed (specs 016, 025; without those notes: implemented, spec 001 baseline)
+- Status: agreed (spec 025; without that note: implemented, specs 001, 016)
 
 ### GET /api/users/achievements
 - Request: Bearer
@@ -318,7 +318,7 @@ Used by HTTP with the status shown, and by the `room:join` ack where marked.
 ### GET /api/topics/trending
 - Request: Bearer
 - Response: 200 `{ ok: true, topics: [{ id, name, category, slug, levelHint, roomCount, learnerCount }] }` (active topics, ≤12). Spec 016: counts only public rooms; a topic used only by non-public rooms is not listed
-- Status: agreed (spec 016; without the 016 note: implemented, spec 001 baseline)
+- Status: implemented (specs 001, 016)
 
 ## Socket.IO (same origin/port, FE uses `transports: ['websocket']`)
 Status of every event: implemented (spec 001 baseline); the spec 006 notes below are implemented (spec 006). Handlers that fail a guard (missing field, not host, not in room, invalid value) emit nothing. Spec 006: a handler that hits a DB error logs it and emits nothing; the socket stays connected.
@@ -346,7 +346,7 @@ Status of every event: implemented (spec 001 baseline); the spec 006 notes below
 - `room:close:error` goes only to a non-host who is in the room.
 - `room:join` applies the same entry rule as `POST /api/rooms/:roomId/join`, so it can also ack `BANNED`, `INVITE_REQUIRED` or `ROOM_FULL`; it opens an attendance row if the user has none (agreed, spec 016). Spec 017: it also opens a session if none is open. With `lurk: true` it opens neither, needs no place (never `ROOM_FULL`), and closes the user's attendance if they have no other visible socket. Spec 025: with `lurk: true` it needs no member row (never `NOT_A_MEMBER`) and takes `inviteCode?` for a private room, sent again on every reconnect (`INVITE_INVALID` if it has expired); `sessionId` is optional.
 - Known limit: the server does not inspect SDP. That a lurker only receives media is kept by the client.
-- Status: implemented (spec 015; notes that name a later spec are not covered)
+- Status: implemented (specs 015, 016; other notes that name a later spec are not covered)
 
 ### Presence and snapshot
 - `room:join` also takes `status?: 'coding'|'reading'|'stuck'`, so a returning client keeps its status.
