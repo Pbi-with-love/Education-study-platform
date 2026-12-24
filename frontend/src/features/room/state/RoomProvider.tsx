@@ -34,6 +34,7 @@ import type { RoomParticipant } from '../types';
 import type { StayEndCause } from './afterStay';
 import { CAMERA_LIMIT_TEXT, canTurnCameraOn } from './entry';
 import { useFocusMode } from './useFocusMode';
+import { errorText } from '../../../lib/errors';
 import { getGoalErrorMessage, getQuestionErrorMessage, ROOM_MESSAGES } from './messages';
 import {
   createRoomConnection,
@@ -535,9 +536,7 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
         return true;
       } catch (error) {
         if (joinAttemptIdRef.current === myJoinId) {
-          setErrorMessage(
-            error instanceof Error && error.message ? error.message : 'Unable to join room.',
-          );
+          setErrorMessage(errorText(error));
           void queryClient.invalidateQueries({ queryKey: ['rooms', 'preview'] });
         }
         return false;
@@ -750,7 +749,7 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
     return {
       ok: false,
       code: res.code,
-      message: getGoalErrorMessage(res.code, res.message),
+      message: getGoalErrorMessage(res),
     };
   }, []);
 
@@ -764,7 +763,7 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
     }
     const res = await conn.send('goal:toggle', { roomId: s.room.id, goalId, done }, { silent: true });
     if (!res.ok) {
-      toast(getGoalErrorMessage(res.code, res.message));
+      toast(getGoalErrorMessage(res));
     }
   }, []);
 
@@ -784,7 +783,7 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
       return {
         ok: false,
         code: res.code,
-        message: getQuestionErrorMessage(res.code, res.message),
+        message: getQuestionErrorMessage(res),
       };
     },
     [],
@@ -804,7 +803,7 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
       { silent: true },
     );
     if (!res.ok) {
-      toast(getQuestionErrorMessage(res.code, res.message));
+      toast(getQuestionErrorMessage(res));
     }
   }, []);
 
@@ -819,7 +818,7 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
       { silent: true },
     );
     if (wasLive && !res.ok) {
-      toast(getQuestionErrorMessage(res.code, res.message));
+      toast(getQuestionErrorMessage(res));
     }
   }, []);
 

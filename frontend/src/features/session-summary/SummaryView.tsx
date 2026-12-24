@@ -14,6 +14,7 @@ import {
 import type { SessionSummary } from '@nexus/contracts';
 import { Button } from '../../components/ui/button';
 import { Card } from '../../components/ui/card';
+import { errorText } from '../../lib/errors';
 
 export interface SummaryViewProps {
   summary: SessionSummary | null;
@@ -29,15 +30,6 @@ function getErrorCode(err: unknown): string | undefined {
     return typeof code === 'string' ? code : undefined;
   }
   return undefined;
-}
-
-function getErrorMessage(err: unknown): string {
-  if (err instanceof Error && err.message) return err.message;
-  if (typeof err === 'object' && err !== null && 'message' in err) {
-    const message = (err as { message?: unknown }).message;
-    if (typeof message === 'string' && message) return message;
-  }
-  return 'Could not load session summary.';
 }
 
 function formatSessionDate(iso: string): string {
@@ -110,7 +102,7 @@ export const SummaryView: React.FC<SummaryViewProps> = ({
           >
             <div className="flex items-start gap-3 min-w-0">
               <AlertCircle size={20} className="text-danger shrink-0" aria-hidden="true" />
-              <p className="text-sm text-fg max-w-prose break-words">{getErrorMessage(error)}</p>
+              <p className="text-sm text-fg max-w-prose break-words">{errorText(error)}</p>
             </div>
             <Button
               type="button"

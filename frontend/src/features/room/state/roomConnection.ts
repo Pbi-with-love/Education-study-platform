@@ -9,9 +9,11 @@ import type {
   ServerToClientEvents,
   UnlockedAchievement,
 } from '@nexus/contracts';
+import { errorText } from '../../../lib/errors';
 import type { HttpError } from '../../../lib/http';
 import type { TypedSocket } from '../../../lib/socket';
 import {
+  ackErrorText,
   getMemberRemovedMessage,
   getReconnectRefusalMessage,
   ROOM_MESSAGES,
@@ -40,10 +42,10 @@ export function mapChatSendFailure(res: Extract<SendResult, { ok: false }>): {
   if ('local' in res && res.local === 'timeout') {
     return { reason: ROOM_MESSAGES.UNCONFIRMED_MESSAGE, code: res.code };
   }
-  if (res.code === 'MESSAGE_NOT_FOUND') {
-    return { reason: ROOM_MESSAGES.MESSAGE_DELETED, code: res.code };
-  }
-  return { reason: res.message || 'Could not send message.', code: res.code };
+  return {
+    reason: ackErrorText(res, { MESSAGE_NOT_FOUND: ROOM_MESSAGES.MESSAGE_DELETED }),
+    code: res.code,
+  };
 }
 
 export type RoomEndReason =
@@ -52,6 +54,7 @@ export type RoomEndReason =
       kind: 'lobby';
       cause: 'handshake_refused' | 'kicked' | 'banned' | 'closed' | 'join_refused';
       message: string;
+      beforeEntry?: boolean;
     }
   | { kind: 'left' };
 
@@ -387,14 +390,15 @@ export function createRoomConnection(options: RoomConnectionOptions): RoomConnec
           return;
         }
 
+        const failure = result.ok ? {} : result;
         const code = !result.ok ? result.code : undefined;
-        const message = !result.ok ? result.message : undefined;
 
         if (!hasBeenLive) {
           endStay({
             kind: 'lobby',
             cause: 'join_refused',
-            message: message || getReconnectRefusalMessage(code, message),
+            message: errorText(failure),
+            beforeEntry: true,
           });
           return;
         }
@@ -407,7 +411,7 @@ export function createRoomConnection(options: RoomConnectionOptions): RoomConnec
         endStay({
           kind: 'lobby',
           cause: 'join_refused',
-          message: getReconnectRefusalMessage(code, message),
+          message: getReconnectRefusalMessage(failure),
         });
       },
     );
@@ -724,7 +728,7 @@ export function createRoomConnection(options: RoomConnectionOptions): RoomConnec
           }
 
           if (!result.ok && !silent) {
-            onToast(result.message || 'Action failed.');
+            onToast(ackErrorText(result));
           }
           resolve(result);
         },

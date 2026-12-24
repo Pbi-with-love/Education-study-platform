@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router';
 import type { CreateRoomPayload } from '@nexus/contracts';
 import { Page } from '../components/layout/Page';
+import { errorText } from '../lib/errors';
 import type { HttpError } from '../lib/http';
 import { roomPreviewQueryOptions } from '../services/queries';
 import { createRoom } from '../services/roomService';
@@ -100,9 +101,7 @@ const StudyRoom: React.FC<StudyRoomProps> = ({
       void queryClient.invalidateQueries({ queryKey: ['topics'] });
       await handleEnterRoom(data.room.id);
     } catch (error) {
-      setErrorMessage(
-        error instanceof Error && error.message ? error.message : 'Unable to create room.',
-      );
+      setErrorMessage(errorText(error));
     } finally {
       lobbyState.setIsCreatingRoom(false);
     }
