@@ -2,7 +2,7 @@ import type { Participant, RoomSnapshot } from '@nexus/contracts';
 import { AppError, type Pipeline } from '../../platform/pipeline.ts';
 import type { RoomSocket, RoomServer } from '../../platform/socket.ts';
 import type { Departure, SessionService } from './service.ts';
-import type { Access, ClosedStays } from '../rooms/index.ts';
+import type { Access } from '../rooms/index.ts';
 import { defaultAvatarUrl } from '../identity/index.ts';
 import type { createPomodoroService } from './pomodoro.ts';
 import { registerSignaling } from './signaling.socket.ts';
@@ -110,7 +110,7 @@ export function createSocketHandlers(
     io.to(roomId).emit('room:user-left', { roomId, socketId });
   }
 
-  function removeSockets(roomId: string, userId: string, reason: 'kicked' | 'banned', closed: ClosedStays) {
+  function removeSockets(roomId: string, userId: string, reason: 'kicked' | 'banned', closed: Departure) {
     const before = viewers(roomId);
     const removed: string[] = [];
     for (const socket of members(roomId)) {

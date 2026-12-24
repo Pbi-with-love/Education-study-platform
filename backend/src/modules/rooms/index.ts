@@ -1,7 +1,7 @@
 import type { Pool } from '../../platform/db.ts';
 import type { Pipeline } from '../../platform/pipeline.ts';
 import type { Access } from './policy.ts';
-export { type Access } from './policy.ts';
+export { canSend, type Access } from './policy.ts';
 import { createRoomService } from './service.ts';
 import { createRoomRepository } from './repository.ts';
 import { createTopicService } from './topics.ts';
