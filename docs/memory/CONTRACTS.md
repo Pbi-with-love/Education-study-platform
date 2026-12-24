@@ -263,7 +263,7 @@ Used by HTTP with the status shown, and by the `room:join` ack where marked.
 
 ### GET /api/users/me/export
 - Request: Bearer
-- Response: 200, a JSON file (`Content-Disposition: attachment; filename="nexus-data.json"`): `{ identity, rooms, sessions, discussion, progress }`, only the caller's own data. For saving, not for display; the inner shape may grow
+- Response: 200, a JSON file (`Content-Disposition: attachment; filename="nexus-data.json"`): `{ identity, groups (spec 032), rooms, sessions, discussion, progress }`, only the caller's own data. For saving, not for display; the inner shape may grow
 - Status: agreed (spec 026b)
 
 ### DELETE /api/users/me
@@ -462,6 +462,104 @@ The Guard column is the spec 001 baseline; the section above adds to it and wins
 - `room:closed`: `{ roomId, closedByUserId, message: 'The room host has closed this room.' }`
 - `room:close:error`: `{ roomId, message }`
 - `member:removed`: `{ roomId, userId, reason: 'kicked' | 'banned' }`, only to the removed user's sockets in that room, which are then out of the room but still connected; the others get `room:presence` and `room:user-left` (agreed, spec 016b), and `participant:left` (spec 017)
+
+# Release R2: groups, group chat, notifications, notes
+
+## Shapes and codes (R2)
+- `Person`: `{ userId, username, displayName, avatarUrl }`
+- `GroupIcon`: `book|code|brain|rocket|flask|calculator|globe|leaf|music|puzzle|star|coffee`. `GroupColor`: `lilac|blue|green|amber|red|pink|teal|gray`. Keys only; the client draws them
+- `GroupSummary`: `{ id, name, icon, color, memberCount, isOwner }`
+- `Group`: `{ id, name, icon, color, timeZone, ownerUserId, maxMembers: 12, members: [Person & { joinedAt }] (longest first), inviteLink: { code, expiresAt } | null, invitations: [{ person: Person, createdAt }] }`. `inviteLink` is `null` and `invitations` is `[]` for everyone but the owner
+
+| Code | Status | When |
+|---|---|---|
+| `GROUP_NOT_FOUND` | 404 | unknown group, or the caller is not a member (same body) |
+| `NOT_OWNER` | 403 | a member uses a command of the owner |
+| `GROUP_FULL` | 409 | the group has 12 members |
+| `ALREADY_MEMBER` | 409 | inviting someone who is a member |
+| `OWNER_MUST_HAND_OVER` | 409 | the owner leaves while others are in the group |
+| `INVITE_INVALID` | 403 | the group link is expired, withdrawn, unknown or another group's |
+
+- Status: agreed (spec 032)
+
+## Groups
+All need Bearer. Every path with `:groupId` answers 404 `GROUP_NOT_FOUND` to a non-member, unless noted.
+
+### GET /api/groups
+- Response: 200 `{ ok: true, groups: GroupSummary[] (by name), invitations: [{ group: { id, name, icon, color, memberCount }, invitedBy: Person | null, createdAt }] }` (invitations waiting for me)
+- Status: agreed (spec 032)
+
+### POST /api/groups
+- Request: `{ name (1-60), icon: GroupIcon, color: GroupColor }`
+- Response: 201 `{ ok: true, group: Group }`; the caller is the owner. The time zone is the caller's, and stays
+- Errors: 400 `INVALID_INPUT`
+- Status: agreed (spec 032)
+
+### GET /api/groups/:groupId
+- Response: 200 `{ ok: true, group: Group }`
+- Status: agreed (spec 032)
+
+### PATCH /api/groups/:groupId
+- Request: any of `{ name, icon, color }` (owner)
+- Response: 200 `{ ok: true, group: Group }`
+- Errors: 400; 403 `NOT_OWNER`
+- Status: agreed (spec 032)
+
+### GET /api/groups/:groupId/preview
+- Request: query `inviteCode?`. For holders of a valid link, invited people and members
+- Response: 200 `{ ok: true, group: { id, name, icon, color, memberCount, ownerName }, isMember, isFull }`
+- Errors: with a bad code 403 `INVITE_INVALID`; without a code 404 `GROUP_NOT_FOUND`
+- Status: agreed (spec 032)
+
+### POST /api/groups/:groupId/join
+- Request: `{ inviteCode? }`; not needed with a personal invitation
+- Response: 200 `{ ok: true, group: Group }`, also if already a member
+- Errors: 403 `INVITE_INVALID`; 404 `GROUP_NOT_FOUND` (no code, no invitation); 409 `GROUP_FULL`
+- Status: agreed (spec 032)
+
+### POST /api/groups/:groupId/leave
+- Response: 200 `{ ok: true }`. The last member leaving deletes the group
+- Errors: 409 `OWNER_MUST_HAND_OVER`
+- Status: agreed (spec 032)
+
+### PUT /api/groups/:groupId/owner
+- Request: `{ userId }` (owner)
+- Response: 200 `{ ok: true, group: Group }`
+- Errors: 403 `NOT_OWNER`; 404 `MEMBER_NOT_FOUND`
+- Status: agreed (spec 032)
+
+### DELETE /api/groups/:groupId/members/:userId
+- Request: owner. Also withdraws the invite link
+- Response: 200 `{ ok: true }`
+- Errors: 403 `NOT_OWNER` | `INVALID_TARGET` (yourself); 404 `MEMBER_NOT_FOUND`
+- Status: agreed (spec 032)
+
+### POST /api/groups/:groupId/invite-link
+- Request: owner; no body. Replaces an older link
+- Response: 201 `{ ok: true, inviteLink: { code, expiresAt } }` (7 days, any number of people)
+- Errors: 403 `NOT_OWNER`
+- Status: agreed (spec 032)
+
+### DELETE /api/groups/:groupId/invite-link
+- Response: 200 `{ ok: true }`, also when there is none (owner)
+- Errors: 403 `NOT_OWNER`
+- Status: agreed (spec 032)
+
+### POST /api/groups/:groupId/invitations
+- Request: `{ username }` (owner)
+- Response: 201 `{ ok: true }`, or 200 if already invited
+- Errors: 403 `NOT_OWNER`; 404 `USER_NOT_FOUND`; 409 `ALREADY_MEMBER` | `GROUP_FULL`; 429 `RATE_LIMITED` (20 per 10 minutes)
+- Status: agreed (spec 032)
+
+### DELETE /api/groups/:groupId/invitations/:userId
+- Request: the owner (take back) or the invited person (decline)
+- Response: 200 `{ ok: true }`, also when repeated
+- Errors: 403 `NOT_OWNER` (a member, about someone else)
+- Status: agreed (spec 032)
+
+### Live changes of a group
+- Server → client `group:changed` `{ groupId }`, to every connected socket of all members and of the person it is about, in a room or not: load the group and the list again. A 404 then means: you are no longer in it
+- Status: agreed (spec 032)
 
 ## Removed (spec 004)
 Status of every item below: removed (spec 004). The server no longer registers or emits these, and the FE removes its use in spec 005. They will be redesigned later.

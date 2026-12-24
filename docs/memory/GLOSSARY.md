@@ -70,3 +70,7 @@ One term per line: `Term` — meaning. Same names in specs, tests and code.
 - `Focus Mode` — what one person's screen does while a focus timer runs: chat folded, mic off, notices held back; each person can switch it off for themselves (spec 028).
 - `Preview screen` — what `/rooms/:slug` shows while you are not in that room; you join, or watch silently, from there (spec 028).
 - `Staff` — the host and the moderators of a room (spec 029).
+- `Group` — up to 12 people who study together again and again (`study_groups`, `group_members`); not a room (spec 032).
+- `Owner` — the one member who runs a group: name, logo, invitations, removing people, handing over. A room has a `Host`, a group has an `Owner` (spec 032).
+- `Invite link` (of a group) — the group's one code, valid 7 days; a new one replaces it. A room's is an `Invite` (spec 032).
+- `Invitation` — the owner's offer to one user, by username, that waits until it is accepted, declined or taken back (`group_invitations`, spec 032).
