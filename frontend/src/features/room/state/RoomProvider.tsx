@@ -202,6 +202,15 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
       if (conn?.isLive() && roomId && !stateRef.current.isLurking) {
         void conn.send('participant:media', { roomId, isMicOn, isCameraOn });
       }
+      const stream = localMedia.localStreamRef.current;
+      webRtcRef.current?.replaceLocalTrack(
+        'audio',
+        isMicOn ? stream?.getAudioTracks()[0] ?? null : null,
+      );
+      webRtcRef.current?.replaceLocalTrack(
+        'video',
+        isCameraOn ? stream?.getVideoTracks()[0] ?? null : null,
+      );
     },
   });
 
@@ -236,6 +245,7 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
     participants: others,
     myUserId: currentUser?.id ?? null,
     isLive: state.connection === 'live',
+    isLurking: state.isLurking,
   });
 
   const webRtcRef = useRef(webRtc);

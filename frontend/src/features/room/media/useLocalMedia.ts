@@ -83,9 +83,27 @@ export function useLocalMedia({ onMediaChange, onError }: UseLocalMediaOptions =
             micStream.getTracks().forEach((track) => track.stop());
             return;
           }
-          wishesRef.current = { isMicOn: true, isCameraOn: false };
-          applyStream(micStream);
-          return;
+          try {
+            const cameraStream = await navigator.mediaDevices.getUserMedia({ audio: false, video: true });
+            if (generation !== generationRef.current) {
+              micStream.getTracks().forEach((track) => track.stop());
+              cameraStream.getTracks().forEach((track) => track.stop());
+              return;
+            }
+            if ('addTrack' in micStream) {
+              cameraStream.getVideoTracks().forEach((track) => micStream.addTrack(track));
+            }
+            wishesRef.current = { isMicOn: true, isCameraOn: true };
+            applyStream(micStream);
+            return;
+          } catch (cameraError) {
+            const cameraName = cameraError instanceof DOMException ? cameraError.name : '';
+            if (cameraName === 'NotFoundError') {
+              wishesRef.current = { isMicOn: true, isCameraOn: false };
+              applyStream(micStream);
+              return;
+            }
+          }
         } catch {
           // Fall through to the one combined refusal message.
         }
