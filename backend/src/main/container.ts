@@ -28,6 +28,7 @@ export function createContainer(config: typeof settings) {
       removeSockets: (id, userId, reason, result) => sessions.removeSockets(id, userId, reason, result),
       memberChanged: (id, userId) => sessions.memberChanged(id, userId),
       endSessions: (id, tx) => sessions.endSessions(id, tx),
+      livePreview: (id, userId) => sessions.livePreview(id, userId),
       liveRooms: () => sessions.liveRooms(),
     },
     announceClosed: (id, userId, closed) => sessions.announceClosed(id, userId, closed),

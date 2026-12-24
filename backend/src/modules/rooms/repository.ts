@@ -261,6 +261,15 @@ function methods(db: Database) {
         "SELECT id FROM study_rooms WHERE visibility='public' AND status IN ('active', 'archived')",
       );
     },
+    preview(key: string) {
+      const byId = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(key);
+      return db.query<RoomRow>(
+        `SELECT sr.*,t.name AS topic_name FROM study_rooms sr
+         LEFT JOIN room_topics rt ON rt.room_id=sr.id AND rt.is_primary
+         LEFT JOIN topics t ON t.id=rt.topic_id
+         WHERE sr.id=$1 OR sr.slug=$2`, byId ? [key, null] : [null, key],
+      );
+    },
     findRoom(roomId: string) {
       return db.query<RoomRow>(`SELECT * FROM study_rooms WHERE id = $1 LIMIT 1`, [roomId]);
     },
@@ -271,27 +280,11 @@ function methods(db: Database) {
       );
     },
     lastSession(userId: string) {
-      return db.query<{
-        id: string;
-        title: string;
-        slug: string;
-        description: string | null;
-        room_type: string;
-        status: string;
-        last_joined_at: Date;
-        host_user_id: string;
-        topic_name: string | null;
-      }>(
+      return db.query<RoomRow>(
         `
       SELECT
-        sr.id,
-        sr.title,
-        sr.slug,
-        sr.description,
-        sr.room_type,
-        sr.status,
+        sr.*,
         rm.last_joined_at,
-        sr.host_user_id,
         t.name AS topic_name
       FROM room_members rm
       JOIN study_rooms sr ON sr.id = rm.room_id

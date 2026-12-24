@@ -43,7 +43,7 @@ export function createSessionsModule({
     closeAttendance: service.closeAttendance,
     startSession,
     endSessions,
-    liveRooms,
+    livePreview: service.livePreview, liveRooms,
     studyDays,
     studySessions,
     studyTotals,

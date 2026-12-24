@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import {
-  roomsQuerySchema, createRoomSchema, emptyBodySchema, roomParamsSchema,
+  previewQuerySchema, roomsQuerySchema, createRoomSchema, emptyBodySchema, roomParamsSchema,
   inviteParamsSchema, memberParamsSchema, memberCommandSchema,
 } from '@nexus/contracts';
 import { AppError } from '../../platform/appError.ts';
@@ -20,6 +20,11 @@ export function createHttp(service: RoomService, topics: TopicService) {
       res.json(await service.getRoomLobby(req.user.id, query.data));
     }),
   );
+  roomRoutes.get('/:slugOrId/preview', route(async (req, res) => {
+    const query = previewQuerySchema.safeParse(req.query);
+    if (!query.success) throw new AppError('INVALID_INPUT', query.error.issues[0].message);
+    res.json(await service.preview(req.user.id, String(req.params.slugOrId), query.data.inviteCode));
+  }));
   roomRoutes.post(
     '/',
     validate(createRoomSchema),

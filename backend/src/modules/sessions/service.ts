@@ -7,7 +7,7 @@ import { roomClosedError, type Rooms, type RoomSessions, type ClosedStays } from
 import type { SessionRepository } from './repository.ts';
 import { recordEvents } from '../../platform/events.ts';
 import type { SessionEvent } from './events.ts';
-import { completeCycles } from './pomodoro.ts';
+import { completeCycles, timerState } from './pomodoro.ts';
 export type JoinMessage = {
   questionId: string | null;
   id: string;
@@ -189,13 +189,23 @@ export function createSessionService({
     }
     return users;
   }
-  async function liveRooms() {
+  const livePreview: RoomSessions['livePreview'] = async (roomId, userId) => {
+    const row = (await repo.state(roomId)).rows[0];
+    const { inside, count } = (await repo.places(roomId, userId)).rows[0];
+    return {
+      sessionId: row.session_id, inside, insideCount: count,
+      online: row.session_id ? onlineBySession().get(row.session_id)?.size ?? 0 : 0,
+      state: stateOf(row.cycle_type), phase: await rooms.isChill(roomId) ? null : row.phase ?? 'PROBLEM',
+      timer: timerState(row), serverTime: row.stamp.getTime(),
+    };
+  };
+  const liveRooms: RoomSessions['liveRooms'] = async () => {
     const { rows } = await repo.liveRooms();
     const users = onlineBySession();
     return new Map(rows.map(row => [row.room_id, {
       sessionId: row.id, online: users.get(row.id)?.size ?? 0, state: stateOf(row.cycle_type),
     }]));
-  }
+  };
   const places: RoomSessions['places'] = async (roomId, userId, tx) => {
     await repo.within(tx).activeSession(roomId);
     const { count, inside } = (await repo.within(tx).places(roomId, userId)).rows[0];
@@ -275,7 +285,7 @@ export function createSessionService({
     leaveRoomById,
     startSession,
     endSessions: (roomId: string, tx: Database) => closeStays(roomId, tx, 'close'),
-    liveRooms,
+    livePreview, liveRooms,
     studyDays,
     studySessions,
     studyTotals,

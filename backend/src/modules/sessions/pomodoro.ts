@@ -19,7 +19,7 @@ export async function completeCycles(
   return rows;
 }
 
-function timerState(row: TimerRow): PomodoroState | null {
+export function timerState(row: TimerRow): PomodoroState | null {
   if (row.sync_status !== 'running' && row.sync_status !== 'paused') return null;
   return {
     roomId: row.room_id, cycleType: row.cycle_type, status: row.sync_status,

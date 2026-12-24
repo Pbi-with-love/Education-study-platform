@@ -1,4 +1,4 @@
-import type { ErrorCode, MemberCommand, RoomsQuery } from '@nexus/contracts';
+import type { ErrorCode, MemberCommand, RoomsQuery, RoomState, RoomPhase, PomodoroState } from '@nexus/contracts';
 import { AppError } from '../../platform/appError.ts';
 import type { RoomRepository, RoomRow, LiveRooms } from './repository.ts';
 import type { Database } from '../../platform/db.ts';
@@ -17,6 +17,10 @@ export type RoomSessions = {
   memberChanged(roomId: string, userId: string): Promise<void>;
   removeSockets(roomId: string, userId: string, reason: 'kicked' | 'banned', result: ClosedStays): void;
   endSessions(roomId: string, tx: Database): Promise<ClosedStays>;
+  livePreview(roomId: string, userId: string): Promise<{
+    sessionId: string | null; inside: boolean; insideCount: number; online: number; state: RoomState;
+    phase: RoomPhase | null; timer: PomodoroState | null; serverTime: number;
+  }>;
   liveRooms(): Promise<LiveRooms>;
 };
 function bannedError() {
@@ -320,6 +324,31 @@ export function createRoomService({
     announceClosed(roomId, userId, closed);
     return { ok: true, roomId, message: 'Room closed successfully.' };
   }
+  async function access(room: RoomRow, userId: string, code?: string) {
+    const who = await entrant(repo, room, userId, code);
+    const live = await sessions.livePreview(room.id, userId);
+    function decide(silent: boolean) {
+      const denial = policy.canEnter(room, { ...who, inside: live.inside, insideCount: live.insideCount, silent });
+      return { allowed: denial === null, code: denial };
+    }
+    return { live, join: decide(false), silent: decide(true) };
+  }
+
+  async function preview(userId: string, key: string, code?: string) {
+    const room = (await repo.preview(key)).rows[0];
+    if (!room) throw new AppError('ROOM_NOT_FOUND');
+    const { live, join, silent } = await access(room, userId, code);
+    const result = { ok: true, roomId: room.id, join, silent };
+    if (!silent.allowed) return { ...result, preview: null };
+    const host = (await identity.publicProfiles([room.host_user_id])).get(room.host_user_id);
+    return { ...result, preview: {
+      slug: room.slug, title: room.title, description: room.description, topic: room.topic_name,
+      difficultyLevel: room.difficulty_level, roomType: room.room_type, visibility: room.visibility,
+      hostName: host?.displayName ?? null, maxCapacity: room.max_capacity, participantCount: live.online,
+      state: live.state, phase: live.phase, timer: live.timer, serverTime: live.serverTime,
+    } };
+  }
+
   async function getLastSession(userId: string) {
     const result = await repo.lastSession(userId);
 
@@ -329,7 +358,7 @@ export function createRoomService({
 
     const row = result.rows[0];
     const profiles = await identity.publicProfiles([row.host_user_id]);
-    const live = await sessions.liveRooms();
+    const { live, join } = await access(row, userId);
     return {
       ok: true,
       room: {
@@ -342,7 +371,7 @@ export function createRoomService({
         lastJoinedAt: row.last_joined_at,
         hostName: profiles.get(row.host_user_id)?.displayName ?? null,
         topic: row.topic_name,
-        activeSessionId: live.get(row.id)?.sessionId ?? null,
+        activeSessionId: live.sessionId, state: live.state, participantCount: live.online, join,
       },
     };
   }
@@ -370,7 +399,7 @@ export function createRoomService({
     getRoomLobby,
     createRoom,
     closeRoom,
-    getLastSession,
+    preview, getLastSession,
     admitMember,
     roomTitles,
     primaryTopics,

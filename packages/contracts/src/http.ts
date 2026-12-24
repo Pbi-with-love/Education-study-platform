@@ -252,7 +252,22 @@ export interface ActivityFeedItem {
   actor_avatar: string | null;
 }
 
+export type EntryDecision = { allowed: boolean; code: import('./errors.ts').ErrorCode | null };
+export interface RoomPreviewResponse {
+  ok: true;
+  roomId: string;
+  join: EntryDecision;
+  silent: EntryDecision;
+  preview: Pick<Room, 'slug' | 'title' | 'description' | 'topic' | 'difficultyLevel' | 'roomType' |
+    'visibility' | 'hostName' | 'maxCapacity' | 'participantCount' | 'state'> & {
+    phase: import('./socket.ts').RoomPhase | null; timer: PomodoroState | null; serverTime: number;
+  } | null;
+}
+
 export interface LastSessionRoom {
+  state: RoomState;
+  participantCount: number;
+  join: EntryDecision;
   id: string;
   title: string;
   slug: string;
