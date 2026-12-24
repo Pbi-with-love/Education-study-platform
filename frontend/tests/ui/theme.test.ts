@@ -232,6 +232,11 @@ function assertPalette(label: string, tokens: Record<string, string>) {
     const tint = resolveToken(tokens, tintTok);
     expect(contrastRatio(fg, tint), `[${label}] fg on ${tintTok}`).toBeGreaterThanOrEqual(4.5);
   }
+  // Soft button: primary text on primary-tint >= 4.5
+  expect(
+    contrastRatio(primary, resolveToken(tokens, '--color-primary-tint')),
+    `[${label}] primary on --color-primary-tint`,
+  ).toBeGreaterThanOrEqual(4.5);
 
   // Colour blindness: success, warning, danger pairs >= 19 CIE76 Lab distance
   const success = resolveToken(tokens, '--color-success');
