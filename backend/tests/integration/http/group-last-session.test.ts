@@ -41,7 +41,7 @@ test('what was measured, the same as the summary, with guests and former members
   await host.ask('goal:set', { sessionId, goals: [{ text: 'secret goal' }, { text: 'other' }] });
   const goal = (await db.query("SELECT id FROM session_goals WHERE session_id=$1 AND body='secret goal'", [sessionId])).rows[0].id;
   await host.ask('goal:toggle', { sessionId, goalId: goal, done: true });
-  await second.ask('question:ask', { sessionId, body: 'secret question' });
+  await second.ask('question:ask', { sessionId, body: 'secret question', isAnonymous: false });
   for (const who of [third, fourth, second, host]) await who.ask('room:leave', { sessionId });
   await measured(sessionId, 600, [member, owner, former, guest]);
   await api.post(gurl(group.id, '/leave')).set(former.auth).expect(200);

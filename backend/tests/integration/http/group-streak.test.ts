@@ -17,7 +17,7 @@ async function together() {
   const member = await addMember(group.id, owner);
   await db.query("UPDATE group_members SET joined_at=joined_at-interval '1 hour' WHERE group_id=$1", [group.id]);
   const { room } = (await api.post(gurl(group.id, '/room')).set(owner.auth).expect(201)).body;
-  const tabs = [];
+  const tabs: Awaited<ReturnType<typeof connect>>[] = [];
   for (const who of [owner, member]) {
     await api.post('/api/rooms/' + room.id + '/join').set(who.auth).expect(200);
     const socket = await connect(who.token);

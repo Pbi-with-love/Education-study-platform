@@ -19,18 +19,21 @@ async function fixture() {
   const member = await addMember(group.id, owner);
   const { room } = (await api.post(gurl(group.id, '/room')).set(owner.auth).expect(201)).body;
   const ids = { roomId: room.id as string };
+  let sessionId = '';
   async function enter(who: Account, lurk = false) {
     if (!lurk) await api.post('/api/rooms/' + room.id + '/join').set(who.auth).expect(200);
     const socket = await connect(who.token);
-    expect(await ask(socket, 'room:join', { ...ids, lurk })).toMatchObject({ ok: true, data: { groupId: group.id } });
+    const ack = await ask(socket, 'room:join', { ...ids, lurk });
+    expect(ack).toMatchObject({ ok: true, data: { groupId: group.id } });
+    sessionId ||= ack.data.sessionId;
     return socket;
   }
-  return { owner, group, member, ids, enter };
+  return { owner, group, member, ids, enter, session: () => sessionId };
 }
 
 test.each(['leaves', 'is removed by the owner', 'is removed by a moderator'])(
   'a member who %s is taken out of the room, with every tab', async (how) => {
-    const { owner, group, member, ids, enter } = await fixture();
+    const { owner, group, member, ids, enter, session } = await fixture();
     const moderator = await addMember(group.id, owner, 'moderator');
     const observer = await enter(owner);
     const tabs = [await enter(member), await enter(member), await enter(member, true)];
@@ -47,7 +50,7 @@ test.each(['leaves', 'is removed by the owner', 'is removed by a moderator'])(
     expect(await memberRow(ids.roomId, member)).toEqual({ role: 'member', member_status: 'left' });
     expect(await openStays(ids.roomId, member)).toEqual([]);
     for (const [i, tab] of tabs.entries()) {
-      expect(await ask(tab, 'chat:send', { ...ids, body: 'hi' })).toMatchObject({ code: 'NOT_IN_ROOM' });
+      expect(await ask(tab, 'chat:send', { ...ids, sessionId: session(), body: 'hi' })).toMatchObject({ code: 'NOT_IN_ROOM' });
       expect(removed[i]).toHaveBeenCalledExactlyOnceWith({ roomId: ids.roomId, userId: member.user.id, reason: 'left_group' });
       expect(tab.connected).toBe(true);
     }
