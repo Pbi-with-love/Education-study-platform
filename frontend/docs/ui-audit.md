@@ -1,3 +1,5 @@
+> Superseded by the redesigned token system and rules in [style-guide.md](./style-guide.md) (Spec 031b).
+
 # Frontend UI Audit (Spec 003)
 
 Audited against `ui-ux-pro-max:ui-ux-pro-max` and `ui-ux-pro-max:design` (plus WCAG 2.1 A/AA via `@axe-core/playwright`) on the post-005 frontend (Landing, Login, Explore, Dashboard, Profile, StudyRoom lobby/in-room/quiz modal/achievement toast, Sidebar, Topbar).

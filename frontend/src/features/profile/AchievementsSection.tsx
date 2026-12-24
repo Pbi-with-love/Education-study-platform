@@ -1,7 +1,9 @@
 import React from 'react';
 import { Trophy } from 'lucide-react';
 import type { UserAchievement } from '@nexus/contracts';
-import { RARITY_BADGE, RARITY_COLORS } from './constants';
+import { Badge } from '../../components/ui/badge';
+import { Card } from '../../components/ui/card';
+import { getRarityBadgeVariant } from './constants';
 
 interface AchievementsSectionProps {
   achievements: UserAchievement[];
@@ -9,34 +11,34 @@ interface AchievementsSectionProps {
 
 const AchievementsSection: React.FC<AchievementsSectionProps> = ({ achievements }) => (
   <section>
-    <h3 className="text-xl md:text-2xl font-display font-bold mb-6">Achievements</h3>
-    {achievements.length === 0 ? (
-      <p className="text-fg-muted text-sm">No achievements yet. Join a study room to earn your first badge!</p>
-    ) : (
-      <div className="flex flex-wrap gap-3 md:gap-4">
-        {achievements.map((badge, i) => {
-          const rarityClass = RARITY_COLORS[badge.rarity] || RARITY_COLORS.common;
-          const badgeClass = RARITY_BADGE[badge.rarity] || RARITY_BADGE.common;
-          return (
+    <Card className="space-y-4">
+      <h3 className="text-xl font-display font-bold text-fg flex items-center gap-2">
+        <Trophy className="text-accent shrink-0" size={20} />
+        Achievements
+      </h3>
+      {achievements.length === 0 ? (
+        <p className="text-sm text-fg-muted">
+          No achievements yet. Join a study room to earn your first badge!
+        </p>
+      ) : (
+        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4 items-stretch">
+          {achievements.map((badge, i) => (
             <div
-              key={i}
-              className={`glass rounded-xl md:rounded-2xl px-3 md:px-4 py-2 md:py-3 border ${rarityClass}`}
+              key={badge.code || i}
+              data-slot="achievement-tile"
               title={badge.description}
+              className="rounded-xl bg-surface-2 p-4 flex flex-col justify-between gap-3 h-full"
             >
-              <div className="flex items-center gap-2 md:gap-3">
-                <Trophy size={16} className="shrink-0" />
-                <div>
-                  <span className="text-xs md:text-sm font-medium block">{badge.name}</span>
-                  <span className={`text-[10px] px-1.5 py-0.5 rounded-full ${badgeClass}`}>
-                    {badge.rarity}
-                  </span>
-                </div>
+              <div className="flex items-start gap-2 min-w-0">
+                <Trophy size={16} className="text-fg-muted shrink-0 mt-1" aria-hidden="true" />
+                <span className="text-base font-bold text-fg break-words min-w-0">{badge.name}</span>
               </div>
+              <Badge variant={getRarityBadgeVariant(badge.rarity)}>{badge.rarity}</Badge>
             </div>
-          );
-        })}
-      </div>
-    )}
+          ))}
+        </div>
+      )}
+    </Card>
   </section>
 );
 

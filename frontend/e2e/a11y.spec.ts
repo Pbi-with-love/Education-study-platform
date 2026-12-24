@@ -23,7 +23,17 @@ async function loginToExplore(page: Page) {
   await expect(page.getByText('Explore the Network')).toBeVisible();
 }
 
+async function waitForFiniteAnimations(page: Page) {
+  await page.evaluate(async () => {
+    const running = document
+      .getAnimations()
+      .filter((a) => a.playState === 'running' && a.effect?.getTiming().iterations !== Infinity);
+    await Promise.all(running.map((a) => a.finished.catch(() => undefined)));
+  });
+}
+
 async function assertNoAxeViolations(page: Page, exclude: string[] = []) {
+  await waitForFiniteAnimations(page);
   let builder = new AxeBuilder({ page }).withTags(WCAG_TAGS);
   for (const selector of exclude) {
     builder = builder.exclude(selector);

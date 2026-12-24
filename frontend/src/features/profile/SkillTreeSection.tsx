@@ -1,52 +1,51 @@
 import React from 'react';
-import { motion } from 'motion/react';
 import { BrainCircuit } from 'lucide-react';
 import type { SkillNode } from '@nexus/contracts';
-import { CATEGORY_COLORS } from './constants';
+import { Badge, getCategoryBadgeVariant } from '../../components/ui/badge';
+import { Card } from '../../components/ui/card';
 
 interface SkillTreeSectionProps {
   skills: SkillNode[];
 }
 
 const SkillTreeSection: React.FC<SkillTreeSectionProps> = ({ skills }) => (
-  <section className="glass rounded-3xl p-6 md:p-8">
-    <h3 className="text-xl md:text-2xl font-display font-bold mb-6 flex items-center gap-3">
-      <BrainCircuit className="text-blue-400" size={22} /> Skill Tree
-    </h3>
-    {skills.length === 0 ? (
-      <p className="text-fg-muted text-sm">Join study rooms to build your skill tree.</p>
-    ) : (
-      <div className="space-y-4">
-        {skills.map((skill, i) => {
-          const pct = Math.min(100, Math.round(skill.proficiencyScore));
-          const catColor = CATEGORY_COLORS[skill.category] || CATEGORY_COLORS.default;
-          return (
-            <div key={i}>
-              <div className="flex items-center justify-between mb-2">
-                <div className="flex items-center gap-3">
-                  <span className="font-semibold text-sm">{skill.name}</span>
-                  <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${catColor}`}>
-                    {skill.category}
-                  </span>
-                  {skill.sessionsJoined > 0 && (
-                    <span className="text-[10px] text-fg-subtle">{skill.sessionsJoined} sessions</span>
-                  )}
+  <section>
+    <Card className="space-y-4">
+      <h3 className="text-xl font-display font-bold text-fg flex items-center gap-2">
+        <BrainCircuit className="text-accent shrink-0" size={20} />
+        Skill Tree
+      </h3>
+      {skills.length === 0 ? (
+        <p className="text-sm text-fg-muted">Join study rooms to build your skill tree.</p>
+      ) : (
+        <div className="space-y-4">
+          {skills.map((skill, i) => {
+            const pct = Math.min(100, Math.round(skill.proficiencyScore));
+            return (
+              <div key={skill.slug || i} className="space-y-2">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex flex-wrap items-center gap-2 min-w-0 flex-1">
+                    <span className="text-base font-bold text-fg break-words min-w-0">
+                      {skill.name}
+                    </span>
+                    <Badge variant={getCategoryBadgeVariant(skill.category)}>
+                      {skill.category}
+                    </Badge>
+                    {skill.sessionsJoined > 0 && (
+                      <span className="text-xs text-fg-subtle">{skill.sessionsJoined} sessions</span>
+                    )}
+                  </div>
+                  <span className="text-sm font-bold tabular-nums text-fg shrink-0">{pct}%</span>
                 </div>
-                <span className="text-xs font-bold text-fg-muted">{pct}%</span>
+                <div className="w-full h-2 bg-surface-3 rounded-full overflow-hidden">
+                  <div className="h-full rounded-full bg-primary" style={{ width: `${pct}%` }} />
+                </div>
               </div>
-              <div className="w-full h-2 bg-white/5 rounded-full overflow-hidden">
-                <motion.div
-                  initial={{ width: 0 }}
-                  animate={{ width: `${pct}%` }}
-                  transition={{ duration: 1, delay: i * 0.1 }}
-                  className="h-full rounded-full bg-gradient-to-r from-blue-600 to-purple-500"
-                />
-              </div>
-            </div>
-          );
-        })}
-      </div>
-    )}
+            );
+          })}
+        </div>
+      )}
+    </Card>
   </section>
 );
 

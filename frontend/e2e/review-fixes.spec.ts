@@ -114,27 +114,70 @@ test.describe('Spec 021 review fixes: stacked toasts and same look', () => {
     expect(fadeInfo.enterOpacity).toBe('0');
   });
 
-  test('Topbar search and chat input placeholders match 50% old look, and Start Pomodoro button is 37x37', async ({
+  test('Topbar search and chat input placeholders meet 4.5:1 contrast against the field, and Start Pomodoro button is 37x37', async ({
     page,
   }) => {
     await loginToExplore(page);
 
-    const topbarPlaceholder = await page
-      .locator('#topbar-search')
-      .evaluate((el) => window.getComputedStyle(el, '::placeholder').color);
-    expect(topbarPlaceholder).not.toContain('0.3)');
-    expect(topbarPlaceholder).toContain('0.5)');
+    const contrastOfPlaceholder = async (selector: string) =>
+      page.locator(selector).evaluate((el) => {
+        function parseRgba(str: string): [number, number, number, number] {
+          const m = str.match(/rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)(?:[,/\s]+([\d.]+))?\s*\)/);
+          if (!m) return [0, 0, 0, 1];
+          return [Number(m[1]), Number(m[2]), Number(m[3]), m[4] !== undefined ? Number(m[4]) : 1];
+        }
+        function composite(
+          fg: [number, number, number, number],
+          bg: [number, number, number],
+        ): [number, number, number] {
+          const a = fg[3];
+          return [
+            fg[0] * a + bg[0] * (1 - a),
+            fg[1] * a + bg[1] * (1 - a),
+            fg[2] * a + bg[2] * (1 - a),
+          ];
+        }
+        function effectiveBg(node: Element): [number, number, number] {
+          const chain: Array<[number, number, number, number]> = [];
+          let cur: Element | null = node;
+          while (cur) {
+            const c = parseRgba(window.getComputedStyle(cur).backgroundColor);
+            if (c[3] > 0) chain.push(c);
+            if (c[3] >= 1) break;
+            cur = cur.parentElement;
+          }
+          let base: [number, number, number] = [0, 0, 0];
+          for (let i = chain.length - 1; i >= 0; i--) {
+            base = composite(chain[i], base);
+          }
+          return base;
+        }
+        function lum([r, g, b]: [number, number, number]) {
+          const toLin = (v: number) => {
+            const s = v / 255;
+            return s <= 0.04045 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+          };
+          return 0.2126 * toLin(r) + 0.7152 * toLin(g) + 0.0722 * toLin(b);
+        }
+
+        const bg = effectiveBg(el);
+        const phRaw = parseRgba(window.getComputedStyle(el, '::placeholder').color);
+        const ph = composite(phRaw, bg);
+        const l1 = lum(ph);
+        const l2 = lum(bg);
+        return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+      });
+
+    const topbarRatio = await contrastOfPlaceholder('#topbar-search');
+    expect(topbarRatio).toBeGreaterThanOrEqual(4.5);
 
     await page.locator('button', { hasText: 'Study Room' }).first().click();
     await expect(page.getByText('Create a new room')).toBeVisible();
     await page.getByRole('button', { name: 'Join room', exact: true }).click();
     await expect(page.getByText('Live Chat')).toBeVisible();
 
-    const chatPlaceholder = await page
-      .locator('#room-chat-input')
-      .evaluate((el) => window.getComputedStyle(el, '::placeholder').color);
-    expect(chatPlaceholder).not.toContain('0.3)');
-    expect(chatPlaceholder).toContain('0.5)');
+    const chatRatio = await contrastOfPlaceholder('#room-chat-input');
+    expect(chatRatio).toBeGreaterThanOrEqual(4.5);
 
     const pomoBox = await page.getByTitle('Start Pomodoro').boundingBox();
     expect(pomoBox).not.toBeNull();

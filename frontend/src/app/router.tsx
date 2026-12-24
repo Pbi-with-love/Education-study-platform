@@ -1,5 +1,8 @@
 import React, { useEffect } from 'react';
+import { Zap } from 'lucide-react';
 import { Navigate, Outlet, Route, Routes, matchPath, useLocation, useNavigate } from 'react-router';
+import { Button } from '../components/ui/button';
+import { Card } from '../components/ui/card';
 import Dashboard from '../pages/Dashboard';
 import Explore from '../pages/Explore';
 import Landing from '../pages/Landing';
@@ -117,21 +120,22 @@ const NotFound: React.FC = () => {
   const navigate = useNavigate();
 
   return (
-    <main className="min-h-screen bg-[#050505] text-white flex items-center justify-center p-4 md:p-8">
-      <div className="glass rounded-[32px] p-8 md:p-12 max-w-xl w-full text-center">
-        <p className="text-xs uppercase tracking-[0.3em] text-blue-400 mb-4">404</p>
-        <h1 className="text-3xl sm:text-4xl font-display font-bold mb-4">Page not found</h1>
-        <p className="text-fg-muted mb-8">
+    <main className="bg-surface text-fg min-h-dvh flex items-center justify-center p-4 md:p-6">
+      <Card className="max-w-md w-full text-center flex flex-col items-center gap-4">
+        <div
+          data-gradient="mark"
+          className="size-11 rounded-xl bg-gradient-to-br from-primary to-accent text-primary-ink flex items-center justify-center shrink-0"
+        >
+          <Zap size={20} aria-hidden="true" />
+        </div>
+        <h1 className="text-2xl font-display font-bold text-fg">Page not found</h1>
+        <p className="text-sm text-fg-muted max-w-prose">
           The page you are looking for does not exist or has moved.
         </p>
-        <button
-          type="button"
-          onClick={() => navigate('/')}
-          className="px-8 py-3.5 rounded-full bg-[#B5B5FF] text-black font-semibold hover:bg-[#A5A5FF] transition-colors"
-        >
+        <Button type="button" variant="default" onClick={() => navigate('/')}>
           Back to home
-        </button>
-      </div>
+        </Button>
+      </Card>
     </main>
   );
 };
