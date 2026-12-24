@@ -69,3 +69,5 @@ Stretch target 25 of 34 insights by morning, run on the normal cycle without ask
 - Friends ranking (050, 053): count all focus time, private and group rooms too.
 - Reports: the user wants roles (RBAC) and a redesign of the ERD. Under discussion; nothing is specified or built until the user agrees to the design.
 - Roles, decided by the user: system roles are only `user` and `admin`; an admin can see every room; a moderator belongs to one group or room, never to the whole app; more roles later. Permissions are fixed in code. Specs 055 (backend, after 026b) and 056 (frontend); 032 to 036, 044, 045 and 049 are amended.
+- AI leftovers (three columns, a test helper, one frontend constant) were missed by spec 004: they go in 018b and 022.
+- 10:35: Codex hit its 5-hour limit (back at 13:26, 42% of the week used). 018: red tests by Astra (0eb8a1f), a Sonnet 5.6 implementer finishes Astra's uncommitted code; backend stays on the fallback flow until 13:26.
