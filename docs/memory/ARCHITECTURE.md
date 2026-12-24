@@ -56,7 +56,7 @@ Modular monolith since spec 014b. `backend/src` holds only:
 - Chill rooms (`room_type = 'chill'`) have no phase; only `rooms` knows (`isChill`), and the stored phase stays `PROBLEM` and is sent as `null`.
 
 ## FE modules
-`pages/` (Landing, Login, Explore, Dashboard, Profile, StudyRoom: thin page shells), `features/<area>/` (explore, landing, profile, room, see below), `app/` (spec 020: `providers`, `router`, `session`, and `layout`, the app shell), `components/layout` (Sidebar, Topbar), `services/` (API calls; query keys and options in `queries.ts`), `lib/` (http with token refresh, socket, `queryClient`), `types/` (UI-only types; wire types come from `@nexus/contracts`).
+`pages/` (Landing, Login, Explore, Dashboard, Profile, StudyRoom: thin page shells), `features/<area>/` (explore, landing, profile, room, see below, and session-summary), `app/` (spec 020: `providers`, `router`, `session`, and `layout`, the app shell), `components/layout` (Sidebar, Topbar), `services/` (API calls; query keys and options in `queries.ts`), `lib/` (http with token refresh, socket, `queryClient`), `types/` (UI-only types; wire types come from `@nexus/contracts`).
 
 `components/ui/` (spec 021): shadcn/ui components on Radix, for dialogs, menu, tabs, tooltip, toast (sonner) and form controls; `cn` in `lib/utils.ts`, theme variables in `index.css` map to the existing colours, no `dark:` classes.
 
@@ -72,10 +72,11 @@ Modular monolith since spec 014b. `backend/src` holds only:
 
 ## Pending chat and achievements (spec 022b)
 - Sent messages that are not confirmed yet are an outbox in `roomReducer` (`sending` or `failed`), matched against `chat:new` and the snapshot by body; nothing is resent by itself.
+- Goals and questions are part of the room state (spec 027): every snapshot replaces them. After leaving, `/sessions/:sessionId/summary` shows `features/session-summary/`, entered through its `index.ts`.
 - `achievement:unlocked` shows `AchievementToast` on any page during a room stay, once per `code` per logged-in user.
 
 ## FE boundaries (spec 022b)
-Checked by `frontend/tests/unit/architecture.test.ts`; no import cycles. `explore`, `landing`, `profile` and `room` are entered through `index.ts`. `npm run lint -w frontend` runs in CI.
+Checked by `frontend/tests/unit/architecture.test.ts`; no import cycles. `explore`, `landing`, `profile` and `room` are entered through `index.ts`. `npm run lint -w frontend` runs in CI. `npm run typecheck -w frontend` also covers `tests/` and `e2e/` (`tsconfig.tests.json`, spec 027).
 
 | Rule | A file in | may import from `src/` only |
 |---|---|---|

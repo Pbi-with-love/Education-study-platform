@@ -90,6 +90,7 @@ Stretch target 25 of 34 insights by morning, run on the normal cycle without ask
 - 18:40: merged 024 (759b19d): questions, votes, accepted answer; migration 0011; backend only; three review rounds; Astra ran out of quota at 16:29 and a Sonnet worker finished.
 - 19:32: merged 024b (1334a8c): password hashing in a worker thread, login limit also while Redis is down; backend only, no migration.
 - 19:52: merged 025 (e3cc49f): rhythm, Explore filters, preview, silent entry; migration 0012.
+- 20:18: merged 027 (6cccdc2): goals, questions and session summary in the frontend; two review rounds; no migration.
 
 ## Later / open points
 - The toast for the very first achievement is missed when the award is sent before the socket is connected (2 of 3 live runs; it is in the profile). 028 narrows this; notifications (035, 040) could close it.
@@ -99,3 +100,6 @@ Stretch target 25 of 34 insights by morning, run on the normal cycle without ask
 - Behind a reverse proxy, `trust proxy` must be set at deployment, or all users share one IP and its ten places (024b).
 - If a Redis reply is lost, a correct login can stay counted for up to 15 minutes (024b).
 - A viewer of a public room (any logged-in user) may send `webrtc:*`, because viewers need it to receive video; the server does not check that viewers only receive (025).
+- In a chill room the host still sees the phase buttons (027; fix in 028).
+- Chat looks locked in a break during PROBLEM although the server allows it (027; fix in 028).
+- Viewers must join with `silent: true` (028).
