@@ -1,7 +1,7 @@
 ---
 area: fe
 depends_on: [022b, 024]
-parallel_with: [024b, 025, 026, 026b]
+parallel_with: [024b, 026, 026b]
 reads: [docs/memory/CONVENTIONS.md, docs/memory/CONTRACTS.md, docs/memory/ARCHITECTURE.md, frontend/docs/style-guide.md]
 ---
 
@@ -76,7 +76,7 @@ pages/SessionSummary.tsx, services/sessionService.ts, key ['sessions', id, 'summ
 - Components get data and callbacks only (rule h of 022b: a `.tsx` outside `state/` imports no service, `lib/http` or TanStack Query). `pages/SessionSummary.tsx` has the query. Commands go through `send` of `roomConnection`, with ack and timeout as in 022.
 - **End of a stay:** `RoomProvider` gets `onStayEnded({ sessionId, cause, isLurking, message })` next to `onSessionLost`, and a context value `isLeaving`, true until the leave request has settled. `useLobby`'s `active` and the summary query's `enabled` wait for it. Invalidate `['rooms']`, `['me']` and `['sessions']` before it turns false, so each is fetched once. `app/layout.tsx` navigates; its effect that sends an ended room to `/rooms` must not overwrite that. The host's message goes along in the navigation state.
 - **`'summary'` is a new `ScreenId`** (`types/ui.ts`) with sidebar, topbar and the page title "Session Summary". `getScreenFromPath` returns `'landing'` for paths it does not know, which shows no chrome.
-- **Right column:** a `<div>` with the tabs and two panels that stay mounted (`forceMount`, the inactive one hidden). `ChatPanel` stays its own `<aside>` with the title "Live Chat", and the questions are a sibling of it, not inside: existing tests look for exactly one scroll list and the live region in that `<aside>`.
+- **Right column:** a `<div>` with the tabs and two panels that stay mounted (`forceMount`, the inactive one hidden). `ChatPanel` stays its own `<aside>` with the title "Live Chat", and the questions are a `<section>` after it, not inside: existing tests look for one scroll list and the live region in that `<aside>`, and `reconnect.spec.ts` reads the last `<aside>`. Do not add a second `role="status"` to the room: `reconnect.spec.ts` and `chat-pending.spec.ts` expect exactly one.
 - **State of the forms** (drafts, last choice, "Not now") lives below `ActiveRoomView`, which stays mounted for exactly one stay. `StudyRoom` stays mounted for the whole login, so state there must be cleared by hand.
 - **Limits that existing e2e tests set** (`redesign-room*.spec.ts`): head at most 136 px at 1440, video pane at least 420 px high at 375 with a timer, 44 px targets, at most 6 font sizes and 3 radii on one screen. So the strip is not above the columns, and the view bar stays one row; four entries have about 80 px each at 375 px, too little for icon and "Questions" side by side.
 - Pages do not import the router (020): the feed gets `onOpenSummary(sessionId)`, the wrapper in `app/` navigates.
