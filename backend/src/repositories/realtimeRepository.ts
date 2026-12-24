@@ -1,15 +1,7 @@
 import type { Database } from '../platform/db.ts';
-import type { AuthRow } from './authRepository.ts';
+
 export function createRealtimeRepository(db: Database) {
   return {
-    socketUser(userId: string) {
-      return db.query<AuthRow>(
-        `SELECT u.id, u.email, up.username, up.display_name, up.avatar_url, up.headline, up.level
-     FROM users u LEFT JOIN user_profiles up ON up.user_id = u.id
-     WHERE u.id = $1 LIMIT 1`,
-        [userId],
-      );
-    },
     room(roomId: string) {
       return db.query<{ id: string; host_user_id: string; title: string; status: string }>(
         `SELECT id, host_user_id, title, status FROM study_rooms WHERE id = $1 LIMIT 1`,

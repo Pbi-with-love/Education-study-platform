@@ -1,10 +1,5 @@
 import type { RealtimeRepository } from '../repositories/realtimeRepository.ts';
 export function createRealtimeService({ repo }: { repo: RealtimeRepository }) {
-  async function loadSocketUser(userId: string) {
-    const result = await repo.socketUser(userId);
-    return result.rows[0] || null;
-  }
-
   async function loadRoom(roomId: string) {
     const result = await repo.room(roomId);
     return result.rows[0] || null;
@@ -24,7 +19,7 @@ export function createRealtimeService({ repo }: { repo: RealtimeRepository }) {
     await repo.leaveAll(roomId);
   }
   return {
-    loadSocketUser,
+
     isActive,
     isHost,
     close,

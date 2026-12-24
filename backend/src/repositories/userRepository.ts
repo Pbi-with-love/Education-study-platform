@@ -1,29 +1,9 @@
 import { transactional, type Database } from '../platform/db.ts';
 import type { Pool } from 'pg';
-type Profile = {
-  username: string;
-  display_name: string;
-  bio: string | null;
-  headline: string | null;
-  avatar_url: string | null;
-  level: number;
-  reputation_score: string;
-};
 type Achievement = { code: string; name: string; description: string; rarity: string; earned_at: Date };
 
 function methods(db: Database) {
   return {
-    profile(userId: string) {
-      return db.query<Profile & { id: string; email: string }>(
-        `SELECT u.id, u.email,
-            up.username, up.display_name, up.avatar_url, up.bio, up.headline,
-            up.level, up.reputation_score
-     FROM users u
-     LEFT JOIN user_profiles up ON up.user_id = u.id
-     WHERE u.id = $1 LIMIT 1`,
-        [userId],
-      );
-    },
     stats(userId: string) {
       return db.query<{ rooms_joined: string; messages_sent: string; achievement_count: string }>(
         `SELECT
@@ -41,25 +21,6 @@ function methods(db: Database) {
      WHERE ua.user_id = $1
      ORDER BY ua.earned_at DESC`,
         [userId],
-      );
-    },
-    update(
-      displayName: string | null,
-      bio: string | null,
-      headline: string | null,
-      username: string | null,
-      userId: string,
-    ) {
-      return db.query<Profile & { user_id: string }>(
-        `UPDATE user_profiles
-         SET display_name = COALESCE($1, display_name),
-             bio = COALESCE($2, bio),
-             headline = COALESCE($3, headline),
-             username = COALESCE($4, username),
-             updated_at = CURRENT_TIMESTAMP
-         WHERE user_id = $5
-         RETURNING user_id, username, display_name, bio, headline, avatar_url, level, reputation_score`,
-        [displayName, bio, headline, username, userId],
       );
     },
     daily(userId: string) {

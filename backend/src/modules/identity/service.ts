@@ -1,25 +1,30 @@
-import type { AuthRepository } from '../repositories/authRepository.ts';
-import { HttpError } from '../platform/httpError.ts';
+import type { AuthRepository } from './repository.ts';
+import { HttpError } from '../../platform/httpError.ts';
 import crypto from 'node:crypto';
 import bcrypt from 'bcryptjs';
-import type { Request, Response } from 'express';
-import type { Tokens } from '../lib/auth.ts';
-import type { AuthRow } from '../repositories/authRepository.ts';
+import { defaultAvatarUrl } from './profile.ts';
+import type { Tokens } from './tokens.ts';
+import type { CurrentUser } from '../../platform/currentUser.ts';
 type Credentials = { email?: string; password?: string; username?: string; displayName?: string };
 
 export function createAuthService({ repo, tokens }: { repo: AuthRepository; tokens: Tokens }) {
   const {
     verifyAccessToken,
-    clearRefreshCookie,
+
     findRefreshSession,
-    getRefreshCookieName,
+
     issueRefreshToken,
     revokeRefreshTokenByJti,
-    setRefreshCookie,
+
     signAccessToken,
     verifyRefreshToken,
   } = tokens;
-  function sanitizeUser(row: AuthRow) {
+  async function issueTokens(user: CurrentUser) {
+    const accessToken = signAccessToken(user);
+    const refreshToken = await issueRefreshToken(user);
+    return { ok: true, accessToken, refreshToken, user: sanitizeUser(user) };
+  }
+  function sanitizeUser(row: CurrentUser) {
     return {
       id: row.id,
       email: row.email,
@@ -53,7 +58,7 @@ export function createAuthService({ repo, tokens }: { repo: AuthRepository; toke
     return `${base}_${crypto.randomUUID().slice(0, 6)}`;
   }
 
-  async function registerUser(res: Response, { email, password, username, displayName }: Credentials) {
+  async function registerUser({ email, password, username, displayName }: Credentials) {
     if (!email || !password) {
       throw new HttpError('Email and password are required.', 400);
     }
@@ -87,7 +92,7 @@ export function createAuthService({ repo, tokens }: { repo: AuthRepository; toke
         safeUsername,
         displayName || safeUsername,
         'Future-ready learner',
-        `https://api.dicebear.com/7.x/avataaars/svg?seed=${safeUsername}`,
+        defaultAvatarUrl(safeUsername),
       );
 
       await client.insertSettings(user.id);
@@ -97,26 +102,9 @@ export function createAuthService({ repo, tokens }: { repo: AuthRepository; toke
         ...profileInsert.rows[0],
       };
     });
-    const accessToken = signAccessToken({
-      id: fullUser.id,
-      email: fullUser.email,
-      username: fullUser.username,
-    });
-    const refreshToken = await issueRefreshToken({
-      id: fullUser.id,
-      email: fullUser.email,
-      username: fullUser.username,
-    });
-
-    setRefreshCookie(res, refreshToken);
-
-    return {
-      ok: true,
-      accessToken,
-      user: sanitizeUser(fullUser),
-    };
+    return issueTokens(fullUser);
   }
-  async function loginUser(res: Response, { email, password }: Credentials) {
+  async function loginUser({ email, password }: Credentials) {
     if (!email || !password) {
       throw new HttpError('Email and password are required.', 400);
     }
@@ -135,29 +123,10 @@ export function createAuthService({ repo, tokens }: { repo: AuthRepository; toke
 
     await repo.touch(user.id);
 
-    const accessToken = signAccessToken({
-      id: user.id,
-      email: user.email,
-      username: user.username,
-    });
-    const refreshToken = await issueRefreshToken({
-      id: user.id,
-      email: user.email,
-      username: user.username,
-    });
-
-    setRefreshCookie(res, refreshToken);
-
-    return {
-      ok: true,
-      accessToken,
-      user: sanitizeUser(user),
-    };
+    return issueTokens(user);
   }
 
-  async function refreshUserToken(req: Request, res: Response) {
-    const refreshToken = req.cookies?.[getRefreshCookieName()];
-
+  async function refreshUserToken(refreshToken?: string) {
     if (!refreshToken) {
       throw new HttpError('Refresh token is required.', 401);
     }
@@ -166,7 +135,6 @@ export function createAuthService({ repo, tokens }: { repo: AuthRepository; toke
     const storedUserId = await findRefreshSession(payload.jti);
 
     if (!storedUserId || storedUserId !== payload.sub) {
-      clearRefreshCookie(res);
       throw new HttpError('Refresh session is no longer valid.', 401);
     }
 
@@ -175,48 +143,26 @@ export function createAuthService({ repo, tokens }: { repo: AuthRepository; toke
     const user = await getUserWithProfileById(payload.sub);
 
     if (!user) {
-      clearRefreshCookie(res);
       throw new HttpError('User not found.', 401);
     }
 
-    const accessToken = signAccessToken({
-      id: user.id,
-      email: user.email,
-      username: user.username,
-    });
-    const nextRefreshToken = await issueRefreshToken({
-      id: user.id,
-      email: user.email,
-      username: user.username,
-    });
-
-    setRefreshCookie(res, nextRefreshToken);
-
-    return {
-      ok: true,
-      accessToken,
-      user: sanitizeUser(user),
-    };
+    return issueTokens(user);
   }
 
-  async function logoutUser(req: Request, res: Response) {
-    const refreshToken = req.cookies?.[getRefreshCookieName()];
-
+  async function logoutUser(refreshToken?: string) {
     if (refreshToken) {
       try {
         const payload = verifyRefreshToken(refreshToken);
         await revokeRefreshTokenByJti(payload.jti);
-      } catch (error) {
+      } catch {
         // Ignore invalid refresh token during logout.
       }
     }
 
-    clearRefreshCookie(res);
-
     return { ok: true, message: 'Logged out successfully.' };
   }
 
-  async function getMe(user: AuthRow) {
+  async function getMe(user: CurrentUser) {
     return { ok: true, user: sanitizeUser(user) };
   }
 
@@ -226,6 +172,14 @@ export function createAuthService({ repo, tokens }: { repo: AuthRepository; toke
 
     return result.rows[0];
   }
-  return { registerUser, loginUser, refreshUserToken, logoutUser, getMe, clearRefreshCookie, authenticate };
+  return {
+    registerUser,
+    loginUser,
+    refreshUserToken,
+    logoutUser,
+    getMe,
+    authenticate,
+    authenticateSocket: (token: string) => getUserWithProfileById(verifyAccessToken(token).sub),
+  };
 }
 export type AuthService = ReturnType<typeof createAuthService>;

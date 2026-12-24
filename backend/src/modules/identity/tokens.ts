@@ -1,19 +1,18 @@
 import crypto from 'node:crypto';
 import jwt from 'jsonwebtoken';
-import type { Response } from 'express';
-import type { config as settings } from '../platform/config.ts';
-import type { createRedis } from '../platform/redis.ts';
+
+import type { config as settings } from '../../platform/config.ts';
+import type { createRedis } from '../../platform/redis.ts';
+export const REFRESH_TTL_SECONDS = 60 * 60 * 24 * 7;
 type Identity = { id: string; email: string; username: string };
 export function createTokens({
   config,
   ensureRedis,
 }: {
-  config: Pick<typeof settings, 'jwtAccessSecret' | 'jwtRefreshSecret' | 'nodeEnv'>;
+  config: Pick<typeof settings, 'jwtAccessSecret' | 'jwtRefreshSecret'>;
   ensureRedis: ReturnType<typeof createRedis>;
 }) {
   const ACCESS_TTL_SECONDS = 60 * 15;
-  const REFRESH_TTL_SECONDS = 60 * 60 * 24 * 7;
-  const REFRESH_COOKIE_NAME = 'refresh_token';
 
   function signAccessToken(user: Identity) {
     return jwt.sign(
@@ -67,31 +66,6 @@ export function createTokens({
     return client.get(`refresh:${jti}`);
   }
 
-  function getRefreshCookieOptions() {
-    const isProduction = config.nodeEnv === 'production';
-
-    return {
-      httpOnly: true,
-      sameSite: 'lax' as const,
-      secure: isProduction,
-      path: '/api/auth',
-    };
-  }
-
-  function clearRefreshCookie(res: Response) {
-    res.clearCookie(REFRESH_COOKIE_NAME, getRefreshCookieOptions());
-  }
-
-  function setRefreshCookie(res: Response, token: string) {
-    res.cookie(REFRESH_COOKIE_NAME, token, {
-      ...getRefreshCookieOptions(),
-      maxAge: REFRESH_TTL_SECONDS * 1000,
-    });
-  }
-
-  function getRefreshCookieName() {
-    return REFRESH_COOKIE_NAME;
-  }
   return {
     signAccessToken,
     issueRefreshToken,
@@ -99,9 +73,6 @@ export function createTokens({
     verifyRefreshToken,
     revokeRefreshTokenByJti,
     findRefreshSession,
-    clearRefreshCookie,
-    setRefreshCookie,
-    getRefreshCookieName,
   };
 }
 export type Tokens = ReturnType<typeof createTokens>;

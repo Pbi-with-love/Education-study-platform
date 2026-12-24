@@ -1,84 +1,7 @@
 import type { UserRepository } from '../repositories/userRepository.ts';
-import { HttpError } from '../platform/httpError.ts';
+
 
 export function createUserService({ repo }: { repo: UserRepository }) {
-  async function getUserProfile(userId: string) {
-    const userResult = await repo.profile(userId);
-
-    if (userResult.rowCount === 0) {
-      throw new HttpError('User not found.', 404);
-    }
-
-    const row = userResult.rows[0];
-
-    const statsResult = await repo.stats(userId);
-
-    const stats = statsResult.rows[0];
-
-    const achievementsResult = await repo.profileAchievements(userId);
-
-    return {
-      ok: true,
-      user: {
-        id: row.id,
-        email: row.email,
-        username: row.username,
-        displayName: row.display_name,
-        avatarUrl: row.avatar_url || `https://api.dicebear.com/7.x/avataaars/svg?seed=${row.id}`,
-        bio: row.bio,
-        headline: row.headline,
-        level: row.level || 1,
-        reputationScore: row.reputation_score || 0,
-      },
-      stats: {
-        roomsJoined: Number(stats.rooms_joined || 0),
-        messagesSent: Number(stats.messages_sent || 0),
-        achievementCount: Number(stats.achievement_count || 0),
-      },
-      achievements: achievementsResult.rows,
-    };
-  }
-
-  async function updateUserProfile(
-    userId: string,
-    {
-      displayName,
-      bio,
-      headline,
-      username,
-    }: { displayName?: string; bio?: string; headline?: string; username?: string },
-  ) {
-    const update = (client: Pick<UserRepository, 'update'>) =>
-      client.update(displayName || null, bio || null, headline || null, username || null, userId);
-
-    let result;
-    try {
-      result = username === undefined ? await update(repo) : await repo.transaction(update);
-    } catch (error) {
-      if (username !== undefined && (error as { code?: string }).code === '23505')
-        throw new HttpError('Username is already taken.', 409);
-      throw error;
-    }
-    if (result.rowCount === 0) {
-      throw new HttpError('User not found.', 404);
-    }
-
-    const row = result.rows[0];
-    return {
-      ok: true,
-      user: {
-        userId: row.user_id,
-        username: row.username,
-        displayName: row.display_name,
-        bio: row.bio,
-        headline: row.headline,
-        avatarUrl: row.avatar_url,
-        level: row.level,
-        reputationScore: row.reputation_score,
-      },
-    };
-  }
-
   async function getUserMetrics(userId: string) {
     const dailyResult = await repo.daily(userId);
 
@@ -175,8 +98,6 @@ export function createUserService({ repo }: { repo: UserRepository }) {
   }
 
   return {
-    getUserProfile,
-    updateUserProfile,
     getUserMetrics,
     getSkillTree,
     getUserFeed,
