@@ -43,5 +43,5 @@ test('nothing of the other group but name, icon, colour and finished days gets o
   const text = JSON.stringify([responses, events]);
   for (const secret of secrets) expect(text, secret).not.toContain(secret);
   expect(Object.keys(before.challenge).sort()).toEqual(
-    ['asOf', 'endsAt', 'outcome', 'ourMinutesNow', 'startsAt', 'state', 'them', 'us']);
+    ['asOf', 'endsAt', 'ourMinutesNow', 'outcome', 'startsAt', 'state', 'them', 'us']);
 });

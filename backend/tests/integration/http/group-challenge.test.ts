@@ -89,7 +89,7 @@ test.each<[number, number, string, string]>([[60, 30, 'won', 'lost'], [30, 60, '
 test('totals move once a day, our own counts at once, and a day holds 240 minutes', async () => {
   const [a, b] = await pair();
   await pass(a, DAY - HOUR);
-  await focus(a, 2 * HOUR, 180);
+  await focus(a, 4 * HOUR, 180);
   await focus(a, 8 * HOUR, 180);
   await focus(b, 3 * HOUR, 50);
   expect(await view(a)).toMatchObject({ ourMinutesNow: 240, us: { minutes: 0 }, them: { minutes: 0 } });
@@ -136,7 +136,7 @@ test('own code, missing code and roles', async () => {
   const mod = await addMember(b.id, b.owner, 'moderator'), member = await addMember(b.id, b.owner);
   const stranger = await register();
   for (const who of [mod, member, stranger]) {
-    const expected = who === stranger ? [404, missing] as const : [403, notOwner] as const;
+    const expected: [number, object] = who === stranger ? [404, missing] : [403, notOwner];
     await link(b, who).expect(...expected);
     await withdraw(b, who).expect(...expected);
     await preview(b, value, who).expect(...expected);
