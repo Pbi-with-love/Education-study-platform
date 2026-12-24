@@ -25,7 +25,17 @@ async function waitForRouteTransition(page: Page, outgoingText?: string) {
   await expect(page.locator('[role="main"] > div:not(.hidden)').first()).toHaveCSS('opacity', '1');
 }
 
+async function waitForFiniteAnimations(page: Page) {
+  await page.evaluate(async () => {
+    const running = document
+      .getAnimations()
+      .filter((a) => a.playState === 'running' && a.effect?.getTiming().iterations !== Infinity);
+    await Promise.all(running.map((a) => a.finished.catch(() => undefined)));
+  });
+}
+
 async function assertNoAxeViolations(page: Page, exclude: string[] = []) {
+  await waitForFiniteAnimations(page);
   let builder = new AxeBuilder({ page }).withTags(WCAG_TAGS);
   for (const selector of exclude) {
     builder = builder.exclude(selector);

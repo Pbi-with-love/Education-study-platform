@@ -22,8 +22,18 @@ const CORS_HEADERS = {
   'access-control-allow-credentials': 'true',
 };
 
+async function waitForFiniteAnimations(page: Page) {
+  await page.evaluate(async () => {
+    const running = document
+      .getAnimations()
+      .filter((a) => a.playState === 'running' && a.effect?.getTiming().iterations !== Infinity);
+    await Promise.all(running.map((a) => a.finished.catch(() => undefined)));
+  });
+}
+
 async function waitForPageReady(page: Page) {
   await page.evaluate(() => document.fonts.ready);
+  await waitForFiniteAnimations(page);
 }
 
 async function authenticateMock(page: Page, userOverride?: Partial<typeof fixtureUser>) {
@@ -57,6 +67,7 @@ async function assertNoHorizontalOverflow(page: Page, label: string) {
 }
 
 async function assertNoAxeViolations(page: Page) {
+  await waitForFiniteAnimations(page);
   const results = await new AxeBuilder({ page }).withTags(WCAG_TAGS).analyze();
   expect(
     results.violations,
