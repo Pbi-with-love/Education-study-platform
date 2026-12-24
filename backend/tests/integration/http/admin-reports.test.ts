@@ -1,7 +1,7 @@
 import { test, expect, vi } from 'vitest';
 import { api, db, register, createRoom } from '../../helpers/fixtures.ts';
 import pg from 'pg';
-import { setup, waitFor } from '../../helpers/socket.ts';
+import { setup } from '../../helpers/socket.ts';
 import { drain } from '../../helpers/events.ts';
 
 async function admin() {
