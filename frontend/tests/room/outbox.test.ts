@@ -296,6 +296,153 @@ describe('features/room/state outbox (roomReducer)', () => {
         expect(closed.outbox).toEqual([]);
       },
     },
+    {
+      name: 'timeout then chat:new clears the unconfirmed failed message',
+      runCase: () => {
+        const msg = makeChatMsg('srv-late', 'timed out but saved', ME);
+        let s = makeLiveState();
+        s = run(s, { type: 'OUTBOX_ENQUEUE', localId: 'loc-1', body: 'timed out but saved' });
+        s = run(s, {
+          type: 'OUTBOX_ACK_FAIL',
+          localId: 'loc-1',
+          reason: 'Request timed out. Please try again.',
+          unconfirmed: true,
+        });
+        expect(s.outbox).toHaveLength(1);
+
+        s = run(s, { type: 'EVENT_CHAT_NEW', payload: msg });
+        expect(s.outbox).toEqual([]);
+        expect(s.messages.filter((m) => m.body === 'timed out but saved')).toHaveLength(1);
+      },
+    },
+    {
+      name: 'timeout, drop, then in the snapshot clears the unconfirmed failed message',
+      runCase: () => {
+        let s = makeLiveState();
+        s = run(s, { type: 'OUTBOX_ENQUEUE', localId: 'loc-1', body: 'timeout then drop' });
+        s = run(s, {
+          type: 'OUTBOX_ACK_FAIL',
+          localId: 'loc-1',
+          reason: 'Request timed out. Please try again.',
+          unconfirmed: true,
+        });
+        s = run(s, { type: 'CONNECTION_DROPPED' });
+
+        const saved = makeChatMsg('srv-snap-late', 'timeout then drop', ME);
+        s = run(s, {
+          type: 'SNAPSHOT_APPLIED',
+          snapshot: { ...fixtureSnapshot, messages: [{ ...saved, reactions: [] }] },
+          receivedAt: 1_700_000_002_000,
+        });
+        expect(s.outbox).toEqual([]);
+        expect(s.messages.filter((m) => m.body === 'timeout then drop')).toHaveLength(1);
+      },
+    },
+    {
+      name: 'unconfirmed then a queued chat:new clears the unconfirmed failed message',
+      runCase: () => {
+        let s = makeLiveState();
+        s = run(s, { type: 'OUTBOX_ENQUEUE', localId: 'loc-1', body: 'queued arrival' });
+        s = run(s, {
+          type: 'OUTBOX_ACK_FAIL',
+          localId: 'loc-1',
+          reason: 'Request timed out. Please try again.',
+          unconfirmed: true,
+        });
+        s = run(s, { type: 'CONNECTION_DROPPED' });
+
+        // Arrives while reconnecting (queued until snapshot applies)
+        const queuedMsg = makeChatMsg('srv-queued', 'queued arrival', ME);
+        s = run(s, { type: 'EVENT_CHAT_NEW', payload: queuedMsg });
+        s = run(s, {
+          type: 'SNAPSHOT_APPLIED',
+          snapshot: { ...fixtureSnapshot, messages: [] },
+          receivedAt: 1_700_000_003_000,
+        });
+        expect(s.outbox).toEqual([]);
+        expect(s.messages.filter((m) => m.body === 'queued arrival')).toHaveLength(1);
+      },
+    },
+    {
+      name: 'two equal texts, one sending and one unconfirmed, matches sending first',
+      runCase: () => {
+        let s = makeLiveState();
+        s = run(s, { type: 'OUTBOX_ENQUEUE', localId: 'loc-1', body: 'same' });
+        s = run(s, {
+          type: 'OUTBOX_ACK_FAIL',
+          localId: 'loc-1',
+          reason: 'Request timed out. Please try again.',
+          unconfirmed: true,
+        });
+        s = run(s, { type: 'OUTBOX_ENQUEUE', localId: 'loc-2', body: 'same' });
+
+        // On chat:new, sending (loc-2) is matched before unconfirmed (loc-1)
+        const msg1 = makeChatMsg('srv-1', 'same', ME);
+        const afterChat = run(s, { type: 'EVENT_CHAT_NEW', payload: msg1 });
+        expect(afterChat.outbox).toEqual([
+          {
+            localId: 'loc-1',
+            body: 'same',
+            state: 'failed',
+            reason: 'Request timed out. Please try again.',
+          },
+        ]);
+
+        // On snapshot after drop, sending (loc-2) is also matched before unconfirmed (loc-1)
+        let dropped = run(s, { type: 'CONNECTION_DROPPED' });
+        dropped = run(dropped, {
+          type: 'SNAPSHOT_APPLIED',
+          snapshot: { ...fixtureSnapshot, messages: [{ ...msg1, reactions: [] }] },
+          receivedAt: 1_700_000_004_000,
+        });
+        expect(dropped.outbox).toEqual([
+          {
+            localId: 'loc-1',
+            body: 'same',
+            state: 'failed',
+            reason: 'Request timed out. Please try again.',
+          },
+        ]);
+      },
+    },
+    {
+      name: 'a refused message is never matched by chat:new or snapshot',
+      runCase: () => {
+        let s = makeLiveState();
+        s = run(s, { type: 'OUTBOX_ENQUEUE', localId: 'loc-1', body: 'refused text' });
+        s = run(s, {
+          type: 'OUTBOX_ACK_FAIL',
+          localId: 'loc-1',
+          reason: 'Chat is locked during PROBLEM phase.',
+        });
+
+        const msg = makeChatMsg('srv-ref', 'refused text', ME);
+        const afterChat = run(s, { type: 'EVENT_CHAT_NEW', payload: msg });
+        expect(afterChat.outbox).toEqual([
+          {
+            localId: 'loc-1',
+            body: 'refused text',
+            state: 'failed',
+            reason: 'Chat is locked during PROBLEM phase.',
+          },
+        ]);
+
+        let dropped = run(s, { type: 'CONNECTION_DROPPED' });
+        dropped = run(dropped, {
+          type: 'SNAPSHOT_APPLIED',
+          snapshot: { ...fixtureSnapshot, messages: [{ ...msg, reactions: [] }] },
+          receivedAt: 1_700_000_005_000,
+        });
+        expect(dropped.outbox).toEqual([
+          {
+            localId: 'loc-1',
+            body: 'refused text',
+            state: 'failed',
+            reason: 'Chat is locked during PROBLEM phase.',
+          },
+        ]);
+      },
+    },
   ])('$name', ({ runCase }) => {
     runCase();
   });

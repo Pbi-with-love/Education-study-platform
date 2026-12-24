@@ -326,4 +326,27 @@ describe('Pending chat messages, Leave without quiz, and WebRTC first offer (Spe
     });
     expect(fakeSocket.emitted.filter((e) => e.event === 'webrtc:offer')).toHaveLength(1);
   });
+
+  it('mounts a polite live region in ChatPanel before any failure occurs', async () => {
+    const user = userEvent.setup();
+    await enterRoom(user);
+
+    const chatAside = screen.getByText('Live Chat').closest('aside')!;
+    const liveRegionBefore = chatAside.querySelector('[aria-live="polite"]');
+    expect(liveRegionBefore).not.toBeNull();
+
+    // Trigger a failure and confirm it renders inside the same existing live region
+    const input = screen.getByPlaceholderText('Send a message...');
+    await user.type(input, 'Will fail');
+    await user.click(screen.getByRole('button', { name: 'Send message' }));
+    await act(async () => {
+      fakeSocket.answerLastAck('chat:send', {
+        ok: false,
+        code: 'CHAT_LOCKED',
+        message: 'Chat is locked during PROBLEM phase.',
+      });
+    });
+
+    expect(liveRegionBefore?.contains(screen.getByText('Not sent'))).toBe(true);
+  });
 });

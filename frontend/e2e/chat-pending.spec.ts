@@ -4,6 +4,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { installFakeSocketIo } from './helpers/fake-socket-io';
 import { installMockApi } from './helpers/mock-api';
+import { fixtureUser } from '../tests/helpers/fixtures';
 
 const WCAG_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
 const SCREENSHOT_DIR = path.resolve(process.cwd(), '..', 'artifacts', 'screenshots', '022b');
@@ -146,5 +147,30 @@ test.describe('Spec 022b: Pending and failed chat messages', () => {
     await expect(page.getByText('Not sent')).toHaveCount(0);
     await expect(page.getByText('Sending...')).toHaveCount(0);
     await expect(page.getByText('Lost during drop')).toHaveCount(1);
+  });
+
+  test('3. Ack is lost (times out) but message was saved: late chat:new clears failed copy and shows it once', async ({
+    page,
+  }) => {
+    await installMockApi(page);
+    const socket = await installFakeSocketIo(page);
+
+    await loginAndEnterRoom(page);
+    await openChatOnMobile(page);
+
+    // Hold back ack so the 10 s ack timeout marks the message Not sent (unconfirmed)
+    socket.setChatAckMode('hold');
+    await page.locator('#room-chat-input').fill('Ack lost but saved');
+    await page.getByRole('button', { name: 'Send message' }).click();
+    await expect(page.getByText('Sending...')).toBeVisible();
+
+    await expect(page.getByText('Not sent')).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByText(/Request timed out\./i)).toBeVisible();
+
+    // Server had saved the message and its chat:new arrives late -> clears failed copy, shown once
+    socket.say('Ack lost but saved', fixtureUser);
+    await expect(page.getByText('Not sent')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /^Retry$/i })).toHaveCount(0);
+    await expect(page.getByText('Ack lost but saved')).toHaveCount(1);
   });
 });
