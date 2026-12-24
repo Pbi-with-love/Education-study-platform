@@ -23,8 +23,8 @@ A question that found no answer in its room can go on a common board, where any 
 ## Acceptance criteria
 
 **Migration `backend/migrations/0020_question-board.sql`** (the next free number if 0020 is taken)
-- [ ] `board_questions`: `id` UUID key; `question_id` unique, nullable → `questions`, set null; `author_user_id` → users, set null; `is_anonymous` BOOLEAN NOT NULL, no default; `topic_id` NOT NULL → topics; `body` VARCHAR(1000) NOT NULL; `created_at` NOT NULL. Indexes on `(created_at DESC, id DESC)`, `(topic_id, created_at DESC, id DESC)` and `(author_user_id)`.
-- [ ] `board_answers`: `id` UUID key; `board_question_id` NOT NULL, cascade; `author_user_id` → users, set null; `body` VARCHAR(4000) NOT NULL; `is_accepted` BOOLEAN NOT NULL default false; `removed_at`; `created_at` NOT NULL. Unique `(board_question_id, author_user_id)`; at most one accepted per question (partial unique index); indexes on `(board_question_id, created_at DESC, id DESC)` and `(author_user_id)`.
+- [ ] `board_questions`: `id` UUID key; `question_id` unique, nullable → `questions`, set null; `author_user_id` → users, set null; `is_anonymous` BOOLEAN NOT NULL, no default; `topic_id` NOT NULL → topics; `body` VARCHAR(1000) NOT NULL; `hidden_at`; `created_at` NOT NULL. Indexes on `(created_at DESC, id DESC)`, `(topic_id, created_at DESC, id DESC)` and `(author_user_id)`.
+- [ ] `board_answers`: `id` UUID key; `board_question_id` NOT NULL, cascade; `author_user_id` → users, set null; `body` VARCHAR(4000) NOT NULL; `is_accepted` BOOLEAN NOT NULL default false; `removed_at`; `hidden_at`; `created_at` NOT NULL. Unique `(board_question_id, author_user_id)`; at most one accepted per question (partial unique index); indexes on `(board_question_id, created_at DESC, id DESC)` and `(author_user_id)`.
 - [ ] `reports`: the target types `board_question` and `board_answer`, which have neither room nor group (the old types still have exactly one); one report per reporter and board target; `is_counted` BOOLEAN NOT NULL default false; an index on `(target_type, target_id)` where `is_counted`.
 - [ ] `notifications.board_question_id` → `board_questions`, nullable, cascade.
 
@@ -51,8 +51,14 @@ A question that found no answer in its room can go on a common board, where any 
 
 **Reports**
 - [ ] `POST /api/reports { boardQuestionId, reason }` or `{ boardAnswerId, reason }`, exactly one target, by anyone signed in. The copy of the text, 200 on a repeat, `INVALID_TARGET` for one's own and the limit are as in 026. Not on the board: `QUESTION_NOT_FOUND` / `ANSWER_NOT_FOUND`.
-- [ ] A report counts if the reporter's account was at least 7 days old when it was sent. From the third one that counts, `isCovered` is `true`, for everyone alike. Nothing is removed, hidden from the list or refused because of reports, and no response has a number of them.
-- [ ] These reports are in no list of a room or a group.
+- [ ] A report counts if the reporter's account was at least 7 days old when it was sent. From the third one that counts, `isCovered` is `true`, for everyone alike. Nothing is removed, hidden from the list or refused because of reports, and no response has a number of them. A report that an admin dismissed (055) no longer counts, so dismissing can take the cover away.
+- [ ] These reports are in no list of a room or a group. Admins read them through 055, with `room` and `group` `null`; for an anonymous question the author is as hidden from them as from everybody.
+
+**Hidden by an admin** (055, `PUT /api/admin/reports/:reportId/content`)
+- [ ] A hidden question is, with its answers, in no response but the admin's report, for its asker too, and every command on it is 404 `QUESTION_NOT_FOUND`. Publishing the same room question again is 409 `INVALID_STATE`, and `publishable` leaves it out.
+- [ ] A hidden answer is in no response and stops being accepted. Its author cannot answer this question again (`ALREADY_ANSWERED`), as after a removal by the asker.
+- [ ] Restoring brings either back as it was, an answer not as the accepted one. Neither the author nor the asker is told; nothing says that an admin did it.
+- [ ] Hidden questions and answers stay when their author's account is deleted, without the author, like all others. If they went, an admin could work out who had asked.
 
 **Notification** (035)
 - [ ] An answer by someone else writes the event `board.answered` (user = the asker, payload `{ boardQuestionId, answerId }`) in its transaction. An own answer, and an answer to a question without an author, writes none.
@@ -87,15 +93,15 @@ A question that found no answer in its room can go on a common board, where any 
 - **Anonymity is copied, not chosen.** A named question cannot become anonymous: the room saw the name.
 - **Withdrawing erases the answers too.** Without the question they make no sense, and "taken back" should be true. To change the text, withdraw and publish again. The UI says how many answers go with it.
 - **Questions of deleted accounts stay,** as in rooms. If they vanished with the account, that would show who had asked. The UI tells people to withdraw first.
-- **Nobody moderates the board, because nobody has that role.** The asker removes bad answers under their own question. Reports only cover: a few accounts working together cost a reader one click but cannot silence anyone, and accounts made for it must wait 7 days.
+- **The board has no moderators of its own.** Admins read its reports and can hide a text (055). The asker removes bad answers under their own question. Reports only cover: a few accounts working together cost a reader one click but cannot silence anyone, and accounts made for it must wait 7 days.
 - **One answer per person.** It stops floods and, after a removal, the next try; no block list is needed.
 - **The asker's own answer is not refused.** Otherwise everyone who answers would be ruled out as the asker.
 - **No votes, comments, edits, search or live events,** and no notification for an accepted answer. Nobody asked for them.
-- **Known limits:** people from the room may recognise the question. Withdrawing and publishing again removes a cover. An answer under the question of a deleted account can only be covered.
+- **Known limits:** people from the room may recognise the question. Withdrawing and publishing again removes a cover. An answer under the question of a deleted account can only be covered, or hidden by an admin.
 
 ## Scope
 Files are named by module and kind, because 014b defines the exact paths.
-- May edit: the new migration, `packages/contracts/src/**`, `packages/contracts/tests/schemas.test.ts`, `backend/src/modules/{discussion,notifications}/**`, reports and the exports named above in `backend/src/modules/{identity,rooms,sessions}/**`, the HTTP log middleware in `backend/src/platform/**`, `backend/src/main/**`, `backend/tests/**` as listed
+- May edit: the new migration, `packages/contracts/src/**`, `packages/contracts/tests/schemas.test.ts`, `backend/src/modules/{discussion,notifications}/**`, reports and the exports named above in `backend/src/modules/{identity,rooms,sessions}/**`, the new target types in `backend/src/modules/admin/**`, the HTTP log middleware in `backend/src/platform/**`, `backend/src/main/**`, `backend/tests/**` as listed
 - Must not touch: any `package.json` or lockfile, merged migrations, the rest of `backend/src/platform/**`, `backend/src/modules/{groups,progress,social}/**`, `frontend/**`, `docs/**`; posts (045)
 
 ## Tests (written test-first by the area worker)
@@ -110,7 +116,8 @@ New:
   3. Members and host of the room receive nothing when it is published or withdrawn.
   4. A scan of every board response for ids, titles and slugs of rooms, groups, sessions and room questions, and for the name of a topic used only by a private room: no hit, except in the asker's own `publishable`.
   5. No log line of the scene for `/api/board` has a `userId`, and none holds the asker's id in connection with the question or its notification.
-- `backend/tests/integration/http/board-reports.test.ts`: both targets; the copy after withdrawal; repeat; own; both or no target; reports 2 and 3; an account of 6 days does not count, also when it is older later; a reporter's account is deleted; staff lists of the room do not have it.
+- `backend/tests/integration/http/board-reports.test.ts`: both targets; the copy after withdrawal; repeat; own; both or no target; reports 2 and 3; an account of 6 days does not count, also when it is older later; a reporter's account is deleted; staff lists of the room do not have it; an admin's list does, for an anonymous question without anything of its asker.
+- `backend/tests/integration/http/board-hidden.test.ts`: an admin hides and restores a question, an answer and an accepted answer; every endpoint and command in between, as asker, answerer and stranger; publish again while hidden; a dismissed third report takes the cover away; the asker's account is deleted while hidden: the admin's report looks the same.
 - `backend/tests/integration/http/board-account.test.ts`: deletion of asker and answerer with the scan of all columns (026b); export; the room's group is deleted.
 - `backend/tests/integration/socket/board-notification.test.ts`: both tabs of the asker and nobody else; switched off; own answer; the event handled again; the answer deleted before the handler ran; withdrawn afterwards.
 
@@ -129,7 +136,6 @@ In `docs/memory/CONTRACTS.md` (this commit): "Question board" under Release R3 w
 - Never: send or log the author of an anonymous question or a reporter, publish anything without a request of its asker, add sample questions, connect to a remote database, edit or delete tests after the red commit, write docs/memory or docs/specs, commit secrets, push or merge
 
 ## Open questions
-- Who looks at board reports? Default: nobody in the app; three reports cover a text, and only someone with access to the database can delete it. Real removal needs an admin role.
 - May the asker remove other people's answers under their question? Default: yes.
 - Should questions from private and group rooms be allowed on the board? Default: yes, by their asker only.
 - Should board questions go when their author's account is deleted? Default: no, they stay without a name.

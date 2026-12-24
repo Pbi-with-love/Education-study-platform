@@ -27,7 +27,7 @@ A public note is one message by one person, without a title, a text around it or
 ## Acceptance criteria
 
 **Migration `backend/migrations/0021_posts.sql`** (the next free number if 0021 is taken)
-- [ ] `posts`: `id` UUID key; `author_user_id` NOT NULL → users, cascade; `title` VARCHAR(120), `body` VARCHAR(10000), `version` INTEGER default 1, `published_at`, all NOT NULL; `edited_at` nullable. Indexes on `(published_at DESC, id DESC)` and `(author_user_id, published_at DESC, id DESC)`.
+- [ ] `posts`: `id` UUID key; `author_user_id` NOT NULL → users, cascade; `title` VARCHAR(120), `body` VARCHAR(10000), `version` INTEGER default 1, `published_at`, all NOT NULL; `edited_at` and `hidden_at` nullable. Indexes on `(published_at DESC, id DESC)` and `(author_user_id, published_at DESC, id DESC)`.
 - [ ] `notes.post_id` → `posts`, nullable, set null; partial index where it is not null.
 - [ ] `post_marks`: `post_id` and `user_id`, both cascade; `is_counted` BOOLEAN NOT NULL; `created_at` NOT NULL. Primary key `(post_id, user_id)`; index on `(user_id)`.
 - [ ] `reports`: the target type `post`, under the same constraints as the board targets of 044.
@@ -70,7 +70,8 @@ A public note is one message by one person, without a title, a text around it or
 - [ ] If none qualifies, the list is empty. Nothing is filled up, no threshold is lowered.
 
 **Reports**
-- [ ] `POST /api/reports { postId, reason }`, by anyone signed in, with everything 044 says of board targets: the copy (title and text of the author, no quotes), the 200 on a repeat, `INVALID_TARGET` for my own, three counting reports make `isCovered`, no staff list. Unknown: 404 `POST_NOT_FOUND`.
+- [ ] `POST /api/reports { postId, reason }`, by anyone signed in, with everything 044 says of board targets: the copy (title and text of the author, no quotes), the 200 on a repeat, `INVALID_TARGET` for my own, three counting reports make `isCovered`, no list of a room or group, admins read them through 055. Unknown: 404 `POST_NOT_FOUND`.
+- [ ] A post hidden by an admin (055) is 404 `POST_NOT_FOUND` for everyone, its author too, and in no list, not in "notable" and not in the feed; its quotes are shown nowhere, and `about-me` leaves them out. Only `DELETE` by its author still works. Restored, it is back as it was, with its marks and agreements. Nobody is told.
 - [ ] A shown quote can still be reported on its own with `{ noteId }` (036).
 
 **Feed (042)**
@@ -106,7 +107,7 @@ A public note is one message by one person, without a title, a text around it or
 
 ## Scope
 Files are named by module and kind, because 014b defines the exact paths.
-- May edit: the new migration, `packages/contracts/src/**`, `packages/contracts/tests/schemas.test.ts`, `backend/src/modules/{discussion,notifications}/**`, reports in `backend/src/modules/rooms/**`, the 7-day function in `backend/src/modules/identity/**`, the `notes` source in `backend/src/modules/social/**`, `backend/src/main/**`, `backend/tests/**` as listed
+- May edit: the new migration, `packages/contracts/src/**`, `packages/contracts/tests/schemas.test.ts`, `backend/src/modules/{discussion,notifications}/**`, reports in `backend/src/modules/rooms/**`, the new target type in `backend/src/modules/admin/**`, the 7-day function in `backend/src/modules/identity/**`, the `notes` source in `backend/src/modules/social/**`, `backend/src/main/**`, `backend/tests/**` as listed
 - Also allowed, only if 041 is merged first: add the new `post` field to typed `Note` fixtures under `frontend/tests/**` and `frontend/e2e/**` so the frontend typecheck passes. Nothing else in `frontend/`.
 - Must not touch: any `package.json` or lockfile, merged migrations, `backend/src/platform/**`, `backend/src/modules/{groups,sessions,progress}/**`, `frontend/**`, `docs/**`
 
@@ -118,7 +119,8 @@ New:
 - `backend/tests/integration/http/posts.test.ts`: make, read, change, delete; every refusal, with nothing changed after it; limits of length and number; `<script>` and markdown come back as sent; the sixth post and the 21st change; paging over 45 with equal times; `mine`; same number of queries for 2 and 20; a stranger; 401 on every endpoint.
 - `backend/tests/integration/http/post-consent.test.ts`: own, asked, agreed and declined notes; an earlier agreement for the note alone does not carry over; agree, take back, edit, agree with the old and the new version; an edit against an agreement and a deletion against an agreement, both orders, with a held row lock; note removed, note deleted, message deleted, contributor deleted: after each, the words are in no post, list or feed; notifications once per version; the public list never has a quote.
 - `backend/tests/integration/http/post-privacy.test.ts`: a post with quotes from a private room, a group chat and an answer to an anonymous question. A scan of every response to others for ids, titles and slugs of rooms and groups, for the question and for its asker: no hit. A post with a pending or declined quote is equal, for others, to the same post without it, `canMark` of that contributor aside. `Note.post`: a note shared with a group and attached to a post (pending, agreed, declined) has it for the pinner in every endpoint that returns `Note`; the contributor and another member get exactly what they get for the same note without a post. It is `null` again after the note is removed or the post deleted.
-- `backend/tests/integration/http/post-notable.test.ts`: 4 and 5 marks; an account of 6 days, also when it is older later; author and contributor; mark, repeat, undo; the 31st mark; 7 days and a minute; covered by the third report; reports from young accounts; empty.
+- `backend/tests/integration/http/post-notable.test.ts`: 4 and 5 marks; an account of 6 days, also when it is older later; author and contributor; mark, repeat, undo; the 31st mark; 7 days and a minute; covered by the third report; reports from young accounts; hidden; empty.
+- `backend/tests/integration/http/post-hidden.test.ts`: an admin hides and restores a reported post; every endpoint, list and the feed in between, as author, contributor and stranger; the author deletes it while hidden, and restoring is then 404.
 - `backend/tests/integration/http/post-account.test.ts`: deletion of author, contributor and reader with the scan of all columns (026b); export.
 
 Edits to existing tests, all in the red commit, nothing beyond this list:

@@ -19,6 +19,7 @@ Base URL `http://127.0.0.1:4000` (FE: `VITE_API_BASE_URL`). JSON bodies. `undefi
 
 ## Shared shapes
 - `AuthUser`: `{ id, email, username, displayName, avatarUrl, headline, level }`
+- `SessionUser` (agreed, spec 055): `AuthUser & { role: 'user'|'admin' }`, the `user` in the answers of register, login, refresh and `GET /api/auth/me`, and nowhere else. No other answer says that someone is an admin
 - `Room`: `{ id, title, slug, description, roomType, difficultyLevel, visibility, status, hostUserId, hostName, topic, participantCount: number, joinedAt?, lastJoinedAt?, coverImageUrl, activeSessionId, createdAt }` (`joinedAt`/`lastJoinedAt` only present in lobby `history`). Spec 016 adds `maxCapacity: number`. Spec 025 adds `state: 'focusing'|'break'|'open'` (the live timer is a focus, a break, or there is none), and in lists `participantCount` is the number of people online now (no viewers, nobody who dropped)
 - `Participant`: `{ socketId, userId, username, displayName, avatarUrl, headline, level, isMicOn, isCameraOn, isScreenSharing, status: 'coding'|'reading'|'stuck' }`
 - `LiveParticipant` (one per user; implemented, spec 017): `{ userId, username, displayName, avatarUrl, headline, level, role: 'host'|'moderator'|'member', connected: boolean, socketId: string|null, isMicOn, isCameraOn, isScreenSharing, status }`. `socketId` is the user's newest socket, for signalling only. While the user is away for up to 30 s: `connected: false`, `socketId: null`, media `false`, status `'reading'`
@@ -162,8 +163,8 @@ Used by HTTP with the status shown, and by the `room:join` ack where marked.
 
 ### GET /api/rooms/knowledge-feed
 - Request: Bearer
-- Response: 200 `{ ok: true, feed: [{ id, body, createdAt, messageType: 'ai'|'text', roomId, roomTitle, senderName (default 'AI Assistant'), reactionCount: number }] }` (≤10; AI messages or messages with ≥1 reaction; unchanged by spec 004, `'ai'` rows are historic only). Spec 015: only messages of rooms with `visibility = 'public'` and `status` `active` or `archived`; the 10 are picked after that filter
-- Status: implemented (spec 015)
+- Response: 200 `{ ok: true, feed: [{ id, body, createdAt, messageType: 'text', roomId, roomTitle, senderName, reactionCount: number }] }` (≤10, messages with ≥1 reaction). Spec 018b deletes the old AI messages; until then `messageType` can be `'ai'`, with the name `'AI Assistant'`. Spec 015: only messages of rooms with `visibility = 'public'` and `status` `active` or `archived`; the 10 are picked after that filter
+- Status: agreed (spec 018b; without that note: implemented, spec 015)
 
 ### POST /api/rooms/:roomId/join
 - Request: Bearer; body optional: `{ inviteCode?: string (≤64) }` (spec 016b; ignored when the user may enter without it)
@@ -210,10 +211,11 @@ Used by HTTP with the status shown, and by the `room:join` ack where marked.
 - Request: Bearer; `{ roomId, targetType: 'message'|'question'|'user', targetId, reason (1-500 characters) }`
 - Response: 201 `{ ok: true }`, or 200 `{ ok: true }` if I reported this before (the first report stays)
 - Works for whoever may watch the room, and for anyone who was ever a member, also when banned or after closing
+- Spec 055: admins read every report, beside the host and moderators; nobody sees who sent it
 - Spec 034: `groupId` instead of `roomId` (exactly one of them) reports a `message` or `user` of a group; members only, else 404 `GROUP_NOT_FOUND`
 - Spec 036: `{ noteId, reason }`, without `targetType` and `targetId`, reports the message of a public note; else 404 `NOTE_NOT_FOUND`
-- Spec 044: `{ boardQuestionId, reason }` or `{ boardAnswerId, reason }`, without the other targets, reports something on the question board; else 404 `QUESTION_NOT_FOUND` | `ANSWER_NOT_FOUND`. No list shows these reports
-- Spec 045: `{ postId, reason }`, without the other targets, reports a post; else 404 `POST_NOT_FOUND`. No list shows these reports
+- Spec 044: `{ boardQuestionId, reason }` or `{ boardAnswerId, reason }`, without the other targets, reports something on the question board; else 404 `QUESTION_NOT_FOUND` | `ANSWER_NOT_FOUND`. Only admins read these reports
+- Spec 045: `{ postId, reason }`, without the other targets, reports a post; else 404 `POST_NOT_FOUND`. Only admins read these reports
 - Errors: 400 `INVALID_INPUT`; the entry refusals of the join; 404 `MESSAGE_NOT_FOUND` | `QUESTION_NOT_FOUND` (`'Question not found.'`) | `MEMBER_NOT_FOUND`; 403 `INVALID_TARGET` (myself or my own text); 429 `RATE_LIMITED` `'Too many reports. Try again later.'` (10 per 10 minutes)
 - Status: agreed (spec 026)
 
@@ -268,13 +270,13 @@ Used by HTTP with the status shown, and by the `room:join` ack where marked.
 
 ### GET /api/users/me/export
 - Request: Bearer
-- Response: 200, a JSON file (`Content-Disposition: attachment; filename="nexus-data.json"`): `{ identity, groups (spec 032), rooms, sessions, discussion, progress, notifications (spec 035), social (spec 042) }`, only the caller's own data. For saving, not for display; the inner shape may grow
+- Response: 200, a JSON file (`Content-Disposition: attachment; filename="nexus-data.json"`): `{ identity, groups (spec 032), rooms, sessions, discussion, progress, notifications (spec 035), social (spec 042), moderation (spec 055) }`, only the caller's own data. For saving, not for display; the inner shape may grow
 - Status: agreed (spec 026b)
 
 ### DELETE /api/users/me
 - Request: Bearer; `{ password }`
 - Response: 200 `{ ok: true }`, refresh cookie cleared, all sockets of the user disconnected. Cannot be undone. Messages and questions stay without a name; hosted rooms go to a moderator or someone present, else they close
-- Errors: 400 `INVALID_INPUT`; 403 `WRONG_PASSWORD` `'The password is not correct.'`; 429 `RATE_LIMITED` (shared with login)
+- Errors: 400 `INVALID_INPUT`; 403 `WRONG_PASSWORD` `'The password is not correct.'`; 429 `RATE_LIMITED` (shared with login); 409 `LAST_ADMIN` (spec 055)
 - Status: agreed (spec 026b)
 
 ### GET /api/users/metrics
@@ -326,6 +328,7 @@ Status of every event: implemented (spec 001 baseline); the spec 006 notes below
 ### Handshake
 - Client: `io(url, { auth: { token: accessToken } })`
 - Failure → `connect_error` with message `'Access token is required.'` | `'User not found.'` | `'Socket authentication failed.'`
+- Agreed (spec 055b): a suspended account gets `connect_error` with message `'This account is suspended.'` and `error.data = { code: 'SUSPENDED', until: string|null }`. Do not try again before `until`
 
 ### Ack and checks for every client → server event
 - Optional last argument `ack(result)`: `{ ok: true, data? }` or `{ ok: false, code, message }` (`AckResult` in `packages/contracts`). A client that passes no callback works as before. Only `room:join` returns `data`, a `RoomSnapshot` (spec 017), and `chat:send`, the message as in `chat:new` (spec 018b).
@@ -465,7 +468,7 @@ The Guard column is the spec 001 baseline; the section above adds to it and wins
 - `reaction:removed`: `{ roomId, messageId, reaction, userId }`
 - `pomodoro:sync`: `PomodoroState`
 - `pomodoro:ended`: `{ roomId, cycleType? }`
-- `room:closed`: `{ roomId, closedByUserId, message: 'The room host has closed this room.' }`
+- `room:closed`: `{ roomId, closedByUserId, message: 'The room host has closed this room.' }`. Closed by an admin (agreed, spec 055): `closedByUserId: null`, message `'An admin has closed this room.'`; show the message
 - `room:close:error`: `{ roomId, message }`
 - `member:removed`: `{ roomId, userId, reason: 'kicked' | 'banned' | 'left_group' }` (`left_group`: they left the group this room belongs to, or were removed from it, spec 033), only to the removed user's sockets in that room, which are then out of the room but still connected; the others get `room:presence` and `room:user-left` (implemented, spec 016b), and `participant:left` (spec 017)
 
@@ -474,13 +477,15 @@ The Guard column is the spec 001 baseline; the section above adds to it and wins
 ## Shapes and codes (R2)
 - `Person`: `{ userId, username, displayName, avatarUrl }`
 - `GroupIcon`: `book|code|brain|rocket|flask|calculator|globe|leaf|music|puzzle|star|coffee`. `GroupColor`: `lilac|blue|green|amber|red|pink|teal|gray`. Keys only; the client draws them
-- `GroupSummary`: `{ id, name, icon, color, memberCount, isOwner }`
-- `Group`: `{ id, name, icon, color, timeZone, ownerUserId, maxMembers: 12, members: [Person & { joinedAt }] (longest first), inviteLink: { code, expiresAt } | null, invitations: [{ person: Person, createdAt }] }`. `inviteLink` is `null` and `invitations` is `[]` for everyone but the owner
+- `GroupRole`: `'owner'|'moderator'|'member'`
+- `GroupSummary`: `{ id, name, icon, color, memberCount, role: GroupRole (mine) }`
+- `Group`: `{ id, name, icon, color, timeZone, ownerUserId, maxMembers: 12, members: [Person & { joinedAt, role: GroupRole }] (longest first), inviteLink: { code, expiresAt } | null, invitations: [{ person: Person, createdAt }] }`. `inviteLink` is `null` and `invitations` is `[]` for ordinary members
 
 | Code | Status | When |
 |---|---|---|
 | `GROUP_NOT_FOUND` | 404 | unknown group, or the caller is not a member (same body) |
-| `NOT_OWNER` | 403 | a member uses a command of the owner |
+| `NOT_OWNER` | 403 | a moderator or member uses a command of the owner |
+| `NOT_MODERATOR` | 403 | a member uses a command of the owner and the moderators (`'Only the owner or a moderator can do this.'`) |
 | `GROUP_FULL` | 409 | the group has 12 members |
 | `ALREADY_MEMBER` | 409 | inviting someone who is a member |
 | `OWNER_MUST_HAND_OVER` | 409 | the owner leaves while others are in the group |
@@ -535,32 +540,38 @@ All need Bearer. Every path with `:groupId` answers 404 `GROUP_NOT_FOUND` to a n
 - Status: agreed (spec 032)
 
 ### DELETE /api/groups/:groupId/members/:userId
-- Request: owner. Also withdraws the invite link
+- Request: owner or moderator. Also withdraws the invite link
 - Response: 200 `{ ok: true }`
-- Errors: 403 `NOT_OWNER` | `INVALID_TARGET` (yourself); 404 `MEMBER_NOT_FOUND`
+- Errors: 403 `NOT_MODERATOR` | `INVALID_TARGET` (yourself, the owner, or a moderator about another moderator); 404 `MEMBER_NOT_FOUND`
+- Status: agreed (spec 032)
+
+### PATCH /api/groups/:groupId/members/:userId
+- Request: owner; `{ role: 'moderator' | 'member' }`. A moderator of a group may invite, remove ordinary members, delete messages and read reports in this group; it is no right in the group's room
+- Response: 200 `{ ok: true, group: Group }`, also when nothing changes
+- Errors: 400 `INVALID_INPUT`; 403 `NOT_OWNER` | `INVALID_TARGET` (yourself); 404 `MEMBER_NOT_FOUND`
 - Status: agreed (spec 032)
 
 ### POST /api/groups/:groupId/invite-link
-- Request: owner; no body. Replaces an older link
+- Request: owner or moderator; no body. Replaces an older link
 - Response: 201 `{ ok: true, inviteLink: { code, expiresAt } }` (7 days, any number of people)
-- Errors: 403 `NOT_OWNER`
+- Errors: 403 `NOT_MODERATOR`
 - Status: agreed (spec 032)
 
 ### DELETE /api/groups/:groupId/invite-link
-- Response: 200 `{ ok: true }`, also when there is none (owner)
-- Errors: 403 `NOT_OWNER`
+- Response: 200 `{ ok: true }`, also when there is none (owner or moderator)
+- Errors: 403 `NOT_MODERATOR`
 - Status: agreed (spec 032)
 
 ### POST /api/groups/:groupId/invitations
-- Request: `{ username }` (owner)
+- Request: `{ username }` (owner or moderator)
 - Response: 201 `{ ok: true }`, or 200 if already invited
-- Errors: 403 `NOT_OWNER`; 404 `USER_NOT_FOUND`; 409 `ALREADY_MEMBER` | `GROUP_FULL`; 429 `RATE_LIMITED` (20 per 10 minutes)
+- Errors: 403 `NOT_MODERATOR`; 404 `USER_NOT_FOUND`; 409 `ALREADY_MEMBER` | `GROUP_FULL`; 429 `RATE_LIMITED` (20 per 10 minutes)
 - Status: agreed (spec 032)
 
 ### DELETE /api/groups/:groupId/invitations/:userId
-- Request: the owner (take back) or the invited person (decline)
+- Request: the owner or a moderator (take back) or the invited person (decline)
 - Response: 200 `{ ok: true }`, also when repeated
-- Errors: 403 `NOT_OWNER` (a member, about someone else)
+- Errors: 403 `NOT_MODERATOR` (a member, about someone else)
 - Status: agreed (spec 032)
 
 ### GET /api/groups/:groupId/room
@@ -656,15 +667,15 @@ All need Bearer. Every path with `:groupId` answers 404 `GROUP_NOT_FOUND` to a n
 - Status: agreed (spec 034)
 
 ### DELETE /api/groups/:groupId/messages/:messageId
-- Request: the sender or the owner of the group
+- Request: the sender, or the owner or a moderator of the group
 - Response: 200 `{ ok: true }`, also when repeated
 - Errors: 403 `NOT_YOUR_MESSAGE`; 404 `GROUP_NOT_FOUND` | `MESSAGE_NOT_FOUND`
 - Status: agreed (spec 034)
 
 ### GET /api/groups/:groupId/reports
-- Request: the owner of the group
+- Request: the owner or a moderator of the group
 - Response: 200 `{ ok: true, reports }`, as `GET /api/rooms/:roomId/reports`
-- Errors: 403 `NOT_OWNER`
+- Errors: 403 `NOT_MODERATOR`
 - Status: agreed (spec 034)
 
 ### Live group chat
@@ -1053,6 +1064,100 @@ All need Bearer. A title and the author's own text, with notes as quotes.
 - Response: 200 `{ ok: true, isMarked: false, helpfulCount }`, also when repeated
 - Errors: 404 `POST_NOT_FOUND`
 - Status: agreed (spec 045)
+
+# Administration
+All need Bearer. An admin is a user with `role: 'admin'` (`SessionUser`). For everyone else every path under `/api/admin` is 403 `NOT_ADMIN`, unknown ones and bad input too. The role is read anew for each request: after a `NOT_ADMIN`, load `GET /api/auth/me` and leave the admin pages.
+- Every command needs a `reason` (or `note`) of 1 to 500 characters. It is written to the log, which all admins can read. A command that changes nothing answers 200 and writes no log line.
+- `AdminReport`: `{ id, status: 'open'|'resolved'|'dismissed', targetType: 'message'|'question'|'user' (044: 'board_question'|'board_answer', 045: 'post'), targetId, reason, content: string|null (the text when it was reported), contentState: 'visible'|'hidden'|'gone'|null (null for a user), isAnonymous, reportedUser: Person|null, room: { id, slug, title, visibility, status }|null, group: { id, name }|null (034), createdAt, handledBy: Person|null, handledAt: string|null, note: string|null }`
+- The reporter is never shown. For an anonymous question `reportedUser` is `null` and nothing leads to the author, for admins too: do not offer to suspend anyone there. Otherwise `null` is a deleted account
+- Reports about me are not in my list, and their ids are 404. Say so on the page
+- `AdminUser`: `{ person: Person, role: 'user'|'admin', createdAt, suspension: { until: string|null }|null (055b) }`. Never an email
+- `AdminAction`: `{ id, action, actor: Person|null (a deleted account or the server's command line), targetType: 'user'|'room'|'report'|<a content type above>, targetId: string|null, targetUser: Person|null, reportId: string|null, reason, createdAt, expiresAt: string|null (055b) }`; `action`: `role.grant|role.revoke|report.resolve|report.dismiss|content.hide|content.restore|room.close`, spec 055b adds `user.suspend|user.lift|room.enter`
+
+| Code | Status | When |
+|---|---|---|
+| `NOT_ADMIN` | 403 | I am not an admin (any more) (`'Only admins can do this.'`) |
+| `REPORT_NOT_FOUND` | 404 | unknown, or about me |
+| `REPORT_HANDLED` | 409 | another admin has resolved or dismissed it: load it again |
+| `LAST_ADMIN` | 409 | the only admin gives up the role or deletes the account (`'Make someone else an admin first.'`) |
+| `SUSPENDED` | 403 | see "Suspended accounts" |
+
+- `INVALID_TARGET` here: 403, not possible for this target (a suspension of an admin or of myself)
+- Status: agreed (spec 055; parts marked 055b, 034, 044, 045: agreed in those specs)
+
+### GET /api/admin/reports
+- Request: query `status?='open'`, `before?`: id of the last report I have
+- Response: 200 `{ ok: true, reports: AdminReport[] (20, newest first), hasMore }`
+- Errors: 400 `INVALID_INPUT`; 404 `REPORT_NOT_FOUND` (`before`)
+- Status: agreed (spec 055)
+
+### PATCH /api/admin/reports/:reportId
+- Request: `{ status: 'resolved'|'dismissed', note }`. Final; the content is not touched
+- Response: 200 `{ ok: true, report: AdminReport }`
+- Errors: 400; 404 `REPORT_NOT_FOUND`; 409 `REPORT_HANDLED`
+- Status: agreed (spec 055)
+
+### PUT /api/admin/reports/:reportId/content
+- Request: `{ hidden: boolean, reason }`, for the reported text, open report or not. Hidden looks to everyone like deleted, to its author too; nobody is told who did it. A restored question comes back without its votes, its accepted answer and the link to its answers: say so before hiding a question
+- Response: 200 `{ ok: true, report: AdminReport }`. The room gets `message:deleted` or `question:deleted` (a group `group:message:deleted`); a restored text comes with the next load, without an event
+- Errors: 400 (a report about a person); 404 `REPORT_NOT_FOUND`, or `MESSAGE_NOT_FOUND` | `QUESTION_NOT_FOUND` (044 `ANSWER_NOT_FOUND`, 045 `POST_NOT_FOUND`) when `contentState` is `gone`
+- Status: agreed (spec 055)
+
+### GET /api/admin/users
+- Request: query, exactly one of `q` (1-50 characters, in username or display name), `role=admin`, `suspended=true` (055b)
+- Response: 200 `{ ok: true, users: AdminUser[] (≤50, by username) }`
+- Errors: 400 `INVALID_INPUT`
+- Status: agreed (spec 055)
+
+### PATCH /api/admin/users/:userId
+- Request: `{ role: 'admin'|'user', reason }`
+- Response: 200 `{ ok: true, user: AdminUser }`
+- Errors: 400; 404 `USER_NOT_FOUND`; 409 `LAST_ADMIN` | `INVALID_STATE` (a suspended account cannot become admin)
+- Status: agreed (spec 055)
+
+### GET /api/admin/rooms
+- Request: query `q?` (1-100, in the title), `status?='active'` (`active|closed`), `page?` (1-100, 20 per page)
+- Response: 200 `{ ok: true, rooms: Room[] (every visibility; newest first), hasMore }`
+- Errors: 400 `INVALID_INPUT`
+- Status: agreed (spec 055)
+
+### POST /api/admin/rooms/:roomId/close
+- Request: `{ reason }`
+- Response: 200 `{ ok: true }`. As when the host closes it; people get `room:closed` with `closedByUserId: null`
+- Errors: 400; 404 `ROOM_NOT_FOUND`; 409 `ROOM_CLOSED`
+- Status: agreed (spec 055)
+
+### POST /api/admin/rooms/:roomId/entry
+- Request: `{ reason }`. Needed for a room I could not watch like anyone else: private, unlisted, or I am banned there
+- Response: 201 `{ ok: true, slug, expiresAt }` (2 hours). Until then the preview, `POST /api/rooms/:roomId/join` with `silent: true`, `room:join` with `lurk: true` and `GET /api/rooms/:roomId/messages` let me in as a viewer, also after a reconnect. Not visibly: that needs what everyone needs
+- I am one of the viewers in `room:viewers`, without a name, and have no controls. The people inside see the true number
+- Tell users where they create or enter a private room or a group that admins can look into any room, as a viewer, and that each time is written down with a reason
+- Errors: 400; 404 `ROOM_NOT_FOUND`; 409 `ROOM_CLOSED`
+- Status: agreed (spec 055b)
+
+### PUT /api/admin/users/:userId/suspension
+- Request: `{ until: ISO time in the future | null (until lifted), reason, reportId? }`. Replaces an earlier end. `reportId` only links the log line; the report of an anonymous question is refused with 400, whoever `:userId` is
+- Response: 200 `{ ok: true, user: AdminUser }`
+- Errors: 400; 403 `INVALID_TARGET` (an admin, myself: take the role away first); 404 `USER_NOT_FOUND` | `REPORT_NOT_FOUND`
+- Status: agreed (spec 055b)
+
+### DELETE /api/admin/users/:userId/suspension
+- Request: `{ reason }`
+- Response: 200 `{ ok: true, user: AdminUser }`, also when there is none
+- Errors: 400; 404 `USER_NOT_FOUND`
+- Status: agreed (spec 055b)
+
+### GET /api/admin/actions
+- Request: query `before?`: id of the last entry I have
+- Response: 200 `{ ok: true, actions: AdminAction[] (50, newest first), hasMore }`. Lines that belong to a report about me are left out
+- Errors: 400 `INVALID_INPUT`
+- Status: agreed (spec 055)
+
+### Suspended accounts
+- Body everywhere: 403 `{ ok: false, code: 'SUSPENDED', message: 'This account is suspended.', until: string|null }`; `until: null` means until an admin lifts it. It comes from login (only after the right password), refresh (the cookie stays) and every request with a Bearer token; for the socket see "Handshake", and `room:join` can ack `SUSPENDED`
+- When it starts, all sockets of the person are disconnected at once, without an event. Refresh then answers `SUSPENDED`: stop trying, and show the date
+- It ends by itself at `until`
+- Status: agreed (spec 055b)
 
 ## Removed (spec 004)
 Status of every item below: removed (spec 004). The server no longer registers or emits these, and the FE removes its use in spec 005. They will be redesigned later.

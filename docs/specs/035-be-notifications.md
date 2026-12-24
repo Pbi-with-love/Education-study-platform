@@ -76,6 +76,7 @@ People learn inside the app when something concerns them: stored, read or unread
 - **No notification for every group message.** That is not in the list, and in an active group people would switch everything off.
 - **One per answer, not per question.** Collapsing them needs a counter nobody asked for.
 - **A live notification can rarely come twice** (same rule as 019b); the client ignores a known `id`, and after a server stop the list is right.
+- **No notification for a new role** in a group or for an admin's action. Nobody asked.
 - **No clean-up of old ones.** Mark it `shortcut: rows are kept forever, delete read ones after some months when the table gets big`.
 - **Settings live in the existing column,** instead of a new table.
 
@@ -100,7 +101,7 @@ New:
 - `backend/tests/unit/merge-handlers.test.ts`: one type in both maps runs both, in order.
 
 Edits to existing tests, all in the red commit, nothing beyond this list:
-- `architecture.test.ts`: `notifications` last in `order`, its table, and one new check with a planted example: only `main` imports `progress` or `notifications`.
+- `architecture.test.ts`: `notifications` last in `order`, its table, and one new check with a planted example: only `main` imports `progress`, `admin` or `notifications`.
 - 019's list of events per action gains `session.started`; 024's lists of domain events gain `question.answered`; 024's check "nobody gets an event because of the question" becomes "nobody but the asker and the person who answered, and they only `notification:new`".
 - Full lists of socket events may add `notification:new`. The export test gains `notifications`.
 - `packages/contracts/tests/schemas.test.ts`: rows for the new bodies.

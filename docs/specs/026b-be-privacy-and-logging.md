@@ -44,7 +44,7 @@ Users can download their data and delete their account (NFR-11). Every request a
 - [ ] If the user is in a room, their stay is closed, and after the commit the others get `participant:left`. All of their sockets, in rooms or not, are disconnected.
 - [ ] After it: login gives `INVALID_CREDENTIALS`; their access token, refresh token (also in its grace, 018b) and socket handshake are refused; email and username are free again.
 - [ ] Other people's measured minutes, streaks and summaries of their own time do not change. The deleted person is gone from summaries' `participants` and goal counts.
-- [ ] A message or question of a deleted account has `senderUserId: null` and `senderName: 'Deleted user'` wherever messages are shown, also in the knowledge feed, which today would call them "AI Assistant". Old `ai` messages keep that name. A room without a host has `hostUserId: null` and `hostName: 'Deleted user'`.
+- [ ] A message or question of a deleted account has `senderUserId: null` and `senderName: 'Deleted user'` wherever messages are shown (until now `'Unknown'`), also in the knowledge feed. A room without a host has `hostUserId: null` and `hostName: 'Deleted user'`.
 - [ ] Deleting the account does not reveal who asked an anonymous question: everything others see of that question stays the same.
 
 **Logs (`platform/logger.ts`, pino, one JSON line each, to stdout)**
@@ -101,7 +101,7 @@ New:
   - wrong password, and the limit; a failure in each step (temporary trigger) leaves every table as it was, and the sockets connected;
   - hosted rooms: with two moderators, with only present people, with a viewer only (closed), several rooms at once, an already archived one;
   - tokens, handshake, cookie; registering again with the same email and username;
-  - "Deleted user" in snapshot, history, join, feed and accepted answer; an old `ai` message keeps its name;
+  - "Deleted user" in snapshot, history, join, feed and accepted answer;
   - another person's metrics and rebuild are equal before and after.
 - `backend/tests/integration/socket/delete-account.test.ts`: two tabs in a room and one socket outside are disconnected; the others get `participant:left` once; the new host may close the room at once; the list of reports and the question look the same to a moderator before and after the asker's account is deleted.
 - `backend/tests/integration/http/logging.test.ts`: read the captured lines.
@@ -112,7 +112,7 @@ New:
 Edits to existing tests, all in the red commit, nothing beyond this list:
 - `tests/helpers/boot.ts`: start with a log stream that collects lines and export `logs()`.
 - Tests that watch `console.error`: read `logs()` instead. What they expect (which tag, how often) stays.
-- 024's and 014b's tests, if they expect `null` or "AI Assistant" for a `text` message without a sender: `'Deleted user'`.
+- 024's and 014b's tests, if they expect `null` or `'Unknown'` for a `text` message without a sender: `'Deleted user'`.
 - `packages/contracts/tests/schemas.test.ts`: a row for the delete body.
 - Runner setup: none.
 

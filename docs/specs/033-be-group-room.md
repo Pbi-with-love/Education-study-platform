@@ -76,6 +76,7 @@ type GroupRoom = {
 - **Presence counts, not focus time.** FR-36 asks for a session attended together, and a discussion evening is one.
 - **Weeks are stored, not recomputed.** Past members' stays disappear with their accounts; what the group reached should stay. So `progress:rebuild` leaves `group_weeks` alone. Known limit: after a bug, repair means handling the old events again.
 - **The streak moves when somebody leaves or a focus timer completes,** not in the middle of a talk. The UI must say so.
+- **A group's moderator is not a moderator of its room.** The two roles have separate scopes; the host chooses moderators in the room (016b). Nothing in this spec is owner only: every member may open the room.
 - **One room per group,** opened by whoever needs it first. The owner is its host even if they are away; 018 already lets others control the timer then.
 - **Members see each other's focus minutes of the last session,** also if they were not there. That is what attendees see today; the UI says it before people join. Guests did not agree to that, so they are only counted.
 - **`left_group` is a new reason,** because "You can join it again" would be false.
@@ -93,7 +94,7 @@ New:
 - `backend/tests/unit/week-streak.test.ts`: none, only this week, only last week, a gap, over New Year.
 - `backend/tests/integration/db/together-weeks.test.ts`, fixed timestamps: 9 min 59 s and 10 min; two pieces of 5 minutes; three people of whom never the same two stay 10 minutes but always two are there; a guest; a member who joined the group in the middle; two stays of one person at once count once; Sunday to Monday with 10 minutes on one side and on both, in `Asia/Ho_Chi_Minh` and `America/New_York` with a clock change; an open stay.
 - `backend/tests/integration/http/group-room.test.ts`: open, open again, two at once, stranger; no row or event for anybody; reopened after closing; rename; the entry policy for member, stranger, guest, banned member, full room, silent, preview, messages; not in Explore, topics or the knowledge feed.
-- `backend/tests/integration/socket/group-room.test.ts`: leaving and being removed with two tabs and a viewer tab; what the others get; hand-over while both are in the room; the new host may close; the group is deleted while the last member is inside; removal against a `room:join` in flight, as in 016b; a failing room update (temporary trigger) leaves the group unchanged.
+- `backend/tests/integration/socket/group-room.test.ts`: leaving and being removed, by the owner and by a moderator, with two tabs and a viewer tab; what the others get; hand-over while both are in the room; the new host may close; the group is deleted while the last member is inside; removal against a `room:join` in flight, as in 016b; a failing room update (temporary trigger) leaves the group unchanged.
 - `backend/tests/integration/http/group-last-session.test.ts`: equal to the summary; newest ended, not the live one; one under a minute is skipped; a guest and a former member are counted, not named; a closed room's session; none; a stranger.
 - `backend/tests/integration/http/group-streak.test.ts`: a live flow with moved timestamps; events handled again; a member leaves the group or deletes the account afterwards; a room without a group writes nothing.
 

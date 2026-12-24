@@ -12,7 +12,7 @@ One term per line: `Term` — meaning. Same names in specs, tests and code.
 - `Phase` — a room's workshop stage: `PROBLEM`, `DISCUSSION`, `SOLUTION`, and since spec 025 `SUMMARY`; a chill room has none.
 - `Pomodoro cycle` — a shared timer in a room (`focus`, `short_break`, `long_break`).
 - `Lobby` — `GET /api/rooms`: public active rooms plus the user's room history.
-- `Knowledge feed` — reacted messages (and historic AI messages) across rooms (`GET /api/rooms/knowledge-feed`).
+- `Knowledge feed` — reacted messages across public rooms (`GET /api/rooms/knowledge-feed`).
 - `Repository` — BE module that holds SQL only; services call it, never the db pool.
 - `Composition root` — `backend/src/main/container.ts` (spec 014b; before that `server.ts`): the only place that builds and connects modules.
 - `Module` — a folder in `backend/src/modules/` that owns its tables and is imported only through its `index.ts`.
@@ -31,7 +31,7 @@ One term per line: `Term` — meaning. Same names in specs, tests and code.
 - `Active member` — a user whose `room_members.member_status` is `active`; `left` and `banned` are not.
 - `Inside` — having an open attendance row in the room's open session; each one uses a place of `maxCapacity` (spec 016).
 - `Entry policy` — the one pure function in `rooms/policy.ts` that decides who may enter a room (spec 016).
-- `Moderator` — an active member with role `moderator`, given by the host; may invite, kick and ban (spec 016b).
+- `Moderator` — always of one room or one group, never of the app. In a room: an active member with role `moderator`, given by the host; may invite, kick and ban (spec 016b). In a group: a member with that role, given by the owner; may invite, remove ordinary members, delete messages and read reports (specs 032, 034).
 - `Invite` — a `room_invites` row with a random code for one room, valid 7 days or until revoked (spec 016b).
 - `Kick` / `Ban` — both remove a user from the room at once; a kicked user may come back, a banned one may not until unbanned (spec 016b).
 - `Stale` — an open attendance not seen for 30 s; it is closed with `left_at = last_seen_at` (spec 017).
@@ -71,9 +71,9 @@ One term per line: `Term` — meaning. Same names in specs, tests and code.
 - `Preview screen` — what `/rooms/:slug` shows while you are not in that room; you join, or watch silently, from there (spec 028).
 - `Staff` — the host and the moderators of a room (spec 029).
 - `Group` — up to 12 people who study together again and again (`study_groups`, `group_members`); not a room (spec 032).
-- `Owner` — the one member who runs a group: name, logo, invitations, removing people, handing over. A room has a `Host`, a group has an `Owner` (spec 032).
+- `Owner` — the one member who runs a group: name, logo, invitations, removing people, handing over, choosing moderators. A room has a `Host`, a group has an `Owner` (spec 032).
 - `Invite link` (of a group) — the group's one code, valid 7 days; a new one replaces it. A room's is an `Invite` (spec 032).
-- `Invitation` — the owner's offer to one user, by username, that waits until it is accepted, declined or taken back (`group_invitations`, spec 032).
+- `Invitation` — the offer of the owner or a moderator to one user, by username, that waits until it is accepted, declined or taken back (`group_invitations`, spec 032).
 - `Group room` — the one active room that belongs to a group: private, members enter without an invite, the owner is its host (spec 033).
 - `Guest` — someone in a group room who is not a member of the group (spec 033).
 - `Together` — time in one session of a group room when at least two members of the group are present (spec 033).
@@ -87,6 +87,13 @@ One term per line: `Term` — meaning. Same names in specs, tests and code.
 - `Note` — a message or answer that one user pinned; it points to the message and keeps no copy (`notes`, spec 036).
 - `Pinner` / `Contributor` — who made a note / who wrote the message in it. Only the contributor can agree to make it public (spec 036).
 - `Public note` — a note its contributor agreed to show to everyone signed in, for as long as they agree (spec 036).
+- `Admin` — a user whose `users.role` is `admin`: handles reports, hides content, closes rooms, suspends users, may watch every room, gives and takes the role. Not a `Host`, `Owner` or `Moderator`, and without their rights (specs 055, 055b).
+- `System role` — `user` or `admin` (`users.role`); the room and group roles are separate scopes (spec 055).
+- `Handled` — a report that an admin has `resolved` (acted on) or `dismissed` (nothing to do); before that it is `open` (spec 055).
+- `Hidden` — a reported text an admin took out of sight; looks like deleted to everyone, but can be restored (`hidden_at`, spec 055). Not `Covered`.
+- `Admin log` — one line per admin command with actor, target and reason; only ever added to (`admin_actions`, spec 055).
+- `Suspended` — an account that cannot log in or use the app until a date or until an admin lifts it (`users.suspended_until`, spec 055b). Not a `Ban`, which is about one room.
+- `Admin pass` — a log line `room.enter`, which for 2 hours lets one admin watch one room they could not watch otherwise (spec 055b).
 - `Follow` — one user reads what another shares; needs no approval, but only someone who shares something can be followed (`user_follows`, spec 042).
 - `Sharing` — a person's four switches (`sessions`, `goals`, `achievements`, `notes`), off at first; each shows only what happens after it was switched on (`activity_sharing`, spec 042).
 - `Removed follower` — someone a person took off their followers; cannot follow again until allowed, and is not told. Not a `Ban`, which is about a room (spec 042).

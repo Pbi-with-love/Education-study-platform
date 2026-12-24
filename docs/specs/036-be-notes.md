@@ -26,7 +26,7 @@ People pin a message or an answer that made something click, and keep it as a no
 - [ ] `notifications.note_id` → `notes`, nullable, cascade.
 
 **Pin**
-- [ ] `POST /api/notes { messageId, share? }`. The message must be a live `text` message that I can read now: in a room by the silent entry policy (025), in a group as a member. Otherwise, for whatever reason, 404 `MESSAGE_NOT_FOUND`. Questions cannot be pinned.
+- [ ] `POST /api/notes { messageId, share? }`. The message must be a live `text` message that I can read now: in a room by the silent entry policy (025, without an admin's pass of 055b), in a group as a member. Otherwise, for whatever reason, 404 `MESSAGE_NOT_FOUND`. Questions cannot be pinned.
 - [ ] `share` is `private` (default) or `group`. `group` needs a message from a group's chat or a room that belongs to a group, and me as a member of that group; else 400.
 - [ ] Pinning the same message again is 200 with the existing note, unchanged. The contributor is not told about a pin.
 - [ ] `PATCH /api/notes/:noteId { share }` and `DELETE /api/notes/:noteId`: the pinner only. For everyone else a note they cannot see is 404 `NOTE_NOT_FOUND`.
@@ -63,7 +63,7 @@ People pin a message or an answer that made something click, and keep it as a no
 - [ ] A sixth type `note_public_asked` (035): to the contributor, `actor` = the pinner, `noteId` set, `room` and `group` null. On by default and switchable. Once per note; asking again after taking the request back sends no second one.
 
 **Reports**
-- [ ] `POST /api/reports { noteId, reason }` (instead of `roomId` or `groupId`) works for anyone who can see the note as public. It is stored as a report about the message in its room or group, with everything 026 and 034 say. A note that is not public: 404 `NOTE_NOT_FOUND`. If the room's staff or the group's owner deletes the message, the note is gone.
+- [ ] `POST /api/reports { noteId, reason }` (instead of `roomId` or `groupId`) works for anyone who can see the note as public. It is stored as a report about the message in its room or group, with everything 026 and 034 say. A note that is not public: 404 `NOTE_NOT_FOUND`. If the room's staff, or the owner or a moderator of the group, deletes the message, or an admin hides it (055), the note is gone; it is back if the admin restores the message. Admins read these reports like all others.
 
 **Export**
 - [ ] The export gains the caller's notes: dates, sharing and status; the text only if they wrote it themselves.
@@ -101,10 +101,10 @@ Worker commits `test(036)` red first; tests are read-only after that commit. Tim
 
 New:
 - `backend/tests/unit/note-policy.test.ts`: every status with every command, by pinner, contributor, both in one, a stranger.
-- `backend/tests/integration/http/notes.test.ts`: pin from a public room, a private one, a group room and a group chat; as member, viewer, stranger, banned; deleted, foreign and old `ai` messages, all 404 alike; twice; share where it is allowed and where not; lists and paging with equal times; every row of "When things go away"; export.
+- `backend/tests/integration/http/notes.test.ts`: pin from a public room, a private one, a group room and a group chat; as member, viewer, stranger, banned; deleted, hidden and foreign messages, all 404 alike; an admin with a pass for a private room cannot pin from it; twice; share where it is allowed and where not; lists and paging with equal times; every row of "When things go away"; export.
 - `backend/tests/integration/http/note-consent.test.ts`: ask, agree, take back, agree again; decline and ask again; the pinner takes it back; own message; deleted contributor; a third person tries everything; the public list after each step; the limit; `about-me` never shows a private pin; the notification, once, and switched off.
 - `backend/tests/integration/http/note-anonymity.test.ts`: an answer to an anonymous question is pinned by the asker, by the answerer, by a third person, shared and public. No response to anyone but the asker's own export holds the asker's id, username, name or picture in connection with the question; with asker and another person swapped, all responses to the others are equal (method of 024); a named question looks the same; the public form has no question.
-- `backend/tests/integration/http/note-reports.test.ts`: a stranger reports a public note from a private room: staff sees the text, the stranger learns nothing about the room; not public; own text; from a group chat; after the message was deleted.
+- `backend/tests/integration/http/note-reports.test.ts`: a stranger reports a public note from a private room: staff sees the text, the stranger learns nothing about the room; not public; own text; from a group chat; after the message was deleted; an admin sees the report, hides the message and restores it.
 
 Edits to existing tests, all in the red commit, nothing beyond this list:
 - `architecture.test.ts`: `notes` belongs to `discussion`.

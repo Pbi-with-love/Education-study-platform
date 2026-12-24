@@ -25,7 +25,7 @@ A group message is a row of `room_messages` with a `group_id` instead of a `room
 - [ ] The limit of 5 messages per 5 s per user is **shared** with the room chat: 429 `RATE_LIMITED`.
 - [ ] After the commit, `group:message` goes to every connected socket of the people who are members at that moment, in a room or not, and to nobody else.
 - [ ] `GET /api/groups/:groupId/messages?before=`: 50 per page, order and `hasMore` as in 018b. New members can read the whole history.
-- [ ] `DELETE /api/groups/:groupId/messages/:messageId`: the sender or the owner of the group, else 403 `NOT_YOUR_MESSAGE`. Members get `group:message:deleted`, which does not say who did it. Repeating it is 200 and sends nothing. Afterwards its text is in no response.
+- [ ] `DELETE /api/groups/:groupId/messages/:messageId`: the sender, the owner or a moderator of the group, else 403 `NOT_YOUR_MESSAGE`. Members get `group:message:deleted`, which does not say who did it. Repeating it is 200 and sends nothing. Afterwards its text is in no response.
 - [ ] Group messages are never in the knowledge feed, a snapshot, a room's history, a session summary or `answerCount`, and their ids do not work for reactions, answers, `message:delete` or as `before` in a room; the other way round too.
 - [ ] After someone leaves, their messages stay with their name. After they delete their account, "Deleted user", as in rooms (026b). Deleting the group deletes its chat.
 
@@ -45,7 +45,8 @@ A group message is a row of `room_messages` with a `group_id` instead of a `room
 
 **Reports**
 - [ ] `POST /api/reports` takes `groupId` instead of `roomId`, with `targetType` `message` or `user`. For members only. Everything else is as in 026: the copy of the text, one per target, `INVALID_TARGET` for oneself, the limit.
-- [ ] `GET /api/groups/:groupId/reports`: the owner only, else 403 `NOT_OWNER`; same shape and rules as the room list. Reports about the caller are left out, and nobody ever learns the reporter.
+- [ ] `GET /api/groups/:groupId/reports`: the owner and the moderators, else 403 `NOT_MODERATOR`; same shape and rules as the room list. Reports about the caller are left out, and nobody ever learns the reporter.
+- [ ] Admins read these reports through 055 like all others: `AdminReport.group` is filled and `room` is `null`. Hiding a group message sends `group:message:deleted`; restoring it sends nothing.
 
 **Export and numbers**
 - [ ] The export (026b) also has the caller's group messages, with the group's id. `messagesSent` and `messages_50` count them, because they are messages the user sent.
@@ -68,21 +69,22 @@ A group message is a row of `room_messages` with a `group_id` instead of a `room
 - **Dropped ids are silent.** A refusal would tell whether a stranger is a member.
 - **No reactions, answers, edits, files or read marks in the group chat.** Nobody asked for them.
 - **The last session is not stored as a message.** It is measured on request (033), and the UI puts it on top.
-- **Known limits:** a person who was removed from the group cannot report its messages any more. A report about the owner is read by nobody; the UI must say so, as in 029.
+- **Known limits:** a person who was removed from the group cannot report its messages any more. A report about the owner is read by the moderators and by admins.
+- **Admins do not read group chats.** They see every room, and of a group chat only what was reported (055).
 
 ## Scope
 Files are named by module and kind, because 014b defines the exact paths.
-- May edit: the new migration, `packages/contracts/src/**`, `packages/contracts/tests/schemas.test.ts`, `backend/src/modules/discussion/**`, reports and `mentionable` in `backend/src/modules/rooms/**`, `backend/src/modules/groups/index.ts` (only if an export is missing), `backend/src/main/**`, `backend/tests/**` as listed
+- May edit: the new migration, `packages/contracts/src/**`, `packages/contracts/tests/schemas.test.ts`, `backend/src/modules/discussion/**`, reports and `mentionable` in `backend/src/modules/rooms/**`, the place of a report in `backend/src/modules/admin/**`, `backend/src/modules/groups/index.ts` (only if an export is missing), `backend/src/main/**`, `backend/tests/**` as listed
 - Must not touch: any `package.json` or lockfile, merged migrations, `backend/src/platform/**`, `backend/src/modules/{identity,sessions,progress}/**`, `frontend/**`, `docs/**`; notifications (035)
 
 ## Tests (written test-first by the area worker)
 Worker commits `test(034)` red first; tests are read-only after that commit. Time is moved with SQL, jobs run with `runJob`.
 
 New:
-- `backend/tests/integration/http/group-chat.test.ts`: send, limits of length, repeat (later, in parallel, other body, other place, deleted); six messages split over a room and the group; paging over 120 messages with equal times; `before` from a room or another group; delete by sender, owner, member, twice; stranger and former member on every endpoint; a new member reads old messages; account deletion; group deletion; message ids of one place used in the other, both ways.
+- `backend/tests/integration/http/group-chat.test.ts`: send, limits of length, repeat (later, in parallel, other body, other place, deleted); six messages split over a room and the group; paging over 120 messages with equal times; `before` from a room or another group; delete by sender, owner, moderator, member, twice; stranger and former member on every endpoint; a new member reads old messages; account deletion; group deletion; message ids of one place used in the other, both ways.
 - `backend/tests/integration/socket/group-chat-live.test.ts`: received once by each member in two tabs, in a room, in none; not by a stranger, nor by a member removed just before; deletion; the room chat's own events are unchanged.
 - `backend/tests/integration/socket/mentions.test.ts`: every row of the table and its opposite, in both places: stranger, banned, former member, group member who is not in the room, oneself; name missing in the text, other case, a username with a space; 10 and 11 ids; one event per kept mention, none on a repeat or when the insert fails; `mentions` in ack, `chat:new`, snapshot, join, history; same number of queries for 2 and 50 messages.
-- `backend/tests/integration/http/group-reports.test.ts`: message and user; copy after deletion; repeat; own text; both or neither of `roomId` and `groupId`; list as owner, member, stranger; a report about the owner; the reporter in no response.
+- `backend/tests/integration/http/group-reports.test.ts`: message and user; copy after deletion; repeat; own text; both or neither of `roomId` and `groupId`; list as owner, moderator, member, stranger; a report about the owner is missing for the owner and there for the moderator and an admin; one about a moderator the other way round; hide and restore by an admin; the reporter in no response.
 - `backend/tests/integration/db/group-chat-migration.test.ts`: the checks reject a message with both places and a report with none or both; old rows are unchanged.
 
 Edits to existing tests, all in the red commit, nothing beyond this list:

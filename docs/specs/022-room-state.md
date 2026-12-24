@@ -107,6 +107,7 @@ features/room/
 - [ ] A new message moves the list to the end only if the reader was at the end, or if the message is their own. Otherwise the list stays where it is and a button "New messages" appears above the composer; it goes to the end and disappears there. Coming back from another page keeps the reading position in the same way.
 - [ ] Remove the resize listener in `RoomHeader.tsx`: it exists only for the shot script. `e2e/shots.spec.ts` closes the menu before it resizes (allowed edit).
 - [ ] At 375x812 with a two-line title and a running timer the open pane is at least 420 px high. Measure first; change nothing if it already is.
+- [ ] Remove `PRIVATE_AI_SUGGESTIONS` from `constants.ts`: a leftover of the removed AI that nothing uses.
 
 ## Decisions (Opus's call, override if wrong)
 - **Split in two.** State and reconnect are one worker's job; lint, boundaries, pending chat, the achievement event and the quiz are 022b.
