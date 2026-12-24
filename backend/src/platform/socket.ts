@@ -2,14 +2,6 @@ import { Server, type Socket } from 'socket.io';
 import type { CurrentUser } from './currentUser.ts';
 import type { ClientToServerEvents, ServerToClientEvents } from '@nexus/contracts';
 
-export function guard<K extends keyof ClientToServerEvents>(
-  event: K,
-  handle: (data: Parameters<ClientToServerEvents[K]>[0]) => Promise<void>,
-) {
-  return (data: Parameters<ClientToServerEvents[K]>[0]) => {
-    handle(data).catch((error) => console.error(`[socket ${event}]`, error));
-  };
-}
 export type Cycle = Parameters<ClientToServerEvents['pomodoro:start']>[0];
 export type Data = {
   user: CurrentUser;

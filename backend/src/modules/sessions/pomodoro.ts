@@ -1,3 +1,4 @@
+import { AppError } from '../../platform/appError.ts';
 import type { ServerToClientEvents } from '@nexus/contracts';
 import type { SessionRepository } from './repository.ts';
 import type { RoomStore } from './roomStore.ts';
@@ -9,13 +10,7 @@ type Emit = (
     | ['pomodoro:ended', ...Parameters<ServerToClientEvents['pomodoro:ended']>]
 ) => void;
 
-export function createPomodoroService({
-  repo,
-  isHost,
-}: {
-  repo: SessionRepository;
-  isHost: (roomId: string, userId: string) => Promise<boolean>;
-}) {
+export function createPomodoroService({ repo }: { repo: SessionRepository }) {
   async function start(
     store: RoomStore,
     userId: string,
@@ -23,13 +18,8 @@ export function createPomodoroService({
     emit: Emit,
   ) {
     const { roomMeta, getOrCreateMeta } = store;
-    if (!roomId) return;
-
-    if (!(await isHost(roomId, userId))) return;
-
-    const validTypes = ['focus', 'short_break', 'long_break'];
-    const type = cycleType && validTypes.includes(cycleType) ? cycleType : 'focus';
-    const duration = Number(durationMinutes) > 0 ? Number(durationMinutes) : 25;
+    const type = cycleType ?? 'focus';
+    const duration = durationMinutes ?? 25;
 
     const meta = getOrCreateMeta(roomId);
 
@@ -80,14 +70,10 @@ export function createPomodoroService({
       remainingMs: null,
     });
   }
-  async function pause(store: RoomStore, userId: string, { roomId }: Cycle, emit: Emit) {
+  async function pause(store: RoomStore, _userId: string, { roomId }: Cycle, emit: Emit) {
     const { roomMeta } = store;
-    if (!roomId) return;
-
-    if (!(await isHost(roomId, userId))) return;
-
     const meta = roomMeta.get(roomId);
-    if (!meta?.pomodoro || meta.pomodoro.status !== 'running') return;
+    if (!meta?.pomodoro || meta.pomodoro.status !== 'running') throw new AppError('INVALID_STATE');
 
     const p = meta.pomodoro;
     if (p.cycleId) await repo.pauseCycle(p.cycleId);
@@ -105,14 +91,10 @@ export function createPomodoroService({
       remainingMs: p.remainingMs,
     });
   }
-  async function resume(store: RoomStore, userId: string, { roomId }: Cycle, emit: Emit) {
+  async function resume(store: RoomStore, _userId: string, { roomId }: Cycle, emit: Emit) {
     const { roomMeta } = store;
-    if (!roomId) return;
-
-    if (!(await isHost(roomId, userId))) return;
-
     const meta = roomMeta.get(roomId);
-    if (!meta?.pomodoro || meta.pomodoro.status !== 'paused') return;
+    if (!meta?.pomodoro || meta.pomodoro.status !== 'paused') throw new AppError('INVALID_STATE');
 
     const p = meta.pomodoro;
     if (p.cycleId) await repo.resumeCycle(p.cycleId);
@@ -148,14 +130,10 @@ export function createPomodoroService({
       remainingMs: null,
     });
   }
-  async function cancel(store: RoomStore, userId: string, { roomId }: Cycle, emit: Emit) {
+  async function cancel(store: RoomStore, _userId: string, { roomId }: Cycle, emit: Emit) {
     const { roomMeta } = store;
-    if (!roomId) return;
-
-    if (!(await isHost(roomId, userId))) return;
-
     const meta = roomMeta.get(roomId);
-    if (!meta?.pomodoro) return;
+    if (!meta?.pomodoro) throw new AppError('INVALID_STATE');
 
     const p = meta.pomodoro;
     if (p.cycleId) await repo.cancelCycle(p.cycleId);

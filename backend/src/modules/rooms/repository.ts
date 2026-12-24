@@ -178,6 +178,19 @@ function methods(db: Database) {
         [roomId, userId],
       );
     },
+    socketRoom(roomId: string, userId: string) {
+      return db.query<Id & { status: string; member_status: string | null }>(
+        `SELECT r.id, r.status, m.member_status FROM study_rooms r
+         LEFT JOIN room_members m ON m.room_id=r.id AND m.user_id=$2
+         WHERE r.id=$1`,
+        [roomId, userId],
+      );
+    },
+    publicRoomIds() {
+      return db.query<Id>(
+        "SELECT id FROM study_rooms WHERE visibility='public' AND status IN ('active', 'archived')",
+      );
+    },
     findRoom(roomId: string) {
       return db.query<RoomRow>(`SELECT * FROM study_rooms WHERE id = $1 LIMIT 1`, [roomId]);
     },

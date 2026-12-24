@@ -1,5 +1,7 @@
 import type { Pool } from '../../platform/db.ts';
-import type { RoomSocket } from '../../platform/socket.ts';
+import type { Pipeline } from '../../platform/pipeline.ts';
+import type { Access } from './policy.ts';
+export { canSend, type Access } from './policy.ts';
 import { createRoomService } from './service.ts';
 import { createRoomRepository } from './repository.ts';
 import { createTopicService } from './topics.ts';
@@ -12,14 +14,23 @@ export function createRoomsModule({
 }: { pool: Pool } & Omit<Parameters<typeof createRoomService>[0], 'repo'>) {
   const repo = createRoomRepository(pool);
   const service = createRoomService({ repo, ...deps });
-  const { admitMember, touchMember, isActive, isHost, roomTitles, topicsByIds, countJoinedRooms } =
-    service;
-  return {
-    ...createHttp(service, createTopicService({ repo })),
-    registerSocket: (socket: RoomSocket) => registerClose(socket, service.closeRoom),
+  const {
     admitMember,
     touchMember,
-    isActive,
+    socketRoom,
+    publicRoomIds,
+    isHost,
+    roomTitles,
+    topicsByIds,
+    countJoinedRooms,
+  } = service;
+  return {
+    ...createHttp(service, createTopicService({ repo })),
+    registerSocket: (pipe: Pipeline<Access>) => registerClose(pipe, service.closeRoom),
+    admitMember,
+    touchMember,
+    socketRoom,
+    publicRoomIds,
     isHost,
     roomTitles,
     topicsByIds,
