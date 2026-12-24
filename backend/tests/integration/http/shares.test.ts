@@ -254,3 +254,35 @@ test('the owner routes need a token', async () => {
   await api.post(path).send(everything).expect(401);
   await api.delete(path + '/' + 'x'.repeat(22)).expect(401);
 });
+
+// An account made with email and password only: its stored name comes from the email.
+async function unnamed() {
+  const local = 'secret' + crypto.randomUUID().slice(0, 8);
+  const res = await api.post('/api/auth/register').send({ email: local + '@example.test', password: 'password' })
+    .expect(201);
+  return { local, who: { auth: { Authorization: 'Bearer ' + res.body.accessToken } } as Account };
+}
+const update = async (who: Account, body: object) =>
+  (await api.put('/api/users/profile').set(who.auth).send(body).expect(200)).body.user;
+const newName = () => 'n' + crypto.randomUUID().slice(0, 8);
+
+test('a changed username takes the name made from the email with it', async () => {
+  const { local, who } = await unnamed();
+  const username = newName();
+  expect(await update(who, { username })).toMatchObject({ username, displayName: username });
+  const link = await made(who, { ...nothing, showName: true, studyMinutes: true });
+  expect(link.share.name).toBeNull();
+  const res = await api.get('/api/shares/' + link.code).expect(200);
+  expect(res.body.share.name).toBeNull();
+  expect(res.text).not.toContain(local);
+});
+
+test('a chosen display name stays when the username changes', async () => {
+  const who = await register();
+  expect(await update(who, { username: newName() })).toMatchObject({ displayName: 'Ada' });
+});
+
+test('username and display name in one request: the given name wins', async () => {
+  const { who } = await unnamed();
+  expect(await update(who, { username: newName(), displayName: 'Grace' })).toMatchObject({ displayName: 'Grace' });
+});
