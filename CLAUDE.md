@@ -26,10 +26,11 @@ Topic: Education Online, AI social learning platform (`docs/product-brief.md`, `
   4. Test run: a third `claude-sonnet-5-6` worker, role `verifier`, started by the implementer.
   5. Review: `reviewer` (Opus 5.6, medium) reviews everything: tests, code, scope and contract.
   If Astra stopped halfway, continue in its worktree from the last commit: skip step 2 when `test(NNN)` is already there. Log the switch in `docs/memory/OVERNIGHT.md`.
-- **Neon out of tokens → Opus thinks, Sonnet builds (user rule, 2026-12-24).** When Antigravity is out of quota, switch FE specs to this flow without asking, all in one worktree:
+- **Neon out of tokens → Opus thinks, Copilot builds (user rule, 2026-12-24).** When Antigravity is out of quota, switch FE specs to this flow without asking, all in one worktree:
   1. Design: a Claude worker, `--agent claude --model claude-opus-5-6 --effort medium`, role FE lead: reads spec and code, decides layout, states, component and state structure and the test list, and writes a design note (no code, no commit).
-  2. Tests, then code: `claude-sonnet-5-6` workers, `test(NNN)` red, then `feat(NNN)`, following the note.
-  3. Test run: a `claude-sonnet-5-6` `verifier`. Review: the `reviewer` subagent, as always.
+  2. Tests, then code, then the test run: Copilot workers, `--agent copilot --model auto`: `test(NNN)` red, then `feat(NNN)`, following the note.
+  3. Review: the `reviewer` subagent (Opus), as always; it runs the gates itself.
+  If Copilot is out of quota too, or still fails after 2 fix rounds, `claude-sonnet-5-6` workers take step 2.
 - Only the `shipper` subagent merges, and only after the `reviewer` returns PASS. Opus decides when to call it.
 - This main session is the orchestrator and must never become a subagent: it ends its turn so Orca can wake it.
 
