@@ -4,7 +4,8 @@ import { createSessionService, type SessionPorts, type QuestionPorts, type Prese
 import { createSessionRepository } from './repository.ts';
 import { createGoalService } from './goals.ts';
 import { createSummaryService } from './summary.ts';
-import { createHttp, createSessionRoutes } from './http.ts';
+import { createHttp, createSessionRoutes, createGroupRoutes } from './http.ts';
+import type { Groups } from '../groups/index.ts';
 import { createSocketHandlers } from './socket.ts';
 import { createPomodoroService } from './pomodoro.ts';
 export type { JoinMessage } from './service.ts';
@@ -12,9 +13,9 @@ export type { SessionEvent } from './events.ts';
 export function createSessionsModule({
   pool, logger,
   io,
-  publicProfiles, messagesWithReactions, roomQuestions, questionCounts,
+  publicProfiles, messagesWithReactions, roomQuestions, questionCounts, groups,
   ...ports
-}: SessionPorts & QuestionPorts & Pick<PresencePorts, 'publicProfiles' | 'messagesWithReactions'> & { pool: Pool; logger: import('../../platform/logger.ts').Logger; io: RoomServer }) {
+}: SessionPorts & QuestionPorts & Pick<PresencePorts, 'publicProfiles' | 'messagesWithReactions'> & { groups: Pick<Groups, 'requireMember'>; pool: Pool; logger: import('../../platform/logger.ts').Logger; io: RoomServer }) {
   const repo = createSessionRepository(pool);
   const service = createSessionService({
     repo, logger, ...ports,
@@ -26,7 +27,7 @@ export function createSessionsModule({
   });
   const pomodoro = createPomodoroService({ repo, logger, isChill: ports.rooms.isChill });
   const goals = createGoalService(repo);
-  const summary = createSummaryService(repo, ports.rooms, publicProfiles, questionCounts);
+  const summary = createSummaryService(repo, ports.rooms, publicProfiles, questionCounts, groups);
   const sockets = createSocketHandlers(io, { ...service, ...goals, roomQuestions }, pomodoro, logger);
   const { startSession, endSessions, liveRooms,
     studyDays, studySessions, studyTotals, openStaySince, sessionUserIds } = service;
@@ -46,6 +47,11 @@ export function createSessionsModule({
     longestPresent: service.longestPresent,
     roomRoutes: createHttp(service),
     sessionRoutes: createSessionRoutes(summary),
+    groupRoutes: createGroupRoutes(summary),
+    togetherWeeks(sessionId: string, people: { userId: string; since: Date }[], timeZone: string, minMinutes: number,
+      tx?: Database) {
+      return (tx ? repo.within(tx) : repo).togetherWeeks(sessionId, people, timeZone, minMinutes);
+    },
     ...sockets,
     async attendance() {
       await service.attendance();

@@ -1,6 +1,7 @@
 import { CommandFailure } from '../../platform/logger.ts';
 import type { ReportPayload, RoomReportsResponse } from '@nexus/contracts';
 import type { Identity } from '../identity/index.ts';
+import type { Groups } from '../groups/index.ts';
 import { AppError } from '../../platform/appError.ts';
 import type { Database } from '../../platform/db.ts';
 import { slidingWindow } from '../../platform/limiter.ts';
@@ -17,7 +18,7 @@ function failure(error: unknown): never {
 }
 
 export function createReportService(repo: RoomRepository, identity: Pick<Identity, 'publicProfiles'>,
-  reportedContent: ReportedContent) {
+  reportedContent: ReportedContent, groups: Pick<Groups, 'isMember'>) {
   const allow = slidingWindow(10, 10 * 60_000);
 
   function create(userId: string, input: ReportPayload) {
@@ -27,7 +28,8 @@ export function createReportService(repo: RoomRepository, identity: Pick<Identit
       await client.lockForEntry(roomId);
       const room = (await client.findRoom(roomId)).rows[0];
       const member = (await client.membership(roomId, userId)).rows[0];
-      const denial = canReport(room, userId, member?.member_status);
+      const inGroup = !!room?.group_id && await groups.isMember(room.group_id, userId, tx);
+      const denial = canReport(room, userId, member?.member_status, inGroup);
       if (denial) throw entryError(denial);
       let reported: string | null = targetId;
       let content: string | null = null;

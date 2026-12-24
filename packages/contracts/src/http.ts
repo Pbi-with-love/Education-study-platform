@@ -417,3 +417,15 @@ export interface GroupPreviewResponse {
   isFull: boolean;
 }
 export interface GroupInviteLinkResponse { ok: true; inviteLink: { code: string; expiresAt: string } }
+
+export interface GroupRoomResponse { ok: true; room: Room | null }
+export interface GroupLastSessionResponse {
+  ok: true;
+  lastSession: {
+    sessionId: string; startedAt: string; endedAt: string; goalsDone: number; goalsTotal: number;
+    questions: { total: number; answered: number };
+    participants: (Person & { focusMinutes: number })[];
+    guestCount: number;
+  } | null;
+}
+export interface GroupStreakResponse { ok: true; streak: { weeks: number; thisWeek: boolean; timeZone: string } }

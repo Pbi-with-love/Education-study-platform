@@ -45,10 +45,16 @@ export function createContainer(config: typeof settings, stream?: DestinationStr
   const io = createSocketServer({ corsOrigin, logger, authenticate: identity.authenticateSocket });
   const emitToUsers = createEmitToUsers(io);
   const groups = createGroupsModule({ pool, identity,
+    room: {
+      memberLeft: (groupId, userId, tx) => rooms.groupRoom.memberLeft(groupId, userId, tx),
+      sync: (group, tx) => rooms.groupRoom.sync(group, tx),
+      close: (groupId, tx) => rooms.groupRoom.close(groupId, tx),
+    },
     notify: (userIds, groupId) => emitToUsers(userIds, 'group:changed', { groupId }) });
   const rooms = createRoomsModule({
     pool,
     identity,
+    groups,
     reportedContent: (type, id, tx) => discussion.reportedContent(type, id, tx),
     sessions: {
       places: (id, userId, tx) => sessions.places(id, userId, tx),
@@ -68,6 +74,7 @@ export function createContainer(config: typeof settings, stream?: DestinationStr
     pool,
     io,
     rooms,
+    groups,
     publicProfiles: identity.publicProfiles,
     roomQuestions: (id, userId) => discussion.roomQuestions(id, userId),
     questionCounts: (id) => discussion.questionCounts(id),
@@ -76,7 +83,7 @@ export function createContainer(config: typeof settings, stream?: DestinationStr
   });
   const discussion = createDiscussionModule({ pool, io, identity, rooms, sessions });
   const progress = createProgressModule({
-    pool, identity, rooms, sessions, discussion,
+    pool, identity, rooms, groups, sessions, discussion,
     notifyUser(userId, achievement) {
       emitToUsers([userId], 'achievement:unlocked', achievement);
     },
@@ -105,7 +112,7 @@ export function createContainer(config: typeof settings, stream?: DestinationStr
     probe: () => probe(pool),
     authenticate: identity.authenticate,
     authRoutes: identity.authRoutes,
-    groupRoutes: [groups.groupRoutes],
+    groupRoutes: [groups.groupRoutes, rooms.groupRoutes, sessions.groupRoutes, progress.groupRoutes],
     inviteRoutes: rooms.inviteRoutes,
     reportRoutes: rooms.reportRoutes,
     sessionRoutes: sessions.sessionRoutes,

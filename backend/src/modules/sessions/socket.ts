@@ -118,7 +118,7 @@ export function createSocketHandlers(
     io.to(roomId).emit('room:user-left', { roomId, socketId });
   }
 
-  function removeSockets(roomId: string, userId: string, reason: 'kicked' | 'banned', closed: Departure) {
+  function removeSockets(roomId: string, userId: string, reason: 'kicked' | 'banned' | 'left_group', closed: Departure) {
     const before = viewers(roomId);
     const removed: string[] = [];
     for (const socket of members(roomId)) {
@@ -255,7 +255,7 @@ export function createSocketHandlers(
         announceViewers(roomId, before);
         const live = groupTiles(tabs(roomId), roster.stays, roster.roles);
         const snapshot: RoomSnapshot = {
-          roomId, sessionId: roster.sessionId, isLurker: lurk, ...live,
+          roomId, sessionId: roster.sessionId, groupId: roster.groupId, isLurker: lurk, ...live,
           ...state, messages, goals, ...questions, controllerUserId: resolve(roomId, tabs(roomId)),
         };
         const participants = connected(roomId);

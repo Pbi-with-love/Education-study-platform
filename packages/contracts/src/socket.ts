@@ -135,6 +135,7 @@ export interface RoomSnapshot {
     reactions: { reaction: string; userId: string; username: string }[];
   })[];
   serverTime: number;
+  groupId: string | null;
 }
 
 /** `chat:new`, and the ack data of `chat:send`. */
@@ -160,7 +161,7 @@ export interface ServerToClientEvents {
   'participant:updated': (payload: { roomId: string; participant: LiveParticipant }) => void;
   'participant:left': (payload: { roomId: string; userId: string }) => void;
   'room:viewers': (payload: { roomId: string; count: number }) => void;
-  'member:removed': (payload: { roomId: string; userId: string; reason: 'kicked' | 'banned' }) => void;
+  'member:removed': (payload: { roomId: string; userId: string; reason: 'kicked' | 'banned' | 'left_group' }) => void;
   'room:joined': (payload: {
     roomId: string;
     sessionId: string;

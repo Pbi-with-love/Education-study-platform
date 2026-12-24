@@ -13,6 +13,7 @@ export interface RoomRow extends Id {
   max_capacity: number;
   status: string;
   host_user_id: string;
+  group_id?: string | null;
   host_name?: string | null;
   topic_name?: string | null;
   state?: RoomState;
@@ -39,7 +40,31 @@ function methods(db: Database) {
     },
     async passOn(roomId: string, userId: string) {
       await db.query('UPDATE study_rooms SET host_user_id=$2 WHERE id=$1', [roomId, userId]);
-      await db.query("UPDATE room_members SET role='host' WHERE room_id=$1 AND user_id=$2", [roomId, userId]);
+      await db.query("UPDATE room_members SET role='member' WHERE room_id=$1 AND role='host' AND user_id<>$2", [roomId, userId]);
+      await db.query("UPDATE room_members SET role='host', member_status='active' WHERE room_id=$1 AND user_id=$2",
+        [roomId, userId]);
+    },
+    // The group's active room, locked.
+    lockGroupRoom(groupId: string) {
+      return db.query<RoomRow>(
+        "SELECT * FROM study_rooms WHERE group_id=$1 AND status='active' FOR NO KEY UPDATE", [groupId]);
+    },
+    groupRoom(groupId: string) {
+      return db.query<RoomRow>("SELECT * FROM study_rooms WHERE group_id=$1 AND status='active'", [groupId]);
+    },
+    groupRoomIds(groupId: string) {
+      return db.query<Id>('SELECT id FROM study_rooms WHERE group_id=$1', [groupId]);
+    },
+    groupOfRoom(roomId: string) {
+      return db.query<{ group_id: string | null }>('SELECT group_id FROM study_rooms WHERE id=$1', [roomId]);
+    },
+    retitle(roomId: string, title: string) {
+      return db.query('UPDATE study_rooms SET title=$2 WHERE id=$1 AND title<>$2', [roomId, title]);
+    },
+    leaveMember(roomId: string, userId: string) {
+      return db.query(
+        "UPDATE room_members SET role='member', member_status='left' WHERE room_id=$1 AND user_id=$2 AND member_status='active'",
+        [roomId, userId]);
     },
     deleteReportsAbout(userId: string) {
       return db.query("DELETE FROM reports WHERE target_type='user' AND (target_id=$1 OR reported_user_id=$1)", [userId]);
@@ -162,6 +187,7 @@ function methods(db: Database) {
       difficulty: string,
       visibility: string,
       maxCapacity: number,
+      groupId: string | null = null,
     ) {
       return db.query<RoomRow>(
         `
@@ -174,12 +200,13 @@ function methods(db: Database) {
           difficulty_level,
           visibility,
           max_capacity,
-          status
+          status,
+          group_id
         )
-        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'active')
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'active', $9)
         RETURNING *
       `,
-        [userId, title, slug, description, roomType, difficulty, visibility, maxCapacity],
+        [userId, title, slug, description, roomType, difficulty, visibility, maxCapacity, groupId],
       );
     },
     topicByName(name: string) {

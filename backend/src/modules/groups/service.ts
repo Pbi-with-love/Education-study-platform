@@ -27,7 +27,16 @@ function check(denial: keyof typeof errors | null) {
   if (denial) throw refuse(denial);
 }
 
+type After = () => void | Promise<void>;
+/** What the group's room does about a change, in the same transaction. Each returns what to do after the commit. */
+export type GroupRoom = {
+  memberLeft(groupId: string, userId: string, tx: Database): Promise<After>;
+  sync(group: { id: string; name: string; ownerUserId: string }, tx: Database): Promise<After>;
+  close(groupId: string, tx: Database): Promise<After>;
+};
+
 export type GroupPorts = {
+  room: GroupRoom;
   identity: Pick<Identity, 'publicProfiles' | 'findByUsername' | 'timeZone'>;
   // Called after the commit.
   notify: (userIds: string[], groupId: string) => void;
@@ -36,9 +45,10 @@ type Locked = {
   client: GroupClient; tx: Database; group: GroupRow; members: MemberRow[]; role: GroupRole;
   // Says that something changed; `also` are people who are no members (any more).
   changed: (...also: string[]) => void;
+  later: (run: After) => void;
 };
 
-export function createGroupService({ repo, identity, notify }: GroupPorts & { repo: GroupRepository }) {
+export function createGroupService({ repo, identity, notify, room }: GroupPorts & { repo: GroupRepository }) {
   const allowInvite = slidingWindow(20, 10 * 60_000);
 
   async function people(ids: string[], tx?: Database) {
@@ -68,27 +78,29 @@ export function createGroupService({ repo, identity, notify }: GroupPorts & { re
 
   /** A transaction that tells everyone concerned once it has committed, if anything changed. */
   async function announced<R>(groupId: string,
-    work: (client: GroupClient, tx: Database, changed: Locked['changed']) => Promise<R>) {
+    work: (client: GroupClient, tx: Database, changed: Locked['changed'], later: Locked['later']) => Promise<R>) {
+    const after: After[] = [];
     let audience: string[] = [];
     let also: string[] | undefined;
     const result = await repo.transaction(async (client, tx) => {
-      const value = await work(client, tx, (...ids) => { also = ids; });
+      const value = await work(client, tx, (...ids) => { also = ids; }, run => after.push(run));
       if (also) audience = [...new Set([...(await client.members(groupId)).map(member => member.userId), ...also])];
       return value;
     });
     if (also) notify(audience, groupId);
+    for (const run of after) await run();
     return result;
   }
 
   /** Locks the group, then reads who the caller is. Strangers and unknown ids look the same. */
   function asMember<R>(userId: string, groupId: string, command: GroupCommand, work: (locked: Locked) => Promise<R>) {
-    return announced(groupId, async (client, tx, changed) => {
+    return announced(groupId, async (client, tx, changed, later) => {
       const group = (await client.lockGroup(groupId)).rows[0];
       const members = await client.members(groupId);
       const role = members.find(member => member.userId === userId)?.role;
       if (!group || !role) throw refuse('GROUP_NOT_FOUND');
       check(canInGroup(role, command));
-      return work({ client, tx, group, members, role, changed });
+      return work({ client, tx, group, members, role, changed, later });
     });
   }
 
@@ -106,6 +118,18 @@ export function createGroupService({ repo, identity, notify }: GroupPorts & { re
       ({ group, invitedBy: invitedBy ? person(invitedBy) : null, createdAt: createdAt.toISOString() })) };
   }
 
+  /** The members, for someone who is one of them. */
+  async function requireMember(groupId: string, userId: string, tx?: Database) {
+    const members = await (tx ? repo.within(tx) : repo).members(groupId);
+    if (!members.some(member => member.userId === userId)) throw refuse('GROUP_NOT_FOUND');
+    return members;
+  }
+
+  async function syncRoom(client: GroupClient, tx: Database, groupId: string) {
+    const { name, ownerUserId } = (await client.group(groupId)).rows[0];
+    return room.sync({ id: groupId, name, ownerUserId }, tx);
+  }
+
   const read = async (userId: string, groupId: string) => ({ ok: true, group: await view(userId, groupId, repo) });
 
   function create(userId: string, input: CreateGroupPayload) {
@@ -118,8 +142,11 @@ export function createGroupService({ repo, identity, notify }: GroupPorts & { re
   }
 
   function edit(userId: string, groupId: string, { name, icon, color }: z.infer<typeof updateGroupSchema>) {
-    return asMember(userId, groupId, 'edit', async ({ client, tx, changed }) => {
-      if ((await client.update(groupId, name ?? null, icon ?? null, color ?? null)).rowCount) changed();
+    return asMember(userId, groupId, 'edit', async ({ client, tx, changed, later }) => {
+      if ((await client.update(groupId, name ?? null, icon ?? null, color ?? null)).rowCount) {
+        changed();
+        later(await syncRoom(client, tx, groupId));
+      }
       return { ok: true, group: await view(userId, groupId, client, tx) };
     });
   }
@@ -137,21 +164,23 @@ export function createGroupService({ repo, identity, notify }: GroupPorts & { re
   }
 
   function remove(userId: string, groupId: string, targetId: string) {
-    return asMember(userId, groupId, 'remove', async ({ client, members, role, changed }) => {
+    return asMember(userId, groupId, 'remove', async ({ client, tx, members, role, changed, later }) => {
       check(canInGroup(role, 'remove', memberOf(members, targetId).role));
       await client.removeMember(groupId, targetId);
       // So that the person cannot walk back in.
       await client.clearLink(groupId);
+      later(await room.memberLeft(groupId, targetId, tx));
       changed(targetId);
       return { ok: true };
     });
   }
 
   function handOver(userId: string, groupId: string, targetId: string) {
-    return asMember(userId, groupId, 'hand-over', async ({ client, tx, members, changed }) => {
+    return asMember(userId, groupId, 'hand-over', async ({ client, tx, members, changed, later }) => {
       memberOf(members, targetId);
       if (targetId !== userId) {
         await client.setOwner(groupId, targetId);
+        later(await syncRoom(client, tx, groupId));
         changed();
       }
       return { ok: true, group: await view(userId, groupId, client, tx) };
@@ -159,13 +188,16 @@ export function createGroupService({ repo, identity, notify }: GroupPorts & { re
   }
 
   function leave(userId: string, groupId: string) {
-    return asMember(userId, groupId, 'leave', async ({ client, members, role, changed }) => {
+    return asMember(userId, groupId, 'leave', async ({ client, tx, members, role, changed, later }) => {
       const result = leaveResult({ isOwner: role === 'owner', memberCount: members.length });
       if (result === 'OWNER_MUST_HAND_OVER') throw refuse(result);
       if (result === 'leave') {
         await client.removeMember(groupId, userId);
+        later(await room.memberLeft(groupId, userId, tx));
         changed(userId);
       } else {
+        // Before the delete, which takes the group off the room.
+        later(await room.close(groupId, tx));
         const invited = (await client.invitations(groupId)).rows.map(row => row.userId);
         await client.deleteGroup(groupId);
         changed(userId, ...invited);
@@ -271,24 +303,31 @@ export function createGroupService({ repo, identity, notify }: GroupPorts & { re
     await client.lockGroups(locked);
     if ((await concerned()).some(id => !locked.includes(id))) throw new Conflict();
     const after: { groupId: string; audience: string[] }[] = [];
+    const rooms: After[] = [];
     for (const groupId of locked) {
       const group = (await client.group(groupId)).rows[0];
       let gone: string[] = [];
       if (group?.ownerUserId === userId) {
         const next = (await client.successor(groupId, userId)).rows[0];
-        if (next) await client.setOwner(groupId, next.userId);
-        else {
+        if (next) {
+          await client.setOwner(groupId, next.userId);
+          rooms.push(await syncRoom(client, tx, groupId));
+        } else {
+          rooms.push(await room.close(groupId, tx));
           gone = (await client.invitations(groupId)).rows.map(row => row.userId);
           await client.deleteGroup(groupId);
         }
       }
-      await client.removeMember(groupId, userId);
+      if ((await client.removeMember(groupId, userId)).rowCount)
+        rooms.push(await room.memberLeft(groupId, userId, tx));
       await client.removeInvitation(groupId, userId);
       const audience = [...(await client.members(groupId)).map(member => member.userId), ...gone];
       after.push({ groupId, audience: audience.filter(id => id !== userId) });
     }
-    return () => {
+    return async () => {
       for (const { groupId, audience } of after) notify(audience, groupId);
+      const results = await Promise.allSettled(rooms.map(async run => run()));
+      for (const result of results) if (result.status === 'rejected') throw result.reason;
     };
   }
 
@@ -304,6 +343,6 @@ export function createGroupService({ repo, identity, notify }: GroupPorts & { re
   }
 
   return { list, read, create, edit, setRole, remove, handOver, leave, makeLink, withdrawLink,
-    invite, endInvitation, preview, join, releaseUser, exportUser };
+    invite, endInvitation, preview, join, releaseUser, exportUser, requireMember };
 }
 export type GroupService = ReturnType<typeof createGroupService>;

@@ -35,7 +35,7 @@ export type PresencePorts = {
   announce(roomId: string, closed: Departure): void;
 };
 export type SessionPorts = {
-  rooms: Pick<Rooms, 'isChill' | 'isBanned' | 'roomTitles' | 'lockRoom' | 'memberRoles' | 'admitMember' | 'touchMember' | 'requireSocketMember' | 'recheckSocketMember'>;
+  rooms: Pick<Rooms, 'isChill' | 'isBanned' | 'roomTitles' | 'lockRoom' | 'memberRoles' | 'admitMember' | 'touchMember' | 'requireSocketMember' | 'recheckSocketMember' | 'groupIdOf' | 'groupRoomIds'>;
   recentMessages: (roomId: string, tx: Database) => Promise<JoinMessage[]>;
 };
 export function createSessionService({
@@ -178,7 +178,8 @@ export function createSessionService({
       const profile = profiles.get(userId)!;
       return { userId, ...profile, avatarUrl: profile.avatarUrl || defaultAvatarUrl(userId), seen: true };
     });
-    return { stays, roles: roles.get(roomId)!, sessionId: rows[0]?.session_id ?? null };
+    return { stays, roles: roles.get(roomId)!, sessionId: rows[0]?.session_id ?? null,
+      groupId: await rooms.groupIdOf(roomId) };
   }
 
   function onlineBySession() {

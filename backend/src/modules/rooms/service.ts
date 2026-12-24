@@ -3,6 +3,7 @@ import { AppError } from '../../platform/appError.ts';
 import type { RoomRepository, RoomRow, LiveRooms } from './repository.ts';
 import type { Database } from '../../platform/db.ts';
 import type { Identity } from '../identity/index.ts';
+import type { Groups, GroupRoom } from '../groups/index.ts';
 import * as policy from './policy.ts';
 import crypto from 'node:crypto';
 const defaultCapacity = 10;
@@ -15,7 +16,7 @@ export type RoomSessions = {
   ): Promise<string>;
   closeAttendance(roomId: string, userId: string, tx: Database): Promise<ClosedStays>;
   memberChanged(roomId: string, userId: string): Promise<void>;
-  removeSockets(roomId: string, userId: string, reason: 'kicked' | 'banned', result: ClosedStays): void;
+  removeSockets(roomId: string, userId: string, reason: 'kicked' | 'banned' | 'left_group', result: ClosedStays): void;
   endSessions(roomId: string, tx: Database): Promise<ClosedStays>;
   openRooms(userId: string, tx: Database): Promise<string[]>;
   longestPresent(roomId: string, userId: string, tx: Database): Promise<string | undefined>;
@@ -97,20 +98,18 @@ export function createRoomService({
   identity,
   sessions,
   announceClosed,
+  groups,
 }: {
   repo: RoomRepository;
+  groups: Pick<Groups, 'isMember' | 'lock' | 'group' | 'requireMember'>;
   identity: Pick<Identity, 'publicProfiles' | 'topicIds'>;
   sessions: RoomSessions;
   announceClosed: (roomId: string, userId: string, closed: ClosedStays) => void;
 }) {
-  async function getRoomLobby(userId: string, query: RoomsQuery = { page: 1 }) {
-    const live = await sessions.liveRooms();
-    const preferred = query.sort === 'for_you' ? await identity.topicIds(userId) : [];
-    const visible = (await repo.publicRooms(live, query, preferred)).rows;
-    const history = (await repo.history(userId)).rows;
-    const all = [...visible, ...history];
-    const profiles = await identity.publicProfiles(all.map((row) => row.host_user_id));
-    function hydrate(row: RoomRow) {
+  /** Rooms as lists show them, with who is host and what is going on inside. */
+  async function listed(rows: RoomRow[], live: Awaited<ReturnType<RoomSessions['liveRooms']>>) {
+    const profiles = await identity.publicProfiles(rows.map((row) => row.host_user_id));
+    return (row: RoomRow) => {
       const session = live.get(row.id);
       return mapRoom({
         ...row,
@@ -119,7 +118,15 @@ export function createRoomService({
         participant_count: session?.online ?? 0,
         active_session_id: session?.sessionId ?? null,
       });
-    }
+    };
+  }
+  async function getRoomLobby(userId: string, query: RoomsQuery = { page: 1 }) {
+    const live = await sessions.liveRooms();
+    const preferred = query.sort === 'for_you' ? await identity.topicIds(userId) : [];
+    const visible = (await repo.publicRooms(live, query, preferred)).rows;
+    const history = (await repo.history(userId)).rows;
+    const all = [...visible, ...history];
+    const hydrate = await listed(all, live);
     return {
       ok: true,
       publicRooms: visible.slice(0, 12).map(hydrate),
@@ -128,20 +135,21 @@ export function createRoomService({
     };
   }
   async function entrant(client: ReturnType<RoomRepository['within']>, room: RoomRow | undefined,
-    userId: string, code?: string) {
+    userId: string, code?: string, tx?: Database) {
+    const isGroupMember = !!room?.group_id && await groups.isMember(room.group_id, userId, tx);
     const memberStatus = room ? (await client.membership(room.id, userId)).rows[0]?.member_status : undefined;
     let invite: 'none' | 'valid' | 'invalid' = 'none';
     if (code !== undefined && room && room.visibility !== 'public' &&
-        !policy.isHost(room, userId) && memberStatus !== 'active') {
+        !policy.isHost(room, userId) && memberStatus !== 'active' && !isGroupMember) {
       invite = /^[\w-]{22}$/.test(code) && (await client.validInvite(room.id, code)).rowCount
         ? 'valid' : 'invalid';
     }
-    return { userId, memberStatus, invite };
+    return { userId, memberStatus, invite, isGroupMember };
   }
   async function checkEntry(userId: string, roomId: string, tx: Database, code?: string, silent = false) {
     const client = repo.within(tx);
     const room = (await client.lockForEntry(roomId)).rows[0];
-    const who = await entrant(client, room, userId, code);
+    const who = await entrant(client, room, userId, code, tx);
     const places = silent ? { inside: false, insideCount: 0 } : await sessions.places(roomId, userId, tx);
     const denial = policy.canEnter(room, { ...who, ...places, silent });
     if (denial) throw entryError(denial);
@@ -304,6 +312,62 @@ export function createRoomService({
     });
   }
 
+  async function archiveRoom(client: ReturnType<RoomRepository['within']>, roomId: string, tx: Database) {
+    await client.archive(roomId);
+    return sessions.endSessions(roomId, tx);
+  }
+
+  async function showGroupRoom(userId: string, groupId: string) {
+    await groups.requireMember(groupId, userId);
+    const row = (await repo.groupRoom(groupId)).rows[0];
+    return { ok: true, room: row ? (await listed([row], await sessions.liveRooms()))(row) : null };
+  }
+
+  async function openGroupRoom(userId: string, groupId: string) {
+    // The group lock makes two calls take turns, and holds the name and owner still.
+    const { row, created } = await repo.transaction(async (client, tx) => {
+      const group = await groups.lock(groupId, tx);
+      await groups.requireMember(groupId, userId, tx);
+      const existing = (await client.groupRoom(groupId)).rows[0];
+      if (existing) return { row: existing, created: false };
+      const inserted = await client.insertRoom(
+        group.ownerUserId, group.name, makeSlug(group.name), null, 'focus', 'intermediate', 'private', 12, groupId,
+      );
+      return { row: inserted.rows[0], created: true };
+    });
+    return { created, room: (await listed([row], await sessions.liveRooms()))(row) };
+  }
+
+  const groupRoom: GroupRoom = {
+    async memberLeft(groupId, userId, tx) {
+      const client = repo.within(tx);
+      const room = (await client.lockGroupRoom(groupId)).rows[0];
+      if (!room) return () => {};
+      await client.leaveMember(room.id, userId);
+      const closed = await sessions.closeAttendance(room.id, userId, tx);
+      return () => sessions.removeSockets(room.id, userId, 'left_group', closed);
+    },
+    async sync({ id, name, ownerUserId }, tx) {
+      const client = repo.within(tx);
+      const room = (await client.lockGroupRoom(id)).rows[0];
+      if (!room) return () => {};
+      await client.retitle(room.id, name);
+      if (room.host_user_id === ownerUserId) return () => {};
+      await client.passOn(room.id, ownerUserId);
+      return async () => {
+        await sessions.memberChanged(room.id, room.host_user_id);
+        await sessions.memberChanged(room.id, ownerUserId);
+      };
+    },
+    async close(groupId, tx) {
+      const client = repo.within(tx);
+      const room = (await client.lockGroupRoom(groupId)).rows[0];
+      if (!room) return () => {};
+      const closed = await archiveRoom(client, room.id, tx);
+      return () => announceClosed(room.id, room.host_user_id, closed);
+    },
+  };
+
   async function closeRoom(userId: string, roomId: string) {
     const closed = await repo.transaction(async (client, tx) => {
       const roomResult = await client.lockForEntry(roomId);
@@ -317,9 +381,7 @@ export function createRoomService({
         throw new AppError('NOT_HOST', 'Only the room creator can close this room.');
       }
 
-      await client.archive(roomId);
-
-      return sessions.endSessions(roomId, tx);
+      return archiveRoom(client, roomId, tx);
     });
     announceClosed(roomId, userId, closed);
     return { ok: true, roomId, message: 'Room closed successfully.' };
@@ -400,6 +462,13 @@ export function createRoomService({
     createRoom,
     closeRoom,
     preview, getLastSession,
+    showGroupRoom, openGroupRoom, groupRoom,
+    async groupIdOf(roomId: string, tx?: Database) {
+      return (await (tx ? repo.within(tx) : repo).groupOfRoom(roomId)).rows[0]?.group_id ?? null;
+    },
+    async groupRoomIds(groupId: string) {
+      return (await repo.groupRoomIds(groupId)).rows.map(({ id }) => id);
+    },
     admitMember,
     roomTitles,
     primaryTopics,

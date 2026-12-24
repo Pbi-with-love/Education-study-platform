@@ -30,10 +30,11 @@ export function createRoomsModule({
     primaryTopics,
     topicsByIds,
     countJoinedRooms,
+    groupRoom, groupIdOf, groupRoomIds,
   } = service;
   return {
     account: createRoomAccount(repo, deps.sessions, deps.announceClosed),
-    ...createHttp(service, createTopicService({ repo }), createReportService(repo, deps.identity, reportedContent)),
+    ...createHttp(service, createTopicService({ repo }), createReportService(repo, deps.identity, reportedContent, deps.groups)),
     roleGuard: roleGuard(service),
     registerSocket: (pipe: Pipeline<Access>) => registerClose(pipe, service.closeRoom),
     lockRoom,
@@ -49,6 +50,7 @@ export function createRoomsModule({
     primaryTopics,
     topicsByIds,
     countJoinedRooms,
+    groupRoom, groupIdOf, groupRoomIds,
   };
 }
 export type Rooms = ReturnType<typeof createRoomsModule>;
