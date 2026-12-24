@@ -1,6 +1,6 @@
 import type { AdminSuspension, AdminHandle, AdminReportsQuery, AdminRoomsQuery, AdminUsersQuery, SystemRole } from '@nexus/contracts';
 import { AppError } from '../../platform/appError.ts';
-import { transactional, type Database, type Pool } from '../../platform/db.ts';
+import { isConflict, transactional, type Database, type Pool } from '../../platform/db.ts';
 import { suspensionTarget, setSuspension, accountByEmail, countAdmins, findUsers, lockAdmins, setSystemRole, systemRole, type Identity } from '../identity/index.ts';
 import { adminReports, handleReport, reportForUpdate, reportsAbout, type Rooms } from '../rooms/index.ts';
 import { contentStates, type Discussion } from '../discussion/index.ts';
@@ -63,7 +63,7 @@ export function createAdminService(pool: Pool, identity: Identity, rooms: Rooms,
   }
 
   async function act(actor: string, id: string, input: AdminHandle | {hidden:boolean;reason:string}) {
-    const {report,after} = await transaction(async (_,tx) => {
+    const attempt = () => transaction(async (_,tx) => {
       const action = 'hidden' in input ? (input.hidden ? 'content.hide' : 'content.restore')
         : (input.status === 'resolved' ? 'report.resolve' : 'report.dismiss');
       await requireAdmin(actor,action,tx);
@@ -84,8 +84,17 @@ export function createAdminService(pool: Pool, identity: Identity, rooms: Rooms,
       }
       return {report:(await reports(actor,{id},tx)).reports[0],after};
     });
-    after?.();
-    return {report};
+    let result;
+    for (let count = 1; ; count++) {
+      try {
+        result = await attempt();
+        break;
+      } catch (error) {
+        if (count === 5 || !isConflict(error)) throw error;
+      }
+    }
+    result.after?.();
+    return {report:result.report};
   }
 
   return {
