@@ -21,7 +21,7 @@ import {
   userSkillTreeQueryOptions,
 } from '../services/queries';
 import { Page, PageHeader } from '../components/layout/Page';
-import { Badge } from '../components/ui/badge';
+import { Badge, getCategoryBadgeVariant } from '../components/ui/badge';
 import { Card } from '../components/ui/card';
 import type {
   AuthUser,
@@ -57,12 +57,6 @@ function getTopTopic(skills: SkillNode[]): SkillNode | null {
     (best, s) => (s.proficiencyScore > (best?.proficiencyScore ?? 0) ? s : best),
     null,
   );
-}
-
-function getCategoryBadgeVariant(category?: string | null): 'primary' | 'accent' | 'neutral' {
-  if (category === 'programming') return 'primary';
-  if (category === 'engineering') return 'accent';
-  return 'neutral';
 }
 
 export function buildWeeklyChart(weeklyMinutes: WeeklyMinutesItem[]): WeeklyChartPoint[] {

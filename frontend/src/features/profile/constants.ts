@@ -21,14 +21,7 @@ export interface EditProfileForm {
   bio: string;
 }
 
-export type CategoryBadgeVariant = 'primary' | 'accent' | 'neutral';
 export type RarityBadgeVariant = 'neutral' | 'accent' | 'primary' | 'warning';
-
-export function getCategoryBadgeVariant(category?: string | null): CategoryBadgeVariant {
-  if (category === 'programming') return 'primary';
-  if (category === 'engineering') return 'accent';
-  return 'neutral';
-}
 
 export function getRarityBadgeVariant(rarity?: string | null): RarityBadgeVariant {
   if (rarity === 'rare') return 'accent';

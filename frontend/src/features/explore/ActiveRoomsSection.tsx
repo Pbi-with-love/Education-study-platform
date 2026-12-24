@@ -57,7 +57,10 @@ const ActiveRoomsSection: React.FC<ActiveRoomsSectionProps> = ({
               className="p-4 md:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 hover:bg-surface-2 transition-colors duration-150"
             >
               <div className="min-w-0 flex-1">
-                <h4 className="text-base font-bold text-fg line-clamp-2 break-words">
+                <h4
+                  title={room.title}
+                  className="text-base font-bold text-fg line-clamp-2 break-words"
+                >
                   {room.title}
                 </h4>
                 <p className="mt-1 text-sm text-fg-muted break-words">

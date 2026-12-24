@@ -14,7 +14,7 @@ const VirtualDesk: React.FC<VirtualDeskProps> = ({ unlockedDeskCount }) => (
       Virtual Desk
     </h3>
     <p className="text-sm text-fg-muted">Items unlock as you earn achievements.</p>
-    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+    <div className="grid grid-cols-4 gap-2">
       {VIRTUAL_DESK_ITEMS.map((item) => {
         const unlocked = unlockedDeskCount >= item.required;
         return (

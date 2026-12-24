@@ -64,7 +64,7 @@ const Topbar: React.FC<TopbarProps> = ({
               placeholder="Search topics or rooms..."
               value={searchQuery}
               onChange={(e) => onSearch && onSearch(e.target.value)}
-              className={`h-11 pl-12 rounded-xl ${searchQuery ? 'pr-12' : 'pr-4'}`}
+              className={`h-11 pl-12 rounded-xl text-ellipsis md:text-sm ${searchQuery ? 'pr-12' : 'pr-4'}`}
             />
             {searchQuery && (
               <button
@@ -72,7 +72,7 @@ const Topbar: React.FC<TopbarProps> = ({
                 aria-label="Clear search"
                 title="Clear search"
                 onClick={() => onSearch && onSearch('')}
-                className="absolute right-1 top-1/2 -translate-y-1/2 size-9 flex items-center justify-center rounded-lg text-fg-subtle hover:text-fg transition-colors duration-150"
+                className="absolute right-0 top-1/2 -translate-y-1/2 size-11 flex items-center justify-center rounded-xl text-fg-subtle hover:text-fg transition-colors duration-150"
               >
                 ✕
               </button>

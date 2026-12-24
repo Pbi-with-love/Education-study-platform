@@ -1,10 +1,9 @@
 import React from 'react';
 import { Flame, Search, Users } from 'lucide-react';
 import type { TrendingTopic } from '@nexus/contracts';
-import { Badge } from '../../components/ui/badge';
+import { Badge, getCategoryBadgeVariant } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
 import { Card } from '../../components/ui/card';
-import { getCategoryBadgeVariant } from './constants';
 
 interface TrendingTopicsSectionProps {
   query: string;

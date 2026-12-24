@@ -209,9 +209,9 @@ export const AppShell: React.FC = () => {
                 {!isRoomsRoute && outlet && (
                   <motion.div
                     key={pageKey}
-                    initial={false}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.15 }}
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    transition={{ duration: 0.2 }}
                   >
                     {outlet}
                   </motion.div>

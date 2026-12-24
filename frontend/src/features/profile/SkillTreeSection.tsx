@@ -1,9 +1,8 @@
 import React from 'react';
 import { BrainCircuit } from 'lucide-react';
 import type { SkillNode } from '@nexus/contracts';
-import { Badge } from '../../components/ui/badge';
+import { Badge, getCategoryBadgeVariant } from '../../components/ui/badge';
 import { Card } from '../../components/ui/card';
-import { getCategoryBadgeVariant } from './constants';
 
 interface SkillTreeSectionProps {
   skills: SkillNode[];

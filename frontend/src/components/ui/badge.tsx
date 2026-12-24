@@ -39,4 +39,12 @@ function Badge({
   );
 }
 
+export type CategoryBadgeVariant = 'primary' | 'accent' | 'neutral';
+
+export function getCategoryBadgeVariant(category?: string | null): CategoryBadgeVariant {
+  if (category === 'programming') return 'primary';
+  if (category === 'engineering') return 'accent';
+  return 'neutral';
+}
+
 export { Badge };

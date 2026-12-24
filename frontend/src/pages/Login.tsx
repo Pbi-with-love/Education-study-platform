@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { AlertCircle, ArrowLeft, ArrowRight, Lock, Mail, Sparkles, User, Zap } from 'lucide-react';
+import { AlertCircle, ArrowLeft, ArrowRight, LoaderCircle, Lock, Mail, Sparkles, User, Zap } from 'lucide-react';
 import type { RegisterPayload } from '@nexus/contracts';
 import type { AuthMode } from '../types/ui';
 import { Button } from '../components/ui/button';
@@ -237,6 +237,7 @@ const Login: React.FC<LoginProps> = ({
                   disabled={isSubmitting}
                   className="w-full"
                 >
+                  {isSubmitting && <LoaderCircle size={16} className="animate-spin shrink-0" aria-hidden="true" />}
                   {isSubmitting ? 'Please wait...' : isRegister ? 'Create account' : 'Sign in'}
                   {!isSubmitting && <ArrowRight size={18} aria-hidden="true" />}
                 </Button>
