@@ -10,18 +10,14 @@ interface UseLocalMediaOptions {
   onError?: (message: string) => void;
 }
 
-interface PreparedMedia {
-  stream: MediaStream | null;
-  isMicOn: boolean;
-  isCameraOn: boolean;
-}
-
 export function useLocalMedia({ onMediaChange, onError }: UseLocalMediaOptions = {}) {
   const [isMicOn, setIsMicOn] = useState(false);
   const [isCameraOn, setIsCameraOn] = useState(false);
   const mediaStateRef = useRef<LocalMediaState>({ isMicOn: false, isCameraOn: false });
   const localVideoRef = useRef<HTMLVideoElement | null>(null);
   const localStreamRef = useRef<MediaStream | null>(null);
+  const wishesRef = useRef<LocalMediaState>({ isMicOn: false, isCameraOn: false });
+  const generationRef = useRef(0);
 
   const onMediaChangeRef = useRef(onMediaChange);
   onMediaChangeRef.current = onMediaChange;
@@ -29,6 +25,11 @@ export function useLocalMedia({ onMediaChange, onError }: UseLocalMediaOptions =
   onErrorRef.current = onError;
 
   const stopLocalStream = useCallback(() => {
+    generationRef.current += 1;
+    wishesRef.current = { isMicOn: false, isCameraOn: false };
+    mediaStateRef.current = { isMicOn: false, isCameraOn: false };
+    setIsMicOn(false);
+    setIsCameraOn(false);
     if (!localStreamRef.current) return;
     localStreamRef.current.getTracks().forEach((t) => t.stop());
     localStreamRef.current = null;
@@ -37,36 +38,58 @@ export function useLocalMedia({ onMediaChange, onError }: UseLocalMediaOptions =
     }
   }, []);
 
-  const prepareLocalMedia = useCallback(
-    async (isCancelled?: () => boolean): Promise<PreparedMedia> => {
-      if (isCancelled?.()) {
-        return { stream: null, isMicOn: false, isCameraOn: false };
-      }
-      return { stream: null, isMicOn: false, isCameraOn: false };
-    },
-    [],
-  );
-
   const requestMedia = useCallback(async (wanted: { mic: boolean; camera: boolean }) => {
     if (!wanted.mic && !wanted.camera) return;
+    const generation = generationRef.current;
+    wishesRef.current = {
+      isMicOn: wanted.mic,
+      isCameraOn: wanted.camera,
+    };
+    const applyStream = (stream: MediaStream) => {
+      if (generation !== generationRef.current) {
+        stream.getTracks().forEach((track) => track.stop());
+        return;
+      }
+      if (!wishesRef.current.isMicOn) {
+        stream.getAudioTracks().forEach((track) => track.stop());
+      }
+      if (!wishesRef.current.isCameraOn) {
+        stream.getVideoTracks().forEach((track) => track.stop());
+      }
+      const next = {
+        isMicOn: wishesRef.current.isMicOn,
+        isCameraOn: wishesRef.current.isCameraOn,
+      };
+      localStreamRef.current = stream;
+      if (localVideoRef.current) localVideoRef.current.srcObject = stream;
+      mediaStateRef.current = next;
+      setIsMicOn(next.isMicOn);
+      setIsCameraOn(next.isCameraOn);
+      onMediaChangeRef.current?.(next);
+    };
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
         audio: wanted.mic,
         video: wanted.camera,
       });
-      localStreamRef.current = stream;
-      if (localVideoRef.current) {
-        localVideoRef.current.srcObject = stream;
+      applyStream(stream);
+    } catch (error) {
+      if (generation !== generationRef.current) return;
+      const name = error instanceof DOMException ? error.name : '';
+      if (name === 'NotFoundError' && wanted.mic && wanted.camera) {
+        try {
+          const micStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+          if (generation !== generationRef.current) {
+            micStream.getTracks().forEach((track) => track.stop());
+            return;
+          }
+          wishesRef.current = { isMicOn: true, isCameraOn: false };
+          applyStream(micStream);
+          return;
+        } catch {
+          // Fall through to the one combined refusal message.
+        }
       }
-      const next = {
-        isMicOn: wanted.mic,
-        isCameraOn: wanted.camera,
-      };
-      mediaStateRef.current = next;
-      setIsMicOn(next.isMicOn);
-      setIsCameraOn(next.isCameraOn);
-      onMediaChangeRef.current?.(next);
-    } catch {
       onErrorRef.current?.(
         'Camera/mic permission denied. You can still join but media will be off.',
       );
@@ -77,6 +100,12 @@ export function useLocalMedia({ onMediaChange, onError }: UseLocalMediaOptions =
   }, []);
 
   const toggleMic = useCallback(() => {
+    if (!localStreamRef.current?.getAudioTracks().length) {
+      const next = !wishesRef.current.isMicOn;
+      wishesRef.current = { ...wishesRef.current, isMicOn: next };
+      if (next) void requestMedia({ mic: true, camera: wishesRef.current.isCameraOn });
+      return;
+    }
     const nextMic = !mediaStateRef.current.isMicOn;
     const nextState: LocalMediaState = {
       isMicOn: nextMic,
@@ -91,6 +120,12 @@ export function useLocalMedia({ onMediaChange, onError }: UseLocalMediaOptions =
   }, []);
 
   const toggleCamera = useCallback(() => {
+    if (!localStreamRef.current?.getVideoTracks().length) {
+      const next = !wishesRef.current.isCameraOn;
+      wishesRef.current = { ...wishesRef.current, isCameraOn: next };
+      if (next) void requestMedia({ mic: wishesRef.current.isMicOn, camera: true });
+      return;
+    }
     const nextCam = !mediaStateRef.current.isCameraOn;
     const nextState: LocalMediaState = {
       isMicOn: mediaStateRef.current.isMicOn,
@@ -100,6 +135,20 @@ export function useLocalMedia({ onMediaChange, onError }: UseLocalMediaOptions =
     setIsCameraOn(nextCam);
     localStreamRef.current?.getVideoTracks().forEach((t) => {
       t.enabled = nextCam;
+    });
+    onMediaChangeRef.current?.(nextState);
+  }, []);
+
+  const muteMic = useCallback(() => {
+    wishesRef.current = { ...wishesRef.current, isMicOn: false };
+    const nextState = {
+      isMicOn: false,
+      isCameraOn: mediaStateRef.current.isCameraOn,
+    };
+    mediaStateRef.current = nextState;
+    setIsMicOn(false);
+    localStreamRef.current?.getAudioTracks().forEach((track) => {
+      track.enabled = false;
     });
     onMediaChangeRef.current?.(nextState);
   }, []);
@@ -117,11 +166,11 @@ export function useLocalMedia({ onMediaChange, onError }: UseLocalMediaOptions =
     mediaStateRef,
     localVideoRef,
     localStreamRef,
-    prepareLocalMedia,
     requestMedia,
     stopLocalStream,
     toggleMic,
     toggleCamera,
+    muteMic,
     bindLocalVideo,
   };
 }
