@@ -63,3 +63,8 @@ Stretch target 25 of 34 insights by morning, run on the normal cycle without ask
 - Run backend tests alone: one login test is slow under parallel load.
 - 08:23: resumed after the limit reset. 045 is written. 016: red tests d1e5d2b by Sonnet, Astra implements (Codex quota is back). 031b: review round 1 failed on 11 small points, Neon fixes them.
 - 09:30: merged 016, 016b, 031b, 031c (13 specs). 017 with Astra since 09:20. Neon waits: 022 needs 018. Leftovers of 031c are in spec 022.
+
+## User answers, 2026-12-24 about 10:30
+- Colours of the redesign stay. Missing pointer cursors and stiff hover: spec 031d (Neon, before 022).
+- Friends ranking (050, 053): count all focus time, private and group rooms too.
+- Reports: the user wants roles (RBAC) and a redesign of the ERD. Under discussion; nothing is specified or built until the user agrees to the design.
