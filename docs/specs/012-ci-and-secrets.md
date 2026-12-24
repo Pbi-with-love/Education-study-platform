@@ -62,7 +62,7 @@ keywords = ["password", "passwd", "mật khẩu"]
 
 ## Scope
 This spec has an agreed exception to the area rule.
-- May edit: `.github/workflows/ci.yml` (new), `CLAUDE_AlreadyImplement.md` (delete only), `backend/tests/helpers/env.ts`, `backend/tests/unit/testStores.test.ts` (new), and the one hardcoded database name in the existing `/health/db` HTTP test (approved mid-task: derive it from `TEST_DATABASE_URL`, separate commit)
+- May edit: `.github/workflows/ci.yml` (new), `CLAUDE_AlreadyImplement.md` (delete only), `backend/tests/helpers/env.ts`, `backend/tests/unit/testStores.test.ts` (new), and the one hardcoded database name in the existing `/health/db` HTTP test (approved mid-task: derive it from `TEST_DATABASE_URL`, separate commit). Also approved mid-task: one commit that moves the split point of the two-`@` fixture string in `testStores.test.ts`, same runtime value
 - Must not touch: everything else, in particular `package.json` and lockfiles (spec 013), `backend/tests/global-setup.ts`, `backend/scripts/**` and `backend/migrations/**` (spec 014), other tests, `frontend/**`, `docs/**`
 
 ## Tests (written test-first by the area worker)
