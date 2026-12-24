@@ -102,13 +102,16 @@ Public-facing identity for profile page.
 | avatar_url | text | profile image |
 | bio | text | short goal or intro |
 | headline | varchar(150) | like `Aspiring Backend Engineer 2026` |
-| timezone | varchar(80) | user timezone |
+| timezone | varchar(80) | user timezone; days of study and streak are counted in it (spec 026) |
 | locale | varchar(20) | `vi-VN`, `en-US` |
 | level | integer default 1 | gamified level |
 | reputation_score | numeric(8,2) default 0 | trust or community score |
 | visibility | varchar(20) | `public`, `friends`, `private` |
 | created_at | timestamptz |  |
 | updated_at | timestamptz |  |
+| topic_ids | uuid[] | not null, default `{}`, at most 5, in the user's order (migration `0013_onboarding-and-reports.sql`) |
+| study_level | varchar(20) null | `beginner`, `intermediate`, `advanced` (0013) |
+| study_goal | varchar(300) null | (0013) |
 
 ### `auth_accounts` [REMOVED]
 
@@ -374,6 +377,7 @@ Questions asked in a session (spec 024, migration `0011_questions.sql`).
 | is_anonymous | boolean | not null, no default |
 | accepted_message_id | uuid fk room_messages(id) null | set null on delete |
 | created_at | timestamptz | not null |
+| deleted_at | timestamptz null | soft delete (migration `0013_onboarding-and-reports.sql`) |
 
 Indexes: `(session_id, created_at)`, `(author_user_id)`, `(accepted_message_id)`
 
@@ -386,6 +390,25 @@ Indexes: `(session_id, created_at)`, `(author_user_id)`, `(accepted_message_id)`
 | created_at | timestamptz | not null |
 
 Primary key: `(question_id, user_id)`
+
+### `reports`
+
+Abuse reports (spec 026, migration `0013_onboarding-and-reports.sql`).
+
+| column | type | note |
+|---|---|---|
+| id | uuid pk |  |
+| room_id | uuid fk study_rooms(id) | not null, cascade |
+| reporter_user_id | uuid fk users(id) null | set null on delete; never sent |
+| reported_user_id | uuid fk users(id) null | set null on delete; never sent for an anonymous question |
+| target_type | varchar(20) | `message`, `question`, `user` |
+| target_id | uuid | not null, no fk |
+| reason | varchar(500) | not null |
+| content | text null | copy of the text when reported; null for a user |
+| is_anonymous | boolean | not null, default false |
+| created_at | timestamptz | not null |
+
+Unique: `(reporter_user_id, room_id, target_type, target_id)`. Index: `(room_id, created_at)`
 
 ### `shared_notes` [REMOVED]
 

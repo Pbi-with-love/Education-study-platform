@@ -91,6 +91,7 @@ Stretch target 25 of 34 insights by morning, run on the normal cycle without ask
 - 19:32: merged 024b (1334a8c): password hashing in a worker thread, login limit also while Redis is down; backend only, no migration.
 - 19:52: merged 025 (e3cc49f): rhythm, Explore filters, preview, silent entry; migration 0012.
 - 20:18: merged 027 (6cccdc2): goals, questions and session summary in the frontend; two review rounds; no migration.
+- 21:14: merged 026 (e9e2a4a): onboarding, time zone, deleting messages and questions, reports; backend only; migration 0013 joins the list to apply to the remote database. Work was paused from 20:41 to 21:14 because of the battery.
 
 ## Later / open points
 - The toast for the very first achievement is missed when the award is sent before the socket is connected (2 of 3 live runs; it is in the profile). 028 narrows this; notifications (035, 040) could close it.
@@ -103,3 +104,5 @@ Stretch target 25 of 34 insights by morning, run on the normal cycle without ask
 - In a chill room the host still sees the phase buttons (027; fix in 028).
 - Chat looks locked in a break during PROBLEM although the server allows it (027; fix in 028).
 - Viewers must join with `silent: true` (028).
+- A person with a very long history who keeps switching time zones, or joining and leaving, can delay other people's events by tens of seconds: merge pending recomputes per user, or limit the rate (026).
+- The report limit counts refused and repeated tries too (026).

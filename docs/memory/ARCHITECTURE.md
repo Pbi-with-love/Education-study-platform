@@ -33,7 +33,7 @@ Modular monolith since spec 014b. `backend/src` holds only:
 
 ## Events and progress (spec 019)
 - `platform/events.ts` alone names `domain_events`: `recordEvents(tx, …)` writes in the caller's transaction, `processEvents` handles waiting rows one transaction each, giving up after 5 attempts. Ticker job `events`, every 1 s.
-- `sessions` records `session.joined`, `session.left`, `session.ended`, `focus.completed`; `progress` handles `session.joined`, `session.left` and `focus.completed`; one refresh there also fills topic progress, achievements and the activity feed, and records `achievement.unlocked`, whose handler sends `achievement:unlocked` to the user's sockets (spec 019b).
+- `sessions` records `session.joined`, `session.left`, `session.ended`, `focus.completed`; `identity` records `user.timezone_changed`; `progress` handles `session.joined`, `session.left`, `focus.completed` and `user.timezone_changed` (recomputes all days); one refresh there also fills topic progress, achievements and the activity feed, and records `achievement.unlocked`, whose handler sends `achievement:unlocked` to the user's sockets (spec 019b).
 - `progress` recomputes a user's `user_daily_metrics` from stays and pomodoro segments (`sessions.studyDays`); nothing is estimated. `npm run progress:rebuild -w backend` recomputes everyone.
 
 ## Goals and summary (spec 023)
@@ -41,8 +41,8 @@ Modular monolith since spec 014b. `backend/src` holds only:
 - `sessions/summary.ts`: `GET /api/sessions/:sessionId/summary` (router `sessionRoutes`, mounted at `/api/sessions`), only for someone who attended, computed on read and writing nothing. Feed rows carry `entity_id`, the session id for `session_studied`.
 
 ## Questions and the snapshot (spec 024)
-- `discussion/questions.ts` holds questions, votes and accepted answers; an answer is a chat message with `question_id`. The query for sending never returns the author of an anonymous question. `sessions` gets `roomQuestions` and `questionCounts` as ports.
-- The `room:join` snapshot is read at most 3 times, again while goal, question or session-end events went to the socket during the read. Only the events of the last read are replayed after it, the latest per key.
+- `discussion/questions.ts` holds questions, votes and accepted answers; an answer is a chat message with `question_id`. The query for sending never returns the author of an anonymous question; only `reportedContent`, for storing a report, reads it for someone else. `sessions` gets `roomQuestions` and `questionCounts` as ports.
+- The `room:join` snapshot is read at most 3 times, again while goal, question, deletion or session-end events went to the socket during the read. Only the events of the last read are replayed after it, the latest per key.
 
 ## Passwords and login limit (spec 024b)
 - `identity/passwords.ts` hashes and compares in one worker thread (`passwordWorker.ts`): 32 places, of which registrations hold at most 16; when full, 429 `RATE_LIMITED`.
@@ -54,6 +54,12 @@ Modular monolith since spec 014b. `backend/src` holds only:
 - One entry policy, `canEnter`, takes `silent`, which skips only `ROOM_FULL`. A silent join or `lurk: true` needs no member row and writes none; a viewer of a private room sends the invite code again on every reconnect. History reading uses the same rule.
 - Chat is locked only in `PROBLEM` outside a break (`canChat`, fed by `sessions.rhythm`). Phases include `SUMMARY`.
 - Chill rooms (`room_type = 'chill'`) have no phase; only `rooms` knows (`isChill`), and the stored phase stays `PROBLEM` and is sent as `null`.
+
+## Onboarding, deleting and reports (spec 026)
+- `identity/onboarding.ts`: answers are on `user_profiles` (`topic_ids`, `study_level`, `study_goal`); done is `users.onboarding_stage = 'completed'`. `rooms` supplies the active topics; `GET /api/rooms?sort=for_you` asks `identity` for the user's topic ids.
+- Time zone: onboarding, register, login and refresh take `timeZone`, stored only if both `Intl` and Postgres know it. Study days and streak are days in that zone (UTC until set).
+- `message:delete` and `question:delete` (author, host or moderator) only set `deleted_at`; the text stays stored. Both are replayed after a join snapshot.
+- `rooms/reports.ts`: `POST /api/reports` copies the text (port `reportedContent`, supplied by `discussion`); host and moderators list them. No answer names the reporter, an anonymous author, or a report about the reader. 10 per user per 10 minutes, in process memory.
 
 ## FE modules
 `pages/` (Landing, Login, Explore, Dashboard, Profile, StudyRoom: thin page shells), `features/<area>/` (explore, landing, profile, room, see below, and session-summary), `app/` (spec 020: `providers`, `router`, `session`, and `layout`, the app shell), `components/layout` (Sidebar, Topbar), `services/` (API calls; query keys and options in `queries.ts`), `lib/` (http with token refresh, socket, `queryClient`), `types/` (UI-only types; wire types come from `@nexus/contracts`).
