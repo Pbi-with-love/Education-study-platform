@@ -31,6 +31,7 @@ import { useLocalMedia } from '../media/useLocalMedia';
 import { useWebRtc } from '../media/useWebRtc';
 import type { RoomParticipant } from '../types';
 import type { StayEndCause } from './afterStay';
+import { canTurnCameraOn } from './entry';
 import { getGoalErrorMessage, getQuestionErrorMessage, ROOM_MESSAGES } from './messages';
 import {
   createRoomConnection,
@@ -192,6 +193,8 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
   const shownAchievementsRef = useRef<Set<string>>(new Set());
 
   const localMedia = useLocalMedia({
+    canUseCamera: () =>
+      canTurnCameraOn(selectOthers(stateRef.current), currentUserRef.current?.id ?? ''),
     onError: (message) => {
       setErrorMessage(message);
       toast(message);
