@@ -224,3 +224,52 @@ test.each([
     proxy.close();
   }
 });
+
+test('no orphan sockets while Redis is silent', async () => {
+  const target = new URL(redisUrl);
+  const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+  // The race hits about one client in eight, so run many at once, each behind its own proxy.
+  const clients = await Promise.all(Array.from({ length: 40 }, async () => {
+    const open = new Set<Socket>();
+    let connections = 0;
+    const proxy = createServer(socket => {
+      open.add(socket);
+      socket.on('error', () => {});
+      socket.on('close', () => open.delete(socket));
+      // Only the first connection reaches Redis; later handshakes are never answered.
+      if (++connections > 1) return void socket.resume();
+      const upstream = connect(Number(target.port), target.hostname);
+      socket.on('close', () => upstream.destroy());
+      socket.pipe(upstream).pipe(socket);
+    }).listen(0, '127.0.0.1');
+    await once(proxy, 'listening');
+    const address = proxy.address();
+    if (!address || typeof address === 'string') throw Error('No proxy port');
+    const local = new URL(redisUrl);
+    local.port = String(address.port);
+    const ensure = createRedis(local.href);
+    return { proxy, open, ensure, redis: await ensure(), connections: () => connections };
+  }));
+  try {
+    clients.forEach(({ open }) => [...open][0].resetAndDestroy());
+    await Promise.all(clients.map(async ({ ensure, connections }) => {
+      const until = Date.now() + 6000;
+      while (connections() < 4 && Date.now() < until) {
+        ensure().catch(() => {});
+        // The pace of incoming requests, not a wait for anything.
+        await new Promise(resolve => setTimeout(resolve, 5 + Math.random() * 39));
+      }
+    }));
+    expect(Math.min(...clients.map(client => client.connections()))).toBeGreaterThanOrEqual(4);
+    await expect.poll(() => Math.max(...clients.map(client => client.open.size)), { timeout: 3000 })
+      .toBeLessThanOrEqual(1);
+    // Whatever survives a disconnect belongs to nobody.
+    await Promise.all(clients.map(({ redis }) => redis.isOpen ? redis.disconnect() : undefined));
+    await expect.poll(() => clients.reduce((sum, client) => sum + client.open.size, 0), { timeout: 3000 })
+      .toBe(0);
+  } finally {
+    await Promise.all(clients.map(({ redis }) => redis.isOpen ? redis.disconnect() : undefined));
+    clients.forEach(({ open, proxy }) => { open.forEach(socket => socket.destroy()); proxy.close(); });
+    log.mockRestore();
+  }
+}, 15_000);
