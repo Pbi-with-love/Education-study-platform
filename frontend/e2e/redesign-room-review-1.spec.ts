@@ -304,7 +304,7 @@ test.describe('Spec 031c Review Round 1 fixes', () => {
     await expect(page.getByText(/Chat unlocked in DISCUSSION phase/i)).toBeVisible();
     await assertMessageInsideVisibleList(page, 'Review message #100:', '1440 locked');
 
-    sockLock.emit('room:phase', { roomId: fixturePublicRoom.id, phase: 'DISCUSSION' });
+    sockLock.emit('room:phase:changed', { roomId: fixturePublicRoom.id, phase: 'DISCUSSION' });
     await expect(page.locator('#room-chat-input')).toBeVisible();
     await assertMessageInsideVisibleList(page, 'Review message #100:', '1440 after unlock');
   });
