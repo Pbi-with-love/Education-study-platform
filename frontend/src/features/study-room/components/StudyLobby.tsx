@@ -144,10 +144,10 @@ export const StudyLobby: React.FC<StudyLobbyProps> = ({
                     </div>
 
                     <div className="flex flex-col sm:flex-row sm:items-center gap-3 shrink-0">
-                      <label className="inline-flex items-center gap-2 min-h-11 px-2 text-sm text-fg-muted cursor-pointer select-none">
+                      <label className="inline-flex items-center gap-2 min-h-11 px-2 text-sm text-fg-muted hover:text-fg transition-colors duration-150 select-none">
                         <input
                           type="checkbox"
-                          className="size-5 rounded accent-primary cursor-pointer"
+                          className="size-5 rounded accent-primary"
                           checked={lurkModeRoomId === room.id}
                           onChange={(e) => onLurkModeChange(e.target.checked ? room.id : null)}
                         />

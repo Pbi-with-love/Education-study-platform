@@ -3,15 +3,15 @@ import { cva, type VariantProps } from 'class-variance-authority';
 import { cn } from '../../lib/utils';
 
 const buttonVariants = cva(
-  'inline-flex shrink-0 items-center justify-center gap-2 rounded-xl text-base font-bold whitespace-nowrap transition-colors duration-150 disabled:pointer-events-none disabled:opacity-50 disabled:cursor-not-allowed [&_svg]:pointer-events-none [&_svg]:shrink-0',
+  'inline-flex shrink-0 items-center justify-center gap-2 rounded-xl text-base font-bold whitespace-nowrap disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0',
   {
     variants: {
       variant: {
-        default: 'bg-primary text-primary-ink hover:bg-primary-hover active:bg-primary-active',
-        soft: 'bg-primary-tint text-primary hover:bg-primary-tint-hover active:bg-surface-3',
-        secondary: 'bg-surface-2 border border-control text-fg hover:bg-surface-3 active:bg-surface-3',
-        ghost: 'text-fg-muted hover:bg-surface-2 hover:text-fg active:bg-surface-3',
-        destructive: 'bg-danger-tint text-danger hover:bg-danger hover:text-primary-ink',
+        default: 'bg-primary text-primary-ink enabled:hover:bg-primary-hover enabled:active:bg-primary-active',
+        soft: 'bg-primary-tint text-primary enabled:hover:bg-primary-tint-hover enabled:active:bg-primary-tint-active',
+        secondary: 'bg-surface-2 border border-control text-fg enabled:hover:bg-surface-2-hover enabled:hover:border-fg-muted enabled:active:bg-surface-2-active',
+        ghost: 'text-fg-muted enabled:hover:bg-surface-2 enabled:hover:text-fg enabled:active:bg-surface-3 enabled:active:text-fg',
+        destructive: 'bg-danger-tint text-danger enabled:hover:bg-danger enabled:hover:text-primary-ink enabled:active:bg-danger-active enabled:active:text-primary-ink',
       },
       size: {
         default: 'min-h-11 px-4 py-2',

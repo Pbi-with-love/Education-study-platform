@@ -72,7 +72,7 @@ const Topbar: React.FC<TopbarProps> = ({
                 aria-label="Clear search"
                 title="Clear search"
                 onClick={() => onSearch && onSearch('')}
-                className="absolute right-0 top-1/2 -translate-y-1/2 size-11 flex items-center justify-center rounded-xl text-fg-subtle hover:text-fg transition-colors duration-150"
+                className="absolute right-0 top-1/2 -translate-y-1/2 size-11 flex items-center justify-center rounded-xl text-fg-subtle hover:bg-surface-2 hover:text-fg active:bg-surface-3"
               >
                 ✕
               </button>

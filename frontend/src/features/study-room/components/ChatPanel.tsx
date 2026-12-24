@@ -135,13 +135,13 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
                       aria-pressed={Boolean(myReact)}
                       aria-label={`React with ${emoji}${count > 0 ? ` (${count})` : ''}`}
                       onClick={() => onReaction(message.id, emoji)}
-                      className="min-w-11 min-h-11 lg:min-w-8 lg:min-h-8 inline-flex items-center justify-center rounded-full p-1 transition-colors duration-150"
+                      className="group min-w-11 min-h-11 lg:min-w-8 lg:min-h-8 inline-flex items-center justify-center rounded-full p-1"
                     >
                       <span
-                        className={`h-7 px-2 rounded-full inline-flex items-center justify-center gap-1 text-xs border ${
+                        className={`h-7 px-2 rounded-full inline-flex items-center justify-center gap-1 text-xs border transition-colors duration-150 ${
                           myReact
-                            ? 'bg-primary-tint border-control text-fg'
-                            : 'bg-surface-2 border-transparent text-fg-muted hover:bg-surface-3 hover:text-fg'
+                            ? 'bg-primary-tint border-control text-fg group-hover:bg-primary-tint-hover group-active:bg-primary-tint-active'
+                            : 'bg-surface-2 border-transparent text-fg-muted group-hover:bg-surface-2-hover group-hover:text-fg group-active:bg-surface-1'
                         }`}
                       >
                         {emoji}
@@ -165,7 +165,7 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
               const last = messages[messages.length - 1];
               if (last) onReaction(last.id, '❓');
             }}
-            className="w-full min-h-11 px-3 py-2 rounded-xl bg-surface-2 text-fg-muted text-xs hover:bg-surface-3 hover:text-fg transition-colors duration-150 text-center"
+            className="w-full min-h-11 px-3 py-2 rounded-xl bg-surface-2 text-fg-muted text-xs hover:bg-surface-2-hover hover:text-fg active:bg-surface-1 text-center"
           >
             ❓ I don&apos;t understand the last message
           </button>
@@ -191,10 +191,10 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
                   aria-pressed={chatContext === ctx.emoji}
                   onClick={() => onChatContextChange(ctx.emoji)}
                   title={ctx.label}
-                  className={`min-h-11 px-1 rounded-xl text-xs font-bold flex items-center justify-center gap-1 transition-colors duration-150 border ${
+                  className={`min-h-11 px-1 rounded-xl text-xs font-bold flex items-center justify-center gap-1 border ${
                     chatContext === ctx.emoji
-                      ? 'bg-surface-3 border-control text-fg'
-                      : 'bg-surface-2 border-transparent text-fg-muted hover:bg-surface-3 hover:text-fg'
+                      ? 'bg-surface-3 border-control text-fg hover:bg-surface-3-hover active:bg-surface-3-active'
+                      : 'bg-surface-2 border-transparent text-fg-muted hover:bg-surface-2-hover hover:text-fg active:bg-surface-1'
                   }`}
                 >
                   <span>{ctx.emoji}</span>

@@ -38,7 +38,14 @@ Selected in Step 1 with the highest evaluation score (**9/10**) on Explore (`exp
 | `chart` | Dashboard Study Velocity bars | Two tones of `primary` |
 
 - **Per screen:** `mark` plus at most **one** more (`explore`, `profile`, `study-room`, `404` use `mark` only). Forbidden on text, borders, buttons, cards, badges, avatars, icons, tabs, dialogs. Zero `blur-*`, `backdrop-blur-*`, or coloured shadows.
-- **Motion:** `duration-150` colour changes, `duration-200` open/close; no `transition-all`, no hover lift, no `animate-pulse`; `prefers-reduced-motion: reduce` disables transitions and animations.
+- **Motion:** `--duration-interact` (`150ms`) with `--ease-interact` (`cubic-bezier(0.2, 0, 0, 1)`) for control colour/opacity/press transitions, `duration-200` open/close; no `transition-all`, no hover lift on cards/rows, no `animate-pulse`; `prefers-reduced-motion: reduce` disables transitions, animations, and press movement.
+
+## Interaction
+- **Tokens:** `--duration-interact: 150ms`, `--ease-interact: cubic-bezier(0.2, 0, 0, 1)`.
+- **Cursor (`@layer base`):** Controls (`button`, `a[href]`, `summary`, `select`, button/checkbox/radio/file inputs, wrapping checkbox/radio `label`, ARIA interactive roles) use `pointer`; disabled controls and disabled inputs/textareas use `not-allowed` (never `pointer-events-none`). No `cursor-pointer` or `cursor-default` classes on controls.
+- **Hover (`(hover: hover)` only):** Every enabled control (including selected/active ones) changes fill, border, or text by `>= 10` CIE76 Delta E (logo mark shifts opacity `<= 0.85`; checkboxes react via wrapping `label`); inputs/select triggers shift border by `>= 10` Delta E. Non-clickable cards/rows never react.
+- **Press:** Buttons, links, tabs, and `[role="button"]` differ in colour from hover and translate `1px` down (`transform: translateY(1px)`, `<= 2px` edge delta), suppressed under `prefers-reduced-motion: reduce` (colour still changes).
+- **Disabled:** Zero hover or press feedback; clicks do nothing; contrast and `:focus-visible` ring hold in every state.
 
 ## Type Scale (Self-hosted `.woff2` in `src/assets/fonts/`)
 - **Faces:** `Bricolage Grotesque` (700, `--font-display`), `Work Sans` (400 & 700, `--font-sans` and `--font-mono`; keep `.font-mono` class only on room timer). Zero external Google Font requests.
@@ -57,7 +64,7 @@ Selected in Step 1 with the highest evaluation score (**9/10**) on Explore (`exp
 | `Button` | `default`, `soft`, `secondary`, `ghost`, `destructive`; `default` (44px, `px-4`), `lg` (48px, `px-6`), `icon` (`size-11`) | `rounded-xl`, `text-base font-bold`, `gap-2`, 20px icons; never override height/radius/colour on pages |
 | `Input` / `Textarea` | 48px (`h-12`) / `min-h-24` | `bg-surface-2`, `border-control`, `rounded-xl`, `px-4` (`pl-12` with icon), `text-base`, `hover:border-fg-muted`, `aria-invalid:border-danger` |
 | `Label` | Single | `text-sm font-bold text-fg`, sentence case, `mb-2` (8px) above field |
-| `Card` / `CardTitle` | Flat `.glass` (`bg-surface-1 border border-line`) | `rounded-2xl p-4 md:p-6`; title `text-xl font-display font-bold`; no hover lift |
+| `Card` / `CardTitle` | Flat `.glass` (`bg-surface-1 border border-line`) | `rounded-2xl p-4 md:p-6`; title `text-xl font-display font-bold`; non-interactive (no pointer cursor, no hover/press state) |
 | `Badge` | `neutral`, `primary`, `accent`, `success`, `warning`, `danger`, `info` (`secondary`/`outline` -> `neutral`) | `h-6 px-2 rounded-full text-xs font-normal`, tint + hue text, no border, no pointer cursor |
 | `Tabs` | Segmented (`TabsList`, `TabsTrigger`, `TabsContent`) | `bg-surface-2 p-1 rounded-full`; trigger `min-h-11 rounded-full`; active `bg-surface-3 text-fg` |
 | `Dialog` / `Sheet` | Max `448px` (`max-w-md`), mobile `100vw - 32px` | Opaque `bg-surface-1 rounded-2xl border-line p-4 sm:p-6`, `bg-backdrop`, `shadow-overlay`, scrollable |

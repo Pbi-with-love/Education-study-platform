@@ -64,10 +64,10 @@ export const QuizModal: React.FC<QuizModalProps> = ({
                         type="button"
                         aria-pressed={quizAnswers[qi] === oi}
                         onClick={() => onSelectAnswer(qi, oi)}
-                        className={`min-h-11 px-3 py-2 rounded-xl text-sm text-left transition-colors duration-150 border ${
+                        className={`min-h-11 px-3 py-2 rounded-xl text-sm text-left border ${
                           quizAnswers[qi] === oi
-                            ? 'border-control bg-surface-3 text-fg font-bold'
-                            : 'border-line bg-surface-2 text-fg-muted hover:bg-surface-3 hover:text-fg'
+                            ? 'border-control bg-surface-3 text-fg font-bold hover:bg-surface-3-hover active:bg-surface-3-active'
+                            : 'border-line bg-surface-2 text-fg-muted hover:bg-surface-2-hover hover:text-fg active:bg-surface-1'
                         }`}
                       >
                         {opt}

@@ -54,7 +54,7 @@ const ActiveRoomsSection: React.FC<ActiveRoomsSectionProps> = ({
           {filteredRooms.map((room) => (
             <div
               key={room.id}
-              className="p-4 md:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 hover:bg-surface-2 transition-colors duration-150"
+              className="p-4 md:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
             >
               <div className="min-w-0 flex-1">
                 <h4
