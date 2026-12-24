@@ -23,8 +23,8 @@ Base URL `http://127.0.0.1:4000` (FE: `VITE_API_BASE_URL`). JSON bodies. `undefi
 - `Room`: `{ id, title, slug, description, roomType, difficultyLevel, visibility, status, hostUserId, hostName, topic, participantCount: number, joinedAt?, lastJoinedAt?, coverImageUrl, activeSessionId, createdAt }` (`joinedAt`/`lastJoinedAt` only present in lobby `history`). Spec 016 adds `maxCapacity: number`. Spec 025 adds `state: 'focusing'|'break'|'open'` (the live timer is a focus, a break, or there is none), and in lists `participantCount` is the number of people online now (no viewers, nobody who dropped)
 - `Participant`: `{ socketId, userId, username, displayName, avatarUrl, headline, level, isMicOn, isCameraOn, isScreenSharing, status: 'coding'|'reading'|'stuck' }`
 - `LiveParticipant` (one per user; implemented, spec 017): `{ userId, username, displayName, avatarUrl, headline, level, role: 'host'|'moderator'|'member', connected: boolean, socketId: string|null, isMicOn, isCameraOn, isScreenSharing, status }`. `socketId` is the user's newest socket, for signalling only. While the user is away for up to 30 s: `connected: false`, `socketId: null`, media `false`, status `'reading'`
-- `RoomSnapshot` (implemented, specs 017 and 018, except the fields of later specs): `{ roomId, sessionId: string|null (null: only viewers are there), isLurker, phase, timer: PomodoroState|null, participants: LiveParticipant[] (yourself included unless you lurk), viewerCount: number, messages: [{ id, body, messageType, createdAt, senderUserId, senderName, senderAvatarUrl, reactions: [{ reaction, userId, username }] }] (last 50, oldest first), serverTime: number (ms epoch) }`. Spec 018 adds `controllerUserId: string|null` (implemented). Spec 023 adds `goals: [{ userId, goals: Goal[] }]` (everyone with goals in this session, also people who left) (implemented). Spec 024 adds `questions: Question[]` (newest 100 of this session, oldest first), `myQuestions: { askedIds: string[], votedIds: string[] }` (yours only) and `questionId: string|null` in each message. Spec 033 adds `groupId: string|null` (the group this room belongs to)
-- `Question` (agreed, spec 024): `{ id, body, isAnonymous, author: { userId, displayName, avatarUrl } | null, createdAt, voteCount, answerCount, acceptedAnswer: { messageId, body, createdAt, senderUserId, senderName, senderAvatarUrl } | null }`. `author` is always `null` when `isAnonymous`; it is also `null` for a deleted account. The same object goes to everybody
+- `RoomSnapshot` (implemented, specs 017 and 018, except the fields of later specs): `{ roomId, sessionId: string|null (null: only viewers are there), isLurker, phase, timer: PomodoroState|null, participants: LiveParticipant[] (yourself included unless you lurk), viewerCount: number, messages: [{ id, body, messageType, createdAt, senderUserId, senderName, senderAvatarUrl, reactions: [{ reaction, userId, username }] }] (last 50, oldest first), serverTime: number (ms epoch) }`. Spec 018 adds `controllerUserId: string|null` (implemented). Spec 023 adds `goals: [{ userId, goals: Goal[] }]` (everyone with goals in this session, also people who left) (implemented). Spec 024 adds `questions: Question[]` (newest 100 of this session, oldest first), `myQuestions: { askedIds: string[], votedIds: string[] }` (yours only) and `questionId: string|null` in each message (implemented). Spec 033 adds `groupId: string|null` (the group this room belongs to)
+- `Question` (implemented, spec 024): `{ id, body, isAnonymous, author: { userId, displayName, avatarUrl } | null, createdAt, voteCount, answerCount, acceptedAnswer: { messageId, body, createdAt, senderUserId, senderName, senderAvatarUrl } | null }`. `author` is always `null` when `isAnonymous`; it is also `null` for a deleted account. The same object goes to everybody
 - `Goal` (implemented, spec 023): `{ id, text, done: boolean }`, in the order the user chose
 - `PomodoroState`: `{ roomId, cycleType: 'focus'|'short_break'|'long_break', endsAt: number(ms epoch)|null, status: 'running'|'paused', remainingMs: number|null }`
 - Bearer auth (`Authorization: Bearer <accessToken>`, JWT 15 min): failures → 401 `{ ok: false, message: 'Access token is required.' | 'User not found.' | 'Invalid or expired access token.' }`
@@ -51,9 +51,9 @@ Clients branch on `code`, never on `message`. `packages/contracts` exports the u
 | `PEER_NOT_FOUND` | signalling target is not a socket in the same room |
 | `INVALID_STATE` | pause, resume or cancel when the timer cannot do it; spec 018: also start while a timer is live, and start or `room:phase:set` without an open session; spec 023: a goal command after the session ended |
 | `GOAL_NOT_FOUND` | a goal id that is not the sender's own in the current session (implemented, spec 023) |
-| `QUESTION_NOT_FOUND` | a question that is not in the room's current session (agreed, spec 024) |
-| `OWN_QUESTION` | voting on your own question (agreed, spec 024) |
-| `NOT_ASKER` | `question:accept` from someone who neither asked nor controls the room now (agreed, spec 024) |
+| `QUESTION_NOT_FOUND` | a question that is not in the room's current session (implemented, spec 024) |
+| `OWN_QUESTION` | voting on your own question (implemented, spec 024) |
+| `NOT_ASKER` | `question:accept` from someone who neither asked nor controls the room now (implemented, spec 024) |
 | `NOT_CONTROLLER` | a phase or pomodoro event from someone who does not control the room now; message `'Someone else controls the room right now.'` (implemented, spec 018) |
 | `RATE_LIMITED` | over 5 chat messages per 5 s per user, or 500 events per 10 s per socket; spec 024: over 5 questions per 60 s per user |
 | `NOT_YOUR_MESSAGE` / `NOT_YOUR_QUESTION` | `message:delete` / `question:delete` from someone who is not its author, the host or a moderator, also when they control the room for now (agreed, spec 026) |
@@ -168,20 +168,20 @@ Used by HTTP with the status shown, and by the `room:join` ack where marked.
 
 ### POST /api/rooms/:roomId/join
 - Request: Bearer; body optional: `{ inviteCode?: string (≤64) }` (spec 016b; ignored when the user may enter without it)
-- Response: 200 `{ ok: true, room: Room (participantCount: 0), sessionId, unlockedAchievement: { name, description, code, rarity } | null, messages: [{ id, body, messageType, createdAt, senderUserId, senderName, senderAvatarUrl }] }` (last 50, oldest first; opens a session if none is open). Spec 024: each message has `questionId: string|null`
+- Response: 200 `{ ok: true, room: Room (participantCount: 0), sessionId, unlockedAchievement: { name, description, code, rarity } | null, messages: [{ id, body, messageType, createdAt, senderUserId, senderName, senderAvatarUrl }] }` (last 50, oldest first; opens a session if none is open). Spec 024: each message has `questionId: string|null` (implemented)
 - Errors: 404 `'Room not found.'`; 409 `'This room is closed.'` when the room's `status` is not `'active'` (archived or paused; no member row, session or session row is written) (spec 010). Spec 016, first match wins, nothing is written: 404 `ROOM_NOT_FOUND`, 409 `ROOM_CLOSED`, 403 `BANNED`, 403 `INVITE_REQUIRED` (room not public, caller neither host nor active member; with a bad code `INVITE_INVALID`, spec 016b), 409 `ROOM_FULL` (never for the host or someone already inside)
 - Joining never changes an existing role (spec 016)
 - Spec 033: a member of the group that the room belongs to never needs an invite, here, in the preview, in `room:join` and for messages
 - Spec 025: `silent?: boolean` in the body. `true`: checks entry without `ROOM_FULL`, writes nothing, makes nobody a member; `sessionId` is `null` if no session is open. Then send `room:join` with `lurk: true`
 - Spec 019b: `unlockedAchievement` is deprecated and always `null`; listen to the socket event `achievement:unlocked`
-- Status: agreed (specs 024, 025; without those notes: implemented, specs 001, 010, 016, 016b, 019b)
+- Status: agreed (spec 025; without that note: implemented, specs 001, 010, 016, 016b, 019b, 024)
 
 ### GET /api/rooms/:roomId/messages
 - Request: Bearer; query `before?`: id of a message in this room
 - Response: 200 `{ ok: true, messages: [as RoomSnapshot.messages] (the 50 just before it, or the newest 50; oldest first), hasMore: boolean }`. To fill a gap after a reconnect, start at the first message of the snapshot and go back until you meet a message you know
 - Errors: 400 `INVALID_INPUT`; the refusals of `POST /api/rooms/:roomId/join` except `ROOM_FULL`; 403 `NOT_A_MEMBER` `'You are not a member of this room.'`; 404 `MESSAGE_NOT_FOUND` `'Message not found.'`
 - Spec 025: whoever may watch the room may read (no `NOT_A_MEMBER` any more); query `inviteCode?` for a viewer of a private room
-- Status: agreed (spec 025; without that note: implemented, spec 018b)
+- Status: agreed (spec 025; without that note: implemented, specs 018b, 024; messages have `questionId`)
 
 ### POST /api/rooms/:roomId/invites
 - Request: Bearer (host or moderator); no body
@@ -243,7 +243,7 @@ Used by HTTP with the status shown, and by the `room:join` ack where marked.
 - Attended = was visibly in the room; a viewer has not attended and is not listed
 - Errors: 400 `INVALID_INPUT`; 404 `SESSION_NOT_FOUND`; 403 `BANNED` (attended, but banned from the room now)
 - The session id comes from `RoomSnapshot.sessionId`, later from `entity_id` in `GET /api/users/feed`
-- Status: agreed (spec 024: `questions`; without that: implemented, spec 023)
+- Status: implemented (specs 023, 024)
 
 ### GET /api/users/profile
 - Request: Bearer
@@ -419,7 +419,7 @@ Status of every event: implemented (spec 001 baseline); the spec 006 notes below
 - **Anonymity:** the server never sends who asked an anonymous question, who voted, or who accepted. Clients know their own questions only from `askedIds`. In a small room people may still guess; the UI should say so, and also that an answer to your own question shows your name.
 - Answers are chat messages: `chat:new` has `questionId: string|null`. After a reconnect only answers among the last 50 messages come back; `answerCount` and `acceptedAnswer` are always complete.
 - Questions belong to one session; drop them on `session:ended`.
-- Status: agreed (spec 024)
+- Status: implemented (spec 024)
 
 ### Deleting messages and questions
 - Client → server `message:delete` `{ roomId, messageId }`: the sender, the host or a moderator; controlling the room is not enough. Lurkers `READ_ONLY`, others `NOT_YOUR_MESSAGE`, not in this room `MESSAGE_NOT_FOUND`. Repeating it acks ok.
