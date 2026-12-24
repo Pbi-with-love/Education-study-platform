@@ -21,6 +21,8 @@ A group sees its shared week and can agree on a friendly challenge with another 
 - [ ] No new Sidebar entry and no new route. In "About" of the group page (039), after the streak: "This week", then "Challenge". `/people` gets a fifth tab, "Ranking" (`?tab=ranking`), after "Followers".
 - [ ] With five tabs at 375 px the page does not scroll sideways; the row of tabs may scroll within itself, and the current tab is brought into view.
 
+"Owner" below is `role: 'owner'` of the group (038). A moderator sees and may do here what a member does.
+
 ### This week (every member)
 - [ ] "3 h 20 min of timer time together" (`formatMinutes`), and with a goal "of 10 h", a bar that stops at full, and at or above the goal the text "Goal reached." The same is readable without the bar.
 - [ ] The week as dates in the group's `timeZone`, last day included: "Mon 21 Dec to Sun 27 Dec, Asia/Ho_Chi_Minh".
@@ -102,7 +104,7 @@ Worker commits `test(053)` red first; tests are read-only after that commit. Fak
 
 **New**
 - `frontend/tests/groups/challenge-rules.test.ts`: every row of the outcome table with the 0 cases; totals shown or not for each state and `asOf`; week dates in `Asia/Ho_Chi_Minh` and `America/New_York`, over a clock change and a year's end; goal input at 29, 30, 2400, 2401, empty, 30.5.
-- `frontend/tests/groups/week-goal.test.tsx` (`<App/>`): without and with a goal, reached, above; set, change, remove, refusal; member and owner; loading without digits, failing alone.
+- `frontend/tests/groups/week-goal.test.tsx` (`<App/>`): without and with a goal, reached, above; set, change, remove, refusal; as owner, moderator and member; loading without digits, failing alone.
 - `frontend/tests/groups/challenge.test.tsx`: none, first day, running, each outcome, stopped; **won and lost differ only in the sentence and the numbers**; our group first in both; none of the words of rule 1 in any state; make, copy, renew, withdraw; code, preview, start, "Not now"; each refusal; stop; the code in no URL, storage, console or cache; double clicks; `group:changed` with an open dialog; owner handed over.
 - `frontend/tests/social/ranking.test.tsx`: off; on with a place, without one, with 0; empty `top`; ties; the same HTML for `place: null` whatever `top` holds outside the list; week text in two time zones; the switch, before it is on, and the tab both say that private and group rooms count and that friends see only the total; no text on either says that only public rooms count here; the switch on, off, refused, double click, not touching the others; unfollowing loads it again.
 - `frontend/e2e/challenge-ranking.spec.ts`: set a goal, make a code, accept one, stop, switch on the ranking and read it, by keyboard at 1440 px and at 375 px; axe and overflow at 375, 768 and 1440 on every state and dialog, with the long data; the five tabs at 375.

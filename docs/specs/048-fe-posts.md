@@ -43,7 +43,7 @@ A learner writes a post around notes they pinned, the people quoted read it befo
 | `declined` | "<contributor> does not want this to be public. Readers don't see it." |
 | `none` | "You stopped showing this. Readers don't see it." |
 
-- [ ] The author's menu: "Edit", "Delete post". Everyone else's: "Report", with the text of 047 for the board ("... about posts yet ...").
+- [ ] The author's menu: "Edit", "Delete post". Everyone else's: "Report", with the text of 047 for the board. The admin list of reports (056) names the kind "Post"; hiding one says "Its quotes are hidden with it."
 - [ ] Delete asks first: "This erases the post and its helpful marks. Your notes stay in My notes, but the quotes are no longer public." Afterwards `/posts?mine=true`, replacing the page in the history.
 - [ ] `isCovered`: the cover of 046 on cards and page; title, text, excerpt and quotes are not in the HTML before the click.
 - [ ] `POST_NOT_FOUND` or a malformed id: "We could not find this post." with "Back to posts".
@@ -110,7 +110,7 @@ pages/{Posts,Post,PostEditor}.tsx, services/postService.ts
 - **Known limit:** two tabs that edit the same post overwrite each other; the last one wins, as the API has it.
 
 ## Scope
-- May edit: `frontend/src/features/posts/**` (new), `frontend/src/pages/{Posts,Post,PostEditor}.tsx` (new), `frontend/src/pages/Notes.tsx`, `frontend/src/services/{postService,noteService}.ts` (`postService` new), `frontend/src/app/**`, `frontend/src/components/layout/{Sidebar,CommunityNav}.tsx`, `frontend/src/components/ui/**` (missing variants only), `frontend/src/features/notes/**`, `frontend/src/features/social/FeedPost.tsx`, `frontend/src/features/settings/**` (the sentence, removing drafts), `frontend/src/lib/errors.ts`, `frontend/src/types/ui.ts`, `artifacts/screenshots/048/**`, the tests below
+- May edit: `frontend/src/features/posts/**` (new), `frontend/src/pages/{Posts,Post,PostEditor}.tsx` (new), `frontend/src/pages/Notes.tsx`, `frontend/src/services/{postService,noteService}.ts` (`postService` new), `frontend/src/app/**`, `frontend/src/components/layout/{Sidebar,CommunityNav}.tsx`, `frontend/src/components/ui/**` (missing variants only), `frontend/src/features/notes/**`, `frontend/src/features/social/FeedPost.tsx`, `frontend/src/features/settings/**` (the sentence, removing drafts), `frontend/src/features/admin/**` (the kind), `frontend/src/lib/errors.ts`, `frontend/src/types/ui.ts`, `artifacts/screenshots/048/**`, the tests below
 - Must not touch: any `package.json` or lockfile, any baseline image, `packages/**`, `backend/**`, `docs/**`, other features and pages
 
 ## Tests (written test-first by the area worker)
@@ -123,6 +123,7 @@ Worker commits `test(048)` red first; tests are read-only after that commit. Fak
 - `frontend/tests/posts/editor.test.tsx`: publish; limits; 10 notes; each refusal with everything kept; edit sends only changes; the warning comes and goes with the text; a post without notes left; a stranger; focus reload does not overwrite.
 - `frontend/tests/posts/draft.test.tsx`: refresh for new and edit; another version; another user in the same tab; saved, discarded, logout, account deleted; storage that throws; no note text in storage; a chosen note on page 3 and one that is gone; `?note=`.
 - `frontend/tests/posts/plain-text.test.tsx`: `<script>`, `<img onerror>`, markdown and a `javascript:` link in title, text, excerpt and quote stay text in card, page, feed and consent dialog.
+- `frontend/tests/admin/post-reports.test.tsx`: the kind, its words and actions.
 - `frontend/tests/notes/quote-consent.test.tsx`: agree sends the version of the loaded post, also when the list has an older one; `POST_CHANGED`, then agree to the new one; post gone, failed to load, covered; no reload on focus; no, take back, agree after all; a note without a post as before.
 - `frontend/tests/notes/note-in-post.test.tsx`: "My notes" with `post` in each status, the link, the menu entry gone; the group's notes show nothing of it.
 - `frontend/e2e/posts.spec.ts`: write, refresh, publish, read and agree, mark, edit, delete, by keyboard at 1440 px and at 375 px; axe and overflow at 375, 768 and 1440 on all pages, menus and dialogs, with the long data.

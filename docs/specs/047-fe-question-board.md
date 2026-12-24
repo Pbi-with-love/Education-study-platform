@@ -52,7 +52,8 @@ Someone whose question found no answer in its room puts it on the board, and any
 
 ### Cover and report
 - [ ] `isCovered`: the cover of 046, "Reported by several people." with "Show anyway", in lists, on the page and on the accepted answer. The text is not in the HTML before the click. A covered question in the list leads to its page with "Open question".
-- [ ] "Report" opens the dialog of 029 with this text: "Nobody at Nexus reads reports about the board yet. When several people report a text, it is covered, and readers see it only after a click. Nobody is told who reported it."
+- [ ] "Report" opens the dialog of 029 with this text: "The admins of Nexus can read your report. They do not see who sent it, and nobody sees reports about themselves. When several people report a text, it is covered, and readers see it only after a click." It is the same for an anonymous question.
+- [ ] The admin list of reports (056) names the kinds "Board question" and "Board answer". Hiding a question there says "Its answers are hidden with it.", hiding an answer "If you restore it later, it is not the accepted one any more."; the text about votes is only for questions in a room. For an anonymous board question nobody is named and nothing offers to suspend anyone.
 
 ### My questions (`/board/mine`)
 - [ ] On top: "Only you see this page." Two sections, each with its own loading, error and empty state.
@@ -105,7 +106,7 @@ pages/{Board,BoardQuestion,MyQuestions}.tsx, services/boardService.ts, component
 - **No search, sorting, votes or sharing button.** Nobody asked.
 
 ## Scope
-- May edit: `frontend/src/features/board/**` (new), `frontend/src/pages/{Board,BoardQuestion,MyQuestions}.tsx` (new), `frontend/src/pages/{People,Profile,Notes}.tsx` (navigation, link), `frontend/src/services/boardService.ts` (new), `frontend/src/app/**`, `frontend/src/components/layout/{Sidebar,CommunityNav}.tsx`, `frontend/src/components/ui/**` (missing variants only), `frontend/src/features/{session-summary,notes}/**` (the link), `frontend/src/features/notifications/**` (the type), `frontend/src/features/settings/**` (the sentence), `frontend/src/features/chat/ReportDialog.tsx` and `index.ts` (text and target as props, if they are not yet), `frontend/src/lib/errors.ts`, `frontend/src/types/ui.ts`, `artifacts/screenshots/047/**`, the tests and baselines below
+- May edit: `frontend/src/features/board/**` (new), `frontend/src/pages/{Board,BoardQuestion,MyQuestions}.tsx` (new), `frontend/src/pages/{People,Profile,Notes}.tsx` (navigation, link), `frontend/src/services/boardService.ts` (new), `frontend/src/app/**`, `frontend/src/components/layout/{Sidebar,CommunityNav}.tsx`, `frontend/src/components/ui/**` (missing variants only), `frontend/src/features/{session-summary,notes}/**` (the link), `frontend/src/features/notifications/**` (the type), `frontend/src/features/settings/**` (the sentence), `frontend/src/features/admin/**` (the two kinds), `frontend/src/features/chat/ReportDialog.tsx` and `index.ts` (text and target as props, if they are not yet), `frontend/src/lib/errors.ts`, `frontend/src/types/ui.ts`, `artifacts/screenshots/047/**`, the tests and baselines below
 - Must not touch: any `package.json` or lockfile, `packages/**`, `backend/**`, `docs/**`, other features and pages
 
 ## Tests (written test-first by the area worker)
@@ -121,6 +122,7 @@ Worker commits `test(047)` red first; tests are read-only after that commit, exc
   2. The summary and "My notes" are identical with and without publishable questions, and `publishable` is requested only on `/board/mine`.
   3. After publishing, answering an own question, accepting and withdrawing: `document.title`, URL, both storages and the console hold neither the text nor the word "your question".
   4. A live `board_question_answered` makes no toast or status text; only the number goes up.
+- `frontend/tests/admin/board-reports.test.tsx`: both kinds with their words and actions; an anonymous question by two askers gives identical HTML.
 - `frontend/e2e/board.spec.ts`: publish, answer, accept, remove, withdraw, by keyboard at 1440 px and at 375 px; axe and overflow at 375, 768 and 1440 on all pages, menus and dialogs, with the long data.
 
 **Allowed edits to existing tests, all in `test(047)`**
@@ -160,7 +162,7 @@ The worker's proof is `e2e/board.spec.ts`. With the live backend, the **shipper 
 6. A answers, B removes it -> gone for all; A tries again -> "You cannot add another answer to this question."
 7. B answers their own question -> the name shows on the answer, the question stays "Anonymous".
 8. B withdraws -> C's page says "We could not find this question." after a focus change; B can publish it again.
-9. Three accounts made 8 days old with SQL report C's answer -> covered for all, text after a click. Save `covered.png`.
+9. Three accounts made 8 days old with SQL report C's answer -> covered for all, text after a click. Save `covered.png`. An admin finds the three reports and hides the answer -> gone for all.
 10. Flows 2, 3 and 5 at 375x812. Save `mobile-*.png`.
 
 ## Evidence required in worker_done (one consolidated report)

@@ -49,9 +49,10 @@ Hold the live room in one reducer fed by the snapshot, and bring the user back i
 
 | Cause | Result |
 |---|---|
-| refresh answers 401 | stay ends, `/login`, "Your session has ended. Please log in again."; after login the room's join screen. No further attempt |
+| refresh answers 401 or 403 | stay ends, `/login`; after login the room's join screen. No further attempt. The text for 401 is "Your session has ended. Please log in again.", for 403 the server's `message` |
 | refresh fails in another way, no connection, ack timeout, `INTERNAL`, `RATE_LIMITED` | next attempt |
-| handshake refused although the token is fresh, or the server itself disconnects the socket (`io server disconnect`) | lobby, "We could not reconnect you. Join the room again." No further attempt |
+| the server itself disconnects the socket (`io server disconnect`) | like a drop, with a new refresh first, so that the refresh can say why (055b); if it happens again before I am live, as in the next row |
+| handshake refused although the token is fresh | lobby, "We could not reconnect you. Join the room again." No further attempt |
 | `member:removed` `kicked` | lobby, "You were removed from this room. You can join it again." |
 | `member:removed` `banned`, ack `BANNED` | lobby, "You are banned from this room." |
 | `room:closed` | lobby, the event's `message` |
@@ -64,7 +65,7 @@ Hold the live room in one reducer fed by the snapshot, and bring the user back i
 - [ ] Ending a stay for any reason stops the camera, closes the peers and the socket, and removes all listeners. An ack or event that arrives later changes nothing and shows nothing.
 
 **Tokens (`lib/http.ts`)**
-- [ ] One exported `refreshSession()` is the only code that calls `/api/auth/refresh`; `http()`, `restoreSession()` and the reconnect use it. Its error carries `status`.
+- [ ] One exported `refreshSession()` is the only code that calls `/api/auth/refresh`; `http()`, `restoreSession()` and the reconnect use it. Its error carries `status`, `code` and the server's `message`.
 - [ ] Two tabs of one browser that come back together both stay logged in.
 
 **Clean-up**
@@ -86,7 +87,7 @@ features/room/
 - **`RoomProvider` sits in `app/layout.tsx`, above the routed pages.** Props: `currentUser` and `onSessionLost`. The shell reads the current room from `useRoom()`, which replaces 020's "current room changed" callback prop. A changed or missing `currentUser` ends the stay.
 - **`pages/StudyRoom.tsx`** only picks the view: logged out, join screen, lobby, room. It stays mounted and hidden on other pages as in 020, because the remote `<video>` elements also play the sound.
 - **The snapshot is read from the ack of `room:join`.** The server sends the same object as `room:snapshot`; we do not listen to it. One answer then covers success and refusal.
-- **We run the attempts ourselves:** `io(url, { autoConnect: false, transports: ['websocket'], reconnection: false, timeout: 5000 })`. The built-in reconnect cannot wait for a new token, or stop on a 401. Bind every listener before the first `connect()`. Emit `room:join` in the `connect` handler, not before.
+- **We run the attempts ourselves:** `io(url, { autoConnect: false, transports: ['websocket'], reconnection: false, timeout: 5000 })`. The built-in reconnect cannot wait for a new token, or stop on a 401 or 403. Bind every listener before the first `connect()`. Emit `room:join` in the `connect` handler, not before.
 - **A refused handshake** is `connect_error` with `socket.active === false`; do not read its message. With `active === true` it was only the network.
 - **`disconnectSocket()` must also stop a socket that is still connecting.**
 - **Two tabs:** the server replaces the refresh token on each use and clears the cookie on a 401, so two tabs refreshing at once would log the user out. Run the refresh inside `navigator.locks.request('nexus-refresh', ...)`, directly if `navigator.locks` does not exist (jsdom).
@@ -113,7 +114,8 @@ features/room/
 - **Split in two.** State and reconnect are one worker's job; lint, boundaries, pending chat, the achievement event and the quiz are 022b.
 - **Fixed 1 s between attempts,** no growing delay, because of the 3 s promise. Mark it `shortcut: fixed delay, add backoff when many users reconnect at once`.
 - **Always refresh before reconnecting,** even if the old token may still work: one rule, no clock check.
-- **Going to `/login` after a 401 applies to the room only.** Other pages keep today's behaviour (open question in 020).
+- **Any 403 from refresh ends the stay, whatever its code.** The server knows me and says no, so trying again is pointless. Spec 055b is the first to send one.
+- **Going to `/login` after a 401 or 403 applies to the room only.** Other pages keep today's behaviour (open question in 020).
 - **"Session replaced" is a message, not an end:** several tabs per user are allowed, so the only thing that can be replaced is the room's session.
 - **My status waits for the server's answer** instead of switching at once. One source, and right in both tabs.
 - **`sessionId` is still sent in `room:join`, `chat:send` and `pomodoro:start`,** because the schemas still have it. The clean-up spec drops it.
@@ -129,14 +131,14 @@ Worker commits `test(022)` red first; tests are read-only after that commit. Use
 
 **New**
 - `frontend/tests/room/roomReducer.test.ts`, table-driven: every event on a live state; twice in a row; for another room; each event queued before the snapshot; join and leave of one person in the queue; my own entry from another tab; `connected: false`; message merge (overlap, no overlap with fewer than 50, no overlap with 50, same id); new `sessionId`; controller change; offset with a clock 5 minutes fast and slow, paused timer, past `endsAt`.
-- `frontend/tests/room/roomConnection.test.ts` (fake socket, fake timers): order refresh, connect, join; no emit before `connect`; payload on return; every row of the "way back" table; first join refused; 1 s delay, `online`, no overlapping attempts, one refresh per outage; leave during the refresh, the connect and the join; late acks; ack error, timeout and drop; no listener left after the end.
-- `frontend/tests/room/room-provider.test.tsx` (`<App/>`): room survives Dashboard while reconnecting; strip appears and empties; controls follow `room:controller`; two tabs of another person are one tile, my own second tab none; mute while offline; a refused command shows a toast; kick on Dashboard keeps the page and shows a toast; 401 on refresh goes to `/login` and then the join screen.
+- `frontend/tests/room/roomConnection.test.ts` (fake socket, fake timers): order refresh, connect, join; no emit before `connect`; payload on return; every row of the "way back" table, a 403 with an unknown code and one without a code included, and one and two disconnects by the server; first join refused; 1 s delay, `online`, no overlapping attempts, one refresh per outage; leave during the refresh, the connect and the join; late acks; ack error, timeout and drop; no listener left after the end.
+- `frontend/tests/room/room-provider.test.tsx` (`<App/>`): room survives Dashboard while reconnecting; strip appears and empties; controls follow `room:controller`; two tabs of another person are one tile, my own second tab none; mute while offline; a refused command shows a toast; kick on Dashboard keeps the page and shows a toast; 401 on refresh goes to `/login` and then the join screen; 403 goes to `/login` with the server's message.
 - `frontend/tests/room/webrtc-repair.test.ts`: rebuild after a snapshot; offer after 3 s without a peer; both offer at once, for the smaller and the larger id; a failed peer leaves the tile.
-- `frontend/tests/room/refresh-session.test.ts`: parallel callers share one request; the error has `status`; `navigator.locks` is used when present.
+- `frontend/tests/room/refresh-session.test.ts`: parallel callers share one request; the error has `status`, `code` and `message`; `navigator.locks` is used when present.
 - `frontend/e2e/reconnect.spec.ts`, against the fake server:
   1. In the room with messages, drop the network (sockets closed, new ones and API calls fail) for 5 s; the server gets 3 new messages meanwhile; restore. Within 3 s the strip is empty, and old and new messages are each there exactly once, in order. One HTTP join in total, and a refresh before the second `room:join`.
   2. While dropped: axe clean, no overflow at 375 px, screenshot to `artifacts/screenshots/022/reconnecting.png`.
-  3. Dropped, then the refresh answers 401: `/login`, and no request or socket in the next 3 s.
+  3. Dropped, then the refresh answers 401, and in a second run 403: `/login`, and no request or socket in the next 3 s.
 
 **Allowed edits to existing tests, all in `test(022)`**
 - `tests/helpers/fake-socket.ts`: `connect()`/`disconnect()` also trigger `connect`/`disconnect`; `timeout()`; a way to answer an ack. Ack callbacks are kept apart from `emitted`, so existing `emitted` checks stay as they are.

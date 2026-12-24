@@ -1,7 +1,7 @@
 ---
 area: fe
 depends_on: [030]
-parallel_with: [032, 033, 034, 035, 036]
+parallel_with: [032, 033, 034, 035, 036, 055, 055b]
 reads: [docs/memory/CONVENTIONS.md, docs/memory/CONTRACTS.md, docs/memory/ARCHITECTURE.md, frontend/docs/style-guide.md]
 ---
 
@@ -20,8 +20,8 @@ Today the browser listens to the server only during a stay in a room. Groups, gr
 **Connection (`features/live`)**
 - [ ] It opens after login, register and a restored session, on every page, and closes at logout, account deletion and when another user logs in. Logged out there is none.
 - [ ] It sends no event. The room behaves as before: entering, leaving or losing a room does not touch it, and the other way round. For everybody else I am still one person, and I am in no room because of it.
-- [ ] After a drop it comes back by itself: at once, then after 1, 2, 5 and then every 10 s, and at once on the browser's `online` event. Never two attempts at a time.
-- [ ] A refused handshake: `refreshSession()` once, then try with the new token. If the refresh answers 401 it stops and says nothing; the next request of the app deals with the login as today. If it fails in another way, it goes on as after a drop.
+- [ ] After a drop, also when the server closed the socket, it comes back by itself, each time with a fresh token if the server closed it: at once, then after 1, 2, 5 and then every 10 s, and at once on the browser's `online` event. Never two attempts at a time.
+- [ ] A refused handshake: `refreshSession()` once, then try with the new token. If the refresh answers 401 or 403 it stops and says nothing, until the next login; the next request of the app deals with it as today (056 shows a suspended person why). If it fails in another way, it goes on as after a drop.
 - [ ] Nothing about this connection is ever shown: no strip, no toast. Pages still work without it.
 - [ ] Parts of the app can do two things: listen to a server event while mounted, and be told after each **re**connect, to load again what they may have missed. A listener is removed with its component.
 
@@ -57,7 +57,7 @@ index.ts exports: LiveProvider, useLiveEvent(event, handler), useLiveReconnect(h
 Worker commits `test(037)` red first; tests are read-only after that commit. Fake timers, no real waiting in Vitest.
 
 **New**
-- `frontend/tests/unit/live-connection.test.ts` (fake socket, fake timers): the waiting times, `online`, no two attempts; refused handshake with a good, a 401 and a failed refresh; stop during each step; no listener left; a reconnect is told, the first connect is not.
+- `frontend/tests/unit/live-connection.test.ts` (fake socket, fake timers): the waiting times, `online`, no two attempts; refused handshake with a good, a 401, a 403 and a failed refresh; closed by the server, then the same four; stop during each step; no listener left; a reconnect is told, the first connect is not.
 - `frontend/tests/app/live-provider.test.tsx` (`<App/>`): opens after login, register and restore; closes at logout and account deletion; new user; two sockets during a stay, one before and after; a room drop leaves it alone; a live drop shows nothing.
 - `frontend/tests/app/notices.test.tsx`: an achievement on Explore without a stay, in a room, twice, for the next user; held in focus and shown after it, two in order; an error in focus shows at once.
 - `frontend/e2e/live.spec.ts`: login, no room, the server sends an achievement: the toast shows on Dashboard. Drop and restore: a second one shows.

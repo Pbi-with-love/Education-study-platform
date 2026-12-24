@@ -19,7 +19,7 @@ A host creates exactly the room they want and brings friends in with a link (FR-
 
 ### Create a room
 - [ ] The form in the lobby has: title (required, 160), topic (100, with suggestions from `GET /api/topics`; free text still allowed), description, level (Beginner, Intermediate, Advanced; default Intermediate), type (Focus, Discussion, Chill; default Focus; each with one line that explains it), who can enter (Public, Private; default Public), number of people (2 to 20, default 10).
-- [ ] The explanations are true: Focus and Discussion have phases, Chill has none and its chat is always open. Public: "Everyone can find and join it." Private: "Only people with an invite link can see and join it."
+- [ ] The explanations are true: Focus and Discussion have phases, Chill has none and its chat is always open. Public: "Everyone can find and join it." Private: "Only people with an invite link can see and join it. Admins of Nexus can look into this room when needed, as a viewer without a name. Each time is logged with a reason."
 - [ ] Wrong input is shown at its field, before sending, and focus goes to the first wrong one. A refusal by the server keeps what was typed.
 - [ ] On success I am in the room at `/rooms/:slug`, with the camera and mic switches of 028. In a private room the "Invite" dialog opens by itself, once.
 
@@ -33,6 +33,7 @@ A host creates exactly the room they want and brings friends in with a link (FR-
 - [ ] `/rooms/:slug?invite=<code>` works logged out: after login the preview opens with the code still there. F5 keeps it.
 - [ ] The code goes into the preview, the join, `room:join` as a viewer, every reconnect as a viewer, and requests for older messages if the app makes them. After entering, the URL is `/rooms/:slug` without the code.
 - [ ] The code is never put into storage, the console, an error text or a link other than the invite itself.
+- [ ] The preview screen of every room that is not public has the same line about admins, for everyone who sees the preview. Both places take it from `adminViewText(place)` in `lib/privacyTexts.ts`.
 - [ ] A valid link shows the full preview of the private room. Without a code or with a bad one, only the reason shows, nothing about the room.
 - [ ] A viewer whose link expires is sent to the lobby on the next reconnect with "This invite link no longer works. Ask the host for a new one."
 
@@ -68,7 +69,7 @@ A host creates exactly the room they want and brings friends in with a link (FR-
 
 ### Report
 - [ ] "Report" opens a dialog with what is reported (the text, or the name), four reasons (Harassment or hate, Spam, Inappropriate content, Something else) and a text field. The field is required for "Something else". The sent `reason` is "<choice>: <text>" or the choice alone, 500 characters at most.
-- [ ] The dialog always says the same: "The host and moderators of this room can read your report. They do not see who sent it, and nobody sees reports about themselves. If a report is about the host and the room has no moderator, nobody reads it for now."
+- [ ] The dialog always says the same: "The host and moderators of this room and the admins of Nexus can read your report. They do not see who sent it, and nobody sees reports about themselves."
 - [ ] After sending: "Thanks. Your report was sent.", also when I had reported it before. My own content and I have no "Report".
 - [ ] **An anonymous question gives nothing away:** its report dialog and its refusals name nobody and do not differ, whoever asked it.
 
@@ -113,6 +114,7 @@ features/room/components/access/          InviteDialog, InviteList
 features/room/components/moderation/      MemberMenu, ContentMenu, ConfirmDialog, ReportDialog, ManageRoomDialog
 services/moderationService.ts             invites, access, members, reports
 lib/errors.ts                             errorText
+lib/privacyTexts.ts                       adminViewText(place), place: "this room" (038 adds "the group's room")
 ```
 - One `ConfirmDialog` serves all questions; it starts with focus on "Cancel".
 - Keys: `['rooms', id, 'access']`, `['rooms', id, 'reports']`, enabled only while the dialog is open. They leave the cache when I lose the role or the room.
@@ -127,13 +129,14 @@ lib/errors.ts                             errorText
 - **"Invite" for a public room is just its link.** It needs no code, and everyone inside may share it.
 - **The old types `mixed` and `private` cannot be chosen.** Existing rooms of these types show no type label.
 - **Reason as fixed choices plus text:** the server takes free text, and choices are quicker on a phone.
-- **No count of new reports in the header.** Nothing marks a report as handled, so the number would never go down.
+- **No count of new reports in the header.** Only admins mark a report as handled (055), and the room's list does not say so; the number would never go down.
+- **The texts already name the admins,** although 055 and 055b may be merged after this spec. They come before any release, and it is safer to announce a right too early than too late.
 - **No notice to the room when someone is removed or something is deleted.** Public shaming, and it could point at an asker.
 - **`Partial` table of codes with a fallback,** not one that the type checker forces to be complete: 026b adds a code while this spec runs, and must not break the build.
 - **Room settings cannot be changed after creation.** No endpoint, and nobody asked.
 
 ## Scope
-- May edit: `frontend/src/features/room/**`, `frontend/src/features/explore/**` (error texts only), `frontend/src/pages/{StudyRoom,Explore,SessionSummary}.tsx`, `frontend/src/features/session-summary/**` (error texts only), `frontend/src/app/**`, `frontend/src/lib/errors.ts` (new), `frontend/src/lib/http.ts` (only to put `code` on the error, if it is not there), `frontend/src/services/{roomService,moderationService,queries}.ts`, `frontend/src/components/ui/**` (new variants, a `radio-group` copied as 021 describes), the tests and baselines below
+- May edit: `frontend/src/features/room/**`, `frontend/src/features/explore/**` (error texts only), `frontend/src/pages/{StudyRoom,Explore,SessionSummary}.tsx`, `frontend/src/features/session-summary/**` (error texts only), `frontend/src/app/**`, `frontend/src/lib/{errors,privacyTexts}.ts` (new), `frontend/src/lib/http.ts` (only to put `code` on the error, if it is not there), `frontend/src/services/{roomService,moderationService,queries}.ts`, `frontend/src/components/ui/**` (new variants, a `radio-group` copied as 021 describes), the tests and baselines below
 - Must not touch: any `package.json` or lockfile, `packages/**`, `backend/**`, `docs/**`, Dashboard, Profile, Login; onboarding, export, account deletion (030)
 
 ## Tests (written test-first by the area worker)
@@ -142,9 +145,9 @@ Worker commits `test(029)` red first; tests are read-only after that commit, exc
 **New**
 - `frontend/tests/room/moderation.test.ts`, table-driven: every row of the actions table, watching host, new host after the old one left, `canDelete` for all combinations including the controller; `reportReason` at 500 characters; reducer for both delete events: live, twice, queued, other room, an accepted answer, own `askedIds`.
 - `frontend/tests/unit/errors.test.ts`: every row of the texts table, an override, an unknown code, no code, an error that is not from the server.
-- `frontend/tests/room/create-room.test.tsx`: payload for each choice, limits (1, 2, 20, 21), refused with the input kept, the dialog after a private room.
-- `frontend/tests/room/invites.test.tsx` (`<App/>`): create, copy, refused clipboard, withdraw; the link logged out, through login, into the room; every request that needs the code has it; the URL afterwards; code absent from storage and console; expired while watching.
-- `frontend/tests/room/moderation-ui.test.tsx`: menus per role, confirmations, double click, role lost while a dialog is open, the three tabs with data and empty, delete by author and staff, report for each kind.
+- `frontend/tests/room/create-room.test.tsx`: payload for each choice, limits (1, 2, 20, 21), refused with the input kept, the dialog after a private room; the line about admins stands at "Private" and not at "Public".
+- `frontend/tests/room/invites.test.tsx` (`<App/>`): create, copy, refused clipboard, withdraw; the link logged out, through login, into the room; every request that needs the code has it; the URL afterwards; code absent from storage and console; expired while watching; the line about admins on the preview of a private room and not of a public one.
+- `frontend/tests/room/moderation-ui.test.tsx`: menus per role, confirmations, double click, role lost while a dialog is open, the three tabs with data and empty, delete by author and staff, report for each kind with the text about who reads it.
 - `frontend/tests/room/report-anonymity.test.tsx`: the host's report list and the member's report dialog for an anonymous question contain no participant's name, id or avatar, and are identical for two different askers. After a deletion by the asker and one by the host the page is identical.
 - `frontend/e2e/access-safety.spec.ts`: private room, invite, second person enters, role, delete, report, ban, unban, by keyboard at 1440 px and at 375 px; axe and overflow on the form, all dialogs and menus.
 
@@ -166,7 +169,6 @@ Worker commits `test(029)` red first; tests are read-only after that commit, exc
 
 ## Open questions
 - Someone who was banned or has left can still report through the API, but no screen leads there. Default: leave it; a "Report" next to the names in the session summary would be small to add.
-- Nobody reads a report about a host without moderators. The dialog says so. Default: accept until there is an admin role.
 
 ## Commands
 - Prereq: `npm install` at the repo root, then `cd frontend && npx playwright install chromium`
@@ -177,7 +179,7 @@ Worker commits `test(029)` red first; tests are read-only after that commit, exc
 
 ## Playwright
 The worker's proof is `e2e/access-safety.spec.ts`, screenshots in `artifacts/screenshots/029/`. With the live backend, the **shipper runs these at the Integrate step** with `playwright-cli` on `http://127.0.0.1:3000`. Browsers A (host), B, C and D, each its own session.
-1. A creates a private room for 3 people -> in the room, the Invite dialog opens. Create a link. Save `invite.png`. The room is not in B's Explore.
+1. A creates a private room for 3 people; the form says that admins can look in -> in the room, the Invite dialog opens. Create a link. Save `invite.png`. The room is not in B's Explore.
 2. B, logged out, opens the link -> login -> full preview -> Join -> in the room, no code in the URL. Save `private-preview.png`. D opens the room without the code -> only "This room is private. You need an invite link." Save `private-refused.png`.
 3. C joins by the link, then D tries -> "This room is full right now."
 4. A makes B a moderator -> the badge shows everywhere, and B gets "Manage room". Save `roles.png`.

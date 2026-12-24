@@ -16,7 +16,7 @@ A note can show the question an answer belongs to. It never shows, hints or expl
 ## Acceptance criteria
 
 ### Pin
-- [ ] The menu of every text message and answer, in room chat, under a question and in group chat, has "Pin as note", also for my own, also for viewers. A message with "Sending..." or "Not sent" does not have it.
+- [ ] The menu of every text message and answer, in room chat, under a question and in group chat, has "Pin as note", also for my own, also for viewers. A message with "Sending..." or "Not sent" does not have it, and nothing has it during an admin's logged visit (056), where the server refuses it.
 - [ ] It opens a small dialog with the text, the contributor's name and "Who can see it": "Only me" (preselected) and, if the message is from a group's chat or room and I am a member, "My group <name>". Below: "If the message is deleted, this note goes too."
 - [ ] After saving: "Pinned." with "Open notes". Pinned before: "You already pinned this." with the same link. `MESSAGE_NOT_FOUND`: "This message has been deleted."
 - [ ] Nobody else sees that I pinned something, except the group if I share it.
@@ -29,7 +29,7 @@ A note can show the question an answer belongs to. It never shows, hints or expl
 - [ ] "Make public" explains first. For another person's words: "<contributor> is asked first. Until they agree, nobody else sees it. They can take it back at any time." For my own: "Everyone who is signed in to Nexus can read this, with your name."
 - [ ] It is not offered for `declined` or a deleted contributor. `INVALID_STATE` and `RATE_LIMITED` ("You asked many people today. Try again tomorrow.") have their text at the note.
 - [ ] **About me:** my words that someone wants to make public, each with who asks and the state. `asked`: "Agree" and "No". `agreed`: "Take back". `declined`: "Agree after all". Agree opens a dialog with the full text: "Everyone who is signed in to Nexus will be able to read these words with your name. Check that they name nobody else. You can take this back at any time."
-- [ ] **Public:** notes with text, contributor, "Pinned by <name>" and date, and "Report" in the menu (dialog of 029): "The people who run the place where this was written can read your report. They do not see who sent it, and nobody sees reports about themselves." My own words have "Take back" instead.
+- [ ] **Public:** notes with text, contributor, "Pinned by <name>" and date, and "Report" in the menu (dialog of 029): "The people who run the place where this was written and the admins of Nexus can read your report. They do not see who sent it, and nobody sees reports about themselves." My own words have "Take back" instead.
 - [ ] Empty states: "No notes yet. Pin a message in a room or a group chat when something clicks." / "Nobody asked to make your words public." / "No public notes yet."
 
 ### Group
@@ -71,8 +71,8 @@ Worker commits `test(041)` red first; tests are read-only after that commit, exc
 
 **New**
 - `frontend/tests/notes/rules.test.ts`: actions and texts for every status, own words, deleted contributor, with and without a group.
-- `frontend/tests/notes/pin.test.tsx`: from room chat, answer and group chat; choice only where a group is; "Only me" preselected; pending and failed messages; twice; deleted meanwhile; as a viewer.
-- `frontend/tests/notes/notes-page.test.tsx` (`<App/>`): the three tabs, each filled, empty, failing, more pages; every action with its text, refusal and double click; public, take back, agree after all; report; F5 keeps the tab.
+- `frontend/tests/notes/pin.test.tsx`: from room chat, answer and group chat; choice only where a group is; "Only me" preselected; pending and failed messages; twice; deleted meanwhile; as a viewer; not in a logged visit.
+- `frontend/tests/notes/notes-page.test.tsx` (`<App/>`): the three tabs, each filled, empty, failing, more pages; every action with its text, refusal and double click; public, take back, agree after all; report with its text; F5 keeps the tab.
 - `frontend/tests/notes/note-anonymity.test.tsx`: the note of an answer to an anonymous and to a named question, equal otherwise: the HTML is identical, for the pinner, the group and, without the question, the public. The page of the asker who pins has no "asked by you".
 - `frontend/tests/notes/group-notes.test.tsx`: shared notes, empty, after leaving the group; a deletion event removes a note.
 - `frontend/e2e/notes.spec.ts`: pin, share, ask, agree, take back, by keyboard at 1440 px and at 375 px; axe and overflow on tabs, dialogs, menus.

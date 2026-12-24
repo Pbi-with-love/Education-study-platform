@@ -51,7 +51,7 @@ Dashboard and profile show only what was measured, and say so honestly when ther
 - [ ] Route `/settings`, guarded, opened by the Sidebar's Settings button (which does nothing today) and from Profile on mobile. Sections: Study preferences, Time zone, Your data, Delete account.
 - [ ] **Your data:** "Download my data" saves `nexus-data.json` with the answer of `GET /api/users/me/export`. Busy while it runs; a failure shows its reason. The content is not shown, cached or logged.
 - [ ] **Delete account:** a dialog lists the results in plain words: "Your profile, study history, goals, achievements and settings are erased. Your messages and questions stay, without your name. Rooms you host go to a moderator or someone in the room, or close. This cannot be undone." It suggests downloading the data first.
-- [ ] It asks for the password; "Delete my account" is red and disabled while the field is empty or the request runs. `WRONG_PASSWORD`: at the field, "The password is not correct.", nothing else changes. `RATE_LIMITED`: "Too many tries. Wait 15 minutes and try again."
+- [ ] It asks for the password; "Delete my account" is red and disabled while the field is empty or the request runs. `WRONG_PASSWORD`: at the field, "The password is not correct.", nothing else changes. `RATE_LIMITED`: "Too many tries. Wait 15 minutes and try again." `LAST_ADMIN` (055): "You are the only admin. Make someone else an admin first."; nothing is deleted and the stay goes on.
 - [ ] After success: camera and mic off, room left without any "could not reconnect" text, query cache and this app's keys in browser storage cleared, Landing with "Your account was deleted." Browser Back shows nothing of the account.
 
 ### Unexpected errors
@@ -98,8 +98,8 @@ Worker commits `test(030)` red first; tests are read-only after that commit, exc
 - `frontend/tests/app/dashboard.test.tsx`, `profile.test.tsx`: filled, new user, still loading (no digit on the page), each query failing alone and its "Try again"; removed words; every feed type.
 - `frontend/tests/app/onboarding.test.tsx` (`<App/>`): register then onboarding then the wanted page; register from a room link; login with `done: false` stays put and sees the card; save, skip, failed skip, refusal, no topics, the sixth topic; edit in Settings; `sort` with and without topics.
 - `frontend/tests/app/time-zone.test.ts`: in the body of login, register, restore, refresh after a 401 and on reconnect; left out when missing.
-- `frontend/tests/app/settings.test.tsx`: download (name, content, failure); delete with a wrong password, over the limit, and with success while in a room and the socket closing before the answer; storage and cache afterwards; Back.
-- `frontend/tests/unit/errors.test.ts` gets a row for `WRONG_PASSWORD` and one for the request id.
+- `frontend/tests/app/settings.test.tsx`: download (name, content, failure); delete with a wrong password, over the limit, as the only admin (`LAST_ADMIN`, in a room: the stay goes on), and with success while in a room and the socket closing before the answer; storage and cache afterwards; Back.
+- `frontend/tests/unit/errors.test.ts` gets rows for `WRONG_PASSWORD` and `LAST_ADMIN` and one for the request id.
 - `frontend/e2e/progress-onboarding.spec.ts`: register, onboarding, Explore, Dashboard empty and filled, Profile, Settings, delete dialog, by keyboard at 1440 px and at 375 px; axe and overflow on each; reduced motion.
 
 **Allowed edits to existing tests, all in `test(030)`**

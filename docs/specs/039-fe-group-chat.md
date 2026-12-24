@@ -20,9 +20,10 @@ A group talks on its page before, between and after sessions, with the last sess
 - [ ] Waiting and failed messages survive a visit to another page and end with the login. Nothing is sent again by itself, except by Retry.
 - [ ] Older messages: button and scrolling as in 027b, with the same texts, "Go to newest", and the view stays where it was.
 - [ ] `group:message` adds a message by `id`, `group:message:deleted` removes it, both also while other pages are open. After a reconnect (037) the loaded pages are read again, so the list is one unbroken stretch and nothing deleted comes back.
-- [ ] Menu on a message: "Delete" for my own, for the owner on every one, asked first: "Delete this message for everyone?" "Report" on those of others. Nothing says who deleted.
-- [ ] "Report" for a message or a member: the dialog of 029 with this text: "The owner of this group can read your report. They do not see who sent it, and nobody sees reports about themselves. If a report is about the owner, nobody reads it for now."
-- [ ] The owner has "Reports" on the page, as in the room (029), with "Delete" and "Remove from group".
+- [ ] Menu on a message: "Delete" for my own, for the owner and moderators of the group (038) on every one, asked first: "Delete this message for everyone?" "Report" on those of others. Nothing says who deleted.
+- [ ] "Report" for a message or a member: the dialog of 029 with this text: "The owner and moderators of this group and the admins of Nexus can read your report. They do not see who sent it, and nobody sees reports about themselves."
+- [ ] The owner and the moderators have "Reports" on the page, as in the room (029), with "Delete", and "Remove from group" where 038 allows it for that person. It goes at once with the role; `NOT_MODERATOR` as in 038.
+- [ ] In the admin list of reports (056) a report from a group names the group instead of a room, without a link; "Look into the room" and "Close room" are not offered there.
 - [ ] Empty: "No messages yet. This chat stays when a session ends." The "Invite" dialog of 038 gets the line "New members can read all earlier messages."
 - [ ] A refusal has clear words: `RATE_LIMITED` "You are writing very fast. Wait a few seconds.", `GROUP_NOT_FOUND` as in 038.
 
@@ -57,7 +58,7 @@ services/groupService.ts   messages, reports
 - **`@` typed by hand counts** if it names someone from the list. Otherwise only people who know the menu could mention.
 
 ## Scope
-- May edit: `frontend/src/features/{chat,groups}/**`, `frontend/src/features/room/**`, `frontend/src/pages/Group.tsx`, `frontend/src/app/providers.tsx` (one provider), `frontend/src/services/groupService.ts`, `frontend/src/lib/errors.ts`, the tests below
+- May edit: `frontend/src/features/{chat,groups}/**`, `frontend/src/features/room/**`, `frontend/src/features/admin/**` (the place of a report), `frontend/src/pages/Group.tsx`, `frontend/src/app/providers.tsx` (one provider), `frontend/src/services/groupService.ts`, `frontend/src/lib/errors.ts`, the tests below
 - Must not touch: any `package.json` or lockfile, any baseline image, `frontend/src/app/{layout,router}.tsx`, `frontend/src/components/**` (if a move seems to need it, ask), `frontend/src/features/{live,settings}/**`, `frontend/e2e/helpers/mock-api.ts`, `frontend/tests/helpers/fetch-stub.ts` (040 runs beside this), `packages/**`, `backend/**`, `docs/**`
 
 ## Tests (written test-first by the area worker)
@@ -66,7 +67,8 @@ Worker commits `test(039)` red first; tests are read-only after that commit. Fak
 **New**
 - `frontend/tests/chat/mentions.test.ts`, table-driven: query at the start, after a space, inside a word, with a space in the name; insert in the middle; ids for a name inside a longer one, twice, other case, 11 names; parts with none, two, neighbours and text like `<b>`.
 - `frontend/tests/chat/mention-input.test.tsx`: the list by keyboard and touch, Escape, Enter with open and closed list, roles for screen readers, focus stays in the field.
-- `frontend/tests/groups/group-chat.test.tsx` (`<App/>`): every line of "Group chat", with live events on another page, a reconnect with a deleted and a missed message, a lost answer, retry with the same id, two equal messages; the pinned session filled, folded, absent; reports as member and owner.
+- `frontend/tests/groups/group-chat.test.tsx` (`<App/>`): every line of "Group chat", with live events on another page, a reconnect with a deleted and a missed message, a lost answer, retry with the same id, two equal messages; the pinned session filled, folded, absent; reports as member, moderator and owner; a moderator deletes a message of the owner, and loses the role with the list open.
+- `frontend/tests/admin/group-reports.test.tsx`: a report from a group chat in the admin list, with its actions.
 - `frontend/tests/room/room-mentions.test.tsx`: who is in the list in a public room, a group's room as member and as guest; viewers are not; payload of `chat:send`; in an answer; highlight; the anonymity test of 027 with mentions in the answers.
 - `frontend/e2e/group-chat.spec.ts`: two people write, mention, delete, report, load older, by keyboard at 1440 px and by touch at 375 px; axe and overflow with the list open.
 
@@ -104,7 +106,7 @@ The worker's proof is `e2e/group-chat.spec.ts`. With the live backend, the **shi
 5. In the group's room, A mentions C, who is not there -> highlighted; a guest there does not see C in the list.
 6. After a session with A and B, C sees it pinned above the chat, equal to B's summary. Save `pinned.png`.
 7. Insert 120 messages with SQL -> C scrolls back to the start, each once, the view does not jump.
-8. B reports a message of C, A deletes it from "Reports" -> gone for all, no word about who.
+8. B reports a message of C, A deletes it from "Reports" -> gone for all, no word about who. A makes B a moderator -> B has "Reports" and "Delete" on every message; a report about B is not in B's list, but in A's.
 9. A removes B -> A writes; B's browser receives nothing (WebSocket frames).
 10. Flows 1, 2 and 6 at 375x812. Save `mobile-*.png`.
 

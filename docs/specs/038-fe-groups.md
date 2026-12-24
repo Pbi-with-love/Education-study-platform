@@ -1,6 +1,6 @@
 ---
 area: fe
-depends_on: [037, 033]
+depends_on: [037, 056, 033]
 parallel_with: [034, 035, 036]
 reads: [docs/memory/CONVENTIONS.md, docs/memory/CONTRACTS.md, docs/memory/ARCHITECTURE.md, frontend/docs/style-guide.md]
 ---
@@ -13,9 +13,9 @@ People make a group, bring friends in, open its room with one click, and see the
 ## Acceptance criteria
 
 ### Groups page (`/groups`)
-- [ ] The Sidebar (and the mobile bar) gets "Groups". The page lists my groups with logo, name, "N of 12 members" and "Owner" where it is me. Each opens `/groups/:groupId`.
+- [ ] The Sidebar (and the mobile bar) gets "Groups". The page lists my groups with logo, name, "N of 12 members" and my role, "Owner" or "Moderator" (nothing for a member). Each opens `/groups/:groupId`.
 - [ ] Waiting invitations are on top: logo, name, members, "<name> invited you", with "Join" and "Decline". `invitedBy: null` reads "You were invited".
-- [ ] "Create a group" opens a dialog: name (required, 60), an icon and a colour. Both are radio groups with a text name for each choice ("Rocket", "Green"), and a preview of the logo. The first choice of each is preselected. After saving I am on the group's page.
+- [ ] "Create a group" opens a dialog: name (required, 60), an icon and a colour. Both are radio groups with a text name for each choice ("Rocket", "Green"), and a preview of the logo. The first choice of each is preselected. The dialog has the line about admins of 029 for "the group's room": "Admins of Nexus can look into the group's room when needed, as a viewer without a name. Each time is logged with a reason." After saving I am on the group's page.
 - [ ] No groups: "You are in no group yet. Make one for the people you study with." and nothing else that pretends to be content.
 
 ### Logo
@@ -24,16 +24,26 @@ People make a group, bring friends in, open its room with one click, and see the
 ### Group page (`/groups/:groupId`)
 - [ ] Header: logo, name, number of members, streak. Below it "Study room", "Last session" and "Members". At 375 px they stand under each other in this order.
 - [ ] **Study room:** one button, "Open the study room", or "Go to the study room" if there is one. It calls `POST .../room` and goes to the preview of 028 at `/rooms/:slug`; nobody enters without seeing that screen. If the room is open: its state as in Explore ("Focusing", "On a break", "Open") and "N people online", loaded again every 5 s while the page is visible.
-- [ ] Beside it always: "Members see who was in the last session and how long each one focused."
+- [ ] Beside it always: "Members see who was in the last session and how long each one focused." and the line about admins.
 - [ ] **Streak:** "3 weeks in a row" or "No streak yet.", with the line "A week counts when at least two members study together for 10 minutes in one session of this group. Weeks start on Monday, <time zone>." If this week does not count yet and `weeks` is above 0: "This week is still open." No flame that grows, no threat of loss.
 - [ ] **Last session:** date, length, goals "3 of 5 done", questions "2 of 4 answered", and the members who were there with their focus minutes, in the order received; "and 1 guest" if `guestCount` is not 0. No ranking, praise or sentence about what was discussed. None: "No session yet. The last one shows up here." Goals or questions that were not used read "No goals were set.", "No questions were asked."
-- [ ] **Members:** name, picture, "Owner", "You".
+- [ ] **Members:** name, picture, "Owner" or "Moderator" as text, "You".
 
-### Owner
+### Owner and moderators
+- [ ] What each role is offered, from one pure function (`role` in `Group`, never the room's role):
+
+| Tool | Owner | Moderator | Member |
+|---|---|---|---|
+| Edit group; Make owner; Make moderator, Remove as moderator | yes | no | no |
+| Invite, both ways, and take back any invitation | yes | yes | no |
+| Remove from group | everyone else | ordinary members | no |
+
+- [ ] A moderator of the group has no extra right in its room, and "Make moderator" says so: "They can invite people, remove members, delete messages and read reports in this group. In the group's room they have no extra rights."
 - [ ] "Edit group" (same form), and "Invite" with two ways:
   - link: "Create invite link" shows `<origin>/groups/<id>?invite=<code>`, copies it, says until when it works, with "Copy link", "New link" ("The old link stops working.") and "Withdraw". The clipboard fallback is that of 029;
   - by username: a field and "Send invitation". `USER_NOT_FOUND`: "There is no user with this username.", at the field; `ALREADY_MEMBER`: "This person is already in the group." Waiting invitations are listed with "Take back".
-- [ ] Each other member has a menu: "Make owner" and "Remove from group". Both ask first and say what follows: "You stay in the group as a member." / "They leave the group and its room at once. The invite link stops working."
+- [ ] Each member I may do something with has a menu with only that; without an entry there is no menu. "Make owner" and "Remove from group" ask first and say what follows: "You stay in the group as an ordinary member." / "They leave the group and its room at once. The invite link stops working."
+- [ ] Refusals because my role has just changed: `NOT_OWNER` "Only the owner can do this.", `NOT_MODERATOR` "Only the owner or a moderator can do this.", `INVALID_TARGET` "You can't do this to this person."; the group loads again.
 - [ ] A full group shows "This group is full (12 people)." instead of the ways to invite.
 
 ### Everybody
@@ -42,15 +52,15 @@ People make a group, bring friends in, open its room with one click, and see the
 
 ### Coming by a link
 - [ ] `/groups/:groupId?invite=<code>` works logged out and keeps the code through login and F5. A newly registered user goes straight there, without the onboarding screen, like for a room link (030).
-- [ ] A person who is not a member sees logo, name, owner and number of members, with "Join group" and: "Members can see your name, when you study in the group's room, and your focus minutes there." Nothing joins by itself.
+- [ ] A person who is not a member sees logo, name, owner and number of members, with "Join group" and: "Members can see your name, when you study in the group's room, and your focus minutes there." and the line about admins. Nothing joins by itself.
 - [ ] Already a member: the group page opens, and the code leaves the URL. After joining too.
-- [ ] `INVITE_INVALID`: "This invite link no longer works. Ask the group's owner for a new one." `GROUP_FULL`: "This group is full (12 people)." `GROUP_NOT_FOUND`: "This group does not exist, or you are not in it." with "Back to groups", and nothing about the group.
+- [ ] `INVITE_INVALID`: "This invite link no longer works. Ask the group's owner or a moderator for a new one." `GROUP_FULL`: "This group is full (12 people)." `GROUP_NOT_FOUND`: "This group does not exist, or you are not in it." with "Back to groups", and nothing about the group.
 - [ ] The code is never in storage, the console or an error text.
 
 ### Live
 - [ ] `group:changed` and a reconnect (037) load the list and the open group again. If I was removed while on its page: `/groups` with "You are no longer in <name>." Someone who left by themselves gets only their own message.
 - [ ] In the group's room, `member:removed` with `left_group` ends the stay with "You are no longer in the group this room belongs to."
-- [ ] My rights follow at once when the owner changes, also in an open menu or dialog.
+- [ ] My rights follow at once when the owner or my role changes, also in an open menu or dialog.
 
 ### Quality
 - [ ] A number is shown only from a loaded answer; a part that fails has its own "Could not load this. Try again."
@@ -65,6 +75,7 @@ pages/Groups.tsx, pages/Group.tsx, services/groupService.ts (calls and query opt
 - Keys: `['groups']`, `['groups', id]`, `['groups', id, 'room' | 'last-session' | 'streak']`. Invalidating `['groups']` covers all.
 - `ConfirmDialog` and the copy-link field of 029 are needed here too: move them with `git mv` to `components/ui/{confirm-dialog,copy-link}.tsx`, the one shared folder that features may import (022b, rule e), and only change imports. They get texts and callbacks as props.
 - Icon and colour maps are typed by the enums of `@nexus/contracts`, so a missing one fails the type check.
+- `adminViewText` (029) gets the place "the group's room". Texts for a group's `NOT_MODERATOR`, `INVALID_TARGET` and `MEMBER_NOT_FOUND` ("This person is no longer in the group.") are overrides; the general ones speak of a room.
 - Texts of new codes go into the table of `lib/errors.ts`.
 - Commit in this order: list and form, page, owner's tools, joining, live.
 
@@ -76,18 +87,18 @@ pages/Groups.tsx, pages/Group.tsx, services/groupService.ts (calls and query opt
 - **"Last session" is a block here;** 039 moves it to the top of the chat, where FR-37 wants it.
 
 ## Scope
-- May edit: `frontend/src/features/groups/**` (new), `frontend/src/pages/{Groups,Group}.tsx` (new), `frontend/src/services/groupService.ts` (new), `frontend/src/app/**`, `frontend/src/components/layout/Sidebar.tsx`, `frontend/src/components/ui/**` (the two moved files, missing variants), `frontend/src/lib/errors.ts`, `frontend/src/types/ui.ts`, in `frontend/src/features/room/**` only the moved parts, the text for `left_group` and `index.ts`, the tests and baselines below
+- May edit: `frontend/src/features/groups/**` (new), `frontend/src/pages/{Groups,Group}.tsx` (new), `frontend/src/services/groupService.ts` (new), `frontend/src/app/**`, `frontend/src/components/layout/Sidebar.tsx`, `frontend/src/components/ui/**` (the two moved files, missing variants), `frontend/src/lib/{errors,privacyTexts}.ts`, `frontend/src/types/ui.ts`, in `frontend/src/features/room/**` only the moved parts, the text for `left_group` and `index.ts`, the tests and baselines below
 - Must not touch: any `package.json` or lockfile, `packages/**`, `backend/**`, `docs/**`, Topbar, other features and pages
 
 ## Tests (written test-first by the area worker)
 Worker commits `test(038)` red first; tests are read-only after that commit, except the baselines below. Fake timers, no real waiting in Vitest.
 
 **New**
-- `frontend/tests/groups/rules.test.ts`: actions for owner, member and oneself; leaving as member, owner, last one; streak texts for 0, 1, 3 with and without this week.
+- `frontend/tests/groups/rules.test.ts`: actions of owner, moderator and member for every role as target and for oneself; leaving as member, owner, last one; streak texts for 0, 1, 3 with and without this week.
 - `frontend/tests/groups/groups-page.test.tsx` (`<App/>`): list, empty, invitations with join, decline and a full group; form by keyboard, limits, refusal keeps the input.
-- `frontend/tests/groups/group-page.test.tsx`: each block loading, filled, empty and failing alone; room closed and open; opening goes to the preview and joins nothing; no sentence about content of the session; owner's tools and every refusal; two clicks send once.
+- `frontend/tests/groups/group-page.test.tsx`: each block loading, filled, empty and failing alone; room closed and open; opening goes to the preview and joins nothing; no sentence about content of the session; the tools as owner, moderator and member, and every refusal; making and unmaking a moderator; the line about admins in the form, at the room button and on the join screen; two clicks send once.
 - `frontend/tests/groups/join-link.test.tsx`: logged out through login and through register; member already; each code; the code in no storage and no console; nothing sent before the click.
-- `frontend/tests/groups/live.test.tsx`: `group:changed`, a reconnect, removed on the page and elsewhere, new owner with an open dialog, `left_group` in the room.
+- `frontend/tests/groups/live.test.tsx`: `group:changed`, a reconnect, removed on the page and elsewhere, new owner and a lost moderator role with an open dialog, `left_group` in the room.
 - `frontend/e2e/groups.spec.ts`: create, link, second person joins, owner's tools, leave, by keyboard at 1440 px and at 375 px; axe and overflow on page, dialogs, menus, join screen; contrast of all 8 colours.
 
 **Allowed edits to existing tests, all in `test(038)`**
@@ -124,7 +135,7 @@ The worker's proof is `e2e/groups.spec.ts`. With the live backend, the **shipper
 5. A opens the study room -> preview -> joins; B sees "Open", "1 person online" within 5 s, goes in without an invite. D opens the room's link -> only "This room is private. You need an invite link."
 6. A and B set goals, run a 1-minute focus timer (as in 030, flow 3) and leave. Move the stays back with SQL in the local test database so that they overlap by 11 minutes, before the last one leaves -> last session shows the same numbers as B's session summary, the streak says "1 week in a row". C, who was not there, sees the same. Save `group-filled.png`.
 7. A removes B while B is in the room -> B is out with the message, sees no group; the old link says it no longer works. Save `removed.png`.
-8. A hands over to C -> C has the owner's tools at once. A leaves; C leaves -> the group is gone, and A's dashboard minutes are unchanged.
+8. A makes C a moderator -> C has "Invite" and may remove members, but sees no "Edit group" and no menu at A. Save `moderator.png`. A hands over to C -> C has the owner's tools at once. A leaves; C leaves -> the group is gone, and A's dashboard minutes are unchanged.
 9. Flows 1, 2 and 6 at 375x812. Save `mobile-*.png`.
 
 ## Evidence required in worker_done (one consolidated report)
