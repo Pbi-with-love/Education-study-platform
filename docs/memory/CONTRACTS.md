@@ -21,6 +21,8 @@ Base URL `http://127.0.0.1:4000` (FE: `VITE_API_BASE_URL`). JSON bodies. `undefi
 - `AuthUser`: `{ id, email, username, displayName, avatarUrl, headline, level }`
 - `Room`: `{ id, title, slug, description, roomType, difficultyLevel, visibility, status, hostUserId, hostName, topic, participantCount: number, joinedAt?, lastJoinedAt?, coverImageUrl, activeSessionId, createdAt }` (`joinedAt`/`lastJoinedAt` only present in lobby `history`). Spec 016 adds `maxCapacity: number`
 - `Participant`: `{ socketId, userId, username, displayName, avatarUrl, headline, level, isMicOn, isCameraOn, isScreenSharing, status: 'coding'|'reading'|'stuck' }`
+- `LiveParticipant` (one per user; agreed, spec 017): `{ userId, username, displayName, avatarUrl, headline, level, role: 'host'|'moderator'|'member', connected: boolean, socketId: string|null, isMicOn, isCameraOn, isScreenSharing, status }`. `socketId` is the user's newest socket, for signalling only. While the user is away for up to 30 s: `connected: false`, `socketId: null`, media `false`, status `'reading'`
+- `RoomSnapshot` (agreed, spec 017): `{ roomId, sessionId: string|null (null: only viewers are there), isLurker, phase, timer: PomodoroState|null, participants: LiveParticipant[] (yourself included unless you lurk), viewerCount: number, messages: [{ id, body, messageType, createdAt, senderUserId, senderName, senderAvatarUrl, reactions: [{ reaction, userId, username }] }] (last 50, oldest first), serverTime: number (ms epoch) }`
 - `PomodoroState`: `{ roomId, cycleType: 'focus'|'short_break'|'long_break', endsAt: number(ms epoch)|null, status: 'running'|'paused', remainingMs: number|null }`
 - Bearer auth (`Authorization: Bearer <accessToken>`, JWT 15 min): failures → 401 `{ ok: false, message: 'Access token is required.' | 'User not found.' | 'Invalid or expired access token.' }`
 - Unhandled error → 500 `{ ok: false, message }`; a `JsonWebTokenError`/`TokenExpiredError` reaching the error handler → 401 `{ ok: false, message }`.
@@ -171,7 +173,8 @@ Used by HTTP with the status shown, and by the `room:join` ack where marked.
 ### POST /api/rooms/:roomId/leave
 - Request: Bearer; `{ sessionId }`
 - Response: 200 `{ ok: true, message: 'Left room successfully.' }`
-- Status: implemented (spec 001 baseline)
+- Spec 017: closes the user's attendance in the room's open session only if none of their sockets is still in the room; the value of `sessionId` is ignored. When the last attendance closes, the session ends
+- Status: agreed (spec 017; without the 017 note: implemented, spec 001 baseline)
 
 ### POST /api/rooms/:roomId/close
 - Request: Bearer (host only)
@@ -229,7 +232,7 @@ Status of every event: implemented (spec 001 baseline); the spec 006 notes below
 - Failure → `connect_error` with message `'Access token is required.'` | `'User not found.'` | `'Socket authentication failed.'`
 
 ### Ack and checks for every client → server event
-- Optional last argument `ack(result)`: `{ ok: true, data? }` or `{ ok: false, code, message }` (`AckResult` in `packages/contracts`). A client that passes no callback works as before. No event returns `data` yet.
+- Optional last argument `ack(result)`: `{ ok: true, data? }` or `{ ok: false, code, message }` (`AckResult` in `packages/contracts`). A client that passes no callback works as before. Only `room:join` returns `data`, a `RoomSnapshot` (spec 017).
 - Order: event cap → payload schema → the socket is in `payload.roomId` → role → chat limit → handler → ack. A refused event changes nothing and emits nothing, except `room:close:error`. The socket stays connected.
 - Events of one socket run one after the other in the order sent, so an event sent right after `room:join` is handled once the join has finished.
 - `sessionId` stays in the payloads but its value is ignored; the server uses the room's open session.
@@ -244,9 +247,26 @@ Status of every event: implemented (spec 001 baseline); the spec 006 notes below
 | `room:phase:set`, `pomodoro:*`, `room:close` | the host, in the room (also while lurking) | `NOT_IN_ROOM`, `NOT_HOST` |
 - `room:join` for another room, or with another `lurk` value, first leaves the current one with the effects of `room:leave`.
 - `room:close:error` goes only to a non-host who is in the room.
-- `room:join` applies the same entry rule as `POST /api/rooms/:roomId/join`, so it can also ack `BANNED`, `INVITE_REQUIRED` or `ROOM_FULL`; it opens an attendance row if the user has none (agreed, spec 016).
+- `room:join` applies the same entry rule as `POST /api/rooms/:roomId/join`, so it can also ack `BANNED`, `INVITE_REQUIRED` or `ROOM_FULL`; it opens an attendance row if the user has none (agreed, spec 016). Spec 017: it also opens a session if none is open. With `lurk: true` it opens neither, needs no place (never `ROOM_FULL`), and closes the user's attendance if they have no other visible socket.
 - Known limit: the server does not inspect SDP. That a lurker only receives media is kept by the client.
 - Status: agreed (spec 015)
+
+### Presence and snapshot
+- `room:join` also takes `status?: 'coding'|'reading'|'stuck'`, so a returning client keeps its status.
+- After joining, the socket gets `room:snapshot` with the same object as the ack. On every reconnect: send `room:join` again and replace the room state with the snapshot; merge messages by `id`.
+- **Client rule:** queue events that arrive between sending `room:join` and its snapshot, and apply them after the snapshot.
+- One entry per user, however many tabs. A user who drops stays in the list with `connected: false`; after 30 s (up to 40 s) comes `participant:left`. Coming back earlier gives `participant:updated`.
+
+| Server → client | Payload | When |
+|---|---|---|
+| `room:snapshot` | `RoomSnapshot` | to the joining socket |
+| `participant:joined` | `{ roomId, participant: LiveParticipant }` | a user appears; not sent to the joining socket |
+| `participant:updated` | `{ roomId, participant: LiveParticipant }` | any change of an existing entry, to the whole room |
+| `participant:left` | `{ roomId, userId }` | the user left, was away too long, was kicked or banned (not when the room closes) |
+| `room:viewers` | `{ roomId, count }` | the number of silent viewers changed; never who they are |
+
+- **Deprecated, still sent for today's frontend, removed by a clean-up spec after 022:** `room:joined`, `room:user-joined`, `room:presence`, `room:user-left`, and server → client `participant:status`, `participant:media`, `participant:screen-share`, and `sessionId` in the `room:join` payload. Their lists hold connected users only, one entry per user.
+- Status: agreed (spec 017)
 
 ### Client → server
 The Guard column is the spec 001 baseline; the section above adds to it and wins where they differ (spec 015).
@@ -286,7 +306,7 @@ The Guard column is the spec 001 baseline; the section above adds to it and wins
 - `pomodoro:ended`: `{ roomId, cycleType? }`
 - `room:closed`: `{ roomId, closedByUserId, message: 'The room host has closed this room.' }`
 - `room:close:error`: `{ roomId, message }`
-- `member:removed`: `{ roomId, userId, reason: 'kicked' | 'banned' }`, only to the removed user's sockets in that room, which are then out of the room but still connected; the others get `room:presence` and `room:user-left` (agreed, spec 016b)
+- `member:removed`: `{ roomId, userId, reason: 'kicked' | 'banned' }`, only to the removed user's sockets in that room, which are then out of the room but still connected; the others get `room:presence` and `room:user-left` (agreed, spec 016b), and `participant:left` (spec 017)
 
 ## Removed (spec 004)
 Status of every item below: removed (spec 004). The server no longer registers or emits these, and the FE removes its use in spec 005. They will be redesigned later.

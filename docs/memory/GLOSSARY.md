@@ -6,8 +6,9 @@ One term per line: `Term` — meaning. Same names in specs, tests and code.
 - `Host` — the user who created a room; only the host may set the phase, run the pomodoro or close the room.
 - `Closed room` — a room whose `status` is not `'active'` (`'archived'` after the host closes it; `'paused'` is allowed by the schema but unused); it cannot be joined (spec 010).
 - `Session` — one live run of a room (`room_sessions`); a room has at most one open session (`ended_at IS NULL`).
-- `Participant` — a socket present in a room's live session (in-memory presence + `session_participants`).
-- `Lurker` — a participant who joined with `lurk: true`: sees the room, is invisible to others (silent join).
+- `Participant` — a user in a room's live session, one entry however many tabs: a visible socket, or an open attendance waiting out the 30 s (spec 017; before that, one per socket).
+- `Lurker` — a socket that joined with `lurk: true`: sees the room, is invisible to others (silent join).
+- `Viewer` — a user with only lurking sockets in a room; counted, never named, no attendance and no place (spec 017).
 - `Phase` — a room's workshop stage: `PROBLEM`, `DISCUSSION`, `SOLUTION`.
 - `Pomodoro cycle` — a shared timer in a room (`focus`, `short_break`, `long_break`).
 - `Lobby` — `GET /api/rooms`: public active rooms plus the user's room history.
@@ -33,3 +34,6 @@ One term per line: `Term` — meaning. Same names in specs, tests and code.
 - `Moderator` — an active member with role `moderator`, given by the host; may invite, kick and ban (spec 016b).
 - `Invite` — a `room_invites` row with a random code for one room, valid 7 days or until revoked (spec 016b).
 - `Kick` / `Ban` — both remove a user from the room at once; a kicked user may come back, a banned one may not until unbanned (spec 016b).
+- `Stale` — an open attendance not seen for 30 s; it is closed with `left_at = last_seen_at` (spec 017).
+- `Room snapshot` — the full room state sent on every `room:join` (spec 017).
+- `Ticker` — the small scheduler in `src/platform/` that runs named jobs at an interval and never overlaps a job with itself (spec 017).
