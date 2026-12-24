@@ -115,6 +115,7 @@ describe('pages/StudyRoom characterization', () => {
       roomId: 'room-1',
       sessionId: 'session-1',
       body: 'Sounds good!',
+      clientMessageId: expect.any(String),
     });
 
     // Host pomodoro start emits pomodoro:start

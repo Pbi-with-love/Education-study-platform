@@ -30,18 +30,30 @@ export interface FakeSocketIoOptions {
 
 export type ChatAckMode = 'normal' | 'hold' | 'hold-and-save' | 'refuse';
 
+export interface SentChatPayload {
+  roomId: string;
+  sessionId: string;
+  body: string;
+  questionId?: string;
+  clientMessageId?: string;
+}
+
 export interface FakeSocketIoController {
   drop: () => void;
   restore: () => void;
   say: (
     body: string,
     sender?: { id: string; displayName: string; avatarUrl: string | null },
+    clientMessageId?: string | null,
   ) => void;
   emit: (event: string, payload: unknown) => void;
   sendAchievement: (achievement: UnlockedAchievement) => void;
   setChatAckMode: (mode: ChatAckMode, refusal?: { code: string; message: string }) => void;
   getJoinCount: () => number;
   getConnectionCount: () => number;
+  getMessages: () => RoomSnapshot['messages'];
+  addMessages: (count: number, prefix?: string) => void;
+  getSentChatPayloads: () => SentChatPayload[];
 }
 
 const PACKET_RE = /^42(\d*)(\[[\s\S]*\])$/;
@@ -70,6 +82,21 @@ export async function installFakeSocketIo(
   const currentMessages: RoomSnapshot['messages'] = (
     options.messages ?? fixtureSnapshot.messages
   ).map((m) => ({ ...m, reactions: [...m.reactions] }));
+  const savedByClientId = new Map<string, RoomSnapshot['messages'][number] & {
+    roomId: string;
+    sessionId: string;
+    messageType: 'text';
+    clientMessageId: string | null;
+  }>();
+  const sentChatPayloads: SentChatPayload[] = [];
+  let nextTimestampMs = Math.max(
+    Date.parse('2026-12-20T10:20:00.000Z'),
+    ...currentMessages.map((m) => Date.parse(m.createdAt) || 0),
+  );
+  function nextIsoTimestamp(): string {
+    nextTimestampMs += 1000;
+    return new Date(nextTimestampMs).toISOString();
+  }
   const currentGoalsByUser = new Map<string, Goal[]>(
     (options.goals ?? fixtureSnapshot.goals).map((entry) => [
       entry.userId,
@@ -180,18 +207,31 @@ export async function installFakeSocketIo(
           },
           serverTime: Date.now(),
           participants: currentParticipants.map((p) => ({ ...p })),
-          messages: currentMessages.map((m) => ({ ...m, reactions: [...m.reactions] })),
+          messages: currentMessages.slice(-50).map((m) => ({ ...m, reactions: [...m.reactions] })),
         };
         sendAck(ws, ackId, { ok: true, data: snapshot });
         return;
       }
 
       if (event === 'chat:send') {
+        sentChatPayloads.push({
+          roomId: payload.roomId as string,
+          sessionId: payload.sessionId as string,
+          body: payload.body as string,
+          questionId: payload.questionId as string | undefined,
+          clientMessageId: payload.clientMessageId as string | undefined,
+        });
         if (chatAckMode === 'hold') {
           return;
         }
         if (chatAckMode === 'refuse') {
           sendAck(ws, ackId, { ok: false, code: chatRefusal.code, message: chatRefusal.message });
+          return;
+        }
+        const cid = (payload.clientMessageId as string | undefined) ?? null;
+        if (cid && savedByClientId.has(cid)) {
+          const existingMsg = savedByClientId.get(cid)!;
+          sendAck(ws, ackId, { ok: true, data: existingMsg });
           return;
         }
         msgCounter += 1;
@@ -201,14 +241,18 @@ export async function installFakeSocketIo(
           roomId: payload.roomId as string,
           sessionId: payload.sessionId as string,
           body: payload.body as string,
-          createdAt: '2026-12-20T10:20:00.000Z',
+          createdAt: nextIsoTimestamp(),
           senderUserId: fixtureUser.id,
           senderName: fixtureUser.displayName,
           senderAvatarUrl: fixtureUser.avatarUrl,
           messageType: 'text' as const,
-          clientMessageId: null,
+          clientMessageId: cid,
         };
-        currentMessages.push({ ...message, reactions: [] });
+        const stored = { ...message, reactions: [] };
+        currentMessages.push(stored);
+        if (cid) {
+          savedByClientId.set(cid, stored);
+        }
         if (message.questionId) {
           const targetQ = currentQuestions.find((q) => q.id === message.questionId);
           if (targetQ) {
@@ -468,7 +512,7 @@ export async function installFakeSocketIo(
     restore() {
       dropped = false;
     },
-    say(body, sender = fixtureOtherUser) {
+    say(body, sender = fixtureOtherUser, clientMessageId: string | null = null) {
       msgCounter += 1;
       const message = {
         id: `msg-say-${msgCounter}`,
@@ -476,11 +520,12 @@ export async function installFakeSocketIo(
         roomId: fixtureSnapshot.roomId,
         sessionId: fixtureSnapshot.sessionId ?? 'session-1',
         body,
-        createdAt: new Date(Date.parse('2026-12-20T10:25:00.000Z') + msgCounter * 1000).toISOString(),
+        createdAt: nextIsoTimestamp(),
         senderUserId: sender.id,
         senderName: sender.displayName,
         senderAvatarUrl: sender.avatarUrl,
         messageType: 'text' as const,
+        clientMessageId,
       };
       currentMessages.push({ ...message, reactions: [] });
       broadcast('chat:new', message);
@@ -502,6 +547,28 @@ export async function installFakeSocketIo(
     },
     getConnectionCount() {
       return connectionCount;
+    },
+    getMessages() {
+      return currentMessages.map((m) => ({ ...m, reactions: [...m.reactions] }));
+    },
+    addMessages(count, prefix = 'Away message') {
+      for (let i = 1; i <= count; i++) {
+        msgCounter += 1;
+        currentMessages.push({
+          id: `msg-added-${msgCounter}`,
+          questionId: null,
+          body: `${prefix} ${i}`,
+          messageType: 'text',
+          createdAt: nextIsoTimestamp(),
+          senderUserId: fixtureOtherUser.id,
+          senderName: fixtureOtherUser.displayName,
+          senderAvatarUrl: fixtureOtherUser.avatarUrl,
+          reactions: [],
+        });
+      }
+    },
+    getSentChatPayloads() {
+      return [...sentChatPayloads];
     },
   };
 }

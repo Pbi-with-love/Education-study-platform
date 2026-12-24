@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test';
+import type { ChatMessage, RoomSnapshot } from '@nexus/contracts';
 import {
   fixtureJoinResponse,
   fixtureKnowledgeFeed,
@@ -14,13 +15,18 @@ import {
   fixtureUserProfile,
 } from '../../tests/helpers/fixtures';
 
+export interface MockApiOptions {
+  getMessagesStore?: () => RoomSnapshot['messages'];
+  initialJoinMessages?: ChatMessage[];
+}
+
 const AVATAR_SVG =
   '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><rect width="64" height="64" fill="#3b82f6"/><circle cx="32" cy="24" r="12" fill="#e0f2fe"/><rect x="16" y="40" width="32" height="18" rx="9" fill="#e0f2fe"/></svg>';
 
 const BANNER_SVG =
   '<svg xmlns="http://www.w3.org/2000/svg" width="800" height="400"><rect width="800" height="400" fill="#0f172a"/></svg>';
 
-export async function installMockApi(page: Page) {
+export async function installMockApi(page: Page, options: MockApiOptions = {}) {
   let loggedIn = false;
 
   // Deterministic external assets so screenshots never depend on network/CDN
@@ -118,7 +124,29 @@ export async function installMockApi(page: Page) {
     }
 
     if (method === 'POST' && path === '/api/rooms/room-1/join') {
-      return json(200, fixtureJoinResponse);
+      return json(200, {
+        ...fixtureJoinResponse,
+        messages: options.initialJoinMessages ?? fixtureJoinResponse.messages,
+      });
+    }
+
+    if (method === 'GET' && /^\/api\/rooms\/[^/]+\/messages$/.test(path)) {
+      const store = options.getMessagesStore ? options.getMessagesStore() : [];
+      const before = url.searchParams.get('before');
+      let endIdx = store.length;
+      if (before) {
+        const idx = store.findIndex((m) => m.id === before);
+        if (idx < 0) {
+          return json(404, { ok: false, code: 'MESSAGE_NOT_FOUND', message: 'Message not found.' });
+        }
+        endIdx = idx;
+      }
+      const startIdx = Math.max(0, endIdx - 50);
+      return json(200, {
+        ok: true,
+        messages: store.slice(startIdx, endIdx),
+        hasMore: startIdx > 0,
+      });
     }
 
     if (method === 'POST' && path === '/api/rooms/room-1/leave') {

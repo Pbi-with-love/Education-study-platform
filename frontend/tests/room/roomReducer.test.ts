@@ -486,7 +486,7 @@ describe('features/room/state/roomReducer', () => {
   });
 
   describe('message merge on reconnect', () => {
-    it('overlap: keeps older local messages before snapshot overlap, then snapshot messages', () => {
+    it('overlap with fewer than 50: snapshot is the whole chat and replaces the list', () => {
       let state = makeLiveState({
         messages: [
           makeMsg('m1', '2026-12-20T10:01:00.000Z'),
@@ -507,10 +507,10 @@ describe('features/room/state/roomReducer', () => {
         },
         receivedAt: fixtureSnapshot.serverTime,
       });
-      expect(state.messages.map((m) => m.id)).toEqual(['m1', 'm2', 'm3', 'm4']);
+      expect(state.messages.map((m) => m.id)).toEqual(['m2', 'm3', 'm4']);
     });
 
-    it('no overlap with fewer than 50: keeps older local messages then snapshot messages', () => {
+    it('no overlap with fewer than 50: snapshot is the whole chat and replaces the list', () => {
       let state = makeLiveState({
         messages: [
           makeMsg('m1', '2026-12-20T10:01:00.000Z'),
@@ -529,7 +529,7 @@ describe('features/room/state/roomReducer', () => {
         },
         receivedAt: fixtureSnapshot.serverTime,
       });
-      expect(state.messages.map((m) => m.id)).toEqual(['m1', 'm2', 'm3', 'm4']);
+      expect(state.messages.map((m) => m.id)).toEqual(['m3', 'm4']);
     });
 
     it('no overlap with 50: keeps only the snapshot messages so no gap is hidden', () => {
