@@ -120,10 +120,10 @@ export function createSocketHandlers(
       : viewers(roomId);
     detach(socket);
     if (!ready) return;
+    if (participant) legacyLeft(roomId, socket.id);
     if (participant && sessionId) {
       if (drop) await sessions.confirm!(roomId, user.id, sessionId, true);
-      else await sessions.leave!(roomId, user.id, sessionId);
-      legacyLeft(roomId, socket.id);
+      else await sessions.leave!(roomId, user.id);
       if (drop || connected(roomId).some((p) => p.userId === user.id))
         await memberChanged(roomId, user.id);
     }
@@ -179,6 +179,7 @@ export function createSocketHandlers(
         socket.data.ready = true;
         socket.data.sessionId = roster.sessionId;
         if (!lurk && status) setStatus(roomId, user.id, status);
+        announceViewers(roomId, before);
         const live = groupTiles(tabs(roomId), roster.stays, roster.roles);
         const snapshot: RoomSnapshot = {
           roomId, sessionId: roster.sessionId, isLurker: lurk, ...live,
@@ -192,7 +193,6 @@ export function createSocketHandlers(
           participants: participants.filter((p) => p.userId !== user.id),
           phase: snapshot.phase, pomodoroState: snapshot.timer,
         });
-        announceViewers(roomId, before);
         if (!lurk && (!repeated || status)) {
           const participant = live.participants.find((p) => p.userId === user.id)!;
           if (seen) io.to(roomId).emit('participant:updated', { roomId, participant });

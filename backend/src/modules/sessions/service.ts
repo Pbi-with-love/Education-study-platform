@@ -46,11 +46,11 @@ export function createSessionService({
   };
   async function closeStays(
     roomId: string, tx: Database, reason: 'stale' | 'leave' | 'removal' | 'close',
-    userId?: string, expectedSession?: string,
+    userId?: string,
   ): Promise<ClosedStays> {
     const client = repo.within(tx);
     const session = (await client.activeSession(roomId)).rows[0];
-    if (!session || (expectedSession && expectedSession !== session.id)) return { ended: false, users: [] };
+    if (!session) return { ended: false, users: [] };
     const visible = reason === 'leave' || reason === 'stale'
       ? presence!.visible(roomId).map((tab) => tab.userId) : [];
     const { rows } = await client.closeStays(session.id, userId, reason === 'stale', visible);
@@ -58,17 +58,25 @@ export function createSessionService({
     return { ended, users: rows.filter((row) => row.seen).map((row) => row.user_id) };
   }
 
-  async function finish(roomId: string, reason: 'stale' | 'leave', userId?: string, sessionId?: string) {
+  async function finish(roomId: string, reason: 'stale' | 'leave', userId?: string) {
     const result = await repo.transaction(async (_, tx) => {
       await rooms.lockRoom(roomId, tx);
-      return closeStays(roomId, tx, reason, userId, sessionId);
+      return closeStays(roomId, tx, reason, userId);
     });
     presence!.announce(roomId, result);
     return result;
   }
 
   async function sweep(roomId?: string) {
-    for (const row of (await repo.staleRooms(roomId)).rows) await finish(row.room_id, 'stale');
+    for (const row of (await repo.staleRooms(roomId)).rows) {
+      try {
+        await finish(row.room_id, 'stale');
+      } catch (error) {
+        // A join must finish its own sweep before admitting the user.
+        if (roomId) throw error;
+        console.error('[job attendance]', row.room_id, error);
+      }
+    }
   }
 
   async function attendance() {
@@ -148,8 +156,8 @@ export function createSessionService({
       };
     });
   }
-  async function leaveRoomById(userId: string, roomId: string, sessionId: string) {
-    await finish(roomId, 'leave', userId, sessionId);
+  async function leaveRoomById(userId: string, roomId: string) {
+    await finish(roomId, 'leave', userId);
 
     await rooms.touchMember(roomId, userId);
 
@@ -173,7 +181,7 @@ export function createSessionService({
     attendance,
     confirm,
     roster,
-    leave: (roomId: string, userId: string, sessionId: string) => finish(roomId, 'leave', userId, sessionId),
+    leave: (roomId: string, userId: string) => finish(roomId, 'leave', userId),
     messages: (roomId: string) => presence!.messagesWithReactions(roomId),
     socketRoom,
     joinRoomById,

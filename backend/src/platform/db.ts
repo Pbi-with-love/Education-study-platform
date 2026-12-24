@@ -1,6 +1,8 @@
 import pg from 'pg';
 export function createPool(connectionString: string, production: boolean) {
-  return new pg.Pool({ connectionString, ssl: production ? { rejectUnauthorized: false } : undefined });
+  const pool = new pg.Pool({ connectionString, ssl: production ? { rejectUnauthorized: false } : undefined });
+  pool.on('error', () => console.error('[postgres] Idle connection lost'));
+  return pool;
 }
 export type Database = Pick<pg.Pool, 'query'>;
 export function transactional<T>(pool: pg.Pool, methods: (db: Database) => T) {
