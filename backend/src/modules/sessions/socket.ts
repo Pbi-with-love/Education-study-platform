@@ -10,7 +10,7 @@ import type { createPomodoroService } from './pomodoro.ts';
 import { registerSignaling } from './signaling.socket.ts';
 import { groupTiles } from './tiles.ts';
 
-type ReplayEvent = 'goal:updated' | 'question:updated' | 'question:mine' | 'session:ended';
+type ReplayEvent = 'message:deleted' | 'question:deleted' | 'goal:updated' | 'question:updated' | 'question:mine' | 'session:ended';
 type Change = { [K in ReplayEvent]: [K, Parameters<ServerToClientEvents[K]>[0]] }[ReplayEvent];
 
 type HandlerDeps = {
@@ -206,11 +206,13 @@ export function createSocketHandlers(
           let key: string;
           switch (event) {
             case 'goal:updated': key = event + payload.userId; break;
+            case 'message:deleted': key = event + payload.messageId; break;
+            case 'question:deleted': key = 'question:updated' + payload.questionId; break;
             case 'question:updated': key = event + payload.question.id; break;
             case 'question:mine': key = event; break;
             case 'session:ended':
               // Earlier end notices stay: the snapshot may be of any session that ended during this read.
-              for (const [k, [name]] of captured) if (name !== 'session:ended') captured.delete(k);
+              for (const [k, [name]] of captured) if (name !== 'session:ended' && name !== 'message:deleted') captured.delete(k);
               key = event + payload.sessionId;
               break;
             default: return;

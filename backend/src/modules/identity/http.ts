@@ -1,6 +1,7 @@
 import { Router, type ErrorRequestHandler, type RequestHandler, type Response } from 'express';
 import jwt from 'jsonwebtoken';
-import { loginSchema, registerSchema, updateProfileSchema } from '@nexus/contracts';
+import type { createOnboardingService } from './onboarding.ts';
+import { onboardingSchema, refreshSchema, loginSchema, registerSchema, updateProfileSchema } from '@nexus/contracts';
 import { AppError } from '../../platform/appError.ts';
 import type { createRedis } from '../../platform/redis.ts';
 import { createLoginLimit } from './loginLimit.ts';
@@ -25,7 +26,7 @@ function createAuthenticate(auth: AuthService): RequestHandler {
 
 export function createHttp(
   auth: AuthService,
-  profile: ReturnType<typeof createProfileService>,
+  profile: ReturnType<typeof createProfileService> & { onboarding: ReturnType<typeof createOnboardingService> },
   secure: boolean,
   ensureRedis: ReturnType<typeof createRedis>,
 ) {
@@ -66,7 +67,7 @@ export function createHttp(
   };
   authRoutes.post(
     '/refresh',
-    route(async (req, res) => send(res, await auth.refreshUserToken(req.cookies?.[cookie]))),
+    route(async (req, res) => send(res, await auth.refreshUserToken(req.cookies?.[cookie], refreshSchema.safeParse(req.body).data?.timeZone))),
     clearInvalidCookie,
   );
   authRoutes.post(
@@ -82,6 +83,9 @@ export function createHttp(
     authenticate,
     route(async (req, res) => res.json(await auth.getMe(req.user))),
   );
+  userRoutes.get('/onboarding', route(async (req, res) => res.json(await profile.onboarding.get(req.user.id))));
+  userRoutes.put('/onboarding', validate(onboardingSchema),
+    route(async (req, res) => res.json(await profile.onboarding.put(req.user.id, req.body))));
   userRoutes.put(
     '/profile',
     validate(updateProfileSchema),

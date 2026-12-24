@@ -1,5 +1,6 @@
 import type { Pool } from '../../platform/db.ts';
 import type { config as settings } from '../../platform/config.ts';
+import { createOnboardingService, type ActiveTopics } from './onboarding.ts';
 import { createTokens } from './tokens.ts';
 import { createHttp } from './http.ts';
 import { createAuthRepository } from './repository.ts';
@@ -11,8 +12,10 @@ export function createIdentityModule({
   pool,
   config,
   ensureRedis,
+  activeTopics = async () => new Map(),
 }: {
   pool: Pool;
+  activeTopics?: ActiveTopics;
   config: typeof settings;
   ensureRedis: Parameters<typeof createTokens>[0]['ensureRedis'];
 }) {
@@ -20,8 +23,10 @@ export function createIdentityModule({
   const passwords = createPasswords();
   const auth = createAuthService({ repo, tokens: createTokens({ config, ensureRedis }), passwords });
   const profile = createProfileService(repo);
+  const onboarding = createOnboardingService(repo, activeTopics);
   return {
-    ...createHttp(auth, profile, config.nodeEnv === 'production', ensureRedis),
+    topicIds: onboarding.topicIds,
+    ...createHttp(auth, { ...profile, onboarding }, config.nodeEnv === 'production', ensureRedis),
     authenticateSocket: auth.authenticateSocket,
     close: passwords.close,
     publicProfiles: profile.publicProfiles,

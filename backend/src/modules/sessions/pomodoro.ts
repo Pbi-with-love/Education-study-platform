@@ -27,6 +27,10 @@ export function timerState(row: TimerRow): PomodoroState | null {
   };
 }
 
+export function timerSnapshot(row: TimerRow & { phase: RoomPhase | null; stamp: Date }, chill: boolean) {
+  return { phase: chill ? null : row.phase ?? 'PROBLEM', timer: timerState(row), serverTime: row.stamp.getTime() };
+}
+
 export function createPomodoroService({ repo, isChill }: {
   repo: SessionRepository; isChill: (roomId: string, tx?: Database) => Promise<boolean>;
 }) {
@@ -67,7 +71,7 @@ export function createPomodoroService({ repo, isChill }: {
 
   async function snapshot(roomId: string) {
     const row = (await repo.state(roomId)).rows[0];
-    return { phase: await isChill(roomId) ? null : row.phase ?? 'PROBLEM', timer: timerState(row), serverTime: row.stamp.getTime() };
+    return timerSnapshot(row, await isChill(roomId));
   }
 
   async function rhythm(roomId: string, tx?: Database) {

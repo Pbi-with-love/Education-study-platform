@@ -54,3 +54,12 @@ export function canSend(level: Access, role: { isHost: boolean; isLurker: boolea
   if (level === 'member' && role.isLurker) return 'READ_ONLY';
   return null;
 }
+
+export function canReport(room: Parameters<typeof canEnter>[0], userId: string, memberStatus?: string) {
+  if (room && memberStatus) return null;
+  return canEnter(room, { userId, memberStatus, invite: 'none', silent: true, inside: false, insideCount: 0 });
+}
+
+export function canListReports(room: Parameters<typeof canManage>[0], caller: Parameters<typeof canManage>[1]) {
+  return canManage(room, caller, 'access');
+}

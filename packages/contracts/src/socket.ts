@@ -1,4 +1,5 @@
 import type { AckResult } from './errors.ts';
+import { inputText } from './text.ts';
 import { z } from 'zod';
 import type { Goal, ChatMessage, Participant, PomodoroState, UnlockedAchievement } from './http.ts';
 
@@ -16,28 +17,30 @@ const id = z.guid();
 const room = z.object({ roomId: id.toLowerCase() });
 const media = { isMicOn: z.boolean(), isCameraOn: z.boolean() };
 const reactionEvent = room.extend({ messageId: id, reaction });
-const signal = room.extend({ targetSocketId: z.string().min(1).max(64) });
+const signal = room.extend({ targetSocketId: inputText().min(1).max(64) });
 const description = z.object({
   type: z.enum(['offer', 'answer', 'pranswer', 'rollback']),
-  sdp: z.string().optional(),
+  sdp: inputText().optional(),
 });
 const candidate = z.object({
-  candidate: z.string().optional(),
-  sdpMid: z.string().nullish(),
+  candidate: inputText().optional(),
+  sdpMid: inputText().nullish(),
   sdpMLineIndex: z.number().nullish(),
-  usernameFragment: z.string().nullish(),
+  usernameFragment: inputText().nullish(),
 });
 const descriptionEvent = signal.extend({ description });
 const candidateEvent = signal.extend({ candidate });
 
 const goal = z.object({
   id: id.toLowerCase().optional(),
-  text: z.string().trim().min(1).refine(text => [...text].length <= 200 && !text.includes('\0')),
+  text: inputText().trim().min(1).refine(text => [...text].length <= 200),
 });
 export type GoalInput = z.infer<typeof goal>;
 
 export const clientEventSchemas = {
-  'question:ask': room.extend({ body: z.string().trim().min(1).max(1000), isAnonymous: z.boolean() }),
+  'message:delete': room.extend({ messageId: id.toLowerCase() }),
+  'question:delete': room.extend({ questionId: id.toLowerCase() }),
+  'question:ask': room.extend({ body: inputText().trim().min(1).max(1000), isAnonymous: z.boolean() }),
   'question:vote': room.extend({ questionId: id.toLowerCase(), vote: z.boolean() }),
   'question:accept': room.extend({ questionId: id.toLowerCase(), messageId: id.toLowerCase() }),
   'goal:set': room.extend({
@@ -49,7 +52,7 @@ export const clientEventSchemas = {
   'goal:toggle': room.extend({ goalId: id.toLowerCase(), done: z.boolean() }),
   'room:join': room.extend({
     sessionId: id.optional(),
-    inviteCode: z.string().max(64).optional(),
+    inviteCode: inputText().max(64).optional(),
     mediaState: z.object({ ...media, isScreenSharing: z.boolean() }).partial().optional(),
     status: status.optional(),
     lurk: z.boolean().optional(),
@@ -62,7 +65,7 @@ export const clientEventSchemas = {
   'participant:screen-share': room.extend({ isScreenSharing: z.boolean() }),
   'chat:send': room.extend({
     sessionId: id,
-    body: z.string().trim().min(1).max(4000),
+    body: inputText().trim().min(1).max(4000),
     questionId: id.toLowerCase().optional(),
     clientMessageId: id.optional(),
   }),
@@ -143,6 +146,8 @@ export type NewChatMessage = ChatMessage & {
 };
 
 export interface ServerToClientEvents {
+  'message:deleted': (payload: { roomId: string; messageId: string }) => void;
+  'question:deleted': (payload: { roomId: string; questionId: string }) => void;
   'question:updated': (payload: { roomId: string; question: Question }) => void;
   'question:mine': (payload: { roomId: string } & MyQuestions) => void;
   'goal:updated': (payload: { roomId: string; userId: string; goals: Goal[] }) => void;

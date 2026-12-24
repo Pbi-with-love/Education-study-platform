@@ -16,11 +16,14 @@ export function createContainer(config: typeof settings) {
   const { corsOrigin } = config;
   const pool = createPool(config.databaseUrl, config.nodeEnv === 'production');
   const ensureRedis = createRedis(config.redisUrl);
-  const identity = createIdentityModule({ pool, config, ensureRedis });
+  const identity = createIdentityModule({ pool, config, ensureRedis,
+    activeTopics: (ids, tx) => rooms.topicsByIds(ids, true, tx),
+  });
   const io = createSocketServer({ corsOrigin, authenticate: identity.authenticateSocket });
   const rooms = createRoomsModule({
     pool,
     identity,
+    reportedContent: (type, id, tx) => discussion.reportedContent(type, id, tx),
     sessions: {
       places: (id, userId, tx) => sessions.places(id, userId, tx),
       startSession: (room, tx) => sessions.startSession(room, tx),
@@ -77,6 +80,7 @@ export function createContainer(config: typeof settings) {
     authenticate: identity.authenticate,
     authRoutes: identity.authRoutes,
     inviteRoutes: rooms.inviteRoutes,
+    reportRoutes: rooms.reportRoutes,
     sessionRoutes: sessions.sessionRoutes,
     roomRoutes: [rooms.roomRoutes, sessions.roomRoutes, discussion.roomRoutes],
     userRoutes: [identity.userRoutes, rooms.userRoutes, progress.userRoutes],

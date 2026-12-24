@@ -5,13 +5,14 @@ export { canSend, type Access } from './policy.ts';
 import { createRoomService } from './service.ts';
 import { createRoomRepository } from './repository.ts';
 import { createTopicService } from './topics.ts';
+import { createReportService, type ReportedContent } from './reports.ts';
 import { createHttp } from './http.ts';
 import { registerClose, roleGuard } from './socket.ts';
 export { entryError, roomClosedError, type RoomView, type RoomSessions, type ClosedStays } from './service.ts';
 export function createRoomsModule({
-  pool,
+  pool, reportedContent,
   ...deps
-}: { pool: Pool } & Omit<Parameters<typeof createRoomService>[0], 'repo'>) {
+}: { pool: Pool; reportedContent: ReportedContent } & Omit<Parameters<typeof createRoomService>[0], 'repo'>) {
   const repo = createRoomRepository(pool);
   const service = createRoomService({ repo, ...deps });
   const {
@@ -30,7 +31,7 @@ export function createRoomsModule({
     countJoinedRooms,
   } = service;
   return {
-    ...createHttp(service, createTopicService({ repo })),
+    ...createHttp(service, createTopicService({ repo }), createReportService(repo, deps.identity, reportedContent)),
     roleGuard: roleGuard(service),
     registerSocket: (pipe: Pipeline<Access>) => registerClose(pipe, service.closeRoom),
     lockRoom,

@@ -2,11 +2,17 @@ import { expect, test } from 'vitest';
 import {
   clientEventSchemas, createRoomSchema, leaveRoomSchema, loginSchema,
   registerSchema, updateProfileSchema, joinRoomSchema, memberCommandSchema,
-  messagesQuerySchema, roomsQuerySchema, previewQuerySchema,
+  onboardingSchema, reportSchema, refreshSchema, messagesQuerySchema, roomsQuerySchema, previewQuerySchema,
 } from '../src/index.ts';
 
 const credentials = { email: 'a', password: '12345678' };
 const http = [
+  ['onboarding', onboardingSchema, { topicIds: [crypto.randomUUID()], level: 'advanced' }, { topicIds: [] }],
+  ['skip', onboardingSchema, { skip: true, timeZone: 'UTC' }, { skip: false }],
+  ['report', reportSchema, { roomId: crypto.randomUUID(), targetId: crypto.randomUUID(), targetType: 'user', reason: 'x' }, {}],
+  ['refresh zone', refreshSchema, { timeZone: 'UTC' }, null],
+  ['login zone', loginSchema, { ...credentials, timeZone: 'UTC' }, {}],
+  ['register zone', registerSchema, { ...credentials, timeZone: 'UTC' }, {}],
   ['silent join', joinRoomSchema, { silent: true }, { silent: 1 }],
   ['preview invite', previewQuerySchema, { inviteCode: 'a' }, { inviteCode: 1 }],
   ['messages invite', messagesQuerySchema, { inviteCode: 'a' }, { inviteCode: 'x'.repeat(65) }],
@@ -61,6 +67,8 @@ const events = {
   'participant:status': [{ ...room, status: 'reading' }, { ...room, status: 'unknown' }],
   'participant:media': [{ ...room, isMicOn: false, isCameraOn: true }, { ...room, isMicOn: false }],
   'participant:screen-share': [{ ...room, isScreenSharing: true }, room],
+  'message:delete': [message, room],
+  'question:delete': [{ ...room, questionId: session.sessionId }, room],
   'question:ask': [{ ...room, body: 'q', isAnonymous: false }, { ...room, body: 'q' }],
   'question:vote': [{ ...room, questionId: session.sessionId, vote: false }, { ...room, questionId: 'bad', vote: true }],
   'question:accept': [{ ...room, questionId: session.sessionId, messageId: room.roomId }, { ...room, questionId: session.sessionId }],
@@ -158,6 +166,8 @@ test('summary, silent socket invite and explore queries', () => {
   expect(clientEventSchemas['room:join'].parse(input)).toEqual(input);
   expect(clientEventSchemas['room:join'].safeParse({ ...input, inviteCode: 1 }).success).toBe(false);
   expect(clientEventSchemas['room:phase:set'].parse({ ...room, phase: 'SUMMARY' }).phase).toBe('SUMMARY');
+  expect(roomsQuerySchema.parse({ sort: 'for_you' })).toEqual({ sort: 'for_you', page: 1 });
+  expect(roomsQuerySchema.safeParse({ sort: 'wrong' }).success).toBe(false);
   const filters = { topic: 'dsa', level: 'beginner', state: 'break' };
   expect(roomsQuerySchema.parse({ ...filters, q: ' a ', page: '100' })).toEqual({ ...filters, q: 'a', page: 100 });
   expect(roomsQuerySchema.parse({})).toEqual({ page: 1 });

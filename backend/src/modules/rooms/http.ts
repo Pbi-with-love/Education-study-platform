@@ -1,17 +1,25 @@
 import { Router } from 'express';
 import {
-  previewQuerySchema, roomsQuerySchema, createRoomSchema, emptyBodySchema, roomParamsSchema,
+  reportSchema, previewKeySchema, previewQuerySchema, roomsQuerySchema, createRoomSchema, emptyBodySchema, roomParamsSchema,
   inviteParamsSchema, memberParamsSchema, memberCommandSchema,
 } from '@nexus/contracts';
 import { AppError } from '../../platform/appError.ts';
 import { route, validate } from '../../platform/http.ts';
 import type { RoomService } from './service.ts';
 import type { TopicService } from './topics.ts';
-export function createHttp(service: RoomService, topics: TopicService) {
+import type { createReportService } from './reports.ts';
+export function createHttp(service: RoomService, topics: TopicService, reports: ReturnType<typeof createReportService>) {
   const roomRoutes = Router(),
     inviteRoutes = Router(),
     userRoutes = Router(),
     topicRoutes = Router();
+  const reportRoutes = Router();
+  reportRoutes.post('/', validate(reportSchema), route(async (req, res) => {
+    const created = await reports.create(req.user.id, req.body);
+    res.status(created ? 201 : 200).json({ ok: true });
+  }));
+  roomRoutes.get('/:roomId/reports', validate(emptyBodySchema, roomParamsSchema),
+    route(async (req, res) => res.json(await reports.list(req.user.id, req.params.roomId))));
   roomRoutes.get(
     '/',
     route(async (req, res) => {
@@ -21,6 +29,7 @@ export function createHttp(service: RoomService, topics: TopicService) {
     }),
   );
   roomRoutes.get('/:slugOrId/preview', route(async (req, res) => {
+    if (!previewKeySchema.safeParse(req.params.slugOrId).success) throw new AppError('ROOM_NOT_FOUND');
     const query = previewQuerySchema.safeParse(req.query);
     if (!query.success) throw new AppError('INVALID_INPUT', query.error.issues[0].message);
     res.json(await service.preview(req.user.id, String(req.params.slugOrId), query.data.inviteCode));
@@ -76,5 +85,5 @@ export function createHttp(service: RoomService, topics: TopicService) {
     '/trending',
     route(async (_req, res) => res.json(await topics.trending())),
   );
-  return { inviteRoutes, roomRoutes, userRoutes, topicRoutes };
+  return { reportRoutes, inviteRoutes, roomRoutes, userRoutes, topicRoutes };
 }

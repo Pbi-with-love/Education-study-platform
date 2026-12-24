@@ -5,7 +5,8 @@ import { defaultAvatarUrl } from './profile.ts';
 import type { Tokens } from './tokens.ts';
 import type { Passwords } from './passwords.ts';
 import type { CurrentUser } from '../../platform/currentUser.ts';
-type Credentials = { email?: string; password?: string; username?: string; displayName?: string };
+import { saveTimeZone } from './onboarding.ts';
+type Credentials = { timeZone?: string; email?: string; password?: string; username?: string; displayName?: string };
 
 export function createAuthService({
   repo,
@@ -70,7 +71,7 @@ export function createAuthService({
     return `${base}_${crypto.randomUUID().slice(0, 6)}`;
   }
 
-  async function registerUser({ email, password, username, displayName }: Credentials) {
+  async function registerUser({ email, password, username, displayName, timeZone }: Credentials) {
     if (!email || !password) {
       throw new AppError('INVALID_INPUT', 'Email and password are required.');
     }
@@ -82,7 +83,7 @@ export function createAuthService({
     // Before the transaction: a waiting job must not hold a database connection.
     const passwordHash = await passwords.hash(password);
 
-    const fullUser = await repo.transaction(async (client) => {
+    const fullUser = await repo.transaction(async (client, tx) => {
       const existingUser = await client.existingEmail(email);
 
       if (existingUser.rows.length > 0) {
@@ -109,6 +110,7 @@ export function createAuthService({
       );
 
       await client.insertSettings(user.id);
+      if (timeZone !== undefined) await saveTimeZone(user.id, timeZone, tx);
 
       return {
         ...user,
@@ -117,7 +119,7 @@ export function createAuthService({
     });
     return issueTokens(fullUser);
   }
-  async function loginUser({ email, password }: Credentials) {
+  async function loginUser({ email, password, timeZone }: Credentials) {
     if (!email || !password) {
       throw new AppError('INVALID_INPUT', 'Email and password are required.');
     }
@@ -134,12 +136,16 @@ export function createAuthService({
       throw new AppError('INVALID_CREDENTIALS');
     }
 
-    await repo.touch(user.id);
+    if (timeZone === undefined) await repo.touch(user.id);
+    else await repo.transaction(async (client, tx) => {
+      await client.touch(user.id);
+      await saveTimeZone(user.id, timeZone, tx);
+    });
 
     return issueTokens(user);
   }
 
-  async function refreshUserToken(refreshToken?: string) {
+  async function refreshUserToken(refreshToken?: string, timeZone?: string) {
     if (!refreshToken) {
       throw new AppError('UNAUTHENTICATED', 'Refresh token is required.');
     }
@@ -155,6 +161,7 @@ export function createAuthService({
       throw new AppError('UNAUTHENTICATED', 'User not found.');
     }
 
+    if (timeZone !== undefined) await repo.transaction((_, tx) => saveTimeZone(user.id, timeZone, tx));
     const jti = await rotate(payload.jti, payload.sub);
 
     if (!jti) throw ended();

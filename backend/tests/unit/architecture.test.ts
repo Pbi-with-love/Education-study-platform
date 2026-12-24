@@ -9,6 +9,7 @@ const owners: Record<string, string> = {
   user_settings: 'identity',
   study_rooms: 'rooms',
   room_invites: 'rooms',
+  reports: 'rooms',
   room_members: 'rooms',
   room_topics: 'rooms',
   topics: 'rooms',

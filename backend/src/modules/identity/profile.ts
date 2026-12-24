@@ -6,7 +6,7 @@ export function defaultAvatarUrl(seed: string) {
   return `https://api.dicebear.com/7.x/avataaars/svg?seed=${seed}`;
 }
 // An offset such as +07:00 is read the other way round by Postgres, so only names pass.
-function validTimeZone(zone: string | null) {
+export function validTimeZone(zone: string | null) {
   if (!zone?.includes('/')) return 'UTC';
   try {
     new Intl.DateTimeFormat('en', { timeZone: zone });

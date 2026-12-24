@@ -1,4 +1,4 @@
-import type { RoomsQuery, RoomState } from '@nexus/contracts';
+import type { ReportPayload, RoomsQuery, RoomState } from '@nexus/contracts';
 import { transactional, type Pool, type Database } from '../../platform/db.ts';
 type Invite = { id: string; code: string; expiresAt: Date };
 type Id = { id: string };
@@ -25,6 +25,19 @@ export interface RoomRow extends Id {
 }
 function methods(db: Database) {
   return {
+    insertReport(userId: string, input: ReportPayload, reported: string | null, content: string | null, anonymous: boolean) {
+      return db.query(`INSERT INTO reports(room_id,reporter_user_id,reported_user_id,target_type,target_id,reason,content,is_anonymous)
+        VALUES($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT(reporter_user_id,room_id,target_type,target_id) DO NOTHING`,
+        [input.roomId,userId,reported,input.targetType,input.targetId,input.reason,content,anonymous]);
+    },
+    reports(roomId: string, userId: string) {
+      return db.query<Omit<ReportPayload, 'roomId'> & {
+        id: string; createdAt: Date; content: string | null; isAnonymous: boolean; subject: string | null;
+      }>(`SELECT id,target_type AS "targetType",target_id AS "targetId",reason,content,is_anonymous AS "isAnonymous",
+          CASE WHEN NOT is_anonymous THEN reported_user_id END AS subject,created_at AS "createdAt"
+        FROM reports WHERE room_id=$1 AND reported_user_id IS DISTINCT FROM $2
+        ORDER BY created_at DESC,id DESC LIMIT 100`, [roomId,userId]);
+    },
     upsertMember(roomId: string, userId: string, role: string) {
       return db.query<Record<string, never>>(
         `
@@ -43,7 +56,7 @@ function methods(db: Database) {
         [roomId, userId, role],
       );
     },
-    publicRooms(live: LiveRooms, { topic, level, state, q, page }: RoomsQuery) {
+    publicRooms(live: LiveRooms, { topic, level, state, q, page }: RoomsQuery, preferred: string[]) {
       // shortcut: sends all live rooms to the query, revisit at thousands of live rooms
       const values = [...live.values()];
       return db.query<RoomRow>(
@@ -72,10 +85,10 @@ function methods(db: Database) {
         AND ($6::text IS NULL OR coalesce(live.state,'open')=$6)
         AND ($7::text IS NULL OR strpos(lower(sr.title),lower($7))>0
           OR strpos(lower(sr.description),lower($7))>0 OR strpos(lower(t.name),lower($7))>0)
-      ORDER BY coalesce(live.online,0) DESC, sr.created_at DESC, sr.id
+      ORDER BY coalesce(rt.topic_id=ANY($9::uuid[]),false) DESC, coalesce(live.online,0) DESC, sr.created_at DESC, sr.id
       LIMIT 13 OFFSET $8
     `,
-        [[...live.keys()], values.map(v => v.online), values.map(v => v.state), topic, level, state, q, (page-1)*12],
+        [[...live.keys()], values.map(v => v.online), values.map(v => v.state), topic, level, state, q, (page-1)*12, preferred],
       );
     },
     history(userId: string) {
@@ -343,10 +356,10 @@ function methods(db: Database) {
         ids,
       ]);
     },
-    topics(ids: string[]) {
+    topics(ids: string[], activeOnly: boolean) {
       return db.query<Id & { name: string; slug: string; category: string }>(
-        'SELECT id,name,slug,category FROM topics WHERE id=ANY($1)',
-        [ids],
+        'SELECT id,name,slug,category FROM topics WHERE id=ANY($1) AND (NOT $2::boolean OR is_active)',
+        [ids, activeOnly],
       );
     },
   };

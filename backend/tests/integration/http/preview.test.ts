@@ -15,6 +15,7 @@ const preview = async (account: Account, key: string, inviteCode?: string) =>
   (await api.get('/api/rooms/' + key + '/preview').set(account.auth).query({ inviteCode }).expect(200)).body;
 
 test('public by slug and id, full, inside, online, last session and privacy', async () => {
+  await db.query("UPDATE domain_events SET processed_at=clock_timestamp() WHERE processed_at IS NULL");
   const host = await register(), member = await register(), viewer = await register();
   for (const [user, name] of [[member, 'ParticipantOnly'], [viewer, 'ViewerOnly']] as const)
     await db.query('UPDATE user_profiles SET display_name=$2 WHERE user_id=$1', [user.user.id, name]);
@@ -71,4 +72,19 @@ test('private chill, valid, expired, foreign, member, host, banned and closed di
   await refused('BANNED', valid.code);
   await api.post('/api/rooms/' + roomId + '/close').set(host.auth).expect(200);
   await refused('ROOM_CLOSED');
+});
+
+test('NUL input is refused at HTTP and socket boundaries', async () => {
+  const account = await register();
+  const room = await createRoom(account, undefined, { roomType: 'chill' });
+  const ids = { roomId: room.id, sessionId: room.activeSessionId };
+  const tab = await connect(account.token);
+  const joined = await tab.timeout(5000).emitWithAck('room:join', ids);
+  expect(joined.data).toMatchObject({ phase: null, timer: null, serverTime: expect.any(Number) });
+  expect.soft((await api.get('/api/rooms?q=%00').set(account.auth)).status).toBe(400);
+  expect.soft((await api.get('/api/rooms/%00/preview').set(account.auth)).status).toBe(404);
+  expect.soft((await api.post('/api/rooms').set(account.auth).send({ title: 'a\0' })).status).toBe(400);
+  for (const event of ['chat:send', 'question:ask'])
+    expect.soft(await tab.timeout(5000).emitWithAck(event, { ...ids, body: 'a\0', isAnonymous: false }))
+      .toMatchObject({ ok: false, code: 'INVALID_INPUT' });
 });

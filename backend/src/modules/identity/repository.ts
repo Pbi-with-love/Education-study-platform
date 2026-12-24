@@ -11,8 +11,28 @@ type Profile = {
   reputation_score: string;
 };
 
+export async function zoneKnown(tx: Database, zone: string) {
+  return !!(await tx.query('SELECT 1 FROM pg_timezone_names WHERE name=$1', [zone])).rowCount;
+}
+export function changeZone(tx: Database, userId: string, zone: string) {
+  return tx.query('UPDATE user_profiles SET timezone=$2 WHERE user_id=$1 AND timezone IS DISTINCT FROM $2', [userId, zone]);
+}
+
 function methods(db: Database) {
   return {
+    onboarding(userId: string) {
+      return db.query<{ done: boolean; topic_ids: string[]; study_level: 'beginner' | 'intermediate' | 'advanced' | null;
+        study_goal: string | null; timezone: string | null }>(
+        `SELECT u.onboarding_stage='completed' AS done,p.topic_ids,p.study_level,p.study_goal,p.timezone
+         FROM users u JOIN user_profiles p ON p.user_id=u.id WHERE u.id=$1`, [userId]);
+    },
+    complete(userId: string) {
+      return db.query("UPDATE users SET onboarding_stage='completed' WHERE id=$1", [userId]);
+    },
+    answers(userId: string, ids: string[], level: string, goal: string | null) {
+      return db.query('UPDATE user_profiles SET topic_ids=$2,study_level=$3,study_goal=$4 WHERE user_id=$1',
+        [userId,ids,level,goal]);
+    },
     profile(userId: string) {
       return db.query<Profile & { id: string; email: string }>(
         `SELECT u.id, u.email,

@@ -94,13 +94,14 @@ export function createRoomService({
   announceClosed,
 }: {
   repo: RoomRepository;
-  identity: Pick<Identity, 'publicProfiles'>;
+  identity: Pick<Identity, 'publicProfiles' | 'topicIds'>;
   sessions: RoomSessions;
   announceClosed: (roomId: string, userId: string, closed: ClosedStays) => void;
 }) {
   async function getRoomLobby(userId: string, query: RoomsQuery = { page: 1 }) {
     const live = await sessions.liveRooms();
-    const visible = (await repo.publicRooms(live, query)).rows;
+    const preferred = query.sort === 'for_you' ? await identity.topicIds(userId) : [];
+    const visible = (await repo.publicRooms(live, query, preferred)).rows;
     const history = (await repo.history(userId)).rows;
     const all = [...visible, ...history];
     const profiles = await identity.publicProfiles(all.map((row) => row.host_user_id));
@@ -383,8 +384,8 @@ export function createRoomService({
     const rows = ids.length ? (await (tx ? repo.within(tx) : repo).titles([...new Set(ids)])).rows : [];
     return new Map(rows.map((row) => [row.id, row.title]));
   }
-  async function topicsByIds(ids: string[]) {
-    const rows = ids.length ? (await repo.topics([...new Set(ids)])).rows : [];
+  async function topicsByIds(ids: string[], activeOnly = false, tx?: Database) {
+    const rows = ids.length ? (await (tx ? repo.within(tx) : repo).topics([...new Set(ids)], activeOnly)).rows : [];
     return new Map(rows.map(({ id, ...topic }) => [id, topic]));
   }
   async function countJoinedRooms(userId: string, tx?: Database) {
