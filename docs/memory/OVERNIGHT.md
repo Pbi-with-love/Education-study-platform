@@ -119,3 +119,4 @@ Stretch target 25 of 34 insights by morning, run on the normal cycle without ask
 - No test for three guards in `identity/account.ts`: `remains`, the second `forgetUser`, the retry (026b).
 - A join, report or room creation racing its own account deletion answers 500 instead of 401 (026b).
 - The reporter's own export loses a "person" report about a user who was deleted (026b).
+- 24/12 23:43: the user asked to stop after the spec now running (028). Start and write no further spec (029, 030, 055 and later) until the user says so. The task text for 055 was prepared but never started.
