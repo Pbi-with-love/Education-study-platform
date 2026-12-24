@@ -199,8 +199,8 @@ export function createSessionService({
       state: stateOf(row.cycle_type), ...timerSnapshot(row, await rooms.isChill(roomId)),
     };
   };
-  const liveRooms: RoomSessions['liveRooms'] = async () => {
-    const { rows } = await repo.liveRooms();
+  const liveRooms: RoomSessions['liveRooms'] = async (tx) => {
+    const { rows } = await (tx ? repo.within(tx) : repo).liveRooms();
     const users = onlineBySession();
     return new Map(rows.map(row => [row.room_id, {
       sessionId: row.id, online: users.get(row.id)?.size ?? 0, state: stateOf(row.cycle_type),

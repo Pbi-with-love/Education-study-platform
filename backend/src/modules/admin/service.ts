@@ -5,7 +5,7 @@ import { accountByEmail, countAdmins, findUsers, lockAdmins, setSystemRole, syst
 import { adminReports, handleReport, reportForUpdate, reportsAbout, type Rooms } from '../rooms/index.ts';
 import { contentStates, type Discussion } from '../discussion/index.ts';
 import { adminDenial, type Command } from './policy.ts';
-import { actions, logAction } from './repository.ts';
+import { actions, logAction, readSnapshot } from './repository.ts';
 
 async function requireAdmin(actor: string, command: Command, tx: Database) {
   const caller = await systemRole(actor,tx);
@@ -65,10 +65,12 @@ export function createAdminService(pool: Pool, identity: Identity, rooms: Rooms,
       await requireAdmin(actor,action,tx);
       const row = await reportForUpdate(actor,id,tx);
       if (!row) throw new AppError('REPORT_NOT_FOUND');
+      const denial = adminDenial(action,{callerRole:'admin',isSelf:row.isSelf});
+      if (denial) throw new AppError(denial);
       let after;
       if ('hidden' in input) {
-        if (row.targetType === 'user' || !row.room) throw new AppError('INVALID_INPUT');
-        const text = {roomId:row.room.id,type:row.targetType,id:row.targetId};
+        if (row.targetType === 'user') throw new AppError('INVALID_INPUT');
+        const text = {roomId:row.roomId,type:row.targetType,id:row.targetId};
         after = await (input.hidden ? discussion.hideContent : discussion.restoreContent)(text,tx);
         if (after) await logAction(tx,{actor,action,reportId:id,targetType:row.targetType,targetId:row.targetId,reason:input.reason});
       } else {
@@ -84,12 +86,16 @@ export function createAdminService(pool: Pool, identity: Identity, rooms: Rooms,
 
   return {
     act,
-    reports: (actor: string, query: AdminReportsQuery) => transaction((_,tx)=>reports(actor,query,tx)),
+    reports: (actor: string, query: AdminReportsQuery) => transaction(async (_,tx)=>{
+      await readSnapshot(tx);
+      return reports(actor,query,tx);
+    }),
     users: (query: AdminUsersQuery) => transaction(async (_,tx)=>({users:await findUsers(query,tx)})),
     rooms: (query: AdminRoomsQuery) => transaction((_,tx)=>rooms.allRooms(query,tx)),
     role: async (actor: string,id: string,input: {role:SystemRole;reason:string}) =>
       ({user:await changeRole(pool,{actor,id,...input})}),
     actions: (actor: string,before?: string) => transaction(async (_,tx)=>{
+      await readSnapshot(tx);
       const rows = await actions(tx,await reportsAbout(actor,tx),before);
       const person = await people(rows.flatMap(r=>[r.actor,r.targetUser]),tx);
       return {actions:rows.slice(0,50).map(r=>({...r,actor:person(r.actor),targetUser:person(r.targetUser)})),hasMore:rows.length>50};

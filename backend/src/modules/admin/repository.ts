@@ -17,6 +17,11 @@ export async function exportData(userId: string, tx: Database) {
   return { actions: rows };
 }
 
+// The exclusion list and log page must see the same reports, even during concurrent inserts.
+export function readSnapshot(tx: Database) {
+  return tx.query('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY');
+}
+
 export async function actions(tx: Database, excluded: string[], before?: string) {
   return (await tx.query<Omit<AdminAction,'actor'|'targetUser'> & {actor: string | null; targetUser: string | null}>(
     `SELECT id,actor_user_id AS actor,action,target_type AS "targetType",target_id AS "targetId",

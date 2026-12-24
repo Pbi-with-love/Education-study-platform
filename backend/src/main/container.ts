@@ -56,7 +56,7 @@ export function createContainer(config: typeof settings, stream?: DestinationStr
       openRooms: (userId, tx) => sessions.openRooms(userId, tx),
       longestPresent: (id, userId, tx) => sessions.longestPresent(id, userId, tx),
       livePreview: (id, userId) => sessions.livePreview(id, userId),
-      liveRooms: () => sessions.liveRooms(),
+      liveRooms: (tx) => sessions.liveRooms(tx),
     },
     announceClosed: (id, userId, closed) => sessions.announceClosed(id, userId, closed),
   });

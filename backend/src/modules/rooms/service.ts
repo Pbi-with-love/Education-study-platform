@@ -23,7 +23,7 @@ export type RoomSessions = {
     sessionId: string | null; inside: boolean; insideCount: number; online: number; state: RoomState;
     phase: RoomPhase | null; timer: PomodoroState | null; serverTime: number;
   }>;
-  liveRooms(): Promise<LiveRooms>;
+  liveRooms(tx?: Database): Promise<LiveRooms>;
 };
 // A room whose host deleted their account has none.
 const nameHost = (hostId: string | null, profile?: { displayName: string | null }) =>
@@ -328,7 +328,7 @@ export function createRoomService({
   async function allRooms(query: import('@nexus/contracts').AdminRoomsQuery, tx: Database) {
     const { rows } = await repo.within(tx).allRooms(query);
     const profiles = await identity.publicProfiles(rows.map(row => row.host_user_id), tx);
-    const live = await sessions.liveRooms();
+    const live = await sessions.liveRooms(tx);
     return { rooms: rows.slice(0,20).map(row => {
       const session = live.get(row.id);
       return mapRoom({ ...row, host_name: nameHost(row.host_user_id, profiles.get(row.host_user_id)),
