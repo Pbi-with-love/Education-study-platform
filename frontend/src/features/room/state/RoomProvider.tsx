@@ -96,7 +96,11 @@ interface RoomContextValue {
   bindLocalVideo: (el: HTMLVideoElement | null) => void;
   toggleMic: () => void;
   toggleCamera: () => void;
-  enterRoom: (targetRoomId: string, lurk?: boolean) => Promise<void>;
+  enterRoom: (
+    targetRoomId: string,
+    lurk?: boolean,
+    wishes?: { camera: boolean; microphone: boolean },
+  ) => Promise<void>;
   cancelPendingJoin: () => void;
   leaveCurrentRoom: () => Promise<void>;
   sendMessage: (body: string, questionId?: string | null) => boolean;
@@ -127,6 +131,7 @@ interface RoomProviderProps {
     cause: StayEndCause;
     isLurking: boolean;
     message?: string;
+    beforeEntry?: boolean;
   }) => void;
   children: React.ReactNode;
 }
@@ -170,6 +175,11 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
 
   const connectionRef = useRef<RoomConnection | null>(null);
   const joinAttemptIdRef = useRef(0);
+  const entryWishesRef = useRef<{ camera: boolean; microphone: boolean }>({
+    camera: false,
+    microphone: false,
+  });
+  const entryMediaRequestedRef = useRef(false);
   const leavePromiseRef = useRef<Promise<void> | null>(null);
   const prevUserIdRef = useRef<string | null>(currentUser?.id ?? null);
   const snapshotRebuildSeqRef = useRef(0);
@@ -182,7 +192,10 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
   const shownAchievementsRef = useRef<Set<string>>(new Set());
 
   const localMedia = useLocalMedia({
-    onError: setErrorMessage,
+    onError: (message) => {
+      setErrorMessage(message);
+      toast(message);
+    },
     onMediaChange: ({ isMicOn, isCameraOn }) => {
       const conn = connectionRef.current;
       const roomId = stateRef.current.room?.id;
@@ -307,11 +320,17 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
   }, []);
 
   const enterRoom = useCallback(
-    async (targetRoomId: string, lurk = false): Promise<void> => {
+    async (
+      targetRoomId: string,
+      lurk = false,
+      wishes = { camera: false, microphone: false },
+    ): Promise<void> => {
       const user = currentUserRef.current;
       if (!user) return;
 
       const myJoinId = ++joinAttemptIdRef.current;
+      entryWishesRef.current = wishes;
+      entryMediaRequestedRef.current = false;
       setIsJoiningRoom(targetRoomId);
       setErrorMessage('');
 
@@ -323,7 +342,7 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
           return;
         }
 
-        const data = await joinRoom(targetRoomId);
+        const data = await joinRoom(targetRoomId, lurk);
 
         if (joinAttemptIdRef.current !== myJoinId || currentUserRef.current?.id !== user.id) {
           if (!lurk && data.sessionId) {
@@ -336,12 +355,9 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
 
         const media = lurk
           ? { stream: null, isMicOn: false, isCameraOn: false }
-          : await localMediaRef.current.prepareLocalMedia(
-              () => joinAttemptIdRef.current !== myJoinId || currentUserRef.current?.id !== user.id,
-            );
+          : { stream: null, isMicOn: false, isCameraOn: false };
 
         if (joinAttemptIdRef.current !== myJoinId || currentUserRef.current?.id !== user.id) {
-          media.stream?.getTracks().forEach((t) => t.stop());
           if (!lurk && data.sessionId) {
             void leaveRoom(data.room.id, data.sessionId).catch(() => {});
           }
@@ -404,11 +420,16 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
             if (reason.kind === 'lobby') {
               dispatch({ type: 'STAY_ENDED', statusText: reason.message });
               if (isOnRoomsPath()) {
+                if (reason.cause === 'join_refused') {
+                  setErrorMessage(reason.message);
+                  void queryClient.invalidateQueries({ queryKey: ['rooms', 'preview'] });
+                }
                 onStayEndedRef.current?.({
                   sessionId: staySessionId,
                   cause: reason.cause,
                   isLurking: lurk,
                   message: reason.message,
+                  beforeEntry: reason.cause === 'join_refused',
                 });
               } else {
                 toast(reason.message);
@@ -419,6 +440,16 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
             toast(message);
           },
           onSnapshotApplied: (snapshot) => {
+            if (!entryMediaRequestedRef.current) {
+              entryMediaRequestedRef.current = true;
+              const wants = entryWishesRef.current;
+              if (!lurk && (wants.camera || wants.microphone)) {
+                void localMediaRef.current.requestMedia({
+                  mic: wants.microphone,
+                  camera: wants.camera,
+                });
+              }
+            }
             const targets = snapshot.participants
               .filter((p) => p.userId !== user.id && p.connected && p.socketId)
               .map((p) => p.socketId as string);
@@ -458,6 +489,7 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
           setErrorMessage(
             error instanceof Error && error.message ? error.message : 'Unable to join room.',
           );
+          void queryClient.invalidateQueries({ queryKey: ['rooms', 'preview'] });
         }
       } finally {
         if (joinAttemptIdRef.current === myJoinId) {

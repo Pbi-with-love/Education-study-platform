@@ -1,12 +1,15 @@
 import React, { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
+import { useNavigate } from 'react-router';
 import { Page } from '../components/layout/Page';
 import { createRoom } from '../services/roomService';
+import { getPreference } from '../lib/preferences';
 import {
   ActiveRoomView,
   initialCreateForm,
   JoinRoomView,
+  RoomPreview,
   StudyLobby,
   UnauthenticatedView,
   useLobby,
@@ -23,6 +26,7 @@ const StudyRoom: React.FC<StudyRoomProps> = ({
   onBackToRooms,
 }) => {
   const queryClient = useQueryClient();
+  const navigate = useNavigate();
   const roomCtx = useRoom();
 
   const [activeTab, setActiveTab] = useState<MobileTab>('video');
@@ -49,14 +53,26 @@ const StudyRoom: React.FC<StudyRoomProps> = ({
     active: isActive && !roomCtx.room && !urlRoomId && !roomCtx.isLeaving,
   });
 
-  async function handleEnterRoom(targetRoomId: string, lurk = false): Promise<void> {
+  async function handleEnterRoom(
+    targetRoomId: string,
+    lurk = false,
+    wishes?: { camera: boolean; microphone: boolean },
+  ): Promise<void> {
     if (!currentUser) {
       onRequireLogin?.();
       return;
     }
+    const rememberedWishes =
+      wishes ??
+      (lurk
+        ? { camera: false, microphone: false }
+        : {
+            camera: getPreference('camera', false),
+            microphone: getPreference('microphone', false),
+          });
     setActiveTab('video');
     lobbyState.setLurkModeRoomId(null);
-    await roomCtx.enterRoom(targetRoomId, lurk);
+    await roomCtx.enterRoom(targetRoomId, lurk, rememberedWishes);
   }
 
   async function handleCreateRoom(event: FormEvent): Promise<void> {
@@ -107,14 +123,25 @@ const StudyRoom: React.FC<StudyRoomProps> = ({
   if (!roomCtx.room && urlRoomId) {
     return (
       <Page className="pt-12 md:pt-16">
-        <JoinRoomView
-          isJoining={roomCtx.isJoiningRoom === urlRoomId}
+        <RoomPreview
+          room={urlRoomId}
+          isJoiningRoomId={roomCtx.isJoiningRoom}
           errorMessage={roomCtx.errorMessage}
-          onJoin={() => void handleEnterRoom(urlRoomId)}
+          onJoin={(roomId, camera, microphone) =>
+            void handleEnterRoom(roomId, false, { camera, microphone })
+          }
+          onWatch={(roomId) => void handleEnterRoom(roomId, true)}
           onBackToRooms={() => {
             roomCtx.cancelPendingJoin();
             setErrorMessage('');
             onBackToRooms?.();
+          }}
+          onResolvedSlug={(slug) => {
+            const addressStillMatches =
+              window.location.pathname === `/rooms/${encodeURIComponent(urlRoomId)}`;
+            if (slug !== urlRoomId && addressStillMatches) {
+              void navigate(`/rooms/${encodeURIComponent(slug)}`, { replace: true });
+            }
           }}
         />
       </Page>
@@ -138,6 +165,9 @@ const StudyRoom: React.FC<StudyRoomProps> = ({
           onLurkModeChange={lobbyState.setLurkModeRoomId}
           onReloadLobby={lobbyState.loadLobby}
           onEnterRoom={handleEnterRoom}
+          onViewRoom={(room) =>
+            navigate(`/rooms/${encodeURIComponent(room.slug || room.id)}`, { replace: true })
+          }
         />
       </Page>
     );

@@ -23,9 +23,10 @@ export function createRoom(payload: CreateRoomPayload): Promise<CreateRoomRespon
   });
 }
 
-export function joinRoom(roomId: string): Promise<JoinRoomResponse> {
+export function joinRoom(roomId: string, silent = false): Promise<JoinRoomResponse> {
   return http<JoinRoomResponse>(`/api/rooms/${encodeURIComponent(roomId)}/join`, {
     method: 'POST',
+    body: JSON.stringify({ silent }),
   });
 }
 
@@ -56,8 +57,14 @@ export function getRooms(filters: Partial<RoomsQuery> = {}): Promise<RoomLobbyRe
 }
 
 export function getRoomPreview(room: string): Promise<RoomPreviewResponse> {
+  let decoded = room;
+  try {
+    decoded = decodeURIComponent(room);
+  } catch {
+    // Keep malformed slugs intact so the server can reject them.
+  }
   return http<RoomPreviewResponse>(
-    `/api/rooms/${encodeURIComponent(room)}/preview`,
+    `/api/rooms/${encodeURIComponent(decoded)}/preview`,
   );
 }
 

@@ -17,9 +17,9 @@ interface PreparedMedia {
 }
 
 export function useLocalMedia({ onMediaChange, onError }: UseLocalMediaOptions = {}) {
-  const [isMicOn, setIsMicOn] = useState(true);
-  const [isCameraOn, setIsCameraOn] = useState(true);
-  const mediaStateRef = useRef<LocalMediaState>({ isMicOn: true, isCameraOn: true });
+  const [isMicOn, setIsMicOn] = useState(false);
+  const [isCameraOn, setIsCameraOn] = useState(false);
+  const mediaStateRef = useRef<LocalMediaState>({ isMicOn: false, isCameraOn: false });
   const localVideoRef = useRef<HTMLVideoElement | null>(null);
   const localStreamRef = useRef<MediaStream | null>(null);
 
@@ -39,40 +39,41 @@ export function useLocalMedia({ onMediaChange, onError }: UseLocalMediaOptions =
 
   const prepareLocalMedia = useCallback(
     async (isCancelled?: () => boolean): Promise<PreparedMedia> => {
-      try {
-        const stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: true });
-        if (isCancelled?.()) {
-          stream.getTracks().forEach((t) => t.stop());
-          return { stream: null, isMicOn: false, isCameraOn: false };
-        }
-        localStreamRef.current = stream;
-        if (localVideoRef.current) {
-          localVideoRef.current.srcObject = stream;
-        }
-        mediaStateRef.current = { isMicOn: true, isCameraOn: true };
-        setIsMicOn(true);
-        setIsCameraOn(true);
-        return { stream, isMicOn: true, isCameraOn: true };
-      } catch {
-        if (isCancelled?.()) {
-          return { stream: null, isMicOn: false, isCameraOn: false };
-        }
-        onErrorRef.current?.(
-          'Camera/mic permission denied. You can still join but media will be off.',
-        );
-        mediaStateRef.current = { isMicOn: false, isCameraOn: false };
-        setIsMicOn(false);
-        setIsCameraOn(false);
+      if (isCancelled?.()) {
         return { stream: null, isMicOn: false, isCameraOn: false };
       }
+      return { stream: null, isMicOn: false, isCameraOn: false };
     },
     [],
   );
 
-  // Stub for spec 028 (media off at first, asked late); see tests/unit/useLocalMedia.test.ts.
   const requestMedia = useCallback(async (wanted: { mic: boolean; camera: boolean }) => {
-    void wanted;
-    throw new Error('not implemented');
+    if (!wanted.mic && !wanted.camera) return;
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: wanted.mic,
+        video: wanted.camera,
+      });
+      localStreamRef.current = stream;
+      if (localVideoRef.current) {
+        localVideoRef.current.srcObject = stream;
+      }
+      const next = {
+        isMicOn: wanted.mic,
+        isCameraOn: wanted.camera,
+      };
+      mediaStateRef.current = next;
+      setIsMicOn(next.isMicOn);
+      setIsCameraOn(next.isCameraOn);
+      onMediaChangeRef.current?.(next);
+    } catch {
+      onErrorRef.current?.(
+        'Camera/mic permission denied. You can still join but media will be off.',
+      );
+      mediaStateRef.current = { isMicOn: false, isCameraOn: false };
+      setIsMicOn(false);
+      setIsCameraOn(false);
+    }
   }, []);
 
   const toggleMic = useCallback(() => {

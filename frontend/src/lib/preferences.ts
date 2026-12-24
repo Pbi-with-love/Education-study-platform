@@ -7,7 +7,6 @@ function storageKey(key: PreferenceKey): string {
 }
 
 export function getPreference(key: PreferenceKey, fallback: boolean): boolean {
-  if (memory.has(key)) return memory.get(key) ?? fallback;
   try {
     const value = window.localStorage.getItem(storageKey(key));
     if (value === 'true') {
@@ -19,7 +18,7 @@ export function getPreference(key: PreferenceKey, fallback: boolean): boolean {
       return false;
     }
   } catch {
-    return fallback;
+    return memory.get(key) ?? fallback;
   }
   return fallback;
 }

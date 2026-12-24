@@ -5,7 +5,6 @@ import {
   BookOpen,
   ChevronRight,
   Clock3,
-  Eye,
   LoaderCircle,
   Plus,
   Radio,
@@ -37,6 +36,7 @@ interface StudyLobbyProps {
   onLurkModeChange: (roomId: string | null) => void;
   onReloadLobby: () => void;
   onEnterRoom: (roomId: string, lurk?: boolean) => void;
+  onViewRoom?: (room: Room) => void;
 }
 
 export const StudyLobby: React.FC<StudyLobbyProps> = ({
@@ -54,6 +54,7 @@ export const StudyLobby: React.FC<StudyLobbyProps> = ({
   onLurkModeChange,
   onReloadLobby,
   onEnterRoom,
+  onViewRoom,
 }) => {
   return (
     <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_400px] gap-6 md:gap-8 items-start">
@@ -92,7 +93,7 @@ export const StudyLobby: React.FC<StudyLobbyProps> = ({
           <div className="mb-4">
             <p className="text-sm text-fg-muted">Public Rooms</p>
             <h3 className="text-xl font-display font-bold text-fg mt-1">
-              Live rooms available right now
+              Open study rooms
             </h3>
           </div>
 
@@ -142,20 +143,10 @@ export const StudyLobby: React.FC<StudyLobbyProps> = ({
                   </div>
 
                   <div className="flex flex-col sm:flex-row sm:items-center gap-3 shrink-0">
-                    <label className="inline-flex items-center gap-2 min-h-11 px-2 text-sm text-fg-muted hover:text-fg transition-colors duration-[var(--duration-interact)] ease-[var(--ease-interact)] select-none">
-                      <input
-                        type="checkbox"
-                        className="size-5 rounded accent-primary"
-                        checked={lurkModeRoomId === room.id}
-                        onChange={(e) => onLurkModeChange(e.target.checked ? room.id : null)}
-                      />
-                      <Eye size={16} aria-hidden="true" />
-                      Lurk
-                    </label>
                     <Button
                       type="button"
                       variant="soft"
-                      onClick={() => onEnterRoom(room.id, lurkModeRoomId === room.id)}
+                      onClick={() => onViewRoom?.(room)}
                       disabled={isJoiningRoom === room.id}
                       className="w-full sm:w-auto"
                     >

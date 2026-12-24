@@ -80,6 +80,7 @@ const AppShellContent: React.FC<{ skipLobbyRedirectRef: React.MutableRefObject<b
   const pageKey = `${location.pathname}:${pageVisitRef.current}`;
 
   const effectiveActiveRoomId = currentUser ? (room?.id ?? null) : null;
+  const effectiveActiveRoomSlug = currentUser ? (room?.slug ?? room?.id ?? null) : null;
   const prevActiveRoomIdRef = useRef<string | null>(effectiveActiveRoomId);
 
   const roomMatch = matchPath('/rooms/:roomId', location.pathname);
@@ -117,7 +118,7 @@ const AppShellContent: React.FC<{ skipLobbyRedirectRef: React.MutableRefObject<b
           break;
         case 'study':
           void navigate(
-            effectiveActiveRoomId ? `/rooms/${encodeURIComponent(effectiveActiveRoomId)}` : '/rooms',
+            effectiveActiveRoomSlug ? `/rooms/${encodeURIComponent(effectiveActiveRoomSlug)}` : '/rooms',
           );
           break;
       }
@@ -152,7 +153,7 @@ const AppShellContent: React.FC<{ skipLobbyRedirectRef: React.MutableRefObject<b
     if (effectiveActiveRoomId) {
       skipLobbyRedirectRef.current = false;
       if (!isRoomsPath(pathnameRef.current)) return;
-      void navigate(`/rooms/${encodeURIComponent(effectiveActiveRoomId)}`, { replace: true });
+      void navigate(`/rooms/${encodeURIComponent(effectiveActiveRoomSlug ?? effectiveActiveRoomId)}`, { replace: true });
       return;
     }
 
@@ -171,11 +172,11 @@ const AppShellContent: React.FC<{ skipLobbyRedirectRef: React.MutableRefObject<b
       currentUser &&
       effectiveActiveRoomId &&
       isRoomsRoute &&
-      urlRoomId !== effectiveActiveRoomId
+      urlRoomId !== effectiveActiveRoomSlug
     ) {
-      void navigate(`/rooms/${encodeURIComponent(effectiveActiveRoomId)}`, { replace: true });
+      void navigate(`/rooms/${encodeURIComponent(effectiveActiveRoomSlug ?? effectiveActiveRoomId)}`, { replace: true });
     }
-  }, [currentUser, effectiveActiveRoomId, isRoomsRoute, navigate, urlRoomId]);
+  }, [currentUser, effectiveActiveRoomId, effectiveActiveRoomSlug, isRoomsRoute, navigate, urlRoomId]);
 
   const contextValue: AppShellContextValue = {
     setScreen,
@@ -277,7 +278,11 @@ export const AppShell: React.FC = () => {
       cause: StayEndCause;
       isLurking: boolean;
       message?: string;
+      beforeEntry?: boolean;
     }) => {
+      if (info.beforeEntry) {
+        skipLobbyRedirectRef.current = true;
+      }
       if (afterStay(info.cause, info.isLurking) === 'summary' && info.sessionId) {
         skipLobbyRedirectRef.current = true;
         void navigate(`/sessions/${encodeURIComponent(info.sessionId)}/summary`, {
