@@ -9,13 +9,7 @@ type Emit = (
     | ['pomodoro:ended', ...Parameters<ServerToClientEvents['pomodoro:ended']>]
 ) => void;
 
-export function createPomodoroService({
-  repo,
-  isHost,
-}: {
-  repo: SessionRepository;
-  isHost: (roomId: string, userId: string) => Promise<boolean>;
-}) {
+export function createPomodoroService({ repo }: { repo: SessionRepository }) {
   async function start(
     store: RoomStore,
     userId: string,
@@ -24,8 +18,6 @@ export function createPomodoroService({
   ) {
     const { roomMeta, getOrCreateMeta } = store;
     if (!roomId) return;
-
-    if (!(await isHost(roomId, userId))) return;
 
     const validTypes = ['focus', 'short_break', 'long_break'];
     const type = cycleType && validTypes.includes(cycleType) ? cycleType : 'focus';
@@ -80,11 +72,9 @@ export function createPomodoroService({
       remainingMs: null,
     });
   }
-  async function pause(store: RoomStore, userId: string, { roomId }: Cycle, emit: Emit) {
+  async function pause(store: RoomStore, _userId: string, { roomId }: Cycle, emit: Emit) {
     const { roomMeta } = store;
     if (!roomId) return;
-
-    if (!(await isHost(roomId, userId))) return;
 
     const meta = roomMeta.get(roomId);
     if (!meta?.pomodoro || meta.pomodoro.status !== 'running') return;
@@ -105,11 +95,9 @@ export function createPomodoroService({
       remainingMs: p.remainingMs,
     });
   }
-  async function resume(store: RoomStore, userId: string, { roomId }: Cycle, emit: Emit) {
+  async function resume(store: RoomStore, _userId: string, { roomId }: Cycle, emit: Emit) {
     const { roomMeta } = store;
     if (!roomId) return;
-
-    if (!(await isHost(roomId, userId))) return;
 
     const meta = roomMeta.get(roomId);
     if (!meta?.pomodoro || meta.pomodoro.status !== 'paused') return;
@@ -148,11 +136,9 @@ export function createPomodoroService({
       remainingMs: null,
     });
   }
-  async function cancel(store: RoomStore, userId: string, { roomId }: Cycle, emit: Emit) {
+  async function cancel(store: RoomStore, _userId: string, { roomId }: Cycle, emit: Emit) {
     const { roomMeta } = store;
     if (!roomId) return;
-
-    if (!(await isHost(roomId, userId))) return;
 
     const meta = roomMeta.get(roomId);
     if (!meta?.pomodoro) return;

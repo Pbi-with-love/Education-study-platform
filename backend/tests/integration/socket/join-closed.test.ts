@@ -5,7 +5,9 @@ import { connect, expectNoEvent, waitFor } from '../../helpers/socket.ts';
 async function roomAndGuest() {
   const account = await register();
   const room = await createRoom(account);
-  const guest = await connect((await register()).token);
+  const member = await register();
+  await api.post('/api/rooms/' + room.id + '/join').set(member.auth).expect(200);
+  const guest = await connect(member.token);
   return { account, guest, ids: { roomId: room.id, sessionId: room.activeSessionId } };
 }
 
@@ -52,15 +54,16 @@ test('paused room keeps rejected sockets out of broadcasts and presence', async 
   await Promise.all([changed, excluded]);
 });
 
-test('invalid room lookup logs the error and emits nothing', async () => {
+test('invalid room lookup refuses without logging and emits nothing', async () => {
   const guest = await connect((await register()).token);
   const log = vi.spyOn(console, 'error').mockImplementation(() => {});
   const received = vi.fn();
   guest.onAny(received);
   try {
-    guest.emit('room:join', { roomId: 'invalid', sessionId: crypto.randomUUID() });
-    await expectNoEvent(guest, 'room:joined');
-    expect(log).toHaveBeenCalledWith('[socket room:join]', expect.anything());
+    expect(await guest.timeout(2000).emitWithAck('room:join', {
+      roomId: 'invalid', sessionId: crypto.randomUUID(),
+    })).toMatchObject({ ok: false, code: 'INVALID_INPUT' });
+    expect(log).not.toHaveBeenCalled();
     expect(received).not.toHaveBeenCalled();
   } finally {
     log.mockRestore();

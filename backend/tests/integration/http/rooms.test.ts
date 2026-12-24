@@ -1,6 +1,7 @@
 import { test, expect } from 'vitest';
 import { api, register, error, str, db, iso, createRoom, message } from '../../helpers/fixtures.ts';
 test('room lifecycle, history and knowledge feed', async () => {
+  await db.query("UPDATE study_rooms SET visibility='private'");
   const host = await register(),
     guest = await register();
   const path = '/api/rooms';

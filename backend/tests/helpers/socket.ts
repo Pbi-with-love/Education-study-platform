@@ -1,7 +1,7 @@
 import { io, type Socket } from 'socket.io-client';
 import { afterEach, expect } from 'vitest';
 import { url } from './boot.ts';
-import { register, createRoom } from './fixtures.ts';
+import { api, register, createRoom } from './fixtures.ts';
 const sockets: Socket[] = [];
 afterEach(() => {
   for (const socket of sockets.splice(0)) socket.disconnect();
@@ -46,7 +46,9 @@ export async function setup(pair = true) {
   host.emit('room:join', ids);
   const first = await joined;
   await presence;
-  const guest = await connect((await register()).token);
+  const member = await register();
+  await api.post('/api/rooms/' + room.id + '/join').set(member.auth).expect(200);
+  const guest = await connect(member.token);
   if (pair) {
     const ready = Promise.all([host, guest].map((s) => waitFor(s, 'room:presence')));
     guest.emit('room:join', ids);

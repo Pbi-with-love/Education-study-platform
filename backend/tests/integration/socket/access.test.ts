@@ -1,0 +1,111 @@
+import { expect, test, vi } from 'vitest';
+import { clientEventSchemas, type ClientToServerEvents } from '@nexus/contracts';
+import { setup, connect, waitFor } from '../../helpers/socket.ts';
+import { createRoom, db, message, register } from '../../helpers/fixtures.ts';
+
+type Event = keyof ClientToServerEvents;
+async function counts() {
+  return (
+    await db.query(`SELECT (SELECT count(*) FROM room_messages) messages,
+    (SELECT count(*) FROM message_reactions) reactions,
+    (SELECT count(*) FROM pomodoro_cycles) cycles`)
+  ).rows[0];
+}
+
+test('every command enforces payload, room and role before effects', async () => {
+  const { host, guest, ids } = await setup(false);
+  const outsider = await register();
+  const other = await createRoom(outsider);
+  const socket = await connect(outsider.token);
+  const room = { roomId: ids.roomId };
+  const reaction = {
+    ...room,
+    messageId: await message(ids.roomId, ids.sessionId),
+    reaction: '🔥',
+  } as const;
+  const target = { ...room, targetSocketId: host.id! };
+  const offer = { ...target, description: { type: 'offer' } } as const;
+  const answer = { ...target, description: { type: 'answer' } } as const;
+  const ice = { ...target, candidate: {} };
+  const rows = {
+    'room:join': [ids, 'viewer'],
+    'room:close': [room, 'host'],
+    'room:phase:set': [{ ...room, phase: 'SOLUTION' }, 'host'],
+    'pomodoro:start': [ids, 'host'],
+    'pomodoro:pause': [room, 'host'],
+    'pomodoro:resume': [room, 'host'],
+    'pomodoro:cancel': [room, 'host'],
+    'participant:status': [{ ...room, status: 'coding' }, 'member'],
+    'participant:media': [{ ...room, isMicOn: true, isCameraOn: false }, 'member'],
+    'participant:screen-share': [{ ...room, isScreenSharing: true }, 'member'],
+    'chat:send': [{ ...ids, body: 'hi' }, 'member'],
+    'reaction:send': [reaction, 'member'],
+    'reaction:remove': [reaction, 'member'],
+    'screen-share:offer': [offer, 'viewer'],
+    'screen-share:answer': [answer, 'viewer'],
+    'screen-share:ice-candidate': [ice, 'viewer'],
+    'webrtc:offer': [offer, 'viewer'],
+    'webrtc:answer': [answer, 'viewer'],
+    'webrtc:ice-candidate': [ice, 'viewer'],
+    'room:leave': [room, 'viewer'],
+  } satisfies { [K in Event]: [Parameters<ClientToServerEvents[K]>[0], 'host' | 'member' | 'viewer'] };
+  const events = Object.keys(rows) as Event[];
+  expect(events.slice().sort()).toEqual(Object.keys(clientEventSchemas).sort());
+  const received = vi.fn();
+  const before = await counts();
+  host.onAny(received);
+  for (const event of events) {
+    const [payload] = rows[event];
+    expect(await socket.timeout(2000).emitWithAck(event), event).toMatchObject({
+      ok: false, code: 'INVALID_INPUT',
+    });
+    for (const bad of [undefined, null, 'bad', {}, { ...payload, roomId: 'bad' }]) {
+      expect(await socket.timeout(2000).emitWithAck(event, bad), event).toMatchObject({
+        ok: false,
+        code: 'INVALID_INPUT',
+      });
+    }
+    expect(await socket.timeout(2000).emitWithAck(event, payload), event).toMatchObject({
+      ok: false,
+      code: event === 'room:join' ? 'NOT_A_MEMBER' : 'NOT_IN_ROOM',
+    });
+  }
+  expect(
+    await socket
+      .timeout(2000)
+      .emitWithAck('room:join', { roomId: other.id, sessionId: other.activeSessionId }),
+  ).toEqual({ ok: true });
+  for (const event of events)
+    if (event !== 'room:join') {
+      expect(await socket.timeout(2000).emitWithAck(event, rows[event][0]), event).toMatchObject({
+        ok: false,
+        code: 'NOT_IN_ROOM',
+      });
+    }
+  expect(received).not.toHaveBeenCalled();
+  expect(await counts()).toEqual(before);
+  await host.timeout(2000).emitWithAck('room:phase:set', { ...room, phase: 'DISCUSSION' });
+  for (const lurk of [true, false]) {
+    const presence = lurk ? undefined : waitFor(host, 'room:presence');
+    expect(await guest.timeout(2000).emitWithAck('room:join', { ...ids, lurk })).toEqual({ ok: true });
+    await presence;
+    received.mockClear();
+    const snapshot = await counts();
+    for (const event of events) {
+      const [payload, level] = rows[event];
+      if (level === 'host' || (lurk && level === 'member')) {
+        expect(await guest.timeout(2000).emitWithAck(event, payload), event).toMatchObject({
+          ok: false,
+          code: level === 'host' ? 'NOT_HOST' : 'READ_ONLY',
+        });
+      }
+    }
+    expect(received).not.toHaveBeenCalled();
+    expect(await counts()).toEqual(snapshot);
+    for (const event of Object.keys(rows) as Event[]) {
+      const [payload, level] = rows[event];
+      if (event === 'room:join' || level === 'host' || (lurk && level === 'member')) continue;
+      expect(await guest.timeout(2000).emitWithAck(event, payload), event).toEqual({ ok: true });
+    }
+  }
+});

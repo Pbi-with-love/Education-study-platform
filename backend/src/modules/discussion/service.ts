@@ -1,3 +1,4 @@
+import { AppError } from '../../platform/appError.ts';
 import type { Database } from '../../platform/db.ts';
 import { defaultAvatarUrl, type Identity } from '../identity/index.ts';
 import type { Rooms } from '../rooms/index.ts';
@@ -6,7 +7,7 @@ import type { DiscussionRepository } from './repository.ts';
 export function createDiscussionService(
   repo: DiscussionRepository,
   identity: Pick<Identity, 'publicProfiles'>,
-  rooms: Pick<Rooms, 'roomTitles'>,
+  rooms: Pick<Rooms, 'roomTitles' | 'publicRoomIds'>,
 ) {
   async function recentMessages(roomId: string, tx: Database): Promise<JoinMessage[]> {
     const { rows } = await repo.within(tx).messages(roomId);
@@ -31,7 +32,7 @@ export function createDiscussionService(
     return Number((await repo.countMessages(userId)).rows[0].count);
   }
   async function getKnowledgeFeed() {
-    const result = await repo.knowledgeFeed();
+    const result = await repo.knowledgeFeed(await rooms.publicRoomIds());
     const profiles = await identity.publicProfiles(
       result.rows.flatMap((row) => row.sender_user_id ?? []),
     );
@@ -57,8 +58,19 @@ export function createDiscussionService(
     countMessages,
     getKnowledgeFeed,
     recordChat: repo.persistChat,
-    addReaction: repo.addReaction,
-    removeReaction: repo.removeReaction,
+    async react(
+      action: 'addReaction' | 'removeReaction',
+      roomId: string,
+      messageId: string,
+      userId: string,
+      reaction: string,
+    ) {
+      await repo.transaction(async (client) => {
+        if (!(await client.liveMessage(roomId, messageId)).rowCount)
+          throw new AppError('MESSAGE_NOT_FOUND');
+        await client[action](messageId, userId, reaction);
+      });
+    },
   };
 }
 export type DiscussionService = ReturnType<typeof createDiscussionService>;

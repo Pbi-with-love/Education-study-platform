@@ -1,3 +1,4 @@
+import { AppError } from '../../platform/appError.ts';
 import type { RoomRepository, RoomRow } from './repository.ts';
 import type { Database } from '../../platform/db.ts';
 import { HttpError } from '../../platform/httpError.ts';
@@ -243,8 +244,17 @@ export function createRoomService({
     async isHost(roomId: string, userId: string) {
       return policy.isHost((await repo.findRoom(roomId)).rows[0], userId);
     },
-    async isActive(roomId: string) {
-      return policy.isOpen((await repo.findRoom(roomId)).rows[0]);
+    async socketRoom(roomId: string, userId: string) {
+      const room = (await repo.socketRoom(roomId, userId)).rows[0];
+      const denial = policy.canJoin(room?.status, room?.member_status);
+      if (denial) throw new AppError(denial);
+      const session = (await sessions.liveSessions([room.id])).get(room.id);
+      if (!session) throw new AppError('ROOM_CLOSED');
+      return { roomId: room.id, sessionId: session.sessionId };
+    },
+    async publicRoomIds() {
+      // shortcut: loads all public room ids, revisit at thousands of rooms
+      return (await repo.publicRoomIds()).rows.map(({ id }) => id);
     },
   };
 }

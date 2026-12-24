@@ -23,7 +23,6 @@ test('paused time is preserved on resume, cancel prevents completion', async () 
       resumeCycle: update,
       cancelCycle: update,
     }),
-    isHost: async () => true,
   });
   const args = [store, 'u', { roomId: 'r', durationMinutes: 1 }, emit] as const;
   await timer.start(...args);

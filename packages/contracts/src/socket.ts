@@ -1,3 +1,4 @@
+import type { AckResult } from './errors.ts';
 import { z } from 'zod';
 import type { ChatMessage, Participant, PomodoroState } from './http.ts';
 
@@ -11,11 +12,11 @@ export type RoomPhase = z.infer<typeof phase>;
 export type PomodoroCycleType = z.infer<typeof cycleType>;
 export type ReactionType = z.infer<typeof reaction>;
 
-const id = z.string().min(1);
+const id = z.guid();
 const room = z.object({ roomId: id });
 const media = { isMicOn: z.boolean(), isCameraOn: z.boolean() };
 const reactionEvent = room.extend({ messageId: id, reaction });
-const signal = room.extend({ targetSocketId: id });
+const signal = room.extend({ targetSocketId: z.string().min(1).max(64) });
 const description = z.object({
   type: z.enum(['offer', 'answer', 'pranswer', 'rollback']),
   sdp: z.string().optional(),
@@ -32,22 +33,22 @@ const candidateEvent = signal.extend({ candidate });
 export const clientEventSchemas = {
   'room:join': room.extend({
     sessionId: id,
-    mediaState: z.object({ ...media, isScreenSharing: z.boolean() }).optional(),
+    mediaState: z.object({ ...media, isScreenSharing: z.boolean() }).partial().optional(),
     lurk: z.boolean().optional(),
   }),
-  'room:leave': room.extend({ sessionId: z.string().nullish() }),
+  'room:leave': room.extend({ sessionId: id.nullish() }),
   'room:close': room,
   'room:phase:set': room.extend({ phase }),
   'participant:status': room.extend({ status }),
   'participant:media': room.extend(media),
   'participant:screen-share': room.extend({ isScreenSharing: z.boolean() }),
-  'chat:send': room.extend({ sessionId: id, body: z.string().trim().min(1) }),
+  'chat:send': room.extend({ sessionId: id, body: z.string().trim().min(1).max(4000) }),
   'reaction:send': reactionEvent,
   'reaction:remove': reactionEvent,
   'pomodoro:start': room.extend({
-    sessionId: z.string().nullish(),
+    sessionId: id.nullish(),
     cycleType: cycleType.optional(),
-    durationMinutes: z.number().positive().optional(),
+    durationMinutes: z.number().positive().max(180).optional(),
   }),
   'pomodoro:pause': room,
   'pomodoro:resume': room,
@@ -61,7 +62,10 @@ export const clientEventSchemas = {
 };
 
 export type ClientToServerEvents = {
-  [K in keyof typeof clientEventSchemas]: (payload: z.input<typeof clientEventSchemas[K]>) => void;
+  [K in keyof typeof clientEventSchemas]: (
+    payload: z.input<typeof clientEventSchemas[K]>,
+    ack?: (result: AckResult) => void,
+  ) => void;
 };
 
 type Source = { roomId: string; sourceSocketId: string };

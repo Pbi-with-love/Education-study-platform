@@ -1,7 +1,10 @@
 import type { Pool } from '../../platform/db.ts';
-import type { RoomSocket, RoomServer } from '../../platform/socket.ts';
+import type { RoomServer } from '../../platform/socket.ts';
 import type { Identity } from '../identity/index.ts';
-import type { Rooms } from '../rooms/index.ts';
+import type { RoomPhase } from '@nexus/contracts';
+import type { Pipeline } from '../../platform/pipeline.ts';
+import { slidingWindow } from '../../platform/limiter.ts';
+import type { Access, Rooms } from '../rooms/index.ts';
 import { createDiscussionService } from './service.ts';
 import { createDiscussionRepository } from './repository.ts';
 import { createRoomRoutes } from './http.ts';
@@ -11,16 +14,19 @@ export function createDiscussionModule({
   io,
   identity,
   rooms,
+  phase,
 }: {
   pool: Pool;
   io: RoomServer;
   identity: Pick<Identity, 'publicProfiles'>;
-  rooms: Pick<Rooms, 'roomTitles'>;
+  rooms: Pick<Rooms, 'roomTitles' | 'publicRoomIds'>;
+  phase: (roomId: string) => RoomPhase;
 }) {
   const service = createDiscussionService(createDiscussionRepository(pool), identity, rooms);
+  const allowChat = slidingWindow(5, 5000);
   return {
     roomRoutes: createRoomRoutes(service),
-    registerSocket: (socket: RoomSocket) => registerDiscussion(socket, io, service),
+    registerSocket: (pipe: Pipeline<Access>) => registerDiscussion(pipe, io, service, phase, allowChat),
     recentMessages: service.recentMessages,
     countMessages: service.countMessages,
   };

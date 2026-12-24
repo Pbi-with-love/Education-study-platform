@@ -1,12 +1,15 @@
 import { test, expect, vi } from 'vitest';
 import { db } from '../../helpers/fixtures.ts';
-import { setup, waitFor } from '../../helpers/socket.ts';
-test('unknown room uses the same close denial', async () => {
+import { setup } from '../../helpers/socket.ts';
+test('close outside the joined room refuses without events', async () => {
   const { host } = await setup(false);
   const roomId = crypto.randomUUID();
-  const result = waitFor(host, 'room:close:error');
-  host.emit('room:close', { roomId });
-  expect(await result).toEqual({ roomId, message: 'Only the room creator can close this room.' });
+  const events = vi.fn();
+  host.onAny(events);
+  expect(await host.timeout(2000).emitWithAck('room:close', { roomId })).toMatchObject({
+    ok: false, code: 'NOT_IN_ROOM',
+  });
+  expect(events).not.toHaveBeenCalled();
 });
 test('socket close rolls back before announcing', async () => {
   const { host, ids } = await setup(false);

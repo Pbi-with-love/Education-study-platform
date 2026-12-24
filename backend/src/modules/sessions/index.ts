@@ -11,10 +11,10 @@ export function createSessionsModule({
   pool,
   io,
   ...ports
-}: SessionPorts & { pool: Pool; io: RoomServer; rooms: Pick<Rooms, 'isHost' | 'isActive'> }) {
+}: SessionPorts & { pool: Pool; io: RoomServer; rooms: Pick<Rooms, 'socketRoom'> }) {
   const repo = createSessionRepository(pool);
   const service = createSessionService({ repo, ...ports });
-  const pomodoro = createPomodoroService({ repo, isHost: ports.rooms.isHost });
+  const pomodoro = createPomodoroService({ repo });
   const { startSession, endSessions, busyRoomIds, liveSessions, studyMinutesByDay, totalStudyMinutes } =
     service;
   return {

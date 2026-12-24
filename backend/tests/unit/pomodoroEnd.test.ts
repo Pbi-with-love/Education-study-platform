@@ -22,7 +22,6 @@ function setup(cycleType: 'focus' | 'short_break') {
       resumeCycle: () => rows<never>(),
       completeCycle,
     }),
-    isHost: async () => true,
   });
   const args = [store, 'u', { roomId: 'r', durationMinutes: 1, cycleType }, emit] as const;
   return { timer, args, meta, emit, log, completeCycle };

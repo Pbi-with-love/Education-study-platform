@@ -24,9 +24,9 @@ test('room titles are trimmed and unknown keys dropped without defaults', () => 
   expect(createRoomSchema.parse({ title: ' Study ', extra: true })).toEqual({ title: 'Study' });
 });
 
-const room = { roomId: 'r' };
-const session = { ...room, sessionId: 's' };
-const message = { ...room, messageId: 'm' };
+const room = { roomId: crypto.randomUUID() };
+const session = { ...room, sessionId: crypto.randomUUID() };
+const message = { ...room, messageId: crypto.randomUUID() };
 const signal = { ...room, targetSocketId: 't' };
 const ice = { ...signal, candidate: { candidate: 'ice' } };
 const offer = { ...signal, description: { type: 'offer' } };
@@ -68,4 +68,12 @@ test('chat messages are trimmed', () => {
 
 test('unknown cycles fail', () => {
   expect(clientEventSchemas['pomodoro:start'].safeParse({ ...room, cycleType: 'unknown' }).success).toBe(false);
+});
+
+test('socket identifiers, media and size limits', () => {
+  expect(clientEventSchemas['room:join'].safeParse({ ...session, mediaState: { isMicOn: true } }).success).toBe(true);
+  expect(clientEventSchemas['room:leave'].safeParse({ roomId: 'bad' }).success).toBe(false);
+  expect(clientEventSchemas['chat:send'].safeParse({ ...session, body: 'x'.repeat(4001) }).success).toBe(false);
+  expect(clientEventSchemas['pomodoro:start'].safeParse({ ...room, durationMinutes: 181 }).success).toBe(false);
+  expect(clientEventSchemas['webrtc:offer'].safeParse({ ...offer, targetSocketId: 'x'.repeat(65) }).success).toBe(false);
 });
