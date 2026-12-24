@@ -1,7 +1,7 @@
 ---
 area: be
 depends_on: [026]
-parallel_with: [020, 021, 022, 022b]
+parallel_with: [027, 027b, 028, 029]
 reads: [docs/memory/CONVENTIONS.md, docs/memory/CONTRACTS.md, docs/memory/ARCHITECTURE.md]
 ---
 
@@ -44,7 +44,7 @@ Users can download their data and delete their account (NFR-11). Every request a
 - [ ] If the user is in a room, their stay is closed, and after the commit the others get `participant:left`. All of their sockets, in rooms or not, are disconnected.
 - [ ] After it: login gives `INVALID_CREDENTIALS`; their access token, refresh token (also in its grace, 018b) and socket handshake are refused; email and username are free again.
 - [ ] Other people's measured minutes, streaks and summaries of their own time do not change. The deleted person is gone from summaries' `participants` and goal counts.
-- [ ] A message or question of a deleted account has `senderUserId: null` and `senderName: 'Deleted user'` wherever messages are shown (until now `'Unknown'`), also in the knowledge feed. A room without a host has `hostUserId: null` and `hostName: 'Deleted user'`.
+- [ ] A message or question of a deleted account has `senderUserId: null` and `senderName: 'Deleted user'` wherever messages are shown (until now `'Unknown'`), also in the knowledge feed and the accepted answer. Where an avatar is sent it is `null` (until now a default picture). A room without a host has `hostUserId: null` and `hostName: 'Deleted user'`.
 - [ ] Deleting the account does not reveal who asked an anonymous question: everything others see of that question stays the same.
 
 **Logs (`platform/logger.ts`, pino, one JSON line each, to stdout)**
@@ -57,7 +57,7 @@ Users can download their data and delete their account (NFR-11). Every request a
 - [ ] `LOG_LEVEL` (default `info`) in the config.
 
 **Compatibility**
-- [ ] Today's frontend works without a change and `frontend/` typechecks. `architecture.test.ts` passes unchanged. No migration.
+- [ ] Today's frontend works without a change and `frontend/` typechecks. `architecture.test.ts` and `migrations.test.ts` pass unchanged. No migration: every foreign key to `users` is already `CASCADE` or `SET NULL`.
 
 ## Design
 - **`identity` owns both use cases** in a new file `account.ts` (`createAccountService`). It declares two lists of functions as ports, and `main/container.ts` fills them. `identity` never learns which modules exist:
@@ -66,13 +66,19 @@ exporters: Record<string, (userId: string, tx: Database) => Promise<object>>
 releasers: ((userId: string, tx: Database) => Promise<() => void>)[]   // the returned function runs after the commit
 ```
 - **Deletion, in one transaction:** `releasers` in the order `rooms`, `sessions`, `discussion`; then `forgetUser(tx, userId)` in `platform/events.ts`, which deletes the user's events (also those just written by closing the stay); last `DELETE FROM users`. The foreign keys do the rest: `CASCADE` for what is erased, `SET NULL` for what stays.
-  - `rooms`: lock all hosted active rooms at once, `ORDER BY id FOR NO KEY UPDATE`, then pass on or close with the existing `closeRoom` steps; delete reports about the person.
-  - `sessions`: `closeStays` (017) for each room the user is in. A small port tells `rooms` who is present longest.
-  - `discussion`: delete the user's messages and questions that have `deleted_at`.
+  - `rooms`: in one statement, `ORDER BY id FOR NO KEY UPDATE`, lock all rooms concerned: the active ones they host and those with an open stay of theirs (a port from `sessions`). All room locks come before the first session lock. Then read hosted rooms and open stays again in a new statement; if a room appeared that is not locked, roll back and start over. Then pass on or close with the existing `closeRoom` steps (`archive`, `endSessions`, `announceClosed`); delete reports about the person.
+  - `sessions`: `closeAttendance` (it calls `closeStays`, 017) for each room the user is in. After the commit `announce` sends `participant:left` and `memberChanged` sends `participant:updated` and `room:controller`; not `removeSockets`, which tells the room that someone was removed. A small port tells `rooms` who is present longest.
+  - `discussion`: delete the user's questions, then messages, that have `deleted_at`.
+- **Lock order:** `study_rooms`, `room_sessions`, `session_participants`, `pomodoro_cycles`, `pomodoro_segments`, `session_goals`, `questions`, `room_messages`, then `domain_events` and the per-user advisory locks. So after `forgetUser` take the user's advisory lock with the key that `lockUser` in `progress` uses (`hashtextextended(userId, 0)`), then delete the user. The event runner locks in the same order (event, then user), and a recomputation that comes later finds no user and writes nothing.
+- **After waiting for a lock, read in a second statement.** **Emit after the commit. Never swallow a database error:** any error in a releaser rolls everything back.
+- **Snapshot replay (024):** no new event for it here; the snapshot of a later join already lacks the user.
 - After the commit run the returned functions in order, then disconnect the user's sockets. Do it even if one of them throws (log it): the account is already gone.
-- Check the password before the transaction, with the same compare as login.
-- **"Deleted user"** is set in one function of `discussion` that names a sender, and one in `rooms` that names a host.
-- **Logger:** `createLogger({ level, stream? })`, built in `main/container.ts` and passed in, never imported as a finished object by a module. One middleware (`res.on('finish')` and `'close'`) for HTTP; the socket pipeline logs once, where it sends the ack. One function `describeError` applies the error rule. `req.route` exists only after routing, so read it at the end; without one the pattern is `unmatched`.
+- Check the password before the transaction, with `passwords.compare` (024b), as login does. The login limit gives back every attempt that is not `INVALID_CREDENTIALS`; `WRONG_PASSWORD` must stay counted too.
+- **Export:** `transaction()` only sends `BEGIN`, so `SET TRANSACTION ISOLATION LEVEL REPEATABLE READ` is the first statement, in `identity/repository.ts`.
+- **"Deleted user"** is set in one function of `discussion` that names a sender, and one in `rooms` that names a host. In `discussion` there are two today (`senderName` in `service.ts`, `profile` in `questions.ts`). `Room.hostUserId` and `acceptedAnswer.senderAvatarUrl` become nullable in `packages/contracts`.
+- **Logger:** `createLogger({ level, stream? })`, built in `main/container.ts` (`createContainer` and `startServer` get an optional second argument, the stream) and passed in, never imported as a finished object by a module. One middleware (`res.on('finish')` and `'close'`) for HTTP; the socket pipeline logs once, where it sends the ack. One function `describeError` applies the error rule. `req.route` exists only after routing, so read it at the end; without one the pattern is `unmatched`.
+- **Scripts stay as they are:** `backend/scripts/**` call `createPool(url, production)` and `createContainer(config)`. So the logger is optional in `createPool`; without one it writes its fixed line to `process.stderr`, as two tests in child processes expect.
+- 024 logs only a label and the SQLSTATE for failed question commands, and 026 for reports. Keep that: `describeError` may add `table` and `constraint`, never the message.
 
 ## Decisions (Opus's call, override if wrong)
 - **Split from 026:** three modules' worth of safety features there, the whole-app concerns here.
@@ -87,7 +93,6 @@ releasers: ((userId: string, tx: Database) => Promise<() => void>)[]   // the re
 - **`shortcut:` comment:** the export is built in memory; stream it when someone has more than about 100,000 messages.
 
 ## Scope
-Files are named by module and kind, because 014b defines the exact paths.
 - May edit: `packages/contracts/src/**`, `packages/contracts/tests/schemas.test.ts`, `backend/src/platform/**`, `backend/src/modules/**` (only what is named above), `backend/src/main/**`, `backend/src/server.ts`, `backend/tests/**` as listed
 - Must not touch: any `package.json` or lockfile (pino is installed; `pino-http` is not and is not needed), `backend/migrations/**`, `backend/scripts/**`, `frontend/**`, `docs/**`
 
@@ -109,11 +114,13 @@ New:
   - **a sentinel scan:** a whole flow (register, wrong login, room with a unique title, invite, join, chat, question, goal, report, refresh, logout) with unique strings for every private value; none of them, and no token or cookie, is in any line; no line with a `question:*` event has a `userId` or `socketId`;
   - 600 events in 10 s give one line for the cap.
 
-Edits to existing tests, all in the red commit, nothing beyond this list:
-- `tests/helpers/boot.ts`: start with a log stream that collects lines and export `logs()`.
-- Tests that watch `console.error`: read `logs()` instead. What they expect (which tag, how often) stays.
-- 024's and 014b's tests, if they expect `null` or `'Unknown'` for a `text` message without a sender: `'Deleted user'`.
+Edits to existing tests, all in the red commit, nothing beyond this list (paths under `backend/tests/`):
+- `helpers/boot.ts`: start with a log stream that collects lines and export `logs()`.
+- Tests that watch `console.error` read the captured lines instead. What they expect (which tag, how often) stays: `unit/{pipeline,http-outage,ticker,loginLimit}`, `integration/http/redis-outage`, `integration/db/{events,progress-races}`, `integration/socket/{attendance,chat-ids,close-once,handler-errors,join-closed,presence-review,progress-events,question-anonymity,timer}`. `progress-races` gives its second container a stream too, or it would check nothing.
+- Tests that build these functions themselves pass a logger: `createRedis`, `createIdentityModule`, `errorHandler`, `createHttp` (`unit/http-outage`, `integration/http/{redis-outage,refresh-grace}`, 024b's `login-load`), `createLoginLimit` (`unit/loginLimit`), `createTicker` (`unit/ticker`; the mock in `integration/socket/progress-events` passes its arguments on), `createPipeline` and `createSocketHandlers` (`unit/{pipeline,join-recheck}`), `processEvents` (`integration/db/{events,streak-midnight}`), `createSessionService` (`integration/http/room-entry`). Only where the new parameter requires it.
+- `integration/http/rooms.test.ts` (twice) and `integration/http/module-parity.test.ts` (once): `'Unknown'` becomes `'Deleted user'`, and the avatar beside it `null`.
 - `packages/contracts/tests/schemas.test.ts`: a row for the delete body.
+- These pass unchanged: `transaction-disconnect`, `seed`, `rebuild`, `rebuild-all`, `auth`, `handshake`.
 - Runner setup: none.
 
 ## Contract changes
@@ -126,14 +133,14 @@ In `docs/memory/CONTRACTS.md` (this commit): `GET /api/users/me/export`, `DELETE
 
 ## Open questions
 - Should deleting the account also remove the text of all messages? Default: no, they stay without a name.
-- An alert when more than 1% of requests fail (NFR-15) needs a place that receives alerts. Default: the deploy spec (029); the lines hold what it needs.
+- An alert when more than 1% of requests fail (NFR-15) needs a place that receives alerts. Default: a later deploy spec (none exists yet); the lines hold what it needs.
 
 ## Commands
 From the repo root, after `npm install`:
 - Setup once: `createdb -h 127.0.0.1 -U camlynh education_online_test_026b`
-- Test: `npm run typecheck && npm run lint -w backend && npm run lint -w @nexus/contracts && TEST_DATABASE_URL=postgres://camlynh@127.0.0.1:5432/education_online_test_026b TEST_REDIS_URL=redis://127.0.0.1:6379/12 npm test`
+- Test: `npm run typecheck && npm run lint -w backend && npm run lint -w @nexus/contracts && TEST_DATABASE_URL=postgres://camlynh@127.0.0.1:5432/education_online_test_026b TEST_REDIS_URL=redis://127.0.0.1:6379/6 npm test`
 - Leftovers, prints nothing: `grep -rn "console\." backend/src`
-- Run (local test stores, never `backend/.env`): `lsof -nP -iTCP:4000 -sTCP:LISTEN; DATABASE_URL='postgres://camlynh@127.0.0.1:5432/education_online_test_026b?sslmode=disable' REDIS_URL=redis://127.0.0.1:6379/12 JWT_ACCESS_SECRET=a JWT_REFRESH_SECRET=b HOST=127.0.0.1 PORT=4000 npm start -w backend`
+- Run (local test stores, never `backend/.env`): `lsof -nP -iTCP:4000 -sTCP:LISTEN; DATABASE_URL='postgres://camlynh@127.0.0.1:5432/education_online_test_026b?sslmode=disable' REDIS_URL=redis://127.0.0.1:6379/6 JWT_ACCESS_SECRET=a JWT_REFRESH_SECRET=b HOST=127.0.0.1 PORT=4000 npm start -w backend`
 
 ## Evidence required in worker_done (one consolidated report)
 - Files changed + commit sha

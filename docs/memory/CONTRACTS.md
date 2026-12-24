@@ -31,7 +31,7 @@ Base URL `http://127.0.0.1:4000` (FE: `VITE_API_BASE_URL`). JSON bodies. `undefi
 - Unhandled error → 500 `{ ok: false, message }`; a `JsonWebTokenError`/`TokenExpiredError` reaching the error handler → 401 `{ ok: false, message }`.
 - Refresh cookie `refresh_token`: httpOnly, sameSite lax, path `/api/auth`, maxAge 7 days, `secure` only when `NODE_ENV=production`. Rotated on every login/register/refresh.
 
-- Deleted accounts (agreed, spec 026b): their messages stay with `senderUserId: null`, `senderName: 'Deleted user'`, `senderAvatarUrl: null`; a room without a host has `hostUserId: null`, `hostName: 'Deleted user'`
+- Deleted accounts (agreed, spec 026b): their messages stay with `senderUserId: null`, `senderName: 'Deleted user'`, `senderAvatarUrl: null`, also in `acceptedAnswer`; a room without a host has `hostUserId: null`, `hostName: 'Deleted user'`
 - Every HTTP response has the header `X-Request-Id` (agreed, spec 026b); show it with an unexpected error so it can be found in the logs
 
 ## Error codes
