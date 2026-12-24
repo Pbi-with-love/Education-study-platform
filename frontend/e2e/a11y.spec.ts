@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { fixtureJoinResponse } from '../tests/helpers/fixtures';
+import { waitForFiniteAnimations } from './helpers/animations';
 import { installFakeSocketIo } from './helpers/fake-socket-io';
 import { installMockApi } from './helpers/mock-api';
 
@@ -21,15 +22,6 @@ async function loginToExplore(page: Page) {
   await page.getByPlaceholder('Minimum 8 characters').fill('password123');
   await page.getByRole('button', { name: /Sign in/i }).click();
   await expect(page.getByText('Explore the Network')).toBeVisible();
-}
-
-async function waitForFiniteAnimations(page: Page) {
-  await page.evaluate(async () => {
-    const running = document
-      .getAnimations()
-      .filter((a) => a.playState === 'running' && a.effect?.getTiming().iterations !== Infinity);
-    await Promise.all(running.map((a) => a.finished.catch(() => undefined)));
-  });
 }
 
 async function assertNoAxeViolations(page: Page, exclude: string[] = []) {

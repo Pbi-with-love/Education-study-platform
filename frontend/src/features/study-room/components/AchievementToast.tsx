@@ -8,15 +8,11 @@ interface AchievementToastProps {
 
 export const AchievementToast: React.FC<AchievementToastProps> = ({ achievement }) => {
   return (
-    <div
-      className="glass rounded-[24px] p-4 border border-yellow-500/30 flex items-center gap-4 shadow-2xl max-w-[calc(100vw-2rem)]"
-    >
-      <div className="w-11 h-11 rounded-2xl bg-yellow-500/15 flex items-center justify-center text-xl shrink-0">
-        <Trophy size={20} className="text-yellow-400" />
-      </div>
-      <div>
-        <p className="text-[10px] text-yellow-400 uppercase tracking-wider mb-0.5">Achievement unlocked</p>
-        <p className="font-semibold text-sm">{achievement.name}</p>
+    <div className="bg-surface-1 border border-line rounded-2xl p-4 flex items-center gap-3 max-w-[360px]">
+      <Trophy size={20} className="text-warning shrink-0" aria-hidden="true" />
+      <div className="min-w-0">
+        <p className="text-xs text-warning">Achievement unlocked</p>
+        <p className="text-sm font-bold text-fg">{achievement.name}</p>
         <p className="text-xs text-fg-muted">{achievement.description}</p>
       </div>
     </div>

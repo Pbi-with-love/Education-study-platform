@@ -112,7 +112,6 @@
   --color-popover: var(--popover);
   --color-popover-foreground: var(--popover-foreground);
   --color-primary-foreground: var(--primary-foreground);
-  --color-primary-tint-hover: color-mix(in oklab, var(--color-primary-tint), white 10%);
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
   --color-muted: var(--muted);
@@ -154,6 +153,12 @@
   [data-sonner-toaster][data-x-position='left'][data-y-position='bottom'] {
     left: 104px !important;
     bottom: 16px !important;
+  }
+}
+
+@media (max-width: 1023px) {
+  body:has([data-chat-composer-visible='true']) [data-sonner-toaster][data-x-position='left'][data-y-position='bottom'] {
+    bottom: 204px !important;
   }
 }
 

@@ -34,9 +34,9 @@ export const rtcConfig: RTCConfiguration = {
 export const PHASES: RoomPhase[] = ['PROBLEM', 'DISCUSSION', 'SOLUTION'];
 
 export const PHASE_COLORS: Record<RoomPhase, string> = {
-  PROBLEM: 'bg-amber-500/20 text-amber-300 border-amber-500/30',
-  DISCUSSION: 'bg-blue-500/20 text-blue-300 border-blue-500/30',
-  SOLUTION: 'bg-green-500/20 text-green-300 border-green-500/30',
+  PROBLEM: 'bg-warning-tint text-phase-problem',
+  DISCUSSION: 'bg-info-tint text-phase-discussion',
+  SOLUTION: 'bg-success-tint text-phase-solution',
 };
 
 export const PHASE_DESCRIPTIONS: Record<RoomPhase, string> = {
@@ -45,21 +45,24 @@ export const PHASE_DESCRIPTIONS: Record<RoomPhase, string> = {
   SOLUTION: 'Submit your answers and vote on approaches.',
 };
 
-export const STATUS_CONFIG: Record<ParticipantStatus, { icon: string; label: string; cls: string }> = {
+export const STATUS_CONFIG: Record<
+  ParticipantStatus,
+  { icon: string; label: string; variant: 'accent' | 'neutral' | 'danger' }
+> = {
   coding: {
     icon: '⌨',
     label: 'Coding',
-    cls: 'bg-yellow-500/20 text-yellow-200 ring-1 ring-yellow-500/40',
+    variant: 'accent',
   },
   reading: {
     icon: '📖',
     label: 'Reading',
-    cls: 'bg-blue-500/20 text-blue-200 ring-1 ring-blue-500/40',
+    variant: 'neutral',
   },
   stuck: {
     icon: '🆘',
     label: 'Stuck',
-    cls: 'bg-red-500/20 text-red-200 ring-1 ring-red-500/40',
+    variant: 'danger',
   },
 };
 

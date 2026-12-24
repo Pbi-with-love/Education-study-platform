@@ -12,6 +12,7 @@ import {
   fixtureUserMetrics,
   fixtureUserProfile,
 } from '../tests/helpers/fixtures';
+import { waitForFiniteAnimations } from './helpers/animations';
 import { installFakeSocketIo } from './helpers/fake-socket-io';
 import { installMockApi } from './helpers/mock-api';
 
@@ -21,15 +22,6 @@ const CORS_HEADERS = {
   'access-control-allow-origin': 'http://127.0.0.1:3100',
   'access-control-allow-credentials': 'true',
 };
-
-async function waitForFiniteAnimations(page: Page) {
-  await page.evaluate(async () => {
-    const running = document
-      .getAnimations()
-      .filter((a) => a.playState === 'running' && a.effect?.getTiming().iterations !== Infinity);
-    await Promise.all(running.map((a) => a.finished.catch(() => undefined)));
-  });
-}
 
 async function waitForPageReady(page: Page) {
   await page.evaluate(() => document.fonts.ready);

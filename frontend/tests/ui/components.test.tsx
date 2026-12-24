@@ -8,7 +8,7 @@ import { Page, PageHeader } from '../../src/components/layout/Page';
 
 describe('Shared UI components (Spec 031b)', () => {
   it('renders Button in every variant and size, forwards className and native attributes', () => {
-    const variants = ['default', 'soft', 'secondary', 'ghost', 'destructive', 'light'] as const;
+    const variants = ['default', 'soft', 'secondary', 'ghost', 'destructive'] as const;
     const sizes = ['default', 'lg', 'icon'] as const;
 
     for (const variant of variants) {

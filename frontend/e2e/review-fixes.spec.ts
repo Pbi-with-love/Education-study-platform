@@ -181,7 +181,7 @@ test.describe('Spec 021 review fixes: stacked toasts and same look', () => {
 
     const pomoBox = await page.getByTitle('Start Pomodoro').boundingBox();
     expect(pomoBox).not.toBeNull();
-    expect(Math.round(pomoBox!.width)).toBe(37);
-    expect(Math.round(pomoBox!.height)).toBe(37);
+    expect(Math.round(pomoBox!.width)).toBeGreaterThanOrEqual(44);
+    expect(Math.round(pomoBox!.height)).toBeGreaterThanOrEqual(44);
   });
 });

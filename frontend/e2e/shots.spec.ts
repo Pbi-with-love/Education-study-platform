@@ -2,10 +2,15 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import {
+  fixtureHistoryRoom,
   fixtureJoinResponse,
   fixtureKnowledgeFeed,
+  fixtureLastSession,
   fixtureLobby,
+  fixtureOtherUser,
+  fixtureParticipant,
   fixturePublicRoom,
+  fixtureRoomJoinedPayload,
   fixtureSkillTree,
   fixtureTrendingTopics,
   fixtureUser,
@@ -496,13 +501,440 @@ test.describe('Screenshots capture (Spec 031b)', () => {
     await chatInput.press('Enter');
     await expect(page.getByText('Let us review Dijkstra complexity after this sprint.')).toBeVisible();
     await captureSizes(page, 'room-chat', false, async (width) => {
-      if (width === 375) {
+      if (width < 1024) {
         const chatTab = page.getByRole('button', { name: /^Chat$/i });
         if (await chatTab.isVisible()) {
           await chatTab.click();
         }
       }
     });
+  });
+
+  async function installShotSocket(
+    page: Page,
+    opts: {
+      participants?: Array<typeof fixtureParticipant>;
+      phase?: 'PROBLEM' | 'DISCUSSION' | 'SOLUTION';
+      pomodoroState?: {
+        roomId: string;
+        cycleType: 'focus' | 'short_break' | 'long_break';
+        status: 'running' | 'paused';
+        endsAt: number | null;
+        remainingMs: number | null;
+      } | null;
+      isLurker?: boolean;
+    } = {},
+  ) {
+    await page.routeWebSocket(/socket\.io/, (ws) => {
+      ws.send(
+        '0{"sid":"e2e-sid-1","upgrades":[],"pingInterval":25000,"pingTimeout":20000,"maxPayload":1000000}',
+      );
+      ws.onMessage((raw) => {
+        const msg = typeof raw === 'string' ? raw : raw.toString('utf8');
+        if (msg === '2') {
+          ws.send('3');
+          return;
+        }
+        if (msg.startsWith('40')) {
+          ws.send('40{"sid":"e2e-ns-1"}');
+          return;
+        }
+        if (!msg.startsWith('42')) return;
+        let parsed: unknown;
+        try {
+          parsed = JSON.parse(msg.slice(2));
+        } catch {
+          return;
+        }
+        if (!Array.isArray(parsed) || typeof parsed[0] !== 'string') return;
+        const [event, payload] = parsed as [string, Record<string, unknown>];
+        if (event === 'room:join') {
+          ws.send(
+            `42${JSON.stringify([
+              'room:joined',
+              {
+                ...fixtureRoomJoinedPayload,
+                participants: opts.participants ?? fixtureRoomJoinedPayload.participants,
+                phase: opts.phase ?? fixtureRoomJoinedPayload.phase,
+                pomodoroState: opts.pomodoroState ?? null,
+                isLurker: opts.isLurker ?? Boolean(payload.lurk),
+              },
+            ])}`,
+          );
+        }
+      });
+    });
+  }
+
+  function makeShotParticipants(count: number) {
+    const statuses = ['coding', 'reading', 'stuck'] as const;
+    return Array.from({ length: count }, (_, i) => ({
+      ...fixtureParticipant,
+      socketId: `sock-shot-${i + 1}`,
+      userId: `user-shot-${i + 1}`,
+      username: `learner${i + 1}`,
+      displayName: i === 0 ? 'Maya Chen' : `Learner ${i + 1}`,
+      headline: `CS Track #${i + 1}`,
+      isMicOn: i % 2 === 0,
+      isCameraOn: false,
+      status: statuses[i % statuses.length],
+    }));
+  }
+
+  async function selectPaneUnder1024(page: Page, width: number, pane: 'People' | 'Video' | 'Chat') {
+    if (width < 1024) {
+      const tab = page.getByRole('button', { name: new RegExp(`^${pane}$`, 'i') });
+      if (await tab.isVisible()) {
+        await tab.click();
+      }
+    }
+  }
+
+  test('rooms-new', async ({ page }) => {
+    test.skip(!shouldRun('rooms-new'));
+    await authenticateMock(page);
+    await jsonRoute(page, 'http://127.0.0.1:4999/api/rooms', 200, {
+      ok: true,
+      publicRooms: [],
+      history: [],
+    });
+    await jsonRoute(page, 'http://127.0.0.1:4999/api/users/last-session', 200, {
+      ok: true,
+      room: null,
+    });
+    await page.goto('/rooms');
+    await expect(page.getByText('Create a new room')).toBeVisible();
+    await captureSizes(page, 'rooms-new', true);
+  });
+
+  test('rooms-long', async ({ page }) => {
+    test.skip(!shouldRun('rooms-long'));
+    await authenticateMock(page);
+    const longTitle = 'DistributedConsensusRaftPaxosStudySprintAlgorithms'.repeat(3) + '1234567890';
+    await jsonRoute(page, 'http://127.0.0.1:4999/api/rooms', 200, {
+      ok: true,
+      publicRooms: [{ ...fixturePublicRoom, title: longTitle }],
+      history: [{ ...fixtureHistoryRoom, title: longTitle }],
+    });
+    await jsonRoute(page, 'http://127.0.0.1:4999/api/users/last-session', 200, {
+      ok: true,
+      room: { ...fixtureLastSession.room, title: longTitle },
+    });
+    await page.goto('/rooms');
+    await expect(page.getByText('Create a new room')).toBeVisible();
+    await captureSizes(page, 'rooms-long', true);
+  });
+
+  test('rooms-many', async ({ page }) => {
+    test.skip(!shouldRun('rooms-many'));
+    await authenticateMock(page);
+    const publicRooms = Array.from({ length: 30 }, (_, i) => ({
+      ...fixturePublicRoom,
+      id: `pub-${i + 1}`,
+      title: `Public Study Room #${i + 1}`,
+    }));
+    const history = Array.from({ length: 10 }, (_, i) => ({
+      ...fixtureHistoryRoom,
+      id: `hist-${i + 1}`,
+      title: `Past Study Room #${i + 1}`,
+      status: i % 3 === 0 ? 'closed' : 'active',
+    }));
+    await jsonRoute(page, 'http://127.0.0.1:4999/api/rooms', 200, {
+      ok: true,
+      publicRooms,
+      history,
+    });
+    await page.goto('/rooms');
+    await expect(page.getByText('Public Study Room #1', { exact: true })).toBeVisible();
+    await captureSizes(page, 'rooms-many', true);
+  });
+
+  test('rooms-error', async ({ page }) => {
+    test.skip(!shouldRun('rooms-error'));
+    await authenticateMock(page);
+    await jsonRoute(page, 'http://127.0.0.1:4999/api/rooms', 500, {
+      ok: false,
+      message: 'Failed to load study rooms.',
+    });
+    await page.goto('/rooms');
+    await expect(page.getByText('Create a new room')).toBeVisible();
+    await page.getByRole('button', { name: /Create room and enter/i }).click();
+    await expect(page.getByText(/Please add a room title/i)).toBeVisible();
+    await captureSizes(page, 'rooms-error', true);
+  });
+
+  test('join', async ({ page }) => {
+    test.skip(!shouldRun('join'));
+    await authenticateMock(page);
+    await page.goto('/rooms/room-1');
+    await expect(page.getByText('Ready to join this room?')).toBeVisible();
+    await captureSizes(page, 'join', true);
+  });
+
+  test('join-error', async ({ page }) => {
+    test.skip(!shouldRun('join-error'));
+    await authenticateMock(page);
+    await jsonRoute(page, 'http://127.0.0.1:4999/api/rooms/room-1/join', 500, {
+      ok: false,
+      message: 'Room is currently full.',
+    });
+    await page.goto('/rooms/room-1');
+    await page.getByRole('button', { name: /^Join room$/i }).click();
+    await expect(page.getByRole('alert')).toBeVisible();
+    await captureSizes(page, 'join-error', true);
+  });
+
+  test('room-alone', async ({ page }) => {
+    test.skip(!shouldRun('room-alone'));
+    await authenticateMock(page);
+    await installShotSocket(page, { participants: [], phase: 'DISCUSSION' });
+    await page.goto('/rooms');
+    await page.getByRole('button', { name: 'Join room', exact: true }).click();
+    await expect(page.getByText('Waiting for others to join')).toBeVisible();
+    await captureSizes(page, 'room-alone', false, (w) => selectPaneUnder1024(page, w, 'Video'));
+  });
+
+  test('room-2', async ({ page }) => {
+    test.skip(!shouldRun('room-2'));
+    await authenticateMock(page);
+    await installShotSocket(page, { participants: makeShotParticipants(1), phase: 'DISCUSSION' });
+    await page.goto('/rooms');
+    await page.getByRole('button', { name: 'Join room', exact: true }).click();
+    await expect(page.getByText('Maya Chen').first()).toBeVisible();
+    await captureSizes(page, 'room-2', false, (w) => selectPaneUnder1024(page, w, 'Video'));
+  });
+
+  test('room-5', async ({ page }) => {
+    test.skip(!shouldRun('room-5'));
+    await authenticateMock(page);
+    await installShotSocket(page, { participants: makeShotParticipants(4), phase: 'DISCUSSION' });
+    await page.goto('/rooms');
+    await page.getByRole('button', { name: 'Join room', exact: true }).click();
+    await expect(page.getByText('Learner 4').first()).toBeVisible();
+    await captureSizes(page, 'room-5', false, (w) => selectPaneUnder1024(page, w, 'Video'));
+  });
+
+  test('room-9', async ({ page }) => {
+    test.skip(!shouldRun('room-9'));
+    await authenticateMock(page);
+    await installShotSocket(page, { participants: makeShotParticipants(8), phase: 'DISCUSSION' });
+    await page.goto('/rooms');
+    await page.getByRole('button', { name: 'Join room', exact: true }).click();
+    await expect(page.getByText('Learner 8').first()).toBeVisible();
+    await captureSizes(page, 'room-9', false, (w) => selectPaneUnder1024(page, w, 'Video'));
+  });
+
+  test('room-viewer', async ({ page }) => {
+    test.skip(!shouldRun('room-viewer'));
+    await authenticateMock(page);
+    await installShotSocket(page, {
+      participants: makeShotParticipants(2),
+      phase: 'DISCUSSION',
+      isLurker: true,
+    });
+    await page.goto('/rooms');
+    await page.getByLabel(/Lurk/i).first().check();
+    await page.getByRole('button', { name: 'Join room', exact: true }).click();
+    await expect(page.getByText('Lurking')).toBeVisible();
+    await captureSizes(page, 'room-viewer', false, (w) => selectPaneUnder1024(page, w, 'Video'));
+  });
+
+  test('room-guest', async ({ page }) => {
+    test.skip(!shouldRun('room-guest'));
+    await authenticateMock(page, fixtureOtherUser);
+    await installShotSocket(page, { participants: makeShotParticipants(1), phase: 'DISCUSSION' });
+    await page.goto('/rooms');
+    await page.getByRole('button', { name: 'Join room', exact: true }).click();
+    await expect(page.getByRole('button', { name: /^Leave$/i })).toBeVisible();
+    await captureSizes(page, 'room-guest', false, (w) => selectPaneUnder1024(page, w, 'Video'));
+  });
+
+  test('room-problem', async ({ page }) => {
+    test.skip(!shouldRun('room-problem'));
+    await authenticateMock(page);
+    await installShotSocket(page, { participants: makeShotParticipants(1), phase: 'PROBLEM' });
+    await page.goto('/rooms');
+    await page.getByRole('button', { name: 'Join room', exact: true }).click();
+    await expect(page.getByText(/Chat unlocked in DISCUSSION phase/i)).toBeVisible();
+    await captureSizes(page, 'room-problem', false, (w) => selectPaneUnder1024(page, w, 'Chat'));
+  });
+
+  test('room-solution', async ({ page }) => {
+    test.skip(!shouldRun('room-solution'));
+    await authenticateMock(page);
+    await installShotSocket(page, { participants: makeShotParticipants(1), phase: 'SOLUTION' });
+    await page.goto('/rooms');
+    await page.getByRole('button', { name: 'Join room', exact: true }).click();
+    await expect(page.getByText(/Submit your answers and vote on approaches/i)).toBeVisible();
+    await captureSizes(page, 'room-solution', false, (w) => selectPaneUnder1024(page, w, 'Video'));
+  });
+
+  test('room-timer', async ({ page }) => {
+    test.skip(!shouldRun('room-timer'));
+    await authenticateMock(page);
+    await installShotSocket(page, {
+      participants: makeShotParticipants(1),
+      phase: 'DISCUSSION',
+      pomodoroState: {
+        roomId: 'room-1',
+        cycleType: 'focus',
+        status: 'running',
+        endsAt: Date.now() + 24 * 60 * 1000,
+        remainingMs: null,
+      },
+    });
+    await page.goto('/rooms');
+    await page.getByRole('button', { name: 'Join room', exact: true }).click();
+    await expect(page.locator('.font-mono').first()).toBeVisible();
+    await captureSizes(page, 'room-timer', false, (w) => selectPaneUnder1024(page, w, 'Video'));
+  });
+
+  test('room-paused', async ({ page }) => {
+    test.skip(!shouldRun('room-paused'));
+    await authenticateMock(page);
+    await installShotSocket(page, {
+      participants: makeShotParticipants(1),
+      phase: 'DISCUSSION',
+      pomodoroState: {
+        roomId: 'room-1',
+        cycleType: 'short_break',
+        status: 'paused',
+        endsAt: null,
+        remainingMs: 4 * 60 * 1000,
+      },
+    });
+    await page.goto('/rooms');
+    await page.getByRole('button', { name: 'Join room', exact: true }).click();
+    await expect(page.locator('.font-mono').first()).toBeVisible();
+    await captureSizes(page, 'room-paused', false, (w) => selectPaneUnder1024(page, w, 'Video'));
+  });
+
+  test('room-menu', async ({ page }) => {
+    test.skip(!shouldRun('room-menu'));
+    await authenticateMock(page);
+    await installShotSocket(page, { participants: makeShotParticipants(1), phase: 'DISCUSSION' });
+    await page.goto('/rooms');
+    await page.getByRole('button', { name: 'Join room', exact: true }).click();
+    await expect(page.getByTitle('Start Pomodoro')).toBeVisible();
+    await captureSizes(page, 'room-menu', false, async (w) => {
+      await selectPaneUnder1024(page, w, 'Video');
+      const menu = page.getByRole('menu');
+      if (!(await menu.isVisible())) {
+        await page.getByTitle('Start Pomodoro').click();
+        await expect(menu).toBeVisible();
+      }
+    });
+  });
+
+  test('chat-empty', async ({ page }) => {
+    test.skip(!shouldRun('chat-empty'));
+    await authenticateMock(page);
+    await installShotSocket(page, { participants: makeShotParticipants(1), phase: 'DISCUSSION' });
+    await jsonRoute(page, 'http://127.0.0.1:4999/api/rooms/room-1/join', 200, {
+      ...fixtureJoinResponse,
+      messages: [],
+    });
+    await page.goto('/rooms');
+    await page.getByRole('button', { name: 'Join room', exact: true }).click();
+    await expect(page.getByRole('button', { name: /^Leave$/i })).toBeVisible();
+    await captureSizes(page, 'chat-empty', false, (w) => selectPaneUnder1024(page, w, 'Chat'));
+  });
+
+  test('chat-long', async ({ page }) => {
+    test.skip(!shouldRun('chat-long'));
+    await authenticateMock(page);
+    await installShotSocket(page, { participants: makeShotParticipants(1), phase: 'DISCUSSION' });
+    const link200 = `https://docs.example.org/algorithms/graphs/${'shortest-path-benchmark-segment/'.repeat(5)}end`;
+    const msg1000 = 'This is a long collaborative study explanation covering graph invariants, priority queues, and amortized analysis. '.repeat(
+      9,
+    );
+    await jsonRoute(page, 'http://127.0.0.1:4999/api/rooms/room-1/join', 200, {
+      ...fixtureJoinResponse,
+      messages: [
+        {
+          id: 'msg-link',
+          body: link200,
+          messageType: 'text',
+          createdAt: '2026-12-20T10:05:00.000Z',
+          senderUserId: fixtureOtherUser.id,
+          senderName: fixtureOtherUser.displayName,
+          senderAvatarUrl: fixtureOtherUser.avatarUrl,
+        },
+        {
+          id: 'msg-long-own',
+          body: msg1000,
+          messageType: 'text',
+          createdAt: '2026-12-20T10:06:00.000Z',
+          senderUserId: fixtureUser.id,
+          senderName: fixtureUser.displayName,
+          senderAvatarUrl: fixtureUser.avatarUrl,
+        },
+        {
+          id: 'msg-multiline',
+          body: Array.from({ length: 10 }, (_, i) => `Line ${i + 1}: verify loop invariant`).join(
+            '\n',
+          ),
+          messageType: 'text',
+          createdAt: '2026-12-20T10:07:00.000Z',
+          senderUserId: fixtureOtherUser.id,
+          senderName: fixtureOtherUser.displayName,
+          senderAvatarUrl: fixtureOtherUser.avatarUrl,
+        },
+      ],
+    });
+    await page.goto('/rooms');
+    await page.getByRole('button', { name: 'Join room', exact: true }).click();
+    await expect(page.getByRole('button', { name: /^Leave$/i })).toBeVisible();
+    await captureSizes(page, 'chat-long', false, (w) => selectPaneUnder1024(page, w, 'Chat'));
+  });
+
+  test('chat-100', async ({ page }) => {
+    test.skip(!shouldRun('chat-100'));
+    await authenticateMock(page);
+    await installShotSocket(page, { participants: makeShotParticipants(1), phase: 'DISCUSSION' });
+    const messages = Array.from({ length: 100 }, (_, i) => ({
+      id: `msg-100-${i + 1}`,
+      body: `Message #${i + 1}: discussing shortest path relaxation step.`,
+      messageType: 'text',
+      createdAt: `2026-12-20T10:${String(i % 60).padStart(2, '0')}:00.000Z`,
+      senderUserId: i % 2 === 0 ? fixtureOtherUser.id : fixtureUser.id,
+      senderName: i % 2 === 0 ? fixtureOtherUser.displayName : fixtureUser.displayName,
+      senderAvatarUrl: i % 2 === 0 ? fixtureOtherUser.avatarUrl : fixtureUser.avatarUrl,
+    }));
+    await jsonRoute(page, 'http://127.0.0.1:4999/api/rooms/room-1/join', 200, {
+      ...fixtureJoinResponse,
+      messages,
+    });
+    await page.goto('/rooms');
+    await page.getByRole('button', { name: 'Join room', exact: true }).click();
+    await expect(page.getByText('Message #100:')).toBeVisible();
+    await captureSizes(page, 'chat-100', false, (w) => selectPaneUnder1024(page, w, 'Chat'));
+  });
+
+  test('people', async ({ page }) => {
+    test.skip(!shouldRun('people'));
+    await authenticateMock(page);
+    const twelve = makeShotParticipants(11);
+    twelve[0] = {
+      ...twelve[0],
+      displayName: 'AlexandriaBartholomewChristophersmithson',
+    };
+    await installShotSocket(page, { participants: twelve, phase: 'DISCUSSION' });
+    await page.goto('/rooms');
+    await page.getByRole('button', { name: 'Join room', exact: true }).click();
+    await expect(page.getByText('Learner 11').first()).toBeVisible();
+    await captureSizes(page, 'people', false, (w) => selectPaneUnder1024(page, w, 'People'));
+  });
+
+  test('quiz', async ({ page }) => {
+    test.skip(!shouldRun('quiz'));
+    await authenticateMock(page);
+    await installShotSocket(page, { participants: makeShotParticipants(1), phase: 'DISCUSSION' });
+    await page.goto('/rooms');
+    await page.getByRole('button', { name: 'Join room', exact: true }).click();
+    await page.getByRole('button', { name: /^Leave$/i }).click();
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await captureSizes(page, 'quiz', false);
   });
 });
 

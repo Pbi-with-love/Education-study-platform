@@ -35,29 +35,28 @@ export const QuizModal: React.FC<QuizModalProps> = ({
         onEscapeKeyDown={(e) => {
           if (quizSubmitted) e.preventDefault();
         }}
-        className="glass rounded-[32px] p-6 md:p-8 max-w-lg w-full border border-white/10 shadow-2xl gap-0"
+        className="max-w-lg"
       >
-        <div className="flex items-center gap-3 mb-6">
-          <div className="w-10 h-10 rounded-2xl bg-blue-500/20 flex items-center justify-center">
-            <BrainCircuit size={18} className="text-blue-400" />
-          </div>
+        <div className="flex items-center gap-3">
+          <BrainCircuit size={20} className="text-accent shrink-0" aria-hidden="true" />
           <div>
-            <p className="text-[10px] text-blue-400 uppercase tracking-wider">Session Complete</p>
-            <DialogTitle className="font-bold text-lg">Quick Post-Session Check</DialogTitle>
+            <p className="text-xs text-fg-muted">Session Complete</p>
+            <DialogTitle className="text-xl font-display font-bold text-fg">
+              Quick Post-Session Check
+            </DialogTitle>
           </div>
         </div>
 
         {quizSubmitted ? (
           <div className="text-center py-6">
-            <p className="text-2xl mb-2">🎯</p>
-            <p className="font-semibold text-green-400">Great session! Leaving...</p>
+            <p className="text-base font-bold text-success">Great session! Leaving...</p>
           </div>
         ) : (
           <>
-            <div className="space-y-5 mb-6">
+            <div className="space-y-4">
               {QUIZ_QUESTIONS.map((q, qi) => (
                 <div key={qi}>
-                  <p className="text-sm font-medium mb-3 text-white/80">{q.q}</p>
+                  <p className="text-sm font-bold mb-2 text-fg">{q.q}</p>
                   <div className="grid grid-cols-2 gap-2">
                     {q.options.map((opt, oi) => (
                       <button
@@ -65,10 +64,10 @@ export const QuizModal: React.FC<QuizModalProps> = ({
                         type="button"
                         aria-pressed={quizAnswers[qi] === oi}
                         onClick={() => onSelectAnswer(qi, oi)}
-                        className={`px-3 py-2 rounded-xl text-xs font-medium text-left transition-all border ${
+                        className={`min-h-11 px-3 py-2 rounded-xl text-sm text-left transition-colors duration-150 border ${
                           quizAnswers[qi] === oi
-                            ? 'border-blue-500/60 bg-blue-500/20 text-blue-200'
-                            : 'border-white/10 bg-white/5 text-fg-muted hover:bg-white/10'
+                            ? 'border-control bg-surface-3 text-fg font-bold'
+                            : 'border-line bg-surface-2 text-fg-muted hover:bg-surface-3 hover:text-fg'
                         }`}
                       >
                         {opt}
@@ -84,7 +83,7 @@ export const QuizModal: React.FC<QuizModalProps> = ({
                 variant="default"
                 onClick={onSubmit}
                 disabled={Object.keys(quizAnswers).length < QUIZ_QUESTIONS.length}
-                className="flex-1 h-auto py-3 rounded-2xl text-base"
+                className="flex-1"
               >
                 Submit &amp; Leave
               </Button>
@@ -92,7 +91,6 @@ export const QuizModal: React.FC<QuizModalProps> = ({
                 type="button"
                 variant="secondary"
                 onClick={onSkip}
-                className="h-auto px-5 py-3 rounded-2xl border-0 text-fg-muted font-normal"
               >
                 Skip
               </Button>

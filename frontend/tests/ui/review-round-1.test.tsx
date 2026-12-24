@@ -15,7 +15,6 @@ describe('Spec 031b review round 1 checks', () => {
         displayName="Alex Rivera"
         avatarUrl={fixtureUser.avatarUrl}
         level={4}
-        rawRepScore="240.00"
         repScoreNum={240}
         xpForNextLevel={400}
         xpProgress={60}

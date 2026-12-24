@@ -79,10 +79,10 @@ export const SessionProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   if (isBootstrapping) {
     return (
-      <div className="min-h-screen bg-[#050505] text-white flex items-center justify-center">
-        <div className="glass rounded-[28px] px-8 py-6 text-center">
-          <p className="text-sm uppercase tracking-[0.28em] text-blue-400 mb-3">Nexus</p>
-          <p className="text-fg-muted">Restoring your session...</p>
+      <div className="min-h-screen bg-surface text-fg flex items-center justify-center p-4">
+        <div className="glass rounded-2xl px-8 py-6 text-center space-y-2">
+          <p className="text-sm font-bold text-primary">Nexus</p>
+          <p className="text-sm text-fg-muted">Restoring your session...</p>
         </div>
       </div>
     );

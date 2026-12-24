@@ -7,7 +7,6 @@ interface ProfileCardProps {
   displayName: string;
   avatarUrl: string;
   level: number;
-  rawRepScore: string | number;
   repScoreNum: number;
   xpForNextLevel: number;
   xpProgress: number;
@@ -28,7 +27,7 @@ const ProfileCard: React.FC<ProfileCardProps> = ({
   onEditClick,
 }) => {
   const wholeRep = Math.round(repScoreNum);
-  const xpInLevel = Math.round(repScoreNum % xpForNextLevel);
+  const xpInLevel = Math.floor(repScoreNum % xpForNextLevel);
 
   return (
     <Card className="space-y-6">

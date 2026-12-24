@@ -293,7 +293,7 @@ const Dashboard: React.FC<DashboardProps> = ({ currentUser: _currentUser }) => {
               {weekSessions > 0
                 ? `Based on your ${weekSessions} active session${weekSessions !== 1 ? 's' : ''} this week, you're making real progress${topTopic ? ` in ${topTopic.name}` : ''}. Keep up the momentum! 🔥`
                 : profile
-                ? `Welcome back, ${profile.displayName || profile.username}! You're Level ${profile.level || 1} with ${profile.reputationScore || 0} reputation XP. Join a study room to build your skill tree and earn more achievements.`
+                ? `Welcome back, ${profile.displayName || profile.username}! You're Level ${profile.level || 1} with ${Math.round(Number(profile.reputationScore) || 0)} reputation XP. Join a study room to build your skill tree and earn more achievements.`
                 : 'Start your first study session to get personalized insights based on your progress.'}
             </p>
           </Card>

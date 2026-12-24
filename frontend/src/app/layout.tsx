@@ -1,5 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
-import { AnimatePresence, motion } from 'motion/react';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { matchPath, useLocation, useNavigate, useOutlet, useSearchParams } from 'react-router';
 import Sidebar from '../components/layout/Sidebar';
 import Topbar from '../components/layout/Topbar';
@@ -59,6 +59,7 @@ export const AppShell: React.FC = () => {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const outlet = useOutlet();
+  const prefersReducedMotion = useReducedMotion();
 
   const [activeRoomId, setActiveRoomId] = useState<string | null>(null);
   const pathnameRef = useRef(location.pathname);
@@ -209,9 +210,9 @@ export const AppShell: React.FC = () => {
                 {!isRoomsRoute && outlet && (
                   <motion.div
                     key={pageKey}
-                    initial={{ opacity: 0 }}
+                    initial={prefersReducedMotion ? false : { opacity: 0 }}
                     animate={{ opacity: 1 }}
-                    transition={{ duration: 0.2 }}
+                    transition={{ duration: prefersReducedMotion ? 0 : 0.2 }}
                   >
                     {outlet}
                   </motion.div>
