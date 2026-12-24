@@ -40,17 +40,11 @@ const sampleInvite = {
 
 describe('Spec 029 piece 7: Invite dialog, RoomActions, clipboard fallback, withdraw, auto-open', () => {
   let stub: ReturnType<typeof installAppStub>;
-  let writeText: ReturnType<typeof vi.fn>;
 
   beforeEach(() => {
     fakeSocket.reset();
     disconnectSocket();
     stub = installAppStub();
-    writeText = vi.fn().mockResolvedValue(undefined);
-    Object.defineProperty(navigator, 'clipboard', {
-      configurable: true,
-      value: { writeText },
-    });
   });
 
   afterEach(() => {
@@ -62,6 +56,7 @@ describe('Spec 029 piece 7: Invite dialog, RoomActions, clipboard fallback, with
 
   it('public room: any member sees Invite and copies the plain room link', async () => {
     const user = userEvent.setup();
+    const writeText = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue(undefined);
     await enterRoom(user, fakeSocket, {
       snapshot: {
         participants: [
@@ -86,11 +81,15 @@ describe('Spec 029 piece 7: Invite dialog, RoomActions, clipboard fallback, with
 
   it('private room: member does not see Invite; host creates, copies, handles clipboard refusal, and withdraws link', async () => {
     const user = userEvent.setup();
+    const writeText = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue(undefined);
     stub.setRoute('GET', `/api/rooms/${privateRoom.slug}/preview`, {
       status: 200,
-      body: fixturePreview({
-        preview: { slug: privateRoom.slug, title: privateRoom.title, visibility: 'private' },
-      }),
+      body: {
+        ...fixturePreview({
+          preview: { slug: privateRoom.slug, title: privateRoom.title, visibility: 'private' },
+        }),
+        roomId: privateRoom.id,
+      },
     });
     stub.setRoute('POST', `/api/rooms/${privateRoom.id}/join`, {
       status: 200,
