@@ -12,6 +12,7 @@ export interface UseWebRtcOptions {
   onPeerDisconnected: (socketId: string) => void;
   participants?: LiveParticipant[];
   myUserId?: string | null;
+  isLive?: boolean;
 }
 
 const REPAIR_DELAY_MS = 3_000;
@@ -24,6 +25,7 @@ export function useWebRtc({
   onPeerDisconnected,
   participants,
   myUserId,
+  isLive = true,
 }: UseWebRtcOptions) {
   const peersRef = useRef<Map<string, RTCPeerConnection>>(new Map());
   const repairTimersRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
@@ -32,17 +34,21 @@ export function useWebRtc({
 
   const socketRef = useRef(socket);
   const roomIdRef = useRef(roomId);
+  const localStreamRefRef = useRef(localStreamRef);
   const onRemoteStreamRef = useRef(onRemoteStream);
   const onPeerDisconnectedRef = useRef(onPeerDisconnected);
   const participantsRef = useRef(participants);
   const myUserIdRef = useRef(myUserId);
+  const isLiveRef = useRef(isLive);
 
   socketRef.current = socket;
   roomIdRef.current = roomId;
+  localStreamRefRef.current = localStreamRef;
   onRemoteStreamRef.current = onRemoteStream;
   onPeerDisconnectedRef.current = onPeerDisconnected;
   participantsRef.current = participants;
   myUserIdRef.current = myUserId;
+  isLiveRef.current = isLive;
 
   const cancelRepairTimer = useCallback((socketId: string) => {
     const t = repairTimersRef.current.get(socketId);
@@ -107,7 +113,7 @@ export function useWebRtc({
       }
       const timer = setTimeout(() => {
         repairTimersRef.current.delete(targetSocketId);
-        if (!socketRef.current || !roomIdRef.current) return;
+        if (!isLiveRef.current || !socketRef.current || !roomIdRef.current) return;
         if (peersRef.current.has(targetSocketId)) return;
         const list = participantsRef.current;
         if (list) {
@@ -136,7 +142,7 @@ export function useWebRtc({
       cancelRepairTimer(targetSocketId);
 
       const pc = new RTCPeerConnection(rtcConfig);
-      const localStream = localStreamRef.current;
+      const localStream = localStreamRefRef.current.current;
 
       if (localStream) {
         localStream.getTracks().forEach((track) => pc.addTrack(track, localStream));
@@ -179,7 +185,7 @@ export function useWebRtc({
       peersRef.current.set(targetSocketId, pc);
       return pc;
     },
-    [cancelRepairTimer, closePeer, localStreamRef, scheduleRepairFor],
+    [cancelRepairTimer, closePeer, scheduleRepairFor],
   );
 
   const initiateOffer = useCallback(
@@ -199,7 +205,7 @@ export function useWebRtc({
           cancelOfferTimer(targetSocketId);
           const timer = setTimeout(() => {
             offerTimersRef.current.delete(targetSocketId);
-            if (!socketRef.current || !roomIdRef.current) return;
+            if (!isLiveRef.current || !socketRef.current || !roomIdRef.current) return;
             if (
               peersRef.current.get(targetSocketId) === pc &&
               pc.signalingState === 'have-local-offer'

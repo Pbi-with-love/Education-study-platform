@@ -163,6 +163,7 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
     onPeerDisconnected: handlePeerDisconnected,
     participants: others,
     myUserId: currentUser?.id ?? null,
+    isLive: state.connection === 'live',
   });
 
   const webRtcRef = useRef(webRtc);

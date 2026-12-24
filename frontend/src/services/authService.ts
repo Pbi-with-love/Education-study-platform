@@ -45,5 +45,6 @@ export async function getMe(): Promise<MeResponse> {
 }
 
 export async function restoreSession(): Promise<AuthResponse> {
-  return refreshSession(20_000);
+  // Must stay below the server's 10 s grace period for a replaced refresh token.
+  return refreshSession(9_000);
 }
