@@ -17,3 +17,6 @@ Stretch target 25 of 34 insights by morning, run on the normal cycle without ask
 - Login limit is per IP: 10 wrong passwords lock login for everyone on that network for up to 15 minutes (spec 015b).
 
 ## Problems
+- Existing bug, fixed by spec 019: if awarding an achievement hits an SQL error while joining a room, the server answers 200 but saves nothing.
+- Do not release specs 016/016b without 017: until 017, a closed tab keeps its seat, so a room can look full.
+- Default taken: a moderator may kick or ban another moderator, never the host (spec 016b).
