@@ -91,3 +91,6 @@ One term per line: `Term` — meaning. Same names in specs, tests and code.
 - `Sharing` — a person's four switches (`sessions`, `goals`, `achievements`, `notes`), off at first; each shows only what happens after it was switched on (`activity_sharing`, spec 042).
 - `Removed follower` — someone a person took off their followers; cannot follow again until allowed, and is not told. Not a `Ban`, which is about a room (spec 042).
 - `Study feed` — what the people I follow share, newest first (`GET /api/social/feed`, spec 042); not the `Knowledge feed`, and not my own activity (`GET /api/users/feed`).
+- `Buddy` — a person suggested to me because we share topics, and maybe study level and day part; at most 5 a week (`buddy_suggestions`, spec 043).
+- `Taking part` (in suggestions) — switched on "suggest me to others" and shares something; only then suggested, and only then given suggestions (spec 043).
+- `Day part` — `morning`, `afternoon`, `evening` or `night` on the reader's clock; the only thing ever said about when someone studies (spec 043).

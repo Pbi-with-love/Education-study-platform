@@ -779,6 +779,30 @@ All need Bearer.
 - Errors: 400 `INVALID_INPUT`
 - Status: agreed (spec 042)
 
+## Study buddies
+All need Bearer.
+- `DayPart`: `morning` (05-12) `|afternoon` (12-17) `|evening` (17-22) `|night` (22-05), on my own clock
+- `Buddy`: `{ person: Person, topics: [{ id, name }] (at least 1), level: 'beginner'|'intermediate'|'advanced'|null, dayPart: DayPart | null }`: only what we have in common, `null` if we do not share it. Best match first; say it in words ("You both study Graphs", "You both usually study in the evening")
+- `Buddies`: `{ on: boolean, reason: 'off'|'not_sharing'|'no_topics'|'none'|null, people: Buddy[] (≤5), nextAt: string | null }`. `reason` is `null` when there are people. `not_sharing`: switch on a kind in `Sharing` first. `no_topics`: fill in onboarding. `none`: nobody to suggest right now; do not guess why. `nextAt`: when a new list can be made, `null` if I have none yet
+- Off until I switch it on. Say at the switch: other people who take part can see my name and the topics, level and part of the day we share; the part of the day comes only from public rooms, from now on
+- A list stays for a week (a day if it is empty) and can get shorter. There is no next page and no refresh
+- To act on one: follow (`PUT /api/social/following/:userId`), dismiss, or invite to my group by username (`POST /api/groups/:groupId/invitations`)
+
+### GET /api/social/buddies
+- Response: 200 `{ ok: true, buddies: Buddies }`
+- Status: agreed (spec 043)
+
+### PUT /api/social/buddies
+- Request: `{ on: boolean }`. Off hides me from everyone with their next request
+- Response: 200 `{ ok: true, on }`; load the list again
+- Errors: 400 `INVALID_INPUT`
+- Status: agreed (spec 043)
+
+### DELETE /api/social/buddies/:userId
+- Response: 200 `{ ok: true }`, for any id, also when repeated. The person is never suggested to me again and is not told; the place stays empty until `nextAt`
+- Errors: 400 `INVALID_INPUT`
+- Status: agreed (spec 043)
+
 ## Removed (spec 004)
 Status of every item below: removed (spec 004). The server no longer registers or emits these, and the FE removes its use in spec 005. They will be redesigned later.
 - Client → server events: `question:ask` (back with a new payload in spec 024, see "Questions"), `question:upvote`, `ai:room:ask`, `ai:private:ask` (now get no response)
