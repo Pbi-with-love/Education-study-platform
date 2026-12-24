@@ -1,4 +1,4 @@
-import { act, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createFakeSocket } from '../helpers/fake-socket';
@@ -44,6 +44,7 @@ describe('Spec 029 piece 4: invite links, preview, join, reconnect and refusals'
   });
 
   afterEach(() => {
+    cleanup();
     stub.restore();
     disconnectSocket();
     window.history.pushState(null, '', '/');
