@@ -212,6 +212,7 @@ Used by HTTP with the status shown, and by the `room:join` ack where marked.
 - Works for whoever may watch the room, and for anyone who was ever a member, also when banned or after closing
 - Spec 034: `groupId` instead of `roomId` (exactly one of them) reports a `message` or `user` of a group; members only, else 404 `GROUP_NOT_FOUND`
 - Spec 036: `{ noteId, reason }`, without `targetType` and `targetId`, reports the message of a public note; else 404 `NOTE_NOT_FOUND`
+- Spec 044: `{ boardQuestionId, reason }` or `{ boardAnswerId, reason }`, without the other targets, reports something on the question board; else 404 `QUESTION_NOT_FOUND` | `ANSWER_NOT_FOUND`. No list shows these reports
 - Errors: 400 `INVALID_INPUT`; the entry refusals of the join; 404 `MESSAGE_NOT_FOUND` | `QUESTION_NOT_FOUND` (`'Question not found.'`) | `MEMBER_NOT_FOUND`; 403 `INVALID_TARGET` (myself or my own text); 429 `RATE_LIMITED` `'Too many reports. Try again later.'` (10 per 10 minutes)
 - Status: agreed (spec 026)
 
@@ -616,10 +617,10 @@ All need Bearer. Every path with `:groupId` answers 404 `GROUP_NOT_FOUND` to a n
 - Status: agreed (spec 034)
 
 ## Notifications
-- `NotificationType`: `mention|question_answered|answer_accepted|group_session_started|group_invited`; spec 036 adds `note_public_asked` (someone asks to make my words public; `noteId` is set)
-- `Notification`: `{ id, type, createdAt, isRead, actor: Person | null, room: { id, slug, title } | null, group: { id, name, icon, color } | null, messageId: string | null, questionId: string | null, noteId: string | null (spec 036) }`. It never holds text of a message
+- `NotificationType`: `mention|question_answered|answer_accepted|group_session_started|group_invited`; spec 036 adds `note_public_asked` (someone asks to make my words public; `noteId` is set); spec 044 adds `board_question_answered` (someone answered my question on the board; `boardQuestionId` is set, `room` is `null`)
+- `Notification`: `{ id, type, createdAt, isRead, actor: Person | null, room: { id, slug, title } | null, group: { id, name, icon, color } | null, messageId: string | null, questionId: string | null, noteId: string | null (spec 036), boardQuestionId: string | null (spec 044) }`. It never holds text of a message
 - `actor` is always `null` for `answer_accepted`: do not guess who accepted. For the other types `null` means a deleted account. `room` and `group` are `null` when I can no longer enter them
-- **Private to me.** `question_answered` shows that I am the asker, also of an anonymous question. Never show it where others can see my screen without my click (no toast)
+- **Private to me.** `question_answered` and `board_question_answered` show that I am the asker, also of an anonymous question. Never show it where others can see my screen without my click (no toast)
 - Status: agreed (spec 035)
 
 ### GET /api/notifications
@@ -802,6 +803,71 @@ All need Bearer.
 - Response: 200 `{ ok: true }`, for any id, also when repeated. The person is never suggested to me again and is not told; the place stays empty until `nextAt`
 - Errors: 400 `INVALID_INPUT`
 - Status: agreed (spec 043)
+
+## Question board
+All need Bearer. Questions that found no answer in their room, put here by the person who asked.
+- `BoardQuestion`: `{ id, body, topic: { id, name }, isAnonymous, author: Contributor | null, publishedAt, answerCount, acceptedAnswer: BoardAnswer | null, isMine, isCovered }`
+- `BoardAnswer`: `{ id, body, author: Contributor, createdAt, isAccepted, isMine, isCovered }`. An answer always shows who wrote it, also when I answer my own anonymous question: say so there
+- `author` is `null` for every anonymous question, also for its asker; only `isMine` tells me that it is mine. Never show `isMine` of an anonymous question where others can see my screen without my click
+- `isCovered`: several people reported it. Show a cover ("Reported by several people. Show anyway") and the text only after a click
+- The board never says which room or group a question came from. Do not guess, and do not say that something is missing
+- Before publishing, show the text to edit and say: everyone signed in can read it; take out names; people from the room may recognise it; withdraw it before you delete your account, because it stays afterwards without your name
+- Paging and `nextCursor` as in "Following and the study feed". No live event; load again on focus
+
+| Code | Status | When |
+|---|---|---|
+| `ANSWER_NOT_FOUND` | 404 | not an answer on this question or on the board now |
+| `NOT_YOUR_ANSWER` | 403 | I neither wrote the answer nor asked the question |
+| `ALREADY_ANSWERED` | 409 | I cannot add another answer to this question (`'You cannot add another answer to this question.'`; do not guess why) |
+
+- `QUESTION_NOT_FOUND` here: 404 `'Question not found.'`
+- Status: agreed (spec 044)
+
+### GET /api/board/publishable
+- Response: 200 `{ ok: true, questions: [{ questionId, body, isAnonymous, askedAt, answerCount, topic: { id, name } | null (a suggestion), room: { id, slug, title } | null (null if I can no longer enter it) }] }`: my own questions without an accepted answer, from ended sessions, not on the board (newest first, ≤50). Only for me
+- Status: agreed (spec 044)
+
+### GET /api/board/questions
+- Request: query `topicId?`, `unanswered?=true` (no answer yet), `mine?=true`, `before?`
+- Response: 200 `{ ok: true, questions: BoardQuestion[] (20, newest first), nextCursor: string | null }`
+- Errors: 400 `INVALID_INPUT`
+- Status: agreed (spec 044)
+
+### POST /api/board/questions
+- Request: the asker; `{ questionId (from publishable), body (1-1000 characters, as I want it shown), topicId (from GET /api/topics or the suggestion) }`. Anonymous if it was asked so in the room; this cannot be changed
+- Response: 201 `{ ok: true, question: BoardQuestion }`, or 200 with the unchanged one if it is on the board already
+- Errors: 400; 404 `QUESTION_NOT_FOUND` (also for someone else's); 409 `INVALID_STATE` (the session still runs, or an answer was accepted); 429 `RATE_LIMITED` (5 a day)
+- Status: agreed (spec 044)
+
+### GET /api/board/questions/:id
+- Request: query `before?` (pages of answers)
+- Response: 200 `{ ok: true, question: BoardQuestion, answers: BoardAnswer[] (20, newest first; the accepted one is among them and also in `question`), nextCursor: string | null }`
+- Errors: 400; 404 `QUESTION_NOT_FOUND`
+- Status: agreed (spec 044)
+
+### DELETE /api/board/questions/:id
+- Request: the asker. Withdraws the question and erases all its answers; say how many. To change the text, withdraw and publish again
+- Response: 200 `{ ok: true }`
+- Errors: 403 `NOT_YOUR_QUESTION`; 404 `QUESTION_NOT_FOUND`
+- Status: agreed (spec 044)
+
+### POST /api/board/questions/:id/answers
+- Request: `{ body (1-4000 characters) }`. One answer per person; to change it, delete it and answer again
+- Response: 201 `{ ok: true, answer: BoardAnswer }`
+- Errors: 400; 404 `QUESTION_NOT_FOUND`; 409 `ALREADY_ANSWERED`; 429 `RATE_LIMITED` (10 per 10 minutes)
+- Status: agreed (spec 044)
+
+### PUT /api/board/questions/:id/accepted
+- Request: the asker; `{ answerId }`, in place of an earlier one
+- Response: 200 `{ ok: true, question: BoardQuestion }`
+- Errors: 400; 403 `NOT_ASKER`; 404 `QUESTION_NOT_FOUND` | `ANSWER_NOT_FOUND`
+- Status: agreed (spec 044)
+
+### DELETE /api/board/answers/:id
+- Request: who wrote it, or the asker of the question. Removed by the asker, its author cannot answer that question again and is not told
+- Response: 200 `{ ok: true }`
+- Errors: 403 `NOT_YOUR_ANSWER`; 404 `ANSWER_NOT_FOUND`
+- Status: agreed (spec 044)
 
 ## Removed (spec 004)
 Status of every item below: removed (spec 004). The server no longer registers or emits these, and the FE removes its use in spec 005. They will be redesigned later.

@@ -94,3 +94,7 @@ One term per line: `Term` — meaning. Same names in specs, tests and code.
 - `Buddy` — a person suggested to me because we share topics, and maybe study level and day part; at most 5 a week (`buddy_suggestions`, spec 043).
 - `Taking part` (in suggestions) — switched on "suggest me to others" and shares something; only then suggested, and only then given suggestions (spec 043).
 - `Day part` — `morning`, `afternoon`, `evening` or `night` on the reader's clock; the only thing ever said about when someone studies (spec 043).
+- `Question board` — the common list where any signed-in user can answer questions that found no answer in their room (`board_questions`, `board_answers`, spec 044).
+- `Publish` / `Withdraw` — the asker puts their own question on the board, with a text they can edit / takes it off together with its answers (spec 044).
+- `Board answer` — one person's answer on the board, always with their name; not a chat message, unlike an `Answer` (spec 044).
+- `Covered` — reported by at least 3 people with accounts older than 7 days; shown behind a cover, never removed by it (spec 044).
