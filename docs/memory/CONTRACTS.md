@@ -174,7 +174,7 @@ Used by HTTP with the status shown, and by the `room:join` ack where marked.
 - Spec 033: a member of the group that the room belongs to never needs an invite, here, in the preview, in `room:join` and for messages
 - Spec 025: `silent?: boolean` in the body. `true`: checks entry without `ROOM_FULL`, writes nothing, makes nobody a member; `sessionId` is `null` if no session is open. Then send `room:join` with `lurk: true`
 - Spec 019b: `unlockedAchievement` is deprecated and always `null`; listen to the socket event `achievement:unlocked`
-- Status: agreed (specs 019b, 024, 025; without those notes: implemented, specs 001, 010, 016, 016b)
+- Status: agreed (specs 024, 025; without those notes: implemented, specs 001, 010, 016, 016b, 019b)
 
 ### GET /api/rooms/:roomId/messages
 - Request: Bearer; query `before?`: id of a message in this room
@@ -291,14 +291,14 @@ Used by HTTP with the status shown, and by the `room:join` ack where marked.
 - Request: Bearer
 - Response: 200 `{ ok: true, skills: [{ name, category, slug, proficiencyScore, confidenceScore, sessionsJoined, totalMinutes }] }`
 - Spec 019b: one entry per topic studied, by `totalMinutes` descending, then name. `sessionsJoined` and `totalMinutes` are measured. `proficiencyScore` and `confidenceScore` are deprecated and always 0, because nothing measures them; show minutes instead
-- Status: agreed (spec 019b; without the 019b note: implemented, spec 001 baseline)
+- Status: implemented (specs 001, 019b)
 
 ### GET /api/users/feed
 - Request: Bearer
 - Response: 200 `{ ok: true, feed: [{ id, activity_type, entity_type, summary, metadata, created_at, actor_name, actor_avatar }] }` (≤20, newest first, snake_case rows, only the caller's own)
 - Spec 019b, `activity_type`: `session_studied` (`metadata: { roomId, studyMinutes, focusMinutes }`, one per session, updated when the user returns to it) and `achievement_earned` (`metadata: { code, rarity }`)
 - Spec 023: each row also has `entity_id: string|null`; for `session_studied` it is the session id, for the summary
-- Status: agreed (specs 019b, 023; without those notes: implemented, spec 001 baseline)
+- Status: agreed (spec 023; without that note: implemented, specs 001, 019b)
 
 ### GET /api/users/last-session
 - Request: Bearer
@@ -430,7 +430,7 @@ Status of every event: implemented (spec 001 baseline); the spec 006 notes below
 
 ### Achievements
 - Server → client `achievement:unlocked` `{ code, name, description, rarity }`: to every connected socket of the user who earned it, in a room or not, about 1 s after the event that earned it. It can rarely come twice; ignore a repeated `code`. Not sent later to someone who was offline.
-- Status: agreed (spec 019b)
+- Status: implemented (spec 019b)
 
 ### Client → server
 The Guard column is the spec 001 baseline; the section above adds to it and wins where they differ (spec 015).
