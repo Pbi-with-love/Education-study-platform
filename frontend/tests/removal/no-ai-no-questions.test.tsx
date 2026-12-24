@@ -135,12 +135,7 @@ describe('Spec 005: remove AI and anonymous questions', () => {
 
   it('Explore knowledge feed renders ai-typed item body without an AI pill', async () => {
     render(
-      <Explore
-        setScreen={() => {}}
-        currentUser={fixtureUser}
-        searchQuery=""
-        setSearchQuery={() => {}}
-      />,
+      <Explore />,
     );
 
     expect(

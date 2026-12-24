@@ -93,7 +93,7 @@ describe('app/loading-and-trailing-slash', () => {
         }),
     );
 
-    render(<Explore currentUser={fixtureUser} />);
+    render(<Explore />);
 
     // Let topics and knowledge-feed settle while rooms is still pending
     await new Promise((r) => setTimeout(r, 20));

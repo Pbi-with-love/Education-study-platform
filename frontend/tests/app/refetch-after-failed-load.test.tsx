@@ -56,7 +56,7 @@ describe('app/refetch after a failed first load', () => {
   it('Explore keeps the rooms and the error line while the failed topics query polls again', async () => {
     vi.useFakeTimers();
     stub.setRoute('GET', '/api/topics/trending', failed);
-    render(<Explore currentUser={fixtureUser} />);
+    render(<Explore />);
     await act(async () => {
       await vi.advanceTimersByTimeAsync(0);
     });

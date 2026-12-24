@@ -63,12 +63,7 @@ describe('Explore, Dashboard, and Profile characterization', () => {
 
   it('Explore fetches rooms, trending topics, and knowledge feed and renders them', async () => {
     render(
-      <Explore
-        setScreen={() => {}}
-        currentUser={fixtureUser}
-        searchQuery=""
-        setSearchQuery={() => {}}
-      />,
+      <Explore />,
     );
 
     expect(await screen.findByText('Explore the Network')).toBeInTheDocument();
