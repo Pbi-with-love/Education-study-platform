@@ -19,7 +19,9 @@ const LandingCta: React.FC<LandingCtaProps> = ({
         Start a study session
       </h2>
       <p className="text-fg-muted max-w-xl mx-auto mb-8 leading-relaxed">
-        Sign in to join an open room or create one for your group.
+        {currentUser
+          ? 'Join an open room or create one for your group.'
+          : 'Sign in to join an open room or create one for your group.'}
       </p>
       <Button
         type="button"

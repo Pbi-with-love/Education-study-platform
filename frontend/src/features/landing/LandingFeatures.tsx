@@ -27,7 +27,7 @@ const LandingFeatures: React.FC<LandingFeaturesProps> = ({
         What is inside a study room
       </h2>
       <p className="text-fg-muted max-w-2xl mx-auto">
-        Everything you need to run a focused session with a small group.
+        Tools for studying together in a small group.
       </p>
     </div>
 
@@ -61,7 +61,7 @@ const LandingFeatures: React.FC<LandingFeaturesProps> = ({
         <div>
           <h3 className="text-2xl font-bold mb-4">Shared Pomodoro timer</h3>
           <p className="text-black/80 text-sm leading-relaxed">
-            Run one Pomodoro timer for the whole room so everyone starts and pauses breaks on the same clock.
+            The host runs one Pomodoro timer that the whole room sees.
           </p>
         </div>
       </div>
@@ -73,7 +73,7 @@ const LandingFeatures: React.FC<LandingFeaturesProps> = ({
         <div>
           <h3 className="text-2xl font-bold mb-4">Camera and microphone</h3>
           <p className="text-fg-muted text-sm leading-relaxed">
-            Turn on your microphone and camera if you want them, or stay muted while you study.
+            You can turn your microphone and camera off at any time, or join without them.
           </p>
         </div>
       </div>
@@ -85,7 +85,7 @@ const LandingFeatures: React.FC<LandingFeaturesProps> = ({
         <div>
           <h3 className="text-2xl font-bold mb-4">Room phases</h3>
           <p className="text-fg-muted text-sm leading-relaxed mb-6">
-            Move a session through Problem, Discussion, and Solution so the group knows what stage it is in.
+            The host moves the session through Problem, Discussion and Solution, so the group knows what stage it is in.
           </p>
           <div className="flex flex-wrap gap-2">
             {['Problem', 'Discussion', 'Solution'].map((tag) => (
