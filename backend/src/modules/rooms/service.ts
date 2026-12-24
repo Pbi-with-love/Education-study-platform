@@ -4,7 +4,9 @@ import type { Database } from '../../platform/db.ts';
 import type { Identity } from '../identity/index.ts';
 import * as policy from './policy.ts';
 import crypto from 'node:crypto';
+const defaultCapacity = 10;
 export type RoomSessions = {
+  places(roomId: string, userId: string, tx: Database): Promise<{ insideCount: number; inside: boolean }>;
   startSession(
     room: { id: string; title: string; roomType: string; hostUserId: string },
     tx: Database,
@@ -17,6 +19,8 @@ export function roomClosedError() {
   return new AppError('ROOM_CLOSED');
 }
 type RoomInput = {
+  visibility?: 'public' | 'private';
+  maxCapacity?: number;
   title?: string;
   description?: string;
   topic?: string;
@@ -47,6 +51,7 @@ function mapRoom(row: RoomRow) {
     roomType: row.room_type,
     difficultyLevel: row.difficulty_level,
     visibility: row.visibility,
+    maxCapacity: row.max_capacity,
     status: row.status,
     hostUserId: row.host_user_id,
     hostName: row.host_name,
@@ -96,12 +101,23 @@ export function createRoomService({
       history: history.map(hydrate),
     };
   }
-  async function admitMember(userId: string, roomId: string, tx: Database) {
+  async function checkEntry(userId: string, roomId: string, tx: Database) {
     const client = repo.within(tx);
-    const room = (await client.roomDetails(roomId)).rows[0];
-    if (!room) throw new AppError('ROOM_NOT_FOUND');
-    if (!policy.isOpen(room)) throw roomClosedError();
-    await client.upsertMember(roomId, userId, 'member');
+    const room = (await client.lockForEntry(roomId)).rows[0];
+    const memberStatus = (await client.membership(roomId, userId)).rows[0]?.member_status;
+    const places = await sessions.places(roomId, userId, tx);
+    const denial = policy.canEnter(room, { userId, memberStatus, ...places });
+    if (denial === 'BANNED') throw new AppError(denial, 'You are banned from this room.', 403);
+    if (denial === 'INVITE_REQUIRED')
+      throw new AppError(denial, 'You need an invite to join this room.', 403);
+    if (denial === 'ROOM_FULL') throw new AppError(denial, 'This room is full.', 409);
+    if (denial) throw new AppError(denial);
+    return { room, memberStatus };
+  }
+  async function admitMember(userId: string, roomId: string, tx: Database) {
+    const { room } = await checkEntry(userId, roomId, tx);
+    const role = policy.isHost(room, userId) ? 'host' : 'member';
+    await repo.within(tx).upsertMember(roomId, userId, role);
     const host = (await identity.publicProfiles([room.host_user_id], tx)).get(room.host_user_id);
     return mapRoom({ ...room, host_name: host?.displayName ?? null });
   }
@@ -111,6 +127,8 @@ export function createRoomService({
       title,
       description,
       topic,
+      visibility = 'public',
+      maxCapacity = defaultCapacity,
       roomType = 'focus',
       difficultyLevel = 'intermediate',
       userDisplayName,
@@ -129,6 +147,8 @@ export function createRoomService({
         description || null,
         roomType,
         difficultyLevel,
+        visibility,
+        maxCapacity,
       );
 
       const room = roomInsert.rows[0];
@@ -144,7 +164,7 @@ export function createRoomService({
           .replace(/[^a-z0-9]+/g, '-')
           .replace(/^-+|-+$/g, '');
 
-        const topicResult = await client.upsertTopic(topicSlug, topic.trim());
+        const topicResult = await client.upsertTopic(topicSlug, topic.trim(), visibility === 'public');
 
         topicRow = topicResult.rows[0];
 
@@ -243,13 +263,9 @@ export function createRoomService({
     async isHost(roomId: string, userId: string) {
       return policy.isHost((await repo.findRoom(roomId)).rows[0], userId);
     },
-    async socketRoom(roomId: string, userId: string) {
-      const room = (await repo.socketRoom(roomId, userId)).rows[0];
-      const denial = policy.canJoin(room?.status, room?.member_status);
-      if (denial) throw new AppError(denial);
-      const session = (await sessions.liveSessions([room.id])).get(room.id);
-      if (!session) throw new AppError('ROOM_CLOSED');
-      return { roomId: room.id, sessionId: session.sessionId };
+    async requireSocketMember(roomId: string, userId: string, tx: Database) {
+      const { memberStatus } = await checkEntry(userId, roomId, tx);
+      if (memberStatus !== 'active') throw new AppError('NOT_A_MEMBER');
     },
     async publicRoomIds() {
       // shortcut: loads all public room ids, revisit at thousands of rooms

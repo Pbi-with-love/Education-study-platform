@@ -1,6 +1,7 @@
 import { AppError, type Pipeline } from '../../platform/pipeline.ts';
 import type { RoomSocket, RoomServer } from '../../platform/socket.ts';
-import type { Access, Rooms } from '../rooms/index.ts';
+import type { SessionService } from './service.ts';
+import type { Access } from '../rooms/index.ts';
 import { defaultAvatarUrl } from '../identity/index.ts';
 import { createRoomStore, type RoomStore } from './roomStore.ts';
 import type { createPomodoroService } from './pomodoro.ts';
@@ -9,13 +10,13 @@ type HandlerDeps = {
   io: RoomServer;
   socket: RoomSocket;
   store: RoomStore;
-  rooms: Pick<Rooms, 'socketRoom'>;
+  sessions: Pick<SessionService, 'socketRoom'>;
   pipe: Pipeline<Access>;
   pomodoro: ReturnType<typeof createPomodoroService>;
 };
 export function createSocketHandlers(
   io: RoomServer,
-  rooms: HandlerDeps['rooms'],
+  sessions: HandlerDeps['sessions'],
   pomodoro: HandlerDeps['pomodoro'],
 ) {
   const store = createRoomStore();
@@ -39,7 +40,7 @@ export function createSocketHandlers(
   }
 
   function registerSocket(socket: RoomSocket, pipe: Pipeline<Access>) {
-    const deps = { socket, pipe, io, rooms, pomodoro, store };
+    const deps = { socket, pipe, io, sessions, pomodoro, store };
     registerRoom(deps);
     registerPresence(deps);
     registerPomodoro(deps);
@@ -47,7 +48,7 @@ export function createSocketHandlers(
   }
   return { registerSocket, announceClosed, phase: (id: string) => store.getOrCreateMeta(id).phase };
 }
-function registerRoom({ io, socket, store, rooms, pipe }: HandlerDeps) {
+function registerRoom({ io, socket, store, sessions, pipe }: HandlerDeps) {
   const {
     roomPresence,
     roomLurkers,
@@ -86,7 +87,7 @@ function registerRoom({ io, socket, store, rooms, pipe }: HandlerDeps) {
     'room:join',
     'viewer',
     async ({ roomId: requested, mediaState, lurk }, { user: currentUser }) => {
-      const { roomId, sessionId } = await rooms.socketRoom(requested, currentUser.id);
+      const { roomId, sessionId } = await sessions.socketRoom(requested, currentUser.id);
       if (!socket.connected) return;
       if (socket.data.roomId !== roomId || socket.data.isLurker !== Boolean(lurk)) leave();
       const state = getRoomState(roomId);

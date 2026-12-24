@@ -24,6 +24,16 @@ test('room titles are trimmed and unknown keys dropped without defaults', () => 
   expect(createRoomSchema.parse({ title: ' Study ', extra: true })).toEqual({ title: 'Study' });
 });
 
+test('room visibility and capacity', () => {
+  for (const extra of [{ visibility: 'public' }, { visibility: 'private' }, { maxCapacity: 2 }, { maxCapacity: 20 }])
+    expect(createRoomSchema.parse({ title: 'a', ...extra })).toEqual({ title: 'a', ...extra });
+  for (const extra of [
+    { visibility: 'unlisted' }, { visibility: '' }, { visibility: null },
+    { maxCapacity: 1 }, { maxCapacity: 21 }, { maxCapacity: 2.5 }, { maxCapacity: '5' }, { maxCapacity: null },
+  ])
+    expect(createRoomSchema.safeParse({ title: 'a', ...extra }).success, JSON.stringify(extra)).toBe(false);
+});
+
 const room = { roomId: crypto.randomUUID() };
 const session = { ...room, sessionId: crypto.randomUUID() };
 const message = { ...room, messageId: crypto.randomUUID() };

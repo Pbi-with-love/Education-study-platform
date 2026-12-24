@@ -7,6 +7,7 @@ export interface RoomRow extends Id {
   room_type: string;
   difficulty_level: string;
   visibility: string;
+  max_capacity: number;
   status: string;
   host_user_id: string;
   host_name?: string | null;
@@ -33,7 +34,7 @@ function methods(db: Database) {
       )
       VALUES ($1, $2, $3, 'active', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
       ON CONFLICT (room_id, user_id) DO UPDATE
-      SET role = EXCLUDED.role, member_status = 'active', last_joined_at = EXCLUDED.last_joined_at
+      SET member_status = 'active', last_joined_at = EXCLUDED.last_joined_at
     `,
         [roomId, userId, role],
       );
@@ -49,6 +50,7 @@ function methods(db: Database) {
         sr.room_type,
         sr.difficulty_level,
         sr.visibility,
+        sr.max_capacity,
         sr.status,
         sr.host_user_id,
         sr.cover_image_url,
@@ -79,6 +81,7 @@ function methods(db: Database) {
         sr.room_type,
         sr.difficulty_level,
         sr.visibility,
+        sr.max_capacity,
         sr.status,
         sr.host_user_id,
         sr.cover_image_url,
@@ -90,7 +93,7 @@ function methods(db: Database) {
       JOIN study_rooms sr ON sr.id = rm.room_id
       LEFT JOIN room_topics rt ON rt.room_id = sr.id AND rt.is_primary = true
       LEFT JOIN topics t ON t.id = rt.topic_id
-      WHERE rm.user_id = $1
+      WHERE rm.user_id = $1 AND rm.member_status = 'active'
       ORDER BY rm.last_joined_at DESC
       LIMIT 8
     `,
@@ -104,6 +107,8 @@ function methods(db: Database) {
       description: string | null,
       roomType: string,
       difficulty: string,
+      visibility: string,
+      maxCapacity: number,
     ) {
       return db.query<RoomRow>(
         `
@@ -115,24 +120,25 @@ function methods(db: Database) {
           room_type,
           difficulty_level,
           visibility,
+          max_capacity,
           status
         )
-        VALUES ($1, $2, $3, $4, $5, $6, 'public', 'active')
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'active')
         RETURNING *
       `,
-        [userId, title, slug, description, roomType, difficulty],
+        [userId, title, slug, description, roomType, difficulty, visibility, maxCapacity],
       );
     },
-    upsertTopic(slug: string, name: string) {
+    upsertTopic(slug: string, name: string, rename: boolean) {
       return db.query<Id & { name: string }>(
         `
           INSERT INTO topics (slug, name, category)
           VALUES ($1, $2, 'programming')
           ON CONFLICT (slug)
-          DO UPDATE SET name = EXCLUDED.name
+          DO UPDATE SET name = CASE WHEN $3 THEN EXCLUDED.name ELSE topics.name END
           RETURNING id, name
         `,
-        [slug, name],
+        [slug, name, rename],
       );
     },
     linkTopic(roomId: string, topicId: string) {
@@ -146,7 +152,7 @@ function methods(db: Database) {
         [roomId, topicId],
       );
     },
-    roomDetails(roomId: string) {
+    lockForEntry(roomId: string) {
       return db.query<RoomRow>(
         `
         SELECT
@@ -156,7 +162,7 @@ function methods(db: Database) {
         LEFT JOIN room_topics rt ON rt.room_id = sr.id AND rt.is_primary = true
         LEFT JOIN topics t ON t.id = rt.topic_id
         WHERE sr.id = $1
-        LIMIT 1
+        FOR NO KEY UPDATE OF sr
       `,
         [roomId],
       );
@@ -178,11 +184,9 @@ function methods(db: Database) {
         [roomId, userId],
       );
     },
-    socketRoom(roomId: string, userId: string) {
-      return db.query<Id & { status: string; member_status: string | null }>(
-        `SELECT r.id, r.status, m.member_status FROM study_rooms r
-         LEFT JOIN room_members m ON m.room_id=r.id AND m.user_id=$2
-         WHERE r.id=$1`,
+    membership(roomId: string, userId: string) {
+      return db.query<{ member_status: string }>(
+        'SELECT member_status FROM room_members WHERE room_id = $1 AND user_id = $2',
         [roomId, userId],
       );
     },
@@ -227,7 +231,7 @@ function methods(db: Database) {
       JOIN study_rooms sr ON sr.id = rm.room_id
       LEFT JOIN room_topics rt ON rt.room_id = sr.id AND rt.is_primary = true
       LEFT JOIN topics t ON t.id = rt.topic_id
-      WHERE rm.user_id = $1
+      WHERE rm.user_id = $1 AND rm.member_status = 'active'
         AND sr.status = 'active'
       ORDER BY rm.last_joined_at DESC
       LIMIT 1
@@ -249,8 +253,9 @@ function methods(db: Database) {
               COUNT(DISTINCT rm.user_id) AS learner_count
        FROM topics t
        LEFT JOIN room_topics rt ON rt.topic_id = t.id
+       LEFT JOIN study_rooms sr ON sr.id = rt.room_id
        LEFT JOIN room_members rm ON rm.room_id = rt.room_id
-       WHERE t.is_active = true
+       WHERE t.is_active = true AND (rt.room_id IS NULL OR sr.visibility = 'public')
        GROUP BY t.id
        ORDER BY room_count DESC, learner_count DESC
        LIMIT 12`);

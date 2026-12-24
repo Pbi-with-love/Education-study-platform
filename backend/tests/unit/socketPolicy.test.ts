@@ -1,14 +1,7 @@
 import { test, expect } from 'vitest';
-import { canJoin, canSend } from '../../src/modules/rooms/policy.ts';
+import { canSend } from '../../src/modules/rooms/policy.ts';
 import { canChat } from '../../src/modules/discussion/policy.ts';
 
-test('join requires an active room and membership', () => {
-  expect(canJoin(undefined, 'active')).toBe('ROOM_NOT_FOUND');
-  expect(canJoin('paused', 'active')).toBe('ROOM_CLOSED');
-  expect(canJoin('active', undefined)).toBe('NOT_A_MEMBER');
-  expect(canJoin('active', 'left')).toBe('NOT_A_MEMBER');
-  expect(canJoin('active', 'active')).toBeNull();
-});
 test('viewer, member and host permissions are independent of chat phase', () => {
   for (const isHost of [true, false])
     for (const isLurker of [true, false]) {

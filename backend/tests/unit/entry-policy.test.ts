@@ -1,0 +1,40 @@
+import { describe, expect, test } from 'vitest';
+import * as policy from '../../src/modules/rooms/policy.ts';
+
+// canEnter(room, entrant): ErrorCode | null. Read through the namespace so a missing rule shows as a failed assertion.
+const canEnter = (room: object | undefined, entrant: object): unknown =>
+  (policy as { canEnter?: typeof canEnter }).canEnter?.(room, entrant);
+
+const open = { status: 'active', visibility: 'public', host_user_id: 'host', max_capacity: 3 };
+const hidden = { ...open, visibility: 'private' };
+const outsider = { userId: 'u', memberStatus: undefined, inside: false, insideCount: 0 };
+const host = { ...outsider, userId: 'host' };
+const member = { ...outsider, memberStatus: 'active' };
+const banned = { ...outsider, memberStatus: 'banned' };
+const full = { insideCount: 3 };
+
+describe('entry policy', () => {
+  test.each<[string, object | undefined, object, string | null]>([
+    ['missing room', undefined, { ...banned, ...full }, 'ROOM_NOT_FOUND'],
+    ['closed room beats ban', { ...hidden, status: 'archived' }, { ...banned, ...full }, 'ROOM_CLOSED'],
+    ['paused room, even for the host', { ...open, status: 'paused' }, host, 'ROOM_CLOSED'],
+    ['ban beats privacy and fullness', hidden, { ...banned, ...full }, 'BANNED'],
+    ['ban applies to someone inside', open, { ...banned, inside: true }, 'BANNED'],
+    ['privacy beats fullness', hidden, { ...outsider, ...full }, 'INVITE_REQUIRED'],
+    ['member who left a private room', hidden, { ...outsider, memberStatus: 'left' }, 'INVITE_REQUIRED'],
+    ['inside does not open a private room', hidden, { ...outsider, inside: true }, 'INVITE_REQUIRED'],
+    ['unlisted behaves like private', { ...open, visibility: 'unlisted' }, outsider, 'INVITE_REQUIRED'],
+    ['unlisted lets a member in', { ...open, visibility: 'unlisted' }, member, null],
+    ['private room, host', hidden, host, null],
+    ['private room, active member', hidden, member, null],
+    ['public room, newcomer', open, outsider, null],
+    ['last free place', open, { ...outsider, insideCount: 2 }, null],
+    ['full room', open, { ...outsider, ...full }, 'ROOM_FULL'],
+    ['over capacity', open, { ...outsider, insideCount: 4 }, 'ROOM_FULL'],
+    ['full room, member not inside', hidden, { ...member, ...full }, 'ROOM_FULL'],
+    ['full room, host', open, { ...host, ...full }, null],
+    ['full room, someone inside', open, { ...member, ...full, inside: true }, null],
+  ])('%s', (_, room, entrant, code) => {
+    expect(canEnter(room, entrant)).toBe(code);
+  });
+});

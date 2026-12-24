@@ -17,6 +17,11 @@ test('removed and inactive memberships cannot join even invisibly', async () => 
       });
     }
   }
+  await db.query(
+    "INSERT INTO room_members(room_id,user_id,member_status) SELECT $1,id,'banned' FROM users WHERE id<>$2 ORDER BY created_at DESC LIMIT 1",
+    [ids.roomId, account.user.id],
+  );
+  expect(await guest.timeout(2000).emitWithAck('room:join', ids)).toMatchObject({ code: 'BANNED' });
   expect(seen).not.toHaveBeenCalled();
 });
 

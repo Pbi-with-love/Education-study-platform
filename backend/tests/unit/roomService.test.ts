@@ -10,6 +10,7 @@ test('maps participant counts and user-specific room history', async () => {
     room_type: 'focus',
     difficulty_level: 'intermediate',
     visibility: 'public',
+    max_capacity: 10,
     status: 'active',
     host_user_id: 'u',
     cover_image_url: null,

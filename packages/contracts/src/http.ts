@@ -24,6 +24,8 @@ export const createRoomSchema = z.object({
   title: z.string({ error: titleRequired }).trim().min(1, titleRequired)
     .max(160, 'Room title must be at most 160 characters.'),
   description: text('description').optional(),
+  visibility: z.enum(['public', 'private']).optional(),
+  maxCapacity: z.number().int().min(2).max(20).optional(),
   topic: limited('topic', 100),
   roomType: z.enum(['focus', 'discussion', 'mixed', 'private'], 'Invalid roomType.').optional(),
   difficultyLevel: z.enum(['beginner', 'intermediate', 'advanced'], 'Invalid difficultyLevel.').optional(),
@@ -62,6 +64,7 @@ export interface Room {
   roomType: string;
   difficultyLevel: string;
   visibility: string;
+  maxCapacity: number;
   status: string;
   hostUserId: string;
   hostName: string;

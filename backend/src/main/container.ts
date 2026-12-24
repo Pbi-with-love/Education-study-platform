@@ -1,12 +1,12 @@
 import { createIdentityModule } from '../modules/identity/index.ts';
-import { createRoomsModule, canSend, type Access } from '../modules/rooms/index.ts';
+import { createRoomsModule, type Access } from '../modules/rooms/index.ts';
 import { createSessionsModule } from '../modules/sessions/index.ts';
 import { createDiscussionModule } from '../modules/discussion/index.ts';
 import { createProgressModule } from '../modules/progress/index.ts';
 import type { config as settings } from '../platform/config.ts';
 import { createPool, probe } from '../platform/db.ts';
 import { createRedis } from '../platform/redis.ts';
-import { createPipeline, AppError } from '../platform/pipeline.ts';
+import { createPipeline } from '../platform/pipeline.ts';
 import { createSocketServer } from '../platform/socket.ts';
 import { createApp } from './app.ts';
 
@@ -19,6 +19,7 @@ export function createContainer(config: typeof settings) {
     pool,
     identity,
     sessions: {
+      places: (id, userId, tx) => sessions.places(id, userId, tx),
       startSession: (room, tx) => sessions.startSession(room, tx),
       endSessions: (id, tx) => sessions.endSessions(id, tx),
       busyRoomIds: () => sessions.busyRoomIds(),
@@ -36,22 +37,7 @@ export function createContainer(config: typeof settings) {
   const discussion = createDiscussionModule({ pool, io, identity, rooms, phase: sessions.phase });
   const progress = createProgressModule({ pool, identity, rooms, sessions, discussion });
   io.on('connection', (socket) => {
-    const pipe = createPipeline<Access>(socket, async (level, event) => {
-      const { roomId, user, isLurker } = socket.data;
-      const isHost = level === 'host' && !!roomId && (await rooms.isHost(roomId, user.id));
-      const code = canSend(level, { isHost, isLurker: !!isLurker });
-      if (!code) return;
-      const error = new AppError(
-        code,
-        event === 'room:close' && code === 'NOT_HOST'
-          ? 'Only the room creator can close this room.'
-          : undefined,
-      );
-      if (event === 'room:close' && roomId) {
-        socket.emit('room:close:error', { roomId, message: error.message });
-      }
-      throw error;
-    });
+    const pipe = createPipeline<Access>(socket, rooms.roleGuard(socket));
     rooms.registerSocket(pipe);
     sessions.registerSocket(socket, pipe);
     discussion.registerSocket(pipe);

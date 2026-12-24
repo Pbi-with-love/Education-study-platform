@@ -1,6 +1,5 @@
 import type { Pool } from '../../platform/db.ts';
 import type { RoomServer } from '../../platform/socket.ts';
-import type { Rooms } from '../rooms/index.ts';
 import { createSessionService, type SessionPorts } from './service.ts';
 import { createSessionRepository } from './repository.ts';
 import { createHttp } from './http.ts';
@@ -11,7 +10,7 @@ export function createSessionsModule({
   pool,
   io,
   ...ports
-}: SessionPorts & { pool: Pool; io: RoomServer; rooms: Pick<Rooms, 'socketRoom'> }) {
+}: SessionPorts & { pool: Pool; io: RoomServer }) {
   const repo = createSessionRepository(pool);
   const service = createSessionService({ repo, ...ports });
   const pomodoro = createPomodoroService({ repo });
@@ -19,7 +18,8 @@ export function createSessionsModule({
     service;
   return {
     roomRoutes: createHttp(service),
-    ...createSocketHandlers(io, ports.rooms, pomodoro),
+    ...createSocketHandlers(io, service, pomodoro),
+    places: service.places,
     startSession,
     endSessions,
     busyRoomIds,
