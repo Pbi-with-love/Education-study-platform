@@ -69,7 +69,7 @@ People pin a message or an answer that made something click, and keep it as a no
 - [ ] The export gains the caller's notes: dates, sharing and status; the text only if they wrote it themselves.
 
 **Compatibility**
-- [ ] Today's frontend works without a change and `frontend/` typechecks.
+- [ ] Today's frontend works without a change and `frontend/` typechecks. That includes 040, if it is merged, which shows an unknown type in a neutral way until 041.
 
 ## Design
 - **`discussion` owns `notes`** (`notes.ts`, `createNoteService`, rules in `policy.ts`), next to messages and questions.
