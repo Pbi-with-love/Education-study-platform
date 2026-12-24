@@ -75,9 +75,19 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
     [questions],
   );
   const visibleOutbox = useMemo(() => outbox.filter((item) => !item.hidden), [outbox]);
+  const outboxSignature = useMemo(
+    () =>
+      visibleOutbox
+        .map(
+          (item) =>
+            `${item.clientMessageId}:${item.state}:${item.reason ?? ''}:${item.code ?? ''}`,
+        )
+        .join('|'),
+    [visibleOutbox],
+  );
   const { listRef, isAtBottom, jumpToBottom } = useChatScroll({
     messages,
-    outboxLength: visibleOutbox.length,
+    outboxSignature,
     currentUserId,
     isActive,
     isVisible,
@@ -390,26 +400,25 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
         {historyAnnouncement}
       </div>
 
-      {!isAtBottom && (
-        <div className="shrink-0 px-4 pt-2 flex justify-center border-t border-line">
-          <Button type="button" variant="soft" onClick={jumpToBottom} className="w-full">
-            Go to newest
-          </Button>
-        </div>
-      )}
-
-      {messages.length > 0 && !chatLocked && (
-        <div className="shrink-0 px-4 pt-2 border-t border-line">
-          <button
-            type="button"
-            onClick={() => {
-              const last = messages[messages.length - 1];
-              if (last) onReaction(last.id, '❓');
-            }}
-            className="w-full min-h-11 px-3 py-2 rounded-xl bg-surface-2 text-fg-muted text-xs hover:bg-surface-2-hover hover:text-fg active:bg-surface-1 text-center"
-          >
-            ❓ I don&apos;t understand the last message
-          </button>
+      {(!isAtBottom || (messages.length > 0 && !chatLocked)) && (
+        <div className="shrink-0 px-4 py-2 bg-surface-1 grid grid-cols-2 gap-2">
+          {!isAtBottom && (
+            <Button type="button" variant="soft" onClick={jumpToBottom} className="w-full">
+              Go to newest
+            </Button>
+          )}
+          {messages.length > 0 && !chatLocked && (
+            <button
+              type="button"
+              onClick={() => {
+                const last = messages[messages.length - 1];
+                if (last) onReaction(last.id, '❓');
+              }}
+              className={`${!isAtBottom ? '' : 'col-span-2'} w-full min-h-11 px-3 py-2 rounded-xl bg-surface-2 text-fg-muted text-xs hover:bg-surface-2-hover hover:text-fg active:bg-surface-1 text-center`}
+            >
+              ❓ I don&apos;t understand
+            </button>
+          )}
         </div>
       )}
 

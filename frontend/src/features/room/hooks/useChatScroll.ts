@@ -12,7 +12,7 @@ interface ScrollAnchor {
 
 interface UseChatScrollOptions {
   messages: RoomMessage[];
-  outboxLength: number;
+  outboxSignature: string;
   currentUserId: string;
   isActive: boolean;
   isVisible: boolean;
@@ -48,7 +48,7 @@ function captureAnchor(list: HTMLDivElement): ScrollAnchor | null {
 
 export function useChatScroll({
   messages,
-  outboxLength,
+  outboxSignature,
   currentUserId,
   isActive,
   isVisible,
@@ -65,7 +65,7 @@ export function useChatScroll({
   const savedScrollTopRef = useRef<number | null>(null);
   const prevFirstMessageIdRef = useRef<string | null>(null);
   const prevLastMessageIdRef = useRef<string | null>(null);
-  const prevOutboxLenRef = useRef(outboxLength);
+  const prevOutboxSignatureRef = useRef(outboxSignature);
   const prevOlderStatusRef = useRef<OlderState['status']>(olderStatus);
   const anchorRef = useRef<ScrollAnchor | null>(null);
   const programmaticTargetRef = useRef<number | null>(null);
@@ -115,7 +115,7 @@ export function useChatScroll({
     const prevLastId = prevLastMessageIdRef.current;
 
     const isNewMessage = lastId !== null && lastId !== prevLastId;
-    const outboxGrew = outboxLength > prevOutboxLenRef.current;
+    const outboxChanged = outboxSignature !== prevOutboxSignatureRef.current;
 
     const anchor = anchorRef.current;
     const hasPrepend =
@@ -127,7 +127,7 @@ export function useChatScroll({
 
     prevFirstMessageIdRef.current = firstId;
     prevLastMessageIdRef.current = lastId;
-    prevOutboxLenRef.current = outboxLength;
+    prevOutboxSignatureRef.current = outboxSignature;
 
     if (hasPrepend && anchor && (!isAtBottomRef.current || prevOlderStatus === 'loading')) {
       const anchorEl = Array.from(list.querySelectorAll<HTMLElement>('[data-message-id]')).find(
@@ -148,7 +148,7 @@ export function useChatScroll({
       return;
     }
 
-    if (outboxGrew) {
+    if (outboxChanged) {
       setScrollTop(list, list.scrollHeight);
       isAtBottomRef.current = true;
       setIsAtBottom(true);
@@ -190,7 +190,7 @@ export function useChatScroll({
     isVisible,
     messages,
     olderStatus,
-    outboxLength,
+    outboxSignature,
     setScrollTop,
   ]);
 
