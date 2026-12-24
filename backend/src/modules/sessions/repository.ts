@@ -27,6 +27,14 @@ const TIMES = `WITH mine AS (
 const minutes = (column: 'study' | 'focus') =>
   `COALESCE(round(extract(epoch FROM (SELECT sum(upper(r)-lower(r)) FROM unnest(${column}) r))/60),0)::int`;
 
+// Postgres chooses the second occurrence of an ambiguous midnight. Try the
+// previous hour's offset too, accepting it only if it maps back to midnight.
+const midnight = (day: string) => {
+  const local = '(' + day + ')';
+  const earlier = `((${local} - interval '1 hour') AT TIME ZONE $2) + interval '1 hour'`;
+  return `CASE WHEN (${earlier}) AT TIME ZONE $2 = ${local} THEN ${earlier} ELSE ${local} AT TIME ZONE $2 END`;
+};
+
 function methods(db: Database) {
   return {
     places(roomId: string, userId: string) {
@@ -256,7 +264,7 @@ function methods(db: Database) {
       return db.query<{ date: string; studyMinutes: number; focusMinutes: number; rooms: number; streakDay: boolean }>(
         `${TIMES}, parts AS (
            SELECT d::date AS day, x.study, x.room_id,
-             x.r * tstzrange(d AT TIME ZONE $2, (d + interval '1 day') AT TIME ZONE $2) AS r
+             x.r * tstzrange(${midnight('d')}, ${midnight("d + interval '1 day'")}) AS r
            FROM (
              SELECT true AS study, room_id, unnest(m) AS r FROM mine
              UNION ALL SELECT false, NULL::uuid, unnest(m) FROM focus
