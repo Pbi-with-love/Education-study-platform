@@ -37,17 +37,19 @@ Modular monolith since spec 014b. `backend/src` holds only:
 - `progress` recomputes a user's `user_daily_metrics` from stays and pomodoro segments (`sessions.studyDays`); nothing is estimated. `npm run progress:rebuild -w backend` recomputes everyone.
 
 ## FE modules
-`pages/` (Landing, Login, Explore, Dashboard, Profile, StudyRoom: thin page shells), `features/<area>/` (explore, landing, profile, study-room with `components/`, `hooks/`, `types.ts`, `constants.ts`, `format.ts`), `app/` (spec 020: `providers`, `router`, `session`, and `layout`, the app shell), `components/layout` (Sidebar, Topbar), `services/` (API calls; query keys and options in `queries.ts`), `lib/` (http with token refresh, socket, `queryClient`), `types/` (UI-only types; wire types come from `@nexus/contracts`).
+`pages/` (Landing, Login, Explore, Dashboard, Profile, StudyRoom: thin page shells), `features/<area>/` (explore, landing, profile, room, see below), `app/` (spec 020: `providers`, `router`, `session`, and `layout`, the app shell), `components/layout` (Sidebar, Topbar), `services/` (API calls; query keys and options in `queries.ts`), `lib/` (http with token refresh, socket, `queryClient`), `types/` (UI-only types; wire types come from `@nexus/contracts`).
 
 `components/ui/` (spec 021): shadcn/ui components on Radix, for dialogs, menu, tabs, tooltip, toast (sonner) and form controls; `cn` in `lib/utils.ts`, theme variables in `index.css` map to the existing colours, no `dark:` classes.
 
 ## FE URLs, shell and server data (spec 020)
 - URLs: `/`, `/login`, `/register`, `/explore`, `/dashboard`, `/profile`, `/rooms`, `/rooms/:roomId`; anything else is a 404 page. A logged-out visit to a protected URL returns there after login.
-- StudyRoom is mounted by the app shell for the whole login and hidden outside `/rooms*`, so the room connection survives navigation.
+- StudyRoom is mounted by the app shell for the whole login and hidden outside `/rooms*`, because its `<video>` elements also play the sound.
 - Server data is read with TanStack Query: refetch on mount and focus, no retry; Explore also polls every 10 s.
 
-## Known coupling
-- StudyRoom emits `room:join` before hook listeners bind (safe while the socket is disconnected before join).
+## FE live room (spec 022)
+- `features/room/` is imported only through its `index.ts` (tests may import its files): `state/` (pure `roomReducer`, plain-TypeScript `roomConnection`, `RoomProvider` with `useRoom()`, `messages`), `media/` (`useLocalMedia`, `useWebRtc`), `components/`, `hooks/useLobby`.
+- `RoomProvider` sits in `app/layout.tsx` above the routed pages, so room state survives a page change; `pages/StudyRoom.tsx` only picks the view.
+- Reconnect, run by us (Socket.IO's own is off): `refreshSession()`, connect, `room:join`, then the snapshot from its ack replaces the state and queued events apply on top; a failed attempt repeats after 1 s or on `online`. A 401 or 403 from refresh, or a refused join, ends the stay; peer connections are rebuilt after every snapshot.
 
 ## Target architecture for R1 (agreed with the user 2026-12-24; overrides docs/refactor-plan.md)
 One Express + Socket.IO process, Postgres as the truth, Redis only for refresh tokens and login limits. **No BullMQ, no Redis presence, no Redis socket adapter, no separate worker process in R1.** Second server and worker process come when R2 or load needs them; nothing below may keep truth in RAM, so that step stays small.

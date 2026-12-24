@@ -37,12 +37,12 @@ Topic: Education Online
 - 2026-12-24: spec 019 domain events and measured minutes merged (c493e71). Study minutes, focus minutes and streak are measured from attendance and the timer; the 75% estimate is gone; `GET /api/users/metrics` takes `days` 1-90. Backend only. After merge: typecheck and lint pass; tests contracts 50, frontend 124, backend 482 (Playwright and live app not run). Every day is a UTC day until something stores the user's time zone. Achievements, topic progress and the activity feed are 019b.
 - 2026-12-24: spec 019b achievements, topic progress and feed merged (7d4e29c). The skill tree and the activity feed are filled from measured data; achievements come from events and reach the user as `achievement:unlocked`; the join always answers `unlockedAchievement: null`. Small leftovers of 019 fixed. Backend only, so no toast shows until a frontend spec listens, and the skill bars show 0% until one shows minutes. After merge: typecheck and lint pass; tests contracts 50, frontend 124, backend 526 (Playwright and live app not run).
 - USER ACTION: migrations `0008_domain-events.sql` and `0009_activity-feed-key.sql` have to run on the remote database too (take the backup first, as for the others), then `npm run progress:rebuild -w backend` once with the same `DATABASE_URL`; one run after both is enough. Until then older study days show 0 and older sessions and achievements are missing from the skill tree and feed.
+- 2026-12-24: spec 022 one room state and reconnect merged (42e87c9). `features/study-room` is now `features/room`; after a network drop the user is back in the room by themselves. Frontend only, no migration. After merge: typecheck, lint, contracts 50, frontend 207, build and Playwright pass (54 passed, 50 skipped); backend tests not run; not run against a live backend. The live flows of 022 and 031c are still to do in the integrate step.
 
 ## In progress
 - Final integrate (spec 011 FE).
 
 ## Blockers
-- Spec 002 reviewer risk: StudyRoom emits room:join before hook listeners bind (safe today because the socket is always disconnected before join; bind-before-emit if that changes).
 - Spec 002 preserved quirks: temp msg- reaction ids, hidden StudyRoom mount, localhost:4000 default, darwin-only Playwright baselines.
 - Known bugs still open:
   - PUT /profile cannot clear fields (by design)

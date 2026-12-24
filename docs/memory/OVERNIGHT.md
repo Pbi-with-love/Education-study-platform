@@ -82,3 +82,4 @@ Stretch target 25 of 34 insights by morning, run on the normal cycle without ask
 - 11:44: merged 018b (8b6a81a): reliable chat, refresh grace, AI leftovers gone; migrations 0006 (deletes old AI messages) and 0007.
 - 13:42: merged 019 (c493e71): domain events, measured minutes and streak; migration 0008.
 - 14:12: merged 019b (7d4e29c): achievements, skill tree and feed from events; migration 0009. One `npm run progress:rebuild` after 0008 and 0009 is enough.
+- 14:51: merged 022 (42e87c9): one room state and reconnect in `features/room`; frontend only, no migration; live flows still to do.
