@@ -120,7 +120,11 @@ export const VideoGrid: React.FC<VideoGridProps> = ({
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm text-fg-muted">
           <div className="space-y-1">
             <p className="text-sm font-bold text-fg">Live session</p>
-            <p>{connectedCount} connected · Phase: {roomPhase}</p>
+            <p>
+              {roomPhase
+                ? `${connectedCount} connected · Phase: ${roomPhase}`
+                : `${connectedCount} connected`}
+            </p>
             {pomodoroState && (
               <p className="text-primary">
                 🍅 {pomodoroState.cycleType} · {formattedPomodoroTime} left

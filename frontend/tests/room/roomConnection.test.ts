@@ -100,6 +100,15 @@ describe('features/room/state/roomConnection', () => {
     conn.stop();
   });
 
+  it('does not attach a manager close listener on socket.io', () => {
+    const conn = setup({ connectMode: 'manual' });
+    conn.start();
+    conn.stop();
+
+    expect(fakeSocket.io.on).not.toHaveBeenCalledWith('close', expect.any(Function));
+    expect(fakeSocket.io.off).not.toHaveBeenCalledWith('close', expect.any(Function));
+  });
+
   it('reconnects in order: refresh -> connect with fresh token -> room:join with last sessionId, lurk, media, status', async () => {
     const order: string[] = [];
     refreshMock.mockImplementation(async () => {

@@ -13,9 +13,13 @@ import { toast } from 'sonner';
 import type {
   AuthUser,
   ChatMessage,
+  ErrorCode,
+  Goal,
+  GoalInput,
   ParticipantStatus,
   PomodoroCycleType,
   PomodoroState,
+  Question,
   ReactionType,
   Room,
   RoomPhase,
@@ -27,7 +31,8 @@ import { AchievementToast } from '../components/AchievementToast';
 import { useLocalMedia } from '../media/useLocalMedia';
 import { useWebRtc } from '../media/useWebRtc';
 import type { RoomParticipant } from '../types';
-import { ROOM_MESSAGES } from './messages';
+import type { StayEndCause } from './afterStay';
+import { getGoalErrorMessage, getQuestionErrorMessage, ROOM_MESSAGES } from './messages';
 import { createRoomConnection, type RoomConnection } from './roomConnection';
 import {
   formatCountdown,
@@ -45,6 +50,8 @@ import {
   type RoomMessage,
 } from './roomReducer';
 
+export type CommandResult = { ok: true } | { ok: false; code?: ErrorCode; message: string };
+
 interface RoomContextValue {
   room: Room | null;
   sessionId: string | null;
@@ -56,6 +63,11 @@ interface RoomContextValue {
   participants: RoomParticipant[];
   visibleCount: number;
   connectedCount: number;
+  goalsByUserId: Record<string, Goal[]>;
+  seenNames: Record<string, string>;
+  questions: Question[];
+  askedIds: string[];
+  votedIds: string[];
   messages: RoomMessage[];
   outbox: OutboxMessage[];
   chatLocked: boolean;
@@ -66,6 +78,7 @@ interface RoomContextValue {
   errorMessage: string;
   setErrorMessage: (message: string) => void;
   isJoiningRoom: string | null;
+  isLeaving: boolean;
   isClosingRoom: boolean;
   isMicOn: boolean;
   isCameraOn: boolean;
@@ -76,10 +89,15 @@ interface RoomContextValue {
   enterRoom: (targetRoomId: string, lurk?: boolean) => Promise<void>;
   cancelPendingJoin: () => void;
   leaveCurrentRoom: () => Promise<void>;
-  sendMessage: (body: string) => boolean;
+  sendMessage: (body: string, questionId?: string | null) => boolean;
   retryMessage: (localId: string) => void;
   deleteOutboxMessage: (localId: string) => void;
   toggleReaction: (messageId: string, reaction: ReactionType) => Promise<void>;
+  setGoals: (goals: GoalInput[]) => Promise<CommandResult>;
+  toggleGoal: (goalId: string, done: boolean) => Promise<void>;
+  askQuestion: (body: string, isAnonymous: boolean) => Promise<CommandResult>;
+  voteQuestion: (questionId: string, vote: boolean) => Promise<void>;
+  acceptAnswer: (questionId: string, messageId: string) => Promise<void>;
   setPhase: (phase: RoomPhase) => Promise<void>;
   setStatus: (status: ParticipantStatus) => Promise<void>;
   startPomodoro: (cycleType: PomodoroCycleType, durationMinutes: number) => Promise<void>;
@@ -93,6 +111,12 @@ const RoomContext = createContext<RoomContextValue | null>(null);
 interface RoomProviderProps {
   currentUser: AuthUser | null;
   onSessionLost?: (roomId: string, message: string) => void;
+  onStayEnded?: (info: {
+    sessionId: string | null;
+    cause: StayEndCause;
+    isLurking: boolean;
+    message?: string;
+  }) => void;
   children: React.ReactNode;
 }
 
@@ -117,12 +141,14 @@ function extractChatMessage(data: unknown): ChatMessage | undefined {
 export const RoomProvider: React.FC<RoomProviderProps> = ({
   currentUser,
   onSessionLost,
+  onStayEnded,
   children,
 }) => {
   const queryClient = useQueryClient();
   const [state, dispatch] = useReducer(roomReducer, initialRoomState);
   const [errorMessage, setErrorMessage] = useState('');
   const [isJoiningRoom, setIsJoiningRoom] = useState<string | null>(null);
+  const [isLeaving, setIsLeaving] = useState(false);
   const [isClosingRoom, setIsClosingRoom] = useState(false);
   const [activeSocket, setActiveSocket] = useState<TypedSocket | null>(null);
   const [snapshotRebuild, setSnapshotRebuild] = useState<{
@@ -138,9 +164,12 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
   currentUserRef.current = currentUser;
   const onSessionLostRef = useRef(onSessionLost);
   onSessionLostRef.current = onSessionLost;
+  const onStayEndedRef = useRef(onStayEnded);
+  onStayEndedRef.current = onStayEnded;
 
   const connectionRef = useRef<RoomConnection | null>(null);
   const joinAttemptIdRef = useRef(0);
+  const leavePromiseRef = useRef<Promise<void> | null>(null);
   const prevUserIdRef = useRef<string | null>(currentUser?.id ?? null);
   const snapshotRebuildSeqRef = useRef(0);
   const lastRebuiltSeqRef = useRef(0);
@@ -227,6 +256,8 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
       prevUserIdRef.current = nextId;
       shownAchievementsRef.current.clear();
       joinAttemptIdRef.current += 1;
+      leavePromiseRef.current = null;
+      setIsLeaving(false);
       setIsJoiningRoom(null);
       cleanupStay();
       dispatch({ type: 'STAY_ENDED' });
@@ -269,6 +300,13 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
       setErrorMessage('');
 
       try {
+        if (leavePromiseRef.current) {
+          await leavePromiseRef.current;
+        }
+        if (joinAttemptIdRef.current !== myJoinId || currentUserRef.current?.id !== user.id) {
+          return;
+        }
+
         const data = await joinRoom(targetRoomId);
 
         if (joinAttemptIdRef.current !== myJoinId || currentUserRef.current?.id !== user.id) {
@@ -335,6 +373,7 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
 
             void queryClient.invalidateQueries({ queryKey: ['rooms'] });
             void queryClient.invalidateQueries({ queryKey: ['me'] });
+            void queryClient.invalidateQueries({ queryKey: ['sessions'] });
 
             if (reason.kind === 'auth_lost') {
               dispatch({ type: 'STAY_ENDED' });
@@ -344,7 +383,14 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
 
             if (reason.kind === 'lobby') {
               dispatch({ type: 'STAY_ENDED', statusText: reason.message });
-              if (!isOnRoomsPath()) {
+              if (isOnRoomsPath()) {
+                onStayEndedRef.current?.({
+                  sessionId: staySessionId,
+                  cause: reason.cause,
+                  isLurking: lurk,
+                  message: reason.message,
+                });
+              } else {
                 toast(reason.message);
               }
             }
@@ -413,63 +459,94 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
       sock.emit('room:leave', { roomId: activeRoomId, sessionId: activeSessionId });
     }
 
-    if (activeRoomId && activeSessionId && !wasLurking && conn?.isLive()) {
-      try {
-        await leaveRoom(activeRoomId, activeSessionId);
-      } catch {
-        // ignore leave error on teardown
-      }
-    } else if (activeRoomId && activeSessionId && !wasLurking) {
-      void leaveRoom(activeRoomId, activeSessionId).catch(() => {});
+    const shouldHttpLeave = Boolean(activeRoomId && activeSessionId && !wasLurking);
+    let leavePromise: Promise<void> | null = null;
+    if (shouldHttpLeave && activeRoomId && activeSessionId) {
+      setIsLeaving(true);
+      leavePromise = (async () => {
+        try {
+          await leaveRoom(activeRoomId, activeSessionId);
+        } catch {
+          // ignore leave error on teardown
+        } finally {
+          void queryClient.invalidateQueries({ queryKey: ['rooms'] });
+          void queryClient.invalidateQueries({ queryKey: ['me'] });
+          void queryClient.invalidateQueries({ queryKey: ['sessions'] });
+          if (leavePromiseRef.current === leavePromise) {
+            leavePromiseRef.current = null;
+            setIsLeaving(false);
+          }
+        }
+      })();
+      leavePromiseRef.current = leavePromise;
+    } else {
+      void queryClient.invalidateQueries({ queryKey: ['rooms'] });
+      void queryClient.invalidateQueries({ queryKey: ['me'] });
+      void queryClient.invalidateQueries({ queryKey: ['sessions'] });
     }
 
     cleanupStay();
-    void queryClient.invalidateQueries({ queryKey: ['rooms'] });
-    void queryClient.invalidateQueries({ queryKey: ['me'] });
     dispatch({ type: 'STAY_ENDED', statusText: ROOM_MESSAGES.LEFT_ROOM });
+    onStayEndedRef.current?.({
+      sessionId: activeSessionId,
+      cause: 'left',
+      isLurking: wasLurking,
+    });
+
+    if (leavePromise) {
+      await leavePromise;
+    }
   }, [cleanupStay, queryClient]);
 
   const emitChatAck = useCallback(
-    (conn: RoomConnection, roomId: string, sessionId: string, body: string, localId: string) => {
-      void conn
-        .send('chat:send', { roomId, sessionId, body }, { silent: true })
-        .then((res) => {
-          if (res.ok) {
-            dispatch({
-              type: 'OUTBOX_ACK_OK',
-              localId,
-              message: extractChatMessage(res.data),
-            });
-          } else if (res.message !== ROOM_MESSAGES.ACK_DROPPED) {
-            dispatch({
-              type: 'OUTBOX_ACK_FAIL',
-              localId,
-              reason: res.message || 'Could not send message.',
-              unconfirmed: res.message === ROOM_MESSAGES.ACK_TIMEOUT,
-            });
-          }
-        });
+    (
+      conn: RoomConnection,
+      roomId: string,
+      sessionId: string,
+      body: string,
+      localId: string,
+      questionId: string | null = null,
+    ) => {
+      const payload = questionId
+        ? { roomId, sessionId, body, questionId }
+        : { roomId, sessionId, body };
+      void conn.send('chat:send', payload, { silent: true }).then((res) => {
+        if (res.ok) {
+          dispatch({
+            type: 'OUTBOX_ACK_OK',
+            localId,
+            message: extractChatMessage(res.data),
+          });
+        } else if (res.message !== ROOM_MESSAGES.ACK_DROPPED) {
+          dispatch({
+            type: 'OUTBOX_ACK_FAIL',
+            localId,
+            reason: res.message || 'Could not send message.',
+            unconfirmed: res.message === ROOM_MESSAGES.ACK_TIMEOUT,
+          });
+        }
+      });
     },
     [],
   );
 
   const sendMessage = useCallback(
-    (body: string): boolean => {
+    (body: string, questionId: string | null = null): boolean => {
       const trimmed = body.trim();
       const s = stateRef.current;
       const conn = connectionRef.current;
       if (!trimmed || !s.room || !s.sessionId || !conn) return false;
+      const normalizedQId = questionId || null;
       if (!conn.isLive()) {
-        void conn.send('chat:send', {
-          roomId: s.room.id,
-          sessionId: s.sessionId,
-          body: trimmed,
-        });
+        const payload = normalizedQId
+          ? { roomId: s.room.id, sessionId: s.sessionId, body: trimmed, questionId: normalizedQId }
+          : { roomId: s.room.id, sessionId: s.sessionId, body: trimmed };
+        void conn.send('chat:send', payload);
         return false;
       }
       const localId = `outbox-${++outboxSeqRef.current}`;
-      dispatch({ type: 'OUTBOX_ENQUEUE', localId, body: trimmed });
-      emitChatAck(conn, s.room.id, s.sessionId, trimmed, localId);
+      dispatch({ type: 'OUTBOX_ENQUEUE', localId, body: trimmed, questionId: normalizedQId });
+      emitChatAck(conn, s.room.id, s.sessionId, trimmed, localId, normalizedQId);
       return true;
     },
     [emitChatAck],
@@ -488,13 +565,101 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
       retriedIdsRef.current.add(localId);
       const newLocalId = `outbox-${++outboxSeqRef.current}`;
       dispatch({ type: 'OUTBOX_RETRY', oldLocalId: localId, newLocalId });
-      emitChatAck(conn, s.room.id, s.sessionId, item.body, newLocalId);
+      emitChatAck(conn, s.room.id, s.sessionId, item.body, newLocalId, item.questionId ?? null);
     },
     [emitChatAck],
   );
 
   const deleteOutboxMessage = useCallback((localId: string): void => {
     dispatch({ type: 'OUTBOX_DELETE', localId });
+  }, []);
+
+  const setGoals = useCallback(async (goals: GoalInput[]): Promise<CommandResult> => {
+    const s = stateRef.current;
+    const conn = connectionRef.current;
+    if (!s.room || !conn) {
+      return { ok: false, message: ROOM_MESSAGES.OFFLINE };
+    }
+    if (!conn.isLive()) {
+      await conn.send('goal:set', { roomId: s.room.id, goals }, { silent: true });
+      return { ok: false, message: '' };
+    }
+    const res = await conn.send('goal:set', { roomId: s.room.id, goals }, { silent: true });
+    if (res.ok) return { ok: true };
+    return {
+      ok: false,
+      code: res.code,
+      message: getGoalErrorMessage(res.code, res.message),
+    };
+  }, []);
+
+  const toggleGoal = useCallback(async (goalId: string, done: boolean): Promise<void> => {
+    const s = stateRef.current;
+    const conn = connectionRef.current;
+    if (!s.room || !conn) return;
+    if (!conn.isLive()) {
+      await conn.send('goal:toggle', { roomId: s.room.id, goalId, done }, { silent: true });
+      return;
+    }
+    const res = await conn.send('goal:toggle', { roomId: s.room.id, goalId, done }, { silent: true });
+    if (!res.ok) {
+      toast(getGoalErrorMessage(res.code, res.message));
+    }
+  }, []);
+
+  const askQuestion = useCallback(
+    async (body: string, isAnonymous: boolean): Promise<CommandResult> => {
+      const s = stateRef.current;
+      const conn = connectionRef.current;
+      if (!s.room || !conn) {
+        return { ok: false, message: ROOM_MESSAGES.OFFLINE };
+      }
+      if (!conn.isLive()) {
+        await conn.send('question:ask', { roomId: s.room.id, body, isAnonymous }, { silent: true });
+        return { ok: false, message: '' };
+      }
+      const res = await conn.send('question:ask', { roomId: s.room.id, body, isAnonymous }, { silent: true });
+      if (res.ok) return { ok: true };
+      return {
+        ok: false,
+        code: res.code,
+        message: getQuestionErrorMessage(res.code, res.message),
+      };
+    },
+    [],
+  );
+
+  const voteQuestion = useCallback(async (questionId: string, vote: boolean): Promise<void> => {
+    const s = stateRef.current;
+    const conn = connectionRef.current;
+    if (!s.room || !conn) return;
+    if (!conn.isLive()) {
+      await conn.send('question:vote', { roomId: s.room.id, questionId, vote }, { silent: true });
+      return;
+    }
+    const res = await conn.send(
+      'question:vote',
+      { roomId: s.room.id, questionId, vote },
+      { silent: true },
+    );
+    if (!res.ok) {
+      toast(getQuestionErrorMessage(res.code, res.message));
+    }
+  }, []);
+
+  const acceptAnswer = useCallback(async (questionId: string, messageId: string): Promise<void> => {
+    const s = stateRef.current;
+    const conn = connectionRef.current;
+    if (!s.room || !conn) return;
+    const wasLive = conn.isLive();
+    const res = await conn.send(
+      'question:accept',
+      { roomId: s.room.id, questionId, messageId },
+      { silent: true },
+    );
+    if (wasLive && !res.ok) {
+      toast(getQuestionErrorMessage(res.code, res.message));
+    }
   }, []);
 
   const toggleReaction = useCallback(async (messageId: string, reaction: ReactionType) => {
@@ -584,6 +749,11 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
     participants,
     visibleCount,
     connectedCount,
+    goalsByUserId: state.goalsByUserId,
+    seenNames: state.seenNames,
+    questions: state.questions,
+    askedIds: state.askedIds,
+    votedIds: state.votedIds,
     messages: state.messages,
     outbox: state.outbox,
     chatLocked,
@@ -594,6 +764,7 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
     errorMessage,
     setErrorMessage,
     isJoiningRoom,
+    isLeaving,
     isClosingRoom,
     isMicOn: localMedia.isMicOn,
     isCameraOn: localMedia.isCameraOn,
@@ -608,6 +779,11 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
     retryMessage,
     deleteOutboxMessage,
     toggleReaction,
+    setGoals,
+    toggleGoal,
+    askQuestion,
+    voteQuestion,
+    acceptAnswer,
     setPhase,
     setStatus,
     startPomodoro,

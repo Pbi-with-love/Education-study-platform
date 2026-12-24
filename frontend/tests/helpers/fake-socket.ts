@@ -23,6 +23,10 @@ export class FakeSocket {
   auth: Record<string, unknown> = {};
   emitted: EmittedEvent[] = [];
   pendingAcks: PendingAck[] = [];
+  io = {
+    on: vi.fn(),
+    off: vi.fn(),
+  };
 
   private listeners = new Map<string, Set<Listener>>();
 
@@ -168,6 +172,8 @@ export class FakeSocket {
     this.off.mockClear();
     this.emit.mockClear();
     this.timeout.mockClear();
+    this.io.on.mockClear();
+    this.io.off.mockClear();
   }
 }
 

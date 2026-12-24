@@ -184,8 +184,7 @@ describe('Spec 005: remove AI and anonymous questions', () => {
     expect(within(messageWrapper!).getByRole('button', { name: /🤯/ })).toBeInTheDocument();
     expect(within(messageWrapper!).getByRole('button', { name: /❓/ })).toBeInTheDocument();
 
-    // No Questions / Room AI / My AI / AI buttons, no fixture question body, no NexusAI text
-    expect(screen.queryByRole('button', { name: /^Questions$/ })).toBeNull();
+    // No Room AI / My AI / AI buttons, no fixture question body, no NexusAI text
     expect(screen.queryByRole('button', { name: /Room AI/ })).toBeNull();
     expect(screen.queryByRole('button', { name: /My AI/ })).toBeNull();
     expect(screen.queryByRole('button', { name: /^AI$/ })).toBeNull();

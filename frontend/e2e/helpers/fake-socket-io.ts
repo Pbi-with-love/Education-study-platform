@@ -1,7 +1,10 @@
 import type { Page, WebSocketRoute } from '@playwright/test';
 import type {
+  Goal,
   LiveParticipant,
+  MyQuestions,
   PomodoroState,
+  Question,
   RoomPhase,
   RoomSnapshot,
   UnlockedAchievement,
@@ -14,12 +17,15 @@ import {
 
 export interface FakeSocketIoOptions {
   participants?: LiveParticipant[];
-  phase?: RoomPhase;
+  phase?: RoomPhase | null;
   timer?: PomodoroState | null;
   controllerUserId?: string | null;
   isLurker?: boolean;
   messages?: RoomSnapshot['messages'];
   sessionId?: string | null;
+  goals?: { userId: string; goals: Goal[] }[];
+  questions?: Question[];
+  myQuestions?: MyQuestions;
 }
 
 export type ChatAckMode = 'normal' | 'hold' | 'hold-and-save' | 'refuse';
@@ -55,7 +61,8 @@ export async function installFakeSocketIo(
   };
   const activeSockets = new Set<WebSocketRoute>();
 
-  let currentPhase: RoomPhase = options.phase ?? fixtureSnapshot.phase;
+  let currentPhase: RoomPhase | null =
+    options.phase !== undefined ? options.phase : fixtureSnapshot.phase;
   let currentTimer: PomodoroState | null = options.timer ?? fixtureSnapshot.timer;
   const currentParticipants: LiveParticipant[] = (
     options.participants ?? fixtureSnapshot.participants
@@ -63,6 +70,23 @@ export async function installFakeSocketIo(
   const currentMessages: RoomSnapshot['messages'] = (
     options.messages ?? fixtureSnapshot.messages
   ).map((m) => ({ ...m, reactions: [...m.reactions] }));
+  const currentGoalsByUser = new Map<string, Goal[]>(
+    (options.goals ?? fixtureSnapshot.goals).map((entry) => [
+      entry.userId,
+      entry.goals.map((g) => ({ ...g })),
+    ]),
+  );
+  const currentQuestions: Question[] = (options.questions ?? fixtureSnapshot.questions).map((q) => ({
+    ...q,
+    author: q.author ? { ...q.author } : null,
+    acceptedAnswer: q.acceptedAnswer ? { ...q.acceptedAnswer } : null,
+  }));
+  const currentMyQuestions: MyQuestions = {
+    askedIds: [...(options.myQuestions ?? fixtureSnapshot.myQuestions).askedIds],
+    votedIds: [...(options.myQuestions ?? fixtureSnapshot.myQuestions).votedIds],
+  };
+  let goalCounter = 0;
+  let questionCounter = 0;
 
   function broadcast(event: string, payload: unknown) {
     if (dropped) return;
@@ -145,6 +169,15 @@ export async function installFakeSocketIo(
               ? options.controllerUserId
               : fixtureSnapshot.controllerUserId,
           viewerCount: fixtureSnapshot.viewerCount,
+          goals: Array.from(currentGoalsByUser.entries()).map(([userId, goals]) => ({
+            userId,
+            goals: goals.map((g) => ({ ...g })),
+          })),
+          questions: currentQuestions.map((q) => ({ ...q })),
+          myQuestions: {
+            askedIds: [...currentMyQuestions.askedIds],
+            votedIds: [...currentMyQuestions.votedIds],
+          },
           serverTime: Date.now(),
           participants: currentParticipants.map((p) => ({ ...p })),
           messages: currentMessages.map((m) => ({ ...m, reactions: [...m.reactions] })),
@@ -164,6 +197,7 @@ export async function installFakeSocketIo(
         msgCounter += 1;
         const message = {
           id: `msg-e2e-${msgCounter}`,
+          questionId: (payload.questionId as string | null | undefined) ?? null,
           roomId: payload.roomId as string,
           sessionId: payload.sessionId as string,
           body: payload.body as string,
@@ -175,6 +209,13 @@ export async function installFakeSocketIo(
           clientMessageId: null,
         };
         currentMessages.push({ ...message, reactions: [] });
+        if (message.questionId) {
+          const targetQ = currentQuestions.find((q) => q.id === message.questionId);
+          if (targetQ) {
+            targetQ.answerCount += 1;
+            broadcast('question:updated', { roomId: payload.roomId, question: { ...targetQ } });
+          }
+        }
         if (chatAckMode === 'hold-and-save') {
           return;
         }
@@ -293,6 +334,121 @@ export async function installFakeSocketIo(
         return;
       }
 
+      if (event === 'goal:set') {
+        const existing = currentGoalsByUser.get(fixtureUser.id) ?? [];
+        const existingById = new Map(existing.map((g) => [g.id, g]));
+        const rawGoals = (payload.goals as Array<{ id?: string; text: string }>) ?? [];
+        const nextGoals: Goal[] = rawGoals.map((g) => {
+          const kept = g.id ? existingById.get(g.id) : undefined;
+          if (kept) {
+            return { id: kept.id, text: g.text.trim(), done: kept.done };
+          }
+          goalCounter += 1;
+          return { id: `goal-e2e-${goalCounter}`, text: g.text.trim(), done: false };
+        });
+        currentGoalsByUser.set(fixtureUser.id, nextGoals);
+        sendAck(ws, ackId, { ok: true });
+        broadcast('goal:updated', {
+          roomId: payload.roomId,
+          userId: fixtureUser.id,
+          goals: nextGoals,
+        });
+        return;
+      }
+
+      if (event === 'goal:toggle') {
+        const list = currentGoalsByUser.get(fixtureUser.id) ?? [];
+        const nextGoals = list.map((g) =>
+          g.id === payload.goalId ? { ...g, done: Boolean(payload.done) } : g,
+        );
+        currentGoalsByUser.set(fixtureUser.id, nextGoals);
+        sendAck(ws, ackId, { ok: true });
+        broadcast('goal:updated', {
+          roomId: payload.roomId,
+          userId: fixtureUser.id,
+          goals: nextGoals,
+        });
+        return;
+      }
+
+      if (event === 'question:ask') {
+        questionCounter += 1;
+        const isAnon = Boolean(payload.isAnonymous);
+        const q: Question = {
+          id: `q-e2e-${questionCounter}`,
+          body: String(payload.body ?? '').trim(),
+          isAnonymous: isAnon,
+          author: isAnon
+            ? null
+            : {
+                userId: fixtureUser.id,
+                displayName: fixtureUser.displayName,
+                avatarUrl: fixtureUser.avatarUrl,
+              },
+          createdAt: new Date(
+            Date.parse('2026-12-20T10:30:00.000Z') + questionCounter * 1000,
+          ).toISOString(),
+          voteCount: 0,
+          answerCount: 0,
+          acceptedAnswer: null,
+        };
+        currentQuestions.push(q);
+        currentMyQuestions.askedIds.push(q.id);
+        sendAck(ws, ackId, { ok: true });
+        broadcast('question:updated', { roomId: payload.roomId, question: { ...q } });
+        broadcast('question:mine', {
+          roomId: payload.roomId,
+          askedIds: [...currentMyQuestions.askedIds],
+          votedIds: [...currentMyQuestions.votedIds],
+        });
+        return;
+      }
+
+      if (event === 'question:vote') {
+        const q = currentQuestions.find((item) => item.id === payload.questionId);
+        if (q) {
+          const want = Boolean(payload.vote);
+          const had = currentMyQuestions.votedIds.includes(q.id);
+          if (want && !had) {
+            currentMyQuestions.votedIds.push(q.id);
+            q.voteCount += 1;
+          } else if (!want && had) {
+            currentMyQuestions.votedIds = currentMyQuestions.votedIds.filter((id) => id !== q.id);
+            q.voteCount = Math.max(0, q.voteCount - 1);
+          }
+          sendAck(ws, ackId, { ok: true });
+          broadcast('question:updated', { roomId: payload.roomId, question: { ...q } });
+          broadcast('question:mine', {
+            roomId: payload.roomId,
+            askedIds: [...currentMyQuestions.askedIds],
+            votedIds: [...currentMyQuestions.votedIds],
+          });
+          return;
+        }
+        sendAck(ws, ackId, { ok: false, code: 'QUESTION_NOT_FOUND', message: 'Question not found.' });
+        return;
+      }
+
+      if (event === 'question:accept') {
+        const q = currentQuestions.find((item) => item.id === payload.questionId);
+        const msgObj = currentMessages.find((m) => m.id === payload.messageId);
+        if (q && msgObj) {
+          q.acceptedAnswer = {
+            messageId: msgObj.id,
+            body: msgObj.body,
+            createdAt: msgObj.createdAt,
+            senderUserId: msgObj.senderUserId,
+            senderName: msgObj.senderName ?? 'Deleted user',
+            senderAvatarUrl: msgObj.senderAvatarUrl ?? '',
+          };
+          sendAck(ws, ackId, { ok: true });
+          broadcast('question:updated', { roomId: payload.roomId, question: { ...q } });
+          return;
+        }
+        sendAck(ws, ackId, { ok: false, code: 'MESSAGE_NOT_FOUND', message: 'Message not found.' });
+        return;
+      }
+
       sendAck(ws, ackId, { ok: true });
     });
   });
@@ -316,6 +472,7 @@ export async function installFakeSocketIo(
       msgCounter += 1;
       const message = {
         id: `msg-say-${msgCounter}`,
+        questionId: null,
         roomId: fixtureSnapshot.roomId,
         sessionId: fixtureSnapshot.sessionId ?? 'session-1',
         body,

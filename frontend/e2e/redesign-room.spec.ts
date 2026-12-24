@@ -726,6 +726,8 @@ test.describe('Spec 031c: Study Room layout, look, and accessibility', () => {
     // Trigger second toast by leaving and rejoining
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.getByRole('button', { name: /^Leave$/i }).click();
+    await expect(page).toHaveURL(/\/sessions\/session-1\/summary$/);
+    await page.getByRole('button', { name: /Back to rooms/i }).click();
     await expect(page.getByRole('button', { name: 'Join room', exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'Join room', exact: true }).click();
     await expect(page.getByText('Live Chat')).toBeVisible();

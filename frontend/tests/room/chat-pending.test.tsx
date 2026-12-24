@@ -19,6 +19,7 @@ import {
   fixtureKnowledgeFeed,
   fixtureLastSession,
   fixtureLobby,
+  fixtureSessionSummary,
   fixtureSkillTree,
   fixtureSnapshot,
   fixtureTrendingTopics,
@@ -56,6 +57,10 @@ describe('Pending chat messages, Leave without quiz, and WebRTC first offer (Spe
       'POST /api/rooms/room-1/leave': {
         status: 200,
         body: { ok: true, message: 'Left room successfully.' },
+      },
+      'GET /api/sessions/session-1/summary': {
+        status: 200,
+        body: fixtureSessionSummary,
       },
     });
   });
@@ -95,6 +100,7 @@ describe('Pending chat messages, Leave without quiz, and WebRTC first offer (Spe
 
     const serverMsg = {
       id: 'srv-msg-1',
+      questionId: null,
       roomId: 'room-1',
       sessionId: 'session-1',
       body: 'Optimistic hello',
@@ -143,9 +149,15 @@ describe('Pending chat messages, Leave without quiz, and WebRTC first offer (Spe
     // Second message is still Sending...
     expect(screen.getAllByText('Sending...')).toHaveLength(1);
 
-    // Polite live region announces failure
-    const politeRegion = screen.getByText('Not sent').closest('[aria-live="polite"]');
+    // Polite live region announces only the failure text, not own message or Sending...
+    const chatAside = screen.getByText('Live Chat').closest('aside')!;
+    const politeRegion = chatAside.querySelector('[aria-live="polite"]');
     expect(politeRegion).not.toBeNull();
+    expect(politeRegion?.textContent).toContain('Not sent');
+    expect(politeRegion?.textContent).toContain('Chat is locked during PROBLEM phase.');
+    expect(politeRegion?.textContent).not.toContain('First msg');
+    expect(politeRegion?.textContent).not.toContain('Second msg');
+    expect(politeRegion?.textContent).not.toContain('Sending...');
 
     // No toast shown for failed chat message
     expect(document.querySelectorAll('[data-sonner-toast]')).toHaveLength(0);
@@ -263,8 +275,11 @@ describe('Pending chat messages, Leave without quiz, and WebRTC first offer (Spe
     expect(screen.getByText('Failed across nav')).toBeInTheDocument();
     expect(screen.getByText('Not sent')).toBeInTheDocument();
 
-    // Leave ends stay and clears outbox
+    // Leave ends stay and clears outbox -> opens summary -> Back to rooms
     await user.click(screen.getByRole('button', { name: /^Leave$/i }));
+    await waitFor(() => expect(window.location.pathname).toBe('/sessions/session-1/summary'));
+    await user.click(await screen.findByRole('button', { name: /Back to rooms/i }));
+    await waitFor(() => expect(window.location.pathname).toBe('/rooms'));
     expect(await screen.findByText('Create a new room')).toBeInTheDocument();
 
     // Rejoin -> outbox is empty
@@ -277,17 +292,15 @@ describe('Pending chat messages, Leave without quiz, and WebRTC first offer (Spe
     expect(screen.queryByText('Failed across nav')).not.toBeInTheDocument();
   });
 
-  it('Leave goes straight to the lobby with no dialog, emitting room:leave and POST /leave', async () => {
+  it('Leave opens the summary with no dialog, emitting room:leave and POST /leave', async () => {
     const user = userEvent.setup();
     await enterRoom(user);
 
     await user.click(screen.getByRole('button', { name: /^Leave$/i }));
 
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    expect(await screen.findByText('Create a new room')).toBeInTheDocument();
-    expect(
-      screen.getByText('You left the room. Pick up another session whenever you are ready.'),
-    ).toBeInTheDocument();
+    await waitFor(() => expect(window.location.pathname).toBe('/sessions/session-1/summary'));
+    expect(await screen.findByRole('button', { name: /Back to rooms/i })).toBeInTheDocument();
     expect(fakeSocket.emitted.some((e) => e.event === 'room:leave')).toBe(true);
     expect(
       stub.calls.some((c) => c.method === 'POST' && c.path === '/api/rooms/room-1/leave'),
@@ -327,18 +340,23 @@ describe('Pending chat messages, Leave without quiz, and WebRTC first offer (Spe
     expect(fakeSocket.emitted.filter((e) => e.event === 'webrtc:offer')).toHaveLength(1);
   });
 
-  it('mounts a polite live region in ChatPanel before any failure occurs', async () => {
+  it('mounts a polite live region in ChatPanel before any failure occurs and reads only failure text', async () => {
     const user = userEvent.setup();
     await enterRoom(user);
 
     const chatAside = screen.getByText('Live Chat').closest('aside')!;
-    const liveRegionBefore = chatAside.querySelector('[aria-live="polite"]');
-    expect(liveRegionBefore).not.toBeNull();
 
-    // Trigger a failure and confirm it renders inside the same existing live region
+    // While sending, the polite live region is mounted before failure and stays silent
     const input = screen.getByPlaceholderText('Send a message...');
     await user.type(input, 'Will fail');
     await user.click(screen.getByRole('button', { name: 'Send message' }));
+    expect(screen.getByText('Sending...')).toBeInTheDocument();
+
+    const liveRegionBefore = chatAside.querySelector('[aria-live="polite"]');
+    expect(liveRegionBefore).not.toBeNull();
+    expect(liveRegionBefore?.textContent?.trim()).toBe('');
+
+    // Trigger a failure and confirm only the failure text renders inside the same live region
     await act(async () => {
       fakeSocket.answerLastAck('chat:send', {
         ok: false,
@@ -348,5 +366,8 @@ describe('Pending chat messages, Leave without quiz, and WebRTC first offer (Spe
     });
 
     expect(liveRegionBefore?.contains(screen.getByText('Not sent'))).toBe(true);
+    expect(liveRegionBefore?.textContent).toContain('Chat is locked during PROBLEM phase.');
+    expect(liveRegionBefore?.textContent).not.toContain('Will fail');
+    expect(liveRegionBefore?.textContent).not.toContain('Sending...');
   });
 });

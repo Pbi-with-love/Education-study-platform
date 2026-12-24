@@ -1,3 +1,13 @@
+import type {
+  ActivityFeedItem,
+  Goal,
+  ParticipantStatus,
+  Question,
+  RoomPhase,
+  RoomSnapshot,
+  SessionSummaryResponse,
+} from '@nexus/contracts';
+
 export const fixtureUser = {
   id: 'user-1',
   email: 'alex@example.com',
@@ -26,10 +36,12 @@ export const fixturePublicRoom = {
   roomType: 'focus',
   difficultyLevel: 'intermediate',
   visibility: 'public',
+  maxCapacity: 10,
   status: 'active',
   hostUserId: 'user-1',
   hostName: 'Alex Rivera',
   topic: 'Algorithms',
+  state: 'open' as const,
   participantCount: 2,
   coverImageUrl: null,
   activeSessionId: 'session-1',
@@ -44,10 +56,12 @@ export const fixtureHistoryRoom = {
   roomType: 'discussion',
   difficultyLevel: 'advanced',
   visibility: 'public',
+  maxCapacity: 10,
   status: 'active',
   hostUserId: 'user-2',
   hostName: 'Maya Chen',
   topic: 'Frontend',
+  state: 'open' as const,
   participantCount: 1,
   joinedAt: '2026-12-19T12:00:00.000Z',
   lastJoinedAt: '2026-12-20T09:00:00.000Z',
@@ -89,7 +103,7 @@ export const fixtureParticipant = {
   isMicOn: true,
   isCameraOn: false,
   isScreenSharing: false,
-  status: 'coding' as const,
+  status: 'coding' as ParticipantStatus,
 };
 
 export const fixtureJoinResponse = {
@@ -100,6 +114,7 @@ export const fixtureJoinResponse = {
   messages: [
     {
       id: 'msg-hist-1',
+      questionId: null as string | null,
       body: 'Welcome to the graph sprint!',
       messageType: 'text',
       createdAt: '2026-12-20T10:05:00.000Z',
@@ -139,17 +154,20 @@ export const fixtureOtherLiveParticipant = {
   isMicOn: true,
   isCameraOn: false,
   isScreenSharing: false,
-  status: 'coding' as const,
+  status: 'coding' as ParticipantStatus,
 };
 
-export const fixtureSnapshot = {
+export const fixtureSnapshot: RoomSnapshot = {
   roomId: fixturePublicRoom.id,
   sessionId: 'session-1',
   isLurker: false,
-  phase: 'DISCUSSION' as const,
+  phase: 'DISCUSSION' as RoomPhase,
   timer: null,
   controllerUserId: 'user-1',
   viewerCount: 0,
+  goals: [] as { userId: string; goals: Goal[] }[],
+  questions: [] as Question[],
+  myQuestions: { askedIds: [] as string[], votedIds: [] as string[] },
   get serverTime() {
     return Date.now();
   },
@@ -240,6 +258,7 @@ export const fixtureUserMetrics = {
   focusMinutes: 240,
   roomsJoined: 12,
   currentStreak: 4,
+  messagesSent: 85,
 };
 
 export const fixtureSkillTree = {
@@ -295,6 +314,7 @@ export const fixtureUserFeed = {
       id: 'act-1',
       activity_type: 'room_join',
       entity_type: 'room',
+      entity_id: null as string | null,
       summary: 'Joined DSA - Graph Sprint',
       metadata: {},
       created_at: '2026-12-20T09:30:00.000Z',
@@ -302,4 +322,56 @@ export const fixtureUserFeed = {
       actor_avatar: fixtureUser.avatarUrl,
     },
   ],
+};
+
+export const fixtureSessionStudiedFeedItem: ActivityFeedItem = {
+  id: 'act-session-1',
+  activity_type: 'session_studied',
+  entity_type: 'session',
+  entity_id: 'session-1',
+  summary: 'Studied 42 min in DSA - Graph Sprint',
+  metadata: { roomId: 'room-1', studyMinutes: 42, focusMinutes: 25 },
+  created_at: '2026-12-20T11:00:00.000Z',
+  actor_name: 'Alex Rivera',
+  actor_avatar: fixtureUser.avatarUrl,
+};
+
+export const fixtureSessionSummary: SessionSummaryResponse = {
+  ok: true,
+  summary: {
+    sessionId: 'session-1',
+    startedAt: '2026-12-20T10:00:00.000Z',
+    endedAt: '2026-12-20T10:42:00.000Z',
+    room: {
+      id: 'room-1',
+      title: 'DSA - Graph Sprint',
+      goalsDone: 3,
+      goalsTotal: 5,
+    },
+    me: {
+      studyMinutes: 42,
+      focusMinutes: 25,
+      goals: [
+        { id: 'g-1', text: 'Finish Dijkstra notes', done: true },
+        { id: 'g-2', text: 'Solve 2 BFS problems', done: false },
+      ],
+    },
+    questions: { total: 2, answered: 1 },
+    participants: [
+      {
+        userId: fixtureUser.id,
+        username: fixtureUser.username,
+        displayName: fixtureUser.displayName,
+        avatarUrl: fixtureUser.avatarUrl,
+        focusMinutes: 25,
+      },
+      {
+        userId: fixtureOtherUser.id,
+        username: fixtureOtherUser.username,
+        displayName: fixtureOtherUser.displayName,
+        avatarUrl: fixtureOtherUser.avatarUrl,
+        focusMinutes: 20,
+      },
+    ],
+  },
 };

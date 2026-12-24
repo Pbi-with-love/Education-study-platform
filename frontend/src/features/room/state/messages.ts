@@ -13,7 +13,47 @@ export const ROOM_MESSAGES = {
   ACK_TIMEOUT: 'Request timed out. Please try again.',
   ACK_DROPPED: 'Connection lost before the server could respond.',
   UNCONFIRMED_MESSAGE: 'We could not confirm this message.',
+  GOAL_NOT_FOUND: 'Your goals changed in another tab. Check them and save again.',
+  GOAL_INVALID_STATE: 'This session has ended, so its goals can no longer change.',
+  QUESTION_RATE_LIMITED: 'You are asking a lot at once. Wait a minute and try again.',
+  QUESTION_NOT_FOUND: 'This question is no longer available.',
+  OWN_QUESTION: 'You cannot vote on your own question.',
+  NOT_ASKER: 'Only the person who asked or whoever controls the room can accept an answer.',
+  MESSAGE_NOT_FOUND: 'That answer could not be found in this room.',
 } as const;
+
+const GOAL_REFUSAL_BY_CODE: Record<string, string> = {
+  GOAL_NOT_FOUND: ROOM_MESSAGES.GOAL_NOT_FOUND,
+  INVALID_STATE: ROOM_MESSAGES.GOAL_INVALID_STATE,
+};
+
+const QUESTION_REFUSAL_BY_CODE: Record<string, string> = {
+  RATE_LIMITED: ROOM_MESSAGES.QUESTION_RATE_LIMITED,
+  QUESTION_NOT_FOUND: ROOM_MESSAGES.QUESTION_NOT_FOUND,
+  OWN_QUESTION: ROOM_MESSAGES.OWN_QUESTION,
+  NOT_ASKER: ROOM_MESSAGES.NOT_ASKER,
+  MESSAGE_NOT_FOUND: ROOM_MESSAGES.MESSAGE_NOT_FOUND,
+};
+
+export function getGoalErrorMessage(
+  code: string | undefined,
+  serverMessage?: string,
+): string {
+  if (code && code in GOAL_REFUSAL_BY_CODE) {
+    return GOAL_REFUSAL_BY_CODE[code];
+  }
+  return serverMessage || 'Could not update goals.';
+}
+
+export function getQuestionErrorMessage(
+  code: string | undefined,
+  serverMessage?: string,
+): string {
+  if (code && code in QUESTION_REFUSAL_BY_CODE) {
+    return QUESTION_REFUSAL_BY_CODE[code];
+  }
+  return serverMessage || 'Could not complete question action.';
+}
 
 const RECONNECT_REFUSAL_BY_CODE: Record<string, string> = {
   BANNED: ROOM_MESSAGES.MEMBER_BANNED,

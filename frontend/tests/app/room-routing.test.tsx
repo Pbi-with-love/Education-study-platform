@@ -18,6 +18,7 @@ import {
   fixtureKnowledgeFeed,
   fixtureLastSession,
   fixtureLobby,
+  fixtureSessionSummary,
   fixtureSnapshot,
   fixtureSkillTree,
   fixtureTrendingTopics,
@@ -54,6 +55,10 @@ describe('app/room-routing', () => {
       'POST /api/rooms/room-1/leave': {
         status: 200,
         body: { ok: true, message: 'Left room successfully.' },
+      },
+      'GET /api/sessions/session-1/summary': {
+        status: 200,
+        body: fixtureSessionSummary,
       },
     });
   });
@@ -233,8 +238,10 @@ describe('app/room-routing', () => {
     await user.click(screen.getAllByRole('button', { name: /Study Room/i })[0]);
     await waitFor(() => expect(window.location.pathname).toBe('/rooms/room-1'));
 
-    // Leave room -> replaces with /rooms
+    // Leave room -> replaces with summary, then Back to rooms -> /rooms
     await user.click(screen.getByRole('button', { name: /^Leave$/i }));
+    await waitFor(() => expect(window.location.pathname).toBe('/sessions/session-1/summary'));
+    await user.click(await screen.findByRole('button', { name: /Back to rooms/i }));
     expect(await screen.findByText('Live rooms available right now')).toBeInTheDocument();
     expect(window.location.pathname).toBe('/rooms');
 

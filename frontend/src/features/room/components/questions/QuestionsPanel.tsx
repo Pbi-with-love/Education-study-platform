@@ -1,0 +1,150 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import type { Question } from '@nexus/contracts';
+import { answersOf, canAccept, canVote, sortQuestions } from '../../state/questions';
+import type { CommandResult } from '../../state/RoomProvider';
+import type { OutboxMessage, RoomMessage } from '../../state/roomReducer';
+import { AskForm } from './AskForm';
+import { QuestionCard } from './QuestionCard';
+
+interface QuestionsPanelProps {
+  selfName: string;
+  isLurking: boolean;
+  canControl: boolean;
+  isLive: boolean;
+  chatLocked: boolean;
+  questions: Question[];
+  askedIds: string[];
+  votedIds: string[];
+  messages: RoomMessage[];
+  outbox: OutboxMessage[];
+  expandedIds: string[];
+  focusQuestionRequest?: { id: string; seq: number } | null;
+  askAnonymous: boolean;
+  onAskAnonymousChange: (isAnonymous: boolean) => void;
+  onToggleExpand: (questionId: string) => void;
+  onAskQuestion: (body: string, isAnonymous: boolean) => Promise<CommandResult>;
+  onVoteQuestion: (questionId: string, vote: boolean) => Promise<void>;
+  onAcceptAnswer: (questionId: string, messageId: string) => Promise<void>;
+  onSendAnswer: (questionId: string, body: string) => boolean;
+  onRetryMessage: (localId: string) => void;
+  onDeleteMessage: (localId: string) => void;
+}
+
+export const QuestionsPanel: React.FC<QuestionsPanelProps> = ({
+  selfName,
+  isLurking,
+  canControl,
+  isLive,
+  chatLocked,
+  questions,
+  askedIds,
+  votedIds,
+  messages,
+  outbox,
+  expandedIds,
+  focusQuestionRequest,
+  askAnonymous,
+  onAskAnonymousChange,
+  onToggleExpand,
+  onAskQuestion,
+  onVoteQuestion,
+  onAcceptAnswer,
+  onSendAnswer,
+  onRetryMessage,
+  onDeleteMessage,
+}) => {
+  const [votingIds, setVotingIds] = useState<ReadonlySet<string>>(() => new Set());
+  const votingIdsRef = useRef<Set<string>>(new Set());
+  const cardRefs = useRef<Record<string, HTMLElement | null>>({});
+  const answersButtonRefs = useRef<Record<string, HTMLButtonElement | null>>({});
+
+  const sortedQuestions = useMemo(() => sortQuestions(questions), [questions]);
+
+  useEffect(() => {
+    if (!focusQuestionRequest) return;
+    const card = cardRefs.current[focusQuestionRequest.id];
+    const btn = answersButtonRefs.current[focusQuestionRequest.id];
+    if (card && typeof card.scrollIntoView === 'function') {
+      card.scrollIntoView({ block: 'nearest' });
+    }
+    btn?.focus();
+  }, [focusQuestionRequest]);
+
+  async function handleVote(questionId: string, vote: boolean): Promise<void> {
+    if (votingIdsRef.current.has(questionId)) return;
+    votingIdsRef.current.add(questionId);
+    setVotingIds(new Set(votingIdsRef.current));
+    try {
+      await onVoteQuestion(questionId, vote);
+    } finally {
+      votingIdsRef.current.delete(questionId);
+      setVotingIds(new Set(votingIdsRef.current));
+    }
+  }
+
+  return (
+    <section
+      aria-label="Questions"
+      className="flex-1 min-h-0 flex flex-col overflow-hidden bg-surface-1"
+    >
+      <div className="flex-1 min-h-0 overflow-y-auto p-4">
+        {!isLurking && (
+          <AskForm
+            selfName={selfName}
+            isAnonymous={askAnonymous}
+            onAnonymousChange={onAskAnonymousChange}
+            onAsk={onAskQuestion}
+          />
+        )}
+
+        {sortedQuestions.length === 0 ? (
+          <p className="text-sm text-fg-muted py-4">No questions yet.</p>
+        ) : (
+          <div className="divide-y divide-line">
+            {sortedQuestions.map((question) => {
+              const isOwn = askedIds.includes(question.id);
+              const hasVoted = votedIds.includes(question.id);
+              const { answers, loadedCount } = answersOf(
+                question.id,
+                messages,
+                question.acceptedAnswer,
+              );
+              const pendingAnswers = outbox.filter((item) => item.questionId === question.id);
+
+              return (
+                <QuestionCard
+                  key={question.id}
+                  question={question}
+                  isOwn={isOwn}
+                  hasVoted={hasVoted}
+                  canVoteQuestion={canVote(question.id, askedIds, isLurking)}
+                  canAcceptAnswer={canAccept(question.id, askedIds, canControl, isLurking)}
+                  isLurking={isLurking}
+                  isLive={isLive}
+                  chatLocked={chatLocked}
+                  isExpanded={expandedIds.includes(question.id)}
+                  isVoting={votingIds.has(question.id)}
+                  answers={answers}
+                  loadedCount={loadedCount}
+                  pendingAnswers={pendingAnswers}
+                  onToggleExpand={onToggleExpand}
+                  onVote={(id, vote) => void handleVote(id, vote)}
+                  onAcceptAnswer={(qId, msgId) => void onAcceptAnswer(qId, msgId)}
+                  onSendAnswer={onSendAnswer}
+                  onRetryMessage={onRetryMessage}
+                  onDeleteMessage={onDeleteMessage}
+                  cardRef={(el) => {
+                    cardRefs.current[question.id] = el;
+                  }}
+                  answersButtonRef={(el) => {
+                    answersButtonRefs.current[question.id] = el;
+                  }}
+                />
+              );
+            })}
+          </div>
+        )}
+      </div>
+    </section>
+  );
+};

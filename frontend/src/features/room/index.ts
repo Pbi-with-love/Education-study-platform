@@ -1,4 +1,13 @@
-export { RoomProvider, useRoom } from './state/RoomProvider';
+export { RoomProvider, useRoom, type CommandResult } from './state/RoomProvider';
+export { afterStay, type StayEndCause } from './state/afterStay';
+export { goalRows, toGoalPayload, goalProgressText } from './state/goals';
+export {
+  sortQuestions,
+  answersOf,
+  canVote,
+  canAccept,
+  openCount,
+} from './state/questions';
 export { initialCreateForm } from './constants';
 export { useLobby } from './hooks/useLobby';
 export { UnauthenticatedView } from './components/UnauthenticatedView';

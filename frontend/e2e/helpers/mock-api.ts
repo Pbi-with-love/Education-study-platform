@@ -4,6 +4,7 @@ import {
   fixtureKnowledgeFeed,
   fixtureLastSession,
   fixtureLobby,
+  fixtureSessionSummary,
   fixtureSkillTree,
   fixtureTrendingTopics,
   fixtureUser,
@@ -122,6 +123,10 @@ export async function installMockApi(page: Page) {
 
     if (method === 'POST' && path === '/api/rooms/room-1/leave') {
       return json(200, { ok: true, message: 'Left room successfully.' });
+    }
+
+    if (method === 'GET' && /^\/api\/sessions\/[^/]+\/summary$/.test(path)) {
+      return json(200, fixtureSessionSummary);
     }
 
     return json(404, { ok: false, message: `Unmocked endpoint: ${method} ${path}` });

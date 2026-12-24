@@ -1,18 +1,20 @@
 import React from 'react';
-import { MessageSquare, Users, Video } from 'lucide-react';
+import { HelpCircle, MessageSquare, Users, Video } from 'lucide-react';
 import type { MobileTab } from '../types';
 
 interface MobileNavProps {
   activeTab: MobileTab;
   onSelectMobileTab: (tab: MobileTab) => void;
+  questionOpenCount?: number;
 }
 
 export const MobileNav: React.FC<MobileNavProps> = ({
   activeTab,
   onSelectMobileTab,
+  questionOpenCount = 0,
 }) => {
   const tabClass = (tab: MobileTab) =>
-    `flex-1 min-h-11 rounded-xl flex items-center justify-center gap-2 text-sm font-bold ${
+    `flex-1 min-w-0 min-h-11 rounded-xl px-1 py-1 flex flex-col items-center justify-center gap-1 text-xs font-bold ${
       activeTab === tab
         ? 'bg-surface-3 text-fg hover:bg-surface-3-hover active:bg-surface-3-active'
         : 'text-fg-muted hover:bg-surface-2 hover:text-fg active:bg-surface-1'
@@ -21,7 +23,7 @@ export const MobileNav: React.FC<MobileNavProps> = ({
   return (
     <nav
       aria-label="Study room views"
-      className="lg:hidden shrink-0 bg-surface-1 border-b border-line px-4 py-1 flex items-center gap-2"
+      className="lg:hidden shrink-0 bg-surface-1 border-b border-line px-2 py-1 flex items-center gap-1"
     >
       <button
         type="button"
@@ -30,7 +32,7 @@ export const MobileNav: React.FC<MobileNavProps> = ({
         className={tabClass('people')}
       >
         <Users size={16} aria-hidden="true" />
-        People
+        <span>People</span>
       </button>
       <button
         type="button"
@@ -39,7 +41,7 @@ export const MobileNav: React.FC<MobileNavProps> = ({
         className={tabClass('video')}
       >
         <Video size={16} aria-hidden="true" />
-        Video
+        <span>Video</span>
       </button>
       <button
         type="button"
@@ -48,7 +50,21 @@ export const MobileNav: React.FC<MobileNavProps> = ({
         className={tabClass('chat')}
       >
         <MessageSquare size={16} aria-hidden="true" />
-        Chat
+        <span>Chat</span>
+      </button>
+      <button
+        type="button"
+        aria-pressed={activeTab === 'questions'}
+        onClick={() => onSelectMobileTab('questions')}
+        className={tabClass('questions')}
+      >
+        <span className="inline-flex items-center gap-1">
+          <HelpCircle size={16} aria-hidden="true" />
+          {questionOpenCount > 0 && (
+            <span className="tabular-nums">{questionOpenCount}</span>
+          )}
+        </span>
+        <span>Questions</span>
       </button>
     </nav>
   );

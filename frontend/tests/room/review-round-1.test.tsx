@@ -356,7 +356,9 @@ describe('Spec 022 Review Round 1', () => {
 
       expect(abortedSignal?.aborted).toBe(true);
       expect(caught).toBeInstanceOf(Error);
-      expect(caught.status).toBeUndefined();
+      if (caught instanceof Error) {
+        expect(caught.status).toBeUndefined();
+      }
 
       // Next attempt succeeds cleanly (lock/promise released)
       const res = await refreshSession();

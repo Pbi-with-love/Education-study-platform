@@ -1,9 +1,14 @@
-import React from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { Mic, MicOff, Users, Video, VideoOff } from 'lucide-react';
-import type { AuthUser, ParticipantStatus } from '@nexus/contracts';
+import type { AuthUser, Goal, GoalInput, ParticipantStatus } from '@nexus/contracts';
 import { Badge } from '../../../components/ui/badge';
+import { Button } from '../../../components/ui/button';
 import { STATUS_CONFIG } from '../constants';
+import { goalRows } from '../state/goals';
+import type { CommandResult } from '../state/RoomProvider';
 import type { MobileTab, RoomParticipant } from '../types';
+import { GoalForm } from './goals/GoalForm';
+import { GoalList } from './goals/GoalList';
 
 interface ParticipantsSidebarProps {
   currentUser: AuthUser;
@@ -16,6 +21,15 @@ interface ParticipantsSidebarProps {
   isMicOn: boolean;
   isCameraOn: boolean;
   activeTab: MobileTab;
+  goalsByUserId: Record<string, Goal[]>;
+  seenNames: Record<string, string>;
+  stripDismissed: boolean;
+  isGoalFormOpen: boolean;
+  goalFormFocusKey: number;
+  onOpenGoalForm: () => void;
+  onCloseGoalForm: () => void;
+  onSetGoals: (goals: GoalInput[]) => Promise<CommandResult>;
+  onToggleGoal: (goalId: string, done: boolean) => Promise<void>;
 }
 
 export const ParticipantsSidebar: React.FC<ParticipantsSidebarProps> = ({
@@ -29,8 +43,36 @@ export const ParticipantsSidebar: React.FC<ParticipantsSidebarProps> = ({
   isMicOn,
   isCameraOn,
   activeTab,
+  goalsByUserId,
+  seenNames,
+  stripDismissed,
+  isGoalFormOpen,
+  goalFormFocusKey,
+  onOpenGoalForm,
+  onCloseGoalForm,
+  onSetGoals,
+  onToggleGoal,
 }) => {
   const selfName = currentUser.displayName || currentUser.username;
+  const [busyGoalIds, setBusyGoalIds] = useState<ReadonlySet<string>>(() => new Set());
+  const busyGoalIdsRef = useRef<Set<string>>(new Set());
+
+  const { mine, present, leftEarlier } = useMemo(
+    () => goalRows(goalsByUserId, participants, currentUser.id, seenNames),
+    [goalsByUserId, participants, currentUser.id, seenNames],
+  );
+
+  async function handleToggleGoal(goalId: string, done: boolean): Promise<void> {
+    if (busyGoalIdsRef.current.has(goalId)) return;
+    busyGoalIdsRef.current.add(goalId);
+    setBusyGoalIds(new Set(busyGoalIdsRef.current));
+    try {
+      await onToggleGoal(goalId, done);
+    } finally {
+      busyGoalIdsRef.current.delete(goalId);
+      setBusyGoalIds(new Set(busyGoalIdsRef.current));
+    }
+  }
 
   return (
     <aside
@@ -98,12 +140,42 @@ export const ParticipantsSidebar: React.FC<ParticipantsSidebarProps> = ({
                 {isCameraOn ? 'Cam on' : 'Cam off'}
               </span>
             </div>
+
+            {isGoalFormOpen ? (
+              <GoalForm
+                key={goalFormFocusKey}
+                initialGoals={mine}
+                autoFocusFirst
+                onSave={async (goals) => {
+                  const res = await onSetGoals(goals);
+                  if (res.ok) {
+                    onCloseGoalForm();
+                  }
+                  return res;
+                }}
+                onCancel={onCloseGoalForm}
+              />
+            ) : mine.length > 0 ? (
+              <GoalList
+                goals={mine}
+                isOwn
+                isLurking={false}
+                busyGoalIds={busyGoalIds}
+                onToggleGoal={(id, done) => void handleToggleGoal(id, done)}
+                onEditGoals={onOpenGoalForm}
+              />
+            ) : stripDismissed || activeTab === 'people' ? (
+              <Button type="button" variant="soft" onClick={onOpenGoalForm} className="w-full">
+                Set goals
+              </Button>
+            ) : null}
           </div>
         )}
 
         {participants.map((p) => {
           const statusCfg = STATUS_CONFIG[p.status] || STATUS_CONFIG.reading;
           const name = p.displayName || p.username;
+          const pGoals = present[p.userId];
           return (
             <div key={p.userId} className="py-4 space-y-2">
               <div className="flex items-center gap-3 min-w-0">
@@ -135,9 +207,27 @@ export const ParticipantsSidebar: React.FC<ParticipantsSidebarProps> = ({
                   {p.isMicOn ? 'Mic' : 'Muted'}
                 </span>
               </div>
+
+              {pGoals && pGoals.length > 0 && <GoalList goals={pGoals} />}
             </div>
           );
         })}
+
+        {leftEarlier.length > 0 && (
+          <div className="py-4 space-y-3">
+            <p className="text-xs font-bold text-fg-muted">Left earlier</p>
+            <div className="space-y-3">
+              {leftEarlier.map((entry) => (
+                <div key={entry.userId} className="space-y-1">
+                  <p className="text-sm font-bold text-fg truncate" title={entry.name}>
+                    {entry.name}
+                  </p>
+                  <GoalList goals={entry.goals} />
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
     </aside>
   );

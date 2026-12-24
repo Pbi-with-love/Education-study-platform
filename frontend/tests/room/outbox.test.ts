@@ -3,7 +3,6 @@ import type { ChatMessage, RoomSnapshot } from '@nexus/contracts';
 import {
   initialRoomState,
   roomReducer,
-  type RoomAction,
   type RoomState,
 } from '../../src/features/room/state/roomReducer';
 import { fixturePublicRoom, fixtureSnapshot, fixtureUser } from '../helpers/fixtures';
@@ -20,6 +19,7 @@ function makeChatMsg(id: string, body: string, senderUserId = ME): ChatMessage &
 } {
   return {
     id,
+    questionId: null,
     roomId: ROOM_ID,
     sessionId: SESSION_ID,
     body,
@@ -48,11 +48,7 @@ function makeLiveState(initialMessages: ChatMessage[] = []): RoomState {
   return s;
 }
 
-type ReducerWithOutbox = (state: RoomState, action: RoomAction | Record<string, unknown>) => RoomState & {
-  outbox?: Array<{ localId: string; body: string; state: 'sending' | 'failed'; reason?: string }>;
-};
-
-const run = roomReducer as unknown as ReducerWithOutbox;
+const run = roomReducer;
 
 describe('features/room/state outbox (roomReducer)', () => {
   it.each([
@@ -199,6 +195,7 @@ describe('features/room/state outbox (roomReducer)', () => {
             body: 'lost in drop',
             state: 'failed',
             reason: 'We could not confirm this message.',
+            unconfirmed: true,
           },
         ]);
       },
@@ -221,6 +218,7 @@ describe('features/room/state outbox (roomReducer)', () => {
             body: 'repeat me',
             state: 'failed',
             reason: 'We could not confirm this message.',
+            unconfirmed: true,
           },
         ]);
       },
@@ -244,6 +242,7 @@ describe('features/room/state outbox (roomReducer)', () => {
             body: 'dup',
             state: 'failed',
             reason: 'We could not confirm this message.',
+            unconfirmed: true,
           },
         ]);
         expect(s.messages.filter((m) => m.body === 'dup')).toHaveLength(1);
@@ -385,6 +384,7 @@ describe('features/room/state outbox (roomReducer)', () => {
             body: 'same',
             state: 'failed',
             reason: 'Request timed out. Please try again.',
+            unconfirmed: true,
           },
         ]);
 
@@ -401,6 +401,7 @@ describe('features/room/state outbox (roomReducer)', () => {
             body: 'same',
             state: 'failed',
             reason: 'Request timed out. Please try again.',
+            unconfirmed: true,
           },
         ]);
       },
@@ -441,6 +442,22 @@ describe('features/room/state outbox (roomReducer)', () => {
             reason: 'Chat is locked during PROBLEM phase.',
           },
         ]);
+      },
+    },
+    {
+      name: 'stores unconfirmed flag on outbox items without a separate unconfirmedOutboxIds list',
+      runCase: () => {
+        expect('unconfirmedOutboxIds' in initialRoomState).toBe(false);
+        let s = makeLiveState();
+        s = run(s, { type: 'OUTBOX_ENQUEUE', localId: 'loc-1', body: 'flag check' });
+        s = run(s, {
+          type: 'OUTBOX_ACK_FAIL',
+          localId: 'loc-1',
+          reason: 'Request timed out. Please try again.',
+          unconfirmed: true,
+        });
+        expect('unconfirmedOutboxIds' in s).toBe(false);
+        expect(s.outbox[0]?.unconfirmed).toBe(true);
       },
     },
   ])('$name', ({ runCase }) => {

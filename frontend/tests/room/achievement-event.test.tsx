@@ -20,6 +20,7 @@ import {
   fixtureLastSession,
   fixtureLobby,
   fixtureOtherUser,
+  fixtureSessionSummary,
   fixtureSkillTree,
   fixtureSnapshot,
   fixtureTrendingTopics,
@@ -76,6 +77,10 @@ describe('achievement:unlocked socket event (<App />)', () => {
       'POST /api/rooms/room-1/leave': {
         status: 200,
         body: { ok: true, message: 'Left room successfully.' },
+      },
+      'GET /api/sessions/session-1/summary': {
+        status: 200,
+        body: fixtureSessionSummary,
       },
     });
   });
@@ -160,6 +165,9 @@ describe('achievement:unlocked socket event (<App />)', () => {
       expect(screen.queryByText('First Room')).not.toBeInTheDocument();
     });
     await user.click(screen.getByRole('button', { name: /^Leave$/i }));
+    await waitFor(() => expect(window.location.pathname).toBe('/sessions/session-1/summary'));
+    await user.click(await screen.findByRole('button', { name: /Back to rooms/i }));
+    await waitFor(() => expect(window.location.pathname).toBe('/rooms'));
     expect(await screen.findByText('Create a new room')).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: /^Join room$/i }));

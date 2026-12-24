@@ -3,7 +3,7 @@ import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { matchPath, useLocation, useNavigate, useOutlet, useSearchParams } from 'react-router';
 import Sidebar from '../components/layout/Sidebar';
 import Topbar from '../components/layout/Topbar';
-import { RoomProvider, useRoom } from '../features/room';
+import { afterStay, RoomProvider, useRoom, type StayEndCause } from '../features/room';
 import StudyRoom from '../pages/StudyRoom';
 import { useSession } from './session';
 import type { ScreenId } from '../types/ui';
@@ -32,6 +32,7 @@ function getScreenFromPath(pathname: string): ScreenId {
   if (matchPath('/explore', pathname)) return 'explore';
   if (matchPath('/dashboard', pathname)) return 'dashboard';
   if (matchPath('/profile', pathname)) return 'profile';
+  if (matchPath('/sessions/:sessionId/summary', pathname)) return 'summary';
   if (isRoomsPath(pathname)) return 'study';
   if (matchPath('/login', pathname) || matchPath('/register', pathname)) return 'login';
   return 'landing';
@@ -49,12 +50,16 @@ function getPageTitle(screen: ScreenId): string {
       return 'Neural Profile';
     case 'study':
       return 'Active Study Room';
+    case 'summary':
+      return 'Session Summary';
     default:
       return '';
   }
 }
 
-const AppShellContent: React.FC = () => {
+const AppShellContent: React.FC<{ skipLobbyRedirectRef: React.MutableRefObject<boolean> }> = ({
+  skipLobbyRedirectRef,
+}) => {
   const { currentUser, handleLogout } = useSession();
   const { room } = useRoom();
   const location = useLocation();
@@ -87,7 +92,8 @@ const AppShellContent: React.FC = () => {
     (currentScreen === 'explore' ||
       currentScreen === 'dashboard' ||
       currentScreen === 'profile' ||
-      currentScreen === 'study');
+      currentScreen === 'study' ||
+      currentScreen === 'summary');
 
   const searchQuery = isExploreRoute ? (searchParams.get('q') ?? '') : '';
 
@@ -142,14 +148,22 @@ const AppShellContent: React.FC = () => {
     prevActiveRoomIdRef.current = effectiveActiveRoomId;
 
     if (prev === effectiveActiveRoomId) return;
-    if (!isRoomsPath(pathnameRef.current)) return;
 
     if (effectiveActiveRoomId) {
+      skipLobbyRedirectRef.current = false;
+      if (!isRoomsPath(pathnameRef.current)) return;
       void navigate(`/rooms/${encodeURIComponent(effectiveActiveRoomId)}`, { replace: true });
-    } else {
-      void navigate('/rooms', { replace: true });
+      return;
     }
-  }, [effectiveActiveRoomId, navigate]);
+
+    if (skipLobbyRedirectRef.current) {
+      skipLobbyRedirectRef.current = false;
+      return;
+    }
+
+    if (!isRoomsPath(pathnameRef.current)) return;
+    void navigate('/rooms', { replace: true });
+  }, [effectiveActiveRoomId, navigate, skipLobbyRedirectRef]);
 
   // Enforce single room: navigating to /rooms/other while in a room replaces back to active room
   useEffect(() => {
@@ -208,7 +222,11 @@ const AppShellContent: React.FC = () => {
                 {!isRoomsRoute && outlet && (
                   <motion.div
                     key={pageKey}
-                    initial={prefersReducedMotion ? false : { opacity: 0 }}
+                    initial={
+                      prefersReducedMotion || currentScreen === 'summary'
+                        ? false
+                        : { opacity: 0 }
+                    }
                     animate={{ opacity: 1 }}
                     transition={{ duration: prefersReducedMotion ? 0 : 0.2 }}
                   >
@@ -218,16 +236,18 @@ const AppShellContent: React.FC = () => {
               </AnimatePresence>
             )}
 
-            {/* StudyRoom stays mounted for the whole login to preserve room connection */}
-            <div className={isRoomsRoute ? '' : 'hidden'}>
-              <StudyRoom
-                currentUser={currentUser}
-                onRequireLogin={() => navigate('/login')}
-                isActive={isRoomsRoute}
-                urlRoomId={urlRoomId}
-                onBackToRooms={() => navigate('/rooms')}
-              />
-            </div>
+            {/* StudyRoom stays mounted while on /rooms or while in an active room */}
+            {(isRoomsRoute || Boolean(effectiveActiveRoomId)) && (
+              <div className={isRoomsRoute ? '' : 'hidden'}>
+                <StudyRoom
+                  currentUser={currentUser}
+                  onRequireLogin={() => navigate('/login')}
+                  isActive={isRoomsRoute}
+                  urlRoomId={urlRoomId}
+                  onBackToRooms={() => navigate('/rooms')}
+                />
+              </div>
+            )}
           </div>
         </div>
       </div>
@@ -238,6 +258,7 @@ const AppShellContent: React.FC = () => {
 export const AppShell: React.FC = () => {
   const { currentUser, handleSessionLost } = useSession();
   const navigate = useNavigate();
+  const skipLobbyRedirectRef = useRef(false);
 
   const onSessionLost = useCallback(
     (roomId: string, message: string) => {
@@ -250,9 +271,31 @@ export const AppShell: React.FC = () => {
     [handleSessionLost, navigate],
   );
 
+  const onStayEnded = useCallback(
+    (info: {
+      sessionId: string | null;
+      cause: StayEndCause;
+      isLurking: boolean;
+      message?: string;
+    }) => {
+      if (afterStay(info.cause, info.isLurking) === 'summary' && info.sessionId) {
+        skipLobbyRedirectRef.current = true;
+        void navigate(`/sessions/${encodeURIComponent(info.sessionId)}/summary`, {
+          replace: true,
+          state: info.message ? { hostMessage: info.message } : undefined,
+        });
+      }
+    },
+    [navigate],
+  );
+
   return (
-    <RoomProvider currentUser={currentUser} onSessionLost={onSessionLost}>
-      <AppShellContent />
+    <RoomProvider
+      currentUser={currentUser}
+      onSessionLost={onSessionLost}
+      onStayEnded={onStayEnded}
+    >
+      <AppShellContent skipLobbyRedirectRef={skipLobbyRedirectRef} />
     </RoomProvider>
   );
 };

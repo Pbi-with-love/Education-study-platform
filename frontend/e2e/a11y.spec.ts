@@ -294,9 +294,11 @@ test.describe('Frontend accessibility and responsive audit (Spec 003)', () => {
       await assertNoHorizontalOverflow(page);
     }
 
-    // Leave goes straight to lobby with no dialog
+    // Leave opens summary with no dialog, then Back to rooms returns to lobby
     await page.setViewportSize(DESKTOP);
     await page.getByRole('button', { name: /^Leave$/i }).click();
+    await expect(page).toHaveURL(/\/sessions\/session-1\/summary$/);
+    await page.getByRole('button', { name: /Back to rooms/i }).click();
     await expect(page.getByText('Create a new room')).toBeVisible();
   });
 });

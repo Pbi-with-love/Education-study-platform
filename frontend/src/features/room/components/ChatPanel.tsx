@@ -1,7 +1,7 @@
-import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { AlertCircle, MessageSquare, Send } from 'lucide-react';
-import type { AuthUser, ReactionType } from '@nexus/contracts';
+import type { AuthUser, Question, ReactionType } from '@nexus/contracts';
 import { Button } from '../../../components/ui/button';
 import { Input } from '../../../components/ui/input';
 import { Label } from '../../../components/ui/label';
@@ -10,8 +10,13 @@ import { formatTime } from '../format';
 import type { OutboxMessage, RoomMessage } from '../state/roomReducer';
 import type { MobileTab } from '../types';
 
+function formatQuestionSnippet(body: string): string {
+  return body.length > 80 ? `${body.slice(0, 77)}...` : body;
+}
+
 interface ChatPanelProps {
   isActive?: boolean;
+  isVisible?: boolean;
   activeTab: MobileTab;
   chatLocked: boolean;
   messages: RoomMessage[];
@@ -20,16 +25,19 @@ interface ChatPanelProps {
   isLive: boolean;
   chatContext: string;
   chatInput: string;
+  questions?: Question[];
   onChatContextChange: (emoji: string) => void;
   onChatInputChange: (value: string) => void;
   onSendMessage: (event: FormEvent) => void;
   onReaction: (messageId: string, reaction: ReactionType) => void;
   onRetryMessage: (localId: string) => void;
   onDeleteMessage: (localId: string) => void;
+  onOpenQuestion?: (questionId: string) => void;
 }
 
 export const ChatPanel: React.FC<ChatPanelProps> = ({
   isActive = true,
+  isVisible = true,
   activeTab,
   chatLocked,
   messages,
@@ -38,14 +46,20 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
   isLive,
   chatContext,
   chatInput,
+  questions = [],
   onChatContextChange,
   onChatInputChange,
   onSendMessage,
   onReaction,
   onRetryMessage,
   onDeleteMessage,
+  onOpenQuestion,
 }) => {
   const currentUserId = currentUser.id;
+  const questionById = useMemo(
+    () => new Map(questions.map((q) => [q.id, q])),
+    [questions],
+  );
   const listRef = useRef<HTMLDivElement | null>(null);
   const isAtBottomRef = useRef(true);
   const savedScrollTopRef = useRef<number | null>(null);
@@ -99,7 +113,7 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
     } else if (savedScrollTopRef.current !== null) {
       list.scrollTop = savedScrollTopRef.current;
     }
-  }, [activeTab, chatLocked, currentUserId, isActive, messages, outbox.length]);
+  }, [activeTab, chatLocked, currentUserId, isActive, isVisible, messages, outbox.length]);
 
   useEffect(() => {
     const list = listRef.current;
@@ -142,11 +156,7 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
   };
 
   return (
-    <aside
-      className={`bg-surface-1 lg:border-l border-line flex-col min-h-0 min-w-0 overflow-hidden ${
-        activeTab === 'chat' ? 'flex' : 'hidden lg:flex'
-      }`}
-    >
+    <aside className="flex-1 min-h-0 flex flex-col overflow-hidden bg-surface-1">
       <div className="sr-only lg:not-sr-only lg:shrink-0 lg:p-4 lg:border-b lg:border-line">
         <p className="text-base font-bold text-fg flex items-center gap-2">
           <MessageSquare size={18} className="text-accent shrink-0" aria-hidden="true" />
@@ -160,6 +170,9 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
       <div ref={listRef} className="flex-1 min-h-0 overflow-y-auto p-4 space-y-4">
         {messages.map((message) => {
           const isOwn = message.senderUserId === currentUserId;
+          const linkedQuestion = message.questionId
+            ? questionById.get(message.questionId)
+            : undefined;
 
           return (
             <div key={message.id}>
@@ -186,6 +199,15 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
                       isOwn ? 'bg-primary-tint text-fg rounded-tr-lg' : 'bg-surface-2 text-fg rounded-tl-lg'
                     }`}
                   >
+                    {linkedQuestion && (
+                      <button
+                        type="button"
+                        onClick={() => onOpenQuestion?.(linkedQuestion.id)}
+                        className="block w-full text-left text-xs text-primary underline mb-1 min-h-11 py-1 break-words"
+                      >
+                        Answer to: {formatQuestionSnippet(linkedQuestion.body)}
+                      </button>
+                    )}
                     {message.body}
                   </div>
                 </div>
@@ -223,13 +245,14 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
           );
         })}
 
-        <div
-          aria-live="polite"
-          className={outbox.length > 0 ? 'space-y-4' : '!mt-0 h-0 overflow-hidden'}
-        >
-          {outbox.map((item) => {
+        {outbox.length > 0 && (
+          <div className="space-y-4">
+            {outbox.map((item) => {
             const isFailed = item.state === 'failed';
             const senderName = currentUser.displayName || currentUser.username || '';
+            const linkedQuestion = item.questionId
+              ? questionById.get(item.questionId)
+              : undefined;
 
             return (
               <div key={item.localId}>
@@ -249,10 +272,19 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
                           : 'bg-primary-tint text-fg opacity-80'
                       }`}
                     >
+                      {linkedQuestion && (
+                        <button
+                          type="button"
+                          onClick={() => onOpenQuestion?.(linkedQuestion.id)}
+                          className="block w-full text-left text-xs text-primary underline mb-1 min-h-11 py-1 break-words"
+                        >
+                          Answer to: {formatQuestionSnippet(linkedQuestion.body)}
+                        </button>
+                      )}
                       {item.body}
                     </div>
-                    {isFailed ? (
-                      <>
+                    <div aria-live="polite">
+                      {isFailed ? (
                         <p className="text-xs text-danger mt-1 flex items-center gap-1 justify-end flex-wrap text-right">
                           <AlertCircle size={14} className="shrink-0" aria-hidden="true" />
                           <span>Not sent</span>
@@ -263,24 +295,26 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
                             </>
                           ) : null}
                         </p>
-                        <div className="flex items-center justify-end gap-2 mt-2 flex-wrap">
-                          <Button
-                            type="button"
-                            variant="secondary"
-                            disabled={!isLive}
-                            onClick={() => onRetryMessage(item.localId)}
-                          >
-                            Retry
-                          </Button>
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            onClick={() => onDeleteMessage(item.localId)}
-                          >
-                            Delete
-                          </Button>
-                        </div>
-                      </>
+                      ) : null}
+                    </div>
+                    {isFailed ? (
+                      <div className="flex items-center justify-end gap-2 mt-2 flex-wrap">
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          disabled={!isLive}
+                          onClick={() => onRetryMessage(item.localId)}
+                        >
+                          Retry
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          onClick={() => onDeleteMessage(item.localId)}
+                        >
+                          Delete
+                        </Button>
+                      </div>
                     ) : (
                       <p className="text-xs text-fg-muted mt-1 flex items-center gap-1 justify-end">
                         Sending...
@@ -291,7 +325,8 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
               </div>
             );
           })}
-        </div>
+          </div>
+        )}
       </div>
 
       {hasUnread && (

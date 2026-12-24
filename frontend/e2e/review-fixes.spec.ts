@@ -43,6 +43,8 @@ test.describe('Spec 021 review fixes: stacked toasts and same look', () => {
 
     // Leave and rejoin for second unlock
     await page.getByRole('button', { name: /^Leave$/i }).click();
+    await expect(page).toHaveURL(/\/sessions\/session-1\/summary$/);
+    await page.getByRole('button', { name: /Back to rooms/i }).click();
     await expect(page.getByText('Create a new room')).toBeVisible();
 
     await page.getByRole('button', { name: 'Join room', exact: true }).click();

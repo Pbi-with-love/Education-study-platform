@@ -58,6 +58,7 @@ function makeParticipant(userId: string, overrides: Partial<LiveParticipant> = {
 function makeMsg(id: string, createdAt: string, body = `Body ${id}`) {
   return {
     id,
+    questionId: null,
     body,
     messageType: 'text' as const,
     createdAt,
@@ -186,6 +187,7 @@ describe('features/room/state/roomReducer', () => {
         type: 'EVENT_CHAT_NEW',
         payload: {
           id: '3f1c7a90-4b2e-4f1a-8c3d-9e2b1a0c4d5e',
+          questionId: null,
           roomId,
           sessionId: 'session-1',
           body: 'Server UUID message',
@@ -200,6 +202,7 @@ describe('features/room/state/roomReducer', () => {
         type: 'EVENT_CHAT_NEW',
         payload: {
           id: '3f1c7a90-4b2e-4f1a-8c3d-9e2b1a0c4d5e',
+          questionId: null,
           roomId: otherRoomId,
           sessionId: 'session-1',
           body: 'Wrong room message',

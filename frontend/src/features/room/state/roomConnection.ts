@@ -440,16 +440,29 @@ export function createRoomConnection(options: RoomConnectionOptions): RoomConnec
       onAchievementUnlocked?.(payload);
     };
 
-    const onManagerClose = () => {
-      if (!active || live || !inFlightAttempt || s.connected) return;
-      inFlightAttempt = false;
-      scheduleNextAttempt();
+    const onGoalUpdated: ServerToClientEvents['goal:updated'] = (payload) => {
+      if (!active) return;
+      onDispatch({ type: 'EVENT_GOAL_UPDATED', payload });
+    };
+
+    const onQuestionUpdated: ServerToClientEvents['question:updated'] = (payload) => {
+      if (!active) return;
+      onDispatch({ type: 'EVENT_QUESTION_UPDATED', payload });
+    };
+
+    const onQuestionMine: ServerToClientEvents['question:mine'] = (payload) => {
+      if (!active) return;
+      onDispatch({ type: 'EVENT_QUESTION_MINE', payload });
+    };
+
+    const onSessionEnded: ServerToClientEvents['session:ended'] = (payload) => {
+      if (!active) return;
+      onDispatch({ type: 'EVENT_SESSION_ENDED', payload });
     };
 
     s.on('connect', onConnect);
     s.on('disconnect', onDisconnect);
     s.on('connect_error', onConnectError);
-    s.io?.on('close', onManagerClose);
     s.on('participant:joined', onParticipantJoined);
     s.on('participant:updated', onParticipantUpdated);
     s.on('participant:left', onParticipantLeft);
@@ -463,12 +476,15 @@ export function createRoomConnection(options: RoomConnectionOptions): RoomConnec
     s.on('room:closed', onRoomClosed);
     s.on('member:removed', onMemberRemoved);
     s.on('achievement:unlocked', onAchievementUnlockedEvent);
+    s.on('goal:updated', onGoalUpdated);
+    s.on('question:updated', onQuestionUpdated);
+    s.on('question:mine', onQuestionMine);
+    s.on('session:ended', onSessionEnded);
 
     cleanupListeners = () => {
       s.off('connect', onConnect);
       s.off('disconnect', onDisconnect);
       s.off('connect_error', onConnectError);
-      s.io?.off('close', onManagerClose);
       s.off('participant:joined', onParticipantJoined);
       s.off('participant:updated', onParticipantUpdated);
       s.off('participant:left', onParticipantLeft);
@@ -482,6 +498,10 @@ export function createRoomConnection(options: RoomConnectionOptions): RoomConnec
       s.off('room:closed', onRoomClosed);
       s.off('member:removed', onMemberRemoved);
       s.off('achievement:unlocked', onAchievementUnlockedEvent);
+      s.off('goal:updated', onGoalUpdated);
+      s.off('question:updated', onQuestionUpdated);
+      s.off('question:mine', onQuestionMine);
+      s.off('session:ended', onSessionEnded);
     };
   }
 

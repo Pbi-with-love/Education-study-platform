@@ -35,10 +35,18 @@ const StudyRoom: React.FC<StudyRoomProps> = ({
     setErrorMessage('');
   }, [setErrorMessage, urlRoomId]);
 
+  useEffect(() => {
+    if (!roomCtx.room) {
+      setChatInput('');
+      setChatContext('💬');
+      setShowPomodoroMenu(false);
+    }
+  }, [roomCtx.room]);
+
   const lobbyState = useLobby({
     currentUser,
     onError: setErrorMessage,
-    active: isActive && !roomCtx.room && !urlRoomId,
+    active: isActive && !roomCtx.room && !urlRoomId && !roomCtx.isLeaving,
   });
 
   async function handleEnterRoom(targetRoomId: string, lurk = false): Promise<void> {
@@ -139,6 +147,7 @@ const StudyRoom: React.FC<StudyRoomProps> = ({
     <ActiveRoomView
       currentUser={currentUser}
       room={roomCtx.room}
+      sessionId={roomCtx.sessionId}
       connection={roomCtx.connection}
       isHost={roomCtx.isHost}
       canControl={roomCtx.canControl}
@@ -173,6 +182,17 @@ const StudyRoom: React.FC<StudyRoomProps> = ({
       isClosingRoom={roomCtx.isClosingRoom}
       onCloseRoom={() => void roomCtx.closeRoom()}
       onLeaveRoom={handleLeaveRoom}
+      goalsByUserId={roomCtx.goalsByUserId}
+      seenNames={roomCtx.seenNames}
+      onSetGoals={roomCtx.setGoals}
+      onToggleGoal={roomCtx.toggleGoal}
+      questions={roomCtx.questions}
+      askedIds={roomCtx.askedIds}
+      votedIds={roomCtx.votedIds}
+      onAskQuestion={roomCtx.askQuestion}
+      onVoteQuestion={roomCtx.voteQuestion}
+      onAcceptAnswer={roomCtx.acceptAnswer}
+      onSendAnswer={(questionId, body) => roomCtx.sendMessage(body, questionId)}
       messages={roomCtx.messages}
       outbox={roomCtx.outbox}
       chatLocked={roomCtx.chatLocked}

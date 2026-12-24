@@ -22,6 +22,7 @@ import type { AuthUser, UserProfileResponse } from '@nexus/contracts';
 
 interface ProfileProps {
   currentUser: AuthUser | null;
+  onOpenSummary?: (sessionId: string) => void;
 }
 
 const EMPTY_FORM: EditProfileForm = {
@@ -31,7 +32,7 @@ const EMPTY_FORM: EditProfileForm = {
   bio: '',
 };
 
-const Profile: React.FC<ProfileProps> = ({ currentUser }) => {
+const Profile: React.FC<ProfileProps> = ({ currentUser, onOpenSummary }) => {
   const queryClient = useQueryClient();
 
   const profileQuery = useQuery(userProfileQueryOptions);
@@ -165,7 +166,7 @@ const Profile: React.FC<ProfileProps> = ({ currentUser }) => {
         <div className="space-y-6 min-w-0">
           <SkillTreeSection skills={skills} />
           <AchievementsSection achievements={achievements} />
-          <ActivityFeedSection feed={feed} />
+          <ActivityFeedSection feed={feed} onOpenSummary={onOpenSummary} />
         </div>
       </section>
 

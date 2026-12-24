@@ -1,5 +1,6 @@
 import { queryOptions } from '@tanstack/react-query';
 import { getKnowledgeFeed, getLastSession, getRoomLobby } from './roomService';
+import { getSessionSummary } from './sessionService';
 import { getTrendingTopics } from './topicService';
 import {
   getUserAchievements,
@@ -53,3 +54,10 @@ export const userAchievementsQueryOptions = queryOptions({
   queryKey: ['me', 'achievements'],
   queryFn: getUserAchievements,
 });
+
+export function sessionSummaryQueryOptions(sessionId: string) {
+  return queryOptions({
+    queryKey: ['sessions', sessionId, 'summary'],
+    queryFn: () => getSessionSummary(sessionId),
+  });
+}
