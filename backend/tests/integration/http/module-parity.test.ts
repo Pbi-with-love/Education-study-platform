@@ -1,6 +1,7 @@
 import { test, expect, vi } from 'vitest';
 import pg from 'pg';
 import { api, register, createRoom, db } from '../../helpers/fixtures.ts';
+import { drain } from '../../helpers/events.ts';
 import { connect } from '../../helpers/socket.ts';
 const rooms = '/api/rooms';
 test('busy rooms outrank newest rooms, history keeps eight', async () => {
@@ -92,6 +93,7 @@ SELECT $1,$2,CASE WHEN n=50 THEN NULL WHEN n%2=0 THEN $3::uuid ELSE $4::uuid END
     '4',
     '3',
   ]);
+  await drain();
   expect((await api.get('/api/users/profile').set(guest.auth)).body.stats).toEqual({
     roomsJoined: 1,
     messagesSent: 25,
@@ -150,7 +152,7 @@ test('two and eight rows use equal query counts', async () => {
       [host.user.id, i === 1 ? null : host.user.id],
     );
     await db.query(
-      'INSERT INTO user_topic_progress(user_id,topic_id,proficiency_score) SELECT $1,id,$2 FROM topics WHERE slug=$3',
+      'INSERT INTO user_topic_progress(user_id,topic_id,total_minutes) SELECT $1,id,$2 FROM topics WHERE slug=$3',
       [host.user.id, i, 'parity' + i],
     );
     if (i === 2) first = await measure(i);

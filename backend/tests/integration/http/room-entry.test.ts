@@ -202,7 +202,6 @@ test('close after a join that committed first', async () => {
     repo: createSessionRepository(db),
     rooms: fake({}),
     recentMessages: vi.fn(),
-    unlockRoomMilestone: vi.fn(),
   });
   await createRoomRepository(db).transaction(async (client, tx) => {
     // The close transaction starts first, but the join gets the room lock first.

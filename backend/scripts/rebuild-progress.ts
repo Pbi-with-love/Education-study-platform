@@ -7,7 +7,8 @@ try {
 } catch (error) {
   const { code, message, syscall } = error as NodeJS.ErrnoException;
   // Network and sign-in errors name the host or the user, so only their code is shown.
-  console.error('Rebuild failed:', syscall || code?.startsWith('28') ? code : message);
+  const sensitive = syscall || code?.startsWith('28') || error instanceof AggregateError;
+  console.error('Rebuild failed:', (sensitive ? code : message || code) || 'Unknown error');
   process.exitCode = 1;
 } finally {
   await container.closeStores();

@@ -41,12 +41,7 @@ test('room lifecycle, history and knowledge feed', async () => {
     ok: true,
     room: { ...room, participantCount: 0 },
     sessionId,
-    unlockedAchievement: {
-      name: 'First Step',
-      description: 'Joined your first study room',
-      code: 'first_room',
-      rarity: 'common',
-    },
+    unlockedAchievement: null,
     messages: [
       {
         id: messageId,

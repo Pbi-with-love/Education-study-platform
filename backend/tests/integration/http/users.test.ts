@@ -1,6 +1,9 @@
+import { drain } from '../../helpers/events.ts';
+import { runJob } from '../../helpers/boot.ts';
 import { test, expect } from 'vitest';
 import { api, register, createRoom, str, iso, db, error } from '../../helpers/fixtures.ts';
 test('profile, updates, skill progress, activity, last session and achievements', async () => {
+  await drain();
   const host = await register();
   const { user, auth } = await register();
   const get = async (route: string) =>
@@ -51,16 +54,15 @@ test('profile, updates, skill progress, activity, last session and achievements'
       activeSessionId: room.activeSessionId,
     },
   });
-  const achievement = { ...join.body.unlockedAchievement, earned_at: iso };
+  expect(join.body.unlockedAchievement).toBeNull();
+  await runJob('events');
+  const achievement = { code: 'first_room', name: 'First Step', description: 'Joined your first study room',
+    rarity: 'common', earned_at: iso };
   expect((await get('profile')).achievements).toEqual([achievement]);
   expect(await get('achievements')).toEqual({
     ok: true,
     achievements: [{ ...achievement, icon_name: null }],
   });
-  await db.query(
-    "INSERT INTO user_topic_progress(user_id,topic_id) SELECT $1,id FROM topics WHERE slug='recursion'",
-    [user.id],
-  );
   expect(await get('skill-tree')).toEqual({
     ok: true,
     skills: [
@@ -70,7 +72,7 @@ test('profile, updates, skill progress, activity, last session and achievements'
         category: 'programming',
         proficiencyScore: 0,
         confidenceScore: 0,
-        sessionsJoined: 0,
+        sessionsJoined: 1,
         totalMinutes: 0,
       },
     ],
@@ -92,6 +94,8 @@ test('profile, updates, skill progress, activity, last session and achievements'
         actor_name: 'Bob',
         actor_avatar: user.avatarUrl,
       },
+      expect.objectContaining({ activity_type: 'achievement_earned', summary: 'Earned "First Step"',
+        metadata: { code: 'first_room', rarity: 'common' } }),
     ],
   });
   await db.query('DELETE FROM user_profiles WHERE user_id=$1', [user.id]);

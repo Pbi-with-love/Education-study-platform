@@ -4,6 +4,6 @@ import { createProgressService, type Dependencies } from './service.ts';
 import { createUserRoutes } from './http.ts';
 export function createProgressModule({ pool, ...deps }: Dependencies & { pool: Pool }) {
   const service = createProgressService({ ...deps, repo: createProgressRepository(pool) });
-  const { unlockRoomMilestone, eventHandlers, rebuild } = service;
-  return { userRoutes: createUserRoutes(service), unlockRoomMilestone, eventHandlers, rebuild };
+  const { eventHandlers, rebuild } = service;
+  return { userRoutes: createUserRoutes(service), eventHandlers, rebuild };
 }

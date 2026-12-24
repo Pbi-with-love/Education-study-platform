@@ -24,6 +24,7 @@ export function createRoomsModule({
     publicRoomIds,
     readAccess,
     roomTitles,
+    primaryTopics,
     topicsByIds,
     countJoinedRooms,
   } = service;
@@ -40,6 +41,7 @@ export function createRoomsModule({
     publicRoomIds,
     readAccess,
     roomTitles,
+    primaryTopics,
     topicsByIds,
     countJoinedRooms,
   };

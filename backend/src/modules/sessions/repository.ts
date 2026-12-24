@@ -12,12 +12,13 @@ export type TimerRow = {
 
 // The stays of user $1 merged per session, and their overlap with each segment of a focus timer.
 const TIMES = `WITH mine AS (
-  SELECT p.session_id, s.room_id, range_agg(tstzrange(p.joined_at, COALESCE(p.left_at,p.last_seen_at))) AS m
+  SELECT p.session_id, s.room_id, max(COALESCE(p.left_at,p.last_seen_at)) AS last_end,
+    range_agg(tstzrange(p.joined_at, COALESCE(p.left_at,p.last_seen_at))) AS m
   FROM session_participants p JOIN room_sessions s ON s.id=p.session_id
-  WHERE p.user_id=$1 AND COALESCE(p.left_at,p.last_seen_at) > p.joined_at
+  WHERE p.user_id=$1 AND COALESCE(p.left_at,p.last_seen_at) >= p.joined_at
   GROUP BY p.session_id, s.room_id
 ), focus AS (
-  SELECT c.id AS cycle_id,
+  SELECT c.id AS cycle_id, c.session_id,
     mine.m * tstzmultirange(tstzrange(g.started_at, GREATEST(g.started_at, COALESCE(g.ended_at,c.ends_at)))) AS m
   FROM mine
   JOIN pomodoro_cycles c ON c.session_id=mine.session_id AND c.cycle_type='focus'
@@ -26,6 +27,14 @@ const TIMES = `WITH mine AS (
 )`;
 const minutes = (column: 'study' | 'focus') =>
   `COALESCE(round(extract(epoch FROM (SELECT sum(upper(r)-lower(r)) FROM unnest(${column}) r))/60),0)::int`;
+
+// Postgres chooses the second occurrence of an ambiguous midnight. Try the
+// previous hour's offset too, accepting it only if it maps back to midnight.
+const midnight = (day: string) => {
+  const local = '(' + day + ')';
+  const earlier = `((${local} - interval '1 hour') AT TIME ZONE $2) + interval '1 hour'`;
+  return `CASE WHEN (${earlier}) AT TIME ZONE $2 = ${local} THEN ${earlier} ELSE ${local} AT TIME ZONE $2 END`;
+};
 
 function methods(db: Database) {
   return {
@@ -256,7 +265,7 @@ function methods(db: Database) {
       return db.query<{ date: string; studyMinutes: number; focusMinutes: number; rooms: number; streakDay: boolean }>(
         `${TIMES}, parts AS (
            SELECT d::date AS day, x.study, x.room_id,
-             x.r * tstzrange(d AT TIME ZONE $2, (d + interval '1 day') AT TIME ZONE $2) AS r
+             x.r * tstzrange(${midnight('d')}, ${midnight("d + interval '1 day'")}) AS r
            FROM (
              SELECT true AS study, room_id, unnest(m) AS r FROM mine
              UNION ALL SELECT false, NULL::uuid, unnest(m) FROM focus
@@ -283,6 +292,22 @@ function methods(db: Database) {
          WHERE $3::timestamptz IS NULL OR day >= ($3::timestamptz AT TIME ZONE $2)::date
          ORDER BY day`,
         [userId, timeZone, since],
+      );
+    },
+    studySessions(userId: string) {
+      return db.query<{
+        sessionId: string; roomId: string; studySeconds: number; focusSeconds: number; lastEndedAt: Date;
+        // Date loses the microseconds needed when writing the same timestamp back.
+        lastEndedAtIso: string;
+      }>(
+        `${TIMES}, focused AS (
+           SELECT session_id, range_agg(m) AS spans FROM focus GROUP BY session_id
+         )
+         SELECT session_id AS "sessionId", room_id AS "roomId", last_end AS "lastEndedAt",
+           to_char(last_end AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "lastEndedAtIso",
+           COALESCE((SELECT sum(extract(epoch FROM upper(r)-lower(r))) FROM unnest(m) r),0)::float8 AS "studySeconds",
+           COALESCE((SELECT sum(extract(epoch FROM upper(r)-lower(r))) FROM unnest(spans) r),0)::float8 AS "focusSeconds"
+         FROM mine LEFT JOIN focused USING (session_id)`, [userId],
       );
     },
     studyTotals(userId: string) {
