@@ -11,6 +11,7 @@ interface GoalListProps {
   busyGoalIds?: ReadonlySet<string>;
   onToggleGoal?: (goalId: string, done: boolean) => void;
   onEditGoals?: () => void;
+  editButtonRef?: React.Ref<HTMLButtonElement>;
 }
 
 export const GoalList: React.FC<GoalListProps> = ({
@@ -20,6 +21,7 @@ export const GoalList: React.FC<GoalListProps> = ({
   busyGoalIds,
   onToggleGoal,
   onEditGoals,
+  editButtonRef,
 }) => {
   const checkboxRefs = useRef<Record<string, HTMLInputElement | null>>({});
   const lastToggledIdRef = useRef<string | null>(null);
@@ -47,7 +49,13 @@ export const GoalList: React.FC<GoalListProps> = ({
       <div className="flex items-center justify-between gap-2 flex-wrap">
         <p className="text-xs text-fg-muted tabular-nums">{goalProgressText(goals)}</p>
         {canEdit && onEditGoals && (
-          <Button type="button" variant="ghost" className="text-xs px-2" onClick={onEditGoals}>
+          <Button
+            ref={editButtonRef}
+            type="button"
+            variant="ghost"
+            className="text-xs px-2"
+            onClick={onEditGoals}
+          >
             Edit goals
           </Button>
         )}
@@ -65,7 +73,7 @@ export const GoalList: React.FC<GoalListProps> = ({
           if (canEdit) {
             return (
               <li key={goal.id}>
-                <label className="min-h-11 flex items-start gap-2 py-1 text-xs text-fg rounded-xl">
+                <label className="min-h-11 flex items-start gap-2 py-1 text-xs text-fg-muted hover:text-fg transition-colors duration-[var(--duration-interact)] ease-[var(--ease-interact)] rounded-xl">
                   <input
                     ref={(el) => {
                       checkboxRefs.current[goal.id] = el;
@@ -84,8 +92,8 @@ export const GoalList: React.FC<GoalListProps> = ({
                   <span
                     className={
                       goal.done
-                        ? 'line-through text-fg-muted break-words min-w-0'
-                        : 'text-fg break-words min-w-0'
+                        ? 'line-through break-words min-w-0'
+                        : 'break-words min-w-0'
                     }
                   >
                     {goal.text}

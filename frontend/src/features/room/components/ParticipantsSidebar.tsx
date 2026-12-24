@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Mic, MicOff, Users, Video, VideoOff } from 'lucide-react';
 import type { AuthUser, Goal, GoalInput, ParticipantStatus } from '@nexus/contracts';
 import { Badge } from '../../../components/ui/badge';
@@ -56,11 +56,21 @@ export const ParticipantsSidebar: React.FC<ParticipantsSidebarProps> = ({
   const selfName = currentUser.displayName || currentUser.username;
   const [busyGoalIds, setBusyGoalIds] = useState<ReadonlySet<string>>(() => new Set());
   const busyGoalIdsRef = useRef<Set<string>>(new Set());
+  const editGoalsButtonRef = useRef<HTMLButtonElement | null>(null);
+  const focusEditAfterSaveRef = useRef(false);
 
   const { mine, present, leftEarlier } = useMemo(
     () => goalRows(goalsByUserId, participants, currentUser.id, seenNames),
     [goalsByUserId, participants, currentUser.id, seenNames],
   );
+
+  useEffect(() => {
+    if (!focusEditAfterSaveRef.current || isGoalFormOpen || mine.length === 0) return;
+    focusEditAfterSaveRef.current = false;
+    if (!document.activeElement || document.activeElement === document.body) {
+      editGoalsButtonRef.current?.focus();
+    }
+  }, [isGoalFormOpen, mine.length]);
 
   async function handleToggleGoal(goalId: string, done: boolean): Promise<void> {
     if (busyGoalIdsRef.current.has(goalId)) return;
@@ -149,6 +159,7 @@ export const ParticipantsSidebar: React.FC<ParticipantsSidebarProps> = ({
                 onSave={async (goals) => {
                   const res = await onSetGoals(goals);
                   if (res.ok) {
+                    focusEditAfterSaveRef.current = true;
                     onCloseGoalForm();
                   }
                   return res;
@@ -163,6 +174,7 @@ export const ParticipantsSidebar: React.FC<ParticipantsSidebarProps> = ({
                 busyGoalIds={busyGoalIds}
                 onToggleGoal={(id, done) => void handleToggleGoal(id, done)}
                 onEditGoals={onOpenGoalForm}
+                editButtonRef={editGoalsButtonRef}
               />
             ) : stripDismissed || activeTab === 'people' ? (
               <Button type="button" variant="soft" onClick={onOpenGoalForm} className="w-full">
