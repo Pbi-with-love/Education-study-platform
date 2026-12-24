@@ -22,7 +22,7 @@ export function createDiscussionModule({
   io: RoomServer;
   identity: Pick<Identity, 'publicProfiles'>;
   rooms: Pick<Rooms, 'roomTitles' | 'publicRoomIds' | 'readAccess'>;
-  sessions: Pick<Sessions, 'lockDiscussion' | 'prepareController'>;
+  sessions: Pick<Sessions, 'lockDiscussion' | 'controller'>;
   phase: (roomId: string) => Promise<RoomPhase>;
 }) {
   const repo = createDiscussionRepository(pool);

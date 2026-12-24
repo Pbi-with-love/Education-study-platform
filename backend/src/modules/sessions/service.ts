@@ -144,9 +144,9 @@ export function createSessionService({
     return current.phase;
   }
 
-  async function controls(roomIds: string[], tx?: Database, knownRoles?: Awaited<ReturnType<Rooms['memberRoles']>>) {
+  async function controls(roomIds: string[], tx?: Database) {
     const [{ rows }, roles] = await Promise.all([
-      (tx ? repo.within(tx) : repo).controlStays(roomIds), knownRoles ?? rooms.memberRoles(roomIds, tx),
+      (tx ? repo.within(tx) : repo).controlStays(roomIds), rooms.memberRoles(roomIds, tx),
     ]);
     const byRoom = new Map<string, typeof rows>();
     for (const row of rows) {
@@ -256,7 +256,7 @@ export function createSessionService({
     closeAttendance: (roomId: string, userId: string, tx: Database) =>
       closeStays(roomId, tx, 'removal', userId),
     attendance,
-    controls, lockDiscussion, memberRoles: rooms.memberRoles,
+    controls, lockDiscussion,
     confirm,
     roster,
     leave: (roomId: string, userId: string) => finish(roomId, 'leave', userId),

@@ -1,5 +1,5 @@
 import type { Database } from '../../platform/db.ts';
-import type { Participant, RoomSnapshot } from '@nexus/contracts';
+import type { Participant, RoomSnapshot, ServerToClientEvents } from '@nexus/contracts';
 import { AppError, type Pipeline } from '../../platform/pipeline.ts';
 import type { RoomSocket, RoomServer } from '../../platform/socket.ts';
 import type { Departure, QuestionPorts, SessionService } from './service.ts';
@@ -9,6 +9,9 @@ import type { createGoalService } from './goals.ts';
 import type { createPomodoroService } from './pomodoro.ts';
 import { registerSignaling } from './signaling.socket.ts';
 import { groupTiles } from './tiles.ts';
+
+type ReplayEvent = 'goal:updated' | 'question:updated' | 'question:mine' | 'session:ended';
+type Change = { [K in ReplayEvent]: [K, Parameters<ServerToClientEvents[K]>[0]] }[ReplayEvent];
 
 type HandlerDeps = {
   io: RoomServer;
@@ -27,7 +30,7 @@ export function createSocketHandlers(
   io: RoomServer,
   sessions: Pick<SessionService, 'socketRoom' | 'recheckSocketMember'> &
     { roomQuestions?: QuestionPorts['roomQuestions'] } &
-    Partial<ReturnType<typeof createGoalService>> & Partial<Pick<SessionService, 'confirm' | 'leave' | 'roster' | 'messages' | 'controls' | 'memberRoles'>>,
+    Partial<ReturnType<typeof createGoalService>> & Partial<Pick<SessionService, 'confirm' | 'leave' | 'roster' | 'messages' | 'controls'>>,
   pomodoro: HandlerDeps['pomodoro'],
 ) {
 
@@ -53,13 +56,9 @@ export function createSocketHandlers(
       .map(({ data }) => data.participant ?? { userId: data.user.id });
   }
 
-  async function controller(roomId: string, tx?: Database, roles?: Awaited<ReturnType<SessionService['memberRoles']>>) {
-    const resolve = await sessions.controls!([roomId], tx, roles);
+  async function controller(roomId: string, tx?: Database) {
+    const resolve = await sessions.controls!([roomId], tx);
     return resolve(roomId, tabs(roomId));
-  }
-
-  async function prepareController(roomId: string) {
-    return (tx: Database) => controller(roomId, tx);
   }
 
   function publish(roomId: string, controllerUserId: string | null) {
@@ -201,17 +200,28 @@ export function createSocketHandlers(
           seen = confirmed.seen;
         }
         // Replay state changes that overtake the final bounded snapshot read.
-        let revision = 0;
-        const captured: { event: string; payload: unknown }[] = [];
-        const changed = (event: string, payload: unknown) => {
-          if (!['goal:updated', 'question:updated', 'question:mine', 'session:ended'].includes(event)) return;
-          revision++;
-          captured.push({ event, payload });
-          if (captured.length > 128) captured.shift();
+        const captured = new Map<string, Change>();
+        const changed = (...change: Change) => {
+          const [event, payload] = change;
+          let key: string;
+          switch (event) {
+            case 'goal:updated': key = event + payload.userId; break;
+            case 'question:updated': key = event + payload.question.id; break;
+            case 'question:mine': key = event; break;
+            case 'session:ended':
+              // Earlier end notices stay: the snapshot may be of any session that ended during this read.
+              for (const [k, [name]] of captured) if (name !== 'session:ended') captured.delete(k);
+              key = event + payload.sessionId;
+              break;
+            default: return;
+          }
+          // Replacing a key alone would preserve its first arrival position.
+          captured.delete(key);
+          captured.set(key, change);
         };
         socket.onAnyOutgoing(changed);
         const read = async () => {
-          const start = revision;
+          captured.clear();
           const [roster, messages] = await Promise.all([
             sessions.roster!(roomId), sessions.messages!(roomId),
           ]);
@@ -220,7 +230,7 @@ export function createSocketHandlers(
             roster.sessionId ? sessions.roomQuestions!(roster.sessionId, user.id)
               : { questions: [], myQuestions: { askedIds: [], votedIds: [] } },
           ]);
-          return { start, roster, messages, state, resolve, goals, questions };
+          return { roster, messages, state, resolve, goals, questions };
         };
         let result;
         try {
@@ -230,16 +240,11 @@ export function createSocketHandlers(
             reads++;
             ensureMember();
             if (!socket.connected) return;
-          } while (result.start !== revision && reads < 3);
-        } catch (error) {
-          captured.length = 0;
-          throw error;
+          } while (captured.size && reads < 3);
         } finally {
           socket.offAnyOutgoing(changed);
         }
         const { roster, messages, state, resolve, goals, questions } = result;
-        const replay = result.start !== revision ? captured.splice(0) : [];
-        captured.length = 0;
         const before = viewers(roomId);
         socket.data.ready = true;
         socket.data.sessionId = roster.sessionId;
@@ -252,9 +257,9 @@ export function createSocketHandlers(
         };
         const participants = connected(roomId);
         socket.emit('room:snapshot', snapshot);
-        for (const { event, payload } of replay) {
-          if (event === 'session:ended' && (payload as { sessionId: string }).sessionId !== snapshot.sessionId) continue;
-          socket.emit(event as keyof import('@nexus/contracts').ServerToClientEvents, payload as never);
+        for (const [event, payload] of captured.values()) {
+          if (event === 'session:ended' && payload.sessionId !== snapshot.sessionId) continue;
+          socket.emit(event as keyof ServerToClientEvents, payload as never);
         }
         socket.emit('room:joined', {
           roomId, sessionId: roster.sessionId!, isLurker: lurk, selfSocketId: socket.id,
@@ -319,7 +324,7 @@ export function createSocketHandlers(
   }
 
   return {
-    registerSocket, visible, announce, removeSockets, announceClosed, controller, prepareController, refreshAll,
+    registerSocket, visible, announce, removeSockets, announceClosed, controller, refreshAll,
     async memberChanged(roomId: string, userId: string) {
       await memberChanged(roomId, userId);
       await refresh(roomId);

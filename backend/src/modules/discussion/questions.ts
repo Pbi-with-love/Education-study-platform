@@ -12,7 +12,7 @@ type Client = ReturnType<DiscussionRepository['within']>;
 const missing = () => new AppError('QUESTION_NOT_FOUND', 'Question not found.', 404);
 
 export function createQuestionService(repo: DiscussionRepository, identity: Pick<Identity, 'publicProfiles'>,
-  sessions: Pick<Sessions, 'lockDiscussion' | 'prepareController'>) {
+  sessions: Pick<Sessions, 'lockDiscussion' | 'controller'>) {
   async function load(sessionId: string, id?: string, tx?: Database): Promise<Question[]> {
     const { rows } = await (tx ? repo.within(tx) : repo).questions(sessionId, id);
     const profiles = await identity.publicProfiles(rows.flatMap(r => [...(r.author ? [r.author] : []),
@@ -78,9 +78,8 @@ export function createQuestionService(repo: DiscussionRepository, identity: Pick
 
   async function accept(sender: Sender, { questionId, messageId }: { questionId: string; messageId: string }) {
     const { roomId, sessionId } = sender;
-    const controller = await sessions.prepareController(roomId);
     return command(sender, questionId, async (client, tx, userId) => {
-      const denial = canAccept({ isAsker: await client.isAsker(questionId, userId), isController: await controller(tx) === userId });
+      const denial = canAccept({ isAsker: await client.isAsker(questionId, userId), isController: await sessions.controller(roomId, tx) === userId });
       if (denial) throw new AppError(denial, 'Only the asker or controller can accept an answer.', 403);
       const answer = (await client.answer(questionId, messageId)).rows[0];
       if (!answer) throw new AppError('MESSAGE_NOT_FOUND');
