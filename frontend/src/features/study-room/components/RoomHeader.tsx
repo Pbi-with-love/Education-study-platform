@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import {
   CircleX,
   Eye,
@@ -66,6 +66,13 @@ export const RoomHeader: React.FC<RoomHeaderProps> = ({
   onCloseRoom,
   onLeaveRoom,
 }) => {
+  useEffect(() => {
+    if (!showPomodoroMenu) return;
+    const handleResize = () => onPomodoroMenuOpenChange(false);
+    window.addEventListener('resize', handleResize);
+    return () => window.removeEventListener('resize', handleResize);
+  }, [showPomodoroMenu, onPomodoroMenuOpenChange]);
+
   const timerColorClass =
     pomodoroState?.status === 'paused'
       ? 'text-fg-muted'
@@ -82,7 +89,7 @@ export const RoomHeader: React.FC<RoomHeaderProps> = ({
 
   return (
     <div className="shrink-0 bg-surface-1 border-b border-line">
-      <div className="grid grid-cols-[minmax(0,1fr)_auto] lg:grid-cols-[minmax(0,1fr)_auto_auto_auto] items-center gap-x-4 gap-y-2 px-4 lg:px-6 py-2 lg:py-3 border-b border-line">
+      <div className="grid grid-cols-[minmax(0,1fr)_auto] lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-x-4 gap-y-2 px-4 lg:px-6 py-2 lg:py-3 border-b border-line">
         <div className="col-start-1 row-start-1 min-w-0">
           <h3 className="text-base font-bold text-fg line-clamp-2 lg:line-clamp-none lg:truncate" title={room.title}>
             {room.title}
@@ -98,7 +105,7 @@ export const RoomHeader: React.FC<RoomHeaderProps> = ({
           </div>
         </div>
 
-        <div className="col-start-1 row-start-2 lg:col-start-2 lg:row-start-1 flex items-center min-w-0">
+        <div className="col-start-1 row-start-2 lg:col-start-2 lg:row-start-1 lg:justify-self-center flex items-center min-w-0">
           {pomodoroState ? (
             <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap shrink-0">
               <Timer size={20} className={`${timerColorClass} shrink-0`} aria-hidden="true" />
@@ -145,7 +152,7 @@ export const RoomHeader: React.FC<RoomHeaderProps> = ({
                     <Timer size={20} />
                   </Button>
                 </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" sideOffset={8} collisionPadding={16}>
+                <DropdownMenuContent align="start" sideOffset={8} collisionPadding={16}>
                   <DropdownMenuLabel className="text-xs font-bold text-fg-muted px-2 py-2">
                     Start timer
                   </DropdownMenuLabel>
@@ -160,50 +167,52 @@ export const RoomHeader: React.FC<RoomHeaderProps> = ({
           )}
         </div>
 
-        <div className="col-start-2 row-start-2 lg:col-start-3 lg:row-start-1 flex items-center justify-end gap-4">
-          {!isLurking && (
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                aria-label={isMicOn ? 'Mute microphone' : 'Unmute microphone'}
-                title={isMicOn ? 'Mute microphone' : 'Unmute microphone'}
-                onClick={onToggleMic}
-                className={mediaToggleClass(isMicOn)}
-              >
-                {isMicOn ? <Mic size={20} /> : <MicOff size={20} />}
-              </button>
-              <button
-                type="button"
-                aria-label={isCameraOn ? 'Turn camera off' : 'Turn camera on'}
-                title={isCameraOn ? 'Turn camera off' : 'Turn camera on'}
-                onClick={onToggleCamera}
-                className={mediaToggleClass(isCameraOn)}
-              >
-                {isCameraOn ? <Video size={20} /> : <VideoOff size={20} />}
-              </button>
-            </div>
-          )}
+        <div className="contents lg:col-start-3 lg:row-start-1 lg:justify-self-end lg:flex lg:items-center lg:justify-end lg:gap-4">
+          <div className="col-start-2 row-start-2 flex items-center justify-end gap-4">
+            {!isLurking && (
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  aria-label={isMicOn ? 'Mute microphone' : 'Unmute microphone'}
+                  title={isMicOn ? 'Mute microphone' : 'Unmute microphone'}
+                  onClick={onToggleMic}
+                  className={mediaToggleClass(isMicOn)}
+                >
+                  {isMicOn ? <Mic size={20} /> : <MicOff size={20} />}
+                </button>
+                <button
+                  type="button"
+                  aria-label={isCameraOn ? 'Turn camera off' : 'Turn camera on'}
+                  title={isCameraOn ? 'Turn camera off' : 'Turn camera on'}
+                  onClick={onToggleCamera}
+                  className={mediaToggleClass(isCameraOn)}
+                >
+                  {isCameraOn ? <Video size={20} /> : <VideoOff size={20} />}
+                </button>
+              </div>
+            )}
 
-          {isHost && (
-            <Button
-              type="button"
-              variant="secondary"
-              onClick={onCloseRoom}
-              disabled={isClosingRoom}
-              aria-label={isClosingRoom ? 'Closing...' : 'Close'}
-              title={isClosingRoom ? 'Closing...' : 'Close'}
-              className="px-3 lg:px-4"
-            >
-              <CircleX size={20} />
-              <span className="hidden lg:inline">{isClosingRoom ? 'Closing...' : 'Close'}</span>
+            {isHost && (
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={onCloseRoom}
+                disabled={isClosingRoom}
+                aria-label={isClosingRoom ? 'Closing...' : 'Close'}
+                title={isClosingRoom ? 'Closing...' : 'Close'}
+                className="px-3 lg:px-4"
+              >
+                <CircleX size={20} />
+                <span className="hidden lg:inline">{isClosingRoom ? 'Closing...' : 'Close'}</span>
+              </Button>
+            )}
+          </div>
+
+          <div className="col-start-2 row-start-1 justify-self-end">
+            <Button type="button" variant="destructive" onClick={onLeaveRoom}>
+              Leave
             </Button>
-          )}
-        </div>
-
-        <div className="col-start-2 row-start-1 lg:col-start-4 lg:row-start-1 justify-self-end">
-          <Button type="button" variant="destructive" onClick={onLeaveRoom}>
-            Leave
-          </Button>
+          </div>
         </div>
       </div>
 

@@ -1,6 +1,7 @@
 import React from 'react';
-import { Sparkles } from 'lucide-react';
+import { Mic, MicOff, Sparkles } from 'lucide-react';
 import type { AuthUser, PomodoroState, RoomPhase } from '@nexus/contracts';
+import { Card } from '../../../components/ui/card';
 import type { RoomParticipant } from '../types';
 import { VideoTile } from './VideoTile';
 
@@ -31,89 +32,111 @@ export const VideoGrid: React.FC<VideoGridProps> = ({
   pomodoroState,
   formattedPomodoroTime,
 }) => {
+  const totalTiles = (isLurking ? 0 : 1) + participants.length;
+  const gridClass =
+    totalTiles <= 1
+      ? 'grid grid-cols-1 gap-4 max-w-[640px]'
+      : totalTiles <= 4
+        ? 'grid grid-cols-1 @[560px]:grid-cols-2 gap-4'
+        : 'grid grid-cols-1 @[440px]:grid-cols-2 @[840px]:grid-cols-3 gap-4';
+
+  const selfName = currentUser.displayName || currentUser.username;
+
   return (
-    <div>
-      <>
-        {!isLurking && (
-          <div className="rounded-[28px] glass overflow-hidden relative min-h-[280px]">
-            <video
-              ref={bindLocalVideo}
-              autoPlay
-              playsInline
-              muted
-              style={{ transform: 'scaleX(-1)' }}
-              className={`w-full h-full min-h-[280px] object-cover bg-black/35 ${hasLocalStream && isCameraOn ? 'block' : 'hidden'}`}
-            />
-            {(!hasLocalStream || !isCameraOn) && (
-              <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 bg-[radial-gradient(circle_at_top,_rgba(96,165,250,0.16),_transparent_35%)]">
-                <div className="w-24 h-24 rounded-full overflow-hidden border border-white/10">
-                  <img src={currentUser.avatarUrl || undefined} alt={currentUser.displayName} className="w-full h-full object-cover" />
+    <div className="@container space-y-4">
+      {totalTiles > 0 && (
+        <div className={gridClass}>
+          {!isLurking && (
+            <div
+              data-slot="video-tile"
+              className="relative aspect-video rounded-2xl overflow-hidden bg-surface-2 border border-line"
+            >
+              <video
+                ref={bindLocalVideo}
+                autoPlay
+                playsInline
+                muted
+                style={{ transform: 'scaleX(-1)' }}
+                className={`size-full object-cover bg-surface ${hasLocalStream && isCameraOn ? 'block' : 'hidden'}`}
+              />
+              {(!hasLocalStream || !isCameraOn) && (
+                <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-surface-2 p-4">
+                  <div className="size-20 rounded-full overflow-hidden bg-surface-3 border border-line shrink-0">
+                    <img
+                      src={currentUser.avatarUrl || undefined}
+                      alt={selfName}
+                      className="size-full object-cover"
+                    />
+                  </div>
+                  <p className="text-xs text-fg-muted">Camera is off</p>
                 </div>
-                <div className="text-center">
-                  <p className="text-xl font-semibold">{currentUser.displayName || currentUser.username}</p>
-                  <p className="text-sm text-fg-muted">Camera is off</p>
+              )}
+              <div className="absolute bottom-0 inset-x-0 bg-scrim px-3 py-2 flex items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <p className="text-sm font-bold text-fg truncate" title={selfName}>
+                    {selfName}
+                  </p>
+                  <p className="text-xs text-fg-muted line-clamp-2">{roomStatusMessage}</p>
                 </div>
-              </div>
-            )}
-            <div className="absolute bottom-4 left-4 right-4 rounded-[20px] bg-black/40 border border-white/10 px-4 py-3 backdrop-blur-md flex items-center justify-between gap-4">
-              <div className="min-w-0">
-                <p className="font-semibold">{currentUser.displayName || currentUser.username}</p>
-                <p className="text-xs text-fg-muted">{roomStatusMessage}</p>
-              </div>
-              <div className="flex gap-2 text-xs shrink-0">
-                <span className={`px-2.5 py-1 rounded-full ${isMicOn ? 'bg-green-500/20 text-green-200' : 'bg-white/10 text-fg-muted'}`}>{isMicOn ? 'Mic' : 'Muted'}</span>
+                <div className="shrink-0">
+                  <span className={`inline-flex items-center gap-1 text-xs ${isMicOn ? 'text-fg' : 'text-fg-subtle'}`}>
+                    {isMicOn ? <Mic size={16} aria-hidden="true" /> : <MicOff size={16} aria-hidden="true" />}
+                    {isMicOn ? 'Mic' : 'Muted'}
+                  </span>
+                </div>
               </div>
             </div>
-          </div>
-        )}
+          )}
 
-        <div className="grid xl:grid-cols-2 gap-4">
-          {participants.length > 0 ? participants.map((p) => (
+          {participants.map((p) => (
             <VideoTile
               key={p.socketId}
               label={p.displayName || p.username}
               subtitle={p.headline || 'Connected live'}
               stream={p.stream}
               isCameraOn={p.isCameraOn}
+              isMicOn={p.isMicOn}
               avatarUrl={p.avatarUrl}
               status={p.status}
             />
-          )) : (
-            <div className="xl:col-span-2 glass my-8 rounded-[28px] p-8 text-center">
-              <p className="text-lg font-semibold mb-2">Waiting for others to join</p>
-              <p className="text-sm text-fg-muted">Video tiles will appear here when participants join.</p>
-            </div>
-          )}
+          ))}
         </div>
+      )}
 
-        <div className="glass rounded-[28px] p-6">
-          <div className="flex items-center gap-3 mb-4">
-            <Sparkles size={18} className="text-blue-400" />
-            <h4 className="font-semibold">Room insight</h4>
-          </div>
-          <div className="grid md:grid-cols-2 gap-3 text-sm text-fg-muted">
-            <div className="rounded-[20px] bg-white/[0.03] border border-white/8 p-4">
-              <p className="text-white/85 font-medium mb-1">Live session</p>
-              <p>{(isLurking ? 0 : 1) + participants.length} connected · Phase: {roomPhase}</p>
-              {pomodoroState && (
-                <p className="mt-1 text-blue-300">
-                  🍅 {pomodoroState.cycleType} · {formattedPomodoroTime} left
-                </p>
-              )}
-            </div>
-            <div className="rounded-[20px] bg-white/[0.03] border border-white/8 p-4">
-              <p className="text-white/85 font-medium mb-1">Group status</p>
-              <p>
-                {participants.filter((p) => p.status === 'stuck').length > 0
-                  ? `${participants.filter((p) => p.status === 'stuck').length} stuck 🆘`
-                  : participants.filter((p) => p.status === 'coding').length > 0
-                    ? `${participants.filter((p) => p.status === 'coding').length} coding ⌨`
-                    : 'Group is reading 📖'}
+      {participants.length === 0 && (
+        <Card className="p-4 max-w-[640px]">
+          <p className="text-base font-bold text-fg">Waiting for others to join</p>
+          <p className="text-sm text-fg-muted mt-1">Video tiles will appear here when participants join.</p>
+        </Card>
+      )}
+
+      <Card className="space-y-3">
+        <h4 className="text-base font-bold text-fg flex items-center gap-2">
+          <Sparkles size={18} className="text-accent shrink-0" aria-hidden="true" />
+          Room insight
+        </h4>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm text-fg-muted">
+          <div className="space-y-1">
+            <p className="text-sm font-bold text-fg">Live session</p>
+            <p>{totalTiles} connected · Phase: {roomPhase}</p>
+            {pomodoroState && (
+              <p className="text-primary">
+                🍅 {pomodoroState.cycleType} · {formattedPomodoroTime} left
               </p>
-            </div>
+            )}
+          </div>
+          <div className="space-y-1">
+            <p className="text-sm font-bold text-fg">Group status</p>
+            <p>
+              {participants.filter((p) => p.status === 'stuck').length > 0
+                ? `${participants.filter((p) => p.status === 'stuck').length} stuck 🆘`
+                : participants.filter((p) => p.status === 'coding').length > 0
+                  ? `${participants.filter((p) => p.status === 'coding').length} coding ⌨`
+                  : 'Group is reading 📖'}
+            </p>
           </div>
         </div>
-      </>
+      </Card>
     </div>
   );
 };

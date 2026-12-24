@@ -1,5 +1,8 @@
 import React from 'react';
+import { AlertCircle } from 'lucide-react';
+import { Page } from '../../../components/layout/Page';
 import { Button } from '../../../components/ui/button';
+import { Card } from '../../../components/ui/card';
 
 interface JoinRoomViewProps {
   isJoining: boolean;
@@ -15,32 +18,33 @@ export const JoinRoomView: React.FC<JoinRoomViewProps> = ({
   onBackToRooms,
 }) => {
   return (
-    <div className="min-h-[calc(100dvh-var(--topbar-h))] p-4 md:p-8">
-      <div className="glass rounded-[32px] p-8 md:p-12 max-w-4xl mx-auto text-center">
-        <p className="text-xs uppercase tracking-[0.3em] text-blue-400 mb-4">Study Room</p>
-        <h2 className="text-3xl sm:text-4xl md:text-5xl font-display font-bold mb-4">
-          Ready to join this room?
-        </h2>
-        <p className="text-fg-muted max-w-2xl mx-auto mb-8">
-          Joining connects you to live chat, voice, and camera. Nothing starts until you click below.
-        </p>
+    <Page className="pt-12 md:pt-16">
+      <Card className="max-w-[560px] mx-auto space-y-6">
+        <div className="space-y-2">
+          <p className="text-sm text-fg-muted">Study Room</p>
+          <h2 className="text-2xl font-display font-bold text-fg">Ready to join this room?</h2>
+          <p className="text-sm text-fg-muted max-w-prose">
+            Joining connects you to live chat, voice, and camera. Nothing starts until you click below.
+          </p>
+        </div>
 
         {errorMessage && (
           <div
             role="alert"
-            className="mb-6 max-w-xl mx-auto rounded-2xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-200"
+            className="rounded-xl bg-danger-tint text-danger p-4 flex items-start gap-3 text-sm"
           >
-            {errorMessage}
+            <AlertCircle size={18} className="shrink-0" aria-hidden="true" />
+            <span>{errorMessage}</span>
           </div>
         )}
 
-        <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
+        <div className="flex flex-col sm:flex-row gap-3">
           <Button
             type="button"
             variant="default"
             disabled={isJoining}
             onClick={onJoin}
-            className="h-auto px-8 py-3.5 rounded-full text-base disabled:opacity-60 disabled:cursor-not-allowed"
+            className="w-full sm:w-auto"
           >
             {isJoining ? 'Joining...' : 'Join room'}
           </Button>
@@ -48,12 +52,12 @@ export const JoinRoomView: React.FC<JoinRoomViewProps> = ({
             type="button"
             variant="secondary"
             onClick={onBackToRooms}
-            className="h-auto px-8 py-3.5 rounded-full border-white/15 text-white text-base"
+            className="w-full sm:w-auto"
           >
             Back to rooms
           </Button>
         </div>
-      </div>
-    </div>
+      </Card>
+    </Page>
   );
 };

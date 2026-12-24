@@ -39,10 +39,14 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
   messagesEndRef,
 }) => {
   return (
-    <aside className={`glass border-l border-white/10 flex flex-col min-w-0 ${activeTab === 'chat' ? 'flex' : 'hidden md:flex'}`}>
-      <div className="p-5 border-b border-white/10">
-        <p className="font-semibold flex items-center gap-2">
-          <MessageSquare size={17} className="text-blue-400" />
+    <aside
+      className={`bg-surface-1 lg:border-l border-line flex-col min-h-0 min-w-0 overflow-hidden ${
+        activeTab === 'chat' ? 'flex' : 'hidden lg:flex'
+      }`}
+    >
+      <div className="shrink-0 p-4 border-b border-line">
+        <p className="text-base font-bold text-fg flex items-center gap-2">
+          <MessageSquare size={18} className="text-accent shrink-0" aria-hidden="true" />
           Live Chat
         </p>
         <p className="text-xs text-fg-muted mt-1">
@@ -50,29 +54,41 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
         </p>
       </div>
 
-      <div className="flex-1 overflow-y-auto p-4 space-y-3">
+      <div className="flex-1 min-h-0 overflow-y-auto p-4 space-y-4">
         {messages.map((message) => {
           const isOwn = message.senderUserId === currentUserId;
 
           return (
             <div key={message.id}>
-              <div className={`flex gap-3 ${isOwn ? 'flex-row-reverse' : ''}`}>
-                <div className="w-8 h-8 rounded-full overflow-hidden border border-white/10 shrink-0">
-                  <img src={message.senderAvatarUrl || undefined} alt={message.senderName || ''} className="w-full h-full object-cover" />
+              <div className={`flex gap-2 min-w-0 ${isOwn ? 'flex-row-reverse' : ''}`}>
+                <div className="size-8 shrink-0 rounded-full overflow-hidden bg-surface-3 border border-line">
+                  <img
+                    src={message.senderAvatarUrl || undefined}
+                    alt={message.senderName || ''}
+                    className="size-full object-cover"
+                  />
                 </div>
-                <div className={`max-w-[80%] ${isOwn ? 'text-right' : ''}`}>
-                  <p className="text-[11px] text-fg-subtle mb-1">{message.senderName} · {formatTime(message.createdAt)}</p>
-                  <div className={`rounded-[18px] px-4 py-3 text-sm ${
-                    isOwn
-                      ? 'bg-blue-500/20 text-blue-50 rounded-tr-sm'
-                      : 'bg-white/5 text-white/80 rounded-tl-sm'
-                  }`}>
+                <div className={`min-w-0 max-w-[85%] flex flex-col ${isOwn ? 'items-end' : 'items-start'}`}>
+                  <div className="flex items-center gap-2 text-xs text-fg-subtle mb-1 max-w-full">
+                    <span className="truncate" title={message.senderName || undefined}>
+                      {message.senderName}
+                    </span>
+                    <span aria-hidden="true">·</span>
+                    <span className="shrink-0 whitespace-nowrap tabular-nums">
+                      {formatTime(message.createdAt)}
+                    </span>
+                  </div>
+                  <div
+                    className={`rounded-2xl px-4 py-3 text-sm text-left whitespace-pre-wrap break-words [overflow-wrap:anywhere] max-w-full ${
+                      isOwn ? 'bg-primary-tint text-fg rounded-tr-lg' : 'bg-surface-2 text-fg rounded-tl-lg'
+                    }`}
+                  >
                     {message.body}
                   </div>
                 </div>
               </div>
 
-              <div className={`flex gap-1 mt-1.5 ${isOwn ? 'justify-end mr-11' : 'ml-11'}`}>
+              <div className={`flex items-center gap-1 mt-1 flex-wrap ${isOwn ? 'justify-end' : 'pl-8'}`}>
                 {CHAT_REACTION_OPTIONS.map((emoji) => {
                   const msgReactions = reactions[message.id] || [];
                   const myReact = msgReactions.find((r) => r.reaction === emoji && r.userId === currentUserId);
@@ -81,12 +97,21 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
                     <button
                       key={emoji}
                       type="button"
+                      aria-pressed={Boolean(myReact)}
+                      aria-label={`React with ${emoji}${count > 0 ? ` (${count})` : ''}`}
                       onClick={() => onReaction(message.id, emoji)}
-                      className={`px-2 py-0.5 rounded-full text-[11px] transition-colors ${
-                        myReact ? 'bg-blue-500/20 text-blue-200' : 'bg-white/5 text-fg-subtle hover:bg-white/10'
-                      }`}
+                      className="min-w-11 min-h-11 lg:min-w-8 lg:min-h-8 inline-flex items-center justify-center rounded-full p-1 transition-colors duration-150"
                     >
-                      {emoji}{count > 0 ? ` ${count}` : ''}
+                      <span
+                        className={`h-7 px-2 rounded-full inline-flex items-center justify-center gap-1 text-xs border ${
+                          myReact
+                            ? 'bg-primary-tint border-control text-fg'
+                            : 'bg-surface-2 border-transparent text-fg-muted hover:bg-surface-3 hover:text-fg'
+                        }`}
+                      >
+                        {emoji}
+                        {count > 0 ? ` ${count}` : ''}
+                      </span>
                     </button>
                   );
                 })}
@@ -98,28 +123,28 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
       </div>
 
       {messages.length > 0 && !chatLocked && (
-        <div className="px-4 pt-2 border-t border-white/5">
+        <div className="shrink-0 px-4 pt-2 border-t border-line">
           <button
             type="button"
             onClick={() => {
               const last = messages[messages.length - 1];
               if (last) onReaction(last.id, '❓');
             }}
-            className="w-full py-2 rounded-xl bg-white/5 text-fg-muted text-xs hover:bg-white/8 hover:text-fg transition-colors"
+            className="w-full min-h-11 px-3 py-2 rounded-xl bg-surface-2 text-fg-muted text-xs hover:bg-surface-3 hover:text-fg transition-colors duration-150 text-center"
           >
             ❓ I don&apos;t understand the last message
           </button>
         </div>
       )}
 
-      <form onSubmit={onSendMessage} className="p-4 border-t border-white/10 space-y-2">
+      <form onSubmit={onSendMessage} className="shrink-0 p-4 border-t border-line space-y-2 bg-surface-1">
         {chatLocked ? (
-          <div className="rounded-2xl bg-amber-500/10 border border-amber-500/20 px-4 py-3 text-xs text-amber-300 text-center">
+          <div className="rounded-xl bg-surface-2 border border-line px-4 py-3 text-sm text-fg-muted text-center">
             🔒 Chat unlocked in DISCUSSION phase
           </div>
         ) : (
           <>
-            <div className="flex gap-1">
+            <div className="grid grid-cols-4 gap-1">
               {CHAT_CONTEXTS.map((ctx) => (
                 <button
                   key={ctx.emoji}
@@ -127,31 +152,34 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
                   aria-pressed={chatContext === ctx.emoji}
                   onClick={() => onChatContextChange(ctx.emoji)}
                   title={ctx.label}
-                  className={`flex-1 py-1.5 rounded-xl text-xs font-medium transition-colors ${
+                  className={`min-h-11 px-1 rounded-xl text-xs font-bold flex items-center justify-center gap-1 transition-colors duration-150 border ${
                     chatContext === ctx.emoji
-                      ? 'bg-blue-500/25 text-blue-200'
-                      : 'bg-white/5 text-fg-subtle hover:text-fg-muted'
+                      ? 'bg-surface-3 border-control text-fg'
+                      : 'bg-surface-2 border-transparent text-fg-muted hover:bg-surface-3 hover:text-fg'
                   }`}
                 >
-                  {ctx.emoji} <span className="hidden sm:inline">{ctx.label}</span>
+                  <span>{ctx.emoji}</span>
+                  <span className="hidden lg:inline">{ctx.label}</span>
                 </button>
               ))}
             </div>
-            <div className="relative">
-              <Label htmlFor="room-chat-input" className="sr-only">Chat message</Label>
+            <div className="flex items-center gap-2">
+              <Label htmlFor="room-chat-input" className="sr-only">
+                Chat message
+              </Label>
               <Input
                 id="room-chat-input"
                 value={chatInput}
                 onChange={(e) => onChatInputChange(e.target.value)}
                 placeholder={chatContext === '💬' ? 'Send a message...' : `${chatContext} Type here...`}
-                className="rounded-2xl py-3 pl-4 pr-12 text-sm"
+                className="flex-1 min-w-0"
               />
               <Button
                 type="submit"
-                variant="ghost"
+                variant="secondary"
                 size="icon"
                 aria-label="Send message"
-                className="absolute right-2 top-1/2 -translate-y-1/2 size-auto p-2 rounded-xl text-blue-400 hover:text-blue-400 hover:bg-white/5"
+                title="Send message"
               >
                 <Send size={18} />
               </Button>

@@ -10,7 +10,6 @@ const buttonVariants = cva(
         default: 'bg-primary text-primary-ink hover:bg-primary-hover active:bg-primary-active',
         soft: 'bg-primary-tint text-primary hover:bg-primary-tint-hover active:bg-surface-3',
         secondary: 'bg-surface-2 border border-control text-fg hover:bg-surface-3 active:bg-surface-3',
-        light: 'bg-surface-2 border border-control text-fg hover:bg-surface-3 active:bg-surface-3',
         ghost: 'text-fg-muted hover:bg-surface-2 hover:text-fg active:bg-surface-3',
         destructive: 'bg-danger-tint text-danger hover:bg-danger hover:text-primary-ink',
       },

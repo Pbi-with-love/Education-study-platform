@@ -1,23 +1,26 @@
 import React, { useEffect, useRef } from 'react';
+import { Mic, MicOff } from 'lucide-react';
 import type { ParticipantStatus } from '@nexus/contracts';
+import { Badge } from '../../../components/ui/badge';
 import { STATUS_CONFIG } from '../constants';
 
 interface VideoTileProps {
   label: string;
-  subtitle: string;
+  subtitle?: string;
   stream?: MediaStream | null;
   muted?: boolean;
   isCameraOn?: boolean;
+  isMicOn?: boolean;
   avatarUrl: string | null;
   status: ParticipantStatus;
 }
 
 export const VideoTile: React.FC<VideoTileProps> = ({
   label,
-  subtitle,
   stream,
   muted = false,
   isCameraOn = true,
+  isMicOn = false,
   avatarUrl,
   status,
 }) => {
@@ -31,29 +34,38 @@ export const VideoTile: React.FC<VideoTileProps> = ({
   const statusCfg = STATUS_CONFIG[status] || STATUS_CONFIG.reading;
 
   return (
-    <div className="glass rounded-[28px] overflow-hidden relative min-h-[220px]">
-      <div className="absolute inset-0 bg-gradient-to-br from-blue-500/10 via-transparent to-purple-500/10 pointer-events-none" />
+    <div
+      data-slot="video-tile"
+      className="relative aspect-video rounded-2xl overflow-hidden bg-surface-2 border border-line"
+    >
       {stream && isCameraOn ? (
-        <video ref={videoRef} autoPlay playsInline muted={muted} className="w-full h-full object-cover bg-black/40" />
+        <video ref={videoRef} autoPlay playsInline muted={muted} className="size-full object-cover bg-surface" />
       ) : (
-        <div className="h-full min-h-[220px] flex flex-col items-center justify-center gap-4 bg-[radial-gradient(circle_at_top,_rgba(96,165,250,0.16),_transparent_35%)]">
-          <div className="w-20 h-20 rounded-full overflow-hidden border border-white/10 bg-white/5">
-            <img src={avatarUrl || undefined} alt={label} className="w-full h-full object-cover" />
-          </div>
-          <div className="text-center">
-            <p className="font-semibold">{label}</p>
-            <p className="text-xs text-fg-muted">{subtitle}</p>
+        <div className="absolute inset-0 flex items-center justify-center bg-surface-2 p-4">
+          <div className="size-20 rounded-full overflow-hidden bg-surface-3 border border-line shrink-0">
+            <img src={avatarUrl || undefined} alt={label} className="size-full object-cover" />
           </div>
         </div>
       )}
-      <div className="absolute bottom-3 left-3 right-3 flex items-center justify-between gap-3 rounded-2xl bg-black/45 border border-white/10 px-3 py-2 backdrop-blur-md">
-        <div className="min-w-0">
-          <p className="text-sm font-semibold truncate">{label}</p>
-          <p className="text-[11px] text-fg-muted truncate">{subtitle}</p>
+      <div className="absolute bottom-0 inset-x-0 bg-scrim px-3 py-2 flex items-center justify-between gap-2">
+        <div className="min-w-0 flex-1">
+          <p className="text-sm font-bold text-fg truncate" title={label}>
+            {label}
+          </p>
         </div>
-        <div className="flex items-center gap-2">
-          <span className={`px-2 py-0.5 rounded-full text-[10px] ${statusCfg.cls}`}>{statusCfg.icon} {statusCfg.label}</span>
-          <div className={`w-2.5 h-2.5 rounded-full ${stream ? 'bg-green-400' : 'bg-white/20'}`} />
+        <div className="shrink-0 flex items-center gap-2">
+          <Badge variant={status === 'coding' ? 'accent' : status === 'stuck' ? 'danger' : 'neutral'} className="whitespace-nowrap">
+            {statusCfg.icon} {statusCfg.label}
+          </Badge>
+          {isMicOn ? (
+            <Mic size={16} className="text-fg" role="img" aria-label="Mic on" />
+          ) : (
+            <MicOff size={16} className="text-fg-subtle" role="img" aria-label="Muted" />
+          )}
+          <span
+            className={`size-2 rounded-full shrink-0 ${stream ? 'bg-success' : 'bg-surface-3'}`}
+            aria-hidden="true"
+          />
         </div>
       </div>
     </div>
