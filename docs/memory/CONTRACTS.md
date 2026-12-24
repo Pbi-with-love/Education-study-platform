@@ -23,9 +23,9 @@ Base URL `http://127.0.0.1:4000` (FE: `VITE_API_BASE_URL`). JSON bodies. `undefi
 - `Room`: `{ id, title, slug, description, roomType, difficultyLevel, visibility, status, hostUserId, hostName, topic, participantCount: number, joinedAt?, lastJoinedAt?, coverImageUrl, activeSessionId, createdAt }` (`joinedAt`/`lastJoinedAt` only present in lobby `history`). Spec 016 adds `maxCapacity: number`. Spec 025 adds `state: 'focusing'|'break'|'open'` (the live timer is a focus, a break, or there is none), and in lists `participantCount` is the number of people online now (no viewers, nobody who dropped)
 - `Participant`: `{ socketId, userId, username, displayName, avatarUrl, headline, level, isMicOn, isCameraOn, isScreenSharing, status: 'coding'|'reading'|'stuck' }`
 - `LiveParticipant` (one per user; implemented, spec 017): `{ userId, username, displayName, avatarUrl, headline, level, role: 'host'|'moderator'|'member', connected: boolean, socketId: string|null, isMicOn, isCameraOn, isScreenSharing, status }`. `socketId` is the user's newest socket, for signalling only. While the user is away for up to 30 s: `connected: false`, `socketId: null`, media `false`, status `'reading'`
-- `RoomSnapshot` (implemented, specs 017 and 018, except the fields of later specs): `{ roomId, sessionId: string|null (null: only viewers are there), isLurker, phase, timer: PomodoroState|null, participants: LiveParticipant[] (yourself included unless you lurk), viewerCount: number, messages: [{ id, body, messageType, createdAt, senderUserId, senderName, senderAvatarUrl, reactions: [{ reaction, userId, username }] }] (last 50, oldest first), serverTime: number (ms epoch) }`. Spec 018 adds `controllerUserId: string|null` (implemented). Spec 023 adds `goals: [{ userId, goals: Goal[] }]` (everyone with goals in this session, also people who left). Spec 024 adds `questions: Question[]` (newest 100 of this session, oldest first), `myQuestions: { askedIds: string[], votedIds: string[] }` (yours only) and `questionId: string|null` in each message. Spec 033 adds `groupId: string|null` (the group this room belongs to)
+- `RoomSnapshot` (implemented, specs 017 and 018, except the fields of later specs): `{ roomId, sessionId: string|null (null: only viewers are there), isLurker, phase, timer: PomodoroState|null, participants: LiveParticipant[] (yourself included unless you lurk), viewerCount: number, messages: [{ id, body, messageType, createdAt, senderUserId, senderName, senderAvatarUrl, reactions: [{ reaction, userId, username }] }] (last 50, oldest first), serverTime: number (ms epoch) }`. Spec 018 adds `controllerUserId: string|null` (implemented). Spec 023 adds `goals: [{ userId, goals: Goal[] }]` (everyone with goals in this session, also people who left) (implemented). Spec 024 adds `questions: Question[]` (newest 100 of this session, oldest first), `myQuestions: { askedIds: string[], votedIds: string[] }` (yours only) and `questionId: string|null` in each message. Spec 033 adds `groupId: string|null` (the group this room belongs to)
 - `Question` (agreed, spec 024): `{ id, body, isAnonymous, author: { userId, displayName, avatarUrl } | null, createdAt, voteCount, answerCount, acceptedAnswer: { messageId, body, createdAt, senderUserId, senderName, senderAvatarUrl } | null }`. `author` is always `null` when `isAnonymous`; it is also `null` for a deleted account. The same object goes to everybody
-- `Goal` (agreed, spec 023): `{ id, text, done: boolean }`, in the order the user chose
+- `Goal` (implemented, spec 023): `{ id, text, done: boolean }`, in the order the user chose
 - `PomodoroState`: `{ roomId, cycleType: 'focus'|'short_break'|'long_break', endsAt: number(ms epoch)|null, status: 'running'|'paused', remainingMs: number|null }`
 - Bearer auth (`Authorization: Bearer <accessToken>`, JWT 15 min): failures → 401 `{ ok: false, message: 'Access token is required.' | 'User not found.' | 'Invalid or expired access token.' }`
 - Unhandled error → 500 `{ ok: false, message }`; a `JsonWebTokenError`/`TokenExpiredError` reaching the error handler → 401 `{ ok: false, message }`.
@@ -50,7 +50,7 @@ Clients branch on `code`, never on `message`. `packages/contracts` exports the u
 | `MESSAGE_NOT_FOUND` | reaction to a message that is not in this room, or is deleted; spec 024: accepting a message that is not an answer to that question |
 | `PEER_NOT_FOUND` | signalling target is not a socket in the same room |
 | `INVALID_STATE` | pause, resume or cancel when the timer cannot do it; spec 018: also start while a timer is live, and start or `room:phase:set` without an open session; spec 023: a goal command after the session ended |
-| `GOAL_NOT_FOUND` | a goal id that is not the sender's own in the current session (agreed, spec 023) |
+| `GOAL_NOT_FOUND` | a goal id that is not the sender's own in the current session (implemented, spec 023) |
 | `QUESTION_NOT_FOUND` | a question that is not in the room's current session (agreed, spec 024) |
 | `OWN_QUESTION` | voting on your own question (agreed, spec 024) |
 | `NOT_ASKER` | `question:accept` from someone who neither asked nor controls the room now (agreed, spec 024) |
@@ -90,7 +90,7 @@ Used by HTTP with the status shown, and by the `room:join` ack where marked.
 | `MEMBER_NOT_FOUND` | 404 | `'This user is not a member of the room.'` | no | 016b |
 | `INVITE_NOT_FOUND` | 404 | `'Invite not found.'` | no | 016b |
 
-`SESSION_NOT_FOUND` is 404 `'Session not found.'`, the same for an unknown session and one the caller did not attend (agreed, spec 023).
+`SESSION_NOT_FOUND` is 404 `'Session not found.'`, the same for an unknown session and one the caller did not attend (implemented, spec 023).
 
 `NOT_HOST` on a role change has the message `'Only the host can change roles.'` (016b).
 - Status: implemented (specs 016, 016b; notes that name a later spec are not covered)
@@ -243,7 +243,7 @@ Used by HTTP with the status shown, and by the `room:join` ack where marked.
 - Attended = was visibly in the room; a viewer has not attended and is not listed
 - Errors: 400 `INVALID_INPUT`; 404 `SESSION_NOT_FOUND`; 403 `BANNED` (attended, but banned from the room now)
 - The session id comes from `RoomSnapshot.sessionId`, later from `entity_id` in `GET /api/users/feed`
-- Status: agreed (specs 023, 024)
+- Status: agreed (spec 024: `questions`; without that: implemented, spec 023)
 
 ### GET /api/users/profile
 - Request: Bearer
@@ -298,7 +298,7 @@ Used by HTTP with the status shown, and by the `room:join` ack where marked.
 - Response: 200 `{ ok: true, feed: [{ id, activity_type, entity_type, summary, metadata, created_at, actor_name, actor_avatar }] }` (≤20, newest first, snake_case rows, only the caller's own)
 - Spec 019b, `activity_type`: `session_studied` (`metadata: { roomId, studyMinutes, focusMinutes }`, one per session, updated when the user returns to it) and `achievement_earned` (`metadata: { code, rarity }`)
 - Spec 023: each row also has `entity_id: string|null`; for `session_studied` it is the session id, for the summary
-- Status: agreed (spec 023; without that note: implemented, specs 001, 019b)
+- Status: implemented (specs 001, 019b, 023)
 
 ### GET /api/users/last-session
 - Request: Bearer
@@ -400,7 +400,7 @@ Status of every event: implemented (spec 001 baseline); the spec 006 notes below
 | `session:ended` | `{ roomId, sessionId }` | the session ended but the room is still open (only viewers are left): drop goals and questions. Not sent with `room:closed` |
 
 - Goals belong to one session. They survive leaving and returning to it; the next session starts without goals, and after the end they cannot change.
-- Status: agreed (spec 023)
+- Status: implemented (spec 023)
 
 ### Questions
 | Client → server | Payload | Effect |
