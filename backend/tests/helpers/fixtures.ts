@@ -38,8 +38,12 @@ export async function register() {
   const { user, accessToken: token } = res.body;
   return { user, token, credentials, res, auth: { Authorization: 'Bearer ' + token } };
 }
-export async function createRoom(account: Awaited<ReturnType<typeof register>>, topic?: string) {
-  const res = await api.post('/api/rooms').set(account.auth).send({ title: 'Graphs', topic }).expect(201);
+export async function createRoom(account: Awaited<ReturnType<typeof register>>, topic?: string, extra?: object) {
+  const res = await api
+    .post('/api/rooms')
+    .set(account.auth)
+    .send({ title: 'Graphs', topic, ...extra })
+    .expect(201);
   expect(res.body.ok).toBe(true);
   return res.body.room;
 }

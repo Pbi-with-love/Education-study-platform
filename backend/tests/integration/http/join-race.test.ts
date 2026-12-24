@@ -14,10 +14,10 @@ async function race(roomId: string, table: 'room_members' | 'room_sessions', use
     const deadline = Date.now() + 5000;
     let waiting = 0;
     do {
-      const { rows } = await locker.query(
-        `SELECT count(DISTINCT pid)::int AS waiting FROM pg_locks
-         WHERE database = (SELECT oid FROM pg_database WHERE datname=current_database())
-           AND relation=$1::regclass AND NOT granted AND mode='RowExclusiveLock'`, [table],
+      // Not on `locker`: pg_stat_activity is frozen inside a transaction.
+      const { rows } = await db.query(
+        `SELECT count(*)::int AS waiting FROM pg_stat_activity
+         WHERE datname=current_database() AND wait_event_type='Lock'`,
       );
       waiting = rows[0].waiting;
     } while (waiting < 2 && Date.now() < deadline);

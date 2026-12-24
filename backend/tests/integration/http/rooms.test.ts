@@ -21,6 +21,7 @@ test('room lifecycle, history and knowledge feed', async () => {
     topic: 'Trees',
     participantCount: 1,
     coverImageUrl: null,
+    maxCapacity: 10,
     activeSessionId: str,
     createdAt: iso,
   });
