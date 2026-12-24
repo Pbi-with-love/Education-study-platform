@@ -11,6 +11,9 @@ type Profile = {
   reputation_score: string;
 };
 
+export async function sameZone(tx: Database, userId: string, zone: string) {
+  return !!(await tx.query('SELECT 1 FROM user_profiles WHERE user_id=$1 AND timezone=$2', [userId, zone])).rowCount;
+}
 export async function zoneKnown(tx: Database, zone: string) {
   return !!(await tx.query('SELECT 1 FROM pg_timezone_names WHERE name=$1', [zone])).rowCount;
 }

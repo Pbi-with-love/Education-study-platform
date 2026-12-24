@@ -41,11 +41,11 @@ export function createQuestionService(repo: DiscussionRepository, identity: Pick
   }
 
   function command<T>({ roomId, sessionId, user }: Sender, id: string | undefined,
-    work: (client: Client, tx: Database, userId: string) => Promise<T>, mode?: 'chat' | 'delete') {
+    work: (client: Client, tx: Database, userId: string) => Promise<T>, mode?: 'chat' | 'delete' | 'message') {
     return repo.transaction(async (client, tx) => {
-      if (mode === 'delete') await rooms.lockRoom(roomId, tx);
+      if (mode === 'delete' || mode === 'message') await rooms.lockRoom(roomId, tx);
       const phase = await sessions.lockDiscussion(roomId, sessionId, user.id, tx);
-      if (!phase || (id && !(await client.lockQuestion(roomId, sessionId, id, mode === 'delete')).rowCount)) throw missing();
+      if ((!phase && mode !== 'message') || (id && !(await client.lockQuestion(roomId, sessionId, id, mode === 'delete')).rowCount)) throw missing();
       if (mode === 'chat' && canChat(await sessions.rhythm(roomId, tx))) throw new AppError('CHAT_LOCKED');
       return work(client, tx, user.id);
     }).catch((error: unknown) => {
@@ -127,7 +127,7 @@ export function createQuestionService(repo: DiscussionRepository, identity: Pick
       const question = changed.question_id && link.session_id === sessionId
         ? (await load(sessionId, changed.question_id, tx))[0] : undefined;
       return { question };
-    }, 'delete');
+    }, 'message');
   }
 
   return { deleteQuestion, deleteMessage, ask, vote, accept, answer, roomQuestions, questionCounts: repo.questionCounts };

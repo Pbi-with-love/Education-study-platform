@@ -3,11 +3,12 @@ import { AppError } from '../../platform/appError.ts';
 import type { Database } from '../../platform/db.ts';
 import { recordEvents } from '../../platform/events.ts';
 import { validTimeZone } from './profile.ts';
-import { zoneKnown, changeZone, type AuthRepository } from './repository.ts';
+import { sameZone, zoneKnown, changeZone, type AuthRepository } from './repository.ts';
 
 export type ActiveTopics = (ids: string[], tx?: Database) => Promise<Map<string, { name: string; slug: string }>>;
 
 export async function saveTimeZone(userId: string, zone: string, tx: Database) {
+  if (await sameZone(tx, userId, zone)) return true;
   if (validTimeZone(zone) !== zone || !await zoneKnown(tx, zone)) return false;
   if ((await changeZone(tx, userId, zone)).rowCount)
     await recordEvents(tx, [{ type: 'user.timezone_changed', userId }]);

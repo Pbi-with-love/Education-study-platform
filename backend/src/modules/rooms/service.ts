@@ -166,12 +166,7 @@ export function createRoomService({
     const denial = policy.canManage(room, {
       userId, role: caller?.role, memberStatus: caller?.member_status,
     }, command, target);
-    if (denial === 'NOT_HOST') throw new AppError(denial, 'Only the host can change roles.');
-    if (denial === 'NOT_MODERATOR')
-      throw new AppError(denial, 'Only the host or a moderator can do this.', 403);
-    if (denial === 'INVALID_TARGET')
-      throw new AppError(denial, 'You cannot do this to the host or to yourself.', 403);
-    if (denial) throw new AppError(denial);
+    checkManagement(denial);
   }
 
   function createInvite(userId: string, roomId: string) {
@@ -452,3 +447,12 @@ export function createRoomService({
   };
 }
 export type RoomService = ReturnType<typeof createRoomService>;
+
+export function checkManagement(denial: ReturnType<typeof policy.canManage>) {
+  if (denial === 'NOT_HOST') throw new AppError(denial, 'Only the host can change roles.');
+  if (denial === 'NOT_MODERATOR')
+    throw new AppError(denial, 'Only the host or a moderator can do this.', 403);
+  if (denial === 'INVALID_TARGET')
+    throw new AppError(denial, 'You cannot do this to the host or to yourself.', 403);
+  if (denial) throw new AppError(denial);
+}
