@@ -55,6 +55,24 @@ Modular monolith since spec 014b. `backend/src` holds only:
 - `RoomProvider` sits in `app/layout.tsx` above the routed pages, so room state survives a page change; `pages/StudyRoom.tsx` only picks the view.
 - Reconnect, run by us (Socket.IO's own is off): `refreshSession()`, connect, `room:join`, then the snapshot from its ack replaces the state and queued events apply on top; a failed attempt repeats after 1 s or on `online`. A 401 or 403 from refresh, or a refused join, ends the stay; peer connections are rebuilt after every snapshot.
 
+## Pending chat and achievements (spec 022b)
+- Sent messages that are not confirmed yet are an outbox in `roomReducer` (`sending` or `failed`), matched against `chat:new` and the snapshot by body; nothing is resent by itself.
+- `achievement:unlocked` shows `AchievementToast` on any page during a room stay, once per `code` per logged-in user.
+
+## FE boundaries (spec 022b)
+Checked by `frontend/tests/unit/architecture.test.ts`; no import cycles. `explore`, `landing`, `profile` and `room` are entered through `index.ts`. `npm run lint -w frontend` runs in CI.
+
+| Rule | A file in | may import from `src/` only |
+|---|---|---|
+| a | `lib/`, `types/` | `lib/`, `types/` |
+| b | `services/` | `services/`, `lib/`, `types/` |
+| c | `components/ui/` | `components/ui/`, `lib/` |
+| d | `components/layout/` | `components/`, `lib/`, `types/` |
+| e | `features/<x>/` | its own files, another feature's `index.ts`, `components/ui/`, `services/`, `lib/`, `types/` |
+| f | `pages/` | features' `index.ts`, `components/`, `services/`, `lib/`, `types/` |
+| g | `app/`, `App.tsx`, `main.tsx` | anything, features only through `index.ts` |
+| h | a `.tsx` in `components/` or `features/` outside `state/` | also not `services/`, `lib/http`, `lib/socket`, `@tanstack/react-query` |
+
 ## Target architecture for R1 (agreed with the user 2026-12-24; overrides docs/refactor-plan.md)
 One Express + Socket.IO process, Postgres as the truth, Redis only for refresh tokens and login limits. **No BullMQ, no Redis presence, no Redis socket adapter, no separate worker process in R1.** Second server and worker process come when R2 or load needs them; nothing below may keep truth in RAM, so that step stays small.
 

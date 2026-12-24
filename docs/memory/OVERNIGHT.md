@@ -85,3 +85,7 @@ Stretch target 25 of 34 insights by morning, run on the normal cycle without ask
 - 14:51: merged 022 (42e87c9): one room state and reconnect in `features/room`; frontend only, no migration; live flows still to do.
 - 15:25: merged 023 (2b1d6aa): session goals and summary; migration 0010; backend only.
 - 15:25: live run of 022 (integrate-4, HEAD 91625ca): PASS; faults only in the frontend, owned by 028, 030 and 040.
+- 16:25: merged 022b (8c5c583): pending chat messages, achievement toast, quiz removed, frontend boundaries and lint; frontend only, no migration.
+
+## Later / open points
+- The toast for the very first achievement is missed when the award is sent before the socket is connected (2 of 3 live runs; it is in the profile). 028 narrows this; notifications (035, 040) could close it.
