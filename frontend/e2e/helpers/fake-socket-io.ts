@@ -17,7 +17,7 @@ import {
 
 export interface FakeSocketIoOptions {
   participants?: LiveParticipant[];
-  phase?: RoomPhase;
+  phase?: RoomPhase | null;
   timer?: PomodoroState | null;
   controllerUserId?: string | null;
   isLurker?: boolean;
@@ -61,7 +61,8 @@ export async function installFakeSocketIo(
   };
   const activeSockets = new Set<WebSocketRoute>();
 
-  let currentPhase: RoomPhase = options.phase ?? fixtureSnapshot.phase;
+  let currentPhase: RoomPhase | null =
+    options.phase !== undefined ? options.phase : fixtureSnapshot.phase;
   let currentTimer: PomodoroState | null = options.timer ?? fixtureSnapshot.timer;
   const currentParticipants: LiveParticipant[] = (
     options.participants ?? fixtureSnapshot.participants
