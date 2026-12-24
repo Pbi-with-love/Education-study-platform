@@ -88,7 +88,7 @@ Worker commits `test(013)` red first; tests are read-only after that commit.
   1. For each of the 5 HTTP schemas and 20 socket events: at least one valid payload parses and one invalid payload fails. The table is typed so that a missing event is a type error.
   2. Edge rows: a 7-character password; a title and a chat body of only spaces; `chat:send` returns the trimmed body; an unknown phase, status, reaction and cycle type; `durationMinutes` 0 fails and 0.05 passes; `room:leave` with `sessionId: null` passes; an ICE candidate with only `candidate` passes.
 - The `test(013)` commit also holds what the test needs to run: the workspace `package.json` files, the root lockfile with every dependency, and the contracts `tsconfig.json`. It fails only because `src/` is missing.
-- `frontend/tests/**`: five files import `TypedSocket` from `src/types/socket`. Change those paths in `feat(013)`, when the export moves. This is the only edit allowed to a test after the red commit.
+- `frontend/tests/**`: six files import `TypedSocket` from `src/types/socket`. Change those paths in `feat(013)`, when the export moves. This is the only edit allowed to a test after the red commit.
 
 ## Contract changes
 - None. The package mirrors `CONTRACTS.md` as it is.
@@ -96,7 +96,7 @@ Worker commits `test(013)` red first; tests are read-only after that commit.
 ## Boundaries
 - Always: run tests before reporting, follow `docs/memory/CONVENTIONS.md`, smallest diff that passes
 - Ask first (via `orca orchestration ask`): a dependency not listed here, edits outside scope, an existing test or screenshot that fails, a mismatch between `CONTRACTS.md` and what the code sends
-- Never: change runtime behaviour, call a schema from app code, upgrade Express, update Playwright baselines, edit tests after the red commit (except the five paths above), write `docs/memory` or `docs/specs`, commit secrets, push or merge
+- Never: change runtime behaviour, call a schema from app code, upgrade Express, update Playwright baselines, edit tests after the red commit (except the six paths above), write `docs/memory` or `docs/specs`, commit secrets, push or merge
 
 ## Open questions
 - None.
@@ -120,8 +120,8 @@ No new flows. The existing suite (`E2E` above) must pass against the committed b
 - Per-subtask evidence (implementer, test runner)
 - Test-commit SHA; `Test` and `E2E` output re-run by the worker lead (command + pass/fail counts per workspace)
 - `npm ci` from a tree with no `node_modules`, and the output of both proof commands
-- `git diff <test-sha>..HEAD -- frontend/tests packages/contracts/tests` showing only the five import paths
+- `git diff <test-sha>..HEAD -- frontend/tests packages/contracts/tests` showing only the six import paths
 - Open issues / assumptions
 
 ## Failure semantics
-Non-zero test exit, or a test changed after the red commit beyond the five import paths, = Task failed (not a deliverable).
+Non-zero test exit, or a test changed after the red commit beyond the six import paths, = Task failed (not a deliverable).
