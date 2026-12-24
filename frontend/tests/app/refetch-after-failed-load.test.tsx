@@ -83,7 +83,7 @@ describe('app/refetch after a failed first load', () => {
 
     expect(callsTo('/api/users/feed')).toBe(2);
     expect(screen.getByRole('dialog')).toBeInTheDocument();
-    expect(screen.getByText('Failed to load profile data.')).toBeInTheDocument();
+    expect(screen.getByText('Could not load this.')).toBeInTheDocument();
   });
 
   it('Dashboard keeps the page while a failed query refetches on refocus', async () => {
