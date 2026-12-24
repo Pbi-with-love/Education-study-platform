@@ -11,9 +11,6 @@ type Profile = {
   reputation_score: string;
 };
 
-export async function sameZone(tx: Database, userId: string, zone: string) {
-  return !!(await tx.query('SELECT 1 FROM user_profiles WHERE user_id=$1 AND timezone=$2', [userId, zone])).rowCount;
-}
 export async function zoneKnown(tx: Database, zone: string) {
   return !!(await tx.query('SELECT 1 FROM pg_timezone_names WHERE name=$1', [zone])).rowCount;
 }
@@ -101,7 +98,7 @@ function methods(db: Database) {
       );
     },
     byId(userId: string) {
-      return db.query<AuthRow>(
+      return db.query<AuthRow & { timezone?: string | null }>(
         `
       SELECT
         u.id,
@@ -110,7 +107,8 @@ function methods(db: Database) {
         up.display_name,
         up.avatar_url,
         up.headline,
-        up.level
+        up.level,
+        up.timezone
       FROM users u
       LEFT JOIN user_profiles up ON up.user_id = u.id
       WHERE u.id = $1

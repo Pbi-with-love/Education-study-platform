@@ -161,7 +161,8 @@ export function createAuthService({
       throw new AppError('UNAUTHENTICATED', 'User not found.');
     }
 
-    if (timeZone !== undefined) await repo.transaction((_, tx) => saveTimeZone(user.id, timeZone, tx));
+    if (timeZone !== undefined && timeZone !== user.timezone)
+      await repo.transaction((_, tx) => saveTimeZone(user.id, timeZone, tx));
     const jti = await rotate(payload.jti, payload.sub);
 
     if (!jti) throw ended();
