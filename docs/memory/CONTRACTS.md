@@ -210,6 +210,7 @@ Used by HTTP with the status shown, and by the `room:join` ack where marked.
 - Request: Bearer; `{ roomId, targetType: 'message'|'question'|'user', targetId, reason (1-500 characters) }`
 - Response: 201 `{ ok: true }`, or 200 `{ ok: true }` if I reported this before (the first report stays)
 - Works for whoever may watch the room, and for anyone who was ever a member, also when banned or after closing
+- Spec 034: `groupId` instead of `roomId` (exactly one of them) reports a `message` or `user` of a group; members only, else 404 `GROUP_NOT_FOUND`
 - Errors: 400 `INVALID_INPUT`; the entry refusals of the join; 404 `MESSAGE_NOT_FOUND` | `QUESTION_NOT_FOUND` (`'Question not found.'`) | `MEMBER_NOT_FOUND`; 403 `INVALID_TARGET` (myself or my own text); 429 `RATE_LIMITED` `'Too many reports. Try again later.'` (10 per 10 minutes)
 - Status: agreed (spec 026)
 
@@ -578,6 +579,40 @@ All need Bearer. Every path with `:groupId` answers 404 `GROUP_NOT_FOUND` to a n
 ### Live changes of a group
 - Server → client `group:changed` `{ groupId }`, to every connected socket of all members and of the person it is about, in a room or not: load the group and the list again. A 404 then means: you are no longer in it
 - Status: agreed (spec 032)
+
+## Group chat and mentions
+- `Mention`: `{ userId, username }`. Every message, in rooms and groups, has `mentions: Mention[]` (agreed, spec 034): in `chat:new` and its ack, `RoomSnapshot.messages`, the join response and message pages
+- `GroupMessage`: `{ id, groupId, body, createdAt, senderUserId, senderName, senderAvatarUrl, mentions: Mention[] }`; a deleted account as in rooms
+- **Sending a mention:** `mentionIds?: UUID[]` (≤10) in `chat:send` and in `POST /api/groups/:groupId/messages`. The text must contain `@<username>` of each one (case does not matter). The server silently drops ids of people who cannot read that place, of yourself, and of names that are not in the text; `mentions` in the answer shows who is left. Can be mentioned: in a group its members; in a room its active members, and the members of the group it belongs to
+- Status: agreed (spec 034)
+
+### GET /api/groups/:groupId/messages
+- Request: query `before?`: id of a message in this group
+- Response: 200 `{ ok: true, messages: GroupMessage[] (50, oldest first), hasMore }`. Paging as in `GET /api/rooms/:roomId/messages`
+- Errors: 400; 404 `GROUP_NOT_FOUND` | `MESSAGE_NOT_FOUND`
+- Status: agreed (spec 034)
+
+### POST /api/groups/:groupId/messages
+- Request: `{ body (1-4000), clientMessageId: UUID, mentionIds? }`
+- Response: 201 `{ ok: true, message: GroupMessage }`; 200 with the first message when the `clientMessageId` was used here before, so an unanswered request can simply be repeated
+- Errors: 400 `INVALID_INPUT` (also an id used in another place); 404 `GROUP_NOT_FOUND` | `MESSAGE_NOT_FOUND` (the first message was deleted); 429 `RATE_LIMITED` (5 per 5 s, together with room chat)
+- Status: agreed (spec 034)
+
+### DELETE /api/groups/:groupId/messages/:messageId
+- Request: the sender or the owner of the group
+- Response: 200 `{ ok: true }`, also when repeated
+- Errors: 403 `NOT_YOUR_MESSAGE`; 404 `GROUP_NOT_FOUND` | `MESSAGE_NOT_FOUND`
+- Status: agreed (spec 034)
+
+### GET /api/groups/:groupId/reports
+- Request: the owner of the group
+- Response: 200 `{ ok: true, reports }`, as `GET /api/rooms/:roomId/reports`
+- Errors: 403 `NOT_OWNER`
+- Status: agreed (spec 034)
+
+### Live group chat
+- Server → client `group:message` `{ groupId, message: GroupMessage, clientMessageId }` and `group:message:deleted` `{ groupId, messageId }`, to every connected socket of the members, the sender included, in a room or not. Add or remove by `id`. After a reconnect load the pages again; events are not repeated
+- Status: agreed (spec 034)
 
 ## Removed (spec 004)
 Status of every item below: removed (spec 004). The server no longer registers or emits these, and the FE removes its use in spec 005. They will be redesigned later.

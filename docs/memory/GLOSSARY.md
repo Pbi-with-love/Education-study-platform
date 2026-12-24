@@ -79,3 +79,6 @@ One term per line: `Term` — meaning. Same names in specs, tests and code.
 - `Together` — time in one session of a group room when at least two members of the group are present (spec 033).
 - `Group week` / `Hit week` — Monday to Sunday in the group's time zone / one with at least 10 minutes together in one session (`group_weeks`, spec 033).
 - `Last session` — the newest ended session of a group with at least 1 minute of study, shown pinned above the group chat; measured, not written (spec 033).
+- `Group chat` — the chat of a group; it stays after sessions. Its messages are rows of `room_messages` with a `group_id` (spec 034).
+- `Place` — where a message was written: one room or one group; it decides who can read it (spec 034).
+- `Mention` — a person named with `@username` in a message who can read its place (`message_mentions`, spec 034).
