@@ -70,7 +70,7 @@ Clients branch on `code`, never on `message`. `packages/contracts` exports the u
 | `ROOM_NOT_FOUND`, `USER_NOT_FOUND` | 404 | `'Room not found.'`, `'User not found.'` |
 | `ROOM_CLOSED` | 409 | `'This room is closed.'` |
 | `EMAIL_TAKEN`, `USERNAME_TAKEN` | 409 | as today |
-| `RATE_LIMITED` | 429 | `'Too many failed logins. Try again later.'` |
+| `RATE_LIMITED` | 429 | `'Too many failed logins. Try again later.'`; else `'Too many requests. Try again later.'` |
 | `INTERNAL` | 500 | `'Something went wrong.'` (never the raw error) |
 
 Input limits (over them: 400 `INVALID_INPUT`, was 500): `:roomId` and `sessionId` are UUIDs; `title` 160, `topic` 100, `username` 50, `displayName` 100, `headline` 150 characters; `roomType` `focus|discussion|mixed|private` (spec 025 also `chill`); `difficultyLevel` `beginner|intermediate|advanced`. Malformed JSON: 400.
@@ -111,15 +111,15 @@ Used by HTTP with the status shown, and by the `room:join` ack where marked.
 ### POST /api/auth/register
 - Request: `{ email, password, username?, displayName? }`
 - Response: 201 `{ ok: true, accessToken, user: AuthUser }` + Set-Cookie `refresh_token`
-- Errors: 400 `'Email and password are required.'` | `'Password must be at least 8 characters.'`; 409 `'Email is already registered.'` | `'Username is already taken.'`
-- Status: implemented (spec 001 baseline)
+- Errors: 400 `'Email and password are required.'` | `'Password must be at least 8 characters.'`; 409 `'Email is already registered.'` | `'Username is already taken.'`; 429 `RATE_LIMITED` `'Too many requests. Try again later.'` when too many passwords wait to be checked (spec 024b)
+- Status: implemented (spec 001 baseline); the 429 agreed (spec 024b)
 
 ### POST /api/auth/login
 - Request: `{ email, password }`
 - Response: 200 `{ ok: true, accessToken, user: AuthUser }` + Set-Cookie `refresh_token`
-- Errors: 400 `'Email and password are required.'`; 401 `'Invalid credentials.'`; 429 `RATE_LIMITED` after 10 failed logins in 15 min from one IP, also for a correct password (spec 015b)
+- Errors: 400 `'Email and password are required.'`; 401 `'Invalid credentials.'`; 429 `RATE_LIMITED` after 10 failed logins in 15 min from one IP, also for a correct password (spec 015b), also while Redis is down (spec 024b); 429 `RATE_LIMITED` `'Too many requests. Try again later.'` when too many passwords wait to be checked (spec 024b)
 - If Redis is down: still 200, without the refresh cookie (spec 015b)
-- Status: implemented (specs 001, 015b)
+- Status: implemented (specs 001, 015b); the notes of 024b agreed
 
 ### POST /api/auth/refresh
 - Request: cookie `refresh_token`
