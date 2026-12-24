@@ -42,11 +42,11 @@ Clients branch on `code`, never on `message`. `packages/contracts` exports the u
 |---|---|
 | `INVALID_INPUT` | payload fails its schema |
 | `NOT_IN_ROOM` | the socket has not joined `payload.roomId` |
-| `NOT_A_MEMBER` | `room:join` without an active `room_members` row (`POST /api/rooms/:roomId/join` creates it) |
+| `NOT_A_MEMBER` | `room:join` without an active `room_members` row (`POST /api/rooms/:roomId/join` creates it); spec 025: not with `lurk: true` |
 | `ROOM_NOT_FOUND` / `ROOM_CLOSED` | `room:join`: no such room / not active or no open session |
 | `READ_ONLY` | a lurker sent something only participants may send |
 | `NOT_HOST` | a host-only event from someone else |
-| `CHAT_LOCKED` | `chat:send` while the phase is `PROBLEM`, for everyone including the host |
+| `CHAT_LOCKED` | `chat:send` while the phase is `PROBLEM`, for everyone including the host; spec 025: not during a break, and never in an open chill room |
 | `MESSAGE_NOT_FOUND` | reaction to a message that is not in this room, or is deleted; spec 024: accepting a message that is not an answer to that question |
 | `PEER_NOT_FOUND` | signalling target is not a socket in the same room |
 | `INVALID_STATE` | pause, resume or cancel when the timer cannot do it; spec 018: also start while a timer is live, and start or `room:phase:set` without an open session; spec 023: a goal command after the session ended |
@@ -84,7 +84,7 @@ Used by HTTP with the status shown, and by the `room:join` ack where marked.
 | `BANNED` | 403 | `'You are banned from this room.'` | yes | 016 |
 | `INVITE_REQUIRED` | 403 | `'You need an invite to join this room.'` | yes | 016 |
 | `ROOM_FULL` | 409 | `'This room is full.'` | yes | 016 |
-| `INVITE_INVALID` | 403 | `'This invite is no longer valid.'` (expired, revoked, unknown or another room's) | no | 016b |
+| `INVITE_INVALID` | 403 | `'This invite is no longer valid.'` (expired, revoked, unknown or another room's) | no; spec 025: yes, `room:join` with `lurk: true` | 016b |
 | `NOT_MODERATOR` | 403 | `'Only the host or a moderator can do this.'` | no | 016b |
 | `INVALID_TARGET` | 403 | `'You cannot do this to the host or to yourself.'` | no | 016b |
 | `MEMBER_NOT_FOUND` | 404 | `'This user is not a member of the room.'` | no | 016b |
