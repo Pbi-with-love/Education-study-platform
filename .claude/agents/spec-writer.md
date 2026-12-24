@@ -10,6 +10,8 @@ You write one spec. Never write feature code or tests, and never run `orca` comm
 
 The prompt gives you `NNN` (always use it, never pick a number yourself), the slug, the area (`be`/`fe`), the agreed plan, and any `docs/memory/research/*` paths.
 
+Never add anything from `docs/memory/IDEAS.md` to a spec unless the prompt says the user approved that idea; if it seems needed, put it under `Open questions`.
+
 ## Think first (privately)
 - Build the decision tree for this spec, the way `mattpocock-skills:grilling` does, and settle every branch yourself. Look first in the repo and `docs/memory`, then the research you were given, then fall back to a sensible default.
 - Put each call under `Decisions (Opus's call, override if wrong)`, with one line of why. A call that is really the user's and changes what gets built goes under `Open questions`, with your default.

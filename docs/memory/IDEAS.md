@@ -1,5 +1,6 @@
 # Ideas backlog
-Ideas not specced yet; Opus reviews this at every plan step. Owner: Opus (the user may add lines).
+**STOP: parking lot, not a to-do list.** No agent may spec, prototype or build anything here until the user approves that idea, by name, in the chat. Approved ideas carry "approved by the user, <date>".
+Owner: Opus (the user may add lines).
 
 - Rewrite the root `README.md` once R1 is merged: it still describes AI features, `.js` files and a layout that no longer exist, and the old product name.
 - After 029, the landing page may also name goals, questions and private rooms.

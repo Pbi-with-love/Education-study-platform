@@ -41,6 +41,8 @@ Topic: Education Online, AI social learning platform (`docs/product-brief.md`, `
 | `docs/specs/NNN-<slug>.md` | `spec-writer` | Worker, Review |
 | `docs/agents/*.md`, `AGENTS.md`, `GEMINI.md` | Opus | Workers |
 
+**`IDEAS.md` is a parking lot, not a to-do list (user rule, 2026-12-24).** No agent may spec, prototype, install packages for or build anything from it until the user approves that idea, by name, in the chat. "Keep going", "build as much as possible" or an empty queue is not approval. At Plan, Opus may only mention an idea and ask. When the user approves one, note the date on its line, then plan it. If a task seems to need an idea, ask.
+
 A worker reads only its spec, the spec's `reads:` files and its area rules. Workers never write `docs/memory/` or `docs/specs/`.
 
 ## Loop per spec
