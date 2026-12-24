@@ -80,7 +80,7 @@ describe('hooks/useWebRtc', () => {
     expect(onRemoteStream).toHaveBeenCalledWith('peer-1', fakeStream);
 
     act(() => {
-      (pc1 as unknown as { connectionState: string }).connectionState = 'disconnected';
+      (pc1 as unknown as { connectionState: string }).connectionState = 'failed';
       pc1.onconnectionstatechange?.(new Event('connectionstatechange'));
     });
     expect(onPeerDisconnected).toHaveBeenCalledWith('peer-1');
