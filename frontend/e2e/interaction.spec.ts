@@ -548,11 +548,6 @@ async function runFullScreenSweep(page: Page, viewport: { width: number; height:
   await auditScreen(page, `pomodoro-menu@${tag}`, '[role="menu"]');
   await page.keyboard.press('Escape');
   await expect(page.getByRole('menu')).toBeHidden();
-
-  // Quiz modal
-  await page.getByRole('button', { name: /^Leave$/i }).click();
-  await expect(page.getByRole('dialog')).toBeVisible();
-  await auditScreen(page, `quiz@${tag}`, '[role="dialog"]');
 }
 
 test.describe('Interaction feedback: cursor, hover, press, states (Spec 031d)', () => {
@@ -784,45 +779,9 @@ test.describe('Interaction feedback: cursor, hover, press, states (Spec 031d)', 
     await page.mouse.click(jcx, jcy);
     expect(joinRequestCount, 'Disabled busy button must not trigger another join request').toBe(1);
 
-    // Release join and open Quiz modal to test disabled "Submit & Leave"
+    // Release join and confirm room opens
     releaseJoin();
     await expect(page.getByRole('button', { name: /^Leave$/i })).toBeVisible();
-
-    let leaveRequestCount = 0;
-    await page.route('http://127.0.0.1:4999/api/rooms/room-1/leave', async (route) => {
-      leaveRequestCount++;
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        headers: {
-          'access-control-allow-origin': 'http://127.0.0.1:3100',
-          'access-control-allow-credentials': 'true',
-        },
-        body: JSON.stringify({ ok: true, message: 'Left room successfully.' }),
-      });
-    });
-
-    await page.getByRole('button', { name: /^Leave$/i }).click();
-    await expect(page.getByRole('dialog')).toBeVisible();
-
-    const submitLeave = page.getByRole('button', { name: /Submit & Leave/i });
-    await expect(submitLeave).toBeDisabled();
-    await submitLeave.evaluate((el) => el.setAttribute('data-int-idx', '0'));
-    await parkMouse(page);
-    const qRest = await readElementSnapshot(page, 0);
-    expect(qRest.cursor, 'Disabled Submit & Leave cursor').toBe('not-allowed');
-    expect(qRest.pointerEvents, 'Disabled Submit & Leave pointer-events').not.toBe('none');
-
-    const qcx = qRest.rect.left + qRest.rect.width / 2;
-    const qcy = qRest.rect.top + qRest.rect.height / 2;
-    await page.mouse.move(qcx, qcy);
-    await waitForTransition(page);
-    const qHover = await readElementSnapshot(page, 0);
-    expect(maxVisualDeltaE(qRest, qHover), 'Disabled quiz button must not change on hover').toBeLessThan(0.5);
-
-    await page.mouse.click(qcx, qcy);
-    expect(leaveRequestCount, 'Disabled Submit & Leave must not send leave request').toBe(0);
-    await expect(page.getByRole('dialog')).toBeVisible();
   });
 
   test('8. axe color-contrast on hovered & pressed controls, and focus ring on hovered button', async ({

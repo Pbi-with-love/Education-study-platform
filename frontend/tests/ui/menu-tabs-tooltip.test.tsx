@@ -24,7 +24,6 @@ import Sidebar from '../../src/components/layout/Sidebar';
 import Login from '../../src/pages/Login';
 import StudyRoom from '../helpers/room';
 import { setAccessToken } from '../../src/lib/http';
-import { QUIZ_QUESTIONS } from '../../src/features/room/constants';
 import type { AuthMode } from '../../src/types/ui';
 
 function LoginTabsHarness() {
@@ -160,7 +159,7 @@ describe('UI Menu, Tabs, Tooltip, and aria-pressed (Spec 021)', () => {
     });
   });
 
-  it('sets aria-pressed on phase buttons, my-status buttons, chat context buttons, and quiz answers', async () => {
+  it('sets aria-pressed on phase buttons, my-status buttons, and chat context buttons', async () => {
     const user = userEvent.setup();
     await enterActiveRoom(user);
 
@@ -199,17 +198,5 @@ describe('UI Menu, Tabs, Tooltip, and aria-pressed (Spec 021)', () => {
     await user.click(hintBtn);
     expect(hintBtn).toHaveAttribute('aria-pressed', 'true');
     expect(chatBtn).toHaveAttribute('aria-pressed', 'false');
-
-    // 4. Quiz answers
-    await user.click(screen.getByRole('button', { name: /^Leave$/i }));
-    await screen.findByRole('dialog', { name: /Quick Post-Session Check/i });
-    const firstOpt = screen.getByRole('button', { name: QUIZ_QUESTIONS[0].options[0] });
-    const secondOpt = screen.getByRole('button', { name: QUIZ_QUESTIONS[0].options[1] });
-    expect(firstOpt).toHaveAttribute('aria-pressed', 'false');
-    expect(secondOpt).toHaveAttribute('aria-pressed', 'false');
-
-    await user.click(firstOpt);
-    expect(firstOpt).toHaveAttribute('aria-pressed', 'true');
-    expect(secondOpt).toHaveAttribute('aria-pressed', 'false');
   });
 });

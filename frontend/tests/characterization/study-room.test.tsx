@@ -172,11 +172,8 @@ describe('pages/StudyRoom characterization', () => {
     await user.click(pausedPillButtons[1]);
     expect(fakeSocket.emitted.some((e) => e.event === 'pomodoro:cancel')).toBe(true);
 
-    // Leave shows quiz modal, then Skip emits room:leave and calls POST /leave
+    // Leave emits room:leave and calls POST /leave immediately
     await user.click(screen.getByRole('button', { name: /^Leave$/i }));
-    expect(await screen.findByText('Quick Post-Session Check')).toBeInTheDocument();
-
-    await user.click(screen.getByRole('button', { name: /^Skip$/i }));
 
     await waitFor(() => {
       expect(fakeSocket.emitted.some((e) => e.event === 'room:leave')).toBe(true);

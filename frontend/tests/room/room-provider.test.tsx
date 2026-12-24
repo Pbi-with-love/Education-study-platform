@@ -204,7 +204,7 @@ describe('features/room RoomProvider integration (<App />)', () => {
     expect((joinEmit?.args[0] as { mediaState?: { isMicOn: boolean } })?.mediaState?.isMicOn).toBe(true);
   });
 
-  it('shows a toast when a command ack is refused and keeps chat text in input until ack is ok', async () => {
+  it('shows a pending message on send, marks it Not sent on refusal without toast, and clears input at once', async () => {
     const user = userEvent.setup();
     await enterRoomViaLobby(user);
 
@@ -212,10 +212,12 @@ describe('features/room RoomProvider integration (<App />)', () => {
     await user.type(chatInput, 'Keep me on error');
     await user.click(screen.getByRole('button', { name: 'Send message' }));
 
-    // Before ack, text stays in input
-    expect(chatInput).toHaveValue('Keep me on error');
+    // Input clears at once and pending message appears
+    expect(chatInput).toHaveValue('');
+    expect(screen.getByText('Keep me on error')).toBeInTheDocument();
+    expect(screen.getByText('Sending...')).toBeInTheDocument();
 
-    // Refused ack -> shows toast and keeps text
+    // Refused ack -> marks message Not sent with reason and no toast
     await act(async () => {
       fakeSocket.answerLastAck('chat:send', {
         ok: false,
@@ -224,14 +226,15 @@ describe('features/room RoomProvider integration (<App />)', () => {
       });
     });
 
-    expect(await screen.findByText('Chat is locked during PROBLEM phase.')).toBeInTheDocument();
-    expect(chatInput).toHaveValue('Keep me on error');
+    expect(await screen.findByText('Not sent')).toBeInTheDocument();
+    expect(screen.getByText('Chat is locked during PROBLEM phase.')).toBeInTheDocument();
 
-    // Retry with context prefix and ok ack -> clears input
+    // Send another with context prefix and ok ack -> confirmed
     await user.click(screen.getByTitle('Insight'));
+    await user.type(chatInput, 'Second try');
     await user.click(screen.getByRole('button', { name: 'Send message' }));
     const lastChat = fakeSocket.emitted.filter((e) => e.event === 'chat:send').pop();
-    expect((lastChat?.args[0] as { body: string }).body).toBe('💡 Keep me on error');
+    expect((lastChat?.args[0] as { body: string }).body).toBe('💡 Second try');
 
     await act(async () => {
       fakeSocket.answerLastAck('chat:send', { ok: true });

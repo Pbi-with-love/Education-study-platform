@@ -2,7 +2,7 @@ import React from 'react';
 import { act, renderHook, screen, waitFor } from '@testing-library/react';
 import { render } from '../helpers/render';
 import userEvent from '@testing-library/user-event';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { LiveParticipant, RoomSnapshot } from '@nexus/contracts';
 import type { TypedSocket } from '../../src/lib/socket';
 import { VideoTile } from '../../src/features/room/components/VideoTile';

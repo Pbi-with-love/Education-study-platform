@@ -670,38 +670,18 @@ test.describe('Spec 031c: Study Room layout, look, and accessibility', () => {
   test('Pomodoro menu stays inside content area at 1440 and 375; two toasts do not cover title, Leave, or composer', async ({
     page,
   }) => {
-    let joinCount = 0;
-    await page.route('http://127.0.0.1:4999/api/rooms/room-1/join', (route) => {
-      joinCount += 1;
-      return route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        headers: CORS_HEADERS,
-        body: JSON.stringify({
-          ...fixtureJoinResponse,
-          unlockedAchievement:
-            joinCount === 1
-              ? {
-                  code: 'FIRST_ROOM',
-                  name: 'First Room',
-                  description: 'Joined your first study room.',
-                  rarity: 'common',
-                }
-              : {
-                  code: 'FOCUS_MASTER',
-                  name: 'Focus Master',
-                  description: 'Completed a second focus entry.',
-                  rarity: 'rare',
-                },
-        }),
-      });
-    });
-
-    await installCustomFakeSocket(page, { phase: 'DISCUSSION' });
+    const socket = await installCustomFakeSocket(page, { phase: 'DISCUSSION' });
 
     // Pomodoro menu bounds at 1440 and 375
     await page.setViewportSize({ width: 1440, height: 900 });
     await enterDefaultRoom(page);
+    socket.emit('achievement:unlocked', {
+      code: 'FIRST_ROOM',
+      name: 'First Room',
+      description: 'Joined your first study room.',
+      rarity: 'common',
+    });
+    await expect(page.getByText('First Room')).toBeVisible();
 
     await page.getByTitle('Start Pomodoro').click();
     const menu1440 = page.getByRole('menu');
@@ -728,9 +708,15 @@ test.describe('Spec 031c: Study Room layout, look, and accessibility', () => {
     // Trigger second toast by leaving and rejoining
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.getByRole('button', { name: /^Leave$/i }).click();
-    await page.getByRole('button', { name: /^Skip$/i }).click();
     await expect(page.getByRole('button', { name: 'Join room', exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'Join room', exact: true }).click();
+    await expect(page.getByText('Live Chat')).toBeVisible();
+    socket.emit('achievement:unlocked', {
+      code: 'FOCUS_MASTER',
+      name: 'Focus Master',
+      description: 'Completed a second focus entry.',
+      rarity: 'rare',
+    });
     await expect(page.getByText('Focus Master')).toBeVisible();
     const toasts = page.locator('[data-sonner-toast]');
     await expect(toasts).toHaveCount(2);

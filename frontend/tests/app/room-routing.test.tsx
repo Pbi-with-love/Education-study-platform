@@ -235,7 +235,6 @@ describe('app/room-routing', () => {
 
     // Leave room -> replaces with /rooms
     await user.click(screen.getByRole('button', { name: /^Leave$/i }));
-    await user.click(await screen.findByRole('button', { name: /^Skip$/i }));
     expect(await screen.findByText('Live rooms available right now')).toBeInTheDocument();
     expect(window.location.pathname).toBe('/rooms');
 

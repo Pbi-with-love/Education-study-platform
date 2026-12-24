@@ -1,0 +1,302 @@
+import { describe, expect, it } from 'vitest';
+import type { ChatMessage, RoomSnapshot } from '@nexus/contracts';
+import {
+  initialRoomState,
+  roomReducer,
+  type RoomAction,
+  type RoomState,
+} from '../../src/features/room/state/roomReducer';
+import { fixturePublicRoom, fixtureSnapshot, fixtureUser } from '../helpers/fixtures';
+
+const ME = fixtureUser.id;
+const OTHER = 'user-2';
+const ROOM_ID = fixturePublicRoom.id;
+const SESSION_ID = 'session-1';
+
+function makeChatMsg(id: string, body: string, senderUserId = ME): ChatMessage & {
+  roomId: string;
+  sessionId: string;
+  messageType: 'text';
+} {
+  return {
+    id,
+    roomId: ROOM_ID,
+    sessionId: SESSION_ID,
+    body,
+    createdAt: '2026-12-20T10:20:00.000Z',
+    senderUserId,
+    senderName: senderUserId === ME ? fixtureUser.displayName : 'Maya Chen',
+    senderAvatarUrl: null,
+    messageType: 'text',
+  };
+}
+
+function makeLiveState(initialMessages: ChatMessage[] = []): RoomState {
+  let s = roomReducer(initialRoomState, {
+    type: 'STAY_START',
+    room: fixturePublicRoom,
+    sessionId: SESSION_ID,
+    myUserId: ME,
+    isLurking: false,
+    initialMessages,
+  });
+  const snap: RoomSnapshot = {
+    ...fixtureSnapshot,
+    messages: initialMessages.map((m) => ({ ...m, reactions: [] })),
+  };
+  s = roomReducer(s, { type: 'SNAPSHOT_APPLIED', snapshot: snap, receivedAt: 1_700_000_000_000 });
+  return s;
+}
+
+type ReducerWithOutbox = (state: RoomState, action: RoomAction | Record<string, unknown>) => RoomState & {
+  outbox?: Array<{ localId: string; body: string; state: 'sending' | 'failed'; reason?: string }>;
+};
+
+const run = roomReducer as unknown as ReducerWithOutbox;
+
+describe('features/room/state outbox (roomReducer)', () => {
+  it.each([
+    {
+      name: 'ack before chat:new confirms pending message and shows it once',
+      runCase: () => {
+        const msg = makeChatMsg('srv-1', 'Hello world');
+        let s = makeLiveState();
+        s = run(s, { type: 'OUTBOX_ENQUEUE', localId: 'loc-1', body: 'Hello world' });
+        expect(s.outbox).toEqual([{ localId: 'loc-1', body: 'Hello world', state: 'sending' }]);
+
+        s = run(s, { type: 'OUTBOX_ACK_OK', localId: 'loc-1', message: msg });
+        expect(s.outbox).toEqual([]);
+        expect(s.messages.filter((m) => m.body === 'Hello world')).toHaveLength(1);
+
+        s = run(s, { type: 'EVENT_CHAT_NEW', payload: msg });
+        expect(s.outbox).toEqual([]);
+        expect(s.messages.filter((m) => m.body === 'Hello world')).toHaveLength(1);
+      },
+    },
+    {
+      name: 'ack after chat:new confirms pending message and shows it once',
+      runCase: () => {
+        const msg = makeChatMsg('srv-2', 'Fast broadcast');
+        let s = makeLiveState();
+        s = run(s, { type: 'OUTBOX_ENQUEUE', localId: 'loc-1', body: 'Fast broadcast' });
+
+        s = run(s, { type: 'EVENT_CHAT_NEW', payload: msg });
+        expect(s.outbox).toEqual([]);
+        expect(s.messages.filter((m) => m.body === 'Fast broadcast')).toHaveLength(1);
+
+        s = run(s, { type: 'OUTBOX_ACK_OK', localId: 'loc-1', message: msg });
+        expect(s.outbox).toEqual([]);
+        expect(s.messages.filter((m) => m.body === 'Fast broadcast')).toHaveLength(1);
+      },
+    },
+    {
+      name: 'two pending with the same body confirm oldest pending first',
+      runCase: () => {
+        const msg1 = makeChatMsg('srv-a', 'ping');
+        const msg2 = makeChatMsg('srv-b', 'ping');
+        let s = makeLiveState();
+        s = run(s, { type: 'OUTBOX_ENQUEUE', localId: 'loc-1', body: 'ping' });
+        s = run(s, { type: 'OUTBOX_ENQUEUE', localId: 'loc-2', body: 'ping' });
+
+        s = run(s, { type: 'EVENT_CHAT_NEW', payload: msg1 });
+        expect(s.outbox).toEqual([{ localId: 'loc-2', body: 'ping', state: 'sending' }]);
+        expect(s.messages.filter((m) => m.body === 'ping')).toHaveLength(1);
+
+        // Late ack for loc-1 must not touch loc-2
+        s = run(s, { type: 'OUTBOX_ACK_OK', localId: 'loc-1', message: msg1 });
+        expect(s.outbox).toEqual([{ localId: 'loc-2', body: 'ping', state: 'sending' }]);
+
+        // Now second message confirms
+        s = run(s, { type: 'OUTBOX_ACK_OK', localId: 'loc-2', message: msg2 });
+        expect(s.outbox).toEqual([]);
+        expect(s.messages.filter((m) => m.body === 'ping')).toHaveLength(2);
+      },
+    },
+    {
+      name: 'same body from another person does not confirm my pending message',
+      runCase: () => {
+        const otherMsg = makeChatMsg('srv-other', 'same text', OTHER);
+        let s = makeLiveState();
+        s = run(s, { type: 'OUTBOX_ENQUEUE', localId: 'loc-1', body: 'same text' });
+
+        s = run(s, { type: 'EVENT_CHAT_NEW', payload: otherMsg });
+        expect(s.outbox).toEqual([{ localId: 'loc-1', body: 'same text', state: 'sending' }]);
+        expect(s.messages.some((m) => m.id === 'srv-other')).toBe(true);
+      },
+    },
+    {
+      name: 'refusal marks pending message failed with reason',
+      runCase: () => {
+        let s = makeLiveState();
+        s = run(s, { type: 'OUTBOX_ENQUEUE', localId: 'loc-1', body: 'blocked' });
+        s = run(s, {
+          type: 'OUTBOX_ACK_FAIL',
+          localId: 'loc-1',
+          reason: 'Chat is locked during PROBLEM phase.',
+        });
+        expect(s.outbox).toEqual([
+          {
+            localId: 'loc-1',
+            body: 'blocked',
+            state: 'failed',
+            reason: 'Chat is locked during PROBLEM phase.',
+          },
+        ]);
+      },
+    },
+    {
+      name: 'timeout marks pending message failed with timeout reason',
+      runCase: () => {
+        let s = makeLiveState();
+        s = run(s, { type: 'OUTBOX_ENQUEUE', localId: 'loc-1', body: 'slow' });
+        s = run(s, {
+          type: 'OUTBOX_ACK_FAIL',
+          localId: 'loc-1',
+          reason: 'Request timed out. Please try again.',
+        });
+        expect(s.outbox).toEqual([
+          {
+            localId: 'loc-1',
+            body: 'slow',
+            state: 'failed',
+            reason: 'Request timed out. Please try again.',
+          },
+        ]);
+      },
+    },
+    {
+      name: 'drop with message in snapshot confirms pending message',
+      runCase: () => {
+        let s = makeLiveState();
+        s = run(s, { type: 'OUTBOX_ENQUEUE', localId: 'loc-1', body: 'saved before drop' });
+        s = run(s, { type: 'CONNECTION_DROPPED' });
+        expect(s.outbox).toEqual([{ localId: 'loc-1', body: 'saved before drop', state: 'sending' }]);
+
+        const saved = makeChatMsg('srv-saved', 'saved before drop', ME);
+        s = run(s, {
+          type: 'SNAPSHOT_APPLIED',
+          snapshot: { ...fixtureSnapshot, messages: [{ ...saved, reactions: [] }] },
+          receivedAt: 1_700_000_001_000,
+        });
+        expect(s.outbox).toEqual([]);
+        expect(s.messages.filter((m) => m.body === 'saved before drop')).toHaveLength(1);
+      },
+    },
+    {
+      name: 'drop with message not in snapshot marks it failed with unconfirmed reason',
+      runCase: () => {
+        let s = makeLiveState();
+        s = run(s, { type: 'OUTBOX_ENQUEUE', localId: 'loc-1', body: 'lost in drop' });
+        s = run(s, { type: 'CONNECTION_DROPPED' });
+        s = run(s, {
+          type: 'SNAPSHOT_APPLIED',
+          snapshot: { ...fixtureSnapshot, messages: [] },
+          receivedAt: 1_700_000_001_000,
+        });
+        expect(s.outbox).toEqual([
+          {
+            localId: 'loc-1',
+            body: 'lost in drop',
+            state: 'failed',
+            reason: 'We could not confirm this message.',
+          },
+        ]);
+      },
+    },
+    {
+      name: 'drop with same body already known before drop does not confirm pending message',
+      runCase: () => {
+        const oldMsg = makeChatMsg('srv-old', 'repeat me', ME);
+        let s = makeLiveState([oldMsg]);
+        s = run(s, { type: 'OUTBOX_ENQUEUE', localId: 'loc-1', body: 'repeat me' });
+        s = run(s, { type: 'CONNECTION_DROPPED' });
+        s = run(s, {
+          type: 'SNAPSHOT_APPLIED',
+          snapshot: { ...fixtureSnapshot, messages: [{ ...oldMsg, reactions: [] }] },
+          receivedAt: 1_700_000_001_000,
+        });
+        expect(s.outbox).toEqual([
+          {
+            localId: 'loc-1',
+            body: 'repeat me',
+            state: 'failed',
+            reason: 'We could not confirm this message.',
+          },
+        ]);
+      },
+    },
+    {
+      name: 'two equal pending messages with one new match in snapshot confirms one and fails the other',
+      runCase: () => {
+        let s = makeLiveState();
+        s = run(s, { type: 'OUTBOX_ENQUEUE', localId: 'loc-1', body: 'dup' });
+        s = run(s, { type: 'OUTBOX_ENQUEUE', localId: 'loc-2', body: 'dup' });
+        s = run(s, { type: 'CONNECTION_DROPPED' });
+        const oneSaved = makeChatMsg('srv-dup-1', 'dup', ME);
+        s = run(s, {
+          type: 'SNAPSHOT_APPLIED',
+          snapshot: { ...fixtureSnapshot, messages: [{ ...oneSaved, reactions: [] }] },
+          receivedAt: 1_700_000_001_000,
+        });
+        expect(s.outbox).toEqual([
+          {
+            localId: 'loc-2',
+            body: 'dup',
+            state: 'failed',
+            reason: 'We could not confirm this message.',
+          },
+        ]);
+        expect(s.messages.filter((m) => m.body === 'dup')).toHaveLength(1);
+      },
+    },
+    {
+      name: 'retry moves failed message to end as new pending message and ignores repeat retry',
+      runCase: () => {
+        let s = makeLiveState();
+        s = run(s, { type: 'OUTBOX_ENQUEUE', localId: 'loc-1', body: 'first' });
+        s = run(s, { type: 'OUTBOX_ACK_FAIL', localId: 'loc-1', reason: 'Err' });
+        s = run(s, { type: 'OUTBOX_ENQUEUE', localId: 'loc-2', body: 'second' });
+
+        s = run(s, { type: 'OUTBOX_RETRY', oldLocalId: 'loc-1', newLocalId: 'loc-3' });
+        expect(s.outbox).toEqual([
+          { localId: 'loc-2', body: 'second', state: 'sending' },
+          { localId: 'loc-3', body: 'first', state: 'sending' },
+        ]);
+
+        // Second retry on already-retried oldLocalId is a no-op
+        const afterDup = run(s, { type: 'OUTBOX_RETRY', oldLocalId: 'loc-1', newLocalId: 'loc-4' });
+        expect(afterDup.outbox).toEqual(s.outbox);
+      },
+    },
+    {
+      name: 'delete removes item from outbox',
+      runCase: () => {
+        let s = makeLiveState();
+        s = run(s, { type: 'OUTBOX_ENQUEUE', localId: 'loc-1', body: 'bye' });
+        s = run(s, { type: 'OUTBOX_ACK_FAIL', localId: 'loc-1', reason: 'Err' });
+        s = run(s, { type: 'OUTBOX_DELETE', localId: 'loc-1' });
+        expect(s.outbox).toEqual([]);
+      },
+    },
+    {
+      name: 'end of stay clears pending and failed messages',
+      runCase: () => {
+        let s = makeLiveState();
+        s = run(s, { type: 'OUTBOX_ENQUEUE', localId: 'loc-1', body: 'pending' });
+        s = run(s, { type: 'OUTBOX_ENQUEUE', localId: 'loc-2', body: 'failed' });
+        s = run(s, { type: 'OUTBOX_ACK_FAIL', localId: 'loc-2', reason: 'Err' });
+
+        const ended = run(s, { type: 'STAY_ENDED' });
+        expect(ended.outbox).toEqual([]);
+
+        const closed = run(s, {
+          type: 'EVENT_ROOM_CLOSED',
+          payload: { roomId: ROOM_ID, closedByUserId: ME, message: 'Closed' },
+        });
+        expect(closed.outbox).toEqual([]);
+      },
+    },
+  ])('$name', ({ runCase }) => {
+    runCase();
+  });
+});
