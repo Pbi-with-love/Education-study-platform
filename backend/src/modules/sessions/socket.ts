@@ -202,16 +202,36 @@ export function createSocketHandlers(
           }
           seen = confirmed.seen;
         }
-        const [roster, messages] = await Promise.all([
-          sessions.roster!(roomId), sessions.messages!(roomId),
-        ]);
-        const [state, resolve, goals, questions] = await Promise.all([
-          pomodoro.snapshot(roomId), sessions.controls!([roomId]), roster.sessionId ? sessions.goalsOf!(roster.sessionId) : [],
-          roster.sessionId ? sessions.roomQuestions!(roster.sessionId, user.id)
-            : { questions: [], myQuestions: { askedIds: [], votedIds: [] } },
-        ]);
-        ensureMember();
-        if (!socket.connected) return;
+        // A broadcast during the reads could otherwise be overwritten by this snapshot.
+        // No await between the final revision check and emitting the snapshot.
+        let revision = 0;
+        const changed = (event: string) => {
+          if (['goal:updated', 'question:updated', 'question:mine', 'session:ended'].includes(event)) revision++;
+        };
+        socket.onAnyOutgoing(changed);
+        const read = async () => {
+          const start = revision;
+          const [roster, messages] = await Promise.all([
+            sessions.roster!(roomId), sessions.messages!(roomId),
+          ]);
+          const [state, resolve, goals, questions] = await Promise.all([
+            pomodoro.snapshot(roomId), sessions.controls!([roomId]), roster.sessionId ? sessions.goalsOf!(roster.sessionId) : [],
+            roster.sessionId ? sessions.roomQuestions!(roster.sessionId, user.id)
+              : { questions: [], myQuestions: { askedIds: [], votedIds: [] } },
+          ]);
+          return { start, roster, messages, state, resolve, goals, questions };
+        };
+        let result;
+        try {
+          do {
+            result = await read();
+            ensureMember();
+            if (!socket.connected) return;
+          } while (result.start !== revision);
+        } finally {
+          socket.offAnyOutgoing(changed);
+        }
+        const { roster, messages, state, resolve, goals, questions } = result;
         const before = viewers(roomId);
         socket.data.ready = true;
         socket.data.sessionId = roster.sessionId;
