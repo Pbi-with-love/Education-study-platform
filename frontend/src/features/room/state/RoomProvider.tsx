@@ -260,7 +260,7 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
     onRemoteStream: handleRemoteStream,
     onPeerDisconnected: handlePeerDisconnected,
     participants: others,
-    myUserId: currentUser?.id ?? null,
+    myUserId: state.isLurking ? null : currentUser?.id ?? null,
     isLive: state.connection === 'live',
     isLurking: state.isLurking,
   });
@@ -513,7 +513,7 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
               }
             }
             const targets = snapshot.participants
-              .filter((p) => p.userId !== user.id && p.connected && p.socketId)
+              .filter((p) => (lurk || p.userId !== user.id) && p.connected && p.socketId)
               .map((p) => p.socketId as string);
             setSnapshotRebuild({ seq: ++snapshotRebuildSeqRef.current, targets });
           },

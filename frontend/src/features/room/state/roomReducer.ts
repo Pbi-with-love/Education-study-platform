@@ -868,7 +868,8 @@ export function selectMe(state: RoomState): LiveParticipant | null {
 }
 
 export function selectOthers(state: RoomState): LiveParticipant[] {
-  if (!state.myUserId) return state.participants;
+  // A viewer has no own tile, so they also see the tab in which they take part.
+  if (!state.myUserId || state.isLurking) return state.participants;
   return state.participants.filter((p) => p.userId !== state.myUserId);
 }
 
