@@ -31,12 +31,12 @@ describe('Spec 029 piece 4: invite links, preview, join, reconnect and refusals'
     stub = installAppStub();
     stub.setRoute(
       'GET',
-      '/api/rooms/dsa-graph-sprint/preview',
+      '/api/rooms/dsa-graph-sprint/preview?*',
       { status: 200, body: fixturePreview({ preview: { visibility: 'private' } }) },
     );
     stub.setRoute(
       'GET',
-      '/api/rooms/room-1/preview',
+      '/api/rooms/room-1/preview?*',
       { status: 200, body: fixturePreview({ preview: { visibility: 'private' } }) },
     );
     window.localStorage.clear();
@@ -75,7 +75,7 @@ describe('Spec 029 piece 4: invite links, preview, join, reconnect and refusals'
     expect(window.location.search).toBe('?invite=secret-code-123');
 
     const previewCalls = stub.calls.filter(
-      (c) => c.method === 'GET' && c.path === '/api/rooms/dsa-graph-sprint/preview',
+      (c) => c.method === 'GET' && c.path.startsWith('/api/rooms/dsa-graph-sprint/preview?'),
     );
     expect(previewCalls.length).toBeGreaterThan(0);
     expect(previewCalls[0].url).toContain('inviteCode=secret-code-123');
@@ -87,7 +87,7 @@ describe('Spec 029 piece 4: invite links, preview, join, reconnect and refusals'
     const joinCall = stub.calls.find(
       (c) => c.method === 'POST' && c.path === '/api/rooms/room-1/join',
     );
-    expect(joinCall?.body).toEqual({ silent: false, inviteCode: 'secret-code-123' });
+    expect(joinCall?.jsonBody).toEqual({ silent: false, inviteCode: 'secret-code-123' });
 
     await waitFor(() => {
       expect(window.location.pathname).toBe(ROOM_PATH);
@@ -133,7 +133,7 @@ describe('Spec 029 piece 4: invite links, preview, join, reconnect and refusals'
     });
 
     const previewCall = stub.calls.find(
-      (c) => c.method === 'GET' && c.path === '/api/rooms/room-1/preview',
+      (c) => c.method === 'GET' && c.path.startsWith('/api/rooms/room-1/preview?'),
     );
     expect(previewCall?.url).toContain(`inviteCode=${trimmed}`);
     expect(previewCall?.url).not.toContain(longCode);
@@ -156,7 +156,7 @@ describe('Spec 029 piece 4: invite links, preview, join, reconnect and refusals'
       status: 200,
       body: { ...fixtureJoinResponse, messages: fifty },
     });
-    stub.setRoute('GET', '/api/rooms/room-1/messages', {
+    stub.setRoute('GET', '/api/rooms/room-1/messages?*', {
       status: 200,
       body: { ok: true, messages: [], hasMore: false },
     });
@@ -175,7 +175,7 @@ describe('Spec 029 piece 4: invite links, preview, join, reconnect and refusals'
     await user.click(loadOlderBtn);
     await waitFor(() => {
       const msgCall = stub.calls.find(
-        (c) => c.method === 'GET' && c.path === '/api/rooms/room-1/messages',
+        (c) => c.method === 'GET' && c.path.startsWith('/api/rooms/room-1/messages?'),
       );
       expect(msgCall?.url).toContain('inviteCode=viewer-code');
     });
