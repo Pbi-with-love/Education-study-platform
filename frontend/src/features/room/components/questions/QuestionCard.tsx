@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useRef, useState } from 'react';
 import { HelpCircle, MessageSquare, ThumbsUp } from 'lucide-react';
 import type { Question } from '@nexus/contracts';
 import { Button } from '../../../../components/ui/button';
@@ -26,9 +26,8 @@ interface QuestionCardProps {
   onSendAnswer: (questionId: string, body: string) => boolean;
   onRetryMessage: (localId: string) => void;
   onDeleteMessage: (localId: string) => void;
-  voteButtonRef?: (el: HTMLButtonElement | null) => void;
-  onVoteFocus?: () => void;
-  onVoteBlur?: (event: React.FocusEvent<HTMLButtonElement>) => void;
+  cardRef?: (el: HTMLElement | null) => void;
+  answersButtonRef?: (el: HTMLButtonElement | null) => void;
 }
 
 export const QuestionCard: React.FC<QuestionCardProps> = ({
@@ -51,14 +50,18 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
   onSendAnswer,
   onRetryMessage,
   onDeleteMessage,
-  voteButtonRef,
-  onVoteFocus,
-  onVoteBlur,
+  cardRef,
+  answersButtonRef,
 }) => {
+  const localAnswersBtnRef = useRef<HTMLButtonElement | null>(null);
+  const [hasExpanded, setHasExpanded] = useState(isExpanded);
+  if (isExpanded && !hasExpanded) {
+    setHasExpanded(true);
+  }
   const answerLabel = `${question.answerCount} ${question.answerCount === 1 ? 'answer' : 'answers'}`;
 
   return (
-    <article data-question-id={question.id} className="py-4 space-y-3">
+    <article ref={cardRef} data-question-id={question.id} className="py-4 space-y-3">
       <div className="flex items-center justify-between gap-2 flex-wrap text-xs">
         <div className="flex items-center gap-2 min-w-0">
           {question.isAnonymous ? (
@@ -88,14 +91,11 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
       <div className="flex items-center justify-between gap-2 flex-wrap">
         {canVoteQuestion ? (
           <Button
-            ref={voteButtonRef}
             type="button"
             variant={hasVoted ? 'soft' : 'secondary'}
             aria-pressed={hasVoted}
             aria-label={`${hasVoted ? 'Remove vote for' : 'Vote for'} ${question.body}, ${question.voteCount} ${question.voteCount === 1 ? 'vote' : 'votes'}`}
-            disabled={isVoting}
-            onFocus={onVoteFocus}
-            onBlur={onVoteBlur}
+            aria-busy={isVoting}
             onClick={() => onVote(question.id, !hasVoted)}
           >
             <ThumbsUp size={16} aria-hidden="true" />
@@ -109,8 +109,13 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
         )}
 
         <Button
+          ref={(el) => {
+            localAnswersBtnRef.current = el;
+            answersButtonRef?.(el);
+          }}
           type="button"
           variant="ghost"
+          className="text-sm px-2"
           aria-expanded={isExpanded}
           onClick={() => onToggleExpand(question.id)}
         >
@@ -119,22 +124,25 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
         </Button>
       </div>
 
-      {isExpanded && (
-        <AnswerList
-          question={question}
-          answers={answers}
-          loadedCount={loadedCount}
-          pendingAnswers={pendingAnswers}
-          isOwnAnonymous={question.isAnonymous && isOwn}
-          canAcceptAnswer={canAcceptAnswer}
-          isLurking={isLurking}
-          isLive={isLive}
-          chatLocked={chatLocked}
-          onAcceptAnswer={onAcceptAnswer}
-          onSendAnswer={onSendAnswer}
-          onRetryMessage={onRetryMessage}
-          onDeleteMessage={onDeleteMessage}
-        />
+      {hasExpanded && (
+        <div hidden={!isExpanded}>
+          <AnswerList
+            question={question}
+            answers={answers}
+            loadedCount={loadedCount}
+            pendingAnswers={pendingAnswers}
+            isOwnAnonymous={question.isAnonymous && isOwn}
+            canAcceptAnswer={canAcceptAnswer}
+            isLurking={isLurking}
+            isLive={isLive}
+            chatLocked={chatLocked}
+            onAcceptAnswer={onAcceptAnswer}
+            onSendAnswer={onSendAnswer}
+            onRetryMessage={onRetryMessage}
+            onDeleteMessage={onDeleteMessage}
+            onRestoreFocus={() => localAnswersBtnRef.current?.focus()}
+          />
+        </div>
       )}
     </article>
   );

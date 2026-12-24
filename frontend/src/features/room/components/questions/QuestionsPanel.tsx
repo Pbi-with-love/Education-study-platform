@@ -1,4 +1,4 @@
-import React, { useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import type { Question } from '@nexus/contracts';
 import { answersOf, canAccept, canVote, sortQuestions } from '../../state/questions';
 import type { CommandResult } from '../../state/RoomProvider';
@@ -18,6 +18,7 @@ interface QuestionsPanelProps {
   messages: RoomMessage[];
   outbox: OutboxMessage[];
   expandedIds: string[];
+  focusQuestionRequest?: { id: string; seq: number } | null;
   askAnonymous: boolean;
   onAskAnonymousChange: (isAnonymous: boolean) => void;
   onToggleExpand: (questionId: string) => void;
@@ -41,6 +42,7 @@ export const QuestionsPanel: React.FC<QuestionsPanelProps> = ({
   messages,
   outbox,
   expandedIds,
+  focusQuestionRequest,
   askAnonymous,
   onAskAnonymousChange,
   onToggleExpand,
@@ -53,25 +55,23 @@ export const QuestionsPanel: React.FC<QuestionsPanelProps> = ({
 }) => {
   const [votingIds, setVotingIds] = useState<ReadonlySet<string>>(() => new Set());
   const votingIdsRef = useRef<Set<string>>(new Set());
-  const voteButtonRefs = useRef<Record<string, HTMLButtonElement | null>>({});
-  const focusedVoteIdRef = useRef<string | null>(null);
+  const cardRefs = useRef<Record<string, HTMLElement | null>>({});
+  const answersButtonRefs = useRef<Record<string, HTMLButtonElement | null>>({});
 
   const sortedQuestions = useMemo(() => sortQuestions(questions), [questions]);
 
-  useLayoutEffect(() => {
-    const targetId = focusedVoteIdRef.current;
-    if (!targetId || votingIds.has(targetId)) return;
-    const btn = voteButtonRefs.current[targetId];
-    if (btn && !btn.disabled && document.activeElement !== btn) {
-      btn.focus();
+  useEffect(() => {
+    if (!focusQuestionRequest) return;
+    const card = cardRefs.current[focusQuestionRequest.id];
+    const btn = answersButtonRefs.current[focusQuestionRequest.id];
+    if (card && typeof card.scrollIntoView === 'function') {
+      card.scrollIntoView({ block: 'nearest' });
     }
-  }, [sortedQuestions, votingIds]);
+    btn?.focus();
+  }, [focusQuestionRequest]);
 
   async function handleVote(questionId: string, vote: boolean): Promise<void> {
     if (votingIdsRef.current.has(questionId)) return;
-    if (document.activeElement === voteButtonRefs.current[questionId]) {
-      focusedVoteIdRef.current = questionId;
-    }
     votingIdsRef.current.add(questionId);
     setVotingIds(new Set(votingIdsRef.current));
     try {
@@ -87,7 +87,7 @@ export const QuestionsPanel: React.FC<QuestionsPanelProps> = ({
       aria-label="Questions"
       className="flex-1 min-h-0 flex flex-col overflow-hidden bg-surface-1"
     >
-      <div className="flex-1 min-h-0 overflow-y-auto p-4 space-y-4">
+      <div className="flex-1 min-h-0 overflow-y-auto p-4">
         {!isLurking && (
           <AskForm
             selfName={selfName}
@@ -133,23 +133,11 @@ export const QuestionsPanel: React.FC<QuestionsPanelProps> = ({
                   onSendAnswer={onSendAnswer}
                   onRetryMessage={onRetryMessage}
                   onDeleteMessage={onDeleteMessage}
-                  voteButtonRef={(el) => {
-                    voteButtonRefs.current[question.id] = el;
+                  cardRef={(el) => {
+                    cardRefs.current[question.id] = el;
                   }}
-                  onVoteFocus={() => {
-                    focusedVoteIdRef.current = question.id;
-                  }}
-                  onVoteBlur={(event) => {
-                    const nextTarget = event.relatedTarget;
-                    if (
-                      nextTarget instanceof HTMLElement &&
-                      nextTarget.getAttribute('role') !== 'tabpanel' &&
-                      !event.currentTarget.disabled
-                    ) {
-                      if (focusedVoteIdRef.current === question.id) {
-                        focusedVoteIdRef.current = null;
-                      }
-                    }
+                  answersButtonRef={(el) => {
+                    answersButtonRefs.current[question.id] = el;
                   }}
                 />
               );

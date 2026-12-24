@@ -58,10 +58,13 @@ export const MobileNav: React.FC<MobileNavProps> = ({
         onClick={() => onSelectMobileTab('questions')}
         className={tabClass('questions')}
       >
-        <HelpCircle size={16} aria-hidden="true" />
-        <span className="tabular-nums">
-          Questions{questionOpenCount > 0 ? ` (${questionOpenCount})` : ''}
+        <span className="inline-flex items-center gap-1">
+          <HelpCircle size={16} aria-hidden="true" />
+          {questionOpenCount > 0 && (
+            <span className="tabular-nums">{questionOpenCount}</span>
+          )}
         </span>
+        <span>Questions</span>
       </button>
     </nav>
   );

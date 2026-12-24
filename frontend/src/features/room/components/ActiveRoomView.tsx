@@ -151,6 +151,10 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
   const [rightTab, setRightTab] = useState<'chat' | 'questions'>('chat');
   const [askAnonymous, setAskAnonymous] = useState(false);
   const [expandedQuestionIds, setExpandedQuestionIds] = useState<string[]>([]);
+  const [focusQuestionRequest, setFocusQuestionRequest] = useState<{
+    id: string;
+    seq: number;
+  } | null>(null);
 
   useEffect(() => {
     if (activeTab === 'chat' || activeTab === 'questions') {
@@ -175,6 +179,7 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
     setExpandedQuestionIds((prev) =>
       prev.includes(questionId) ? prev : [...prev, questionId],
     );
+    setFocusQuestionRequest((prev) => ({ id: questionId, seq: (prev?.seq ?? 0) + 1 }));
   }
 
   function handleToggleExpandQuestion(questionId: string): void {
@@ -363,6 +368,7 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
                 messages={messages}
                 outbox={outbox}
                 expandedIds={expandedQuestionIds}
+                focusQuestionRequest={focusQuestionRequest}
                 askAnonymous={askAnonymous}
                 onAskAnonymousChange={setAskAnonymous}
                 onToggleExpand={handleToggleExpandQuestion}

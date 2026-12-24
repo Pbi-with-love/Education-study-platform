@@ -175,8 +175,6 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
   const lastRebuiltSeqRef = useRef(0);
   const outboxSeqRef = useRef(0);
   const retriedIdsRef = useRef<Set<string>>(new Set());
-  const inFlightGoalTogglesRef = useRef<Set<string>>(new Set());
-  const inFlightQuestionVotesRef = useRef<Set<string>>(new Set());
   const shownAchievementsRef = useRef<Set<string>>(new Set());
 
   const localMedia = useLocalMedia({
@@ -245,8 +243,6 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
     setSnapshotRebuild(null);
     lastRebuiltSeqRef.current = 0;
     retriedIdsRef.current.clear();
-    inFlightGoalTogglesRef.current.clear();
-    inFlightQuestionVotesRef.current.clear();
     webRtcRef.current.teardownPeers();
     localMediaRef.current.stopLocalStream();
     setStreamsBySocketId({});
@@ -369,8 +365,6 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
             setSnapshotRebuild(null);
             lastRebuiltSeqRef.current = 0;
             retriedIdsRef.current.clear();
-            inFlightGoalTogglesRef.current.clear();
-            inFlightQuestionVotesRef.current.clear();
             webRtcRef.current.teardownPeers();
             localMediaRef.current.stopLocalStream();
             disconnectSocket();
@@ -390,14 +384,12 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
             if (reason.kind === 'lobby') {
               dispatch({ type: 'STAY_ENDED', statusText: reason.message });
               if (isOnRoomsPath()) {
-                if (reason.cause !== 'closed' || (!lurk && Boolean(staySessionId))) {
-                  onStayEndedRef.current?.({
-                    sessionId: staySessionId,
-                    cause: reason.cause,
-                    isLurking: lurk,
-                    message: reason.message,
-                  });
-                }
+                onStayEndedRef.current?.({
+                  sessionId: staySessionId,
+                  cause: reason.cause,
+                  isLurking: lurk,
+                  message: reason.message,
+                });
               } else {
                 toast(reason.message);
               }
@@ -590,7 +582,7 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
     }
     if (!conn.isLive()) {
       await conn.send('goal:set', { roomId: s.room.id, goals }, { silent: true });
-      return { ok: false, message: ROOM_MESSAGES.OFFLINE };
+      return { ok: false, message: '' };
     }
     const res = await conn.send('goal:set', { roomId: s.room.id, goals }, { silent: true });
     if (res.ok) return { ok: true };
@@ -605,19 +597,13 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
     const s = stateRef.current;
     const conn = connectionRef.current;
     if (!s.room || !conn) return;
-    if (inFlightGoalTogglesRef.current.has(goalId)) return;
     if (!conn.isLive()) {
       await conn.send('goal:toggle', { roomId: s.room.id, goalId, done }, { silent: true });
       return;
     }
-    inFlightGoalTogglesRef.current.add(goalId);
-    try {
-      const res = await conn.send('goal:toggle', { roomId: s.room.id, goalId, done }, { silent: true });
-      if (!res.ok) {
-        toast(getGoalErrorMessage(res.code, res.message));
-      }
-    } finally {
-      inFlightGoalTogglesRef.current.delete(goalId);
+    const res = await conn.send('goal:toggle', { roomId: s.room.id, goalId, done }, { silent: true });
+    if (!res.ok) {
+      toast(getGoalErrorMessage(res.code, res.message));
     }
   }, []);
 
@@ -630,7 +616,7 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
       }
       if (!conn.isLive()) {
         await conn.send('question:ask', { roomId: s.room.id, body, isAnonymous }, { silent: true });
-        return { ok: false, message: ROOM_MESSAGES.OFFLINE };
+        return { ok: false, message: '' };
       }
       const res = await conn.send('question:ask', { roomId: s.room.id, body, isAnonymous }, { silent: true });
       if (res.ok) return { ok: true };
@@ -647,23 +633,17 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
     const s = stateRef.current;
     const conn = connectionRef.current;
     if (!s.room || !conn) return;
-    if (inFlightQuestionVotesRef.current.has(questionId)) return;
     if (!conn.isLive()) {
       await conn.send('question:vote', { roomId: s.room.id, questionId, vote }, { silent: true });
       return;
     }
-    inFlightQuestionVotesRef.current.add(questionId);
-    try {
-      const res = await conn.send(
-        'question:vote',
-        { roomId: s.room.id, questionId, vote },
-        { silent: true },
-      );
-      if (!res.ok) {
-        toast(getQuestionErrorMessage(res.code, res.message));
-      }
-    } finally {
-      inFlightQuestionVotesRef.current.delete(questionId);
+    const res = await conn.send(
+      'question:vote',
+      { roomId: s.room.id, questionId, vote },
+      { silent: true },
+    );
+    if (!res.ok) {
+      toast(getQuestionErrorMessage(res.code, res.message));
     }
   }, []);
 

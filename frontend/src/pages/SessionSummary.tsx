@@ -27,7 +27,10 @@ const SessionSummary: React.FC<SessionSummaryProps> = ({
   });
 
   const isLoading =
-    Boolean(sessionId) && !summaryQuery.error && (isLeaving || summaryQuery.isPending);
+    Boolean(sessionId) &&
+    (isLeaving ||
+      (!summaryQuery.data && summaryQuery.isFetching) ||
+      (!summaryQuery.error && summaryQuery.isPending));
 
   return (
     <Page>

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { AlertCircle, CheckCircle2, Send } from 'lucide-react';
 import type { Question } from '@nexus/contracts';
@@ -22,6 +22,7 @@ interface AnswerListProps {
   onSendAnswer: (questionId: string, body: string) => boolean;
   onRetryMessage: (localId: string) => void;
   onDeleteMessage: (localId: string) => void;
+  onRestoreFocus?: () => void;
 }
 
 export const AnswerList: React.FC<AnswerListProps> = ({
@@ -38,8 +39,20 @@ export const AnswerList: React.FC<AnswerListProps> = ({
   onSendAnswer,
   onRetryMessage,
   onDeleteMessage,
+  onRestoreFocus,
 }) => {
   const [draft, setDraft] = useState('');
+  const pendingAcceptIdRef = useRef<string | null>(null);
+  const acceptedId = question.acceptedAnswer?.messageId ?? null;
+
+  useEffect(() => {
+    if (pendingAcceptIdRef.current && acceptedId === pendingAcceptIdRef.current) {
+      pendingAcceptIdRef.current = null;
+      if (document.activeElement === document.body) {
+        onRestoreFocus?.();
+      }
+    }
+  }, [acceptedId, onRestoreFocus]);
 
   function handleSubmit(event: FormEvent): void {
     event.preventDefault();
@@ -58,12 +71,19 @@ export const AnswerList: React.FC<AnswerListProps> = ({
             <CheckCircle2 size={14} aria-hidden="true" />
             <span>Accepted answer</span>
           </p>
-          <div className="flex items-center gap-2 text-xs text-fg-muted">
-            <span className="font-bold text-fg">
+          <div className="flex items-center gap-2 min-w-0 text-xs text-fg-muted">
+            <span
+              className="font-bold text-fg truncate min-w-0"
+              title={question.acceptedAnswer.senderName || 'Deleted user'}
+            >
               {question.acceptedAnswer.senderName || 'Deleted user'}
             </span>
-            <span aria-hidden="true">·</span>
-            <span className="tabular-nums">{formatTime(question.acceptedAnswer.createdAt)}</span>
+            <span aria-hidden="true" className="shrink-0">
+              ·
+            </span>
+            <span className="tabular-nums shrink-0 whitespace-nowrap">
+              {formatTime(question.acceptedAnswer.createdAt)}
+            </span>
           </div>
           <p className="text-sm text-fg whitespace-pre-wrap break-words [overflow-wrap:anywhere]">
             {question.acceptedAnswer.body}
@@ -79,27 +99,39 @@ export const AnswerList: React.FC<AnswerListProps> = ({
 
       {answers.length > 0 && (
         <div className="space-y-2">
-          {answers.map((answer) => (
-            <div key={answer.id} className="bg-surface-2 rounded-xl p-3 space-y-2">
-              <div className="flex items-center gap-2 text-xs text-fg-muted">
-                <span className="font-bold text-fg">{answer.senderName || 'Deleted user'}</span>
-                <span aria-hidden="true">·</span>
-                <span className="tabular-nums">{formatTime(answer.createdAt)}</span>
+          {answers.map((answer) => {
+            const senderLabel = answer.senderName || 'Deleted user';
+            return (
+              <div key={answer.id} className="bg-surface-2 rounded-xl p-3 space-y-2">
+                <div className="flex items-center gap-2 min-w-0 text-xs text-fg-muted">
+                  <span className="font-bold text-fg truncate min-w-0" title={senderLabel}>
+                    {senderLabel}
+                  </span>
+                  <span aria-hidden="true" className="shrink-0">
+                    ·
+                  </span>
+                  <span className="tabular-nums shrink-0 whitespace-nowrap">
+                    {formatTime(answer.createdAt)}
+                  </span>
+                </div>
+                <p className="text-sm text-fg whitespace-pre-wrap break-words [overflow-wrap:anywhere]">
+                  {answer.body}
+                </p>
+                {canAcceptAnswer && (
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    onClick={() => {
+                      pendingAcceptIdRef.current = answer.id;
+                      onAcceptAnswer(question.id, answer.id);
+                    }}
+                  >
+                    Accept answer
+                  </Button>
+                )}
               </div>
-              <p className="text-sm text-fg whitespace-pre-wrap break-words [overflow-wrap:anywhere]">
-                {answer.body}
-              </p>
-              {canAcceptAnswer && (
-                <Button
-                  type="button"
-                  variant="secondary"
-                  onClick={() => onAcceptAnswer(question.id, answer.id)}
-                >
-                  Accept answer
-                </Button>
-              )}
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
 
@@ -119,8 +151,8 @@ export const AnswerList: React.FC<AnswerListProps> = ({
                 <p className="text-sm text-fg whitespace-pre-wrap break-words [overflow-wrap:anywhere]">
                   {item.body}
                 </p>
-                {isFailed ? (
-                  <>
+                <div aria-live="polite">
+                  {isFailed ? (
                     <p className="text-xs text-danger flex items-center gap-1 flex-wrap">
                       <AlertCircle size={14} className="shrink-0" aria-hidden="true" />
                       <span>Not sent</span>
@@ -131,24 +163,26 @@ export const AnswerList: React.FC<AnswerListProps> = ({
                         </>
                       ) : null}
                     </p>
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <Button
-                        type="button"
-                        variant="secondary"
-                        disabled={!isLive}
-                        onClick={() => onRetryMessage(item.localId)}
-                      >
-                        Retry
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        onClick={() => onDeleteMessage(item.localId)}
-                      >
-                        Delete
-                      </Button>
-                    </div>
-                  </>
+                  ) : null}
+                </div>
+                {isFailed ? (
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      disabled={!isLive}
+                      onClick={() => onRetryMessage(item.localId)}
+                    >
+                      Retry
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      onClick={() => onDeleteMessage(item.localId)}
+                    >
+                      Delete
+                    </Button>
+                  </div>
                 ) : (
                   <p className="text-xs text-fg-muted">Sending...</p>
                 )}

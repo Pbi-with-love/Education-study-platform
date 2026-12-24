@@ -28,13 +28,22 @@ export const GoalForm: React.FC<GoalFormProps> = ({
   );
   const [error, setError] = useState('');
   const [isSaving, setIsSaving] = useState(false);
-  const firstInputRef = useRef<HTMLInputElement | null>(null);
+  const inputRefs = useRef<(HTMLInputElement | null)[]>([]);
+  const pendingFocusIndexRef = useRef<number | null>(null);
 
   useEffect(() => {
     if (autoFocusFirst) {
-      firstInputRef.current?.focus();
+      inputRefs.current[0]?.focus();
     }
   }, [autoFocusFirst]);
+
+  useEffect(() => {
+    const idx = pendingFocusIndexRef.current;
+    if (idx !== null) {
+      pendingFocusIndexRef.current = null;
+      inputRefs.current[idx]?.focus();
+    }
+  }, [items.length]);
 
   async function handleSubmit(event: FormEvent): Promise<void> {
     event.preventDefault();
@@ -69,7 +78,9 @@ export const GoalForm: React.FC<GoalFormProps> = ({
               </Label>
               <Input
                 id={inputId}
-                ref={idx === 0 ? firstInputRef : undefined}
+                ref={(el) => {
+                  inputRefs.current[idx] = el;
+                }}
                 value={item.text}
                 maxLength={200}
                 disabled={isSaving}
@@ -91,7 +102,13 @@ export const GoalForm: React.FC<GoalFormProps> = ({
           type="button"
           variant="ghost"
           disabled={isSaving}
-          onClick={() => setItems((prev) => (prev.length < 3 ? [...prev, { text: '' }] : prev))}
+          onClick={() =>
+            setItems((prev) => {
+              if (prev.length >= 3) return prev;
+              pendingFocusIndexRef.current = prev.length;
+              return [...prev, { text: '' }];
+            })
+          }
           className="w-full"
         >
           <Plus size={16} aria-hidden="true" />

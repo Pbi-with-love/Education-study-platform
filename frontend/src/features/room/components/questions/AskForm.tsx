@@ -46,7 +46,9 @@ export const AskForm: React.FC<AskFormProps> = ({
   return (
     <form onSubmit={(e) => void handleSubmit(e)} className="space-y-3 border-b border-line pb-4">
       <div>
-        <Label htmlFor="room-ask-question">Ask a question</Label>
+        <Label htmlFor="room-ask-question" className="mb-2">
+          Ask a question
+        </Label>
         <Textarea
           id="room-ask-question"
           value={body}
@@ -54,6 +56,7 @@ export const AskForm: React.FC<AskFormProps> = ({
           disabled={isSubmitting}
           onChange={(e) => setBody(e.target.value)}
           placeholder="Ask the room a question..."
+          className="min-h-12"
         />
       </div>
 
@@ -67,6 +70,7 @@ export const AskForm: React.FC<AskFormProps> = ({
               checked={!isAnonymous}
               disabled={isSubmitting}
               onChange={() => onAnonymousChange(false)}
+              className="accent-primary"
             />
             <span>With my name</span>
           </label>
@@ -77,6 +81,7 @@ export const AskForm: React.FC<AskFormProps> = ({
               checked={isAnonymous}
               disabled={isSubmitting}
               onChange={() => onAnonymousChange(true)}
+              className="accent-primary"
             />
             <span>Anonymously</span>
           </label>
