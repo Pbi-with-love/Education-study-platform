@@ -1,0 +1,89 @@
+import { once } from 'node:events';
+import { connect, createServer, type Socket } from 'node:net';
+import express from 'express';
+import cookieParser from 'cookie-parser';
+import request from 'supertest';
+import { expect, test } from 'vitest';
+import { db, register } from '../../helpers/fixtures.ts';
+import { redisUrl } from '../../helpers/env.ts';
+import { createIdentityModule } from '../../../src/modules/identity/index.ts';
+import { createRedis } from '../../../src/platform/redis.ts';
+import { errorHandler } from '../../../src/platform/http.ts';
+
+const auth = '/api/auth';
+async function application(ensureRedis: ReturnType<typeof createRedis>) {
+  const { config } = await import('../../../src/platform/config.ts');
+  const { authRoutes } = createIdentityModule({ pool: db, config, ensureRedis });
+  const app = express();
+  app.use(auth, express.json(), cookieParser(), authRoutes, errorHandler);
+  const server = app.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  return server;
+}
+
+test.each(['login', 'register'])('%s during an outage removes the previous account cookie', async (action) => {
+  const first = await register();
+  const second = action === 'login' ? (await register()).credentials
+    : { email: crypto.randomUUID() + '@example.test', password: 'password' };
+  const ensure = createRedis(redisUrl);
+  const redis = await ensure();
+  let down = false;
+  const server = await application(async () => {
+    if (down) throw Error('Redis unavailable');
+    return ensure();
+  });
+  const browser = request.agent(server);
+  try {
+    await browser.post(auth + '/login').send(first.credentials).expect(200);
+    const initial = await browser.post(auth + '/refresh').expect(200);
+    expect(initial.body.user.id).toBe(first.user.id);
+    down = true;
+    const res = await browser.post(auth + '/' + action).send(second).expect(action === 'login' ? 200 : 201);
+    expect(res.body.user.email).toBe(second.email);
+    down = false;
+    await browser.post(auth + '/refresh').expect(401);
+    expect(res.headers['set-cookie'][0]).toMatch(/^refresh_token=; Path=\/api\/auth; Expires=Thu, 01 Jan 1970/);
+  } finally {
+    server.close();
+    await redis.quit();
+  }
+});
+
+test.each(['login', 'refresh'])('%s times out on a silent connection and recovers', async (action) => {
+  const { credentials, res } = await register();
+  const cookie = res.headers['set-cookie'][0].split(';')[0];
+  const target = new URL(redisUrl);
+  let upstream: Socket;
+  const proxy = createServer(client => {
+    upstream = connect(Number(target.port), target.hostname);
+    client.pipe(upstream).pipe(client);
+  }).listen(0, '127.0.0.1');
+  await once(proxy, 'listening');
+  const address = proxy.address();
+  if (!address || typeof address === 'string') throw Error('No proxy port');
+  const local = new URL(redisUrl);
+  local.port = String(address.port);
+  const ensure = createRedis(local.href);
+  const redis = await ensure();
+  const server = await application(ensure);
+  const api = request(server);
+  const post = () => action === 'login'
+    ? api.post(auth + '/login').send(credentials)
+    : api.post(auth + '/refresh').set('Cookie', cookie);
+  try {
+    // Hold responses on this test's connection only, after the Redis handshake.
+    upstream!.pause();
+    const result = await post().timeout(3000).expect(action === 'login' ? 200 : 500);
+    expect(result.headers['set-cookie']).toBeUndefined();
+    if (action === 'login') expect(result.body.accessToken).toEqual(expect.any(String));
+    else expect(result.body.code).toBe('INTERNAL');
+    upstream!.resume();
+    const recovered = await post().timeout(3000).expect(200);
+    expect(recovered.headers['set-cookie'][0]).toMatch(/^refresh_token=[^;]+;/);
+  } finally {
+    upstream!.resume();
+    server.close();
+    await redis.quit();
+    proxy.close();
+  }
+});
