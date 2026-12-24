@@ -21,10 +21,18 @@ Object.assign(process.env, {
 export const url = 'http://' + host + ':' + addr.port;
 const { config } = await import('../../src/platform/config.ts');
 const { startServer } = await import('../../src/main/start.ts');
-let server = await startServer(config);
+type Line = Record<string, unknown> & { msg?: string; level: number; err?: { code?: string } };
+const lines: Line[] = [];
+export const stream = { write(line: string) { lines.push(JSON.parse(line)); } };
+export const logs = () => lines.slice();
+export function errors() {
+  const offset = lines.length;
+  return () => lines.slice(offset).filter(line => line.level >= 50);
+}
+let server = await startServer(config, stream);
 export const runJob = (name: string) => server.ticker.run(name);
 export async function restart() {
   await server.stop();
-  server = await startServer(config);
+  server = await startServer(config, stream);
 }
 afterAll(() => server.stop());

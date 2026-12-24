@@ -1,3 +1,4 @@
+import { describeError, type Logger } from './logger.ts';
 import { transactional, type Database, type Pool } from './db.ts';
 
 export type NewEvent = {
@@ -23,7 +24,11 @@ export async function recordEvents(tx: Database, events: NewEvent[]) {
   );
 }
 
-export async function processEvents(pool: Pool, handlers: EventHandlers) {
+export function forgetUser(tx: Database, userId: string) {
+  return tx.query('DELETE FROM domain_events WHERE user_id=$1', [userId]);
+}
+
+export async function processEvents(pool: Pool, logger: Logger, handlers: EventHandlers) {
   const { transaction } = transactional(pool, () => ({}));
   let after = '0';
   for (let handled = 0; handled < PER_RUN; handled++) {
@@ -50,7 +55,7 @@ export async function processEvents(pool: Pool, handlers: EventHandlers) {
     if (!done) return;
     const { event, failure } = done;
     after = event.id;
-    if (failure) console.error('[event ' + event.type + ' ' + event.id + ']'
-      + (event.attempts + 1 >= MAX_ATTEMPTS ? ' giving up' : ''), failure.error);
+    if (failure) logger.error({ err: describeError(failure.error) }, '[event ' + event.type + ' ' + event.id + ']'
+      + (event.attempts + 1 >= MAX_ATTEMPTS ? ' giving up' : ''));
   }
 }

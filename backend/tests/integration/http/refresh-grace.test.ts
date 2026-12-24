@@ -1,3 +1,5 @@
+import pino from 'pino';
+const logger = pino({ level: 'silent' });
 import { once } from 'node:events';
 import express from 'express';
 import cookieParser from 'cookie-parser';
@@ -114,16 +116,16 @@ test('with Redis down both tokens get 500 and keep the cookie', async () => {
   const { first } = await account();
   const next = cookie(await refresh(first).expect(200));
   const { config } = await import('../../../src/platform/config.ts');
-  const ensure = createRedis(redisUrl);
+  const ensure = createRedis(redisUrl, logger);
   let down = true;
-  const { authRoutes } = createIdentityModule({
+  const { authRoutes } = createIdentityModule({ logger,
     pool: db, config,
     ensureRedis: async () => {
       if (down) throw Error('Redis unavailable');
       return ensure();
     },
   });
-  const server = express().use(cookieParser(), authRoutes, errorHandler).listen(0, '127.0.0.1');
+  const server = express().use(cookieParser(), authRoutes, errorHandler(logger)).listen(0, '127.0.0.1');
   await once(server, 'listening');
   const post = (value: string) => request(server).post('/refresh').set('Cookie', value);
   try {

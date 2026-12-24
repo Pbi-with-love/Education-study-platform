@@ -1,3 +1,4 @@
+import { describeError, type Logger } from '../../platform/logger.ts';
 import type { PomodoroState, RoomPhase } from '@nexus/contracts';
 import { AppError } from '../../platform/appError.ts';
 import { stateOf } from './policy.ts';
@@ -31,7 +32,8 @@ export function timerSnapshot(row: TimerRow & { phase: RoomPhase | null; stamp: 
   return { phase: chill ? null : row.phase ?? 'PROBLEM', timer: timerState(row), serverTime: row.stamp.getTime() };
 }
 
-export function createPomodoroService({ repo, isChill }: {
+export function createPomodoroService({ repo, isChill, logger }: {
+  logger?: Logger;
   repo: SessionRepository; isChill: (roomId: string, tx?: Database) => Promise<boolean>;
 }) {
   async function command(
@@ -56,13 +58,13 @@ export function createPomodoroService({ repo, isChill }: {
       return await run();
     } catch (error) {
       // The batch rolled back. Isolate a broken row so other rooms can still finish.
-      console.error('[job timer]', error);
+      logger?.error({ err: describeError(error) }, '[job timer]');
       const completed = [];
       for (const { room_id } of (await repo.dueRooms()).rows) {
         try {
           completed.push(...await run(room_id));
         } catch (error) {
-          console.error('[job timer]', room_id, error);
+          logger?.error({ roomId: room_id, err: describeError(error) }, '[job timer]');
         }
       }
       return completed;

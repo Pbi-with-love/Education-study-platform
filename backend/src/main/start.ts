@@ -3,8 +3,8 @@ import { once } from 'node:events';
 import type { config as settings } from '../platform/config.ts';
 import { createContainer } from './container.ts';
 
-export async function startServer(config: typeof settings) {
-  const { app, io, ticker, drain, closeStores } = createContainer(config);
+export async function startServer(config: typeof settings, stream?: import('../platform/logger.ts').DestinationStream) {
+  const { app, io, ticker, drain, closeStores, logger } = createContainer(config, stream);
   const server = http.createServer(app);
   io.attach(server);
   server.listen(config.port, config.host);
@@ -16,5 +16,5 @@ export async function startServer(config: typeof settings) {
     await closeStores();
   }
   let stopping: Promise<void> | undefined;
-  return { ticker, stop: () => stopping ??= shutdown() };
+  return { ticker, logger, stop: () => stopping ??= shutdown() };
 }

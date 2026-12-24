@@ -107,7 +107,7 @@ export interface Room {
   visibility: string;
   maxCapacity: number;
   status: string;
-  hostUserId: string;
+  hostUserId: string | null;
   hostName: string;
   topic: string | null;
   state: RoomState;
@@ -359,6 +359,7 @@ export interface OnboardingResponse {
   };
 }
 
+export const deleteAccountSchema = z.object({ password: z.string().min(1) });
 export const reportSchema = roomParamsSchema.extend({
   targetType: z.enum(['message', 'question', 'user']), targetId: z.guid().toLowerCase(),
   reason: inputText().trim().min(1).refine(value => [...value].length <= 500),

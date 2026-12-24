@@ -1,3 +1,4 @@
+import { errors } from '../../helpers/boot.ts';
 import { expect, test, vi } from 'vitest';
 import { api, createRoom, db, register } from '../../helpers/fixtures.ts';
 import { connect, expectNoEvent, waitFor } from '../../helpers/socket.ts';
@@ -56,18 +57,14 @@ test('paused room keeps rejected sockets out of broadcasts and presence', async 
 
 test('invalid room lookup refuses without logging and emits nothing', async () => {
   const guest = await connect((await register()).token);
-  const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+  const log = errors();
   const received = vi.fn();
   guest.onAny(received);
-  try {
-    expect(await guest.timeout(2000).emitWithAck('room:join', {
-      roomId: 'invalid', sessionId: crypto.randomUUID(),
-    })).toMatchObject({ ok: false, code: 'INVALID_INPUT' });
-    expect(log).not.toHaveBeenCalled();
-    expect(received).not.toHaveBeenCalled();
-  } finally {
-    log.mockRestore();
-  }
+  expect(await guest.timeout(2000).emitWithAck('room:join', {
+    roomId: 'invalid', sessionId: crypto.randomUUID(),
+  })).toMatchObject({ ok: false, code: 'INVALID_INPUT' });
+  expect(log()).toHaveLength(0);
+  expect(received).not.toHaveBeenCalled();
 });
 
 test('disconnect during room lookup prevents a late participant', async () => {

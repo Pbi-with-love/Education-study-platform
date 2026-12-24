@@ -17,12 +17,17 @@ export type RoomSessions = {
   memberChanged(roomId: string, userId: string): Promise<void>;
   removeSockets(roomId: string, userId: string, reason: 'kicked' | 'banned', result: ClosedStays): void;
   endSessions(roomId: string, tx: Database): Promise<ClosedStays>;
+  openRooms(userId: string, tx: Database): Promise<string[]>;
+  longestPresent(roomId: string, userId: string, tx: Database): Promise<string | undefined>;
   livePreview(roomId: string, userId: string): Promise<{
     sessionId: string | null; inside: boolean; insideCount: number; online: number; state: RoomState;
     phase: RoomPhase | null; timer: PomodoroState | null; serverTime: number;
   }>;
   liveRooms(): Promise<LiveRooms>;
 };
+// A room whose host deleted their account has none.
+const nameHost = (hostId: string | null, profile?: { displayName: string | null }) =>
+  hostId ? profile?.displayName ?? null : 'Deleted user';
 function bannedError() {
   return new AppError('BANNED', 'You are banned from this room.', 403);
 }
@@ -109,7 +114,7 @@ export function createRoomService({
       const session = live.get(row.id);
       return mapRoom({
         ...row,
-        host_name: profiles.get(row.host_user_id)?.displayName ?? null,
+        host_name: nameHost(row.host_user_id, profiles.get(row.host_user_id)),
         state: session?.state,
         participant_count: session?.online ?? 0,
         active_session_id: session?.sessionId ?? null,
@@ -147,7 +152,7 @@ export function createRoomService({
     const role = policy.isHost(room, userId) ? 'host' : 'member';
     if (!silent) await repo.within(tx).upsertMember(roomId, userId, role);
     const host = (await identity.publicProfiles([room.host_user_id], tx)).get(room.host_user_id);
-    return mapRoom({ ...room, host_name: host?.displayName ?? null });
+    return mapRoom({ ...room, host_name: nameHost(room.host_user_id, host) });
   }
   async function readAccess(roomId: string, userId: string, code?: string) {
     const room = (await repo.findRoom(roomId)).rows[0];
@@ -166,12 +171,7 @@ export function createRoomService({
     const denial = policy.canManage(room, {
       userId, role: caller?.role, memberStatus: caller?.member_status,
     }, command, target);
-    if (denial === 'NOT_HOST') throw new AppError(denial, 'Only the host can change roles.');
-    if (denial === 'NOT_MODERATOR')
-      throw new AppError(denial, 'Only the host or a moderator can do this.', 403);
-    if (denial === 'INVALID_TARGET')
-      throw new AppError(denial, 'You cannot do this to the host or to yourself.', 403);
-    if (denial) throw new AppError(denial);
+    checkManagement(denial);
   }
 
   function createInvite(userId: string, roomId: string) {
@@ -344,7 +344,7 @@ export function createRoomService({
     return { ...result, preview: {
       slug: room.slug, title: room.title, description: room.description, topic: room.topic_name,
       difficultyLevel: room.difficulty_level, roomType: room.room_type, visibility: room.visibility,
-      hostName: host?.displayName ?? null, maxCapacity: room.max_capacity, participantCount: live.online,
+      hostName: nameHost(room.host_user_id, host), maxCapacity: room.max_capacity, participantCount: live.online,
       state: live.state, phase: live.phase, timer: live.timer, serverTime: live.serverTime,
     } };
   }
@@ -369,7 +369,7 @@ export function createRoomService({
         roomType: row.room_type,
         status: row.status,
         lastJoinedAt: row.last_joined_at,
-        hostName: profiles.get(row.host_user_id)?.displayName ?? null,
+        hostName: nameHost(row.host_user_id, profiles.get(row.host_user_id)),
         topic: row.topic_name,
         activeSessionId: live.sessionId, state: live.state, participantCount: live.online, join,
       },
@@ -452,3 +452,12 @@ export function createRoomService({
   };
 }
 export type RoomService = ReturnType<typeof createRoomService>;
+
+export function checkManagement(denial: ReturnType<typeof policy.canManage>) {
+  if (denial === 'NOT_HOST') throw new AppError(denial, 'Only the host can change roles.');
+  if (denial === 'NOT_MODERATOR')
+    throw new AppError(denial, 'Only the host or a moderator can do this.', 403);
+  if (denial === 'INVALID_TARGET')
+    throw new AppError(denial, 'You cannot do this to the host or to yourself.', 403);
+  if (denial) throw new AppError(denial);
+}

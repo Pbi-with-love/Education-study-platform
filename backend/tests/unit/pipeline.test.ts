@@ -1,3 +1,10 @@
+import pino from 'pino';
+const lines: string[] = [];
+const logger = pino({ base: null }, { write(line: string) { lines.push(line); } });
+function errors() {
+  const offset = lines.length;
+  return () => lines.slice(offset).map(line => JSON.parse(line)).filter(line => line.level >= 50);
+}
 import { EventEmitter } from 'node:events';
 import { expect, test, vi } from 'vitest';
 import { createPipeline, AppError } from '../../src/platform/pipeline.ts';
@@ -8,14 +15,14 @@ function fixture(check = vi.fn(async () => {})) {
   const socket = Object.assign(new EventEmitter(), {
     data: { roomId, sessionId: crypto.randomUUID(), user: { id: 'u' } },
   });
-  const pipe = createPipeline(socket as unknown as RoomSocket, check);
+  const pipe = createPipeline(socket as unknown as RoomSocket, check, logger);
   const send = (payload: unknown = { roomId }) =>
     new Promise((resolve) => socket.emit('room:leave', payload, resolve));
   return { socket, pipe, send };
 }
 
 test('serialize even failures and disconnect, other sockets are independent', async () => {
-  const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+  const log = errors();
   try {
     const { pipe, socket, send } = fixture();
     const steps: string[] = [];
@@ -53,9 +60,9 @@ test('serialize even failures and disconnect, other sockets are independent', as
     expect(await third).toEqual({ ok: true });
     await disconnected;
     expect(steps).toEqual(['start', 'start', 'start', 'done', 'disconnect']);
-    expect(log).toHaveBeenCalledExactlyOnceWith('[socket room:leave]', failure);
+    expect(log()).toMatchObject([{ msg: '[socket room:leave]', err: { name: failure.name, stack: expect.stringContaining('pipeline.test') } }]);
   } finally {
-    log.mockRestore();
+    lines.length = 0;
   }
 });
 

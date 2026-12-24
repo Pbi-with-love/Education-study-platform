@@ -1,10 +1,11 @@
+import { describeError, type Logger } from '../../platform/logger.ts';
 import { AppError } from '../../platform/appError.ts';
 import { withDeadline, type createRedis } from '../../platform/redis.ts';
 
 const WINDOW_MS = 15 * 60 * 1000;
 const MAX_IPS = 10_000;
 
-export function createLoginLimit(ensureRedis: ReturnType<typeof createRedis>, now = Date.now) {
+export function createLoginLimit(ensureRedis: ReturnType<typeof createRedis>, now = Date.now, logger?: Logger) {
   // The same count as in Redis, so an outage cannot open a second set of guesses.
   // shortcut: one server process, needs a shared store when a second one runs
   const attempts = new Map<string, { count: number; until: number }>();
@@ -42,11 +43,11 @@ export function createLoginLimit(ensureRedis: ReturnType<typeof createRedis>, no
         if (Number(count) > 10) throw blocked();
       } catch (error) {
         if (error instanceof AppError) throw error;
-        console.error('Login limit unavailable', error);
+        logger?.error({ err: describeError(error) }, 'Login limit unavailable');
       }
       return await login();
     } catch (error) {
-      failed = error instanceof AppError && error.code === 'INVALID_CREDENTIALS';
+      failed = error instanceof AppError && (error.code === 'INVALID_CREDENTIALS' || error.code === 'WRONG_PASSWORD');
       throw error;
     } finally {
       if (!failed) {
@@ -56,7 +57,7 @@ export function createLoginLimit(ensureRedis: ReturnType<typeof createRedis>, no
           await withDeadline(counted, counted.eval(
             "if redis.call('DECR', KEYS[1]) <= 0 then redis.call('DEL', KEYS[1]) end",
             { keys: [key] },
-          )).catch((error) => console.error('Login counter release failed', error));
+          )).catch((error) => logger?.error({ err: describeError(error) }, 'Login counter release failed'));
         }
       }
     }

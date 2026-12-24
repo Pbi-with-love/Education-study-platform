@@ -1,4 +1,5 @@
-import { expect, test, vi } from 'vitest';
+import { errors } from '../../helpers/boot.ts';
+import { expect, test } from 'vitest';
 import { api, createRoom, db, register } from '../../helpers/fixtures.ts';
 import { connect, waitFor } from '../../helpers/socket.ts';
 
@@ -31,7 +32,7 @@ test('anonymous moderator and reporter stay private on every channel, including 
   await asker.timeout(5000).emitWithAck('question:ask', { roomId, body: 'hidden', isAnonymous: true });
   const targetId = (await update).question.id;
   const post = () => api.post('/api/reports').set(member.auth).send({ roomId, targetType: 'question', targetId, reason: 'spam' });
-  const spy = vi.spyOn(console, 'error').mockImplementation((...args) => { log.push(args.map(String)); });
+  const failures = errors();
   try {
     await db.query(`CREATE FUNCTION refuse_report() RETURNS trigger LANGUAGE plpgsql AS $$
       BEGIN RAISE EXCEPTION 'secret % %', NEW.reported_user_id, NEW.reporter_user_id; END $$;
@@ -39,9 +40,9 @@ test('anonymous moderator and reporter stay private on every channel, including 
     const failure = await post().expect(500);
     log.push(failure.body);
     expect(failure.body.code).toBe('INTERNAL');
-    expect(spy).toHaveBeenCalled();
+    expect(failures()).toMatchObject([{ msg: 'Report command failed', err: { code: 'P0001' } }]);
+    log.push(failures());
   } finally {
-    spy.mockRestore();
     await db.query('DROP FUNCTION IF EXISTS refuse_report() CASCADE');
   }
   const ack = await post().expect(201);

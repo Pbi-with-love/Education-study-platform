@@ -8,6 +8,7 @@ import { createTopicService } from './topics.ts';
 import { createReportService, type ReportedContent } from './reports.ts';
 import { createHttp } from './http.ts';
 import { registerClose, roleGuard } from './socket.ts';
+import { createRoomAccount } from './account.ts';
 export { entryError, roomClosedError, type RoomView, type RoomSessions, type ClosedStays } from './service.ts';
 export function createRoomsModule({
   pool, reportedContent,
@@ -31,6 +32,7 @@ export function createRoomsModule({
     countJoinedRooms,
   } = service;
   return {
+    account: createRoomAccount(repo, deps.sessions, deps.announceClosed),
     ...createHttp(service, createTopicService({ repo }), createReportService(repo, deps.identity, reportedContent)),
     roleGuard: roleGuard(service),
     registerSocket: (pipe: Pipeline<Access>) => registerClose(pipe, service.closeRoom),

@@ -1,12 +1,13 @@
 import { expect, test } from 'vitest';
 import {
-  clientEventSchemas, createRoomSchema, leaveRoomSchema, loginSchema,
+  clientEventSchemas, deleteAccountSchema, createRoomSchema, leaveRoomSchema, loginSchema,
   registerSchema, updateProfileSchema, joinRoomSchema, memberCommandSchema,
   onboardingSchema, reportSchema, refreshSchema, messagesQuerySchema, roomsQuerySchema, previewQuerySchema,
 } from '../src/index.ts';
 
 const credentials = { email: 'a', password: '12345678' };
 const http = [
+  ['delete account', deleteAccountSchema, { password: 'a' }, { password: '' }],
   ['onboarding', onboardingSchema, { topicIds: [crypto.randomUUID()], level: 'advanced' }, { topicIds: [] }],
   ['skip', onboardingSchema, { skip: true, timeZone: 'UTC' }, { skip: false }],
   ['report', reportSchema, { roomId: crypto.randomUUID(), targetId: crypto.randomUUID(), targetType: 'user', reason: 'x' }, {}],

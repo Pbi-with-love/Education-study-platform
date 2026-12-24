@@ -1,3 +1,4 @@
+import { describeError, type Logger } from './logger.ts';
 import { createClient } from 'redis';
 
 // Gives up after 10 turns of a 100 ms interval, not after 1 s of wall time: a blocked event loop
@@ -38,12 +39,12 @@ export async function withDeadline<T>(
   }
 }
 
-export function createRedis(url?: string): (() => Promise<ReturnType<typeof createClient>>) & {
+export function createRedis(url?: string, logger?: Logger): (() => Promise<ReturnType<typeof createClient>>) & {
   close?: () => Promise<void>;
 } {
   // ensureRedis reconnects on demand; a second, library-owned loop races it and orphans sockets.
   const redis = createClient({ url, disableOfflineQueue: true, socket: { reconnectStrategy: false } });
-  redis.on('error', (error) => console.error('Redis connection error', error));
+  redis.on('error', (error) => logger?.error({ err: describeError(error) }, 'Redis connection error'));
 
   // connectTimeout covers only TCP, so an accepted but silent handshake needs its own limit.
   let cancelHandshake: (() => void) | undefined;
@@ -51,7 +52,7 @@ export function createRedis(url?: string): (() => Promise<ReturnType<typeof crea
   redis.on('connect', () => {
     handshakeOver();
     cancelHandshake = afterDeadline(() => {
-      redis.disconnect().catch((error) => console.error('Redis disconnect failed', error));
+      redis.disconnect().catch((error) => logger?.error({ err: describeError(error) }, 'Redis disconnect failed'));
     });
   });
   redis.on('ready', handshakeOver);

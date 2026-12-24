@@ -1,3 +1,4 @@
+import { CommandFailure } from '../../platform/logger.ts';
 import type { ReportPayload, RoomReportsResponse } from '@nexus/contracts';
 import type { Identity } from '../identity/index.ts';
 import { AppError } from '../../platform/appError.ts';
@@ -5,16 +6,14 @@ import type { Database } from '../../platform/db.ts';
 import { slidingWindow } from '../../platform/limiter.ts';
 import { canListReports, canReport } from './policy.ts';
 import type { RoomRepository } from './repository.ts';
-import { entryError } from './service.ts';
+import { checkManagement, entryError } from './service.ts';
 
 export type ReportedContent = (type: 'message' | 'question', id: string, tx?: Database) =>
   Promise<{ roomId: string; authorUserId: string | null; text: string; isAnonymous: boolean } | null>;
 
 function failure(error: unknown): never {
   if (error instanceof AppError) throw error;
-  const code = error && typeof error === 'object' && 'code' in error ? error.code : null;
-  console.error('Report command failed', typeof code === 'string' && /^[A-Z0-9]{5}$/.test(code) ? code : 'UNKNOWN');
-  throw new AppError('INTERNAL');
+  throw new CommandFailure('Report command failed', error);
 }
 
 export function createReportService(repo: RoomRepository, identity: Pick<Identity, 'publicProfiles'>,
@@ -57,8 +56,7 @@ export function createReportService(repo: RoomRepository, identity: Pick<Identit
       const room = (await client.findRoom(roomId)).rows[0];
       const caller = (await client.membership(roomId, userId)).rows[0];
       const denial = canListReports(room, { userId, role: caller?.role, memberStatus: caller?.member_status });
-      if (denial === 'NOT_MODERATOR') throw new AppError(denial, 'Only the host or a moderator can do this.', 403);
-      if (denial) throw new AppError(denial);
+      checkManagement(denial);
       const rows = (await client.reports(roomId, userId)).rows;
       const people = await identity.publicProfiles(rows.flatMap(row => row.subject ?? []), tx);
       const reports = rows.map(({ subject, ...report }) => {

@@ -1,3 +1,4 @@
+import { errors } from '../../helpers/boot.ts';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { expect, test, vi } from 'vitest';
@@ -52,15 +53,15 @@ test.each(['disconnect', 'room:leave'])('%s removes the legacy tile even if the 
     BEGIN RAISE EXCEPTION 'test departure failure'; END $$;
     CREATE TRIGGER reject_departure BEFORE UPDATE ON session_participants
     FOR EACH ROW WHEN (OLD.session_id='${ids.sessionId}') EXECUTE FUNCTION reject_departure()`);
-  const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+  const log = errors();
   try {
     if (event === 'disconnect') guest.io.engine.close();
     else expect(await guest.timeout(3000).emitWithAck(event, ids)).toMatchObject({ code: 'INTERNAL' });
-    await vi.waitFor(() => expect(log).toHaveBeenCalledWith('[socket ' + event + ']', expect.anything()));
+    await vi.waitFor(() => expect(log()).toContainEqual(expect.objectContaining({ msg: '[socket ' + event + ']', err: expect.anything() })));
     await legacy();
     expect(changed).not.toHaveBeenCalled();
   } finally {
-    log.mockRestore();
+
     await db.query('DROP FUNCTION reject_departure() CASCADE');
   }
 });
@@ -93,17 +94,17 @@ test('a failure in the first stale room does not prevent sweeping the next one',
     END $$;
     CREATE TRIGGER fail_first_room BEFORE UPDATE OF left_at ON session_participants
     FOR EACH ROW WHEN (OLD.session_id IN ('${sessions[0]}','${sessions[1]}')) EXECUTE FUNCTION fail_first_room()`);
-  const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+  const log = errors();
   try {
     await runJob('attendance');
-    expect(log).toHaveBeenCalled();
+    expect(log().length).toBeGreaterThan(0);
     const result = await db.query(
       'SELECT left_at IS NOT NULL AS closed FROM session_participants WHERE session_id=ANY($1) ORDER BY closed',
       [sessions],
     );
     expect(result.rows).toEqual([{ closed: false }, { closed: true }]);
   } finally {
-    log.mockRestore();
+
     await db.query('DROP FUNCTION fail_first_room() CASCADE; DROP SEQUENCE sweep_attempt');
   }
 });

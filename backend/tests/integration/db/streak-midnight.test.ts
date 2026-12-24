@@ -1,3 +1,5 @@
+import pino from 'pino';
+const logger = pino({ level: 'silent' });
 import pg from 'pg';
 import { afterAll, expect, test, vi } from 'vitest';
 import { createIdentityModule } from '../../../src/modules/identity/index.ts';
@@ -44,14 +46,14 @@ test('a cycle completed after midnight gives its streak day to someone who left 
        rooms_joined AS rooms, streak_day_hit AS streak FROM user_daily_metrics WHERE user_id=$1 ORDER BY metric_date`,
     [u])).rows;
   await recordEvents(db, [{ type: 'session.left', roomId, sessionId, userId: u, payload: { joinedAt, leftAt } }]);
-  await processEvents(pool, progress.eventHandlers);
+  await processEvents(pool, logger, progress.eventHandlers);
 
   const cycleId = await insert(
     `INSERT INTO pomodoro_cycles(room_id,session_id,cycle_type,duration_minutes,started_at,sync_status,ends_at,ended_at)
      VALUES ($1,$2,'focus',25,$3,'completed',$4,$4)`, [roomId, sessionId, joinedAt, end]);
   await db.query('INSERT INTO pomodoro_segments(cycle_id,started_at,ended_at) VALUES ($1,$2,$3)', [cycleId, joinedAt, end]);
   await recordEvents(db, [{ type: 'focus.completed', roomId, sessionId, payload: { cycleId, startedAt: joinedAt, endedAt: end } }]);
-  await processEvents(pool, progress.eventHandlers);
+  await processEvents(pool, logger, progress.eventHandlers);
 
   const expected = [
     { date: '2025-03-10', study: 18, focus: 18, rooms: 1, streak: false },
@@ -89,9 +91,9 @@ test('a handler with several users locks them in sorted order', async () => {
     await locker.query('BEGIN');
     await locker.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [low]);
     // The first runner queues for the low user first; unsorted, the second would hold the high one.
-    runs.push(processEvents(pool, progress.eventHandlers));
+    runs.push(processEvents(pool, logger, progress.eventHandlers));
     await waiting(1);
-    runs.push(processEvents(pool, progress.eventHandlers));
+    runs.push(processEvents(pool, logger, progress.eventHandlers));
     await waiting(2);
     await locker.query('COMMIT');
     await Promise.all(runs);

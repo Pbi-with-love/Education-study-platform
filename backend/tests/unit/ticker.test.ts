@@ -1,3 +1,10 @@
+import pino from 'pino';
+const lines: string[] = [];
+const logger = pino({ base: null }, { write(line: string) { lines.push(line); } });
+function errors() {
+  const offset = lines.length;
+  return () => lines.slice(offset).map(line => JSON.parse(line)).filter(line => line.level >= 50);
+}
 import { afterEach, expect, test, vi } from 'vitest';
 import { createTicker } from '../../src/platform/ticker.ts';
 
@@ -8,7 +15,7 @@ afterEach(() => {
 
 test('ticks independently, shares a pending run and drains on permanent stop', async () => {
   vi.useFakeTimers();
-  const ticker = createTicker();
+  const ticker = createTicker(logger);
   let release!: () => void;
   const slow = vi.fn(() => new Promise<void>((resolve) => { release = resolve; }));
   const fast = vi.fn();
@@ -35,8 +42,8 @@ test('ticks independently, shares a pending run and drains on permanent stop', a
 
 test('failures are logged and do not cancel the next tick', async () => {
   vi.useFakeTimers();
-  const log = vi.spyOn(console, 'error').mockImplementation(() => {});
-  const ticker = createTicker();
+  const log = errors();
+  const ticker = createTicker(logger);
   const error = Error('fail');
   const job = vi.fn().mockImplementationOnce(() => { throw error; }).mockRejectedValueOnce(error);
   ticker.add('retry', 10, job);
@@ -44,5 +51,5 @@ test('failures are logged and do not cancel the next tick', async () => {
   await vi.advanceTimersByTimeAsync(30);
   await ticker.stop();
   expect(job).toHaveBeenCalledTimes(3);
-  expect(log.mock.calls).toEqual([['[job retry]', error], ['[job retry]', error]]);
+  expect(log()).toMatchObject(Array(2).fill({ msg: '[job retry]', err: { name: error.name, stack: expect.stringContaining('ticker.test') } }));
 });

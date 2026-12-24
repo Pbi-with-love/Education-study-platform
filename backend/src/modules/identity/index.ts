@@ -7,26 +7,30 @@ import { createAuthRepository } from './repository.ts';
 import { createAuthService } from './service.ts';
 import { createProfileService } from './profile.ts';
 import { createPasswords } from './passwords.ts';
+import { createAccountService, type AccountPorts } from './account.ts';
 export { defaultAvatarUrl, type PublicProfile } from './profile.ts';
 export function createIdentityModule({
-  pool,
+  pool, logger,
   config,
   ensureRedis,
   activeTopics = async () => new Map(),
+  account = {},
 }: {
-  pool: Pool;
+  account?: AccountPorts;
+  pool: Pool; logger?: import('../../platform/logger.ts').Logger;
   activeTopics?: ActiveTopics;
   config: typeof settings;
   ensureRedis: Parameters<typeof createTokens>[0]['ensureRedis'];
 }) {
   const repo = createAuthRepository(pool);
-  const passwords = createPasswords();
-  const auth = createAuthService({ repo, tokens: createTokens({ config, ensureRedis }), passwords });
+  const passwords = createPasswords(logger);
+  const auth = createAuthService({ logger, repo, tokens: createTokens({ config, ensureRedis }), passwords });
   const profile = createProfileService(repo);
   const onboarding = createOnboardingService(repo, activeTopics);
+  const accounts = createAccountService({ repo, passwords, logger, ...account });
   return {
     topicIds: onboarding.topicIds,
-    ...createHttp(auth, { ...profile, onboarding }, config.nodeEnv === 'production', ensureRedis),
+    ...createHttp(auth, { ...profile, onboarding }, config.nodeEnv === 'production', ensureRedis, logger, accounts),
     authenticateSocket: auth.authenticateSocket,
     close: passwords.close,
     publicProfiles: profile.publicProfiles,

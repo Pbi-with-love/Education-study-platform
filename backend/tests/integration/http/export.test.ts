@@ -1,0 +1,49 @@
+import { expect, test } from 'vitest';
+import { api, db, register, createRoom } from '../../helpers/fixtures.ts';
+
+const path = '/api/users/me/export';
+test('export requires authentication and starts with empty lists', async () => {
+  await api.get(path).expect(401);
+  const me = await register();
+  const { body } = await api.get(path).set(me.auth).expect(200);
+  expect(Object.keys(body).sort()).toEqual(['discussion', 'identity', 'progress', 'rooms', 'sessions']);
+  for (const key of ['discussion', 'progress', 'rooms', 'sessions'])
+    for (const value of Object.values(body[key])) expect(value).toEqual([]);
+});
+
+test('attachment includes every own collection and excludes others, hashes, reports and invite secrets', async () => {
+  const me = await register(), other = await register();
+  const room = await createRoom(me);
+  const { id, activeSessionId: session } = room;
+  await api.post('/api/rooms/' + id + '/join').set(other.auth).expect(200);
+  const { body: { invite } } = await api.post('/api/rooms/' + id + '/invites').set(me.auth).expect(201);
+  const uid = me.user.id, foreign = other.user.id;
+  const topic = crypto.randomUUID();
+  await db.query("INSERT INTO topics(id,name,slug) VALUES($1,'Export',$1::uuid::text)", [topic]);
+  for (const [user, prefix] of [[uid,'self'],[foreign,'privateOther']]) {
+    await db.query('UPDATE user_profiles SET display_name=$2,timezone=\'UTC\' WHERE user_id=$1', [user,prefix]);
+    await db.query('INSERT INTO session_goals(session_id,user_id,position,body) VALUES($1,$2,1,$3)', [session,user,prefix+'goal']);
+    await db.query('INSERT INTO room_messages(room_id,session_id,sender_user_id,body,deleted_at) VALUES($1,$2,$3,$4,clock_timestamp())', [id,session,user,prefix+'message']);
+    await db.query('INSERT INTO questions(room_id,session_id,author_user_id,body,is_anonymous,deleted_at) VALUES($1,$2,$3,$4,true,clock_timestamp())', [id,session,user,prefix+'question']);
+    await db.query('INSERT INTO user_daily_metrics(user_id,metric_date) VALUES($1,current_date) ON CONFLICT DO NOTHING',[user]);
+    await db.query('INSERT INTO user_topic_progress(user_id,topic_id) VALUES($1,$2)',[user,topic]);
+    await db.query('INSERT INTO user_achievements(user_id,achievement_id) SELECT $1,id FROM achievements LIMIT 1 ON CONFLICT DO NOTHING',[user]);
+    await db.query("INSERT INTO activity_feed(user_id,actor_user_id,activity_type,entity_type,summary) VALUES($1,$1,'session_studied','session',$2)",[user,prefix+'feed']);
+    await db.query("INSERT INTO reports(room_id,reporter_user_id,reported_user_id,target_type,target_id,reason) VALUES($1,$2,$3,'user',$3,$4)",[id,user,user===uid ? foreign : uid,prefix+'reason']);
+  }
+  await db.query("INSERT INTO message_reactions(message_id,user_id,reaction_code) SELECT id,$1,'like' FROM room_messages WHERE room_id=$2 AND sender_user_id=$3",[uid,id,foreign]);
+  await db.query('INSERT INTO question_votes(question_id,user_id) SELECT id,$1 FROM questions WHERE room_id=$2 AND author_user_id=$3',[uid,id,foreign]);
+  const { body, headers, text } = await api.get(path).set(me.auth).expect(200);
+  expect(headers['content-disposition']).toBe('attachment; filename="nexus-data.json"');
+  expect(headers['cache-control']).toBe('no-store');
+  expect(body.identity).toMatchObject({ account: { id: uid, email: me.credentials.email }, profile: expect.any(Object),
+    settings: expect.any(Object), onboarding: expect.any(Object), timeZone: 'UTC' });
+  for (const [key, names] of Object.entries({ rooms: ['hosted','memberships','reports'], sessions: ['stays','goals'],
+    discussion: ['messages','questions','reactions','votes'], progress: ['dailyMetrics','topicProgress','achievements','feed'] }))
+    for (const name of names) expect(body[key][name].length, name).toBeGreaterThan(0);
+  for (const name of ['messages','questions']) expect(body.discussion[name][0].deletedAt).toBeTruthy();
+  for (const suffix of ['message','question','goal','reason','feed']) expect(text).toContain('self'+suffix);
+  const hash = (await db.query('SELECT password_hash FROM users WHERE id=$1',[uid])).rows[0].password_hash;
+  for (const secret of [hash, invite.code, foreign, other.credentials.username, other.credentials.email, 'privateOther', me.token])
+    expect(text.includes(secret)).toBe(false);
+});

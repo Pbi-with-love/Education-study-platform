@@ -1,3 +1,4 @@
+import { errors } from '../../helpers/boot.ts';
 import { test, expect, vi } from 'vitest';
 import { db } from '../../helpers/fixtures.ts';
 import { setup } from '../../helpers/socket.ts';
@@ -15,18 +16,18 @@ test('socket close rolls back before announcing', async () => {
   const { host, ids } = await setup(false);
   const events = vi.fn();
   host.onAny(events);
-  const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+  const log = errors();
   try {
     await db.query(`CREATE FUNCTION reject_close() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'blocked'; END $$;
 CREATE TRIGGER reject_close BEFORE UPDATE ON session_participants FOR EACH ROW EXECUTE FUNCTION reject_close()`);
     host.emit('room:close', { roomId: ids.roomId });
-    await vi.waitFor(() => expect(log).toHaveBeenCalledWith('[socket room:close]', expect.anything()));
+    await vi.waitFor(() => expect(log()).toContainEqual(expect.objectContaining({ msg: '[socket room:close]', err: expect.anything() })));
     expect((await db.query('SELECT status FROM study_rooms WHERE id=$1', [ids.roomId])).rows).toEqual([
       { status: 'active' },
     ]);
     expect(events).not.toHaveBeenCalled();
   } finally {
-    log.mockRestore();
+
     await db.query('DROP FUNCTION IF EXISTS reject_close() CASCADE');
   }
 });

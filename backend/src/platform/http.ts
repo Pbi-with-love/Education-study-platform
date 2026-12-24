@@ -1,3 +1,4 @@
+import { CommandFailure, describeError, type Logger } from './logger.ts';
 import type { RequestHandler, Request, Response, ErrorRequestHandler } from 'express';
 import type { ZodType } from 'zod';
 import jwt from 'jsonwebtoken';
@@ -23,7 +24,29 @@ export function validate(body: ZodType, params?: ZodType<Request['params']>): Re
   };
 }
 
-export const errorHandler: ErrorRequestHandler = (error, _req, res, _next) => {
+export function traceRequests(logger: Logger): RequestHandler {
+  return (req, res, next) => {
+    const reqId = crypto.randomUUID();
+    res.setHeader('X-Request-Id', reqId);
+    const start = performance.now();
+    let logged = false;
+    function finish() {
+      if (logged) return;
+      logged = true;
+      const { code, err, label } = res.locals;
+      const route = req.route ? (res.locals.mount ?? req.baseUrl) + req.route.path : 'unmatched';
+      const fields = { reqId, method: req.method, route, status: res.statusCode,
+        ms: performance.now() - start, userId: label ? undefined : req.user?.id, code };
+      if (err) logger.error({ ...fields, err }, label ?? '[http]');
+      else logger.info(fields);
+    }
+    res.once('finish', finish);
+    res.once('close', finish);
+    next();
+  };
+}
+
+export const errorHandler = (logger: Logger): ErrorRequestHandler => (error, _req, res, _next) => {
   let failure: AppError;
   if (error instanceof AppError) failure = error;
   else if (error instanceof jwt.JsonWebTokenError)
@@ -33,8 +56,12 @@ export const errorHandler: ErrorRequestHandler = (error, _req, res, _next) => {
   else if (error.type === 'entity.parse.failed' || error.type === 'entity.too.large')
     failure = new AppError('INVALID_INPUT', 'Invalid request body.', error.status);
   else {
-    console.error(error);
+    const command = error instanceof CommandFailure;
+    res.locals.err = describeError(command ? error.cause : error);
+    if (command) res.locals.label = error.message;
+    if (!res.hasHeader('X-Request-Id')) logger.error({ err: res.locals.err }, '[http]');
     failure = new AppError('INTERNAL');
   }
+  res.locals.code = failure.code;
   res.status(failure.status).json({ ok: false, code: failure.code, message: failure.message });
 };

@@ -1,4 +1,4 @@
-import type { Pool } from '../../platform/db.ts';
+import type { Pool, Database } from '../../platform/db.ts';
 import type { RoomServer } from '../../platform/socket.ts';
 import { createSessionService, type SessionPorts, type QuestionPorts, type PresencePorts } from './service.ts';
 import { createSessionRepository } from './repository.ts';
@@ -10,27 +10,40 @@ import { createPomodoroService } from './pomodoro.ts';
 export type { JoinMessage } from './service.ts';
 export type { SessionEvent } from './events.ts';
 export function createSessionsModule({
-  pool,
+  pool, logger,
   io,
   publicProfiles, messagesWithReactions, roomQuestions, questionCounts,
   ...ports
-}: SessionPorts & QuestionPorts & Pick<PresencePorts, 'publicProfiles' | 'messagesWithReactions'> & { pool: Pool; io: RoomServer }) {
+}: SessionPorts & QuestionPorts & Pick<PresencePorts, 'publicProfiles' | 'messagesWithReactions'> & { pool: Pool; logger: import('../../platform/logger.ts').Logger; io: RoomServer }) {
   const repo = createSessionRepository(pool);
   const service = createSessionService({
-    repo, ...ports,
+    repo, logger, ...ports,
     presence: {
       publicProfiles, messagesWithReactions,
       visible: (id) => sockets.visible(id),
       announce: (id, closed) => sockets.announce(id, closed),
     },
   });
-  const pomodoro = createPomodoroService({ repo, isChill: ports.rooms.isChill });
+  const pomodoro = createPomodoroService({ repo, logger, isChill: ports.rooms.isChill });
   const goals = createGoalService(repo);
   const summary = createSummaryService(repo, ports.rooms, publicProfiles, questionCounts);
-  const sockets = createSocketHandlers(io, { ...service, ...goals, roomQuestions }, pomodoro);
+  const sockets = createSocketHandlers(io, { ...service, ...goals, roomQuestions }, pomodoro, logger);
   const { startSession, endSessions, liveRooms,
     studyDays, studySessions, studyTotals, openStaySince, sessionUserIds } = service;
+  // Closes the stays of a deleted account; the rest of the room is told after the commit.
+  async function release(userId: string, tx: Database) {
+    const closed: [string, Awaited<ReturnType<typeof service.closeAttendance>>][] = [];
+    // Deleting the user writes these rows: lock them before the questions, as a vote does.
+    await repo.within(tx).lockStarted(userId);
+    for (const roomId of await service.openRooms(userId, tx))
+      closed.push([roomId, await service.closeAttendance(roomId, userId, tx)]);
+    return () => { for (const [roomId, result] of closed) sockets.announce(roomId, result); };
+  }
   return {
+    release,
+    exportData: service.exportData,
+    openRooms: service.openRooms,
+    longestPresent: service.longestPresent,
     roomRoutes: createHttp(service),
     sessionRoutes: createSessionRoutes(summary),
     ...sockets,

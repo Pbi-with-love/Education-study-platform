@@ -1,3 +1,4 @@
+import { describeError, type Logger } from '../../platform/logger.ts';
 import type { Database } from '../../platform/db.ts';
 import type { Participant, RoomSnapshot, ServerToClientEvents } from '@nexus/contracts';
 import { AppError, type Pipeline } from '../../platform/pipeline.ts';
@@ -31,7 +32,7 @@ export function createSocketHandlers(
   sessions: Pick<SessionService, 'socketRoom' | 'recheckSocketMember'> &
     { roomQuestions?: QuestionPorts['roomQuestions'] } &
     Partial<ReturnType<typeof createGoalService>> & Partial<Pick<SessionService, 'confirm' | 'leave' | 'roster' | 'messages' | 'controls'>>,
-  pomodoro: HandlerDeps['pomodoro'],
+  pomodoro: HandlerDeps['pomodoro'], logger?: Logger,
 ) {
 
   function members(roomId: string) {
@@ -129,7 +130,7 @@ export function createSocketHandlers(
     for (const id of removed) legacyLeft(roomId, id);
     announceViewers(roomId, before);
     announce(roomId, closed);
-    void refresh(roomId).catch(error => console.error('[room:controller]', error));
+    void refresh(roomId).catch(error => logger?.error({ err: describeError(error) }, '[room:controller]'));
   }
 
   async function memberChanged(roomId: string, userId: string) {

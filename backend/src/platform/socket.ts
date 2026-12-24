@@ -1,4 +1,6 @@
 import { Server, type Socket } from 'socket.io';
+import jwt from 'jsonwebtoken';
+import { describeError, type Logger } from './logger.ts';
 import type { CurrentUser } from './currentUser.ts';
 import type { Participant, ClientToServerEvents, ServerToClientEvents } from '@nexus/contracts';
 
@@ -18,7 +20,9 @@ export type RoomServer = Server<ClientToServerEvents, ServerToClientEvents, Serv
 export function createSocketServer({
   corsOrigin,
   authenticate,
+  logger,
 }: {
+  logger?: Logger;
   corsOrigin: string;
   authenticate: (token: string) => Promise<CurrentUser | null>;
 }) {
@@ -27,16 +31,25 @@ export function createSocketServer({
   });
 
   io.use(async (socket, next) => {
+    const start = performance.now();
+    function refuse(reason: string, error?: unknown) {
+      const expected = error === undefined || error instanceof jwt.JsonWebTokenError;
+      const fields = { event: 'connect', eventId: crypto.randomUUID(), socketId: socket.id, ms: performance.now() - start,
+        code: expected ? 'UNAUTHENTICATED' : 'INTERNAL' };
+      if (expected) logger?.info(fields);
+      else logger?.error({ ...fields, err: describeError(error) }, '[socket connect]');
+      next(new Error(reason));
+    }
     try {
       const token = socket.handshake.auth?.token;
-      if (!token) return next(new Error('Access token is required.'));
+      if (!token) return refuse('Access token is required.');
 
       const user = await authenticate(token);
-      if (!user) return next(new Error('User not found.'));
+      if (!user) return refuse('User not found.');
       socket.data.user = user;
       return next();
-    } catch {
-      return next(new Error('Socket authentication failed.'));
+    } catch (error) {
+      return refuse('Socket authentication failed.', error);
     }
   });
 

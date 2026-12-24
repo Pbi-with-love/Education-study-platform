@@ -1,3 +1,4 @@
+import { describeError, type Logger } from '../../platform/logger.ts';
 import type { AuthRepository } from './repository.ts';
 import { AppError } from '../../platform/appError.ts';
 import crypto from 'node:crypto';
@@ -11,8 +12,9 @@ type Credentials = { timeZone?: string; email?: string; password?: string; usern
 export function createAuthService({
   repo,
   tokens,
-  passwords,
+  passwords, logger,
 }: {
+  logger?: Logger;
   repo: AuthRepository;
   tokens: Tokens;
   passwords: Passwords;
@@ -32,7 +34,7 @@ export function createAuthService({
   async function issueTokens(user: CurrentUser) {
     const accessToken = signAccessToken(user);
     const refreshToken = await issueRefreshToken(user).catch((error) => {
-      console.error('Could not store refresh token', error);
+      logger?.error({ err: describeError(error) }, 'Could not store refresh token');
       return undefined;
     });
     return { ok: true, accessToken, refreshToken, user: sanitizeUser(user) };
@@ -161,7 +163,8 @@ export function createAuthService({
       throw new AppError('UNAUTHENTICATED', 'User not found.');
     }
 
-    if (timeZone !== undefined) await repo.transaction((_, tx) => saveTimeZone(user.id, timeZone, tx));
+    if (timeZone !== undefined && timeZone !== user.timezone)
+      await repo.transaction((_, tx) => saveTimeZone(user.id, timeZone, tx));
     const jti = await rotate(payload.jti, payload.sub);
 
     if (!jti) throw ended();

@@ -1,3 +1,4 @@
+import { errors } from '../../helpers/boot.ts';
 import { runJob } from '../../helpers/boot.ts';
 import { expect, test, vi } from 'vitest';
 import { api, createRoom, db, register } from '../../helpers/fixtures.ts';
@@ -104,12 +105,12 @@ test('one statement renews every visible room, skips viewers and failure prevent
       INSERT INTO beat_log VALUES (1); RETURN NULL; END $$;
     CREATE TRIGGER beat AFTER UPDATE OF last_seen_at ON session_participants
     FOR EACH STATEMENT EXECUTE FUNCTION log_beat()`);
-  const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+  const log = errors();
   try {
     await db.query(`ALTER TABLE session_participants ADD CONSTRAINT fail_beat
       CHECK (last_seen_at < '2000-01-01' OR left_at IS NOT NULL) NOT VALID`);
     await runJob('attendance');
-    expect(log).toHaveBeenCalledWith('[job attendance]', expect.anything());
+    expect(log()).toContainEqual(expect.objectContaining({ msg: '[job attendance]', err: expect.anything() }));
     expect((await stays(b.ids.roomId))[1].left_at).toBeNull();
     await db.query('ALTER TABLE session_participants DROP CONSTRAINT fail_beat');
     await runJob('attendance');
@@ -122,7 +123,7 @@ test('one statement renews every visible room, skips viewers and failure prevent
     }
     expect(+(await stays(a.ids.roomId))[1].last_seen_at).toBe(+viewer.last_seen_at - 31000);
   } finally {
-    log.mockRestore();
+
     await db.query(`ALTER TABLE session_participants DROP CONSTRAINT IF EXISTS fail_beat;
       DROP FUNCTION log_beat() CASCADE; DROP TABLE beat_log`);
   }

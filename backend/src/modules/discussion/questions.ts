@@ -1,11 +1,12 @@
+import { CommandFailure } from '../../platform/logger.ts';
 import type { Question } from '@nexus/contracts';
 import { AppError } from '../../platform/appError.ts';
 import type { Database } from '../../platform/db.ts';
 import { recordEvents } from '../../platform/events.ts';
-import { defaultAvatarUrl, type Identity } from '../identity/index.ts';
+import type { Identity } from '../identity/index.ts';
 import type { Sessions } from '../sessions/index.ts';
 import type { Rooms } from '../rooms/index.ts';
-import { canAccept, canChat, canVote, canDelete } from './policy.ts';
+import { canAccept, canChat, canVote, canDelete, senderOf } from './policy.ts';
 import type { DiscussionRepository } from './repository.ts';
 
 type Sender = { roomId: string; sessionId: string; user: { id: string } };
@@ -19,14 +20,13 @@ export function createQuestionService(repo: DiscussionRepository, identity: Pick
     const { rows } = await (tx ? repo.within(tx) : repo).questions(sessionId, id);
     const profiles = await identity.publicProfiles(rows.flatMap(r => [...(r.author ? [r.author] : []),
       ...(r.sender ? [r.sender] : [])]), tx);
-    function profile(userId: string | null) {
-      const p = userId ? profiles.get(userId) : undefined;
-      return { displayName: p?.displayName || p?.username || 'Unknown',
-        avatarUrl: p?.avatarUrl || defaultAvatarUrl(userId || 'user') };
-    }
+    const profile = (userId: string | null) => {
+      const { name, avatarUrl } = senderOf(userId, userId ? profiles.get(userId) : undefined);
+      return { displayName: name, avatarUrl };
+    };
     return rows.reverse().map(r => ({
       id: r.id, body: r.body, createdAt: r.created_at.toISOString(), isAnonymous: r.is_anonymous,
-      author: r.author ? { userId: r.author, ...profile(r.author) } : null,
+      author: r.author ? { userId: r.author, ...profile(r.author), avatarUrl: profile(r.author).avatarUrl! } : null,
       voteCount: r.votes, answerCount: r.answers,
       acceptedAnswer: r.message ? {
         messageId: r.message, body: r.answer, createdAt: r.sent.toISOString(), senderUserId: r.sender,
@@ -41,18 +41,16 @@ export function createQuestionService(repo: DiscussionRepository, identity: Pick
   }
 
   function command<T>({ roomId, sessionId, user }: Sender, id: string | undefined,
-    work: (client: Client, tx: Database, userId: string) => Promise<T>, mode?: 'chat' | 'delete') {
+    work: (client: Client, tx: Database, userId: string) => Promise<T>, mode?: 'chat' | 'delete' | 'message') {
     return repo.transaction(async (client, tx) => {
-      if (mode === 'delete') await rooms.lockRoom(roomId, tx);
+      if (mode === 'delete' || mode === 'message') await rooms.lockRoom(roomId, tx);
       const phase = await sessions.lockDiscussion(roomId, sessionId, user.id, tx);
-      if (!phase || (id && !(await client.lockQuestion(roomId, sessionId, id, mode === 'delete')).rowCount)) throw missing();
+      if ((!phase && mode !== 'message') || (id && !(await client.lockQuestion(roomId, sessionId, id, mode === 'delete')).rowCount)) throw missing();
       if (mode === 'chat' && canChat(await sessions.rhythm(roomId, tx))) throw new AppError('CHAT_LOCKED');
       return work(client, tx, user.id);
     }).catch((error: unknown) => {
-      // Database details (including trigger errors) can contain the private author.
       if (error instanceof AppError) throw error;
-      console.error('Question command failed', typeof error === 'object' && error && 'code' in error ? error.code : 'UNKNOWN');
-      throw new AppError('INTERNAL');
+      throw new CommandFailure('Question command failed', error);
     });
   }
 
@@ -127,7 +125,7 @@ export function createQuestionService(repo: DiscussionRepository, identity: Pick
       const question = changed.question_id && link.session_id === sessionId
         ? (await load(sessionId, changed.question_id, tx))[0] : undefined;
       return { question };
-    }, 'delete');
+    }, 'message');
   }
 
   return { deleteQuestion, deleteMessage, ask, vote, accept, answer, roomQuestions, questionCounts: repo.questionCounts };

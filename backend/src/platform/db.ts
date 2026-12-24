@@ -1,12 +1,13 @@
 import pg from 'pg';
-export function createPool(connectionString: string, production: boolean) {
+export function createPool(connectionString: string, production: boolean, logger?: import('./logger.ts').Logger) {
   const pool = new pg.Pool({ connectionString, ssl: production ? { rejectUnauthorized: false } : undefined });
   // An idle client also reports through the pool, and a fatal error can precede a socket error.
   const lost = new WeakSet<pg.PoolClient>();
   function reportLoss(client: pg.PoolClient) {
     if (lost.has(client)) return;
     lost.add(client);
-    console.error('[postgres] Connection lost');
+    if (logger) logger.error('[postgres] Connection lost');
+    else process.stderr.write('[postgres] Connection lost\n');
   }
   pool.on('connect', (client) => client.on('error', () => reportLoss(client)));
   pool.on('error', (_, client) => reportLoss(client));
@@ -41,7 +42,13 @@ export function transactional<T>(pool: pg.Pool, methods: (db: Database) => T) {
 export type { Pool } from 'pg';
 export async function probe(db: Database) {
   const result = await db.query<{ database: string; time: Date }>(
-    'select current_database() as database, now() as time',
+    'select current_database() as database, clock_timestamp() as time',
   );
   return result.rows[0];
 }
+
+/** A concurrent write got in the way: the whole transaction may be run again. */
+export class Conflict extends Error {}
+export const isConflict = (error: unknown) => error instanceof Conflict
+  // deadlock, or a referenced row that vanished while we waited
+  || (!!error && typeof error === 'object' && 'code' in error && (error.code === '40P01' || error.code === '23503'));

@@ -94,6 +94,30 @@ function methods(db: Database) {
         [roomId],
       );
     },
+    lockStarted(userId: string) {
+      return db.query(`SELECT id FROM room_sessions WHERE started_by_user_id=$1 AND ended_at IS NULL
+        ORDER BY id FOR NO KEY UPDATE`, [userId]);
+    },
+    openRooms(userId: string) {
+      return db.query<{ room_id: string }>(
+        `SELECT DISTINCT s.room_id FROM room_sessions s JOIN session_participants p ON p.session_id=s.id
+         WHERE s.ended_at IS NULL AND p.left_at IS NULL AND p.user_id=$1 ORDER BY s.room_id`, [userId]);
+    },
+    longestStay(roomId: string, users: string[]) {
+      return db.query<{ user_id: string }>(
+        `SELECT p.user_id FROM room_sessions s JOIN session_participants p ON p.session_id=s.id
+         WHERE s.room_id=$1 AND s.ended_at IS NULL AND p.left_at IS NULL AND p.user_id=ANY($2)
+         ORDER BY p.joined_at,p.user_id LIMIT 1`, [roomId, users]);
+    },
+    async ownData(userId: string) {
+      return {
+        stays: (await db.query(`SELECT s.room_id AS "roomId",p.session_id AS "sessionId",p.joined_at AS "joinedAt",
+          p.left_at AS "leftAt",p.participation_role AS role FROM session_participants p
+          JOIN room_sessions s ON s.id=p.session_id WHERE p.user_id=$1 ORDER BY p.joined_at,p.id`, [userId])).rows,
+        goals: (await db.query(`SELECT session_id AS "sessionId",body,is_done AS done,created_at AS "createdAt"
+          FROM session_goals WHERE user_id=$1 ORDER BY created_at,position`, [userId])).rows,
+      };
+    },
     openSession(roomId: string, userId: string, title: string, mode: string) {
       return db.query<Id>(
         `

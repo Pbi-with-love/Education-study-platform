@@ -1,0 +1,72 @@
+import { AppError } from '../../platform/appError.ts';
+import { Conflict, isConflict, type Database } from '../../platform/db.ts';
+import { forgetUser } from '../../platform/events.ts';
+import { describeError, type Logger } from '../../platform/logger.ts';
+import type { AuthRepository } from './repository.ts';
+import type { Passwords } from './passwords.ts';
+
+/** What the other modules add to the export and to the deletion of an account. */
+export type AccountPorts = {
+  exporters?: Record<string, (userId: string, tx: Database) => Promise<object>>;
+  // In lock order. The returned function runs after the commit.
+  releasers?: ((userId: string, tx: Database) => Promise<() => void | Promise<void>>)[];
+  // Whether something still needs releasing, such as a room created while we worked.
+  remains?: (userId: string, tx: Database) => Promise<boolean>;
+  disconnect?: (userId: string) => void;
+};
+const ATTEMPTS = 5;
+
+export function createAccountService({ repo, passwords, logger, exporters = {}, releasers = [],
+  remains = async () => false, disconnect = () => {},
+}: AccountPorts & { repo: AuthRepository; passwords: Passwords; logger?: Logger }) {
+  // shortcut: built in memory, stream it when someone has more than about 100,000 messages.
+  function exportData(userId: string) {
+    return repo.transaction(async (client, tx) => {
+      await client.repeatableRead();
+      const data: Record<string, object> = { identity: await client.exportOwn(userId) };
+      for (const [key, read] of Object.entries(exporters)) data[key] = await read(userId, tx);
+      return data;
+    });
+  }
+
+  function erase(userId: string) {
+    return repo.transaction(async (client, tx) => {
+      const after = [];
+      for (const release of releasers) after.push(await release(userId, tx));
+      await forgetUser(tx, userId);
+      await client.lockUser(userId);
+      await client.lockAccount(userId);
+      if (await remains(userId, tx)) throw new Conflict();
+      // Events written by those we just waited for.
+      await forgetUser(tx, userId);
+      await client.deleteUser(userId);
+      return after;
+    });
+  }
+
+  async function deleteAccount(userId: string, password: string) {
+    const hash = (await repo.passwordHash(userId)).rows[0]?.password_hash;
+    if (!hash || !await passwords.compare(password, hash)) throw new AppError('WRONG_PASSWORD');
+    let after: Awaited<ReturnType<typeof erase>>;
+    for (let attempt = 1; ; attempt++) {
+      try {
+        after = await erase(userId);
+        break;
+      } catch (error) {
+        if (attempt === ATTEMPTS || !isConflict(error)) throw error;
+      }
+    }
+    // The account is gone: one failing step must not stop the others.
+    for (const run of after) {
+      try {
+        await run();
+      } catch (error) {
+        logger?.error({ err: describeError(error) }, '[account]');
+      }
+    }
+    disconnect(userId);
+  }
+
+  return { exportData, deleteAccount };
+}
+export type AccountService = ReturnType<typeof createAccountService>;

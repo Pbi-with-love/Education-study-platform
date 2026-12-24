@@ -4,7 +4,7 @@ import { defaultAvatarUrl, type Identity } from '../identity/index.ts';
 import { entryError, type Rooms } from '../rooms/index.ts';
 import type { CurrentUser } from '../../platform/currentUser.ts';
 import type { QuestionService } from './questions.ts';
-import { canChat } from './policy.ts';
+import { canChat, senderOf } from './policy.ts';
 import type { JoinMessage } from '../sessions/index.ts';
 import type { DiscussionRepository } from './repository.ts';
 const pageSize = 50;
@@ -14,8 +14,6 @@ export function createDiscussionService(
   questions: QuestionService,
   rooms: Pick<Rooms, 'roomTitles' | 'publicRoomIds' | 'readAccess'>,
 ) {
-  const senderName = (profile?: { displayName: string | null; username: string }) =>
-    profile?.displayName || profile?.username || 'Unknown';
   type MessageRows = Awaited<ReturnType<DiscussionRepository['messages']>>['rows'];
   // The rows come newest first; the messages go out oldest first.
   async function toMessages(rows: MessageRows, tx?: Database): Promise<JoinMessage[]> {
@@ -31,8 +29,8 @@ export function createDiscussionService(
         messageType: message.message_type,
         createdAt: message.created_at,
         senderUserId: message.sender_user_id,
-        senderName: senderName(profile),
-        senderAvatarUrl: profile?.avatarUrl || defaultAvatarUrl(message.sender_user_id || 'user'),
+        senderName: senderOf(message.sender_user_id, profile).name,
+        senderAvatarUrl: senderOf(message.sender_user_id, profile).avatarUrl,
       };
     });
   }
@@ -47,7 +45,7 @@ export function createDiscussionService(
       ...message,
       createdAt: message.createdAt.toISOString(),
       reactions: rows.filter((r) => r.message_id === message.id).map((r) => ({
-        reaction: r.reaction_code, userId: r.user_id, username: profiles.get(r.user_id)!.username,
+        reaction: r.reaction_code, userId: r.user_id, username: profiles.get(r.user_id)?.username ?? 'Deleted user',
       })),
     }));
   }
@@ -124,7 +122,7 @@ export function createDiscussionService(
         messageType: r.message_type,
         roomId: r.room_id,
         roomTitle: r.room_id ? (titles.get(r.room_id) ?? null) : null,
-        senderName: senderName(r.sender_user_id ? profiles.get(r.sender_user_id) : undefined),
+        senderName: senderOf(r.sender_user_id, r.sender_user_id ? profiles.get(r.sender_user_id) : undefined).name,
         reactionCount: Number(r.reaction_count || 0),
       })),
     };

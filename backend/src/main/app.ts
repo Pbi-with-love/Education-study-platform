@@ -1,10 +1,10 @@
-import { errorHandler } from '../platform/http.ts';
+import { traceRequests, errorHandler } from '../platform/http.ts';
 import express from 'express';
 import cookieParser from 'cookie-parser';
 import cors from 'cors';
 import type { Router, RequestHandler } from 'express';
 export function createApp({
-  allowedOrigin,
+  logger, allowedOrigin,
   probe,
   authRoutes,
   authenticate,
@@ -15,6 +15,7 @@ export function createApp({
   userRoutes,
   topicRoutes,
 }: {
+  logger: import('../platform/logger.ts').Logger;
   allowedOrigin: string;
   probe: () => Promise<{ database: string; time: Date }>;
   authRoutes: Router;
@@ -27,14 +28,20 @@ export function createApp({
   topicRoutes: Router;
 }) {
   const app = express();
+  app.use(traceRequests(logger));
   app.use(
     cors({
       origin: allowedOrigin,
-      credentials: true,
+      credentials: true, exposedHeaders: ['X-Request-Id'],
     }),
   );
   app.use(cookieParser());
   const json = express.json();
+  // Express restores baseUrl before forwarding route errors to the app handler.
+  const mount: RequestHandler = (req, res, next) => {
+    res.locals.mount = req.baseUrl;
+    next();
+  };
 
   app.get('/health', async (req, res) => {
     res.json({
@@ -57,14 +64,14 @@ export function createApp({
     }
   });
 
-  app.use('/api/auth', json, authRoutes);
-  app.use('/api/reports', authenticate, json, reportRoutes);
-  app.use('/api/invites', authenticate, json, inviteRoutes);
-  app.use('/api/rooms', authenticate, json, ...roomRoutes);
-  app.use('/api/sessions', authenticate, json, sessionRoutes);
-  app.use('/api/users', authenticate, json, ...userRoutes);
-  app.use('/api/topics', authenticate, json, topicRoutes);
+  app.use('/api/auth', mount, json, authRoutes);
+  app.use('/api/reports', mount, authenticate, json, reportRoutes);
+  app.use('/api/invites', mount, authenticate, json, inviteRoutes);
+  app.use('/api/rooms', mount, authenticate, json, ...roomRoutes);
+  app.use('/api/sessions', mount, authenticate, json, sessionRoutes);
+  app.use('/api/users', mount, authenticate, json, ...userRoutes);
+  app.use('/api/topics', mount, authenticate, json, topicRoutes);
 
-  app.use(errorHandler);
+  app.use(errorHandler(logger));
   return app;
 }
