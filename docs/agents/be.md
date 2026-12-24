@@ -1,6 +1,6 @@
 # BE area rules (backend/)
 Default agent: Codex. A Claude worker given a BE role follows the same rules. Read `docs/agents/_shared.md` first.
-Your dispatch prompt names your role: **implementer** or **verifier**.
+Your dispatch prompt names your role: **implementer**, **verifier**, or **test-writer** (Claude fallback flow only).
 
 ## Role: implementer (default model: Astra, medium)
 Skill: `be-astra-tdd`.
@@ -13,6 +13,11 @@ Skill: `be-astra-tdd`.
 5. **You decide** on the report. To fix, commit `fix(NNN): ...` and start a new test runner, at most 2 fix rounds. Never change tests to get a pass.
 6. `worker_done`, once: `ACCEPT` (or the tests still failing), files changed, **test-commit SHA**, base SHA, feat/fix SHAs, the exact test command with pass/fail counts, the test runner's result, **Contract needs** (endpoints or changes FE must know about, or `none`), and open issues.
 7. If the orchestrator sends you review failures, fix them, commit `fix(NNN): ...`, run steps 4-6 again.
+
+## Fallback flow (Astra out of tokens): Claude Sonnet 5.6 in every role
+- **test-writer:** do implementer steps 1 and 2 only (red tests, commit `test(NNN)`), then `worker_done` with the test-commit SHA, the base SHA and the failing output. Write no feature code.
+- **implementer:** the `test(NNN)` commit already exists, so skip step 2 and never edit those tests. Do steps 3 to 7. In step 4 start the runner with `--agent claude --model claude-sonnet-5-6`.
+- **verifier:** the test runner role below, unchanged.
 
 ## Role: test runner (default model: Terra)
 Skill: `be-terra-verify`. **Never edit any file.**

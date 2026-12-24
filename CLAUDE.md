@@ -19,6 +19,13 @@ Topic: Education Online, AI social learning platform (`docs/product-brief.md`, `
 
 - By default, Opus only plans, writes specs (through `spec-writer`) and reviews. It writes no feature code and no tests.
 - **Claude can take any worker role.** When the user asks, or when Codex or Antigravity is down or out of quota, start a Claude Orca worker (`--agent claude --model claude-sonnet-5-5`, or Opus if the user asks) in the Astra, Terra or Neon role. It follows the same area rules and gates. An author never reviews its own work: review is always the `reviewer` subagent.
+- **Astra out of tokens → fallback flow (user rule, 2026-12-24).** When Astra reports it is out of tokens or quota and cannot go on, switch BE specs to this flow without asking:
+  1. Spec: `spec-writer` (Opus 5.6, medium).
+  2. Tests: a Claude worker, `--agent claude --model claude-sonnet-5-6`, role `test-writer`; commits `test(NNN)` red.
+  3. Code: a second `claude-sonnet-5-6` worker in the same worktree, role `implementer`; commits `feat(NNN)` and hands over.
+  4. Test run: a third `claude-sonnet-5-6` worker, role `verifier`, started by the implementer.
+  5. Review: `reviewer` (Opus 5.6, medium) reviews everything: tests, code, scope and contract.
+  If Astra stopped halfway, continue in its worktree from the last commit: skip step 2 when `test(NNN)` is already there. Log the switch in `docs/memory/OVERNIGHT.md`.
 - Only the `shipper` subagent merges, and only after the `reviewer` returns PASS. Opus decides when to call it.
 - This main session is the orchestrator and must never become a subagent: it ends its turn so Orca can wake it.
 
