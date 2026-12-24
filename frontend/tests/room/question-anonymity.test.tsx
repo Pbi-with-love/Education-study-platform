@@ -21,6 +21,7 @@ import {
   fixtureLobby,
   fixtureSnapshot,
 } from '../helpers/fixtures';
+import { joinFromLobby } from '../helpers/entry';
 
 const userA: AuthUser = {
   id: 'user-a',
@@ -134,7 +135,7 @@ describe('Spec 027: Question anonymity guarantee', () => {
     const user = userEvent.setup();
     render(<StudyRoom currentUser={viewer} onRequireLogin={() => {}} />);
     expect(await screen.findByText('DSA - Graph Sprint')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: /^Join room$/i }));
+    await joinFromLobby(user);
     await waitFor(() => {
       expect(fakeSocket.emitted.some((e) => e.event === 'room:join')).toBe(true);
     });
@@ -268,7 +269,7 @@ describe('Spec 027: Question anonymity guarantee', () => {
       const user = userEvent.setup();
       render(<StudyRoom currentUser={userA} onRequireLogin={() => {}} />);
       expect(await screen.findByText('DSA - Graph Sprint')).toBeInTheDocument();
-      await user.click(screen.getByRole('button', { name: /^Join room$/i }));
+      await joinFromLobby(user);
       await waitFor(() => {
         expect(fakeSocket.emitted.some((e) => e.event === 'room:join')).toBe(true);
       });

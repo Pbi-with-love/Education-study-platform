@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { joinFromLobby } from './helpers/entry';
 import { installFakeSocketIo, type FakeSocketIoController } from './helpers/fake-socket-io';
 import { installMockApi } from './helpers/mock-api';
 
@@ -48,7 +49,7 @@ test.describe('UI visual baselines (Spec 021)', () => {
     await loginToExplore(page);
     await page.locator('button', { hasText: 'Study Room' }).first().click();
     await expect(page.getByText('Create a new room')).toBeVisible();
-    await page.getByRole('button', { name: 'Join room', exact: true }).click();
+    await joinFromLobby(page);
     await expect(page.getByText('Live Chat')).toBeVisible();
 
     await page.getByTitle('Start Pomodoro').click();
@@ -64,7 +65,7 @@ test.describe('UI visual baselines (Spec 021)', () => {
     await loginToExplore(page);
     await page.locator('button', { hasText: 'Study Room' }).first().click();
     await expect(page.getByText('Create a new room')).toBeVisible();
-    await page.getByRole('button', { name: 'Join room', exact: true }).click();
+    await joinFromLobby(page);
     await expect(page.getByText('Live Chat')).toBeVisible();
 
     socket.sendAchievement({

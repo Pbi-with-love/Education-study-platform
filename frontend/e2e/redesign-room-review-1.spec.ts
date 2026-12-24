@@ -6,6 +6,7 @@ import {
   fixtureSnapshot,
   fixtureUser,
 } from '../tests/helpers/fixtures';
+import { joinFromLobby } from './helpers/entry';
 import { installMockApi } from './helpers/mock-api';
 
 const CORS_HEADERS = {
@@ -97,6 +98,10 @@ async function installControlledSocket(
       if (event === 'room:join') {
         const snapshot = {
           ...fixtureSnapshot,
+          // my entry carries the socket id above, or this tab counts as the older one
+          participants: fixtureSnapshot.participants.map((p) =>
+            p.userId === fixtureUser.id ? { ...p, socketId: 'e2e-ns-r1' } : p,
+          ),
           phase: opts.phase ?? 'DISCUSSION',
           timer: opts.pomodoroState ?? null,
           serverTime: Date.now(),
@@ -123,7 +128,7 @@ async function installControlledSocket(
 async function enterRoom(page: Page) {
   await page.goto('/rooms');
   await expect(page.getByRole('button', { name: 'Join room', exact: true })).toBeVisible();
-  await page.getByRole('button', { name: 'Join room', exact: true }).click();
+  await joinFromLobby(page);
   await expect(page.getByRole('button', { name: /^Leave$/i })).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
 }
@@ -306,7 +311,7 @@ test.describe('Spec 031c Review Round 1 fixes', () => {
     const sockLock = await installControlledSocket(page, { phase: 'PROBLEM' });
     await page.setViewportSize({ width: 1440, height: 900 });
     await enterRoom(page);
-    await expect(page.getByText(/Chat unlocked in DISCUSSION phase/i)).toBeVisible();
+    await expect(page.getByText('Chat opens in the next phase or in a break.').first()).toBeVisible();
     await assertMessageInsideVisibleList(page, 'Review message #100:', '1440 locked');
 
     sockLock.emit('room:phase:changed', { roomId: fixturePublicRoom.id, phase: 'DISCUSSION' });

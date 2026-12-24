@@ -12,6 +12,7 @@ import {
   fixtureSnapshot,
   fixtureUser,
 } from '../tests/helpers/fixtures';
+import { joinFromLobby } from './helpers/entry';
 import { installMockApi } from './helpers/mock-api';
 
 const WCAG_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
@@ -106,7 +107,7 @@ async function installCustomFakeSocket(page: Page, opts: FakeSocketOptions = {})
         const rawOthers = opts.participants
           ? opts.participants.map((p) => ({ role: 'member' as const, connected: true, ...p }))
           : fixtureSnapshot.participants.filter((p) => p.userId !== fixtureUser.id);
-        const participants = isLurker ? rawOthers : [fixtureSelfLiveParticipant, ...rawOthers];
+        const participants = isLurker ? rawOthers : [{ ...fixtureSelfLiveParticipant, socketId: 'e2e-ns-1' }, ...rawOthers];
         const snapshot = {
           ...fixtureSnapshot,
           participants,
@@ -214,7 +215,7 @@ function makeMessages(count: number) {
 async function enterDefaultRoom(page: Page) {
   await page.goto('/rooms');
   await expect(page.getByRole('button', { name: 'Join room', exact: true })).toBeVisible();
-  await page.getByRole('button', { name: 'Join room', exact: true }).click();
+  await joinFromLobby(page);
   await expect(page.getByRole('button', { name: /^Leave$/i })).toBeVisible();
   await waitForPageReady(page);
 }
@@ -729,7 +730,7 @@ test.describe('Spec 031c: Study Room layout, look, and accessibility', () => {
     await expect(page).toHaveURL(/\/sessions\/session-1\/summary$/);
     await page.getByRole('button', { name: /Back to rooms/i }).click();
     await expect(page.getByRole('button', { name: 'Join room', exact: true })).toBeVisible();
-    await page.getByRole('button', { name: 'Join room', exact: true }).click();
+    await joinFromLobby(page);
     await expect(page.getByText('Live Chat')).toBeVisible();
     socket.emit('achievement:unlocked', {
       code: 'FOCUS_MASTER',
@@ -896,7 +897,7 @@ test.describe('Spec 031c: Study Room layout, look, and accessibility', () => {
         return null;
       };
       const cont = findByText('Continue where you left off');
-      const pub = findByText('Live rooms available right now');
+      const pub = findByText('Open study rooms');
       const create = findByText('Create a new room');
       const hist = findByText('Jump back into recent rooms');
       if (!cont || !pub || !create || !hist) return { ok: false, reason: 'missing section' };

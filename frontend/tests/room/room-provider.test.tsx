@@ -32,6 +32,7 @@ import {
   fixtureUserMetrics,
   fixtureUserProfile,
 } from '../helpers/fixtures';
+import { joinFromLobby, PREVIEW_MARKER } from '../helpers/entry';
 
 describe('features/room RoomProvider integration (<App />)', () => {
   let stub: ReturnType<typeof installFetchStub>;
@@ -82,7 +83,7 @@ describe('features/room RoomProvider integration (<App />)', () => {
   async function enterRoomViaLobby(user: ReturnType<typeof userEvent.setup>) {
     render(<App />);
     expect(await screen.findByText('DSA - Graph Sprint')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: /^Join room$/i }));
+    await joinFromLobby(user);
     await waitFor(() => {
       expect(fakeSocket.emitted.some((e) => e.event === 'room:join')).toBe(true);
     });
@@ -97,7 +98,8 @@ describe('features/room RoomProvider integration (<App />)', () => {
     await enterRoomViaLobby(user);
 
     const statusRegion = screen.getByRole('status');
-    expect(statusRegion).toHaveTextContent('');
+    expect(statusRegion).toHaveTextContent('You are in the room.');
+    expect(statusRegion).not.toHaveTextContent('Connection lost');
 
     // Drop connection -> strip appears
     fakeSocket.connectMode = 'manual';
@@ -123,10 +125,11 @@ describe('features/room RoomProvider integration (<App />)', () => {
       fakeSocket.answerJoin(fixtureSnapshot);
     });
 
-    // Navigate back to Study Room -> still in room, strip is empty
+    // Navigate back to Study Room -> still in room, the region says so
     await user.click(screen.getAllByRole('button', { name: /Study Room/i })[0]);
-    await waitFor(() => expect(window.location.pathname).toBe('/rooms/room-1'));
-    expect(screen.getByRole('status')).toHaveTextContent('');
+    await waitFor(() => expect(window.location.pathname).toBe('/rooms/dsa-graph-sprint'));
+    expect(screen.getByRole('status')).toHaveTextContent('You are back in the room.');
+    expect(screen.getByRole('status')).not.toHaveTextContent('Connection lost. Reconnecting...');
   });
 
   it('shows phase and pomodoro controls only while controllerUserId is me, and keeps Close host-only', async () => {
@@ -181,6 +184,14 @@ describe('features/room RoomProvider integration (<App />)', () => {
     const user = userEvent.setup();
     await enterRoomViaLobby(user);
 
+    const track = { kind: 'audio', enabled: true, stop: vi.fn() };
+    const originalGetUserMedia = navigator.mediaDevices.getUserMedia;
+    navigator.mediaDevices.getUserMedia = vi.fn().mockResolvedValue({
+      getTracks: () => [track],
+      getAudioTracks: () => [track],
+      getVideoTracks: () => [],
+    } as unknown as MediaStream);
+
     fakeSocket.connectMode = 'manual';
     await act(async () => {
       fakeSocket.connected = false;
@@ -190,7 +201,9 @@ describe('features/room RoomProvider integration (<App />)', () => {
     const micBtn = screen.getByRole('button', { name: /Unmute microphone/i });
     await user.click(micBtn);
     // Toggled locally right away even while offline
-    expect(screen.getByRole('button', { name: /Mute microphone/i })).toBeInTheDocument();
+    expect(
+      await screen.findByRole('button', { name: /^Mute microphone/i }),
+    ).toBeInTheDocument();
     // Did not emit participant:media while offline
     expect(fakeSocket.emitted.filter((e) => e.event === 'participant:media')).toHaveLength(0);
 
@@ -202,6 +215,7 @@ describe('features/room RoomProvider integration (<App />)', () => {
     });
     const joinEmit = fakeSocket.emitted.find((e) => e.event === 'room:join');
     expect((joinEmit?.args[0] as { mediaState?: { isMicOn: boolean } })?.mediaState?.isMicOn).toBe(true);
+    navigator.mediaDevices.getUserMedia = originalGetUserMedia;
   });
 
   it('shows a pending message on send, marks it Not sent on refusal without toast, and clears input at once', async () => {
@@ -288,13 +302,13 @@ describe('features/room RoomProvider integration (<App />)', () => {
       await screen.findByText('Your session has ended. Please log in again.'),
     ).toBeInTheDocument();
 
-    // Log back in -> goes to /rooms/room-1 join screen
+    // Log back in -> goes to the room's preview screen
     await user.type(screen.getByPlaceholderText('you@example.com'), 'alex@example.com');
     await user.type(screen.getByPlaceholderText('Minimum 8 characters'), 'password123');
     await user.click(screen.getByRole('button', { name: /Sign in/i }));
 
-    expect(await screen.findByText('Ready to join this room?')).toBeInTheDocument();
-    expect(window.location.pathname).toBe('/rooms/room-1');
+    expect(await screen.findByText(PREVIEW_MARKER)).toBeInTheDocument();
+    expect(window.location.pathname).toBe('/rooms/dsa-graph-sprint');
   });
 
   it('403 on refresh goes to /login with the server message', async () => {
@@ -384,8 +398,10 @@ describe('features/room RoomProvider integration (<App />)', () => {
     expect(await screen.findByText('DSA - Graph Sprint')).toBeInTheDocument();
 
     // Start joining room A (room-1)
-    await user.click(screen.getByRole('button', { name: /^Join room$/i }));
-    // Immediately click Rejoin room for room B (room-2) while A is still pending
+    await joinFromLobby(user);
+    await waitFor(() => expect(stub.calls.some((c) => c.path === '/api/rooms/room-1/join')).toBe(true));
+    // Go back to the lobby and click Rejoin room for room B (room-2) while A is still pending
+    await user.click(screen.getByRole('button', { name: /Back to rooms/i }));
     await user.click(screen.getByRole('button', { name: /^Rejoin room$/i }));
 
     await waitFor(() => {
@@ -405,6 +421,6 @@ describe('features/room RoomProvider integration (<App />)', () => {
         true,
       );
     });
-    expect(window.location.pathname).toBe(`/rooms/${fixtureHistoryRoom.id}`);
+    expect(window.location.pathname).toBe(`/rooms/${fixtureHistoryRoom.slug}`);
   });
 });

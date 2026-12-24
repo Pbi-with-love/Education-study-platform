@@ -12,6 +12,7 @@ import {
   fixtureUserMetrics,
   fixtureUserProfile,
 } from '../tests/helpers/fixtures';
+import { joinFromLobby } from './helpers/entry';
 import { waitForFiniteAnimations } from './helpers/animations';
 import { installFakeSocketIo } from './helpers/fake-socket-io';
 import { installMockApi } from './helpers/mock-api';
@@ -531,7 +532,7 @@ test.describe('Redesign invariants (Spec 031b)', () => {
     // Open menu in room stays inside 375px screen
     await page.goto('/rooms');
     await expect(page.getByText('Create a new room')).toBeVisible();
-    await page.getByRole('button', { name: 'Join room', exact: true }).click();
+    await joinFromLobby(page);
     await expect(page.getByTitle('Start Pomodoro')).toBeVisible();
     await page.getByTitle('Start Pomodoro').click();
     const menu = page.getByRole('menu');

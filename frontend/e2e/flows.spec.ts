@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { joinFromLobby } from './helpers/entry';
 import { installFakeSocketIo } from './helpers/fake-socket-io';
 import { installMockApi } from './helpers/mock-api';
 
@@ -70,7 +71,7 @@ test.describe('Frontend E2E characterization flows', () => {
     await expect(page).toHaveScreenshot('06-study-lobby.png');
 
     // Join public room
-    await page.getByRole('button', { name: /^Join room$/i }).click();
+    await joinFromLobby(page);
     await expect(page.getByText('Live Chat')).toBeVisible();
     await expect(page.getByText('Maya Chen').first()).toBeVisible();
     await settleAnimations(page);

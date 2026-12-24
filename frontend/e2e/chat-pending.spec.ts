@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
+import { joinFromLobby } from './helpers/entry';
 import { installFakeSocketIo } from './helpers/fake-socket-io';
 import { installMockApi } from './helpers/mock-api';
 import { fixtureUser } from '../tests/helpers/fixtures';
@@ -17,8 +18,8 @@ async function loginAndEnterRoom(page: Page) {
   await expect(page.getByText('Explore the Network')).toBeVisible();
 
   await page.getByRole('button', { name: /Study Room/i }).first().click();
-  await expect(page.getByText('Live rooms available right now')).toBeVisible();
-  await page.getByRole('button', { name: 'Join room', exact: true }).click();
+  await expect(page.getByText('Open study rooms')).toBeVisible();
+  await joinFromLobby(page);
   await expect(page.getByRole('button', { name: /^Leave$/i })).toBeVisible();
 }
 
@@ -27,6 +28,14 @@ async function openChatOnMobile(page: Page) {
     await page.getByRole('button', { name: /^Chat$/i }).click();
   }
   await expect(page.locator('#room-chat-input')).toBeVisible();
+}
+
+// The polite region keeps its text for screen readers and is visible only while reconnecting.
+async function expectBackAndHidden(page: Page, timeout: number) {
+  const status = page.getByRole('status');
+  await expect(status).toContainText('You are back in the room.', { timeout });
+  await expect(status).not.toContainText('Connection lost');
+  await expect.poll(async () => (await status.boundingBox())?.height ?? 0).toBeLessThanOrEqual(1);
 }
 
 test.describe('Spec 022b: Pending and failed chat messages', () => {
@@ -114,12 +123,12 @@ test.describe('Spec 022b: Pending and failed chat messages', () => {
     await expect(page.getByText('Sending...')).toBeVisible();
 
     socket.drop();
-    await expect(page.getByRole('status')).toHaveText('Connection lost. Reconnecting...');
+    await expect(page.getByRole('status')).toContainText('Connection lost. Reconnecting...');
 
     socket.setChatAckMode('normal');
     socket.restore();
     await page.evaluate(() => window.dispatchEvent(new Event('online')));
-    await expect(page.getByRole('status')).toHaveText('', { timeout: 5_000 });
+    await expectBackAndHidden(page, 5_000);
 
     await expect(page.getByText('Sending...')).toHaveCount(0);
     await expect(page.getByText('Not sent')).toHaveCount(0);
@@ -132,13 +141,13 @@ test.describe('Spec 022b: Pending and failed chat messages', () => {
     await expect(page.getByText('Sending...')).toBeVisible();
 
     socket.drop();
-    await expect(page.getByRole('status')).toHaveText('Connection lost. Reconnecting...');
+    await expect(page.getByRole('status')).toContainText('Connection lost. Reconnecting...');
 
     // On return, the unsaved sending message is repeated automatically and shows once with no "Not sent"
     socket.setChatAckMode('normal');
     socket.restore();
     await page.evaluate(() => window.dispatchEvent(new Event('online')));
-    await expect(page.getByRole('status')).toHaveText('', { timeout: 5_000 });
+    await expectBackAndHidden(page, 5_000);
 
     await expect(page.getByText('Not sent')).toHaveCount(0);
     await expect(page.getByText('Sending...')).toHaveCount(0);

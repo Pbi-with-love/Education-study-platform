@@ -30,6 +30,7 @@ import {
   fixtureUserMetrics,
   fixtureUserProfile,
 } from '../helpers/fixtures';
+import { joinFromLobby } from '../helpers/entry';
 
 describe('Spec 027: Session Summary (<App />)', () => {
   let stub: ReturnType<typeof installFetchStub>;
@@ -72,10 +73,7 @@ describe('Spec 027: Session Summary (<App />)', () => {
   async function enterRoom(user: ReturnType<typeof userEvent.setup>, lurk = false) {
     render(<App />);
     expect(await screen.findByText('DSA - Graph Sprint')).toBeInTheDocument();
-    if (lurk) {
-      await user.click(screen.getByRole('checkbox', { name: /watch silently|lurk/i }));
-    }
-    await user.click(screen.getByRole('button', { name: /^Join room$/i }));
+    await joinFromLobby(user, { silent: lurk });
     await waitFor(() => {
       expect(fakeSocket.emitted.some((e) => e.event === 'room:join')).toBe(true);
     });
@@ -261,8 +259,7 @@ describe('Spec 027: Session Summary (<App />)', () => {
     await user.click(screen.getByRole('button', { name: /Back to rooms/i }));
     await waitFor(() => expect(window.location.pathname).toBe('/rooms'));
 
-    await user.click(screen.getByRole('checkbox', { name: /watch silently|lurk/i }));
-    await user.click(screen.getByRole('button', { name: /^Join room$/i }));
+    await joinFromLobby(user, { silent: true });
     await act(async () => {
       fakeSocket.answerJoin({ ...fixtureSnapshot, isLurker: true });
     });

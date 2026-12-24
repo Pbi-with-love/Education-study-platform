@@ -26,6 +26,7 @@ import {
   fixtureSnapshot,
   fixtureUser,
 } from '../helpers/fixtures';
+import { joinFromLobby } from '../helpers/entry';
 
 function makeQ(id: string, overrides: Partial<Question> = {}): Question {
   return {
@@ -81,10 +82,7 @@ describe('Spec 027: Questions UI', () => {
       </>,
     );
     expect(await screen.findByText('DSA - Graph Sprint')).toBeInTheDocument();
-    if (lurk) {
-      await user.click(screen.getByRole('checkbox', { name: /watch silently|lurk/i }));
-    }
-    await user.click(screen.getByRole('button', { name: /^Join room$/i }));
+    await joinFromLobby(user, { silent: lurk });
     await waitFor(() => {
       expect(fakeSocket.emitted.some((e) => e.event === 'room:join')).toBe(true);
     });
@@ -339,12 +337,12 @@ describe('Spec 027: Questions UI', () => {
     });
     expect(await screen.findByText(/no longer available/i)).toBeInTheDocument();
 
-    // Chat locked in PROBLEM phase replaces answer input with reason
+    // Chat locked in the Problem phase replaces answer input with reason
     await act(async () => {
       fakeSocket.trigger('room:phase:changed', { roomId: 'room-1', phase: 'PROBLEM' });
     });
     expect(within(qSection).queryByLabelText(/Write an answer/i)).toBeNull();
-    expect(within(qSection).getByText(/Chat unlocked in DISCUSSION phase/i)).toBeInTheDocument();
+    expect(within(qSection).getByText('Chat opens in the next phase or in a break.')).toBeInTheDocument();
   });
 
   it('viewer can read questions and answers but has no ask form, vote button, answer input, or accept button', async () => {

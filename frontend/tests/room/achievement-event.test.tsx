@@ -30,6 +30,7 @@ import {
   fixtureUserMetrics,
   fixtureUserProfile,
 } from '../helpers/fixtures';
+import { joinFromLobby } from '../helpers/entry';
 
 const FIRST_ROOM_AWARD = {
   code: 'FIRST_ROOM',
@@ -94,7 +95,7 @@ describe('achievement:unlocked socket event (<App />)', () => {
   async function startJoin(user: ReturnType<typeof userEvent.setup>, answerSnapshot = true) {
     render(<App />);
     expect(await screen.findByText('DSA - Graph Sprint')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: /^Join room$/i }));
+    await joinFromLobby(user);
     await waitFor(() => {
       expect(fakeSocket.emitted.some((e) => e.event === 'room:join')).toBe(true);
     });
@@ -170,7 +171,7 @@ describe('achievement:unlocked socket event (<App />)', () => {
     await waitFor(() => expect(window.location.pathname).toBe('/rooms'));
     expect(await screen.findByText('Create a new room')).toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: /^Join room$/i }));
+    await joinFromLobby(user);
     await act(async () => {
       fakeSocket.answerJoin(fixtureSnapshot);
     });
@@ -205,7 +206,7 @@ describe('achievement:unlocked socket event (<App />)', () => {
 
     await user.click(screen.getAllByRole('button', { name: /Study Room/i })[0]);
     expect(await screen.findByText('DSA - Graph Sprint')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: /^Join room$/i }));
+    await joinFromLobby(user);
     await act(async () => {
       fakeSocket.answerJoin(fixtureSnapshot);
     });

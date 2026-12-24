@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import type { Question } from '@nexus/contracts';
+import { joinFromLobby } from './helpers/entry';
 import { installFakeSocketIo } from './helpers/fake-socket-io';
 import { installMockApi } from './helpers/mock-api';
 import { fixtureOtherUser } from '../tests/helpers/fixtures';
@@ -27,7 +28,7 @@ async function loginAndEnterRoom(page: Page) {
   await page.getByRole('button', { name: /Sign in/i }).click();
   await expect(page.getByText('Explore the Network')).toBeVisible();
   await page.getByRole('button', { name: /Study Room/i }).first().click();
-  await page.getByRole('button', { name: 'Join room', exact: true }).click();
+  await joinFromLobby(page);
   await expect(page.getByRole('button', { name: /^Leave$/i })).toBeVisible();
 }
 

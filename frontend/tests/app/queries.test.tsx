@@ -99,7 +99,7 @@ describe('app/queries', () => {
     expect(await screen.findByText('12.0')).toBeInTheDocument();
   });
 
-  it('polls Explore every 10 seconds while keeping content on screen without flashing spinner', async () => {
+  it('polls Explore every 5 seconds while keeping content on screen without flashing spinner', async () => {
     vi.useFakeTimers();
 
     render(<Explore currentUser={fixtureUser} />);
@@ -127,7 +127,7 @@ describe('app/queries', () => {
     );
 
     await act(async () => {
-      await vi.advanceTimersByTimeAsync(10_000);
+      await vi.advanceTimersByTimeAsync(5_000);
     });
 
     // While polling refetch is in flight, existing content stays visible (no full-page spinner)

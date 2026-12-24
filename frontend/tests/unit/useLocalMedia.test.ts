@@ -32,12 +32,18 @@ describe('hooks/useLocalMedia', () => {
       result.current.bindLocalVideo(fakeVideoEl);
     });
 
+    expect(result.current.isMicOn).toBe(false);
+    expect(result.current.isCameraOn).toBe(false);
+    expect(navigator.mediaDevices.getUserMedia).not.toHaveBeenCalled();
+
     await act(async () => {
-      const prepared = await result.current.prepareLocalMedia();
-      expect(prepared.isMicOn).toBe(true);
-      expect(prepared.isCameraOn).toBe(true);
+      await result.current.requestMedia({ mic: true, camera: true });
     });
+    expect(result.current.isMicOn).toBe(true);
+    expect(result.current.isCameraOn).toBe(true);
     expect(fakeVideoEl.srcObject).toBe(fakeStream);
+
+    onMediaChange.mockClear();
 
     act(() => {
       result.current.toggleMic();
@@ -73,9 +79,9 @@ describe('hooks/useLocalMedia', () => {
     );
 
     await act(async () => {
-      const prepared = await result.current.prepareLocalMedia();
-      expect(prepared).toEqual({ stream: null, isMicOn: false, isCameraOn: false });
+      await result.current.requestMedia({ mic: true, camera: true });
     });
+    expect(result.current.localStreamRef.current).toBeNull();
 
     expect(result.current.isMicOn).toBe(false);
     expect(result.current.isCameraOn).toBe(false);

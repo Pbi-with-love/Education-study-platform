@@ -20,6 +20,7 @@ vi.mock('socket.io-client', () => ({
 
 import { AppProviders } from '../../src/app/providers';
 import StudyRoom from '../helpers/room';
+import { PREVIEW_MARKER } from '../helpers/entry';
 import { setAccessToken } from '../../src/lib/http';
 
 describe('UI Achievement Toast via Sonner (Spec 021)', () => {
@@ -60,6 +61,8 @@ describe('UI Achievement Toast via Sonner (Spec 021)', () => {
 
     await screen.findByText('DSA - Graph Sprint');
     fireEvent.click(screen.getByRole('button', { name: /^Join room$/i }));
+    await screen.findByText(PREVIEW_MARKER);
+    fireEvent.click(screen.getByRole('button', { name: /^Join room$/i }));
     await waitFor(() => {
       expect(fakeSocket.emitted.some((e) => e.event === 'room:join')).toBe(true);
     });
@@ -97,6 +100,8 @@ describe('UI Achievement Toast via Sonner (Spec 021)', () => {
 
     await screen.findByText('DSA - Graph Sprint');
     fireEvent.click(screen.getByRole('button', { name: /^Join room$/i }));
+    await screen.findByText(PREVIEW_MARKER);
+    fireEvent.click(screen.getByRole('button', { name: /^Join room$/i }));
     await waitFor(() => {
       expect(fakeSocket.emitted.some((e) => e.event === 'room:join')).toBe(true);
     });
@@ -116,6 +121,8 @@ describe('UI Achievement Toast via Sonner (Spec 021)', () => {
     fireEvent.click(screen.getByRole('button', { name: /^Leave$/i }));
     await screen.findByText('Create a new room');
 
+    fireEvent.click(screen.getByRole('button', { name: /^Join room$/i }));
+    await screen.findByText(PREVIEW_MARKER);
     fireEvent.click(screen.getByRole('button', { name: /^Join room$/i }));
     await waitFor(() => {
       expect(fakeSocket.emitted.filter((e) => e.event === 'room:join').length).toBeGreaterThanOrEqual(2);

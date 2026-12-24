@@ -29,6 +29,7 @@ import {
   fixtureUserMetrics,
   fixtureUserProfile,
 } from '../helpers/fixtures';
+import { joinFromLobby } from '../helpers/entry';
 
 describe('Pending chat messages, Leave without quiz, and WebRTC first offer (Spec 022b)', () => {
   let stub: ReturnType<typeof installFetchStub>;
@@ -75,7 +76,7 @@ describe('Pending chat messages, Leave without quiz, and WebRTC first offer (Spe
   async function enterRoom(user: ReturnType<typeof userEvent.setup>) {
     render(<App />);
     expect(await screen.findByText('DSA - Graph Sprint')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: /^Join room$/i }));
+    await joinFromLobby(user);
     await waitFor(() => {
       expect(fakeSocket.emitted.some((e) => e.event === 'room:join')).toBe(true);
     });
@@ -291,7 +292,7 @@ describe('Pending chat messages, Leave without quiz, and WebRTC first offer (Spe
     expect(await screen.findByText('Create a new room')).toBeInTheDocument();
 
     // Rejoin -> outbox is empty
-    await user.click(screen.getByRole('button', { name: /^Join room$/i }));
+    await joinFromLobby(user);
     await act(async () => {
       fakeSocket.answerJoin(fixtureSnapshot);
     });
@@ -332,7 +333,7 @@ describe('Pending chat messages, Leave without quiz, and WebRTC first offer (Spe
 
     render(<App />);
     expect(await screen.findByText('DSA - Graph Sprint')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: /^Join room$/i }));
+    await joinFromLobby(user);
     expect(await screen.findByText('Live Chat')).toBeInTheDocument();
 
     await waitFor(() => {

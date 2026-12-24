@@ -31,6 +31,7 @@ import {
   fixtureUserMetrics,
   fixtureUserProfile,
 } from '../helpers/fixtures';
+import { joinFromLobby } from '../helpers/entry';
 
 const FORBIDDEN_COPY = [/\bAI\b/, /co-?pilot/i, /NexusAI/];
 
@@ -153,7 +154,7 @@ describe('Spec 005: remove AI and anonymous questions', () => {
     render(<StudyRoom currentUser={fixtureUser} onRequireLogin={() => {}} />);
 
     expect(await screen.findByText('DSA - Graph Sprint')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: /^Join room$/i }));
+    await joinFromLobby(user);
 
     await waitFor(() => {
       expect(stub.calls.some((c) => c.method === 'POST' && c.path === '/api/rooms/room-1/join')).toBe(

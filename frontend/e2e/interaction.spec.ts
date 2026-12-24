@@ -3,6 +3,7 @@ import path from 'node:path';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { fixtureJoinResponse } from '../tests/helpers/fixtures';
+import { PREVIEW_MARKER, joinFromLobby } from './helpers/entry';
 import { waitForFiniteAnimations } from './helpers/animations';
 import { installFakeSocketIo } from './helpers/fake-socket-io';
 import { installMockApi } from './helpers/mock-api';
@@ -521,7 +522,7 @@ async function runFullScreenSweep(page: Page, viewport: { width: number; height:
 
   // Join view (/rooms/room-1)
   await page.goto('/rooms/room-1');
-  await expect(page.getByText('Ready to join this room?')).toBeVisible();
+  await expect(page.getByText(PREVIEW_MARKER)).toBeVisible();
   await auditScreen(page, `join@${tag}`);
 
   // Active room as host
@@ -611,7 +612,7 @@ test.describe('Interaction feedback: cursor, hover, press, states (Spec 031d)', 
 
     // Lobby row
     await page.getByRole('button', { name: /Study Room/i }).first().click();
-    await expect(page.getByText('Live rooms available right now')).toBeVisible();
+    await expect(page.getByText('Open study rooms')).toBeVisible();
     const lobbyRow = page
       .locator('p', { hasText: 'DSA - Graph Sprint' })
       .first()
@@ -619,7 +620,7 @@ test.describe('Interaction feedback: cursor, hover, press, states (Spec 031d)', 
     await assertStaticOnHover(lobbyRow, 'Lobby row');
 
     // People row in active room
-    await page.getByRole('button', { name: 'Join room', exact: true }).click();
+    await joinFromLobby(page);
     await expect(page.getByText('Participants', { exact: true })).toBeVisible();
     const peopleRow = page.locator('aside').first().locator('div.py-4').first();
     await assertStaticOnHover(peopleRow, 'People row');
@@ -629,7 +630,7 @@ test.describe('Interaction feedback: cursor, hover, press, states (Spec 031d)', 
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await loginToExplore(page, DESKTOP);
 
-    const btn = page.getByRole('button', { name: 'Join Room' }).first();
+    const btn = page.getByRole('button', { name: /^View room/ }).first();
     await btn.scrollIntoViewIfNeeded();
     await btn.evaluate((el) => el.setAttribute('data-int-idx', '0'));
     await parkMouse(page);
@@ -707,6 +708,8 @@ test.describe('Interaction feedback: cursor, hover, press, states (Spec 031d)', 
 
     // Active room toggle
     await page.getByRole('button', { name: 'Join room', exact: true }).tap();
+    await expect(page.getByText(PREVIEW_MARKER)).toBeVisible();
+    await page.getByRole('button', { name: 'Join room', exact: true }).tap();
     await expect(page.getByRole('button', { name: /^Leave$/i })).toBeVisible();
     const peopleBtn = page.getByRole('button', { name: /^People$/i });
     await peopleBtn.tap();
@@ -757,6 +760,8 @@ test.describe('Interaction feedback: cursor, hover, press, states (Spec 031d)', 
     await expect(page.getByText('Create a new room')).toBeVisible();
 
     const joinBtn = page.getByRole('button', { name: 'Join room', exact: true });
+    await joinBtn.click();
+    await expect(page.getByText(PREVIEW_MARKER)).toBeVisible();
     await joinBtn.click();
     const joiningBtn = page.getByRole('button', { name: 'Joining...', exact: true });
     await expect(joiningBtn).toBeDisabled();
@@ -846,7 +851,7 @@ test.describe('Interaction feedback: cursor, hover, press, states (Spec 031d)', 
 
     // Explore: soft button, secondary button, sidebar nav item
     await loginToExplore(page, DESKTOP);
-    await checkContrastHoverAndPress(page.getByRole('button', { name: 'Join Room' }).first(), 'Button soft');
+    await checkContrastHoverAndPress(page.getByRole('button', { name: /^View room/ }).first(), 'Button soft');
     await checkContrastHoverAndPress(
       page.getByRole('button', { name: /Find rooms for/i }).first(),
       'Button secondary',
@@ -859,7 +864,7 @@ test.describe('Interaction feedback: cursor, hover, press, states (Spec 031d)', 
     // Active room: destructive button, room toggle, menu item (already logged in on Explore)
     await page.getByRole('button', { name: /Study Room/i }).first().click();
     await expect(page.getByText('Create a new room')).toBeVisible();
-    await page.getByRole('button', { name: 'Join room', exact: true }).click();
+    await joinFromLobby(page);
     await expect(page.getByRole('button', { name: /^Leave$/i })).toBeVisible();
     await waitForTransition(page);
     await checkContrastHoverAndPress(page.getByRole('button', { name: /^Leave$/i }), 'Button destructive');
@@ -920,7 +925,7 @@ test.describe('Interaction feedback: cursor, hover, press, states (Spec 031d)', 
 
     // /explore -> button-soft, sidebar-item, room-row
     await loginToExplore(page, DESKTOP);
-    await captureControl('button-soft', page.getByRole('button', { name: 'Join Room' }).first());
+    await captureControl('button-soft', page.getByRole('button', { name: /^View room/ }).first());
     await captureControl(
       'sidebar-item',
       page.getByRole('navigation', { name: 'Primary navigation' }).getByRole('button', { name: 'Dashboard' }),
@@ -928,7 +933,7 @@ test.describe('Interaction feedback: cursor, hover, press, states (Spec 031d)', 
     const exploreRow = page
       .locator('h4', { hasText: 'DSA - Graph Sprint' })
       .locator('xpath=ancestor::div[contains(@class,"justify-between")][1]');
-    await captureControl('room-row', exploreRow, exploreRow.getByRole('button', { name: 'Join Room' }));
+    await captureControl('room-row', exploreRow, exploreRow.getByRole('button', { name: /^View room/ }));
 
     // /rooms -> button-secondary
     await page.getByRole('button', { name: /Study Room/i }).first().click();
@@ -936,7 +941,7 @@ test.describe('Interaction feedback: cursor, hover, press, states (Spec 031d)', 
     await captureControl('button-secondary', page.getByRole('button', { name: 'Refresh' }));
 
     // active room -> button-destructive
-    await page.getByRole('button', { name: 'Join room', exact: true }).click();
+    await joinFromLobby(page);
     await expect(page.getByRole('button', { name: /^Leave$/i })).toBeVisible();
     await waitForTransition(page);
     await captureControl('button-destructive', page.getByRole('button', { name: /^Leave$/i }));

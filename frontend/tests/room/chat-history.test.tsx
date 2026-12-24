@@ -24,6 +24,7 @@ import {
   fixtureSnapshot,
   fixtureUser,
 } from '../helpers/fixtures';
+import { joinFromLobby } from '../helpers/entry';
 
 const T0 = Date.parse('2026-12-20T10:00:00.000Z');
 
@@ -75,7 +76,7 @@ describe('Spec 027b: Chat history UI', () => {
   ) {
     render(<StudyRoom currentUser={fixtureUser} onRequireLogin={() => {}} />);
     expect(await screen.findByText('DSA - Graph Sprint')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: /^Join room$/i }));
+    await joinFromLobby(user);
     await waitFor(() => {
       expect(fakeSocket.emitted.some((e) => e.event === 'room:join')).toBe(true);
     });
