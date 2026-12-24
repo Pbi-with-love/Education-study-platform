@@ -18,7 +18,7 @@ function DialogOverlay({
     <DialogPrimitive.Overlay
       data-slot="dialog-overlay"
       className={cn(
-        'fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/60 p-4 backdrop-blur-sm',
+        'fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-backdrop p-4 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 duration-200',
         className,
       )}
       {...props}
@@ -59,7 +59,7 @@ function DialogContent({
             event.preventDefault();
           }}
           className={cn(
-            'relative my-auto grid w-full max-w-[calc(100%-2rem)] gap-4 rounded-[28px] border border-white/10 bg-background p-6 shadow-lg sm:max-w-lg',
+            'relative my-auto grid w-full max-w-md max-h-[calc(100dvh-2rem)] overflow-y-auto gap-4 rounded-2xl border border-line bg-surface-1 p-4 sm:p-6 shadow-overlay data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 duration-200',
             className,
           )}
           {...props}
@@ -78,10 +78,23 @@ function DialogTitle({
   return (
     <DialogPrimitive.Title
       data-slot="dialog-title"
-      className={cn('text-lg leading-none font-semibold', className)}
+      className={cn('text-xl font-display font-bold text-fg', className)}
       {...props}
     />
   );
 }
 
-export { Dialog, DialogContent, DialogTitle };
+function DialogDescription({
+  className,
+  ...props
+}: React.ComponentProps<typeof DialogPrimitive.Description>) {
+  return (
+    <DialogPrimitive.Description
+      data-slot="dialog-description"
+      className={cn('text-sm text-fg-muted', className)}
+      {...props}
+    />
+  );
+}
+
+export { Dialog, DialogContent, DialogTitle, DialogDescription };
