@@ -1,4 +1,5 @@
-import { renderHook, waitFor } from '@testing-library/react';
+import { waitFor } from '@testing-library/react';
+import { renderHook } from '../helpers/render';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { setAccessToken } from '../../src/lib/http';
 import { useLobby } from '../../src/features/study-room/hooks/useLobby';

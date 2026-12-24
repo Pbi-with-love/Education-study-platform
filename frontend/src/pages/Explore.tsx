@@ -1,12 +1,16 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useRef } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { motion } from 'motion/react';
 import { LoaderCircle, Search, X } from 'lucide-react';
-import { getKnowledgeFeed, getRoomLobby } from '../services/roomService';
-import { getTrendingTopics } from '../services/topicService';
+import {
+  knowledgeFeedQueryOptions,
+  roomLobbyQueryOptions,
+  trendingTopicsQueryOptions,
+} from '../services/queries';
 import TrendingTopicsSection from '../features/explore/TrendingTopicsSection';
 import ActiveRoomsSection from '../features/explore/ActiveRoomsSection';
 import KnowledgeFeedSection from '../features/explore/KnowledgeFeedSection';
-import type { AuthUser, KnowledgeFeedItem, Room, TrendingTopic } from '@nexus/contracts';
+import type { AuthUser } from '@nexus/contracts';
 import type { ScreenId } from '../types/ui';
 
 interface ExploreProps {
@@ -22,43 +26,26 @@ const Explore: React.FC<ExploreProps> = ({
   searchQuery = '',
   setSearchQuery,
 }) => {
-  const [rooms, setRooms] = useState<Room[]>([]);
-  const [topics, setTopics] = useState<TrendingTopic[]>([]);
-  const [knowledgeFeed, setKnowledgeFeed] = useState<KnowledgeFeedItem[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
   const roomsSectionRef = useRef<HTMLElement | null>(null);
 
-  useEffect(() => {
-    let cancelled = false;
-    async function load(): Promise<void> {
-      setLoading(true);
-      setError('');
-      try {
-        const [roomsRes, topicsRes, feedRes] = await Promise.allSettled([
-          getRoomLobby(),
-          getTrendingTopics(),
-          getKnowledgeFeed(),
-        ]);
-        if (cancelled) return;
-        if (roomsRes.status === 'fulfilled') setRooms(roomsRes.value.publicRooms || []);
-        if (topicsRes.status === 'fulfilled') setTopics(topicsRes.value.topics || []);
-        if (feedRes.status === 'fulfilled') setKnowledgeFeed(feedRes.value.feed || []);
-      } catch {
-        if (!cancelled) setError('Failed to load explore data.');
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    }
-    load();
-    const interval = setInterval(() => {
-      if (!cancelled) load();
-    }, 10_000);
-    return () => {
-      cancelled = true;
-      clearInterval(interval);
-    };
-  }, []);
+  const roomsQuery = useQuery({
+    ...roomLobbyQueryOptions,
+    refetchInterval: 10_000,
+  });
+  const topicsQuery = useQuery({
+    ...trendingTopicsQueryOptions,
+    refetchInterval: 10_000,
+  });
+  const feedQuery = useQuery({
+    ...knowledgeFeedQueryOptions,
+    refetchInterval: 10_000,
+  });
+
+  const rooms = roomsQuery.data?.publicRooms ?? [];
+  const topics = topicsQuery.data?.topics ?? [];
+  const knowledgeFeed = feedQuery.data?.feed ?? [];
+  const isPending = !roomsQuery.isFetched || !topicsQuery.isFetched || !feedQuery.isFetched;
+  const hasError = [roomsQuery, topicsQuery, feedQuery].some((q) => q.isFetched && q.data === undefined);
 
   function handleTopicPlay(topicName: string): void {
     if (setSearchQuery) setSearchQuery(topicName);
@@ -86,7 +73,7 @@ const Explore: React.FC<ExploreProps> = ({
       )
     : rooms;
 
-  if (loading) {
+  if (isPending) {
     return (
       <div className="p-8 flex items-center justify-center min-h-[40vh]">
         <LoaderCircle className="animate-spin text-blue-400" size={32} />
@@ -101,8 +88,8 @@ const Explore: React.FC<ExploreProps> = ({
         <p className="text-fg-muted text-sm md:text-base">Discover active study nodes and trending knowledge clusters.</p>
       </header>
 
-      {error && (
-        <div className="mb-6 glass rounded-2xl p-4 text-red-300 text-sm">{error}</div>
+      {hasError && (
+        <div className="mb-6 glass rounded-2xl p-4 text-red-300 text-sm">Failed to load explore data.</div>
       )}
 
       {/* Search result banner */}

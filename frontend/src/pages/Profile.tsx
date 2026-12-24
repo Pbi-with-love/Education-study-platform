@@ -1,12 +1,13 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { LoaderCircle } from 'lucide-react';
+import { updateUserProfile } from '../services/userService';
 import {
-  getUserAchievements,
-  getUserFeed,
-  getUserProfile,
-  getUserSkillTree,
-  updateUserProfile,
-} from '../services/userService';
+  userAchievementsQueryOptions,
+  userFeedQueryOptions,
+  userProfileQueryOptions,
+  userSkillTreeQueryOptions,
+} from '../services/queries';
 import { buildRadarPoints, type EditProfileForm } from '../features/profile/constants';
 import ProfileCard from '../features/profile/ProfileCard';
 import SkillRadar from '../features/profile/SkillRadar';
@@ -15,13 +16,7 @@ import SkillTreeSection from '../features/profile/SkillTreeSection';
 import AchievementsSection from '../features/profile/AchievementsSection';
 import ActivityFeedSection from '../features/profile/ActivityFeedSection';
 import EditProfileModal from '../features/profile/EditProfileModal';
-import type {
-  ActivityFeedItem,
-  AuthUser,
-  SkillNode,
-  UserAchievement,
-  UserProfile,
-} from '@nexus/contracts';
+import type { AuthUser, UserProfileResponse } from '@nexus/contracts';
 
 interface ProfileProps {
   currentUser: AuthUser | null;
@@ -35,74 +30,57 @@ const EMPTY_FORM: EditProfileForm = {
 };
 
 const Profile: React.FC<ProfileProps> = ({ currentUser }) => {
-  const [profile, setProfile] = useState<UserProfile | null>(null);
-  const [skills, setSkills] = useState<SkillNode[]>([]);
-  const [achievements, setAchievements] = useState<UserAchievement[]>([]);
-  const [feed, setFeed] = useState<ActivityFeedItem[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
+  const queryClient = useQueryClient();
+
+  const profileQuery = useQuery(userProfileQueryOptions);
+  const skillsQuery = useQuery(userSkillTreeQueryOptions);
+  const achievementsQuery = useQuery(userAchievementsQueryOptions);
+  const feedQuery = useQuery(userFeedQueryOptions);
+
+  const profile = profileQuery.data?.user ?? null;
+  const skills = skillsQuery.data?.skills ?? [];
+  const achievements = achievementsQuery.data?.achievements ?? [];
+  const feed = feedQuery.data?.feed ?? [];
+  const isPending =
+    !profileQuery.isFetched ||
+    !skillsQuery.isFetched ||
+    !achievementsQuery.isFetched ||
+    !feedQuery.isFetched;
+  const hasError = [profileQuery, skillsQuery, achievementsQuery, feedQuery].some(
+    (q) => q.isFetched && q.data === undefined,
+  );
 
   const [editOpen, setEditOpen] = useState(false);
   const [editForm, setEditForm] = useState<EditProfileForm>(EMPTY_FORM);
   const [editError, setEditError] = useState('');
   const [editSaving, setEditSaving] = useState(false);
 
-  useEffect(() => {
-    let cancelled = false;
-    async function load(): Promise<void> {
-      setLoading(true);
-      setError('');
-      try {
-        const [profileRes, skillsRes, achievementsRes, feedRes] = await Promise.allSettled([
-          getUserProfile(),
-          getUserSkillTree(),
-          getUserAchievements(),
-          getUserFeed(),
-        ]);
-        if (cancelled) return;
-        if (profileRes.status === 'fulfilled') setProfile(profileRes.value.user || null);
-        if (skillsRes.status === 'fulfilled') setSkills(skillsRes.value.skills || []);
-        if (achievementsRes.status === 'fulfilled') setAchievements(achievementsRes.value.achievements || []);
-        if (feedRes.status === 'fulfilled') setFeed(feedRes.value.feed || []);
-      } catch {
-        if (!cancelled) setError('Failed to load profile data.');
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    }
-    load();
-    return () => { cancelled = true; };
-  }, []);
-
   async function handleSaveProfile(): Promise<void> {
     setEditSaving(true);
     setEditError('');
     try {
       const result = await updateUserProfile(editForm);
-      setProfile((prev) => {
-        if (!prev) {
-          return result.user
-            ? {
-                id: result.user.userId,
-                email: currentUser?.email ?? '',
-                username: result.user.username,
-                displayName: result.user.displayName,
-                avatarUrl: result.user.avatarUrl,
-                bio: result.user.bio,
-                headline: result.user.headline,
-                level: result.user.level,
-                reputationScore: result.user.reputationScore,
-              }
-            : null;
-        }
+      let hadPrev = false;
+      queryClient.setQueryData<UserProfileResponse>(userProfileQueryOptions.queryKey, (prev) => {
+        if (!prev) return undefined;
+        hadPrev = true;
         return {
           ...prev,
-          displayName: result.user?.displayName ?? prev.displayName,
-          username: result.user?.username ?? prev.username,
-          headline: result.user?.headline ?? prev.headline,
-          bio: result.user?.bio ?? prev.bio,
+          user: {
+            ...prev.user,
+            displayName: result.user?.displayName ?? prev.user.displayName,
+            username: result.user?.username ?? prev.user.username,
+            headline: result.user?.headline ?? prev.user.headline,
+            bio: result.user?.bio ?? prev.user.bio,
+            avatarUrl: result.user?.avatarUrl ?? prev.user.avatarUrl,
+            level: result.user?.level ?? prev.user.level,
+            reputationScore: result.user?.reputationScore ?? prev.user.reputationScore,
+          },
         };
       });
+      if (!hadPrev) {
+        await queryClient.invalidateQueries({ queryKey: ['me', 'profile'] });
+      }
       setEditOpen(false);
     } catch (err) {
       setEditError(err instanceof Error && err.message ? err.message : 'Failed to save profile. Please try again.');
@@ -111,7 +89,7 @@ const Profile: React.FC<ProfileProps> = ({ currentUser }) => {
     }
   }
 
-  if (loading) {
+  if (isPending) {
     return (
       <div className="p-8 flex items-center justify-center min-h-[40vh]">
         <LoaderCircle className="animate-spin text-blue-400" size={32} />
@@ -134,8 +112,8 @@ const Profile: React.FC<ProfileProps> = ({ currentUser }) => {
 
   return (
     <div className="p-4 md:p-8 max-w-6xl mx-auto pb-24 md:pb-8">
-      {error && (
-        <div className="mb-6 glass rounded-2xl p-4 text-red-300 text-sm">{error}</div>
+      {hasError && (
+        <div className="mb-6 glass rounded-2xl p-4 text-red-300 text-sm">Failed to load profile data.</div>
       )}
 
       <div className="flex flex-col lg:flex-row gap-8 md:gap-12 items-start">

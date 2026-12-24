@@ -13,6 +13,9 @@ export interface StudyRoomProps {
   currentUser: AuthUser | null;
   onRequireLogin?: () => void;
   isActive?: boolean;
+  urlRoomId?: string | null;
+  onRoomChange?: (roomId: string | null) => void;
+  onBackToRooms?: () => void;
 }
 
 export interface RoomParticipant extends Participant {
