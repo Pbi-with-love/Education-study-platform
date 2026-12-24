@@ -1,6 +1,6 @@
 import type { Pool } from '../../platform/db.ts';
 import type { RoomServer } from '../../platform/socket.ts';
-import { createSessionService, type SessionPorts, type PresencePorts } from './service.ts';
+import { createSessionService, type SessionPorts, type QuestionPorts, type PresencePorts } from './service.ts';
 import { createSessionRepository } from './repository.ts';
 import { createGoalService } from './goals.ts';
 import { createSummaryService } from './summary.ts';
@@ -12,9 +12,9 @@ export type { SessionEvent } from './events.ts';
 export function createSessionsModule({
   pool,
   io,
-  publicProfiles, messagesWithReactions,
+  publicProfiles, messagesWithReactions, roomQuestions, questionCounts,
   ...ports
-}: SessionPorts & Pick<PresencePorts, 'publicProfiles' | 'messagesWithReactions'> & { pool: Pool; io: RoomServer }) {
+}: SessionPorts & QuestionPorts & Pick<PresencePorts, 'publicProfiles' | 'messagesWithReactions'> & { pool: Pool; io: RoomServer }) {
   const repo = createSessionRepository(pool);
   const service = createSessionService({
     repo, ...ports,
@@ -26,8 +26,8 @@ export function createSessionsModule({
   });
   const pomodoro = createPomodoroService({ repo });
   const goals = createGoalService(repo);
-  const summary = createSummaryService(repo, ports.rooms, publicProfiles);
-  const sockets = createSocketHandlers(io, { ...service, ...goals }, pomodoro);
+  const summary = createSummaryService(repo, ports.rooms, publicProfiles, questionCounts);
+  const sockets = createSocketHandlers(io, { ...service, ...goals, roomQuestions }, pomodoro);
   const { startSession, endSessions, busyRoomIds, liveSessions,
     studyDays, studySessions, studyTotals, openStaySince, sessionUserIds } = service;
   return {
@@ -38,6 +38,7 @@ export function createSessionsModule({
       await service.attendance();
       await sockets.refreshAll();
     },
+    lockDiscussion: service.lockDiscussion,
     places: service.places,
     closeAttendance: service.closeAttendance,
     startSession,

@@ -1,7 +1,8 @@
+import type { Database } from '../../platform/db.ts';
 import type { Participant, RoomSnapshot } from '@nexus/contracts';
 import { AppError, type Pipeline } from '../../platform/pipeline.ts';
 import type { RoomSocket, RoomServer } from '../../platform/socket.ts';
-import type { Departure, SessionService } from './service.ts';
+import type { Departure, QuestionPorts, SessionService } from './service.ts';
 import type { Access } from '../rooms/index.ts';
 import { defaultAvatarUrl } from '../identity/index.ts';
 import type { createGoalService } from './goals.ts';
@@ -25,7 +26,8 @@ function detach(socket: RoomSocket) {
 export function createSocketHandlers(
   io: RoomServer,
   sessions: Pick<SessionService, 'socketRoom' | 'recheckSocketMember'> &
-    Partial<ReturnType<typeof createGoalService>> & Partial<Pick<SessionService, 'confirm' | 'leave' | 'roster' | 'messages' | 'controls'>>,
+    { roomQuestions?: QuestionPorts['roomQuestions'] } &
+    Partial<ReturnType<typeof createGoalService>> & Partial<Pick<SessionService, 'confirm' | 'leave' | 'roster' | 'messages' | 'controls' | 'memberRoles'>>,
   pomodoro: HandlerDeps['pomodoro'],
 ) {
 
@@ -51,9 +53,15 @@ export function createSocketHandlers(
       .map(({ data }) => data.participant ?? { userId: data.user.id });
   }
 
-  async function controller(roomId: string) {
-    const resolve = await sessions.controls!([roomId]);
+  async function controller(roomId: string, tx?: Database, roles?: Awaited<ReturnType<SessionService['memberRoles']>>) {
+    const resolve = await sessions.controls!([roomId], tx, roles);
     return resolve(roomId, tabs(roomId));
+  }
+
+  // Fetch roles before acquiring a transaction client so concurrent accepts cannot exhaust the pool.
+  async function prepareController(roomId: string) {
+    const roles = await sessions.memberRoles!([roomId]);
+    return (tx: Database) => controller(roomId, tx, roles);
   }
 
   function publish(roomId: string, controllerUserId: string | null) {
@@ -197,8 +205,10 @@ export function createSocketHandlers(
         const [roster, messages] = await Promise.all([
           sessions.roster!(roomId), sessions.messages!(roomId),
         ]);
-        const [state, resolve, goals] = await Promise.all([
+        const [state, resolve, goals, questions] = await Promise.all([
           pomodoro.snapshot(roomId), sessions.controls!([roomId]), roster.sessionId ? sessions.goalsOf!(roster.sessionId) : [],
+          roster.sessionId ? sessions.roomQuestions!(roster.sessionId, user.id)
+            : { questions: [], myQuestions: { askedIds: [], votedIds: [] } },
         ]);
         ensureMember();
         if (!socket.connected) return;
@@ -210,7 +220,7 @@ export function createSocketHandlers(
         const live = groupTiles(tabs(roomId), roster.stays, roster.roles);
         const snapshot: RoomSnapshot = {
           roomId, sessionId: roster.sessionId, isLurker: lurk, ...live,
-          ...state, messages, goals, controllerUserId: resolve(roomId, tabs(roomId)),
+          ...state, messages, goals, ...questions, controllerUserId: resolve(roomId, tabs(roomId)),
         };
         const participants = connected(roomId);
         socket.emit('room:snapshot', snapshot);
@@ -277,7 +287,7 @@ export function createSocketHandlers(
   }
 
   return {
-    registerSocket, visible, announce, removeSockets, announceClosed, controller, refreshAll,
+    registerSocket, visible, announce, removeSockets, announceClosed, controller, prepareController, refreshAll,
     async memberChanged(roomId: string, userId: string) {
       await memberChanged(roomId, userId);
       await refresh(roomId);

@@ -3,6 +3,55 @@ type Id = { id: string };
 
 function methods(db: Database) {
   return {
+    insertQuestion(roomId: string, sessionId: string, userId: string, body: string, anonymous: boolean) {
+      return db.query<Id>(`INSERT INTO questions(room_id,session_id,author_user_id,body,is_anonymous)
+        VALUES($1,$2,$3,$4,$5) RETURNING id`, [roomId,sessionId,userId,body,anonymous]);
+    },
+    lockQuestion(roomId: string, sessionId: string, id: string) {
+      return db.query<Id>(`SELECT id FROM questions WHERE room_id=$1 AND session_id=$2 AND id=$3
+        FOR NO KEY UPDATE`, [roomId,sessionId,id]);
+    },
+    async isAsker(id: string, userId: string) {
+      return !!(await db.query('SELECT 1 FROM questions WHERE id=$1 AND author_user_id=$2', [id,userId])).rowCount;
+    },
+    async mine(sessionId: string, userId: string) {
+      return (await db.query<{ askedIds: string[]; votedIds: string[] }>(`
+        SELECT ARRAY(SELECT id FROM questions WHERE session_id=$1 AND author_user_id=$2 ORDER BY created_at,id) AS "askedIds",
+          ARRAY(SELECT q.id FROM questions q JOIN question_votes v ON v.question_id=q.id
+            WHERE q.session_id=$1 AND v.user_id=$2 ORDER BY q.created_at,q.id) AS "votedIds"`, [sessionId,userId])).rows[0];
+    },
+    vote(id: string, userId: string, wanted: boolean) {
+      return db.query(wanted
+        ? 'INSERT INTO question_votes(question_id,user_id) VALUES($1,$2) ON CONFLICT DO NOTHING'
+        : 'DELETE FROM question_votes WHERE question_id=$1 AND user_id=$2', [id,userId]);
+    },
+    answer(id: string, messageId: string) {
+      return db.query<{ sender_user_id: string | null }>(`SELECT sender_user_id FROM room_messages
+        WHERE question_id=$1 AND id=$2 AND deleted_at IS NULL FOR SHARE`, [id,messageId]);
+    },
+    accept(id: string, messageId: string) {
+      return db.query('UPDATE questions SET accepted_message_id=$2 WHERE id=$1 AND accepted_message_id IS DISTINCT FROM $2',
+        [id,messageId]);
+    },
+    async questionCounts(sessionId: string) {
+      return (await db.query<{total: number; answered: number}>(`SELECT count(*)::int AS total,
+        count(*) FILTER (WHERE EXISTS (SELECT 1 FROM room_messages m WHERE m.question_id=q.id AND m.deleted_at IS NULL))::int AS answered
+        FROM questions q WHERE session_id=$1`, [sessionId])).rows[0];
+    },
+    // shortcut: the snapshot only includes the newest 100, but mine and totals cover the session.
+    questions(sessionId: string, id?: string) {
+      return db.query<Id & {
+        body: string; created_at: Date; is_anonymous: boolean; author: string | null;
+        votes: number; answers: number; message: string | null; answer: string; sent: Date; sender: string | null;
+      }>(`SELECT q.id,q.body,q.created_at,q.is_anonymous,
+          CASE WHEN is_anonymous THEN NULL ELSE author_user_id END AS author,
+          (SELECT count(*)::int FROM question_votes WHERE question_id=q.id) AS votes,
+          (SELECT count(*)::int FROM room_messages WHERE question_id=q.id AND deleted_at IS NULL) AS answers,
+          m.id AS message,m.body AS answer,m.created_at AS sent,m.sender_user_id AS sender
+        FROM questions q LEFT JOIN room_messages m ON m.id=q.accepted_message_id AND m.deleted_at IS NULL
+        WHERE q.session_id=$1 AND ($2::uuid IS NULL OR q.id=$2) ORDER BY q.created_at DESC,q.id DESC LIMIT 100`,
+        [sessionId,id]);
+    },
     countMessages(userId: string) {
       return db.query<{ count: string }>(
         'SELECT COUNT(*) AS count FROM room_messages WHERE sender_user_id=$1 AND deleted_at IS NULL',
@@ -22,12 +71,14 @@ function methods(db: Database) {
           body: string;
           message_type: string;
           created_at: Date;
+          question_id: string | null;
           sender_user_id: string | null;
         }
       >(
         `
         SELECT
           rm.id,
+          rm.question_id,
           rm.body,
           rm.message_type,
           rm.created_at,
@@ -72,20 +123,20 @@ function methods(db: Database) {
       );
     },
     // No row back means this sender has already used the client id.
-    persistChat(roomId: string, sessionId: string, userId: string, body: string, clientMessageId?: string) {
+    persistChat(roomId: string, sessionId: string, userId: string, body: string, clientMessageId?: string, questionId?: string) {
       return db.query<{ id: string; created_at: Date }>(
-        `INSERT INTO room_messages (room_id, session_id, sender_user_id, message_type, body, client_message_id)
-         VALUES ($1, $2, $3, 'text', $4, $5)
+        `INSERT INTO room_messages (room_id, session_id, sender_user_id, message_type, body, client_message_id, question_id)
+         VALUES ($1, $2, $3, 'text', $4, $5, $6)
          ON CONFLICT (sender_user_id, client_message_id) WHERE client_message_id IS NOT NULL DO NOTHING
          RETURNING id, created_at`,
-        [roomId, sessionId, userId, body, clientMessageId],
+        [roomId, sessionId, userId, body, clientMessageId, questionId],
       );
     },
     byClientId(userId: string, clientMessageId: string) {
       return db.query<
-        Id & { room_id: string; session_id: string; body: string; created_at: Date; deleted_at: Date | null }
+        Id & { question_id: string | null; room_id: string; session_id: string; body: string; created_at: Date; deleted_at: Date | null }
       >(
-        `SELECT id, room_id, session_id, body, created_at, deleted_at FROM room_messages
+        `SELECT id, question_id, room_id, session_id, body, created_at, deleted_at FROM room_messages
          WHERE sender_user_id=$1 AND client_message_id=$2`,
         [userId, clientMessageId],
       );
