@@ -21,8 +21,8 @@ Base URL `http://127.0.0.1:4000` (FE: `VITE_API_BASE_URL`). JSON bodies. `undefi
 - `AuthUser`: `{ id, email, username, displayName, avatarUrl, headline, level }`
 - `Room`: `{ id, title, slug, description, roomType, difficultyLevel, visibility, status, hostUserId, hostName, topic, participantCount: number, joinedAt?, lastJoinedAt?, coverImageUrl, activeSessionId, createdAt }` (`joinedAt`/`lastJoinedAt` only present in lobby `history`). Spec 016 adds `maxCapacity: number`. Spec 025 adds `state: 'focusing'|'break'|'open'` (the live timer is a focus, a break, or there is none), and in lists `participantCount` is the number of people online now (no viewers, nobody who dropped)
 - `Participant`: `{ socketId, userId, username, displayName, avatarUrl, headline, level, isMicOn, isCameraOn, isScreenSharing, status: 'coding'|'reading'|'stuck' }`
-- `LiveParticipant` (one per user; agreed, spec 017): `{ userId, username, displayName, avatarUrl, headline, level, role: 'host'|'moderator'|'member', connected: boolean, socketId: string|null, isMicOn, isCameraOn, isScreenSharing, status }`. `socketId` is the user's newest socket, for signalling only. While the user is away for up to 30 s: `connected: false`, `socketId: null`, media `false`, status `'reading'`
-- `RoomSnapshot` (agreed, spec 017): `{ roomId, sessionId: string|null (null: only viewers are there), isLurker, phase, timer: PomodoroState|null, participants: LiveParticipant[] (yourself included unless you lurk), viewerCount: number, messages: [{ id, body, messageType, createdAt, senderUserId, senderName, senderAvatarUrl, reactions: [{ reaction, userId, username }] }] (last 50, oldest first), serverTime: number (ms epoch) }`. Spec 018 adds `controllerUserId: string|null`. Spec 023 adds `goals: [{ userId, goals: Goal[] }]` (everyone with goals in this session, also people who left). Spec 024 adds `questions: Question[]` (newest 100 of this session, oldest first), `myQuestions: { askedIds: string[], votedIds: string[] }` (yours only) and `questionId: string|null` in each message. Spec 033 adds `groupId: string|null` (the group this room belongs to)
+- `LiveParticipant` (one per user; implemented, spec 017): `{ userId, username, displayName, avatarUrl, headline, level, role: 'host'|'moderator'|'member', connected: boolean, socketId: string|null, isMicOn, isCameraOn, isScreenSharing, status }`. `socketId` is the user's newest socket, for signalling only. While the user is away for up to 30 s: `connected: false`, `socketId: null`, media `false`, status `'reading'`
+- `RoomSnapshot` (implemented, spec 017, except `controllerUserId` and the fields of later specs): `{ roomId, sessionId: string|null (null: only viewers are there), isLurker, phase, timer: PomodoroState|null, participants: LiveParticipant[] (yourself included unless you lurk), viewerCount: number, messages: [{ id, body, messageType, createdAt, senderUserId, senderName, senderAvatarUrl, reactions: [{ reaction, userId, username }] }] (last 50, oldest first), serverTime: number (ms epoch) }`. Spec 018 adds `controllerUserId: string|null`. Spec 023 adds `goals: [{ userId, goals: Goal[] }]` (everyone with goals in this session, also people who left). Spec 024 adds `questions: Question[]` (newest 100 of this session, oldest first), `myQuestions: { askedIds: string[], votedIds: string[] }` (yours only) and `questionId: string|null` in each message. Spec 033 adds `groupId: string|null` (the group this room belongs to)
 - `Question` (agreed, spec 024): `{ id, body, isAnonymous, author: { userId, displayName, avatarUrl } | null, createdAt, voteCount, answerCount, acceptedAnswer: { messageId, body, createdAt, senderUserId, senderName, senderAvatarUrl } | null }`. `author` is always `null` when `isAnonymous`; it is also `null` for a deleted account. The same object goes to everybody
 - `Goal` (agreed, spec 023): `{ id, text, done: boolean }`, in the order the user chose
 - `PomodoroState`: `{ roomId, cycleType: 'focus'|'short_break'|'long_break', endsAt: number(ms epoch)|null, status: 'running'|'paused', remainingMs: number|null }`
@@ -227,7 +227,7 @@ Used by HTTP with the status shown, and by the `room:join` ack where marked.
 - Request: Bearer; `{ sessionId }`
 - Response: 200 `{ ok: true, message: 'Left room successfully.' }`
 - Spec 017: closes the user's attendance in the room's open session only if none of their sockets is still in the room; the value of `sessionId` is ignored. When the last attendance closes, the session ends
-- Status: agreed (spec 017; without the 017 note: implemented, spec 001 baseline)
+- Status: implemented (specs 001, 017)
 
 ### POST /api/rooms/:roomId/close
 - Request: Bearer (host only)
@@ -346,7 +346,7 @@ Status of every event: implemented (spec 001 baseline); the spec 006 notes below
 - `room:close:error` goes only to a non-host who is in the room.
 - `room:join` applies the same entry rule as `POST /api/rooms/:roomId/join`, so it can also ack `BANNED`, `INVITE_REQUIRED` or `ROOM_FULL`; it opens an attendance row if the user has none (agreed, spec 016). Spec 017: it also opens a session if none is open. With `lurk: true` it opens neither, needs no place (never `ROOM_FULL`), and closes the user's attendance if they have no other visible socket. Spec 025: with `lurk: true` it needs no member row (never `NOT_A_MEMBER`) and takes `inviteCode?` for a private room, sent again on every reconnect (`INVITE_INVALID` if it has expired); `sessionId` is optional.
 - Known limit: the server does not inspect SDP. That a lurker only receives media is kept by the client.
-- Status: implemented (specs 015, 016; other notes that name a later spec are not covered)
+- Status: implemented (specs 015, 016, 017; other notes that name a later spec are not covered)
 
 ### Presence and snapshot
 - `room:join` also takes `status?: 'coding'|'reading'|'stuck'`, so a returning client keeps its status.
@@ -363,7 +363,7 @@ Status of every event: implemented (spec 001 baseline); the spec 006 notes below
 | `room:viewers` | `{ roomId, count }` | the number of silent viewers changed; never who they are |
 
 - **Deprecated, still sent for today's frontend, removed by a clean-up spec after 022:** `room:joined`, `room:user-joined`, `room:presence`, `room:user-left`, and server → client `participant:status`, `participant:media`, `participant:screen-share`, and `sessionId` in the `room:join` payload. Their lists hold connected users only, one entry per user.
-- Status: agreed (spec 017)
+- Status: implemented (spec 017)
 
 ### Timer, phase and control
 - Both live in the database: they survive a server restart and a room that drops for a moment. They end with the session; a new one starts with phase `PROBLEM` and no timer.
