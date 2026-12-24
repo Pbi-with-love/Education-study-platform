@@ -43,3 +43,4 @@ Stretch target 25 of 34 insights by morning, run on the normal cycle without ask
 ## Ask the user in the morning
 - Redesign: I chose direction A "Study lamp" (9/10, tie with C) and asked for more colour. Pictures of all three: `~/Downloads/nexus-ui-directions/`. Changing the hue later means changing the tokens in `frontend/src/index.css`.
 - Follow and feed (042): following needs no approval, but only people who share something can be followed; there is no app-wide block, removing a follower keeps them out quietly; goals are shared as a count, not their text; follower lists are private, counts are public. OK?
+- Study buddies (043): only people who also share something (042) take part; the usual part of the day counts public rooms only; 5 people per 7 days, dismissed people never come back. OK?
