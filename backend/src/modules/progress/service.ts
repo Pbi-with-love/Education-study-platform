@@ -4,12 +4,16 @@ import type { Identity } from '../identity/index.ts';
 import type { Rooms } from '../rooms/index.ts';
 import type { Sessions, UnlockedAchievement } from '../sessions/index.ts';
 import type { Discussion } from '../discussion/index.ts';
+import type { DomainEvent, EventHandlers } from '../../platform/events.ts';
+import { currentStreak, fillDays } from './policy.ts';
 export type Dependencies = {
-  identity: Pick<Identity, 'publicProfiles' | 'ownProfile'>;
+  identity: Pick<Identity, 'publicProfiles' | 'ownProfile' | 'timeZone' | 'userIds'>;
   rooms: Pick<Rooms, 'countJoinedRooms' | 'topicsByIds'>;
-  sessions: Pick<Sessions, 'studyMinutesByDay' | 'totalStudyMinutes'>;
+  sessions: Pick<Sessions, 'studyDays' | 'studyTotals' | 'openStaySince' | 'sessionUserIds'>;
   discussion: Pick<Discussion, 'countMessages'>;
+  now?: () => Date;
 };
+const dayIn = (timeZone: string, at: Date) => new Intl.DateTimeFormat('en-CA', { timeZone }).format(at);
 const MILESTONES = [
   {
     count: 1,
@@ -47,6 +51,7 @@ export function createProgressService({
   rooms,
   sessions,
   discussion,
+  now = () => new Date(),
 }: Dependencies & { repo: ProgressRepository }) {
   async function getUserProfile(userId: string) {
     const user = await identity.ownProfile(userId);
@@ -91,36 +96,54 @@ export function createProgressService({
 
     return unlockedAchievement;
   }
-  async function getUserMetrics(userId: string) {
-    const dailyResult = await repo.daily(userId);
-
-    let weeklyMinutes = [];
-    let focusMinutes = 0;
-    let currentStreak = 0;
-
-    if (dailyResult.rows.length > 0) {
-      weeklyMinutes = dailyResult.rows.toReversed().map((r) => ({
-        date: r.date,
-        minutes: Number(r.minutes || 0),
-      }));
-      focusMinutes = dailyResult.rows.reduce((sum, r) => sum + Number(r.focus_minutes || 0), 0);
-      for (const r of dailyResult.rows) {
-        if (r.streak_day_hit) currentStreak++;
-        else break;
-      }
-    } else {
-      weeklyMinutes = (await sessions.studyMinutesByDay(userId)).toReversed();
+  async function getUserMetrics(userId: string, days: number) {
+    const timeZone = await identity.timeZone(userId) ?? 'UTC';
+    let daily = (await repo.daily(userId)).rows;
+    const since = await sessions.openStaySince(userId);
+    if (since) {
+      // Nothing is stored for time still running, so those days are measured now.
+      const from = dayIn(timeZone, since);
+      daily = daily.filter((day) => day.date < from).concat((await sessions.studyDays(userId, timeZone, since))
+        .map((day) => ({ date: day.date, minutes: day.studyMinutes, hit: day.streakDay })));
     }
-    const totalMinutes = await sessions.totalStudyMinutes(userId);
+    const today = dayIn(timeZone, now());
+    const totals = await sessions.studyTotals(userId);
     return {
       ok: true,
-      weeklyMinutes,
-      totalMinutes,
-      focusMinutes: focusMinutes || Math.round(totalMinutes * 0.75),
+      weeklyMinutes: fillDays(daily, today, days),
+      totalMinutes: totals.studyMinutes,
+      focusMinutes: totals.focusMinutes,
       roomsJoined: await rooms.countJoinedRooms(userId),
-      currentStreak,
+      currentStreak: currentStreak(daily.filter((day) => day.hit).map((day) => day.date), today),
       messagesSent: await discussion.countMessages(userId),
     };
+  }
+
+  // Replaces the stored days from the local day of `since` on; null means all of them.
+  async function refreshUser(userId: string, since: Date | null, tx: Database) {
+    const client = repo.within(tx);
+    // Lock first: the reads below must see what an earlier recompute has waited for.
+    await client.lockUser(userId);
+    const timeZone = await identity.timeZone(userId, tx);
+    if (!timeZone) return;
+    await client.replaceDays(userId, since, timeZone, await sessions.studyDays(userId, timeZone, since, tx));
+  }
+
+  const eventHandlers: EventHandlers = {
+    'session.left': ({ userId, payload }: DomainEvent, tx: Database) =>
+      refreshUser(userId!, new Date(payload.joinedAt as string), tx),
+    'focus.completed': async ({ sessionId, payload }: DomainEvent, tx: Database) => {
+      const since = new Date(payload.startedAt as string);
+      // Sorted, so two handlers cannot each hold a user the other one needs.
+      for (const userId of (await sessions.sessionUserIds(sessionId!, tx)).toSorted())
+        await refreshUser(userId, since, tx);
+    },
+  };
+
+  async function rebuild() {
+    const userIds = await identity.userIds();
+    for (const userId of userIds) await repo.transaction((_, tx) => refreshUser(userId, null, tx));
+    return userIds.length;
   }
 
   async function getSkillTree(userId: string) {
@@ -163,6 +186,8 @@ export function createProgressService({
   }
 
   return {
+    eventHandlers,
+    rebuild,
     getUserMetrics,
     getUserProfile,
     unlockRoomMilestone,

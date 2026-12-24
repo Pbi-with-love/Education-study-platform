@@ -10,6 +10,7 @@
     "db:migrate": "node-pg-migrate up -s public -s extensions --ignore-pattern '\\..*|.*\\.md' --no-verbose",
     "db:test": "node scripts/test-connection.ts",
     "db:seed": "node scripts/seed.ts",
+    "progress:rebuild": "node scripts/rebuild-progress.ts",
     "test": "vitest run",
     "typecheck": "tsc --noEmit"
   },

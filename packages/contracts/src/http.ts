@@ -52,6 +52,10 @@ export interface MemberCommandResponse {
   member: { userId: string; role: 'member' | 'moderator'; status: 'active' | 'banned' | 'left' };
 }
 export const emptyBodySchema = z.object({});
+const days = 'days must be a whole number from 1 to 90.';
+export const metricsQuerySchema = z.object({
+  days: z.coerce.number(days).int(days).min(1, days).max(90, days).default(7),
+});
 export const messagesQuerySchema = z.object({ before: z.guid('Invalid before.').optional() });
 export const leaveRoomSchema = z.object({ sessionId: z.guid('Invalid sessionId.') });
 export type LeaveRoomPayload = z.infer<typeof leaveRoomSchema>;

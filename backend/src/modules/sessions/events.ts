@@ -1,0 +1,6 @@
+type Ids = { roomId: string; sessionId: string };
+export type SessionEvent =
+  | Ids & { type: 'session.joined'; userId: string; payload: { joinedAt: Date | string } }
+  | Ids & { type: 'session.left'; userId: string; payload: { joinedAt: Date | string; leftAt: Date | string } }
+  | Ids & { type: 'session.ended'; payload: { endedAt: Date | string } }
+  | Ids & { type: 'focus.completed'; payload: { cycleId: string; startedAt: Date | string; endedAt: Date | string } };

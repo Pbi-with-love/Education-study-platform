@@ -5,6 +5,7 @@ import { createDiscussionModule } from '../modules/discussion/index.ts';
 import { createProgressModule } from '../modules/progress/index.ts';
 import type { config as settings } from '../platform/config.ts';
 import { createPool, probe } from '../platform/db.ts';
+import { processEvents } from '../platform/events.ts';
 import { createRedis } from '../platform/redis.ts';
 import { AppError, createPipeline } from '../platform/pipeline.ts';
 import { createSocketServer } from '../platform/socket.ts';
@@ -46,6 +47,7 @@ export function createContainer(config: typeof settings) {
   const ticker = createTicker();
   ticker.add('timer', 1000, sessions.timer);
   ticker.add('attendance', 10_000, sessions.attendance);
+  ticker.add('events', 1000, () => processEvents(pool, progress.eventHandlers));
   const queues = new Set<() => Promise<void>>();
   io.on('connection', (socket) => {
     const check = rooms.roleGuard(socket);
@@ -73,6 +75,7 @@ export function createContainer(config: typeof settings) {
   });
   return {
     app, io, ticker,
+    rebuildProgress: progress.rebuild,
     async drain() {
       await Promise.all([...queues].map((drain) => drain()));
     },

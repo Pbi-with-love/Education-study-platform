@@ -6,6 +6,7 @@ import { createHttp } from './http.ts';
 import { createSocketHandlers } from './socket.ts';
 import { createPomodoroService } from './pomodoro.ts';
 export type { JoinMessage, UnlockedAchievement } from './service.ts';
+export type { SessionEvent } from './events.ts';
 export function createSessionsModule({
   pool,
   io,
@@ -23,8 +24,8 @@ export function createSessionsModule({
   });
   const pomodoro = createPomodoroService({ repo });
   const sockets = createSocketHandlers(io, service, pomodoro);
-  const { startSession, endSessions, busyRoomIds, liveSessions, studyMinutesByDay, totalStudyMinutes } =
-    service;
+  const { startSession, endSessions, busyRoomIds, liveSessions,
+    studyDays, studyTotals, openStaySince, sessionUserIds } = service;
   return {
     roomRoutes: createHttp(service),
     ...sockets,
@@ -38,8 +39,10 @@ export function createSessionsModule({
     endSessions,
     busyRoomIds,
     liveSessions,
-    studyMinutesByDay,
-    totalStudyMinutes,
+    studyDays,
+    studyTotals,
+    openStaySince,
+    sessionUserIds,
   };
 }
 export type Sessions = ReturnType<typeof createSessionsModule>;
