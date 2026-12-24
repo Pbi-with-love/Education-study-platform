@@ -57,11 +57,11 @@ A group sees its shared week and can agree on a friendly challenge with another 
 - [ ] **Off:** "Compare focus time with friends who also want it. Friends are people who follow each other. It is off until you switch it on." with "What I share". Nothing about who takes part.
 - [ ] **On:** first "Your focus time this week: 3 h 5 min", with "You are in place 2." only if `me.place` is set. Without a place: no word about it.
 - [ ] Then `top` as a list: place, picture, name (leads to the person's page), minutes, and "You" on mine. Equal places have the same number. Places differ by number, not by colour, medal or size.
-- [ ] `top` empty: "No places this week yet. They show up when at least two friends who take part have focus time."
-- [ ] Below, always when on: "Only places 1 to 3 are shown. What counts: completed focus timers in public rooms, after the session has ended, at most 4 hours a day. Private and group rooms never count." and "This week: Mon 21 Dec to Sun 27 Dec. It starts for everyone on Monday 00:00 UTC, which is Monday 07:00 for you." (dates in UTC, the last part from `week.startsAt` on my clock)
+- [ ] `top` empty: "No places this week yet. They show up when at least two friends who take part have completed a focus timer, in any room, and the session has ended."
+- [ ] Below, always when on: "Only places 1 to 3 are shown. What counts: completed focus timers in all rooms, private and group rooms too, after the session has ended, at most 4 hours a day. Friends see only the total, never where." and "This week: Mon 21 Dec to Sun 27 Dec. It starts for everyone on Monday 00:00 UTC, which is Monday 07:00 for you." (dates in UTC, the last part from `week.startsAt` on my clock)
 
 ### The switch (in "What I share", 046)
-- [ ] A sixth switch, "Ranking among friends": "Friends who also switched this on can see your name, picture and focus minutes of this week if you are in places 1 to 3. You see theirs. Friends are people who follow each other." and "Only public rooms count, from the moment you switch it on. Switch it off and you are gone from it at once; switch it on again and you start at 0." and "It works on its own, whatever you share above."
+- [ ] A sixth switch, "Ranking among friends": "Friends who also switched this on can see your name, picture and focus minutes of this week if you are in places 1 to 3. You see theirs. Friends are people who follow each other." and "Time in all rooms counts, private and group rooms too, from the moment you switch it on. Friends see only the total, never where. They can tell from it that you studied, also when it was in private." and "Switch it off and you are gone from it at once; switch it on again and you start at 0." and "It works on its own, whatever you share above."
 - [ ] It behaves like the other five (busy, server's value, no position before the first answer, one request for two clicks). It never changes another switch.
 
 ### Quality
@@ -90,6 +90,7 @@ services/{groupService,socialService}.ts   the new calls and query options
 - **No two bars against each other** in the challenge; two numbers are enough and do not look like a race.
 - **The goal is typed in minutes** with the hours below: one field, the unit of the API.
 - **Ranking is a tab of People, its switch is in Settings,** because 046 made that the one place that says who sees what.
+- **The switch names private and group rooms** (the user's decision of 2026-12-24 in 050: all rooms count). The switches above it leave private rooms out, so nobody would expect it otherwise. The page never says "never when": the total grows when a session ends.
 - **The tab says that only three places are shown, not that the last one is left out.** Whoever misses their name should not read a hint in it.
 
 ## Scope
@@ -103,7 +104,7 @@ Worker commits `test(053)` red first; tests are read-only after that commit. Fak
 - `frontend/tests/groups/challenge-rules.test.ts`: every row of the outcome table with the 0 cases; totals shown or not for each state and `asOf`; week dates in `Asia/Ho_Chi_Minh` and `America/New_York`, over a clock change and a year's end; goal input at 29, 30, 2400, 2401, empty, 30.5.
 - `frontend/tests/groups/week-goal.test.tsx` (`<App/>`): without and with a goal, reached, above; set, change, remove, refusal; member and owner; loading without digits, failing alone.
 - `frontend/tests/groups/challenge.test.tsx`: none, first day, running, each outcome, stopped; **won and lost differ only in the sentence and the numbers**; our group first in both; none of the words of rule 1 in any state; make, copy, renew, withdraw; code, preview, start, "Not now"; each refusal; stop; the code in no URL, storage, console or cache; double clicks; `group:changed` with an open dialog; owner handed over.
-- `frontend/tests/social/ranking.test.tsx`: off; on with a place, without one, with 0; empty `top`; ties; the same HTML for `place: null` whatever `top` holds outside the list; week text in two time zones; the switch on, off, refused, double click, not touching the others; unfollowing loads it again.
+- `frontend/tests/social/ranking.test.tsx`: off; on with a place, without one, with 0; empty `top`; ties; the same HTML for `place: null` whatever `top` holds outside the list; week text in two time zones; the switch, before it is on, and the tab both say that private and group rooms count and that friends see only the total; no text on either says that only public rooms count here; the switch on, off, refused, double click, not touching the others; unfollowing loads it again.
 - `frontend/e2e/challenge-ranking.spec.ts`: set a goal, make a code, accept one, stop, switch on the ranking and read it, by keyboard at 1440 px and at 375 px; axe and overflow at 375, 768 and 1440 on every state and dialog, with the long data; the five tabs at 375.
 
 **Allowed edits to existing tests, all in `test(053)`**
@@ -140,7 +141,7 @@ The worker's proof is `e2e/challenge-ranking.spec.ts`. With the live backend, th
 4. Move the start back by 25 hours -> both totals with their time. No answer to C or D holds a member, the goal or the id of group 1.
 5. Move the end into the past, with more minutes for group 1 -> A and C read their sentences. Save `ended-more.png`, `ended-less.png` and compare them: same layout.
 6. A new challenge, C stops it -> both read "stopped early".
-7. A and B follow each other and switch on the ranking; both complete a timer in a public room and leave -> places by minutes; the one with fewer sees only their own minutes. Save `ranking.png`. B switches it off -> gone for A after a focus change.
+7. A and B follow each other and switch on the ranking; A completes two 1-minute timers in the group's private room, B one in a public room. While A's session runs, A's minutes stay 0. Both leave, so both sessions end -> A 2 min in place 1, for A and for B; B sees 1 min and no place. No ranking answer and no text in the tab holds a room's name, id or kind of either. Save `ranking.png`. B switches it off -> gone for A after a focus change.
 8. Flows 1, 3, 5 and 7 at 375x812. Save `mobile-*.png`.
 
 ## Evidence required in worker_done (one consolidated report)

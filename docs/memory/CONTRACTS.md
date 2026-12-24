@@ -865,7 +865,7 @@ All need Bearer.
 - Friends are two people who follow each other. Only those who switched the ranking on see it and are in it; off at first
 - `Ranking`: `{ on: boolean, week: { startsAt, endsAt }, me: { minutes, place: 1|2|3|null } | null, top: [{ person: Person, isMe, minutes, place: 1|2|3 }] }`. `me` is `null` when off. Equal minutes share a place, so `top` can be longer than 3; it is empty with fewer than two people to compare
 - `me.place: null`: show my minutes and no place. Do not say "last" or guess how many others there are
-- Minutes: completed focus timers in public rooms, after the session has ended, since I switched it on, at most 240 a day. The week starts on Monday 00:00 UTC for everyone. Say all this at the switch, and that friends who take part can see my name and minutes
+- Minutes: completed focus timers in all rooms (public, unlisted, private and group rooms), after the session has ended, since I switched it on, at most 240 a UTC day. One total: nothing says or hints which part was private. The week starts on Monday 00:00 UTC for everyone. Say all this at the switch, and that friends who take part can see my name and that total, never where, and can tell from it that I studied, also in private
 - The export key `social` gains `ranking` (since when it is on)
 
 ### GET /api/social/ranking

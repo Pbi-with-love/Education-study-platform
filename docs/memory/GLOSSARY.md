@@ -108,7 +108,7 @@ One term per line: `Term` — meaning. Same names in specs, tests and code.
 - `Weekly goal` — the shared focus a group wants to reach in a group week, set by the owner (spec 049); not a `Goal`, which is one person's text in one session.
 - `Challenge` — two groups comparing their shared focus for 7 days, agreed with a `Challenge code`; one at a time per group (`group_challenges`, spec 049).
 - `Friends` — two people who follow each other (spec 050); there is no friend request.
-- `Ranking` — the first three places by focus minutes this week among friends who all switched it on; never of all users (`friend_ranking`, spec 050).
+- `Ranking` — the first three places by focus minutes this week among friends who all switched it on; time in all rooms counts, private ones too, as one total; never of all users (`friend_ranking`, spec 050).
 - `Badge` — short name in specs and in the share API for an achievement (`user_achievements`); there is no second system (spec 051). The app itself says "achievement" everywhere (spec 054).
 - `Desk` — a person's six places for items they earned, shown on their person page only if they switch it on (`desks`, spec 051).
 - `Badge item` / `Surprise item` — a decoration for the desk that comes with a number of badges / that is found by a `Draw`; worth nothing else (spec 051).

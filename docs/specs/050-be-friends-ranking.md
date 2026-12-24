@@ -14,7 +14,7 @@ Friends who all switched it on see who focused most this week (insight S8). It i
 - **Friends:** two people who follow each other now (042, both follows active).
 - **Taking part:** has switched the ranking on (`friend_ranking` row).
 - **Ranking week:** Monday 00:00 UTC to the next, the same for everyone.
-- **Ranked minutes:** a person's focus time (019) in completed `focus` cycles that ended in this ranking week, in ended sessions of public rooms, from stays that began after they switched on. Two rooms at once count once. At most 240 minutes count per UTC day; a cycle belongs to the day in which it ended. Rounded once.
+- **Ranked minutes:** a person's focus time (019) in completed `focus` cycles that ended in this ranking week, in ended sessions of **any room** (public, unlisted, private or a group's), from stays that began after they switched on. A room closed since then, or one whose group was deleted, still counts: both only archive the room (033). Two rooms at once count once. At most 240 minutes count per UTC day; a cycle belongs to the day in which it ended. Rounded once.
 
 ## Acceptance criteria
 
@@ -36,7 +36,8 @@ Friends who all switched it on see who focused most this week (insight S8). It i
 - [ ] The number of queries does not grow with the number of friends. Nothing is stored about a week, and a new week starts empty.
 
 **Privacy**
-- [ ] Private rooms, group rooms and running sessions change nothing, not even an order. No response names a room, a session, a day or an hour.
+- [ ] Private, unlisted and group rooms count exactly like public ones. Nothing names or hints at them beyond the one total: the same study in a public or in a private room gives the same answer, byte for byte. No field, code or log line splits or marks the minutes by kind of room.
+- [ ] A running session changes nothing, not even an order. No response names a room, a session, a day or an hour.
 - [ ] The person's or the reader's time zone has no influence.
 
 **Account (026b)**
@@ -49,17 +50,18 @@ Friends who all switched it on see who focused most this week (insight S8). It i
 - All in `social`: `ranking.ts` (service), one query for friends who take part with their `since` (`user_follows` joined with itself, both `removed_at IS NULL`, and `friend_ranking`), and a pure `rank(me, minutes)` in `policy.ts`.
 - `sessions` exports one read, for all people in one query, with the multiranges of 019:
 ```ts
-completedFocus(people: SharedBy, from: Date, to: Date, roomIds: string[]): Promise<{ userId: string; day: string; seconds: number }[]>   // UTC days
+completedFocus(people: SharedBy, from: Date, to: Date): Promise<{ userId: string; day: string; seconds: number }[]>   // UTC days
 ```
-- The cap of 240 is applied in `policy.ts`. `rooms.publicRoomIds()` filters as in 042. Names come from one `publicProfiles`. `now` is passed in.
+- The cap of 240 is applied in `policy.ts`. There is no filter by room, so `social` asks `rooms` nothing here; 042 and 043 keep their own use of `publicRoomIds()`. Names come from one `publicProfiles`. `now` is passed in.
 
 ## Decisions (Opus's call, override if wrong)
 - **Friends are people who follow each other.** It is the only thing both sides have agreed to; a one-sided follower may be a stranger.
-- **Public rooms only, after they end.** The rule of 042: a private room is never visible, not even as a number. Cost: people who study only in their group's room have 0 here. Their place for that is the group's goal and challenge (049).
+- **All rooms count (the user's decision, 2026-12-24),** as long as the person was in a room and studied. So people who study only in their group's room are not at 0. Cost, accepted by the user: friends who take part can tell from the total that someone studied, also in private. The total grows when a session ends, so a friend who looks often can also guess roughly when. The switch says that private time counts (053). This is for the ranking only: the feed (042) and the day part (043) still leave private rooms out.
+- **Only after the session has ended,** so the ranking never shows that someone is studying right now.
 - **A week in UTC for everyone.** All are measured over the same time. A week on the reader's clock could be shifted by changing one's time zone, to find out when a friend studied. In Vietnam the week starts on Monday at 07:00.
 - **Three places and no last one.** Rankings can discourage those at the bottom (plan, evidence for E7 and S8). Everyone else sees only their own minutes.
 - **No history and no winner of the week.** Nobody asked, and it would keep numbers longer than needed.
-- **Against idle time:** only completed timers while connected, at most 240 minutes a day. What stays possible: someone alone in a public room can start a timer and walk away. The server cannot see that; nothing can be won.
+- **Against idle time:** only completed timers while connected, at most 240 minutes a day. What stays possible: someone alone in a room can start a timer and walk away. The server cannot see that; nothing can be won.
 
 ## Scope
 - May edit: the new migration, `packages/contracts/src/**`, `packages/contracts/tests/schemas.test.ts`, `backend/src/modules/social/**`, `completedFocus` in `backend/src/modules/sessions/**`, `backend/src/main/**`, `backend/tests/**` as listed
@@ -70,8 +72,8 @@ Worker commits `test(050)` red first; tests are read-only after that commit. Tim
 
 New:
 - `backend/tests/unit/ranking-policy.test.ts`: none, one, two, three, four and six people; ties for first, for third and for last; all equal; me in and out of `top`; people with 0; the cap over two days.
-- `backend/tests/integration/db/completed-focus.test.ts`, fixed timestamps: completed and cancelled cycle, pause, two rooms at once, private and group room, running session, a stay from before `since`, both edges of the week.
-- `backend/tests/integration/http/ranking.test.ts`: a live flow to exact minutes; on, again, off, on again; one-sided follow, mutual, unfollow, removed by either side; a friend who does not take part changes no byte of the answer; a reader who is off; a changed time zone changes nothing; same number of queries for 2 and 20 friends; a new week; deletion and export; 400 and 401.
+- `backend/tests/integration/db/completed-focus.test.ts`, fixed timestamps: completed and cancelled cycle, pause, two rooms at once (public and private: once), a public, unlisted, private and group room each with its exact seconds, an archived room and one whose group was deleted (both count), running session in a public and in a private room (0), a stay from before `since`, both edges of the week.
+- `backend/tests/integration/http/ranking.test.ts`: a live flow to exact minutes; the same study in a public and in a private room gives identical bodies, for me and for a friend; a friend with only group-room time gets a place; no body or log line of the ranking holds a room's id, title or kind; on, again, off, on again; one-sided follow, mutual, unfollow, removed by either side; a friend who does not take part changes no byte of the answer; a reader who is off; a changed time zone changes nothing; same number of queries for 2 and 20 friends; a new week; deletion and export; 400 and 401.
 
 Edits to existing tests, all in the red commit, nothing beyond this list:
 - `architecture.test.ts`: `friend_ranking` belongs to `social`.
@@ -84,10 +86,10 @@ In `docs/memory/CONTRACTS.md` (this commit): "Ranking among friends" under Relea
 ## Boundaries
 - Always: run tests before reporting, follow `docs/memory/CONVENTIONS.md`, smallest diff that passes. Pass `DATABASE_URL` explicitly, pointing at `127.0.0.1`, for every `db:*` command.
 - Ask first (via `orca orchestration ask`): new dependencies, schema changes beyond this migration, edits outside scope, a test or contract that looks wrong, any further field in the answer
-- Never: return a place outside `top` or the number of people compared, add a ranking of all users, connect to a remote database, edit or delete tests after the red commit, write docs/memory or docs/specs, commit secrets, push or merge
+- Never: return a place outside `top` or the number of people compared, tell private from public minutes anywhere, add a ranking of all users, connect to a remote database, edit or delete tests after the red commit, write docs/memory or docs/specs, commit secrets, push or merge
 
 ## Open questions
-- Should private and group rooms count, with a clear sentence at the switch? Default: no. Then the number would be complete, but friends could tell that someone studies in private.
+None. Whether private and group rooms count was answered by the user on 2026-12-24: yes (see Decisions).
 
 ## Commands
 From the repo root, after `npm install`:
