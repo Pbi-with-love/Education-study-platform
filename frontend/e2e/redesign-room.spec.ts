@@ -70,7 +70,12 @@ interface FakeSocketOptions {
 
 async function installCustomFakeSocket(page: Page, opts: FakeSocketOptions = {}) {
   let msgCounter = 1000;
+  const activeSockets = new Set<import('@playwright/test').WebSocketRoute>();
   await page.routeWebSocket(/socket\.io/, (ws) => {
+    activeSockets.add(ws);
+    ws.onClose(() => {
+      activeSockets.delete(ws);
+    });
     ws.send(
       '0{"sid":"e2e-sid-1","upgrades":[],"pingInterval":25000,"pingTimeout":20000,"maxPayload":1000000}',
     );
@@ -164,6 +169,19 @@ async function installCustomFakeSocket(page: Page, opts: FakeSocketOptions = {})
       }
     });
   });
+
+  return {
+    emit(event: string, payload: unknown) {
+      const frame = `42${JSON.stringify([event, payload])}`;
+      for (const ws of activeSockets) {
+        try {
+          ws.send(frame);
+        } catch {
+          activeSockets.delete(ws);
+        }
+      }
+    },
+  };
 }
 
 function makeParticipants(count: number) {
