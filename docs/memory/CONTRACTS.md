@@ -265,7 +265,7 @@ Used by HTTP with the status shown, and by the `room:join` ack where marked.
 
 ### GET /api/users/me/export
 - Request: Bearer
-- Response: 200, a JSON file (`Content-Disposition: attachment; filename="nexus-data.json"`): `{ identity, groups (spec 032), rooms, sessions, discussion, progress }`, only the caller's own data. For saving, not for display; the inner shape may grow
+- Response: 200, a JSON file (`Content-Disposition: attachment; filename="nexus-data.json"`): `{ identity, groups (spec 032), rooms, sessions, discussion, progress, notifications (spec 035) }`, only the caller's own data. For saving, not for display; the inner shape may grow
 - Status: agreed (spec 026b)
 
 ### DELETE /api/users/me
@@ -613,6 +613,39 @@ All need Bearer. Every path with `:groupId` answers 404 `GROUP_NOT_FOUND` to a n
 ### Live group chat
 - Server → client `group:message` `{ groupId, message: GroupMessage, clientMessageId }` and `group:message:deleted` `{ groupId, messageId }`, to every connected socket of the members, the sender included, in a room or not. Add or remove by `id`. After a reconnect load the pages again; events are not repeated
 - Status: agreed (spec 034)
+
+## Notifications
+- `NotificationType`: `mention|question_answered|answer_accepted|group_session_started|group_invited`
+- `Notification`: `{ id, type, createdAt, isRead, actor: Person | null, room: { id, slug, title } | null, group: { id, name, icon, color } | null, messageId: string | null, questionId: string | null }`. It never holds text of a message
+- `actor` is always `null` for `answer_accepted`: do not guess who accepted. For the other types `null` means a deleted account. `room` and `group` are `null` when I can no longer enter them
+- **Private to me.** `question_answered` shows that I am the asker, also of an anonymous question. Never show it where others can see my screen without my click (no toast)
+- Status: agreed (spec 035)
+
+### GET /api/notifications
+- Request: Bearer; query `before?`: id of one of my notifications
+- Response: 200 `{ ok: true, notifications: Notification[] (20, newest first), hasMore, unread: number }`
+- Errors: 400 `INVALID_INPUT`
+- Status: agreed (spec 035)
+
+### POST /api/notifications/read
+- Request: Bearer; `{ ids: UUID[] (1-100) }` or `{ all: true }`
+- Response: 200 `{ ok: true, unread: number }`; ids that are not mine are ignored
+- Status: agreed (spec 035)
+
+### GET /api/notifications/settings
+- Request: Bearer
+- Response: 200 `{ ok: true, settings: Record<NotificationType, boolean> }` (all `true` at first)
+- Status: agreed (spec 035)
+
+### PUT /api/notifications/settings
+- Request: Bearer; any part of `settings`, e.g. `{ mention: false }`. Off: new ones of this type are not made at all
+- Response: 200, as the `GET`
+- Errors: 400 `INVALID_INPUT` (unknown type)
+- Status: agreed (spec 035)
+
+### Live notifications
+- Server → client `notification:new` `{ notification: Notification, unread }` and `notification:read` `{ unread }`, only to my own sockets, in a room or not. Put `notification` into the list by `id` and do not load again because of it: it is sent just before it is saved. Load the list after a reconnect
+- Status: agreed (spec 035)
 
 ## Removed (spec 004)
 Status of every item below: removed (spec 004). The server no longer registers or emits these, and the FE removes its use in spec 005. They will be redesigned later.

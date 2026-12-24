@@ -82,3 +82,5 @@ One term per line: `Term` — meaning. Same names in specs, tests and code.
 - `Group chat` — the chat of a group; it stays after sessions. Its messages are rows of `room_messages` with a `group_id` (spec 034).
 - `Place` — where a message was written: one room or one group; it decides who can read it (spec 034).
 - `Mention` — a person named with `@username` in a message who can read its place (`message_mentions`, spec 034).
+- `Notification` — one stored line for one user that something concerns them, unread until they see it: who and where, never the text (`notifications`, spec 035).
+- `Actor` (of a notification) — the person who caused it; never given when an answer was accepted (spec 035).
