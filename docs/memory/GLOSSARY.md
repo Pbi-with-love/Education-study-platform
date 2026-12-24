@@ -84,3 +84,6 @@ One term per line: `Term` — meaning. Same names in specs, tests and code.
 - `Mention` — a person named with `@username` in a message who can read its place (`message_mentions`, spec 034).
 - `Notification` — one stored line for one user that something concerns them, unread until they see it: who and where, never the text (`notifications`, spec 035).
 - `Actor` (of a notification) — the person who caused it; never given when an answer was accepted (spec 035).
+- `Note` — a message or answer that one user pinned; it points to the message and keeps no copy (`notes`, spec 036).
+- `Pinner` / `Contributor` — who made a note / who wrote the message in it. Only the contributor can agree to make it public (spec 036).
+- `Public note` — a note its contributor agreed to show to everyone signed in, for as long as they agree (spec 036).

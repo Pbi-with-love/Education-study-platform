@@ -211,6 +211,7 @@ Used by HTTP with the status shown, and by the `room:join` ack where marked.
 - Response: 201 `{ ok: true }`, or 200 `{ ok: true }` if I reported this before (the first report stays)
 - Works for whoever may watch the room, and for anyone who was ever a member, also when banned or after closing
 - Spec 034: `groupId` instead of `roomId` (exactly one of them) reports a `message` or `user` of a group; members only, else 404 `GROUP_NOT_FOUND`
+- Spec 036: `{ noteId, reason }`, without `targetType` and `targetId`, reports the message of a public note; else 404 `NOTE_NOT_FOUND`
 - Errors: 400 `INVALID_INPUT`; the entry refusals of the join; 404 `MESSAGE_NOT_FOUND` | `QUESTION_NOT_FOUND` (`'Question not found.'`) | `MEMBER_NOT_FOUND`; 403 `INVALID_TARGET` (myself or my own text); 429 `RATE_LIMITED` `'Too many reports. Try again later.'` (10 per 10 minutes)
 - Status: agreed (spec 026)
 
@@ -615,8 +616,8 @@ All need Bearer. Every path with `:groupId` answers 404 `GROUP_NOT_FOUND` to a n
 - Status: agreed (spec 034)
 
 ## Notifications
-- `NotificationType`: `mention|question_answered|answer_accepted|group_session_started|group_invited`
-- `Notification`: `{ id, type, createdAt, isRead, actor: Person | null, room: { id, slug, title } | null, group: { id, name, icon, color } | null, messageId: string | null, questionId: string | null }`. It never holds text of a message
+- `NotificationType`: `mention|question_answered|answer_accepted|group_session_started|group_invited`; spec 036 adds `note_public_asked` (someone asks to make my words public; `noteId` is set)
+- `Notification`: `{ id, type, createdAt, isRead, actor: Person | null, room: { id, slug, title } | null, group: { id, name, icon, color } | null, messageId: string | null, questionId: string | null, noteId: string | null (spec 036) }`. It never holds text of a message
 - `actor` is always `null` for `answer_accepted`: do not guess who accepted. For the other types `null` means a deleted account. `room` and `group` are `null` when I can no longer enter them
 - **Private to me.** `question_answered` shows that I am the asker, also of an anonymous question. Never show it where others can see my screen without my click (no toast)
 - Status: agreed (spec 035)
@@ -646,6 +647,60 @@ All need Bearer. Every path with `:groupId` answers 404 `GROUP_NOT_FOUND` to a n
 ### Live notifications
 - Server → client `notification:new` `{ notification: Notification, unread }` and `notification:read` `{ unread }`, only to my own sockets, in a room or not. Put `notification` into the list by `id` and do not load again because of it: it is sent just before it is saved. Load the list after a reconnect
 - Status: agreed (spec 035)
+
+## Notes
+- `Contributor`: `{ userId: string | null, displayName, avatarUrl: string | null }`; a deleted account is `userId: null`, `displayName: 'Deleted user'`
+- `Note`: `{ id, body, saidAt, createdAt, contributor: Contributor, pinnedBy: Person, question: { body } | null, group: { id, name } | null (where it is or could be shared), share: 'private'|'group', publicStatus: 'none'|'asked'|'agreed'|'declined' }`. `publicStatus` is `'none'` for everyone but the pinner
+- `PublicNote`: `{ id, body, saidAt, contributor: Contributor, pinnedBy: Person }`, never the question, room or group
+- **Who asked the question of an answer is never sent,** for named questions either. Do not show that it is missing
+- A note points to a message. When the message is deleted, the note is gone from every list
+- `NOTE_NOT_FOUND` is 404 `'Note not found.'`, the same for an unknown note and one the caller may not use
+- Status: agreed (spec 036)
+
+### POST /api/notes
+- Request: Bearer; `{ messageId, share?: 'private'|'group' = 'private' }`. A text message or answer that I can read now; `group` only for a message of a group's chat or room, as a member of that group
+- Response: 201 `{ ok: true, note: Note }`, or 200 with the existing note if I pinned it before
+- Errors: 400 `INVALID_INPUT`; 404 `MESSAGE_NOT_FOUND`
+- Status: agreed (spec 036)
+
+### GET /api/notes
+- Request: Bearer; query `before?`: id of the last note I have
+- Response: 200 `{ ok: true, notes: Note[] (mine, 20, newest first), hasMore }`
+- Status: agreed (spec 036)
+
+### GET /api/groups/:groupId/notes
+- Request: members; query `before?`
+- Response: 200 `{ ok: true, notes: Note[] (shared by current members, 20, newest first), hasMore }`
+- Errors: 404 `GROUP_NOT_FOUND`
+- Status: agreed (spec 036)
+
+### GET /api/notes/public
+- Request: Bearer; query `before?`
+- Response: 200 `{ ok: true, notes: PublicNote[] (20, last agreed first), hasMore }`
+- Status: agreed (spec 036)
+
+### GET /api/notes/about-me
+- Request: Bearer
+- Response: 200 `{ ok: true, notes: [{ id, body, saidAt, pinnedBy: Person, publicStatus: 'asked'|'agreed'|'declined' }] }`: my words that someone wants to make public, or did (newest first, ≤100)
+- Status: agreed (spec 036)
+
+### PATCH /api/notes/:noteId
+- Request: the pinner; exactly one of `{ share: 'private'|'group' }` or `{ public: boolean }`. `public: true` asks the contributor; for my own words it is public at once
+- Response: 200 `{ ok: true, note: Note }`
+- Errors: 400; 404 `NOTE_NOT_FOUND`; 409 `INVALID_STATE` (the contributor said no, or has no account any more); 429 `RATE_LIMITED` (20 requests a day)
+- Status: agreed (spec 036)
+
+### PUT /api/notes/:noteId/consent
+- Request: the contributor; `{ agree: boolean }`, at any time, also to take it back
+- Response: 200 `{ ok: true, publicStatus: 'agreed'|'declined' }`
+- Errors: 404 `NOTE_NOT_FOUND`
+- Status: agreed (spec 036)
+
+### DELETE /api/notes/:noteId
+- Request: the pinner
+- Response: 200 `{ ok: true }`
+- Errors: 404 `NOTE_NOT_FOUND`
+- Status: agreed (spec 036)
 
 ## Removed (spec 004)
 Status of every item below: removed (spec 004). The server no longer registers or emits these, and the FE removes its use in spec 005. They will be redesigned later.
