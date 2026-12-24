@@ -6,7 +6,7 @@ import { createProgressModule } from '../modules/progress/index.ts';
 import type { config as settings } from '../platform/config.ts';
 import { createPool, probe } from '../platform/db.ts';
 import { createRedis } from '../platform/redis.ts';
-import { createPipeline } from '../platform/pipeline.ts';
+import { AppError, createPipeline } from '../platform/pipeline.ts';
 import { createSocketServer } from '../platform/socket.ts';
 import { createTicker } from '../platform/ticker.ts';
 import { createApp } from './app.ts';
@@ -44,10 +44,16 @@ export function createContainer(config: typeof settings) {
   const discussion = createDiscussionModule({ pool, io, identity, rooms, phase: sessions.phase });
   const progress = createProgressModule({ pool, identity, rooms, sessions, discussion });
   const ticker = createTicker();
+  ticker.add('timer', 1000, sessions.timer);
   ticker.add('attendance', 10_000, sessions.attendance);
   const queues = new Set<() => Promise<void>>();
   io.on('connection', (socket) => {
-    const pipe = createPipeline<Access>(socket, rooms.roleGuard(socket));
+    const check = rooms.roleGuard(socket);
+    const pipe = createPipeline<Access>(socket, async (level, event) => {
+      if (level !== 'controller') return check(level, event);
+      if (await sessions.controller(socket.data.roomId!) !== socket.data.user.id)
+        throw new AppError('NOT_CONTROLLER', 'Someone else controls the room right now.', 403);
+    });
     rooms.registerSocket(pipe);
     sessions.registerSocket(socket, pipe);
     discussion.registerSocket(pipe);
@@ -68,7 +74,6 @@ export function createContainer(config: typeof settings) {
     app, io, ticker,
     async drain() {
       await Promise.all([...queues].map((drain) => drain()));
-      sessions.clearTimers();
     },
     async closeStores() {
       await pool.end();

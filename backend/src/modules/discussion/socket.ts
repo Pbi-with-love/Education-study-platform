@@ -10,14 +10,14 @@ export function registerDiscussion(
   pipe: Pipeline<Access>,
   io: RoomServer,
   service: DiscussionService,
-  phase: (roomId: string) => RoomPhase,
+  phase: (roomId: string) => Promise<RoomPhase>,
   allowChat: (userId: string) => boolean,
 ) {
   pipe.on(
     'chat:send',
     'member',
     async ({ body }, { roomId, sessionId, user }) => {
-      const denial = canChat(phase(roomId));
+      const denial = canChat(await phase(roomId));
       if (denial) throw new AppError(denial);
       const { rows } = await service.recordChat(roomId, sessionId, user.id, body);
       io.to(roomId).emit('chat:new', {

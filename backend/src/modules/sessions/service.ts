@@ -1,4 +1,5 @@
-import type { RoomSnapshot } from '@nexus/contracts';
+import { controllerOf } from './policy.ts';
+import type { PomodoroCycleType, RoomSnapshot } from '@nexus/contracts';
 import { defaultAvatarUrl, type Identity } from '../identity/index.ts';
 import type { Database } from '../../platform/db.ts';
 import { roomClosedError, type Rooms, type RoomSessions, type ClosedStays } from '../rooms/index.ts';
@@ -13,11 +14,15 @@ export type JoinMessage = {
   senderAvatarUrl: string;
 };
 export type UnlockedAchievement = { name: string; description: string; code: string; rarity: string };
+export type Departure = ClosedStays & {
+  resetPhase?: boolean;
+  timerEnded?: { cycleType?: PomodoroCycleType };
+};
 export type PresencePorts = {
   publicProfiles: Identity['publicProfiles'];
   messagesWithReactions(roomId: string): Promise<RoomSnapshot['messages']>;
   visible(roomId?: string): { userId: string; sessionId: string }[];
-  announce(roomId: string, closed: ClosedStays): void;
+  announce(roomId: string, closed: Departure): void;
 };
 export type SessionPorts = {
   rooms: Pick<Rooms, 'lockRoom' | 'memberRoles' | 'admitMember' | 'touchMember' | 'requireSocketMember' | 'recheckSocketMember'>;
@@ -47,15 +52,28 @@ export function createSessionService({
   async function closeStays(
     roomId: string, tx: Database, reason: 'stale' | 'leave' | 'removal' | 'close',
     userId?: string,
-  ): Promise<ClosedStays> {
+  ): Promise<Departure> {
     const client = repo.within(tx);
     const session = (await client.activeSession(roomId)).rows[0];
     if (!session) return { ended: false, users: [] };
     const visible = reason === 'leave' || reason === 'stale'
       ? presence!.visible(roomId).map((tab) => tab.userId) : [];
     const { rows } = await client.closeStays(session.id, userId, reason === 'stale', visible);
-    const ended = (rows.length > 0 || reason === 'close') && !!(await client.endSession(session.id)).rowCount;
-    return { ended, users: rows.filter((row) => row.seen).map((row) => row.user_id) };
+    const users = rows.filter(row => row.seen).map(row => row.user_id);
+    if (!rows.length && reason !== 'close') return { ended: false, users };
+    return { users, ...await endSession(client, roomId, session.id) };
+  }
+
+  async function endSession(client: ReturnType<SessionRepository['within']>, roomId: string, sessionId: string) {
+    const session = (await client.endSession(sessionId)).rows[0];
+    if (!session) return { ended: false };
+    const result: Omit<Departure, 'users'> = { ended: true, resetPhase: session.phase !== 'PROBLEM' };
+    if ((await client.lockCycle(roomId)).rowCount) {
+      const completed = (await client.completeDueCycles(roomId)).rows[0];
+      if (completed) result.timerEnded = { cycleType: completed.cycle_type };
+      else if ((await client.cancelSessionCycle(sessionId)).rowCount) result.timerEnded = {};
+    }
+    return result;
   }
 
   async function finish(roomId: string, reason: 'stale' | 'leave', userId?: string) {
@@ -93,6 +111,29 @@ export function createSessionService({
       if (dropping && presence!.visible(roomId).some((tab) => tab.userId === userId)) return;
       return (await client.confirm(sessionId, userId)).rows[0];
     });
+  }
+
+  async function controls(roomIds: string[]) {
+    const [{ rows }, roles] = await Promise.all([repo.controlStays(roomIds), rooms.memberRoles(roomIds)]);
+    const byRoom = new Map<string, typeof rows>();
+    for (const row of rows) {
+      const group = byRoom.get(row.room_id) ?? [];
+      group.push(row);
+      byRoom.set(row.room_id, group);
+    }
+    return (roomId: string, tabs: { userId: string; socketId?: string }[]) => {
+      const members = roles.get(roomId)!;
+      const host = [...members].find(([, role]) => role === 'host')?.[0] ?? null;
+      const stays = byRoom.get(roomId) ?? [];
+      const away = stays.find(row => row.user_id === host)?.away_ms ?? null;
+      const visible = new Set(tabs.filter(tab => tab.socketId).map(tab => tab.userId));
+      const candidates = stays.flatMap(({ user_id: userId, joined }) => {
+        const role = members.get(userId);
+        return role && role !== 'host' && joined !== null && visible.has(userId)
+          ? [{ role, userId, joinedAt: joined }] : [];
+      });
+      return controllerOf(host, tabs.some(tab => tab.userId === host), away, candidates);
+    };
   }
 
   async function roster(roomId: string) {
@@ -179,6 +220,7 @@ export function createSessionService({
     closeAttendance: (roomId: string, userId: string, tx: Database) =>
       closeStays(roomId, tx, 'removal', userId),
     attendance,
+    controls,
     confirm,
     roster,
     leave: (roomId: string, userId: string) => finish(roomId, 'leave', userId),

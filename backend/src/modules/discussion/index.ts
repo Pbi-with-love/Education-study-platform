@@ -20,7 +20,7 @@ export function createDiscussionModule({
   io: RoomServer;
   identity: Pick<Identity, 'publicProfiles'>;
   rooms: Pick<Rooms, 'roomTitles' | 'publicRoomIds'>;
-  phase: (roomId: string) => RoomPhase;
+  phase: (roomId: string) => Promise<RoomPhase>;
 }) {
   const service = createDiscussionService(createDiscussionRepository(pool), identity, rooms);
   const allowChat = slidingWindow(5, 5000);

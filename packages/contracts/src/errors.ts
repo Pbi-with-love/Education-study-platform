@@ -25,6 +25,7 @@ export type ErrorCode =
   | 'MEMBER_NOT_FOUND'
   | 'ROOM_FULL'
   | 'READ_ONLY'
+  | 'NOT_CONTROLLER'
   | 'NOT_HOST'
   | 'CHAT_LOCKED'
   | 'MESSAGE_NOT_FOUND'
