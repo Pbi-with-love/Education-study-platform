@@ -13,7 +13,9 @@ One term per line: `Term` — meaning. Same names in specs, tests and code.
 - `Lobby` — `GET /api/rooms`: public active rooms plus the user's room history.
 - `Knowledge feed` — reacted messages (and historic AI messages) across rooms (`GET /api/rooms/knowledge-feed`).
 - `Repository` — BE module that holds SQL only; services call it, never the db pool.
-- `Composition root` — `backend/src/server.ts`: reads config once and wires repositories, services, app and socket server.
+- `Composition root` — `backend/src/main/container.ts` (spec 014b; before that `server.ts`): the only place that builds and connects modules.
+- `Module` — a folder in `backend/src/modules/` that owns its tables and is imported only through its `index.ts`.
+- `Port` — a function a module needs from a higher module: it declares the type, and the composition root passes the function in.
 - `Unused tables` — the 21 tables removed from the schema in spec 004 (to be redesigned); already dropped from the user's DB, and the drop script is removed by spec 014.
 - `Characterization test` — a black-box test that pins today's behaviour so a refactor can prove it changed nothing.
 - `Migration` — a numbered SQL file in `backend/migrations/`, run once by `npm run db:migrate` and never edited after merge (spec 014).
