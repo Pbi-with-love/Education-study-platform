@@ -93,6 +93,7 @@ async function checkMessageGuards(db: pg.Client) {
      WHERE contype='f' AND confrelid='room_messages'::regclass ORDER BY 1`,
   )).rows).toEqual([
     { source: 'message_reactions', confdeltype: 'c' },
+    { source: 'questions', confdeltype: 'n' },
     { source: 'room_messages', confdeltype: 'n' },
   ]);
 }

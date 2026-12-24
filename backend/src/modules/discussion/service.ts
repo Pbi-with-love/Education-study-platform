@@ -4,6 +4,7 @@ import { defaultAvatarUrl, type Identity } from '../identity/index.ts';
 import { entryError, type Rooms } from '../rooms/index.ts';
 import type { RoomPhase } from '@nexus/contracts';
 import type { CurrentUser } from '../../platform/currentUser.ts';
+import type { QuestionService } from './questions.ts';
 import { canChat } from './policy.ts';
 import type { JoinMessage } from '../sessions/index.ts';
 import type { DiscussionRepository } from './repository.ts';
@@ -11,6 +12,7 @@ const pageSize = 50;
 export function createDiscussionService(
   repo: DiscussionRepository,
   identity: Pick<Identity, 'publicProfiles'>,
+  questions: QuestionService,
   rooms: Pick<Rooms, 'roomTitles' | 'publicRoomIds' | 'readAccess'>,
 ) {
   const senderName = (profile?: { displayName: string | null; username: string }) =>
@@ -25,7 +27,7 @@ export function createDiscussionService(
     return rows.reverse().map((message) => {
       const profile = message.sender_user_id ? profiles.get(message.sender_user_id) : undefined;
       return {
-        id: message.id,
+        id: message.id, questionId: message.question_id,
         body: message.body,
         messageType: message.message_type,
         createdAt: message.created_at,
@@ -61,11 +63,11 @@ export function createDiscussionService(
   }
   async function sendChat(
     { roomId, sessionId, user }: { roomId: string; sessionId: string; user: CurrentUser },
-    { body, clientMessageId }: { body: string; clientMessageId?: string },
+    { body, clientMessageId, questionId }: { body: string; clientMessageId?: string; questionId?: string },
     phase: () => Promise<RoomPhase>,
   ) {
-    const message = (row: { id: string; session_id: string; body: string; created_at: Date }) => ({
-      id: row.id,
+    const message = (row: { question_id: string | null; id: string; session_id: string; body: string; created_at: Date }) => ({
+      id: row.id, questionId: row.question_id,
       roomId,
       sessionId: row.session_id,
       body: row.body,
@@ -82,15 +84,23 @@ export function createDiscussionService(
       if (!row) return;
       if (row.room_id !== roomId) throw new AppError('INVALID_INPUT');
       if (row.deleted_at) throw new AppError('MESSAGE_NOT_FOUND', undefined, 404);
-      return { message: message(row), isNew: false };
+      return { message: message(row), isNew: false, question: undefined };
     }
     // Before the lock: a saved message is confirmed even when chat has been locked since.
     const saved = await firstSend();
     if (saved) return saved;
-    const denial = canChat(await phase());
-    if (denial) throw new AppError(denial);
-    const row = (await repo.persistChat(roomId, sessionId, user.id, body, clientMessageId)).rows[0];
-    if (row) return { message: message({ ...row, session_id: sessionId, body }), isNew: true };
+    const insert = async (client: ReturnType<DiscussionRepository['within']>) =>
+      (await client.persistChat(roomId, sessionId, user.id, body, clientMessageId, questionId)).rows[0];
+    if (!questionId) {
+      const denial = canChat(await phase());
+      if (denial) throw new AppError(denial);
+    }
+    const result = questionId ? await questions.answer({ roomId, sessionId, user }, questionId, insert)
+      : { row: await insert(repo), question: undefined };
+    if (result?.row) return {
+      message: message({ ...result.row, session_id: sessionId, body, question_id: questionId ?? null }),
+      isNew: true, question: result.question,
+    };
     // The same id was inserted meanwhile. A new statement sees that row.
     const first = await firstSend();
     if (!first) throw new AppError('INTERNAL');

@@ -1,13 +1,17 @@
-import type { Participant, RoomSnapshot } from '@nexus/contracts';
+import type { Database } from '../../platform/db.ts';
+import type { Participant, RoomSnapshot, ServerToClientEvents } from '@nexus/contracts';
 import { AppError, type Pipeline } from '../../platform/pipeline.ts';
 import type { RoomSocket, RoomServer } from '../../platform/socket.ts';
-import type { Departure, SessionService } from './service.ts';
+import type { Departure, QuestionPorts, SessionService } from './service.ts';
 import type { Access } from '../rooms/index.ts';
 import { defaultAvatarUrl } from '../identity/index.ts';
 import type { createGoalService } from './goals.ts';
 import type { createPomodoroService } from './pomodoro.ts';
 import { registerSignaling } from './signaling.socket.ts';
 import { groupTiles } from './tiles.ts';
+
+type ReplayEvent = 'goal:updated' | 'question:updated' | 'question:mine' | 'session:ended';
+type Change = { [K in ReplayEvent]: [K, Parameters<ServerToClientEvents[K]>[0]] }[ReplayEvent];
 
 type HandlerDeps = {
   io: RoomServer;
@@ -25,6 +29,7 @@ function detach(socket: RoomSocket) {
 export function createSocketHandlers(
   io: RoomServer,
   sessions: Pick<SessionService, 'socketRoom' | 'recheckSocketMember'> &
+    { roomQuestions?: QuestionPorts['roomQuestions'] } &
     Partial<ReturnType<typeof createGoalService>> & Partial<Pick<SessionService, 'confirm' | 'leave' | 'roster' | 'messages' | 'controls'>>,
   pomodoro: HandlerDeps['pomodoro'],
 ) {
@@ -51,8 +56,8 @@ export function createSocketHandlers(
       .map(({ data }) => data.participant ?? { userId: data.user.id });
   }
 
-  async function controller(roomId: string) {
-    const resolve = await sessions.controls!([roomId]);
+  async function controller(roomId: string, tx?: Database) {
+    const resolve = await sessions.controls!([roomId], tx);
     return resolve(roomId, tabs(roomId));
   }
 
@@ -194,14 +199,52 @@ export function createSocketHandlers(
           }
           seen = confirmed.seen;
         }
-        const [roster, messages] = await Promise.all([
-          sessions.roster!(roomId), sessions.messages!(roomId),
-        ]);
-        const [state, resolve, goals] = await Promise.all([
-          pomodoro.snapshot(roomId), sessions.controls!([roomId]), roster.sessionId ? sessions.goalsOf!(roster.sessionId) : [],
-        ]);
-        ensureMember();
-        if (!socket.connected) return;
+        // Replay state changes that overtake the final bounded snapshot read.
+        const captured = new Map<string, Change>();
+        const changed = (...change: Change) => {
+          const [event, payload] = change;
+          let key: string;
+          switch (event) {
+            case 'goal:updated': key = event + payload.userId; break;
+            case 'question:updated': key = event + payload.question.id; break;
+            case 'question:mine': key = event; break;
+            case 'session:ended':
+              // Earlier end notices stay: the snapshot may be of any session that ended during this read.
+              for (const [k, [name]] of captured) if (name !== 'session:ended') captured.delete(k);
+              key = event + payload.sessionId;
+              break;
+            default: return;
+          }
+          // Replacing a key alone would preserve its first arrival position.
+          captured.delete(key);
+          captured.set(key, change);
+        };
+        socket.onAnyOutgoing(changed);
+        const read = async () => {
+          captured.clear();
+          const [roster, messages] = await Promise.all([
+            sessions.roster!(roomId), sessions.messages!(roomId),
+          ]);
+          const [state, resolve, goals, questions] = await Promise.all([
+            pomodoro.snapshot(roomId), sessions.controls!([roomId]), roster.sessionId ? sessions.goalsOf!(roster.sessionId) : [],
+            roster.sessionId ? sessions.roomQuestions!(roster.sessionId, user.id)
+              : { questions: [], myQuestions: { askedIds: [], votedIds: [] } },
+          ]);
+          return { roster, messages, state, resolve, goals, questions };
+        };
+        let result;
+        try {
+          let reads = 0;
+          do {
+            result = await read();
+            reads++;
+            ensureMember();
+            if (!socket.connected) return;
+          } while (captured.size && reads < 3);
+        } finally {
+          socket.offAnyOutgoing(changed);
+        }
+        const { roster, messages, state, resolve, goals, questions } = result;
         const before = viewers(roomId);
         socket.data.ready = true;
         socket.data.sessionId = roster.sessionId;
@@ -210,10 +253,14 @@ export function createSocketHandlers(
         const live = groupTiles(tabs(roomId), roster.stays, roster.roles);
         const snapshot: RoomSnapshot = {
           roomId, sessionId: roster.sessionId, isLurker: lurk, ...live,
-          ...state, messages, goals, controllerUserId: resolve(roomId, tabs(roomId)),
+          ...state, messages, goals, ...questions, controllerUserId: resolve(roomId, tabs(roomId)),
         };
         const participants = connected(roomId);
         socket.emit('room:snapshot', snapshot);
+        for (const [event, payload] of captured.values()) {
+          if (event === 'session:ended' && payload.sessionId !== snapshot.sessionId) continue;
+          socket.emit(event as keyof ServerToClientEvents, payload as never);
+        }
         socket.emit('room:joined', {
           roomId, sessionId: roster.sessionId!, isLurker: lurk, selfSocketId: socket.id,
           participants: participants.filter((p) => p.userId !== user.id),

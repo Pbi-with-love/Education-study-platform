@@ -1,3 +1,4 @@
+import { AppError } from '../../platform/appError.ts';
 import { controllerOf } from './policy.ts';
 import type { PomodoroCycleType, RoomSnapshot } from '@nexus/contracts';
 import { defaultAvatarUrl, type Identity } from '../identity/index.ts';
@@ -8,6 +9,7 @@ import { recordEvents } from '../../platform/events.ts';
 import type { SessionEvent } from './events.ts';
 import { completeCycles } from './pomodoro.ts';
 export type JoinMessage = {
+  questionId: string | null;
   id: string;
   body: string;
   messageType: string;
@@ -20,6 +22,10 @@ export type Departure = ClosedStays & {
   sessionId?: string;
   resetPhase?: boolean;
   timerEnded?: { cycleType?: PomodoroCycleType };
+};
+export type QuestionPorts = {
+  roomQuestions(sessionId: string, userId: string): Promise<Pick<RoomSnapshot, 'questions' | 'myQuestions'>>;
+  questionCounts(sessionId: string): Promise<{ total: number; answered: number }>;
 };
 export type PresencePorts = {
   publicProfiles: Identity['publicProfiles'];
@@ -130,8 +136,18 @@ export function createSessionService({
     });
   }
 
-  async function controls(roomIds: string[]) {
-    const [{ rows }, roles] = await Promise.all([repo.controlStays(roomIds), rooms.memberRoles(roomIds)]);
+  async function lockDiscussion(roomId: string, sessionId: string, userId: string, tx: Database) {
+    const client = repo.within(tx);
+    const current = (await client.activeSession(roomId)).rows[0];
+    if (current?.id !== sessionId) return;
+    if (!(await client.places(roomId, userId)).rows[0].inside) throw new AppError('NOT_IN_ROOM');
+    return current.phase;
+  }
+
+  async function controls(roomIds: string[], tx?: Database) {
+    const [{ rows }, roles] = await Promise.all([
+      (tx ? repo.within(tx) : repo).controlStays(roomIds), rooms.memberRoles(roomIds, tx),
+    ]);
     const byRoom = new Map<string, typeof rows>();
     for (const row of rows) {
       const group = byRoom.get(row.room_id) ?? [];
@@ -240,7 +256,7 @@ export function createSessionService({
     closeAttendance: (roomId: string, userId: string, tx: Database) =>
       closeStays(roomId, tx, 'removal', userId),
     attendance,
-    controls,
+    controls, lockDiscussion,
     confirm,
     roster,
     leave: (roomId: string, userId: string) => finish(roomId, 'leave', userId),

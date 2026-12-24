@@ -50,7 +50,7 @@ test('room lifecycle, history and knowledge feed', async () => {
         createdAt: iso,
         senderUserId: null,
         senderName: 'Unknown',
-        senderAvatarUrl: str,
+        questionId: null, senderAvatarUrl: str,
       },
     ],
   });

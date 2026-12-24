@@ -10,6 +10,7 @@ const codes = async (id: string) => (await db.query(
   [id])).rows.map(r => r.code);
 
 test('first join notifies both tabs only and replay awards and sends nothing', async () => {
+  await db.query('UPDATE domain_events SET processed_at=clock_timestamp() WHERE processed_at IS NULL');
   const host = await register(), member = await register();
   const room = await createRoom(host);
   await drain();

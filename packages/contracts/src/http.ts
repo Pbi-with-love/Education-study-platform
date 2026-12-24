@@ -124,6 +124,7 @@ export interface PomodoroState {
 }
 
 export interface ChatMessage {
+  questionId: string | null;
   id: string;
   body: string;
   messageType: string;
@@ -217,6 +218,7 @@ export interface SkillNode {
 
 export type Goal = { id: string; text: string; done: boolean };
 export interface SessionSummary {
+  questions: { total: number; answered: number };
   sessionId: string;
   startedAt: string;
   endedAt: string | null;

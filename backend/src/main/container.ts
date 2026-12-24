@@ -38,10 +38,12 @@ export function createContainer(config: typeof settings) {
     io,
     rooms,
     publicProfiles: identity.publicProfiles,
+    roomQuestions: (id, userId) => discussion.roomQuestions(id, userId),
+    questionCounts: (id) => discussion.questionCounts(id),
     messagesWithReactions: (id) => discussion.messagesWithReactions(id),
     recentMessages: (id, tx) => discussion.recentMessages(id, tx),
   });
-  const discussion = createDiscussionModule({ pool, io, identity, rooms, phase: sessions.phase });
+  const discussion = createDiscussionModule({ pool, io, identity, rooms, sessions, phase: sessions.phase });
   const progress = createProgressModule({
     pool, identity, rooms, sessions, discussion,
     notifyUser(userId, achievement) {

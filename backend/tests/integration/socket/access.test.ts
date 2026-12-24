@@ -40,7 +40,10 @@ test('every command enforces payload, room and role before effects', async () =>
     'participant:status': [{ ...room, status: 'coding' }, 'member'],
     'participant:media': [{ ...room, isMicOn: true, isCameraOn: false }, 'member'],
     'participant:screen-share': [{ ...room, isScreenSharing: true }, 'member'],
-    'chat:send': [{ ...ids, body: 'hi' }, 'member'],
+    'question:ask': [{ ...room, body: 'q', isAnonymous: true }, 'member'],
+    'question:vote': [{ ...room, questionId: crypto.randomUUID() as string, vote: true }, 'member'],
+    'chat:send': [{ ...ids, body: 'hi', questionId: crypto.randomUUID() as string }, 'member'],
+    'question:accept': [{ ...room, questionId: crypto.randomUUID() as string, messageId: crypto.randomUUID() as string }, 'member'],
     'reaction:send': [reaction, 'member'],
     'reaction:remove': [reaction, 'member'],
     'screen-share:offer': [offer, 'viewer'],
@@ -104,6 +107,14 @@ test('every command enforces payload, room and role before effects', async () =>
     }
     expect(received).not.toHaveBeenCalled();
     expect(await counts()).toEqual(snapshot);
+    if (!lurk) {
+      await host.timeout(2000).emitWithAck('question:ask', { ...room, body: 'host', isAnonymous: false });
+      rows['question:vote'][0].questionId = (await db.query('SELECT id FROM questions WHERE room_id=$1',[ids.roomId])).rows[0].id;
+      guest.on('question:updated', ({ question }) => {
+        if (question.body === 'q') rows['chat:send'][0].questionId = rows['question:accept'][0].questionId = question.id;
+      });
+      guest.once('chat:new', ({ id }) => { rows['question:accept'][0].messageId = id; });
+    }
     guest.once('goal:updated', ({ goals }) => { rows['goal:toggle'][0].goalId = goals[0].id; });
     for (const event of Object.keys(rows) as Event[]) {
       const [payload, level] = rows[event];

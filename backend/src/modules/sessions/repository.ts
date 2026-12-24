@@ -82,9 +82,9 @@ function methods(db: Database) {
         [sessionId,userId,goalId,done]);
     },
     activeSession(roomId: string) {
-      return db.query<Id>(
+      return db.query<Id & { phase: RoomPhase }>(
         `
-        SELECT id
+        SELECT id,phase
         FROM room_sessions
         WHERE room_id = $1
           AND ended_at IS NULL

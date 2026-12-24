@@ -37,6 +37,9 @@ const goal = z.object({
 export type GoalInput = z.infer<typeof goal>;
 
 export const clientEventSchemas = {
+  'question:ask': room.extend({ body: z.string().trim().min(1).max(1000), isAnonymous: z.boolean() }),
+  'question:vote': room.extend({ questionId: id.toLowerCase(), vote: z.boolean() }),
+  'question:accept': room.extend({ questionId: id.toLowerCase(), messageId: id.toLowerCase() }),
   'goal:set': room.extend({
     goals: z.array(goal).min(1).max(3).refine(list => {
       const ids = list.flatMap(item => item.id ?? []);
@@ -59,6 +62,7 @@ export const clientEventSchemas = {
   'chat:send': room.extend({
     sessionId: id,
     body: z.string().trim().min(1).max(4000),
+    questionId: id.toLowerCase().optional(),
     clientMessageId: id.optional(),
   }),
   'reaction:send': reactionEvent,
@@ -96,7 +100,24 @@ export type LiveParticipant = Omit<Participant, 'socketId'> & {
   socketId: string | null;
 };
 
+export interface Question {
+  id: string;
+  body: string;
+  isAnonymous: boolean;
+  author: { userId: string; displayName: string; avatarUrl: string } | null;
+  createdAt: string;
+  voteCount: number;
+  answerCount: number;
+  acceptedAnswer: {
+    messageId: string; body: string; createdAt: string;
+    senderUserId: string | null; senderName: string; senderAvatarUrl: string;
+  } | null;
+}
+export interface MyQuestions { askedIds: string[]; votedIds: string[] }
+
 export interface RoomSnapshot {
+  questions: Question[];
+  myQuestions: MyQuestions;
   goals: { userId: string; goals: Goal[] }[];
   controllerUserId: string | null;
   roomId: string;
@@ -121,6 +142,8 @@ export type NewChatMessage = ChatMessage & {
 };
 
 export interface ServerToClientEvents {
+  'question:updated': (payload: { roomId: string; question: Question }) => void;
+  'question:mine': (payload: { roomId: string } & MyQuestions) => void;
   'goal:updated': (payload: { roomId: string; userId: string; goals: Goal[] }) => void;
   'session:ended': (payload: { roomId: string; sessionId: string }) => void;
   'achievement:unlocked': (payload: UnlockedAchievement) => void;
