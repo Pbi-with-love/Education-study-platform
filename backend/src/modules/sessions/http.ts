@@ -15,7 +15,7 @@ export function createHttp(service: SessionService) {
   router.post(
     '/:roomId/join',
     validate(joinRoomSchema, roomParamsSchema),
-    route(async (req, res) => res.json(await service.joinRoomById(req.user.id, req.params.roomId, req.body.inviteCode))),
+    route(async (req, res) => res.json(await service.joinRoomById(req.user.id, req.params.roomId, req.body.inviteCode, req.body.silent))),
   );
   router.post(
     '/:roomId/leave',

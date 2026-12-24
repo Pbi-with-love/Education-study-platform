@@ -194,8 +194,8 @@ function methods(db: Database) {
       );
     },
     state(roomId: string) {
-      return db.query<TimerRow & { phase: RoomPhase | null; stamp: Date }>(
-        `SELECT clock_timestamp() AS stamp,s.phase,c.room_id,c.cycle_type,c.sync_status,c.ends_at,c.remaining_ms
+      return db.query<TimerRow & { session_id: string | null; phase: RoomPhase | null; stamp: Date }>(
+        `SELECT clock_timestamp() AS stamp,s.id AS session_id,s.phase,c.room_id,c.cycle_type,c.sync_status,c.ends_at,c.remaining_ms
          FROM (SELECT $1::uuid AS id) r
          LEFT JOIN room_sessions s ON s.room_id=r.id AND s.ended_at IS NULL
          LEFT JOIN pomodoro_cycles c ON c.room_id=r.id AND c.session_id=s.id AND c.sync_status IN ('running','paused')`,

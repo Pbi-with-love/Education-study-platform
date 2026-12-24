@@ -48,7 +48,8 @@ export const clientEventSchemas = {
   }),
   'goal:toggle': room.extend({ goalId: id.toLowerCase(), done: z.boolean() }),
   'room:join': room.extend({
-    sessionId: id,
+    sessionId: id.optional(),
+    inviteCode: z.string().max(64).optional(),
     mediaState: z.object({ ...media, isScreenSharing: z.boolean() }).partial().optional(),
     status: status.optional(),
     lurk: z.boolean().optional(),

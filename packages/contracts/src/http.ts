@@ -46,7 +46,8 @@ export const sessionParamsSchema = z.object({ sessionId: z.guid('Invalid session
 export const roomParamsSchema = z.object({ roomId: z.guid('Invalid roomId.').toLowerCase() });
 export const inviteParamsSchema = z.object({ inviteId: z.guid('Invalid inviteId.') });
 export const memberParamsSchema = roomParamsSchema.extend({ userId: z.guid('Invalid userId.').toLowerCase() });
-export const joinRoomSchema = z.object({ inviteCode: limited('inviteCode', 64) });
+export const previewQuerySchema = z.object({ inviteCode: limited('inviteCode', 64) });
+export const joinRoomSchema = previewQuerySchema.extend({ silent: z.boolean().optional() });
 export type JoinRoomPayload = z.infer<typeof joinRoomSchema>;
 export const memberCommandSchema = z.union([
   z.strictObject({ role: z.enum(['moderator', 'member']) }),
@@ -67,7 +68,7 @@ const days = 'days must be a whole number from 1 to 90.';
 export const metricsQuerySchema = z.object({
   days: z.coerce.number(days).int(days).min(1, days).max(90, days).default(7),
 });
-export const messagesQuerySchema = z.object({ before: z.guid('Invalid before.').optional() });
+export const messagesQuerySchema = previewQuerySchema.extend({ before: z.guid('Invalid before.').optional() });
 export const leaveRoomSchema = z.object({ sessionId: z.guid('Invalid sessionId.') });
 export type LeaveRoomPayload = z.infer<typeof leaveRoomSchema>;
 
@@ -288,7 +289,7 @@ export interface RoomMessagesResponse {
 export interface JoinRoomResponse {
   ok: boolean;
   room: Room;
-  sessionId: string;
+  sessionId: string | null;
   unlockedAchievement: UnlockedAchievement | null;
   messages: ChatMessage[];
 }

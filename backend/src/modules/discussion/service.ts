@@ -51,8 +51,8 @@ export function createDiscussionService(
       })),
     }));
   }
-  async function history(roomId: string, userId: string, before?: string) {
-    const denial = await rooms.readAccess(roomId, userId);
+  async function history(roomId: string, userId: string, before?: string, inviteCode?: string) {
+    const denial = await rooms.readAccess(roomId, userId, inviteCode);
     if (denial) throw entryError(denial);
     if (before && !(await repo.inRoom(roomId, before)).rowCount)
       throw new AppError('MESSAGE_NOT_FOUND', undefined, 404);

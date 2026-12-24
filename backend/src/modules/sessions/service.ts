@@ -210,10 +210,10 @@ export function createSessionService({
     return session.id;
   }
 
-  async function socketRoom(roomId: string, userId: string, lurk = false) {
-    await sweep(roomId);
+  async function socketRoom(roomId: string, userId: string, lurk = false, code?: string) {
+    if (!lurk) await sweep(roomId);
     const result = await repo.transaction(async (client, tx) => {
-      const room = await rooms.requireSocketMember(roomId, userId, tx, lurk);
+      const room = await rooms.requireSocketMember(roomId, userId, tx, lurk, code);
       if (lurk) return { closed: await closeStays(roomId, tx, 'leave', userId), sessionId: null };
       return { sessionId: await enter(client, tx, roomId, userId, room.title, false) };
     });
@@ -221,15 +221,17 @@ export function createSessionService({
     return { roomId, sessionId: result.sessionId };
   }
 
-  async function joinRoomById(userId: string, roomId: string, code?: string) {
-    await sweep(roomId);
+  async function joinRoomById(userId: string, roomId: string, code?: string, silent = false) {
+    if (!silent) await sweep(roomId);
     return repo.transaction(async (client, tx) => {
-      const room = await rooms.admitMember(userId, roomId, tx, code);
-      const sessionId = await enter(client, tx, roomId, userId, room.title, true);
+      const room = await rooms.admitMember(userId, roomId, tx, code, silent);
+      if (!silent) await enter(client, tx, roomId, userId, room.title, true);
+      const live = (await client.state(roomId)).rows[0];
+      const sessionId = live.session_id;
       const messages = await recentMessages(roomId, tx);
       return {
         ok: true,
-        room: { ...room, participantCount: 0, activeSessionId: sessionId },
+        room: { ...room, state: stateOf(live.cycle_type), participantCount: 0, activeSessionId: sessionId },
         sessionId,
         unlockedAchievement: null,
         messages,
