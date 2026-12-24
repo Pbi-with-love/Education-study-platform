@@ -1,6 +1,6 @@
 ---
 area: fe
-depends_on: [027, 018b]
+depends_on: [027, 018b, 025]
 parallel_with: [024b, 026, 026b]
 reads: [docs/memory/CONVENTIONS.md, docs/memory/CONTRACTS.md, docs/memory/ARCHITECTURE.md, frontend/docs/style-guide.md]
 ---
@@ -77,7 +77,7 @@ services/roomService.ts          getMessages(roomId, before, signal)
 - **Read back to the oldest held message, not only over the gap.** One walk fills the gap and also removes messages deleted meanwhile. It costs nothing for people who hold no more than the snapshot.
 - **5 pages (250 messages).** Known cost: someone who had loaded more than that must load the rest again after a drop. Mark it `shortcut: fixed limit, and no virtual list; add one when long chats get slow`.
 - **"Go to newest" is needed** because someone who reads old messages has a long way down. It has no counter.
-- **028 waits for this spec:** both change `features/room/**`. **025 must not run at the same time,** because it also edits that folder; either order works.
+- **028 waits for this spec:** both change `features/room/**`. **This spec waits until 025 is merged,** because 025 also edits that folder.
 
 ## Scope
 - May edit: `frontend/src/features/room/**`, `frontend/src/services/roomService.ts`, the tests below

@@ -1,7 +1,7 @@
 ---
 area: be
 depends_on: [024, 022b]
-parallel_with: [024b]
+parallel_with: [024b, 027]
 reads: [docs/memory/CONVENTIONS.md, docs/memory/CONTRACTS.md, docs/memory/ARCHITECTURE.md]
 ---
 
@@ -85,7 +85,8 @@ Finish the rhythm rules on the server: a Summary phase, open chat in breaks, chi
 
 ## Scope
 - May edit: the new migration, `packages/contracts/src/**`, `packages/contracts/tests/schemas.test.ts`, `backend/src/modules/{rooms,sessions,discussion}/**`, `backend/src/main/container.ts`, `backend/tests/**` as listed
-- Agreed exception to the area rule: in `frontend/src/features/room/**`, only what the type checker needs for a fourth phase, a `null` phase and a `null` session id of a silent join: a `SUMMARY` entry in `PHASE_COLORS` and `PHASE_DESCRIPTIONS` (`constants.ts`), wider types, and guards for `null`. `PHASES`, the list of buttons, stays as it is. No new screens and no other behaviour. So 027 and 027b must not run at the same time.
+- Agreed exception to the area rule: in `frontend/src/features/room/**`, only what the type checker needs for a fourth phase, a `null` phase and a `null` session id of a silent join: a `SUMMARY` entry in `PHASE_COLORS` and `PHASE_DESCRIPTIONS` (`constants.ts`), wider types, and guards for `null`. `PHASES`, the list of buttons, stays as it is. No new screens and no other behaviour. The guards are type-level only, as few lines as possible, in a commit of their own.
+- **Beside 027, not beside 027b:** 027 edits the same folder. Whichever of 025 and 027 is merged second first merges `Pbi-with-love/r1-foundation` into its own branch, repairs types and conflicts there, and runs the full gate again before review. 027b waits until 025 is merged.
 - Must not touch: any `package.json` or lockfile, merged migrations, `backend/src/platform/**`, `backend/src/modules/{identity,progress}/**` (024b changes identity), the rest of `frontend/**`, `docs/**`; onboarding and reports (026)
 
 ## Tests (written test-first by the area worker)

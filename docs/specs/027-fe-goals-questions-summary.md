@@ -1,7 +1,7 @@
 ---
 area: fe
 depends_on: [022b, 024]
-parallel_with: [024b, 026, 026b]
+parallel_with: [024b, 025, 026, 026b]
 reads: [docs/memory/CONVENTIONS.md, docs/memory/CONTRACTS.md, docs/memory/ARCHITECTURE.md, frontend/docs/style-guide.md]
 ---
 
