@@ -1,10 +1,8 @@
-import type { RoomPhase } from '@nexus/contracts';
-import { AppError, type Pipeline } from '../../platform/pipeline.ts';
+import type { RoomPhase, RoomSnapshot } from '@nexus/contracts';
+import type { Pipeline } from '../../platform/pipeline.ts';
 import type { RoomServer } from '../../platform/socket.ts';
-import { defaultAvatarUrl } from '../identity/index.ts';
 import type { Access } from '../rooms/index.ts';
 import type { DiscussionService } from './service.ts';
-import { canChat } from './policy.ts';
 
 export function registerDiscussion(
   pipe: Pipeline<Access>,
@@ -16,21 +14,11 @@ export function registerDiscussion(
   pipe.on(
     'chat:send',
     'member',
-    async ({ body }, { roomId, sessionId, user }) => {
-      const denial = canChat(await phase(roomId));
-      if (denial) throw new AppError(denial);
-      const { rows } = await service.recordChat(roomId, sessionId, user.id, body);
-      io.to(roomId).emit('chat:new', {
-        id: rows[0].id,
-        roomId,
-        sessionId,
-        body,
-        createdAt: rows[0].created_at.toISOString(),
-        senderUserId: user.id,
-        senderName: user.display_name || user.username || user.email,
-        senderAvatarUrl: user.avatar_url || defaultAvatarUrl(user.id),
-        messageType: 'text',
-      });
+    async (payload, context) => {
+      const { message, isNew } = await service.sendChat(context, payload, () => phase(context.roomId));
+      if (isNew) io.to(context.roomId).emit('chat:new', message);
+      // shortcut: the pipeline only types a snapshot as ack data; widen it when platform/ is in scope.
+      return message as unknown as RoomSnapshot;
     },
     allowChat,
   );

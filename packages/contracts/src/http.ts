@@ -52,6 +52,7 @@ export interface MemberCommandResponse {
   member: { userId: string; role: 'member' | 'moderator'; status: 'active' | 'banned' | 'left' };
 }
 export const emptyBodySchema = z.object({});
+export const messagesQuerySchema = z.object({ before: z.guid('Invalid before.').optional() });
 export const leaveRoomSchema = z.object({ sessionId: z.guid('Invalid sessionId.') });
 export type LeaveRoomPayload = z.infer<typeof leaveRoomSchema>;
 
@@ -247,6 +248,12 @@ export interface SkillTreeResponse { ok: boolean; skills: SkillNode[]; }
 export interface UserAchievementsResponse { ok: boolean; achievements: UserAchievement[]; }
 export interface UserFeedResponse { ok: boolean; feed: ActivityFeedItem[]; }
 export interface TrendingTopicsResponse { ok: boolean; topics: TrendingTopic[]; }
+
+export interface RoomMessagesResponse {
+  ok: true;
+  messages: import('./socket.ts').RoomSnapshot['messages'];
+  hasMore: boolean;
+}
 
 export interface JoinRoomResponse {
   ok: boolean;

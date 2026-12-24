@@ -19,7 +19,7 @@ export function createDiscussionModule({
   pool: Pool;
   io: RoomServer;
   identity: Pick<Identity, 'publicProfiles'>;
-  rooms: Pick<Rooms, 'roomTitles' | 'publicRoomIds'>;
+  rooms: Pick<Rooms, 'roomTitles' | 'publicRoomIds' | 'readAccess'>;
   phase: (roomId: string) => Promise<RoomPhase>;
 }) {
   const service = createDiscussionService(createDiscussionRepository(pool), identity, rooms);

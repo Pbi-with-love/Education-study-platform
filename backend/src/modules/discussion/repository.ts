@@ -15,7 +15,8 @@ function methods(db: Database) {
         [messageIds],
       );
     },
-    messages(roomId: string) {
+    // Compared in SQL: a Date would cut created_at to milliseconds and skip or repeat messages.
+    messages(roomId: string, limit: number, before?: string) {
       return db.query<
         Id & {
           body: string;
@@ -34,11 +35,16 @@ function methods(db: Database) {
         FROM room_messages rm
         WHERE rm.room_id = $1
           AND rm.deleted_at IS NULL
+          AND ($3::uuid IS NULL
+            OR (rm.created_at, rm.id) < (SELECT created_at, id FROM room_messages WHERE id = $3))
         ORDER BY rm.created_at DESC, rm.id DESC
-        LIMIT 50
+        LIMIT $2
       `,
-        [roomId],
+        [roomId, limit, before],
       );
+    },
+    inRoom(roomId: string, messageId: string) {
+      return db.query<Id>('SELECT id FROM room_messages WHERE room_id=$1 AND id=$2', [roomId, messageId]);
     },
     knowledgeFeed(roomIds: string[]) {
       return db.query<
@@ -65,11 +71,23 @@ function methods(db: Database) {
         [roomIds],
       );
     },
-    persistChat(roomId: string, sessionId: string, userId: string, body: string) {
+    // No row back means this sender has already used the client id.
+    persistChat(roomId: string, sessionId: string, userId: string, body: string, clientMessageId?: string) {
       return db.query<{ id: string; created_at: Date }>(
-        `INSERT INTO room_messages (room_id, session_id, sender_user_id, message_type, body)
-         VALUES ($1, $2, $3, 'text', $4) RETURNING id, created_at`,
-        [roomId, sessionId, userId, body],
+        `INSERT INTO room_messages (room_id, session_id, sender_user_id, message_type, body, client_message_id)
+         VALUES ($1, $2, $3, 'text', $4, $5)
+         ON CONFLICT (sender_user_id, client_message_id) WHERE client_message_id IS NOT NULL DO NOTHING
+         RETURNING id, created_at`,
+        [roomId, sessionId, userId, body, clientMessageId],
+      );
+    },
+    byClientId(userId: string, clientMessageId: string) {
+      return db.query<
+        Id & { room_id: string; session_id: string; body: string; created_at: Date; deleted_at: Date | null }
+      >(
+        `SELECT id, room_id, session_id, body, created_at, deleted_at FROM room_messages
+         WHERE sender_user_id=$1 AND client_message_id=$2`,
+        [userId, clientMessageId],
       );
     },
     liveMessage(roomId: string, messageId: string) {

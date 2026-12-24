@@ -12,17 +12,17 @@ export function createAuthService({ repo, tokens }: { repo: AuthRepository; toke
     verifyAccessToken,
 
     findRefreshSession,
-
+    rotate,
+    signRefreshToken,
     issueRefreshToken,
     revokeRefreshTokenByJti,
 
     signAccessToken,
     verifyRefreshToken,
   } = tokens;
-  async function issueTokens(user: CurrentUser, refreshing = false) {
+  async function issueTokens(user: CurrentUser) {
     const accessToken = signAccessToken(user);
     const refreshToken = await issueRefreshToken(user).catch((error) => {
-      if (refreshing) throw error;
       console.error('Could not store refresh token', error);
       return undefined;
     });
@@ -136,21 +136,26 @@ export function createAuthService({ repo, tokens }: { repo: AuthRepository; toke
     }
 
     const payload = verifyRefreshToken(refreshToken);
-    const storedUserId = await findRefreshSession(payload.jti);
+    const ended = () => new AppError('UNAUTHENTICATED', 'Refresh session is no longer valid.');
+    if (!(await findRefreshSession(payload.jti))) throw ended();
 
-    if (!storedUserId || storedUserId !== payload.sub) {
-      throw new AppError('UNAUTHENTICATED', 'Refresh session is no longer valid.');
-    }
-
+    // Read the user before rotating: a database failure must not use the token up.
     const user = await getUserWithProfileById(payload.sub);
 
     if (!user) {
       throw new AppError('UNAUTHENTICATED', 'User not found.');
     }
 
-    const result = await issueTokens(user, true);
-    await revokeRefreshTokenByJti(payload.jti);
-    return result;
+    const jti = await rotate(payload.jti, payload.sub);
+
+    if (!jti) throw ended();
+
+    return {
+      ok: true,
+      accessToken: signAccessToken(user),
+      refreshToken: signRefreshToken(user, jti),
+      user: sanitizeUser(user),
+    };
   }
 
   async function logoutUser(refreshToken?: string) {
