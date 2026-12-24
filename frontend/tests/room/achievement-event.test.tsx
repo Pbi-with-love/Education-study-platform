@@ -156,6 +156,9 @@ describe('achievement:unlocked socket event (<App />)', () => {
 
     // Dismiss existing toasts, leave room, join again, send same FIRST_ROOM code -> still ignored
     toast.dismiss();
+    await waitFor(() => {
+      expect(screen.queryByText('First Room')).not.toBeInTheDocument();
+    });
     await user.click(screen.getByRole('button', { name: /^Leave$/i }));
     expect(await screen.findByText('Create a new room')).toBeInTheDocument();
 
