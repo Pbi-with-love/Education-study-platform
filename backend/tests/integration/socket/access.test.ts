@@ -74,7 +74,7 @@ test('every command enforces payload, room and role before effects', async () =>
     await socket
       .timeout(2000)
       .emitWithAck('room:join', { roomId: other.id, sessionId: other.activeSessionId }),
-  ).toEqual({ ok: true });
+  ).toMatchObject({ ok: true, data: { roomId: other.id } });
   for (const event of events)
     if (event !== 'room:join') {
       expect(await socket.timeout(2000).emitWithAck(event, rows[event][0]), event).toMatchObject({
@@ -87,7 +87,7 @@ test('every command enforces payload, room and role before effects', async () =>
   await host.timeout(2000).emitWithAck('room:phase:set', { ...room, phase: 'DISCUSSION' });
   for (const lurk of [true, false]) {
     const presence = lurk ? undefined : waitFor(host, 'room:presence');
-    expect(await guest.timeout(2000).emitWithAck('room:join', { ...ids, lurk })).toEqual({ ok: true });
+    expect(await guest.timeout(2000).emitWithAck('room:join', { ...ids, lurk })).toMatchObject({ ok: true, data: { roomId: ids.roomId } });
     await presence;
     received.mockClear();
     const snapshot = await counts();

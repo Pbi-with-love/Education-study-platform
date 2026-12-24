@@ -1,7 +1,7 @@
 import './gemini-fetch.ts';
 import { createServer } from 'node:net';
 import { once } from 'node:events';
-import { setTimeout as delay } from 'node:timers/promises';
+import { afterAll } from 'vitest';
 import { databaseUrl, redisUrl } from './env.ts';
 const host = '127.0.0.1';
 const probe = createServer().listen(0, host);
@@ -21,16 +21,12 @@ Object.assign(process.env, {
   NODE_ENV: 'test',
 });
 export const url = 'http://' + host + ':' + addr.port;
-const entry = '../../src/server';
-await import(entry);
-for (let i = 0; i < 100; i++) {
-  if (
-    await fetch(url + '/health').then(
-      (r) => r.ok,
-      () => false,
-    )
-  )
-    break;
-  if (i === 99) throw Error('Server unavailable');
-  await delay(20);
+const { config } = await import('../../src/platform/config.ts');
+const { startServer } = await import('../../src/main/start.ts');
+let server = await startServer(config);
+export const runJob = (name: string) => server.ticker.run(name);
+export async function restart() {
+  await server.stop();
+  server = await startServer(config);
 }
+afterAll(() => server.stop());

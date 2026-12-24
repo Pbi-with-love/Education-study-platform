@@ -53,7 +53,7 @@ test.each([
   const seen = vi.fn();
   host.onAny(seen);
   guest.onAny(seen);
-  for (const lurk of [false, true]) {
+  for (const lurk of code === 'ROOM_FULL' ? [false] : [false, true]) {
     expect(await ask(guest, 'room:join', { ...ids, lurk })).toEqual({ ok: false, code, message });
     expect(await ask(guest, 'room:leave', ids)).toMatchObject({ code: 'NOT_IN_ROOM' });
   }
@@ -62,6 +62,8 @@ test.each([
   const excluded = expectNoEvent(guest, 'room:phase:changed');
   await ask(host, 'room:phase:set', { ...ids, phase: 'DISCUSSION' });
   await excluded;
+  if (code === 'ROOM_FULL')
+    expect(await ask(guest, 'room:join', { ...ids, lurk: true })).toMatchObject({ code: 'NOT_A_MEMBER' });
 });
 
 test('room:join after an HTTP leave opens one attendance row, once', async () => {
@@ -85,5 +87,6 @@ test('room:join after an HTTP leave gets ROOM_FULL when the place was taken', as
   await join(await register(), ids.roomId);
   const guest = await connect(user.token);
   expect(await ask(guest, 'room:join', ids)).toMatchObject({ code: 'ROOM_FULL' });
+  expect(await ask(guest, 'room:join', { ...ids, lurk: true })).toMatchObject({ ok: true, data: { isLurker: true } });
   expect(await rows(ids.roomId, user)).toEqual([false]);
 });
