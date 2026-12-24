@@ -41,7 +41,7 @@ export async function changeRole(pool: Pool, change: Change, disconnect?: (id: s
 }
 
 export function createAdminService(pool: Pool, identity: Identity, rooms: Rooms, discussion: Discussion,
-  sessions: Pick<Sessions,'release'|'openRooms'>, disconnect: (id:string) => void) {
+  sessions: Pick<Sessions,'release'>, disconnect: (id:string) => void) {
   const { transaction } = transactional(pool,()=>({}));
   async function people(ids: (string|null)[], tx: Database) {
     const profiles = await identity.publicProfiles(ids.flatMap(id=>id ?? []),tx);
@@ -116,8 +116,8 @@ export function createAdminService(pool: Pool, identity: Identity, rooms: Rooms,
         const reportId = 'reportId' in input ? input.reportId : undefined;
         if (reportId) {
           const report = await reportForUpdate(actor,reportId,tx);
+          if (report?.isAnonymous) throw new AppError('INVALID_INPUT');
           if (!report || report.isSelf) throw new AppError('REPORT_NOT_FOUND');
-          if (report.isAnonymous) throw new AppError('INVALID_INPUT');
         }
         const target = await suspensionTarget(id,until,tx);
         if (!target) throw new AppError('USER_NOT_FOUND');
@@ -126,17 +126,13 @@ export function createAdminService(pool: Pool, identity: Identity, rooms: Rooms,
         let after;
         if (lift ? target.suspended : !target.suspended || !target.same) {
           await setSuspension(id,until,lift,tx);
-          if (!lift) {
-            for (const roomId of await sessions.openRooms(id,tx)) await rooms.lockRoom(roomId,tx);
-            after = await sessions.release(id,tx);
-          }
+          if (!lift) after = await sessions.release(id,tx,'suspension');
           await logAction(tx,{actor,action,targetType:'user',targetUser:id,reason:input.reason,reportId,expiresAt:until});
         }
         return {user:(await findUsers({id},tx))[0],after};
       });
       if (result.after) {
-        disconnect(id);
-        result.after();
+        try { result.after(); } finally { disconnect(id); }
       }
       return {user:result.user};
     },

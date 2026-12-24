@@ -118,12 +118,12 @@ export function createSocketHandlers(
     io.to(roomId).emit('room:user-left', { roomId, socketId });
   }
 
-  function removeSockets(roomId: string, userId: string, reason: 'kicked' | 'banned', closed: Departure) {
+  function removeSockets(roomId: string, userId: string, reason: 'kicked' | 'banned' | null, closed: Departure) {
     const before = viewers(roomId);
     const removed: string[] = [];
     for (const socket of members(roomId)) {
       if (socket.data.user.id !== userId) continue;
-      socket.emit('member:removed', { roomId, userId, reason });
+      if (reason) socket.emit('member:removed', { roomId, userId, reason });
       if (socket.data.ready && socket.data.participant) removed.push(socket.id);
       detach(socket);
     }

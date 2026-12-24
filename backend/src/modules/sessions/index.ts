@@ -30,14 +30,24 @@ export function createSessionsModule({
   const sockets = createSocketHandlers(io, { ...service, ...goals, roomQuestions }, pomodoro, logger);
   const { startSession, endSessions, liveRooms,
     studyDays, studySessions, studyTotals, openStaySince, sessionUserIds } = service;
-  // Closes the stays of a deleted account; the rest of the room is told after the commit.
-  async function release(userId: string, tx: Database) {
+  // Both account deletion and suspension close stays before announcing the departure.
+  async function release(userId: string, tx: Database, reason: 'deletion' | 'suspension' = 'deletion') {
     const closed: [string, Awaited<ReturnType<typeof service.closeAttendance>>][] = [];
-    // Deleting the user writes these rows: lock them before the questions, as a vote does.
-    await repo.within(tx).lockStarted(userId);
+    if (reason === 'suspension') {
+      // Entry takes the user row first. No new stay can appear while we lock rooms in order.
+      for (const id of await service.openRooms(userId, tx)) await ports.rooms.lockRoom(id, tx);
+    } else {
+      // Deleting the user writes these rows: lock them before the questions, as a vote does.
+      await repo.within(tx).lockStarted(userId);
+    }
     for (const roomId of await service.openRooms(userId, tx))
       closed.push([roomId, await service.closeAttendance(roomId, userId, tx)]);
-    return () => { for (const [roomId, result] of closed) sockets.announce(roomId, result); };
+    return () => {
+      for (const [roomId, result] of closed) {
+        if (reason === 'suspension') sockets.removeSockets(roomId, userId, null, result);
+        else sockets.announce(roomId, result);
+      }
+    };
   }
   return {
     release,
