@@ -307,7 +307,8 @@ Used by HTTP with the status shown, and by the `room:join` ack where marked.
 ### GET /api/users/achievements
 - Request: Bearer
 - Response: 200 `{ ok: true, achievements: [{ code, name, description, icon_name, rarity, earned_at }] }`
-- Status: implemented (spec 001 baseline)
+- Spec 051: also `open: [{ code, name, description, rarity }]`, the achievements I have not earned; `description` says what it takes. There is no progress number
+- Status: agreed (spec 051; without that note: implemented, spec 001 baseline)
 
 ### GET /api/topics
 - Request: Bearer
@@ -768,7 +769,7 @@ All need Bearer.
   - `{ kind: 'goals', count }` (goals reached in one session)
   - `{ kind: 'achievements', code, name, rarity }`
   - `{ kind: 'notes', note: PublicNote | null, post: PostCard | null }`: exactly one of them is set (`post`: spec 045)
-- `SocialProfile`: `{ person: Person, isMe, isFollowing, followsMe, canFollow, isRemoved (I removed them), counts: { followers, following } | null }`
+- `SocialProfile`: `{ person: Person, isMe, isFollowing, followsMe, canFollow, isRemoved (I removed them), counts: { followers, following } | null, desk: Slots | null }` (`desk`: spec 051, see "Study desk"; `null` has more than one reason, so show nothing in its place)
 - `FollowEntry`: `{ person: Person, since }`
 - **Paging in this section:** 20 per page, newest first. Send the received `nextCursor` as `before`; `null` means the last page. Do not read or build a cursor. A bad one is 400 `INVALID_INPUT`
 - **Sharing** is off until its owner switches a kind on, and shows only what happens from then on. Anyone signed in can follow a person who shares something, so say that at the switches. Off: gone from every feed with the next request; followers stay
@@ -876,6 +877,57 @@ All need Bearer.
 - Response: 200 `{ ok: true, on }`; load the ranking again
 - Errors: 400 `INVALID_INPUT`
 - Status: agreed (spec 050)
+
+## Study desk
+All need Bearer. Six places for items I earned by studying. Items are decoration: they cannot be bought and give nothing.
+- `DeskItem`: `{ key, name, emoji }`. `Slots`: exactly 6 entries, `DeskItem | null`
+- `Desk`: `{ slots: Slots, isVisible, badgeItems: [DeskItem & { badgesNeeded, isMine }], surprises: { on, oneIn: 3, found: [DeskItem & { foundAt }] (newest first), left: number } }`
+- `isVisible` is off at first. On: `SocialProfile.desk` shows the six places to everyone who can see my two counts, so only while I share something. Say so at the switch; dates and items that are not placed are never shown
+- **Surprise items:** once a day (my own day), when I have completed a focus timer, there is a 1 in `oneIn` chance to find one of the items I do not have yet. Say this in words next to the switch, with `left`. No countdown, no "almost", no "come back tomorrow", and no word about a day without a find: the API does not report one
+- No live event: load the desk again after a session. The export key `progress` gains `desk` (places, switches, all draws)
+
+### GET /api/users/desk
+- Response: 200 `{ ok: true, desk: Desk }`
+- Status: agreed (spec 051)
+
+### PUT /api/users/desk
+- Request: any part of `{ slots: (key | null)[6], isVisible: boolean, surprisesOn: boolean }`; `slots` is always all six places
+- Response: 200, as the `GET`
+- Errors: 400 `INVALID_INPUT` (also an item I do not have, or one placed twice; nothing is saved)
+- Status: agreed (spec 051)
+
+## Share links
+A link that shows one badge, or some badges and numbers, to anyone who has it. The first three endpoints need Bearer, the last one does not.
+- `Share`: `{ name: string | null, badges: [{ name, description, rarity }], studyMinutes: number | null, focusMinutes: number | null, streakDays: number | null, asOf: 'YYYY-MM-DD' (UTC) }`. `null`: not ticked, so show nothing in its place. `name` is the display name, also `null` if I have none; plain text
+- `ShareLink`: `{ code, createdAt, share: Share }`: `share` is exactly what a visitor sees
+- Numbers and choice are those of the day it was made and never change; only `name` follows my display name. Minutes include private rooms, as one total: say so at the tick
+- Say before making one: anyone with the link can see this without an account, until I take it back; a copy or screenshot stays. The page that shows a share needs its own `noindex`
+- The export key `progress` gains `shares`. Deleting the account ends all links
+
+| Code | Status | When |
+|---|---|---|
+| `SHARE_NOT_FOUND` | 404 | unknown, malformed or taken back, or the account is gone (`'This link does not work.'`); do not guess which |
+| `SHARE_LIMIT` | 409 | I have 10 links |
+
+### GET /api/users/shares
+- Response: 200 `{ ok: true, shares: ShareLink[] (≤10, newest first) }`
+- Status: agreed (spec 052)
+
+### POST /api/users/shares
+- Request: `{ showName: boolean, badges: string[] (codes of badges I earned, no repeats), studyMinutes: boolean, focusMinutes: boolean, streakDays: boolean }`, all fields, with at least one badge or number
+- Response: 201 `{ ok: true, link: ShareLink }`
+- Errors: 400 `INVALID_INPUT`; 409 `SHARE_LIMIT`
+- Status: agreed (spec 052)
+
+### DELETE /api/users/shares/:code
+- Response: 200 `{ ok: true }`, for any code, also when repeated. The link stops working with the next request
+- Status: agreed (spec 052)
+
+### GET /api/shares/:code
+- Request: no account needed; a token or cookie is ignored
+- Response: 200 `{ ok: true, share: Share }`. Headers on every answer: `Cache-Control: no-store`, `X-Robots-Tag: noindex, nofollow`, `Referrer-Policy: no-referrer`
+- Errors: 404 `SHARE_NOT_FOUND`; 429 `RATE_LIMITED` (60 per minute and IP)
+- Status: agreed (spec 052)
 
 ## Question board
 All need Bearer. Questions that found no answer in their room, put here by the person who asked.
