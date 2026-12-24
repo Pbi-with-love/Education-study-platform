@@ -1,5 +1,6 @@
 import React from 'react';
-import { render, screen } from '@testing-library/react';
+import { screen } from '@testing-library/react';
+import { render } from '../helpers/render';
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
 import Dashboard, { buildWeeklyChart } from '../../src/pages/Dashboard';
 import { setAccessToken } from '../../src/lib/http';

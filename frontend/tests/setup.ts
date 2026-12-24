@@ -1,9 +1,13 @@
 import '@testing-library/jest-dom/vitest';
+import { notifyManager } from '@tanstack/react-query';
 import { cleanup } from '@testing-library/react';
 import { afterEach, vi } from 'vitest';
 
+notifyManager.setScheduler(queueMicrotask);
+
 afterEach(() => {
   cleanup();
+  window.history.replaceState(null, '', '/');
 });
 
 // Reject getUserMedia by default so StudyRoom takes the "media off" join path
