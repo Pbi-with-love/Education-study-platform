@@ -103,6 +103,11 @@ features/room/
 - [ ] Logging out, leaving or closing the join screen while a join is pending never turns the camera or mic on afterwards; any stream that still arrives is stopped at once.
 - [ ] Starting a join of room B while room A's join is pending ends in room B only: A's result is dropped and A is left.
 
+**Left over from 031d (same commit as the leftovers of 031c)**
+- [ ] `frontend/docs/style-guide.md`: the hover and press mixes and the token table say what `index.css` really holds.
+- [ ] `e2e/interaction.spec.ts`: the sweep at 375 px is split or gets a higher time limit (it uses 96 of 120 s), nothing else changes there (allowed edit); the selectors follow the moved files and new controls.
+- [ ] Menu and select items show a press change with the mouse too; `input.tsx`, `textarea.tsx`, `ChatPanel.tsx` and `StudyLobby.tsx` use the shared duration and easing tokens (`components/ui/{dropdown-menu,select,input,textarea}.tsx` may be edited for this only).
+
 **Left over from 031c (first commit after the move, `fix(022): leftovers of 031c`)**
 - [ ] One place scrolls the chat: remove the second scroll on a new message (`useChat.ts` and `ChatPanel.tsx` both do it).
 - [ ] A new message moves the list to the end only if the reader was at the end, or if the message is their own. Otherwise the list stays where it is and a button "New messages" appears above the composer; it goes to the end and disappears there. Coming back from another page keeps the reading position in the same way.
