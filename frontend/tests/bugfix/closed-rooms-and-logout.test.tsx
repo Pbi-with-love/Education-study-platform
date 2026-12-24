@@ -12,8 +12,8 @@ vi.mock('socket.io-client', () => ({
 }));
 
 import Sidebar from '../../src/components/layout/Sidebar';
-import { StudyLobby } from '../../src/features/study-room/components/StudyLobby';
-import StudyRoom from '../../src/pages/StudyRoom';
+import { StudyLobby } from '../../src/features/room/components/StudyLobby';
+import StudyRoom from '../helpers/room';
 import { setAccessToken } from '../../src/lib/http';
 import { installFetchStub } from '../helpers/fetch-stub';
 import {

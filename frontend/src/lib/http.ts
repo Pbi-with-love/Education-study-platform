@@ -1,3 +1,5 @@
+import type { AuthResponse } from '@nexus/contracts';
+
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:4000';
 
 export interface HttpOptions extends RequestInit {
@@ -6,16 +8,12 @@ export interface HttpOptions extends RequestInit {
 
 export interface HttpError extends Error {
   status?: number;
+  code?: string;
   data?: unknown;
 }
 
-interface RefreshResponse {
-  accessToken?: string;
-  message?: string;
-}
-
 let accessToken: string | null = null;
-let refreshPromise: Promise<RefreshResponse> | null = null;
+let refreshPromise: Promise<AuthResponse> | null = null;
 
 function buildUrl(path: string): string {
   return `${API_BASE_URL}${path}`;
@@ -45,28 +43,63 @@ function getErrorMessage(data: unknown, fallback: string): string {
   return fallback;
 }
 
-async function refreshAccessToken(): Promise<RefreshResponse> {
-  if (!refreshPromise) {
-    refreshPromise = fetch(buildUrl('/api/auth/refresh'), {
+function getErrorCode(data: unknown): string | undefined {
+  if (typeof data === 'object' && data !== null && 'code' in data) {
+    const { code } = data as { code?: unknown };
+    if (typeof code === 'string' && code) {
+      return code;
+    }
+  }
+  return undefined;
+}
+
+const REFRESH_TIMEOUT_MS = 5_000;
+
+async function doRefreshFetch(timeoutMs: number): Promise<AuthResponse> {
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+
+  try {
+    const response = await fetch(buildUrl('/api/auth/refresh'), {
       method: 'POST',
       credentials: 'include',
       headers: {
         'Content-Type': 'application/json',
       },
-    })
-      .then(async (response) => {
-        const data = await parseJson<RefreshResponse>(response);
+      signal: controller.signal,
+    });
 
-        if (!response.ok) {
-          throw new Error(getErrorMessage(data, 'Session refresh failed.'));
-        }
+    const data = await parseJson<AuthResponse & { code?: string; message?: string }>(response);
 
-        setAccessToken(data.accessToken);
-        return data;
-      })
-      .finally(() => {
-        refreshPromise = null;
-      });
+    if (!response.ok) {
+      const error: HttpError = new Error(getErrorMessage(data, 'Session refresh failed.'));
+      error.status = response.status;
+      error.code = getErrorCode(data);
+      error.data = data;
+      throw error;
+    }
+
+    setAccessToken(data.accessToken);
+    return data;
+  } finally {
+    clearTimeout(timeoutId);
+  }
+}
+
+export async function refreshSession(
+  timeoutMs: number = REFRESH_TIMEOUT_MS,
+): Promise<AuthResponse> {
+  if (!refreshPromise) {
+    const run = () => {
+      if (typeof navigator !== 'undefined' && navigator.locks?.request) {
+        return navigator.locks.request('nexus-refresh', () => doRefreshFetch(timeoutMs));
+      }
+      return doRefreshFetch(timeoutMs);
+    };
+
+    refreshPromise = run().finally(() => {
+      refreshPromise = null;
+    });
   }
 
   return refreshPromise;
@@ -92,7 +125,7 @@ export async function http<T = unknown>(path: string, options: HttpOptions = {})
 
   if (response.status === 401 && !skipAuthRetry) {
     try {
-      await refreshAccessToken();
+      await refreshSession();
     } catch (error) {
       setAccessToken(null);
       throw error;
@@ -109,6 +142,7 @@ export async function http<T = unknown>(path: string, options: HttpOptions = {})
   if (!response.ok) {
     const error: HttpError = new Error(getErrorMessage(data, 'Request failed.'));
     error.status = response.status;
+    error.code = getErrorCode(data);
     error.data = data;
     throw error;
   }

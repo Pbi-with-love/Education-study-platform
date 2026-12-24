@@ -1,28 +1,27 @@
-import React, { useEffect, useLayoutEffect, useRef } from 'react';
-import type { FormEvent, RefObject } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import type { FormEvent } from 'react';
 import { MessageSquare, Send } from 'lucide-react';
-import type { ChatMessage, ReactionType } from '@nexus/contracts';
+import type { ReactionType } from '@nexus/contracts';
 import { Button } from '../../../components/ui/button';
 import { Input } from '../../../components/ui/input';
 import { Label } from '../../../components/ui/label';
 import { CHAT_CONTEXTS, CHAT_REACTION_OPTIONS } from '../constants';
 import { formatTime } from '../format';
-import type { MobileTab, ReactionsMap } from '../types';
+import type { RoomMessage } from '../state/roomReducer';
+import type { MobileTab } from '../types';
 
 interface ChatPanelProps {
   isActive?: boolean;
   activeTab: MobileTab;
   chatLocked: boolean;
-  messages: ChatMessage[];
+  messages: RoomMessage[];
   currentUserId: string;
-  reactions: ReactionsMap;
   chatContext: string;
   chatInput: string;
   onChatContextChange: (emoji: string) => void;
   onChatInputChange: (value: string) => void;
   onSendMessage: (event: FormEvent) => void;
   onReaction: (messageId: string, reaction: ReactionType) => void;
-  messagesEndRef: RefObject<HTMLDivElement | null>;
 }
 
 export const ChatPanel: React.FC<ChatPanelProps> = ({
@@ -31,24 +30,55 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
   chatLocked,
   messages,
   currentUserId,
-  reactions,
   chatContext,
   chatInput,
   onChatContextChange,
   onChatInputChange,
   onSendMessage,
   onReaction,
-  messagesEndRef,
 }) => {
   const listRef = useRef<HTMLDivElement | null>(null);
   const isAtBottomRef = useRef(true);
+  const savedScrollTopRef = useRef<number | null>(null);
+  const prevLastMessageIdRef = useRef<string | null>(null);
+  const [hasUnread, setHasUnread] = useState(false);
 
   useLayoutEffect(() => {
     const list = listRef.current;
     if (!list || list.clientHeight === 0) return;
-    list.scrollTop = list.scrollHeight;
-    isAtBottomRef.current = true;
-  }, [activeTab, chatLocked, isActive, messages.length]);
+    const lastMessage = messages[messages.length - 1];
+    const lastId = lastMessage?.id ?? null;
+    const prevLastId = prevLastMessageIdRef.current;
+    const isNewMessage = lastId !== null && lastId !== prevLastId;
+    prevLastMessageIdRef.current = lastId;
+
+    if (prevLastId === null) {
+      if (isAtBottomRef.current) {
+        list.scrollTop = list.scrollHeight;
+      } else if (savedScrollTopRef.current !== null) {
+        list.scrollTop = savedScrollTopRef.current;
+      }
+      return;
+    }
+
+    if (isNewMessage) {
+      if (isAtBottomRef.current || lastMessage?.senderUserId === currentUserId) {
+        list.scrollTop = list.scrollHeight;
+        isAtBottomRef.current = true;
+        savedScrollTopRef.current = list.scrollTop;
+        setHasUnread(false);
+      } else {
+        setHasUnread(true);
+      }
+      return;
+    }
+
+    if (isAtBottomRef.current) {
+      list.scrollTop = list.scrollHeight;
+    } else if (savedScrollTopRef.current !== null) {
+      list.scrollTop = savedScrollTopRef.current;
+    }
+  }, [activeTab, chatLocked, currentUserId, isActive, messages]);
 
   useEffect(() => {
     const list = listRef.current;
@@ -56,13 +86,20 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
     let prevHeight = list.clientHeight;
     const handleScroll = () => {
       if (list.clientHeight === 0 || list.clientHeight !== prevHeight) return;
-      isAtBottomRef.current = list.scrollHeight - list.scrollTop - list.clientHeight <= 24;
+      savedScrollTopRef.current = list.scrollTop;
+      const atBottom = list.scrollHeight - list.scrollTop - list.clientHeight <= 24;
+      isAtBottomRef.current = atBottom;
+      if (atBottom) {
+        setHasUnread(false);
+      }
     };
     list.addEventListener('scroll', handleScroll, { passive: true });
     const observer = new ResizeObserver(() => {
       const nextHeight = list.clientHeight;
-      if (nextHeight > 0 && (prevHeight === 0 || isAtBottomRef.current)) {
+      if (nextHeight > 0 && isAtBottomRef.current) {
         list.scrollTop = list.scrollHeight;
+      } else if (nextHeight > 0 && prevHeight === 0 && savedScrollTopRef.current !== null) {
+        list.scrollTop = savedScrollTopRef.current;
       }
       prevHeight = nextHeight;
     });
@@ -72,6 +109,16 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
       observer.disconnect();
     };
   }, []);
+
+  const handleJumpToBottom = () => {
+    const list = listRef.current;
+    if (list) {
+      list.scrollTop = list.scrollHeight;
+      savedScrollTopRef.current = list.scrollTop;
+    }
+    isAtBottomRef.current = true;
+    setHasUnread(false);
+  };
 
   return (
     <aside
@@ -125,7 +172,7 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
 
               <div className={`flex items-center gap-1 mt-1 flex-wrap ${isOwn ? 'justify-end' : 'pl-8'}`}>
                 {CHAT_REACTION_OPTIONS.map((emoji) => {
-                  const msgReactions = reactions[message.id] || [];
+                  const msgReactions = message.reactions || [];
                   const myReact = msgReactions.find((r) => r.reaction === emoji && r.userId === currentUserId);
                   const count = msgReactions.filter((r) => r.reaction === emoji).length;
                   return (
@@ -138,7 +185,7 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
                       className="group min-w-11 min-h-11 lg:min-w-8 lg:min-h-8 inline-flex items-center justify-center rounded-full p-1"
                     >
                       <span
-                        className={`h-7 px-2 rounded-full inline-flex items-center justify-center gap-1 text-xs border transition-colors duration-150 ${
+                        className={`h-7 px-2 rounded-full inline-flex items-center justify-center gap-1 text-xs border transition-colors duration-[var(--duration-interact)] ease-[var(--ease-interact)] ${
                           myReact
                             ? 'bg-primary-tint border-control text-fg group-hover:bg-primary-tint-hover group-active:bg-primary-tint-active'
                             : 'bg-surface-2 border-transparent text-fg-muted group-hover:bg-surface-2-hover group-hover:text-fg group-active:bg-surface-1'
@@ -154,8 +201,15 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
             </div>
           );
         })}
-        <div ref={messagesEndRef} />
       </div>
+
+      {hasUnread && (
+        <div className="shrink-0 px-4 pt-2 flex justify-center border-t border-line">
+          <Button type="button" variant="soft" onClick={handleJumpToBottom} className="w-full">
+            New messages
+          </Button>
+        </div>
+      )}
 
       {messages.length > 0 && !chatLocked && (
         <div className="shrink-0 px-4 pt-2 border-t border-line">

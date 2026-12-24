@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React from 'react';
 import {
   CircleX,
   Eye,
@@ -28,6 +28,7 @@ interface RoomHeaderProps {
   roomPhase: RoomPhase;
   isLurking: boolean;
   isHost: boolean;
+  canControl: boolean;
   pomodoroState: PomodoroState | null;
   formattedPomodoroTime: string;
   showPomodoroMenu: boolean;
@@ -50,6 +51,7 @@ export const RoomHeader: React.FC<RoomHeaderProps> = ({
   roomPhase,
   isLurking,
   isHost,
+  canControl,
   pomodoroState,
   formattedPomodoroTime,
   showPomodoroMenu,
@@ -66,13 +68,6 @@ export const RoomHeader: React.FC<RoomHeaderProps> = ({
   onCloseRoom,
   onLeaveRoom,
 }) => {
-  useEffect(() => {
-    if (!showPomodoroMenu) return;
-    const handleResize = () => onPomodoroMenuOpenChange(false);
-    window.addEventListener('resize', handleResize);
-    return () => window.removeEventListener('resize', handleResize);
-  }, [showPomodoroMenu, onPomodoroMenuOpenChange]);
-
   const timerColorClass =
     pomodoroState?.status === 'paused'
       ? 'text-fg-muted'
@@ -89,7 +84,7 @@ export const RoomHeader: React.FC<RoomHeaderProps> = ({
 
   return (
     <div className="shrink-0 bg-surface-1 border-b border-line">
-      <div className="grid grid-cols-[minmax(0,1fr)_auto] lg:grid-cols-[minmax(0,1fr)_auto_minmax(max-content,1fr)] items-center gap-x-2 sm:gap-x-4 gap-y-2 px-4 lg:px-6 py-2 lg:py-3 border-b border-line">
+      <div className="grid grid-cols-[minmax(0,1fr)_auto] lg:grid-cols-[minmax(0,1fr)_auto_minmax(max-content,1fr)] items-center gap-x-2 sm:gap-x-4 gap-y-1 lg:gap-y-2 px-4 lg:px-6 py-1 lg:py-3 border-b border-line">
         <div className="col-start-1 row-start-1 min-w-0">
           <h3 className="text-base font-bold text-fg line-clamp-2 lg:line-clamp-none lg:truncate" title={room.title}>
             {room.title}
@@ -115,7 +110,7 @@ export const RoomHeader: React.FC<RoomHeaderProps> = ({
                 </span>
                 <span className="text-xs text-fg-muted leading-tight">{pomodoroState.cycleType}</span>
               </span>
-              {isHost && (
+              {canControl && (
                 <Button
                   type="button"
                   variant="ghost"
@@ -127,7 +122,7 @@ export const RoomHeader: React.FC<RoomHeaderProps> = ({
                   {pomodoroState.status === 'running' ? <Pause size={18} /> : <Play size={18} />}
                 </Button>
               )}
-              {isHost && (
+              {canControl && (
                 <Button
                   type="button"
                   variant="ghost"
@@ -141,7 +136,7 @@ export const RoomHeader: React.FC<RoomHeaderProps> = ({
               )}
             </div>
           ) : (
-            isHost && (
+            canControl && (
               <DropdownMenu modal={false} open={showPomodoroMenu} onOpenChange={onPomodoroMenuOpenChange}>
                 <DropdownMenuTrigger asChild>
                   <Button
@@ -219,7 +214,7 @@ export const RoomHeader: React.FC<RoomHeaderProps> = ({
       </div>
 
       <div className="px-4 lg:px-6 py-1 min-h-12 flex items-center gap-3 flex-wrap lg:flex-nowrap">
-        {isHost ? (
+        {canControl ? (
           <div className="flex items-center gap-1 rounded-xl bg-surface-2 p-1 shrink-0">
             {PHASES.map((ph) => (
               <button

@@ -99,7 +99,7 @@ function SelectItem({
     <SelectPrimitive.Item
       data-slot="select-item"
       className={cn(
-        'relative flex min-h-11 w-full items-center gap-2 rounded-xl py-2 pr-8 pl-3 text-sm text-fg select-none not-data-[disabled]:hover:bg-surface-2-hover not-data-[disabled]:focus:bg-surface-2-hover not-data-[disabled]:data-[highlighted]:bg-surface-2-hover not-data-[disabled]:active:bg-surface-2 focus:text-fg data-[disabled]:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*=\'text-\'])]:text-fg-muted *:[span]:last:flex *:[span]:last:items-center *:[span]:last:gap-2',
+        'relative flex min-h-11 w-full items-center gap-2 rounded-xl py-2 pr-8 pl-3 text-sm text-fg select-none not-data-[disabled]:hover:bg-surface-2-hover not-data-[disabled]:focus:bg-surface-2-hover not-data-[disabled]:data-[highlighted]:bg-surface-2-hover not-data-[disabled]:active:bg-surface-2-active not-data-[disabled]:data-[highlighted]:active:bg-surface-2-active focus:text-fg data-[disabled]:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*=\'text-\'])]:text-fg-muted *:[span]:last:flex *:[span]:last:items-center *:[span]:last:gap-2',
         className,
       )}
       {...props}

@@ -1,8 +1,6 @@
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { TypedSocket } from '../../src/lib/socket';
-import { useLocalMedia } from '../../src/features/study-room/hooks/useLocalMedia';
-import { createFakeSocket } from '../helpers/fake-socket';
+import { useLocalMedia } from '../../src/features/room/media/useLocalMedia';
 
 describe('hooks/useLocalMedia', () => {
   const originalGetUserMedia = navigator.mediaDevices.getUserMedia;
@@ -21,12 +19,11 @@ describe('hooks/useLocalMedia', () => {
     } as unknown as MediaStream;
 
     navigator.mediaDevices.getUserMedia = vi.fn().mockResolvedValue(fakeStream);
-    const fakeSocket = createFakeSocket();
+    const onMediaChange = vi.fn();
 
     const { result } = renderHook(() =>
       useLocalMedia({
-        socket: fakeSocket as unknown as TypedSocket,
-        roomId: 'room-1',
+        onMediaChange,
       }),
     );
 
@@ -47,20 +44,14 @@ describe('hooks/useLocalMedia', () => {
     });
     expect(result.current.isMicOn).toBe(false);
     expect(audioTrack.enabled).toBe(false);
-    expect(fakeSocket.emitted[0]).toEqual({
-      event: 'participant:media',
-      args: [{ roomId: 'room-1', isMicOn: false, isCameraOn: true }],
-    });
+    expect(onMediaChange).toHaveBeenNthCalledWith(1, { isMicOn: false, isCameraOn: true });
 
     act(() => {
       result.current.toggleCamera();
     });
     expect(result.current.isCameraOn).toBe(false);
     expect(videoTrack.enabled).toBe(false);
-    expect(fakeSocket.emitted[1]).toEqual({
-      event: 'participant:media',
-      args: [{ roomId: 'room-1', isMicOn: false, isCameraOn: false }],
-    });
+    expect(onMediaChange).toHaveBeenNthCalledWith(2, { isMicOn: false, isCameraOn: false });
 
     act(() => {
       result.current.stopLocalStream();
@@ -74,12 +65,9 @@ describe('hooks/useLocalMedia', () => {
   it('handles getUserMedia permission denial gracefully', async () => {
     navigator.mediaDevices.getUserMedia = vi.fn().mockRejectedValue(new Error('Denied'));
     const onError = vi.fn();
-    const fakeSocket = createFakeSocket();
 
     const { result } = renderHook(() =>
       useLocalMedia({
-        socket: fakeSocket as unknown as TypedSocket,
-        roomId: 'room-1',
         onError,
       }),
     );

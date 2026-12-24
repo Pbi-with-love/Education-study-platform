@@ -14,6 +14,7 @@ interface VideoGridProps {
   isMicOn: boolean;
   roomStatusMessage: string;
   participants: RoomParticipant[];
+  connectedCount: number;
   roomPhase: RoomPhase;
   pomodoroState: PomodoroState | null;
   formattedPomodoroTime: string;
@@ -28,6 +29,7 @@ export const VideoGrid: React.FC<VideoGridProps> = ({
   isMicOn,
   roomStatusMessage,
   participants,
+  connectedCount,
   roomPhase,
   pomodoroState,
   formattedPomodoroTime,
@@ -90,13 +92,14 @@ export const VideoGrid: React.FC<VideoGridProps> = ({
 
           {participants.map((p) => (
             <VideoTile
-              key={p.socketId}
+              key={p.userId}
               label={p.displayName || p.username}
               stream={p.stream}
               isCameraOn={p.isCameraOn}
               isMicOn={p.isMicOn}
               avatarUrl={p.avatarUrl}
               status={p.status}
+              connected={p.connected}
             />
           ))}
         </div>
@@ -117,7 +120,7 @@ export const VideoGrid: React.FC<VideoGridProps> = ({
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm text-fg-muted">
           <div className="space-y-1">
             <p className="text-sm font-bold text-fg">Live session</p>
-            <p>{totalTiles} connected · Phase: {roomPhase}</p>
+            <p>{connectedCount} connected · Phase: {roomPhase}</p>
             {pomodoroState && (
               <p className="text-primary">
                 🍅 {pomodoroState.cycleType} · {formattedPomodoroTime} left

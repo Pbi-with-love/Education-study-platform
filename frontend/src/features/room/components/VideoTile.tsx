@@ -12,6 +12,7 @@ interface VideoTileProps {
   isMicOn?: boolean;
   avatarUrl: string | null;
   status: ParticipantStatus;
+  connected?: boolean;
 }
 
 export const VideoTile: React.FC<VideoTileProps> = ({
@@ -22,6 +23,7 @@ export const VideoTile: React.FC<VideoTileProps> = ({
   isMicOn = false,
   avatarUrl,
   status,
+  connected = true,
 }) => {
   const videoRef = useRef<HTMLVideoElement | null>(null);
 
@@ -37,9 +39,14 @@ export const VideoTile: React.FC<VideoTileProps> = ({
       data-slot="video-tile"
       className="relative aspect-video rounded-2xl overflow-hidden bg-surface-2 border border-line"
     >
-      {stream && isCameraOn ? (
-        <video ref={videoRef} autoPlay playsInline muted={muted} className="size-full object-cover bg-surface" />
-      ) : (
+      <video
+        ref={videoRef}
+        autoPlay
+        playsInline
+        muted={muted}
+        className={`size-full object-cover bg-surface ${stream && isCameraOn ? 'block' : 'hidden'}`}
+      />
+      {(!stream || !isCameraOn) && (
         <div className="absolute inset-0 flex items-center justify-center bg-surface-2 p-4">
           <div className="size-20 rounded-full overflow-hidden bg-surface-3 border border-line shrink-0">
             <img src={avatarUrl || undefined} alt={label} className="size-full object-cover" />
@@ -53,9 +60,15 @@ export const VideoTile: React.FC<VideoTileProps> = ({
           </p>
         </div>
         <div className="shrink-0 flex items-center gap-2">
-          <Badge variant={statusCfg.variant} className="whitespace-nowrap">
-            {statusCfg.icon} {statusCfg.label}
-          </Badge>
+          {connected ? (
+            <Badge variant={statusCfg.variant} className="whitespace-nowrap">
+              {statusCfg.icon} {statusCfg.label}
+            </Badge>
+          ) : (
+            <Badge variant="warning" className="whitespace-nowrap">
+              Reconnecting...
+            </Badge>
+          )}
           {isMicOn ? (
             <Mic size={16} className="text-fg" role="img" aria-label="Mic on" />
           ) : (

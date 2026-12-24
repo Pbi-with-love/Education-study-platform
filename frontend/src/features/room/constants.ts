@@ -80,9 +80,3 @@ export const POMODORO_PRESETS: ReadonlyArray<readonly [PomodoroCycleType, number
   ['short_break', 5, 'Short break (5m)'],
   ['long_break', 15, 'Long break (15m)'],
 ];
-
-export const PRIVATE_AI_SUGGESTIONS: ReadonlyArray<string> = [
-  'Explain this concept to me',
-  'Help me debug my code',
-  'What should I study next?',
-];

@@ -12,7 +12,7 @@ vi.mock('socket.io-client', () => ({
 }));
 
 import App from '../../src/App';
-import StudyRoom from '../../src/pages/StudyRoom';
+import StudyRoom from '../helpers/room';
 import { setAccessToken } from '../../src/lib/http';
 import { installFetchStub } from '../helpers/fetch-stub';
 import {
@@ -21,7 +21,7 @@ import {
   fixtureLastSession,
   fixtureLobby,
   fixturePublicRoom,
-  fixtureRoomJoinedPayload,
+  fixtureSnapshot,
   fixtureTrendingTopics,
   fixtureUser,
 } from '../helpers/fixtures';
@@ -152,7 +152,7 @@ describe('bugfix/lobby-refresh', () => {
 
     await user.click(screen.getByRole('button', { name: /^Join room$/i }));
     await act(async () => {
-      fakeSocket.trigger('room:joined', fixtureRoomJoinedPayload);
+      fakeSocket.answerJoin(fixtureSnapshot);
     });
 
     await user.click(screen.getByRole('button', { name: /^Leave$/i }));
@@ -185,7 +185,7 @@ describe('bugfix/lobby-refresh', () => {
 
     await user.click(screen.getByRole('button', { name: /^Join room$/i }));
     await act(async () => {
-      fakeSocket.trigger('room:joined', fixtureRoomJoinedPayload);
+      fakeSocket.answerJoin(fixtureSnapshot);
     });
 
     await act(async () => {

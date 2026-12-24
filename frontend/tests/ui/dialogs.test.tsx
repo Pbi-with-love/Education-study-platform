@@ -8,7 +8,7 @@ import {
   fixtureJoinResponse,
   fixtureLastSession,
   fixtureLobby,
-  fixtureRoomJoinedPayload,
+  fixtureSnapshot,
   fixtureUser,
 } from '../helpers/fixtures';
 import { render } from '../helpers/render';
@@ -20,9 +20,9 @@ vi.mock('socket.io-client', () => ({
 }));
 
 import EditProfileModal from '../../src/features/profile/EditProfileModal';
-import StudyRoom from '../../src/pages/StudyRoom';
+import StudyRoom from '../helpers/room';
 import { setAccessToken } from '../../src/lib/http';
-import { QUIZ_QUESTIONS } from '../../src/features/study-room/constants';
+import { QUIZ_QUESTIONS } from '../../src/features/room/constants';
 
 function EditProfileHarness({ editSaving = false }: { editSaving?: boolean }) {
   const [open, setOpen] = useState(false);
@@ -113,7 +113,7 @@ describe('UI Dialogs (Spec 021)', () => {
     await screen.findByText('DSA - Graph Sprint');
     await user.click(screen.getByRole('button', { name: /^Join room$/i }));
     await act(async () => {
-      fakeSocket.trigger('room:joined', fixtureRoomJoinedPayload);
+      fakeSocket.answerJoin(fixtureSnapshot);
     });
     await screen.findByText('Live Chat');
     return result;

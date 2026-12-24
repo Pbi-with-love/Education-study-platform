@@ -11,7 +11,7 @@ vi.mock('socket.io-client', () => ({
   io: () => fakeSocket,
 }));
 
-import StudyRoom from '../../src/pages/StudyRoom';
+import StudyRoom from '../helpers/room';
 import { setAccessToken } from '../../src/lib/http';
 import { installFetchStub } from '../helpers/fetch-stub';
 import {
@@ -20,7 +20,7 @@ import {
   fixtureLobby,
   fixtureOtherUser,
   fixturePublicRoom,
-  fixtureRoomJoinedPayload,
+  fixtureSnapshot,
   fixtureUser,
 } from '../helpers/fixtures';
 
@@ -67,16 +67,16 @@ describe('pages/StudyRoom characterization', () => {
 
     const joinEmit = fakeSocket.emitted.find((e) => e.event === 'room:join');
     expect(joinEmit).toBeDefined();
-    expect(joinEmit?.args[0]).toEqual({
+    expect(joinEmit?.args[0]).toMatchObject({
       roomId: 'room-1',
       sessionId: 'session-1',
       mediaState: { isMicOn: false, isCameraOn: false },
       lurk: false,
     });
 
-    // Server pushes room:joined
+    // Server answers room:join with snapshot
     await act(async () => {
-      fakeSocket.trigger('room:joined', fixtureRoomJoinedPayload);
+      fakeSocket.answerJoin(fixtureSnapshot);
     });
 
     // Participants and phase show
@@ -208,7 +208,7 @@ describe('pages/StudyRoom characterization', () => {
     await user.click(screen.getByRole('button', { name: /^Join room$/i }));
 
     await act(async () => {
-      fakeSocket.trigger('room:joined', fixtureRoomJoinedPayload);
+      fakeSocket.answerJoin(fixtureSnapshot);
     });
 
     expect(screen.queryByTitle('Start Pomodoro')).not.toBeInTheDocument();

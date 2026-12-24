@@ -15,7 +15,7 @@ import App from '../../src/App';
 import Login from '../../src/pages/Login';
 import Explore from '../../src/pages/Explore';
 import Dashboard from '../../src/pages/Dashboard';
-import StudyRoom from '../../src/pages/StudyRoom';
+import StudyRoom from '../helpers/room';
 import { setAccessToken } from '../../src/lib/http';
 import { installFetchStub } from '../helpers/fetch-stub';
 import {
@@ -23,7 +23,7 @@ import {
   fixtureKnowledgeFeed,
   fixtureLastSession,
   fixtureLobby,
-  fixtureRoomJoinedPayload,
+  fixtureSnapshot,
   fixtureSkillTree,
   fixtureTrendingTopics,
   fixtureUser,
@@ -162,7 +162,7 @@ describe('Spec 005: remove AI and anonymous questions', () => {
     });
 
     await act(async () => {
-      fakeSocket.trigger('room:joined', fixtureRoomJoinedPayload);
+      fakeSocket.answerJoin(fixtureSnapshot);
     });
 
     // Old 'ai' history message renders inside Live Chat with null sender fields and reaction bar

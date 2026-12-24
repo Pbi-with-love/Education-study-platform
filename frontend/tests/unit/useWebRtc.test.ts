@@ -1,7 +1,7 @@
 import { act, renderHook } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import type { TypedSocket } from '../../src/lib/socket';
-import { useWebRtc } from '../../src/features/study-room/hooks/useWebRtc';
+import { useWebRtc } from '../../src/features/room/media/useWebRtc';
 import { createFakeSocket } from '../helpers/fake-socket';
 
 describe('hooks/useWebRtc', () => {

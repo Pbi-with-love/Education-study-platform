@@ -1,6 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router';
+import { setAccessToken } from '../lib/http';
 import { getMe, login, logout, register, restoreSession } from '../services/authService';
 import type { AuthUser, RegisterPayload } from '@nexus/contracts';
 import type { AuthMode } from '../types/ui';
@@ -13,6 +14,7 @@ interface SessionContextValue {
   setAuthError: React.Dispatch<React.SetStateAction<string>>;
   handleAuthSubmit: (mode: AuthMode, form: RegisterPayload, returnTarget?: string) => Promise<void>;
   handleLogout: () => Promise<void>;
+  handleSessionLost: (message: string) => void;
 }
 
 const SessionContext = createContext<SessionContextValue | null>(null);
@@ -77,6 +79,16 @@ export const SessionProvider: React.FC<{ children: React.ReactNode }> = ({ child
     }
   }, [navigate, queryClient]);
 
+  const handleSessionLost = useCallback(
+    (message: string): void => {
+      setAccessToken(null);
+      queryClient.clear();
+      setAuthError(message);
+      setCurrentUser(null);
+    },
+    [queryClient],
+  );
+
   if (isBootstrapping) {
     return (
       <div className="min-h-screen bg-surface text-fg flex items-center justify-center p-4">
@@ -98,6 +110,7 @@ export const SessionProvider: React.FC<{ children: React.ReactNode }> = ({ child
         setAuthError,
         handleAuthSubmit,
         handleLogout,
+        handleSessionLost,
       }}
     >
       {children}
