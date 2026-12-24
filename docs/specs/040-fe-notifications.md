@@ -73,7 +73,7 @@ services/notificationService.ts   calls and query options
 ```
 - `Topbar` is in `components/` and may not import features: the shell passes the bell in as a slot, in place of today's button.
 - Key `['notifications']`, an infinite query; `unread` lives in its first page. `['notifications','settings']` for the switches.
-- `texts.ts` is one table over `NotificationType`, so a new type fails the type check until it has a text. The `unknown` case is for values from a newer server.
+- `texts.ts` is one `Partial` table over `NotificationType` with the unknown case as fallback, and the settings list its own five types. It must not be forced to be complete: 036 adds a sixth type to the contracts while or after this spec runs, and may not break the build (as in 029).
 
 ## Decisions (Opus's call, override if wrong)
 - **Seen in the list means read.** A click for each entry would be work for nothing.
