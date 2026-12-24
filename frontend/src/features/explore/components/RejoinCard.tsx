@@ -2,7 +2,7 @@ import React from 'react';
 import type { LastSessionRoom } from '@nexus/contracts';
 import { Button } from '../../../components/ui/button';
 import { Card } from '../../../components/ui/card';
-import { STATE_BADGE } from './RoomCard';
+import { ROOM_STATE_LABELS } from '../../../lib/roomState';
 
 interface RejoinCardProps {
   room: LastSessionRoom;
@@ -23,7 +23,7 @@ export const RejoinCard: React.FC<RejoinCardProps> = ({
         <p className="text-xs text-fg-muted">Continue where you left off</p>
         <h3 className="text-base font-bold text-fg break-words line-clamp-2">{room.title}</h3>
         <p className="text-sm text-fg-muted">
-          {room.topic ?? 'General'} · {(STATE_BADGE[room.state] ?? STATE_BADGE.open).label} ·{' '}
+          {room.topic ?? 'General'} · {ROOM_STATE_LABELS[room.state]} ·{' '}
           {room.participantCount === 1
             ? '1 person online'
             : `${room.participantCount} people online`}

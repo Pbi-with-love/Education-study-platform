@@ -13,7 +13,6 @@ interface ScrollAnchor {
 interface UseChatScrollOptions {
   messages: RoomMessage[];
   outbox: OutboxMessage[];
-  currentUserId: string;
   isActive: boolean;
   isVisible: boolean;
   activeTab: MobileTab;
@@ -49,7 +48,6 @@ function captureAnchor(list: HTMLDivElement): ScrollAnchor | null {
 export function useChatScroll({
   messages,
   outbox,
-  currentUserId,
   isActive,
   isVisible,
   activeTab,
@@ -69,6 +67,7 @@ export function useChatScroll({
     .map((item) => `${item.clientMessageId}:${item.state}:${item.reason ?? ''}:${item.code ?? ''}`)
     .join('|');
   const prevOutboxSignatureRef = useRef(outboxSignature);
+  const prevOutboxIdsRef = useRef(new Set(outbox.map((item) => item.clientMessageId)));
   const prevOlderStatusRef = useRef<OlderState['status']>(olderStatus);
   const anchorRef = useRef<ScrollAnchor | null>(null);
   const programmaticTargetRef = useRef<number | null>(null);
@@ -113,12 +112,12 @@ export function useChatScroll({
 
     const firstId = messages[0]?.id ?? null;
     const prevFirstId = prevFirstMessageIdRef.current;
-    const lastMessage = messages[messages.length - 1];
-    const lastId = lastMessage?.id ?? null;
+    const lastId = messages[messages.length - 1]?.id ?? null;
     const prevLastId = prevLastMessageIdRef.current;
 
     const isNewMessage = lastId !== null && lastId !== prevLastId;
     const outboxChanged = outboxSignature !== prevOutboxSignatureRef.current;
+    const isSending = outbox.some((item) => !prevOutboxIdsRef.current.has(item.clientMessageId));
 
     const anchor = anchorRef.current;
     const hasPrepend =
@@ -131,6 +130,7 @@ export function useChatScroll({
     prevFirstMessageIdRef.current = firstId;
     prevLastMessageIdRef.current = lastId;
     prevOutboxSignatureRef.current = outboxSignature;
+    prevOutboxIdsRef.current = new Set(outbox.map((item) => item.clientMessageId));
 
     if (hasPrepend && anchor && (!isAtBottomRef.current || prevOlderStatus === 'loading')) {
       const anchorEl = Array.from(list.querySelectorAll<HTMLElement>('[data-message-id]')).find(
@@ -151,7 +151,8 @@ export function useChatScroll({
       return;
     }
 
-    if (outboxChanged) {
+    // Only a new send pulls down someone who scrolled up; an ack or a failure does not.
+    if (outboxChanged && (isSending || isAtBottomRef.current)) {
       setScrollTop(list, list.scrollHeight);
       isAtBottomRef.current = true;
       setIsAtBottom(true);
@@ -170,7 +171,7 @@ export function useChatScroll({
     }
 
     if (isNewMessage) {
-      if (isAtBottomRef.current || lastMessage?.senderUserId === currentUserId) {
+      if (isAtBottomRef.current) {
         setScrollTop(list, list.scrollHeight);
         isAtBottomRef.current = true;
         setIsAtBottom(true);
@@ -188,11 +189,11 @@ export function useChatScroll({
   }, [
     activeTab,
     chatLocked,
-    currentUserId,
     isActive,
     isVisible,
     messages,
     olderStatus,
+    outbox,
     outboxSignature,
     setScrollTop,
   ]);

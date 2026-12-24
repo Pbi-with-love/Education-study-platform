@@ -6,6 +6,7 @@ import { Button } from '../../../components/ui/button';
 import { Card } from '../../../components/ui/card';
 import { Switch } from '../../../components/ui/switch';
 import { getPreference, setPreference } from '../../../lib/preferences';
+import { ROOM_STATE_LABELS } from '../../../lib/roomState';
 import { PHASE_NAMES } from '../constants';
 import { refusalText } from '../state/entry';
 import { timerName } from '../state/rhythm';
@@ -24,7 +25,6 @@ interface RoomPreviewProps {
   onBackToRooms: () => void;
 }
 
-const STATE_TEXT = { focusing: 'Focusing', break: 'On a break', open: 'Open' } as const;
 const WATCH_TEXT =
   'The room sees that someone is watching, but not who. You cannot write, react, speak or turn on your camera, and it does not count as study time.';
 
@@ -123,7 +123,7 @@ export const RoomPreview: React.FC<RoomPreviewProps> = ({
         </div>
         <dl className="grid grid-cols-[96px_1fr] gap-2 text-sm">
           <dt className="text-fg-muted">State</dt>
-          <dd className="font-bold text-fg">{STATE_TEXT[preview.state]}</dd>
+          <dd className="font-bold text-fg">{ROOM_STATE_LABELS[preview.state]}</dd>
           {preview.phase === null ? (
             <dd className="col-start-2 font-bold text-fg">Chill room</dd>
           ) : (
@@ -218,7 +218,7 @@ export const RoomPreview: React.FC<RoomPreviewProps> = ({
         key="back"
         type="button"
         variant="ghost"
-        className="w-full sm:w-auto"
+        className="w-full sm:w-auto sm:-ml-4"
         onClick={onBackToRooms}
       >
         Back to rooms

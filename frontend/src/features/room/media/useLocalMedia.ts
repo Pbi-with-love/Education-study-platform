@@ -136,8 +136,12 @@ export function useLocalMedia({
   const setEnabled = useCallback(
     (kind: Kind, enabled: boolean) => {
       wishesRef.current[kind] = enabled;
-      tracksOf(localStreamRef.current, kind).forEach((t) => {
-        t.enabled = enabled;
+      tracksOf(localStreamRef.current, kind).forEach((track) => {
+        // Camera off switches the device off. A muted mic keeps its track, so unmuting is instant.
+        if (kind === 'camera' && !enabled) {
+          track.stop();
+          localStreamRef.current?.removeTrack(track);
+        } else track.enabled = enabled;
       });
       publish({
         ...mediaStateRef.current,

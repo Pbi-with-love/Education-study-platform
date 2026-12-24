@@ -411,22 +411,6 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
 
         cleanupStay();
 
-        const media = lurk
-          ? { stream: null, isMicOn: false, isCameraOn: false }
-          : { stream: null, isMicOn: false, isCameraOn: false };
-
-        if (joinAttemptIdRef.current !== myJoinId || currentUserRef.current?.id !== user.id) {
-          if (!lurk && data.sessionId) {
-            void leaveRoom(data.room.id, data.sessionId).catch(() => {});
-          }
-          return false;
-        }
-
-        localMediaRef.current.mediaStateRef.current = {
-          isMicOn: media.isMicOn,
-          isCameraOn: media.isCameraOn,
-        };
-
         dispatch({
           type: 'STAY_START',
           room: data.room,

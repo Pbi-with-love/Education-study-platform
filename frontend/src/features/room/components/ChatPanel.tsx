@@ -81,7 +81,6 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
   const { listRef, isAtBottom, jumpToBottom } = useChatScroll({
     messages,
     outbox: visibleOutbox,
-    currentUserId,
     isActive,
     isVisible,
     activeTab,

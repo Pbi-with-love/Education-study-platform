@@ -2,12 +2,13 @@ import React from 'react';
 import type { Room, RoomState } from '@nexus/contracts';
 import { Badge } from '../../../components/ui/badge';
 import { Button } from '../../../components/ui/button';
+import { ROOM_STATE_LABELS } from '../../../lib/roomState';
 
-export const STATE_BADGE = {
-  focusing: { label: 'Focusing', variant: 'primary' },
-  break: { label: 'On a break', variant: 'accent' },
-  open: { label: 'Open', variant: 'neutral' },
-} as const satisfies Record<RoomState, { label: string; variant: string }>;
+const STATE_VARIANT = {
+  focusing: 'primary',
+  break: 'accent',
+  open: 'neutral',
+} as const satisfies Record<RoomState, string>;
 
 const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
@@ -15,7 +16,6 @@ export const RoomCard: React.FC<{ room: Room; onView: (slug: string) => void }> 
   room,
   onView,
 }) => {
-  const state = STATE_BADGE[room.state] ?? STATE_BADGE.open;
   return (
     <div className="p-4 md:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
       <div className="min-w-0 flex-1 space-y-1">
@@ -33,7 +33,7 @@ export const RoomCard: React.FC<{ room: Room; onView: (slug: string) => void }> 
         </p>
       </div>
       <div className="flex items-center justify-between gap-3 shrink-0 sm:flex-col sm:items-end">
-        <Badge variant={state.variant}>{state.label}</Badge>
+        <Badge variant={STATE_VARIANT[room.state]}>{ROOM_STATE_LABELS[room.state]}</Badge>
         <Button
           type="button"
           variant="soft"

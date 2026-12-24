@@ -276,7 +276,12 @@ export const RoomHeader: React.FC<RoomHeaderProps> = ({
             <span className="inline-block lowercase first-letter:uppercase">{roomPhase}</span>
           </Badge>
         )}
-        <p className="min-w-0 flex-1 text-xs lg:text-sm text-fg-muted line-clamp-2">{description}</p>
+        {/* Without the switch the line has no height of its own on a phone. */}
+        <p
+          className={`min-w-0 flex-1 text-xs lg:text-sm text-fg-muted line-clamp-2 ${pomodoroState ? '' : 'max-lg:my-2'}`}
+        >
+          {description}
+        </p>
         {pomodoroState && <FocusSwitch checked={focusEnabled} onCheckedChange={setFocusEnabled} />}
       </div>
     </div>

@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { AlertCircle, LoaderCircle } from 'lucide-react';
-import type { AuthUser, LastSessionRoom } from '@nexus/contracts';
+import type { LastSessionRoom } from '@nexus/contracts';
 import { Page, PageHeader } from '../components/layout/Page';
 import { Button } from '../components/ui/button';
 import { Card } from '../components/ui/card';
@@ -25,13 +25,8 @@ import {
   trendingTopicsQueryOptions,
 } from '../services/queries';
 import { getTopics } from '../services/topicService';
-import type { ScreenId } from '../types/ui';
 
 interface ExploreProps {
-  setScreen?: (screen: ScreenId) => void;
-  currentUser: AuthUser | null;
-  searchQuery?: string;
-  setSearchQuery?: (query: string) => void;
   /** The query string of the address. Without it the filters live in the page. */
   search?: string;
   onSearchChange?: (search: string, replace: boolean) => void;

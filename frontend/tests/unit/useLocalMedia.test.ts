@@ -14,7 +14,7 @@ describe('hooks/useLocalMedia', () => {
     const audioTrack = { enabled: true, stop: vi.fn() };
     const videoTrack = { enabled: true, stop: vi.fn() };
     const fakeStream = {
-      getTracks: () => [audioTrack, videoTrack],
+      getTracks: () => [audioTrack, videoTrack].filter((track) => !removed.includes(track)),
       getAudioTracks: () => [audioTrack],
       getVideoTracks: () => [videoTrack].filter((track) => !removed.includes(track)),
       removeTrack: (track: unknown) => removed.push(track),

@@ -9,6 +9,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '../../../components/ui/select';
+import { ROOM_STATE_LABELS } from '../../../lib/roomState';
 import type { RoomFilters } from '../filters';
 
 interface FilterBarProps {
@@ -26,11 +27,7 @@ const LEVELS = [
   ['advanced', 'Advanced'],
 ] as const;
 
-const STATES = [
-  ['open', 'Open'],
-  ['focusing', 'Focusing'],
-  ['break', 'On a break'],
-] as const;
+const STATES = ['open', 'focusing', 'break'] as const;
 
 export const FilterBar: React.FC<FilterBarProps> = ({
   search,
@@ -90,7 +87,7 @@ export const FilterBar: React.FC<FilterBarProps> = ({
       <Select
         value={filters.state ?? 'all'}
         onValueChange={(value) =>
-          onFilterChange({ state: STATES.find(([state]) => state === value)?.[0] })
+          onFilterChange({ state: STATES.find((state) => state === value) })
         }
       >
         <SelectTrigger aria-label="State" className="w-full sm:w-44">
@@ -98,9 +95,9 @@ export const FilterBar: React.FC<FilterBarProps> = ({
         </SelectTrigger>
         <SelectContent position="popper">
           <SelectItem value="all">Any state</SelectItem>
-          {STATES.map(([value, label]) => (
+          {STATES.map((value) => (
             <SelectItem key={value} value={value}>
-              {label}
+              {ROOM_STATE_LABELS[value]}
             </SelectItem>
           ))}
         </SelectContent>

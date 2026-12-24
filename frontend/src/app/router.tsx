@@ -98,14 +98,12 @@ const RequireAuth: React.FC = () => {
 };
 
 const ExploreRoute: React.FC = () => {
-  const { currentUser } = useSession();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const room = useRoom();
 
   return (
     <Explore
-      currentUser={currentUser}
       search={searchParams.toString()}
       onSearchChange={(search, replace) => setSearchParams(search, { replace })}
       onOpenRoom={(slug) => void navigate(`/rooms/${encodeURIComponent(slug)}`)}

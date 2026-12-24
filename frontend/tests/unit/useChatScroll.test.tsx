@@ -12,7 +12,6 @@ function Chat({ messages, outbox }: { messages: RoomMessage[]; outbox: OutboxMes
   const { listRef } = useChatScroll({
     messages,
     outbox,
-    currentUserId: 'me',
     isActive: true,
     isVisible: true,
     activeTab: 'chat',
@@ -43,7 +42,7 @@ describe('hooks/useChatScroll', () => {
 
   it('leaves someone who scrolled up where they are when a send fails or is acked', () => {
     const { view, list, scrollTo } = setup();
-    view.rerender(<Chat messages={[theirs]} outbox={[entry('pending')]} />);
+    view.rerender(<Chat messages={[theirs]} outbox={[entry('sending')]} />);
     expect(list.scrollTop).toBe(1000);
     scrollTo(200);
 
@@ -56,7 +55,7 @@ describe('hooks/useChatScroll', () => {
 
   it('keeps a failed last message and its Retry in view for someone at the bottom', () => {
     const { view, list, scrollTo } = setup();
-    view.rerender(<Chat messages={[theirs]} outbox={[entry('pending')]} />);
+    view.rerender(<Chat messages={[theirs]} outbox={[entry('sending')]} />);
     scrollTo(900);
     Object.assign(list, { scrollHeight: 1040 });
 
