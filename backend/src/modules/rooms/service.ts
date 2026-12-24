@@ -278,9 +278,8 @@ export function createRoomService({
           .replace(/[^a-z0-9]+/g, '-')
           .replace(/^-+|-+$/g, '');
 
-        const topicResult = await client.upsertTopic(topicSlug, topic.trim(), visibility === 'public');
-
-        topicRow = topicResult.rows[0];
+        topicRow = (await client.topicByName(topic.trim())).rows[0]
+          ?? (await client.upsertTopic(topicSlug, topic.trim(), visibility === 'public')).rows[0];
 
         await client.linkTopic(room.id, topicRow.id);
       }

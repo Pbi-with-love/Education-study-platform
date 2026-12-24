@@ -137,6 +137,11 @@ function methods(db: Database) {
         [userId, title, slug, description, roomType, difficulty, visibility, maxCapacity],
       );
     },
+    topicByName(name: string) {
+      return db.query<Id & { name: string }>(
+        'SELECT id,name FROM topics WHERE lower(name)=lower($1) ORDER BY created_at,id LIMIT 1', [name],
+      );
+    },
     upsertTopic(slug: string, name: string, rename: boolean) {
       return db.query<Id & { name: string }>(
         `
@@ -296,6 +301,15 @@ function methods(db: Database) {
       LIMIT 1
     `,
         [userId],
+      );
+    },
+    listTopics() {
+      return db.query<Id & { name: string; slug: string; category: string | null; level_hint: string | null }>(
+        `SELECT t.id,t.slug,t.name,t.category,t.level_hint FROM topics t
+         LEFT JOIN room_topics rt ON rt.topic_id=t.id
+         LEFT JOIN study_rooms sr ON sr.id=rt.room_id
+         WHERE t.is_active AND (rt.room_id IS NULL OR sr.visibility='public')
+         GROUP BY t.id ORDER BY count(*) FILTER (WHERE sr.status='active') DESC,t.name,t.id LIMIT 100`,
       );
     },
     trending() {

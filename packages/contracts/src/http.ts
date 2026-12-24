@@ -166,6 +166,11 @@ export interface KnowledgeFeedItem {
   reactionCount: number;
 }
 
+export interface TopicsResponse {
+  ok: true;
+  topics: { id: string; slug: string; name: string; category: string | null; levelHint: string | null }[];
+}
+
 export interface TrendingTopic {
   id: string;
   name: string;

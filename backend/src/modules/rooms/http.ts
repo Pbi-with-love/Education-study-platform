@@ -71,6 +71,7 @@ export function createHttp(service: RoomService, topics: TopicService) {
     '/last-session',
     route(async (req, res) => res.json(await service.getLastSession(req.user.id))),
   );
+  topicRoutes.get('/', route(async (_req, res) => res.json(await topics.list())));
   topicRoutes.get(
     '/trending',
     route(async (_req, res) => res.json(await topics.trending())),
