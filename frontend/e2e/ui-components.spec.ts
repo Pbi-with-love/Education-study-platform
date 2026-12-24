@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { fixtureJoinResponse } from '../tests/helpers/fixtures';
+import { waitForFiniteAnimations } from './helpers/animations';
 import { installFakeSocketIo } from './helpers/fake-socket-io';
 import { installMockApi } from './helpers/mock-api';
 
@@ -23,15 +24,6 @@ async function waitForRouteTransition(page: Page, outgoingText?: string) {
     await expect(page.getByText(outgoingText)).toHaveCount(0);
   }
   await expect(page.locator('[role="main"] > div:not(.hidden)').first()).toHaveCSS('opacity', '1');
-}
-
-async function waitForFiniteAnimations(page: Page) {
-  await page.evaluate(async () => {
-    const running = document
-      .getAnimations()
-      .filter((a) => a.playState === 'running' && a.effect?.getTiming().iterations !== Infinity);
-    await Promise.all(running.map((a) => a.finished.catch(() => undefined)));
-  });
 }
 
 async function assertNoAxeViolations(page: Page, exclude: string[] = []) {

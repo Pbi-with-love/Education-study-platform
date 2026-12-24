@@ -141,7 +141,6 @@ const Profile: React.FC<ProfileProps> = ({ currentUser }) => {
             displayName={displayName}
             avatarUrl={avatarUrl}
             level={level}
-            rawRepScore={rawRepScore}
             repScoreNum={repScoreNum}
             xpForNextLevel={xpForNextLevel}
             xpProgress={xpProgress}
