@@ -11,6 +11,7 @@ import type {
 } from '@nexus/contracts';
 import {
   fixtureOtherUser,
+  fixtureSelfLiveParticipant,
   fixtureSnapshot,
   fixtureUser,
 } from '../../tests/helpers/fixtures';
@@ -206,7 +207,10 @@ export async function installFakeSocketIo(
             votedIds: [...currentMyQuestions.votedIds],
           },
           serverTime: Date.now(),
-          participants: currentParticipants.map((p) => ({ ...p })),
+          // The client's socket.id is the namespace sid below; a test sets another id for an older tab.
+          participants: currentParticipants.map((p) =>
+            p.socketId === fixtureSelfLiveParticipant.socketId ? { ...p, socketId: 'e2e-ns-1' } : { ...p },
+          ),
           messages: currentMessages.slice(-50).map((m) => ({ ...m, reactions: [...m.reactions] })),
         };
         sendAck(ws, ackId, { ok: true, data: snapshot });

@@ -20,14 +20,37 @@ Object.defineProperty(navigator, 'mediaDevices', {
 });
 
 // No-op WebRTC globals for jsdom
+function fakeTransceiver(kind: string, direction: string) {
+  return {
+    direction,
+    sender: {
+      track: null as unknown,
+      async replaceTrack(track: unknown) {
+        this.track = track;
+      },
+    },
+    receiver: { track: { kind } },
+  };
+}
+
 class FakeRTCPeerConnection {
   ontrack: ((ev: unknown) => void) | null = null;
   onicecandidate: ((ev: unknown) => void) | null = null;
   onconnectionstatechange: (() => void) | null = null;
   connectionState = 'new';
+  signalingState = 'stable';
+  private transceivers: ReturnType<typeof fakeTransceiver>[] = [];
 
   addTrack() {
     return {};
+  }
+  addTransceiver(kind: string, init?: { direction?: string }) {
+    const transceiver = fakeTransceiver(kind, init?.direction ?? 'sendrecv');
+    this.transceivers.push(transceiver);
+    return transceiver;
+  }
+  getTransceivers() {
+    return this.transceivers;
   }
   async createOffer() {
     return { type: 'offer', sdp: 'fake-offer-sdp' };
@@ -36,12 +59,46 @@ class FakeRTCPeerConnection {
     return { type: 'answer', sdp: 'fake-answer-sdp' };
   }
   async setLocalDescription() {}
-  async setRemoteDescription() {}
+  async setRemoteDescription(description?: { type?: string }) {
+    if (description?.type === 'offer' && this.transceivers.length === 0) {
+      this.addTransceiver('audio', { direction: 'recvonly' });
+      this.addTransceiver('video', { direction: 'recvonly' });
+    }
+  }
   async addIceCandidate() {}
   close() {
     this.connectionState = 'closed';
   }
 }
+
+// jsdom has no MediaStream
+class FakeMediaStream {
+  private tracks: { kind?: string }[];
+  constructor(tracks: { kind?: string }[] = []) {
+    this.tracks = [...tracks];
+  }
+  addTrack(track: { kind?: string }) {
+    if (!this.tracks.includes(track)) this.tracks.push(track);
+  }
+  removeTrack(track: { kind?: string }) {
+    this.tracks = this.tracks.filter((t) => t !== track);
+  }
+  getTracks() {
+    return [...this.tracks];
+  }
+  getAudioTracks() {
+    return this.tracks.filter((t) => t.kind === 'audio');
+  }
+  getVideoTracks() {
+    return this.tracks.filter((t) => t.kind === 'video');
+  }
+}
+
+Object.defineProperty(globalThis, 'MediaStream', {
+  configurable: true,
+  writable: true,
+  value: FakeMediaStream,
+});
 
 class FakeRTCSessionDescription {
   type: string;
