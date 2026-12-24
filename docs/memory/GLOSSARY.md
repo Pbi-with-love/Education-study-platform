@@ -67,3 +67,6 @@ One term per line: `Term` — meaning. Same names in specs, tests and code.
 - `Reporter` — the user who sent a report; stored, never shown (spec 026).
 - `Deleted user` — the name shown for messages and rooms whose account was deleted; the texts stay, the person is gone from the database (spec 026b).
 - `Request id` — the random id of one HTTP request (`X-Request-Id`, `reqId`) or socket event (`eventId`) in the logs (spec 026b).
+- `Focus Mode` — what one person's screen does while a focus timer runs: chat folded, mic off, notices held back; each person can switch it off for themselves (spec 028).
+- `Preview screen` — what `/rooms/:slug` shows while you are not in that room; you join, or watch silently, from there (spec 028).
+- `Staff` — the host and the moderators of a room (spec 029).
