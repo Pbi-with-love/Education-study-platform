@@ -34,6 +34,8 @@ export type ErrorCode =
   | 'PEER_NOT_FOUND'
   | 'INVALID_STATE'
   | 'RATE_LIMITED'
+  | 'SHARE_NOT_FOUND'
+  | 'SHARE_LIMIT'
   | 'INTERNAL';
 
 export type AckResult<T = unknown> =

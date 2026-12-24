@@ -372,3 +372,24 @@ export interface RoomReportsResponse {
     id: string; content: string | null; isAnonymous: boolean; reportedUser: Person | null; createdAt: string;
   })[];
 }
+
+export const createShareSchema = z.strictObject({
+  showName: z.boolean(),
+  badges: z.array(z.string()).refine((codes) => new Set(codes).size === codes.length, 'Badges must not repeat.'),
+  studyMinutes: z.boolean(),
+  focusMinutes: z.boolean(),
+  streakDays: z.boolean(),
+}).refine((b) => b.badges.length || b.studyMinutes || b.focusMinutes || b.streakDays,
+  'Tick at least one badge or number.');
+export type CreateSharePayload = z.infer<typeof createShareSchema>;
+const shareNumber = z.number().int().nullable();
+export const shareSchema = z.strictObject({
+  name: z.string().nullable(),
+  badges: z.array(z.strictObject({ name: z.string(), description: z.string(), rarity: z.string() })),
+  studyMinutes: shareNumber,
+  focusMinutes: shareNumber,
+  streakDays: shareNumber,
+  asOf: z.string().regex(/^\d{4}-\d\d-\d\d$/),
+});
+export type Share = z.infer<typeof shareSchema>;
+export interface ShareLink { code: string; createdAt: string; share: Share; }

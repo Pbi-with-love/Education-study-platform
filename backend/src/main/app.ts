@@ -14,6 +14,7 @@ export function createApp({
   sessionRoutes,
   userRoutes,
   topicRoutes,
+  publicShareRoutes,
 }: {
   logger: import('../platform/logger.ts').Logger;
   allowedOrigin: string;
@@ -26,6 +27,7 @@ export function createApp({
   sessionRoutes: Router;
   userRoutes: Router[];
   topicRoutes: Router;
+  publicShareRoutes: Router;
 }) {
   const app = express();
   app.use(traceRequests(logger));
@@ -65,6 +67,8 @@ export function createApp({
   });
 
   app.use('/api/auth', mount, json, authRoutes);
+  // Without an account: no authenticate, and nothing else may be mounted here.
+  app.use('/api/shares', mount, publicShareRoutes);
   app.use('/api/reports', mount, authenticate, json, reportRoutes);
   app.use('/api/invites', mount, authenticate, json, inviteRoutes);
   app.use('/api/rooms', mount, authenticate, json, ...roomRoutes);
