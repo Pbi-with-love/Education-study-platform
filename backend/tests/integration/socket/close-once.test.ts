@@ -1,0 +1,29 @@
+import { test, expect, vi } from 'vitest';
+import { db } from '../../helpers/fixtures.ts';
+import { setup, waitFor } from '../../helpers/socket.ts';
+test('unknown room uses the same close denial', async () => {
+  const { host } = await setup(false);
+  const roomId = crypto.randomUUID();
+  const result = waitFor(host, 'room:close:error');
+  host.emit('room:close', { roomId });
+  expect(await result).toEqual({ roomId, message: 'Only the room creator can close this room.' });
+});
+test('socket close rolls back before announcing', async () => {
+  const { host, ids } = await setup(false);
+  const events = vi.fn();
+  host.onAny(events);
+  const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+  try {
+    await db.query(`CREATE FUNCTION reject_close() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'blocked'; END $$;
+CREATE TRIGGER reject_close BEFORE UPDATE ON session_participants FOR EACH ROW EXECUTE FUNCTION reject_close()`);
+    host.emit('room:close', { roomId: ids.roomId });
+    await vi.waitFor(() => expect(log).toHaveBeenCalledWith('[socket room:close]', expect.anything()));
+    expect((await db.query('SELECT status FROM study_rooms WHERE id=$1', [ids.roomId])).rows).toEqual([
+      { status: 'active' },
+    ]);
+    expect(events).not.toHaveBeenCalled();
+  } finally {
+    log.mockRestore();
+    await db.query('DROP FUNCTION IF EXISTS reject_close() CASCADE');
+  }
+});

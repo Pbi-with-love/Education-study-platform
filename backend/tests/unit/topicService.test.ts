@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { createTopicService } from '../../src/services/topicService.ts';
+import { createTopicService } from '../../src/modules/rooms/topics.ts';
 import { rows } from './fakes.ts';
 test('converts trending counts to numbers', async () => {
   const topic = { id: 't', slug: 'trees', name: 'Trees', category: 'programming' };

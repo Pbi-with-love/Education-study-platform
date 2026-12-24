@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "lint": "eslint .",
     "dev": "tsx watch src/server.ts",
     "start": "node src/server.ts",
     "db:migrate": "node-pg-migrate up -s public -s extensions --ignore-pattern '\\..*|.*\\.md' --no-verbose",

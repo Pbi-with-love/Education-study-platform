@@ -1,0 +1,29 @@
+import type { Pool } from '../../platform/db.ts';
+import type { RoomSocket } from '../../platform/socket.ts';
+import { createRoomService } from './service.ts';
+import { createRoomRepository } from './repository.ts';
+import { createTopicService } from './topics.ts';
+import { createHttp } from './http.ts';
+import { registerClose } from './socket.ts';
+export { roomClosedError, type RoomView, type RoomSessions } from './service.ts';
+export function createRoomsModule({
+  pool,
+  ...deps
+}: { pool: Pool } & Omit<Parameters<typeof createRoomService>[0], 'repo'>) {
+  const repo = createRoomRepository(pool);
+  const service = createRoomService({ repo, ...deps });
+  const { admitMember, touchMember, isActive, isHost, roomTitles, topicsByIds, countJoinedRooms } =
+    service;
+  return {
+    ...createHttp(service, createTopicService({ repo })),
+    registerSocket: (socket: RoomSocket) => registerClose(socket, service.closeRoom),
+    admitMember,
+    touchMember,
+    isActive,
+    isHost,
+    roomTitles,
+    topicsByIds,
+    countJoinedRooms,
+  };
+}
+export type Rooms = ReturnType<typeof createRoomsModule>;

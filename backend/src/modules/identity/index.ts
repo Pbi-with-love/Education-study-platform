@@ -1,0 +1,29 @@
+import type { Pool } from '../../platform/db.ts';
+import type { config as settings } from '../../platform/config.ts';
+import { createTokens } from './tokens.ts';
+import { createHttp } from './http.ts';
+import { createAuthRepository } from './repository.ts';
+import { createAuthService } from './service.ts';
+import { createProfileService } from './profile.ts';
+export { defaultAvatarUrl, type PublicProfile } from './profile.ts';
+export function createIdentityModule({
+  pool,
+  config,
+  ensureRedis,
+}: {
+  pool: Pool;
+  config: typeof settings;
+  ensureRedis: Parameters<typeof createTokens>[0]['ensureRedis'];
+}) {
+  const repo = createAuthRepository(pool);
+  const auth = createAuthService({ repo, tokens: createTokens({ config, ensureRedis }) });
+  const profile = createProfileService(repo);
+  return {
+    ...createHttp(auth, profile, config.nodeEnv === 'production'),
+    authenticateSocket: auth.authenticateSocket,
+    publicProfiles: profile.publicProfiles,
+    ownProfile: profile.ownProfile,
+  };
+}
+export type Identity = ReturnType<typeof createIdentityModule>;
+export type OwnProfile = Awaited<ReturnType<Identity['ownProfile']>>;

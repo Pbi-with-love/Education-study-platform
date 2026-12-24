@@ -1,0 +1,83 @@
+import type { AuthRepository } from './repository.ts';
+import type { Database } from '../../platform/db.ts';
+import { HttpError } from '../../platform/httpError.ts';
+export type PublicProfile = { username: string; displayName: string; avatarUrl: string | null };
+export function defaultAvatarUrl(seed: string) {
+  return `https://api.dicebear.com/7.x/avataaars/svg?seed=${seed}`;
+}
+export function createProfileService(repo: AuthRepository) {
+  async function publicProfiles(ids: string[], tx?: Database) {
+    const profiles = new Map<string, PublicProfile>();
+    if (!ids.length) return profiles;
+    const result = await (tx ? repo.within(tx) : repo).profiles([...new Set(ids)]);
+    for (const row of result.rows)
+      profiles.set(row.user_id, {
+        username: row.username,
+        displayName: row.display_name,
+        avatarUrl: row.avatar_url,
+      });
+    return profiles;
+  }
+  async function ownProfile(userId: string) {
+    const userResult = await repo.profile(userId);
+
+    if (userResult.rowCount === 0) {
+      throw new HttpError('User not found.', 404);
+    }
+
+    const row = userResult.rows[0];
+
+    return {
+      id: row.id,
+      email: row.email,
+      username: row.username,
+      displayName: row.display_name,
+      avatarUrl: row.avatar_url || defaultAvatarUrl(row.id),
+      bio: row.bio,
+      headline: row.headline,
+      level: row.level || 1,
+      reputationScore: row.reputation_score || 0,
+    };
+  }
+  async function updateUserProfile(
+    userId: string,
+    {
+      displayName,
+      bio,
+      headline,
+      username,
+    }: { displayName?: string; bio?: string; headline?: string; username?: string },
+  ) {
+    const update = (client: Pick<AuthRepository, 'update'>) =>
+      client.update(displayName || null, bio || null, headline || null, username || null, userId);
+
+    let result;
+    try {
+      result = username === undefined ? await update(repo) : await repo.transaction(update);
+    } catch (error) {
+      if (username !== undefined && (error as { code?: string }).code === '23505')
+        throw new HttpError('Username is already taken.', 409);
+      throw error;
+    }
+    if (result.rowCount === 0) {
+      throw new HttpError('User not found.', 404);
+    }
+
+    const row = result.rows[0];
+    return {
+      ok: true,
+      user: {
+        userId: row.user_id,
+        username: row.username,
+        displayName: row.display_name,
+        bio: row.bio,
+        headline: row.headline,
+        avatarUrl: row.avatar_url,
+        level: row.level,
+        reputationScore: row.reputation_score,
+      },
+    };
+  }
+
+  return { publicProfiles, ownProfile, updateUserProfile };
+}

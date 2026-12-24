@@ -1,0 +1,119 @@
+import { readFileSync, readdirSync } from 'node:fs';
+import { join, dirname, relative } from 'node:path';
+import { test, expect } from 'vitest';
+
+const order = ['identity', 'rooms', 'sessions', 'discussion', 'progress'];
+const owners: Record<string, string> = {
+  users: 'identity',
+  user_profiles: 'identity',
+  user_settings: 'identity',
+  study_rooms: 'rooms',
+  room_members: 'rooms',
+  room_topics: 'rooms',
+  topics: 'rooms',
+  room_sessions: 'sessions',
+  session_participants: 'sessions',
+  pomodoro_cycles: 'sessions',
+  room_messages: 'discussion',
+  message_reactions: 'discussion',
+  user_daily_metrics: 'progress',
+  user_topic_progress: 'progress',
+  achievements: 'progress',
+  user_achievements: 'progress',
+  activity_feed: 'progress',
+};
+function violations(files: Record<string, string>) {
+  const errors: string[] = [];
+  const graph = new Map<string, string[]>();
+  const entries = new Set(Object.keys(files).map((path) => path.split('/')[0]));
+  if ([...entries].sort().join() !== 'main,modules,platform,server.ts') errors.push('root');
+  for (const [path, source] of Object.entries(files)) {
+    const [root, name, file] = path.split('/');
+    const module = root === 'modules' ? name : undefined;
+    const edges: string[] = [];
+    graph.set(path, edges);
+    for (const [, spec] of source.matchAll(
+      /\b(?:import\s*(?:\(\s*)?|(?:import|export)\s+[^;'"]*?\bfrom\s*)['"]([^'"]+)['"]/g,
+    )) {
+      if (
+        module &&
+        !/^(?:(?:.*\.)?(?:http|socket)|repository|index)\.ts$/.test(file) &&
+        ['express', 'pg', 'socket.io'].includes(spec)
+      )
+        errors.push('layer ' + path);
+      if (!spec.startsWith('.')) continue;
+      const target = join(dirname(path), spec);
+      edges.push(target);
+      const [folder, other] = target.split('/');
+      if (root === 'platform' && ['main', 'modules'].includes(folder)) errors.push('platform ' + path);
+      if (module && folder === 'main') errors.push('direction ' + path);
+      if (folder !== 'modules' || module === other) continue;
+      if (target !== 'modules/' + other + '/index.ts') errors.push('door ' + path);
+      if (module && order.indexOf(other) >= order.indexOf(module)) errors.push('direction ' + path);
+    }
+    for (const [, table] of source
+      .toLowerCase()
+      .matchAll(/\b(?:from|join|into|update|table)\s+(?:public\.)?"?(\w+)/g)) {
+      if (owners[table] && path !== 'modules/' + owners[table] + '/repository.ts')
+        errors.push('owner ' + path + ' ' + table);
+    }
+    if (/\.query\s*(?:<|\()/.test(source) && root !== 'platform' && file !== 'repository.ts')
+      errors.push('query ' + path);
+  }
+  const visiting = new Set<string>(),
+    done = new Set<string>();
+  function visit(path: string) {
+    if (visiting.has(path)) errors.push('cycle ' + path);
+    if (done.has(path)) return;
+    done.add(path);
+    visiting.add(path);
+    graph.get(path)?.forEach(visit);
+    visiting.delete(path);
+  }
+  graph.forEach((_, path) => visit(path));
+  return errors;
+}
+test('backend boundaries', () => {
+  const files: Record<string, string> = {};
+  function walk(dir: string) {
+    for (const item of readdirSync(dir, { withFileTypes: true })) {
+      const path = join(dir, item.name);
+      if (item.isDirectory()) walk(path);
+      else files[relative('src', path)] = readFileSync(path, 'utf8');
+    }
+  }
+  walk('src');
+  expect(readdirSync('src').sort()).toEqual(['main', 'modules', 'platform', 'server.ts']);
+  expect(violations(files)).toEqual([]);
+});
+test('every migrated table has an owner', () => {
+  for (const file of readdirSync('migrations').filter((x) => x.endsWith('.sql'))) {
+    for (const [, name] of readFileSync(join('migrations', file), 'utf8').matchAll(
+      /create\s+table\s+(?:if\s+not\s+exists\s+)?(?:public\.)?"?(\w+)/gi,
+    ))
+      expect(owners[name], name).toBeDefined();
+  }
+});
+const planted: Record<string, Record<string, string>> = {
+  door: { 'modules/rooms/service.ts': "export {x} from '../identity/repository.ts'" },
+  direction: { 'modules/rooms/index.ts': "import('../sessions/index.ts')" },
+  'main import': { 'modules/rooms/service.ts': "import '../../main/app.ts'" },
+  cycle: { 'main/a.ts': "import './b.ts'", 'main/b.ts': "import './a.ts'" },
+  owner: { 'modules/discussion/repository.ts': 'SELECT * FROM user_profiles' },
+  query: { 'modules/rooms/service.ts': 'db.query()' },
+  layer: { 'modules/sessions/service.ts': "import type {Server} from 'socket.io'" },
+  platform: { 'platform/http.ts': "import '../modules/identity/index.ts'" },
+  root: { 'services/x.ts': '' },
+};
+for (const [rule, sample] of Object.entries(planted))
+  test('detects ' + rule, () => {
+    expect(
+      violations({
+        'main/app.ts': '',
+        'platform/db.ts': '',
+        'server.ts': '',
+        'modules/identity/index.ts': '',
+        ...sample,
+      }).map((x) => x.split(' ')[0]),
+    ).toContain(rule === 'main import' ? 'direction' : rule);
+  });

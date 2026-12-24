@@ -1,6 +1,5 @@
 import { expect, test, vi } from 'vitest';
-import type { Response } from 'express';
-import { createAuthService } from '../../src/services/authService.ts';
+import { createAuthService } from '../../src/modules/identity/service.ts';
 import { rows, fake } from './fakes.ts';
 test('authentication looks up the signed subject and returns the active profile', async () => {
   const profile = {
@@ -34,11 +33,10 @@ test('authentication looks up the signed subject and returns the active profile'
 });
 test('rejects short passwords and missing accounts', async () => {
   const auth = createAuthService({ repo: fake({ byEmail: () => rows<never>() }), tokens: fake({}) });
-  const res = fake<Response>({});
-  await expect(auth.registerUser(res, { email: 'a', password: 'short' })).rejects.toMatchObject({
+  await expect(auth.registerUser({ email: 'a', password: 'short' })).rejects.toMatchObject({
     status: 400,
   });
-  await expect(auth.loginUser(res, { email: 'a', password: 'password' })).rejects.toMatchObject({
+  await expect(auth.loginUser({ email: 'a', password: 'password' })).rejects.toMatchObject({
     status: 401,
     message: 'Invalid credentials.',
   });

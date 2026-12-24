@@ -1,5 +1,5 @@
-import { createPool } from '../src/db.ts';
-import { config } from '../src/config.ts';
+import { createPool } from '../src/platform/db.ts';
+import { config } from '../src/platform/config.ts';
 
 const pool = createPool(config.databaseUrl, config.nodeEnv === 'production');
 
@@ -115,4 +115,4 @@ async function seed() {
   }
 }
 
-seed();
+await seed();

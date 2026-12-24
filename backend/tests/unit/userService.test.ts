@@ -1,19 +1,23 @@
 import { expect, test } from 'vitest';
-import { createUserService } from '../../src/services/userService.ts';
+import { createProgressService } from '../../src/modules/progress/service.ts';
 import { rows, fake } from './fakes.ts';
 const totals = {
-  rooms: () => rows({ count: '2' }),
-  total: () => rows({ total_minutes: '30' }),
-  stats: () => rows({ rooms_joined: '2', messages_sent: '0', achievement_count: '0' }),
+  identity: fake<Parameters<typeof createProgressService>[0]['identity']>({}),
+  rooms: { countJoinedRooms: async () => 2, topicsByIds: async () => new Map() },
+  discussion: { countMessages: async () => 0 },
+  sessions: {
+    totalStudyMinutes: async () => 30,
+    studyMinutesByDay: async () => [
+      { date: date(2), minutes: 20 },
+      { date: date(1), minutes: 10 },
+    ],
+  },
 };
 const date = (i: number) => '2025-01-0' + i;
 test('uses session durations and estimates focus if daily metrics are absent', async () => {
-  const service = createUserService({
-    repo: fake({
-      ...totals,
-      daily: () => rows<never>(),
-      durations: () => rows({ date: date(2), minutes: '20' }, { date: date(1), minutes: '10' }),
-    }),
+  const service = createProgressService({
+    ...totals,
+    repo: fake({ daily: () => rows<never>() }),
   });
   expect(await service.getUserMetrics('u')).toEqual({
     ok: true,
@@ -39,7 +43,7 @@ test('streak ends at first miss, focus still includes earlier rows', async () =>
         streak_day_hit: i !== 2,
       })),
     );
-  const service = createUserService({ repo: fake({ ...totals, daily }) });
+  const service = createProgressService({ ...totals, repo: fake({ daily }) });
   expect(await service.getUserMetrics('u')).toEqual({
     ok: true,
     totalMinutes: 30,
