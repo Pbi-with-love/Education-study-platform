@@ -3,10 +3,17 @@ import {
   clientEventSchemas, deleteAccountSchema, createRoomSchema, leaveRoomSchema, loginSchema,
   registerSchema, updateProfileSchema, joinRoomSchema, memberCommandSchema,
   onboardingSchema, reportSchema, refreshSchema, messagesQuerySchema, roomsQuerySchema, previewQuerySchema,
+  createGroupSchema, updateGroupSchema, groupRoleSchema, groupOwnerSchema, groupInviteSchema, groupMemberParamsSchema,
 } from '../src/index.ts';
 
 const credentials = { email: 'a', password: '12345678' };
 const http = [
+  ['create group', createGroupSchema, { name: 'a', icon: 'book', color: 'blue' }, { name: ' ', icon: 'book', color: 'blue' }],
+  ['edit group', updateGroupSchema, {}, { icon: 'skull' }],
+  ['group role', groupRoleSchema, { role: 'moderator' }, { role: 'owner' }],
+  ['group owner', groupOwnerSchema, { userId: crypto.randomUUID() }, { userId: 'x' }],
+  ['group invitation', groupInviteSchema, { username: 'a' }, { username: 'x'.repeat(51) }],
+  ['group member path', groupMemberParamsSchema, { groupId: crypto.randomUUID(), userId: crypto.randomUUID() }, { groupId: 'x' }],
   ['delete account', deleteAccountSchema, { password: 'a' }, { password: '' }],
   ['onboarding', onboardingSchema, { topicIds: [crypto.randomUUID()], level: 'advanced' }, { topicIds: [] }],
   ['skip', onboardingSchema, { skip: true, timeZone: 'UTC' }, { skip: false }],

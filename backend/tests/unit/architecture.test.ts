@@ -2,11 +2,14 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { join, dirname, relative } from 'node:path';
 import { test, expect } from 'vitest';
 
-const order = ['identity', 'rooms', 'sessions', 'discussion', 'progress'];
+const order = ['identity', 'groups', 'rooms', 'sessions', 'discussion', 'progress'];
 const owners: Record<string, string> = {
   users: 'identity',
   user_profiles: 'identity',
   user_settings: 'identity',
+  study_groups: 'groups',
+  group_members: 'groups',
+  group_invitations: 'groups',
   study_rooms: 'rooms',
   room_invites: 'rooms',
   reports: 'rooms',

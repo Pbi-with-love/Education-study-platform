@@ -6,8 +6,8 @@ test('export requires authentication and starts with empty lists', async () => {
   await api.get(path).expect(401);
   const me = await register();
   const { body } = await api.get(path).set(me.auth).expect(200);
-  expect(Object.keys(body).sort()).toEqual(['discussion', 'identity', 'progress', 'rooms', 'sessions']);
-  for (const key of ['discussion', 'progress', 'rooms', 'sessions'])
+  expect(Object.keys(body).sort()).toEqual(['discussion', 'groups', 'identity', 'progress', 'rooms', 'sessions']);
+  for (const key of ['discussion', 'groups', 'progress', 'rooms', 'sessions'])
     for (const value of Object.values(body[key])) expect(value).toEqual([]);
 });
 
