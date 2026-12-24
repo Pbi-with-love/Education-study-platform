@@ -39,6 +39,7 @@ const StudyRoom: React.FC<StudyRoomProps> = ({
   const [chatInput, setChatInput] = useState('');
   const [chatContext, setChatContext] = useState('💬');
   const [showPomodoroMenu, setShowPomodoroMenu] = useState(false);
+  const [autoOpenInvite, setAutoOpenInvite] = useState(false);
 
   const setErrorMessage = roomCtx.setErrorMessage;
   useEffect(() => {
@@ -96,7 +97,10 @@ const StudyRoom: React.FC<StudyRoomProps> = ({
             microphone: getPreference('microphone', false),
           });
     setActiveTab('video');
-    await roomCtx.enterRoom(targetRoomId, lurk, rememberedWishes, code);
+    const entered = await roomCtx.enterRoom(targetRoomId, lurk, rememberedWishes, code);
+    if (!entered) {
+      setAutoOpenInvite(false);
+    }
   }
 
   async function handleCreateRoom(payload: CreateRoomPayload): Promise<void> {
@@ -107,8 +111,12 @@ const StudyRoom: React.FC<StudyRoomProps> = ({
       lobbyState.setCreateForm(initialCreateForm);
       await lobbyState.loadLobby();
       void queryClient.invalidateQueries({ queryKey: ['topics'] });
+      if (data.room.visibility !== 'public') {
+        setAutoOpenInvite(true);
+      }
       await handleEnterRoom(data.room.id);
     } catch (error) {
+      setAutoOpenInvite(false);
       setErrorMessage(errorText(error));
     } finally {
       lobbyState.setIsCreatingRoom(false);
@@ -251,6 +259,8 @@ const StudyRoom: React.FC<StudyRoomProps> = ({
       onReaction={(msgId, reaction) => void roomCtx.toggleReaction(msgId, reaction)}
       onRetryMessage={roomCtx.retryMessage}
       onDeleteMessage={roomCtx.deleteOutboxMessage}
+      autoOpenInvite={autoOpenInvite}
+      onConsumeAutoOpenInvite={() => setAutoOpenInvite(false)}
     />
   );
 };

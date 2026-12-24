@@ -15,12 +15,14 @@ import type {
   RoomPhase,
 } from '@nexus/contracts';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../../../components/ui/tabs';
+import { useRoomAccess } from '../hooks/useRoomAccess';
 import { ROOM_MESSAGES } from '../state/messages';
 import { openCount } from '../state/questions';
 import { useRoom, type CommandResult } from '../state/RoomProvider';
 import type { ConnectionState, OutboxMessage, RoomMessage } from '../state/roomReducer';
 import type { MobileTab, RoomParticipant } from '../types';
 import { RoomHeader } from './RoomHeader';
+import { RoomDialogs, type RoomDialogState } from './RoomDialogs';
 import { ParticipantsSidebar } from './ParticipantsSidebar';
 import { VideoGrid } from './VideoGrid';
 import { ChatPanel } from './ChatPanel';
@@ -85,6 +87,8 @@ interface ActiveRoomViewProps {
   onReaction: (messageId: string, reaction: ReactionType) => void;
   onRetryMessage: (localId: string) => void;
   onDeleteMessage: (localId: string) => void;
+  autoOpenInvite?: boolean;
+  onConsumeAutoOpenInvite?: () => void;
 }
 
 export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
@@ -143,6 +147,8 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
   onReaction,
   onRetryMessage,
   onDeleteMessage,
+  autoOpenInvite = false,
+  onConsumeAutoOpenInvite,
 }) => {
   const {
     hasOlder,
@@ -156,7 +162,36 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
     focusFolded,
     focusHolding,
     openPanel,
+    myRole,
   } = useRoom();
+  const isStaff = myRole === 'host' || myRole === 'moderator';
+  const [dialog, setDialog] = useState<RoomDialogState>(null);
+
+  useEffect(() => {
+    if (autoOpenInvite && room.visibility !== 'public' && isStaff) {
+      setDialog({ kind: 'invite' });
+      onConsumeAutoOpenInvite?.();
+    }
+  }, [autoOpenInvite, isStaff, onConsumeAutoOpenInvite, room.visibility]);
+
+  useEffect(() => {
+    if (!dialog) return;
+    if (dialog.kind === 'invite' && room.visibility !== 'public' && !isStaff) {
+      setDialog(null);
+    } else if (dialog.kind === 'manage' && !isStaff) {
+      setDialog(null);
+    }
+  }, [dialog, isStaff, room.visibility]);
+
+  const access = useRoomAccess({
+    roomId: room.id,
+    isStaff,
+    accessEnabled:
+      isActive &&
+      isStaff &&
+      ((dialog?.kind === 'invite' && room.visibility !== 'public') || dialog?.kind === 'manage'),
+    reportsEnabled: isActive && isStaff && dialog?.kind === 'manage',
+  });
   const isReconnecting = connection === 'reconnecting';
   const [dismissedSessionId, setDismissedSessionId] = useState<string | null>(null);
   const [isGoalFormOpen, setIsGoalFormOpen] = useState(false);
@@ -263,6 +298,9 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
         isClosingRoom={isClosingRoom}
         onCloseRoom={onCloseRoom}
         onLeaveRoom={onLeaveRoom}
+        isStaff={isStaff}
+        onOpenInvite={() => setDialog({ kind: 'invite' })}
+        onOpenManage={() => setDialog({ kind: 'manage' })}
       />
 
       <div
@@ -478,6 +516,15 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
           />
         )}
       </div>
+
+      <RoomDialogs
+        isActive={isActive}
+        room={room}
+        isStaff={isStaff}
+        dialog={dialog}
+        access={access}
+        onClose={() => setDialog(null)}
+      />
     </div>
   );
 };

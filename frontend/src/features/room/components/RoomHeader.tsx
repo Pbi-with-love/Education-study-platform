@@ -32,6 +32,7 @@ import {
 import { isBreakLive, timerName } from '../state/rhythm';
 import { useRoom } from '../state/RoomProvider';
 import { FocusSwitch } from './focus/FocusSwitch';
+import { RoomActions } from './RoomActions';
 
 interface RoomHeaderProps {
   room: Room;
@@ -54,6 +55,9 @@ interface RoomHeaderProps {
   isClosingRoom: boolean;
   onCloseRoom: () => void;
   onLeaveRoom: () => void;
+  isStaff: boolean;
+  onOpenInvite: () => void;
+  onOpenManage: () => void;
 }
 
 export const RoomHeader: React.FC<RoomHeaderProps> = ({
@@ -77,6 +81,9 @@ export const RoomHeader: React.FC<RoomHeaderProps> = ({
   isClosingRoom,
   onCloseRoom,
   onLeaveRoom,
+  isStaff,
+  onOpenInvite,
+  onOpenManage,
 }) => {
   const { viewerCount, isOlderTab, focusEnabled, setFocusEnabled } = useRoom();
   const description = isBreakLive(pomodoroState)
@@ -231,7 +238,13 @@ export const RoomHeader: React.FC<RoomHeaderProps> = ({
             )}
           </div>
 
-          <div className="col-start-2 row-start-1 justify-self-end">
+          <div className="col-start-2 row-start-1 justify-self-end flex items-center gap-2">
+            <RoomActions
+              isPrivate={room.visibility !== 'public'}
+              isStaff={isStaff}
+              onOpenInvite={onOpenInvite}
+              onOpenManage={onOpenManage}
+            />
             <Button type="button" variant="destructive" onClick={onLeaveRoom}>
               Leave
             </Button>
