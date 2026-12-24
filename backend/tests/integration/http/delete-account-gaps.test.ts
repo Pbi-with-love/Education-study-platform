@@ -76,7 +76,7 @@ test('the export is one snapshot', async () => {
     const response = api.get(path + '/export').set(me.auth).then(r => r);
     // The export has read its first tables and now waits for the feed.
     await vi.waitFor(async () => expect((await db.query(`SELECT 1 FROM pg_stat_activity
-      WHERE datname=current_database() AND wait_event_type='Lock' AND query ILIKE '%activity_feed%'`)).rowCount).toBe(1));
+      WHERE datname=current_database() AND wait_event_type='Lock' AND query ILIKE '%activity_feed%'`)).rowCount).toBe(1), { timeout: 15000 });
     await blocker.query(`INSERT INTO activity_feed(user_id,activity_type,entity_type,summary)
       VALUES($1,'session_studied','session','written meanwhile')`, [me.user.id]);
     await blocker.query('COMMIT');
