@@ -416,7 +416,7 @@ test.describe('Redesign invariants (Spec 031b)', () => {
         const height = width === 375 ? 812 : width === 768 ? 1024 : 900;
         await page.setViewportSize({ width, height });
         await page.goto(p.path);
-        await expect(page.getByText(p.title).first()).toBeVisible();
+        await expect(page.locator('[role="main"]').getByText(p.title).first()).toBeVisible();
         await waitForPageReady(page);
 
         await assertNoHorizontalOverflow(page, `${p.path}@${width}`);
