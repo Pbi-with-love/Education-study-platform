@@ -1,0 +1,63 @@
+export type ErrorTexts = Readonly<Record<string, string | undefined>>;
+
+const GENERAL: ErrorTexts = {
+  BANNED: 'You are banned from this room.',
+  INVITE_REQUIRED: 'This room is private. You need an invite link.',
+  INVITE_INVALID: 'This invite link no longer works. Ask the host for a new one.',
+  ROOM_FULL: 'This room is full right now.',
+  ROOM_CLOSED: 'This room is closed.',
+  ROOM_NOT_FOUND: 'We could not find this room.',
+  NOT_HOST: 'Only the host can do this.',
+  NOT_MODERATOR: 'Only the host and moderators can do this.',
+  NOT_CONTROLLER: 'Someone else controls the room right now.',
+  INVALID_TARGET: 'You cannot do this to the host or to yourself.',
+  MEMBER_NOT_FOUND: 'This person is no longer in the room.',
+  INVITE_NOT_FOUND: 'This invite link does not exist any more.',
+  NOT_A_MEMBER: 'You are not in this room any more. Join it again.',
+  NOT_IN_ROOM: 'You are not in this room any more. Join it again.',
+  READ_ONLY: 'You are only watching. Join the room to take part.',
+  CHAT_LOCKED: 'Chat is closed in the Problem phase. It opens in the next phase or in a break.',
+  NOT_YOUR_MESSAGE: 'You cannot delete this.',
+  NOT_YOUR_QUESTION: 'You cannot delete this.',
+  RATE_LIMITED: 'Too many tries. Wait a moment and try again.',
+  UNAUTHENTICATED: 'Please log in again.',
+  INTERNAL: 'Something went wrong on our side. Please try again.',
+};
+
+export function errorText(error: unknown, overrides: ErrorTexts = {}): string {
+  const record =
+    typeof error === 'object' && error !== null
+      ? (error as Record<string, unknown>)
+      : null;
+
+  const code =
+    record && Object.hasOwn(record, 'code') && typeof record.code === 'string'
+      ? record.code
+      : undefined;
+  const status =
+    record && Object.hasOwn(record, 'status') && typeof record.status === 'number'
+      ? record.status
+      : undefined;
+  const message =
+    record && Object.hasOwn(record, 'message') && typeof record.message === 'string'
+      ? record.message
+      : undefined;
+
+  if (code) {
+    if (Object.hasOwn(overrides, code)) {
+      const override = overrides[code];
+      if (override) return override;
+    }
+
+    if (Object.hasOwn(GENERAL, code)) {
+      const general = GENERAL[code];
+      if (general) return general;
+    }
+  }
+
+  if (message && (code || typeof status === 'number')) {
+    return message;
+  }
+
+  return 'Something went wrong. Please try again.';
+}
