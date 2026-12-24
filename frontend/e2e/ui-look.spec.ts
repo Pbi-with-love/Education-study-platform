@@ -31,6 +31,9 @@ test.describe('UI visual baselines (Spec 021)', () => {
     await loginToExplore(page);
     await page.locator('button', { hasText: 'Profile' }).first().click();
     await expect(page.getByRole('button', { name: /Edit Neural Profile/i })).toBeVisible();
+    await expect(page.getByText('Explore the Network')).toHaveCount(0);
+    await expect(page.locator('[role="main"] > div:not(.hidden)').first()).toHaveCSS('opacity', '1');
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
     await page.getByRole('button', { name: /Edit Neural Profile/i }).click();
     await expect(page.getByRole('dialog')).toBeVisible();
     await settleAnimations(page);
