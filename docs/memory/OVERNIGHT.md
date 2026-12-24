@@ -45,6 +45,7 @@ Stretch target 25 of 34 insights by morning, run on the normal cycle without ask
 - Follow and feed (042): following needs no approval, but only people who share something can be followed; there is no app-wide block, removing a follower keeps them out quietly; goals are shared as a count, not their text; follower lists are private, counts are public. OK?
 - Study buddies (043): only people who also share something (042) take part; the usual part of the day counts public rooms only; 5 people per 7 days, dismissed people never come back. OK?
 - Q&A board (044): nobody inside the app looks at board reports; 3 reports from accounts at least 7 days old put a text behind a click-to-show cover. The asker may remove answers under their question. Questions from private rooms may go on the board, by their asker only, without a hint of the room. A deleted account's questions stay without a name; withdrawing a question erases its answers. OK?
+- Posts (045): editing a post asks the quoted people again and hides their words until they agree; "notable this week" needs 5 helpful marks from accounts at least 7 days old, so it is often empty at first; posts are public at once and are erased with the author's account. OK?
 
 ## State at 06:12 (the orchestrator hit its Claude usage limit)
 - Merged: 012, 013, 014, 014b, 015, 015b, 020, 021, 031 (9 specs). Insights complete: 0 of 34.
@@ -52,3 +53,4 @@ Stretch target 25 of 34 insights by morning, run on the normal cycle without ask
 - Specs 042, 043, 044 written. 045 was started and stopped: write it again (posts from discussions, migration 0021).
 - Next: 016 implementer in the same worktree, then verifier, reviewer, shipper; Astra again from 08:11. Review 031b when it reports, then 031c, then 022.
 - Run backend tests alone: one login test is slow under parallel load.
+- 08:23: resumed after the limit reset. 045 is written. 016: red tests d1e5d2b by Sonnet, Astra implements (Codex quota is back). 031b: review round 1 failed on 11 small points, Neon fixes them.
