@@ -3,7 +3,7 @@ import { connect, createServer, type Socket } from 'node:net';
 import express from 'express';
 import cookieParser from 'cookie-parser';
 import request from 'supertest';
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 import { db, register } from '../../helpers/fixtures.ts';
 import { redisUrl } from '../../helpers/env.ts';
 import { createIdentityModule } from '../../../src/modules/identity/index.ts';
@@ -85,5 +85,87 @@ test.each(['login', 'refresh'])('%s times out on a silent connection and recover
     server.close();
     await redis.quit();
     proxy.close();
+  }
+});
+
+async function silenceable() {
+  const target = new URL(redisUrl);
+  const clients: Socket[] = [];
+  const upstreams: Socket[] = [];
+  const proxy = createServer(client => {
+    const upstream = connect(Number(target.port), target.hostname);
+    clients.push(client);
+    upstreams.push(upstream);
+    client.on('error', () => upstream.destroy());
+    client.pipe(upstream).pipe(client);
+  }).listen(0, '127.0.0.1');
+  await once(proxy, 'listening');
+  const address = proxy.address();
+  if (!address || typeof address === 'string') throw Error('No proxy port');
+  const local = new URL(redisUrl);
+  local.port = String(address.port);
+  const ensure = createRedis(local.href);
+  const redis = await ensure();
+  const unhandled: unknown[] = [];
+  const record = (reason: unknown) => { unhandled.push(reason); };
+  process.on('unhandledRejection', record);
+  return {
+    ensure, redis, upstreams, unhandled,
+    async close() {
+      process.off('unhandledRejection', record);
+      if (redis.isOpen) await redis.disconnect();
+      [...clients, ...upstreams].forEach(socket => socket.destroy());
+      proxy.close();
+    },
+  };
+}
+
+// The connection goes silent for one lone login: before the count, before the tokens, before the release.
+test.each(['count', 'login', 'release'])('lone login answers in time when Redis goes silent before the %s', async (step) => {
+  const { credentials } = await register();
+  const { ensure, redis, upstreams, unhandled, close } = await silenceable();
+  const silence = () => { upstreams[0].pause(); };
+  let calls = 0;
+  const server = await application(async () => {
+    const call = ++calls;
+    const client = await ensure();
+    // Call 1 is the limiter (ping already answered), call 2 the token store.
+    if (step === 'count' && call === 1) silence();
+    if (step === 'login' && call === 2) silence();
+    return client;
+  });
+  if (step === 'release') {
+    const release = redis.eval.bind(redis);
+    vi.spyOn(redis, 'eval').mockImplementationOnce((...args) => { silence(); return release(...args); });
+  }
+  try {
+    const res = await request(server).post(auth + '/login').send(credentials).timeout(3000).expect(200);
+    expect(res.body.accessToken).toEqual(expect.any(String));
+    expect(unhandled).toEqual([]);
+  } finally {
+    server.close();
+    await close();
+  }
+});
+
+test('a connection that never answers again is dropped once and replaced', async () => {
+  const { res } = await register();
+  const cookie = res.headers['set-cookie'][0].split(';')[0];
+  const { ensure, redis, upstreams, unhandled, close } = await silenceable();
+  const server = await application(ensure);
+  const refresh = () => request(server).post(auth + '/refresh').set('Cookie', cookie).timeout(3000);
+  const disconnect = vi.spyOn(redis, 'disconnect');
+  try {
+    upstreams[0].pause();
+    await Promise.all(Array.from({ length: 5 }, () => refresh().expect(500)));
+    expect(disconnect).toHaveBeenCalledTimes(1);
+    const recovered = await refresh().expect(200);
+    expect(recovered.headers['set-cookie'][0]).toMatch(/^refresh_token=[^;]+;/);
+    expect(upstreams).toHaveLength(2);
+    expect(disconnect).toHaveBeenCalledTimes(1);
+    expect(unhandled).toEqual([]);
+  } finally {
+    server.close();
+    await close();
   }
 });
