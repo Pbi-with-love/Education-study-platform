@@ -11,7 +11,16 @@ const pool = createPool(databaseUrl, false);
 afterAll(() => Promise.all([db.end(), pool.end()]));
 const events = () => import('../../../src/platform/events.ts');
 
-type Progress = Parameters<typeof createProgressModule>[0];
+const fakes = {
+  rooms: {
+    primaryTopics: async () => new Map(),
+    roomTitles: async (ids: string[]) => new Map(ids.map(id => [id, 'Study'])),
+    topicsByIds: async () => new Map(),
+    countJoinedRooms: async () => 0,
+  },
+  discussion: { countMessages: async () => 0 },
+  notifyUser: vi.fn(),
+};
 const sessions = createSessionsModule({ pool, rooms: {} } as unknown as Parameters<typeof createSessionsModule>[0]);
 const identity = createIdentityModule({ pool, config: {} } as unknown as Parameters<typeof createIdentityModule>[0]);
 const insert = async (sql: string, values: unknown[]) => (await db.query(sql + ' RETURNING id', values)).rows[0].id;
@@ -20,7 +29,7 @@ const skipWaiting = () => db.query('UPDATE domain_events SET processed_at=clock_
 
 test('a cycle completed after midnight gives its streak day to someone who left before midnight', async () => {
   const { recordEvents, processEvents } = await events();
-  const progress = createProgressModule({ pool, identity, sessions } as unknown as Progress);
+  const progress = createProgressModule({ pool, identity, sessions, ...fakes });
   await skipWaiting();
   const u = await user();
   const roomId = await insert("INSERT INTO study_rooms(title,slug) VALUES ('Study',$1)", [crypto.randomUUID()]);
@@ -61,11 +70,13 @@ test('a handler with several users locks them in sorted order', async () => {
   const progress = createProgressModule({
     pool,
     identity,
+    ...fakes,
     sessions: {
+      ...sessions,
       sessionUserIds: async (id: string) => (id === forward ? [low, high] : [high, low]),
       studyDays: async () => [],
     },
-  } as unknown as Progress);
+  });
   await skipWaiting();
   await recordEvents(db, [forward, backward].map((sessionId) =>
     ({ type: 'focus.completed', sessionId, payload: { startedAt: '2025-03-10T10:00:00.000Z' } })));

@@ -88,6 +88,7 @@ test('profile, updates, skill progress, activity, last session and achievements'
         id: str,
         activity_type: 'join',
         entity_type: 'room',
+        entity_id: null,
         summary: 'Joined',
         metadata: {},
         created_at: iso,

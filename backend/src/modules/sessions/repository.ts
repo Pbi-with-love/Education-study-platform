@@ -1,4 +1,4 @@
-import type { RoomPhase, PomodoroState, PomodoroCycleType } from '@nexus/contracts';
+import type { Goal, RoomPhase, PomodoroState, PomodoroCycleType } from '@nexus/contracts';
 import { transactional, type Pool, type Database } from '../../platform/db.ts';
 type Id = { id: string };
 
@@ -10,15 +10,17 @@ export type TimerRow = {
   remaining_ms: number | null;
 };
 
-// The stays of user $1 merged per session, and their overlap with each segment of a focus timer.
-const TIMES = `WITH mine AS (
-  SELECT p.session_id, s.room_id, max(COALESCE(p.left_at,p.last_seen_at)) AS last_end,
+// Merge stays per participant and session before intersecting them with focus segments.
+const times = (bySession = false) => `WITH mine AS (
+  SELECT p.session_id, s.room_id, p.user_id, s.started_at, s.ended_at,
+    min(p.joined_at) FILTER (WHERE p.last_seen_at>p.joined_at) AS arrival,
+    max(COALESCE(p.left_at,p.last_seen_at)) AS last_end,
     range_agg(tstzrange(p.joined_at, COALESCE(p.left_at,p.last_seen_at))) AS m
   FROM session_participants p JOIN room_sessions s ON s.id=p.session_id
-  WHERE p.user_id=$1 AND COALESCE(p.left_at,p.last_seen_at) >= p.joined_at
-  GROUP BY p.session_id, s.room_id
+  WHERE ${bySession ? 'p.session_id=$1' : 'p.user_id=$1'} AND COALESCE(p.left_at,p.last_seen_at) >= p.joined_at
+  GROUP BY p.session_id, p.user_id, s.id
 ), focus AS (
-  SELECT c.id AS cycle_id, c.session_id,
+  SELECT c.id AS cycle_id, c.session_id, mine.user_id,
     mine.m * tstzmultirange(tstzrange(g.started_at, GREATEST(g.started_at, COALESCE(g.ended_at,c.ends_at)))) AS m
   FROM mine
   JOIN pomodoro_cycles c ON c.session_id=mine.session_id AND c.cycle_type='focus'
@@ -45,6 +47,39 @@ function methods(db: Database) {
          WHERE s.room_id = $1 AND s.ended_at IS NULL AND p.left_at IS NULL`,
         [roomId, userId],
       );
+    },
+    goals(sessionId: string, userId?: string) {
+      return db.query<Goal & { userId: string }>(
+        `SELECT user_id AS "userId",id,body AS text,is_done AS done FROM session_goals
+         WHERE session_id=$1 AND ($2::uuid IS NULL OR user_id=$2) ORDER BY user_id,position`, [sessionId,userId]);
+    },
+    goalSummary(sessionId: string, userId: string) {
+      return db.query<{ goalsDone: number; goalsTotal: number; goals: Goal[] }>(
+        `SELECT count(*)::int AS "goalsTotal", count(*) FILTER (WHERE is_done)::int AS "goalsDone",
+           coalesce(json_agg(json_build_object('id',id,'text',body,'done',is_done) ORDER BY position)
+             FILTER (WHERE user_id=$2), '[]') AS goals
+         FROM session_goals WHERE session_id=$1`, [sessionId,userId]);
+    },
+    removeGoals(sessionId: string, userId: string, keep: string[]) {
+      return db.query('DELETE FROM session_goals WHERE session_id=$1 AND user_id=$2 AND id<>ALL($3::uuid[])',
+        [sessionId,userId,keep]);
+    },
+    addGoal(sessionId: string, userId: string, position: number, text: string) {
+      return db.query('INSERT INTO session_goals(session_id,user_id,position,body) VALUES($1,$2,$3,$4)',
+        [sessionId,userId,position,text]);
+    },
+    editGoal(id: string, position: number, text: string) {
+      return db.query('UPDATE session_goals SET position=$2,body=$3 WHERE id=$1', [id,position,text]);
+    },
+    toggleGoal(sessionId: string, userId: string, goalId: string, done: boolean) {
+      return db.query<{ first: boolean }>(
+        `WITH prior AS (
+           SELECT id,first_done_at FROM session_goals WHERE session_id=$1 AND user_id=$2 AND id=$3 AND is_done<>$4
+         )
+         UPDATE session_goals g SET is_done=$4,
+           first_done_at=CASE WHEN $4 THEN coalesce(g.first_done_at,clock_timestamp()) ELSE g.first_done_at END
+         FROM prior WHERE g.id=prior.id RETURNING $4 AND prior.first_done_at IS NULL AS first`,
+        [sessionId,userId,goalId,done]);
     },
     activeSession(roomId: string) {
       return db.query<Id>(
@@ -263,7 +298,7 @@ function methods(db: Database) {
     studyDays(userId: string, timeZone: string, since: Date | null) {
       // shortcut: reads the whole history of the user, filter by session once that is slow.
       return db.query<{ date: string; studyMinutes: number; focusMinutes: number; rooms: number; streakDay: boolean }>(
-        `${TIMES}, parts AS (
+        `${times()}, parts AS (
            SELECT d::date AS day, x.study, x.room_id,
              x.r * tstzrange(${midnight('d')}, ${midnight("d + interval '1 day'")}) AS r
            FROM (
@@ -294,25 +329,30 @@ function methods(db: Database) {
         [userId, timeZone, since],
       );
     },
-    studySessions(userId: string) {
+    studySessions(filter: { userId: string } | { sessionId: string }) {
+      const bySession = 'sessionId' in filter;
       return db.query<{
+        userId: string; startedAt: Date; endedAt: Date | null;
         sessionId: string; roomId: string; studySeconds: number; focusSeconds: number; lastEndedAt: Date;
         // Date loses the microseconds needed when writing the same timestamp back.
         lastEndedAtIso: string;
       }>(
-        `${TIMES}, focused AS (
-           SELECT session_id, range_agg(m) AS spans FROM focus GROUP BY session_id
+        `${times(bySession)}, focused AS (
+           SELECT session_id, user_id, range_agg(m) AS spans FROM focus GROUP BY session_id,user_id
          )
-         SELECT session_id AS "sessionId", room_id AS "roomId", last_end AS "lastEndedAt",
+         SELECT user_id AS "userId", started_at AS "startedAt", ended_at AS "endedAt",
+           session_id AS "sessionId", room_id AS "roomId", last_end AS "lastEndedAt",
            to_char(last_end AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "lastEndedAtIso",
            COALESCE((SELECT sum(extract(epoch FROM upper(r)-lower(r))) FROM unnest(m) r),0)::float8 AS "studySeconds",
            COALESCE((SELECT sum(extract(epoch FROM upper(r)-lower(r))) FROM unnest(spans) r),0)::float8 AS "focusSeconds"
-         FROM mine LEFT JOIN focused USING (session_id)`, [userId],
+         FROM mine LEFT JOIN focused USING (session_id,user_id)
+         ${bySession ? 'WHERE arrival IS NOT NULL ORDER BY arrival,user_id' : ''}`,
+        [bySession ? filter.sessionId : filter.userId],
       );
     },
     studyTotals(userId: string) {
       return db.query<{ studyMinutes: number; focusMinutes: number }>(
-        `${TIMES}, total AS (
+        `${times()}, total AS (
            SELECT (SELECT range_agg(m) FROM mine) AS study, (SELECT range_agg(m) FROM focus) AS focus
          )
          SELECT ${minutes('study')} AS "studyMinutes", ${minutes('focus')} AS "focusMinutes" FROM total`,

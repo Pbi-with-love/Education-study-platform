@@ -114,12 +114,13 @@ function methods(db: Database) {
         id: string;
         activity_type: string;
         entity_type: string;
+        entity_id: string | null;
         summary: string;
         metadata: unknown;
         created_at: Date;
         actor_user_id: string | null;
       }>(
-        `SELECT af.id, af.activity_type, af.entity_type, af.summary, af.metadata, af.created_at,
+        `SELECT af.id, af.activity_type, af.entity_type, af.entity_id, af.summary, af.metadata, af.created_at,
             af.actor_user_id
      FROM activity_feed af
      WHERE af.user_id = $1

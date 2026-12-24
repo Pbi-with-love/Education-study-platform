@@ -51,6 +51,8 @@ const answer = { ...signal, description: { type: 'answer', sdp: 'sdp' } };
 const events = {
   'room:join': [session, room],
   'room:leave': [{ ...room, sessionId: null }, { ...room, sessionId: 1 }],
+  'goal:set': [{ ...room, goals: [{ text: 'a' }] }, { ...room, goals: [{ id: 'bad', text: 'a' }] }],
+  'goal:toggle': [{ ...room, goalId: session.sessionId, done: true }, { ...room, goalId: session.sessionId, done: 1 }],
   'room:close': [room, { roomId: '' }],
   'room:phase:set': [{ ...room, phase: 'PROBLEM' }, { ...room, phase: 'unknown' }],
   'participant:status': [{ ...room, status: 'reading' }, { ...room, status: 'unknown' }],

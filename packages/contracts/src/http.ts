@@ -32,6 +32,7 @@ export const createRoomSchema = z.object({
 });
 export type CreateRoomPayload = z.infer<typeof createRoomSchema>;
 
+export const sessionParamsSchema = z.object({ sessionId: z.guid('Invalid sessionId.').toLowerCase() });
 export const roomParamsSchema = z.object({ roomId: z.guid('Invalid roomId.').toLowerCase() });
 export const inviteParamsSchema = z.object({ inviteId: z.guid('Invalid inviteId.') });
 export const memberParamsSchema = roomParamsSchema.extend({ userId: z.guid('Invalid userId.').toLowerCase() });
@@ -214,10 +215,22 @@ export interface SkillNode {
   totalMinutes: number;
 }
 
+export type Goal = { id: string; text: string; done: boolean };
+export interface SessionSummary {
+  sessionId: string;
+  startedAt: string;
+  endedAt: string | null;
+  room: { id: string; title: string; goalsDone: number; goalsTotal: number };
+  me: { studyMinutes: number; focusMinutes: number; goals: Goal[] };
+  participants: { userId: string; username: string; displayName: string; avatarUrl: string; focusMinutes: number }[];
+}
+export interface SessionSummaryResponse { ok: true; summary: SessionSummary; }
+
 export interface ActivityFeedItem {
   id: string;
   activity_type: string;
   entity_type: string;
+  entity_id: string | null;
   summary: string;
   metadata: Record<string, unknown>;
   created_at: string;

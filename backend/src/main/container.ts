@@ -75,6 +75,7 @@ export function createContainer(config: typeof settings) {
     authenticate: identity.authenticate,
     authRoutes: identity.authRoutes,
     inviteRoutes: rooms.inviteRoutes,
+    sessionRoutes: sessions.sessionRoutes,
     roomRoutes: [rooms.roomRoutes, sessions.roomRoutes, discussion.roomRoutes],
     userRoutes: [identity.userRoutes, rooms.userRoutes, progress.userRoutes],
     topicRoutes: rooms.topicRoutes,
