@@ -28,7 +28,7 @@ export function createApp({
     }),
   );
   app.use(cookieParser());
-  app.use(express.json());
+  const json = express.json();
 
   app.get('/health', async (req, res) => {
     res.json({
@@ -51,10 +51,10 @@ export function createApp({
     }
   });
 
-  app.use('/api/auth', authRoutes);
-  app.use('/api/rooms', authenticate, ...roomRoutes);
-  app.use('/api/users', authenticate, ...userRoutes);
-  app.use('/api/topics', authenticate, topicRoutes);
+  app.use('/api/auth', json, authRoutes);
+  app.use('/api/rooms', authenticate, json, ...roomRoutes);
+  app.use('/api/users', authenticate, json, ...userRoutes);
+  app.use('/api/topics', authenticate, json, topicRoutes);
 
   app.use(errorHandler);
   return app;

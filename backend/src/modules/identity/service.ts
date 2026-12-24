@@ -1,5 +1,5 @@
 import type { AuthRepository } from './repository.ts';
-import { HttpError } from '../../platform/httpError.ts';
+import { AppError } from '../../platform/appError.ts';
 import crypto from 'node:crypto';
 import bcrypt from 'bcryptjs';
 import { defaultAvatarUrl } from './profile.ts';
@@ -19,9 +19,13 @@ export function createAuthService({ repo, tokens }: { repo: AuthRepository; toke
     signAccessToken,
     verifyRefreshToken,
   } = tokens;
-  async function issueTokens(user: CurrentUser) {
+  async function issueTokens(user: CurrentUser, refreshing = false) {
     const accessToken = signAccessToken(user);
-    const refreshToken = await issueRefreshToken(user);
+    const refreshToken = await issueRefreshToken(user).catch((error) => {
+      if (refreshing) throw error;
+      console.error('Could not store refresh token', error);
+      return undefined;
+    });
     return { ok: true, accessToken, refreshToken, user: sanitizeUser(user) };
   }
   function sanitizeUser(row: CurrentUser) {
@@ -60,25 +64,25 @@ export function createAuthService({ repo, tokens }: { repo: AuthRepository; toke
 
   async function registerUser({ email, password, username, displayName }: Credentials) {
     if (!email || !password) {
-      throw new HttpError('Email and password are required.', 400);
+      throw new AppError('INVALID_INPUT', 'Email and password are required.');
     }
 
     if (String(password).length < 8) {
-      throw new HttpError('Password must be at least 8 characters.', 400);
+      throw new AppError('INVALID_INPUT', 'Password must be at least 8 characters.');
     }
 
     const fullUser = await repo.transaction(async (client) => {
       const existingUser = await client.existingEmail(email);
 
       if (existingUser.rows.length > 0) {
-        throw new HttpError('Email is already registered.', 409);
+        throw new AppError('EMAIL_TAKEN');
       }
 
       const safeUsername = (username || makeUsernameSeed(email)).trim().toLowerCase();
       const usernameExists = await client.existingUsername(safeUsername);
 
       if (usernameExists.rows.length > 0) {
-        throw new HttpError('Username is already taken.', 409);
+        throw new AppError('USERNAME_TAKEN');
       }
 
       const passwordHash = await bcrypt.hash(password, 12);
@@ -106,19 +110,19 @@ export function createAuthService({ repo, tokens }: { repo: AuthRepository; toke
   }
   async function loginUser({ email, password }: Credentials) {
     if (!email || !password) {
-      throw new HttpError('Email and password are required.', 400);
+      throw new AppError('INVALID_INPUT', 'Email and password are required.');
     }
 
     const user = await getUserWithProfileByEmail(email);
 
     if (!user?.password_hash) {
-      throw new HttpError('Invalid credentials.', 401);
+      throw new AppError('INVALID_CREDENTIALS');
     }
 
     const isValidPassword = await bcrypt.compare(password, user.password_hash);
 
     if (!isValidPassword) {
-      throw new HttpError('Invalid credentials.', 401);
+      throw new AppError('INVALID_CREDENTIALS');
     }
 
     await repo.touch(user.id);
@@ -128,25 +132,25 @@ export function createAuthService({ repo, tokens }: { repo: AuthRepository; toke
 
   async function refreshUserToken(refreshToken?: string) {
     if (!refreshToken) {
-      throw new HttpError('Refresh token is required.', 401);
+      throw new AppError('UNAUTHENTICATED', 'Refresh token is required.');
     }
 
     const payload = verifyRefreshToken(refreshToken);
     const storedUserId = await findRefreshSession(payload.jti);
 
     if (!storedUserId || storedUserId !== payload.sub) {
-      throw new HttpError('Refresh session is no longer valid.', 401);
+      throw new AppError('UNAUTHENTICATED', 'Refresh session is no longer valid.');
     }
-
-    await revokeRefreshTokenByJti(payload.jti);
 
     const user = await getUserWithProfileById(payload.sub);
 
     if (!user) {
-      throw new HttpError('User not found.', 401);
+      throw new AppError('UNAUTHENTICATED', 'User not found.');
     }
 
-    return issueTokens(user);
+    const result = await issueTokens(user, true);
+    await revokeRefreshTokenByJti(payload.jti);
+    return result;
   }
 
   async function logoutUser(refreshToken?: string) {

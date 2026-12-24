@@ -1,7 +1,6 @@
 import { AppError } from '../../platform/appError.ts';
 import type { RoomRepository, RoomRow } from './repository.ts';
 import type { Database } from '../../platform/db.ts';
-import { HttpError } from '../../platform/httpError.ts';
 import type { Identity } from '../identity/index.ts';
 import * as policy from './policy.ts';
 import crypto from 'node:crypto';
@@ -15,7 +14,7 @@ export type RoomSessions = {
   liveSessions(ids: string[]): Promise<Map<string, { sessionId: string; participantCount: number }>>;
 };
 export function roomClosedError() {
-  return new HttpError('This room is closed.', 409);
+  return new AppError('ROOM_CLOSED');
 }
 type RoomInput = {
   title?: string;
@@ -100,7 +99,7 @@ export function createRoomService({
   async function admitMember(userId: string, roomId: string, tx: Database) {
     const client = repo.within(tx);
     const room = (await client.roomDetails(roomId)).rows[0];
-    if (!room) throw new HttpError('Room not found.', 404);
+    if (!room) throw new AppError('ROOM_NOT_FOUND');
     if (!policy.isOpen(room)) throw roomClosedError();
     await client.upsertMember(roomId, userId, 'member');
     const host = (await identity.publicProfiles([room.host_user_id], tx)).get(room.host_user_id);
@@ -119,7 +118,7 @@ export function createRoomService({
     }: RoomInput,
   ) {
     if (!title) {
-      throw new HttpError('Room title is required.', 400);
+      throw new AppError('INVALID_INPUT', 'Room title is required.');
     }
 
     return repo.transaction(async (client, tx) => {
@@ -177,11 +176,11 @@ export function createRoomService({
       const room = roomResult.rows[0] || null;
 
       if (!room) {
-        throw new HttpError('Room not found.', 404);
+        throw new AppError('ROOM_NOT_FOUND');
       }
 
       if (!policy.isHost(room, userId)) {
-        throw new HttpError('Only the room creator can close this room.', 403);
+        throw new AppError('NOT_HOST', 'Only the room creator can close this room.');
       }
 
       await client.archive(roomId);

@@ -1,5 +1,6 @@
 import { Router } from 'express';
-import { route } from '../../platform/http.ts';
+import { createRoomSchema, emptyBodySchema, roomParamsSchema } from '@nexus/contracts';
+import { route, validate } from '../../platform/http.ts';
 import type { RoomService } from './service.ts';
 import type { TopicService } from './topics.ts';
 export function createHttp(service: RoomService, topics: TopicService) {
@@ -12,6 +13,7 @@ export function createHttp(service: RoomService, topics: TopicService) {
   );
   roomRoutes.post(
     '/',
+    validate(createRoomSchema),
     route(async (req, res) =>
       res
         .status(201)
@@ -26,6 +28,7 @@ export function createHttp(service: RoomService, topics: TopicService) {
   );
   roomRoutes.post(
     '/:roomId/close',
+    validate(emptyBodySchema, roomParamsSchema),
     route(async (req, res) => res.json(await service.closeRoom(req.user.id, req.params.roomId))),
   );
   userRoutes.get(

@@ -1,37 +1,44 @@
 import { z } from 'zod';
 import type { ParticipantStatus, PomodoroCycleType } from './socket.ts';
 
-export const registerSchema = z.object({
-  email: z.string().min(1),
-  password: z.string().min(8),
-  username: z.string().optional(),
-  displayName: z.string().optional(),
-});
-export type RegisterPayload = z.infer<typeof registerSchema>;
+const required = 'Email and password are required.';
+const titleRequired = 'Room title is required.';
+const text = (field: string) => z.string({ error: field + ' must be a string.' });
+const limited = (field: string, max: number) =>
+  text(field).max(max, field + ' must be at most ' + max + ' characters.').optional();
+const names = { username: limited('username', 50), displayName: limited('displayName', 100) };
 
 export const loginSchema = z.object({
-  email: z.string().min(1),
-  password: z.string().min(1),
+  email: z.string({ error: required }).min(1, required),
+  password: z.string({ error: required }).min(1, required),
 });
 export type LoginPayload = z.infer<typeof loginSchema>;
 
+export const registerSchema = loginSchema.extend({
+  password: loginSchema.shape.password.min(8, 'Password must be at least 8 characters.'),
+  ...names,
+});
+export type RegisterPayload = z.infer<typeof registerSchema>;
+
 export const createRoomSchema = z.object({
-  title: z.string().trim().min(1),
-  description: z.string().optional(),
-  topic: z.string().optional(),
-  roomType: z.string().optional(),
-  difficultyLevel: z.string().optional(),
+  title: z.string({ error: titleRequired }).trim().min(1, titleRequired)
+    .max(160, 'Room title must be at most 160 characters.'),
+  description: text('description').optional(),
+  topic: limited('topic', 100),
+  roomType: z.enum(['focus', 'discussion', 'mixed', 'private'], 'Invalid roomType.').optional(),
+  difficultyLevel: z.enum(['beginner', 'intermediate', 'advanced'], 'Invalid difficultyLevel.').optional(),
 });
 export type CreateRoomPayload = z.infer<typeof createRoomSchema>;
 
-export const leaveRoomSchema = z.object({ sessionId: z.string().min(1) });
+export const roomParamsSchema = z.object({ roomId: z.guid('Invalid roomId.') });
+export const emptyBodySchema = z.object({});
+export const leaveRoomSchema = z.object({ sessionId: z.guid('Invalid sessionId.') });
 export type LeaveRoomPayload = z.infer<typeof leaveRoomSchema>;
 
 export const updateProfileSchema = z.object({
-  displayName: z.string().optional(),
-  bio: z.string().optional(),
-  headline: z.string().optional(),
-  username: z.string().optional(),
+  ...names,
+  bio: text('bio').optional(),
+  headline: limited('headline', 150),
 });
 export type UpdateProfilePayload = z.infer<typeof updateProfileSchema>;
 

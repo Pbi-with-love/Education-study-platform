@@ -1,36 +1,24 @@
-import { Router, type RequestHandler, type Response } from 'express';
-import { route } from '../../platform/http.ts';
+import { Router, type ErrorRequestHandler, type RequestHandler, type Response } from 'express';
+import jwt from 'jsonwebtoken';
+import { loginSchema, registerSchema, updateProfileSchema } from '@nexus/contracts';
+import { AppError } from '../../platform/appError.ts';
+import type { createRedis } from '../../platform/redis.ts';
+import { createLoginLimit } from './loginLimit.ts';
+import { route, validate } from '../../platform/http.ts';
 import type { createProfileService } from './profile.ts';
 import { REFRESH_TTL_SECONDS } from './tokens.ts';
 import type { AuthService } from './service.ts';
 function createAuthenticate(auth: AuthService): RequestHandler {
-  return async (req, res, next) => {
+  return async (req, _res, next) => {
+    const token = req.headers.authorization?.split(' ')[1];
+    if (!token) return next(new AppError('UNAUTHENTICATED', 'Access token is required.'));
     try {
-      const authHeader = req.headers.authorization || '';
-      const [, token] = authHeader.split(' ');
-
-      if (!token) {
-        return res.status(401).json({
-          ok: false,
-          message: 'Access token is required.',
-        });
-      }
-
       const user = await auth.authenticate(token);
-      if (!user) {
-        return res.status(401).json({
-          ok: false,
-          message: 'User not found.',
-        });
-      }
-
+      if (!user) return next(new AppError('UNAUTHENTICATED', 'User not found.'));
       req.user = user;
-      return next();
-    } catch {
-      return res.status(401).json({
-        ok: false,
-        message: 'Invalid or expired access token.',
-      });
+      next();
+    } catch (error) {
+      next(error instanceof jwt.JsonWebTokenError ? new AppError('UNAUTHENTICATED') : error);
     }
   };
 }
@@ -39,7 +27,9 @@ export function createHttp(
   auth: AuthService,
   profile: ReturnType<typeof createProfileService>,
   secure: boolean,
+  ensureRedis: ReturnType<typeof createRedis>,
 ) {
+  const limitLogin = createLoginLimit(ensureRedis);
   const authenticate = createAuthenticate(auth);
   const authRoutes = Router(),
     userRoutes = Router();
@@ -49,30 +39,34 @@ export function createHttp(
     res: Response,
     { refreshToken, ...result }: Awaited<ReturnType<AuthService['loginUser']>>,
   ) {
-    res.cookie(cookie, refreshToken, { ...options, maxAge: REFRESH_TTL_SECONDS * 1000 });
+    if (refreshToken) res.cookie(cookie, refreshToken, { ...options, maxAge: REFRESH_TTL_SECONDS * 1000 });
     res.json(result);
   }
   authRoutes.post(
     '/register',
+    validate(registerSchema),
     route(async (req, res) => {
-      const result = await auth.registerUser(req.body || {});
+      const result = await auth.registerUser(req.body);
       send(res.status(201), result);
     }),
   );
   authRoutes.post(
     '/login',
-    route(async (req, res) => send(res, await auth.loginUser(req.body || {}))),
+    validate(loginSchema),
+    route(async (req, res) => {
+      // shortcut: set Express "trust proxy" when deployed behind a proxy (spec 029).
+      send(res, await limitLogin(req.ip ?? 'unknown', () => auth.loginUser(req.body)));
+    }),
   );
+  const clearInvalidCookie: ErrorRequestHandler = (error, _req, res, next) => {
+    if (error instanceof jwt.JsonWebTokenError || (error instanceof AppError && error.status === 401))
+      res.clearCookie(cookie, options);
+    next(error);
+  };
   authRoutes.post(
     '/refresh',
-    route(async (req, res) => {
-      try {
-        send(res, await auth.refreshUserToken(req.cookies?.[cookie]));
-      } catch (error) {
-        res.clearCookie(cookie, options);
-        throw error;
-      }
-    }),
+    route(async (req, res) => send(res, await auth.refreshUserToken(req.cookies?.[cookie]))),
+    clearInvalidCookie,
   );
   authRoutes.post(
     '/logout',
@@ -89,6 +83,7 @@ export function createHttp(
   );
   userRoutes.put(
     '/profile',
+    validate(updateProfileSchema),
     route(async (req, res) => res.json(await profile.updateUserProfile(req.user.id, req.body))),
   );
   return { authenticate, authRoutes, userRoutes };

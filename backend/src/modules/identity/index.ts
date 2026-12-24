@@ -19,7 +19,7 @@ export function createIdentityModule({
   const auth = createAuthService({ repo, tokens: createTokens({ config, ensureRedis }) });
   const profile = createProfileService(repo);
   return {
-    ...createHttp(auth, profile, config.nodeEnv === 'production'),
+    ...createHttp(auth, profile, config.nodeEnv === 'production', ensureRedis),
     authenticateSocket: auth.authenticateSocket,
     publicProfiles: profile.publicProfiles,
     ownProfile: profile.ownProfile,
