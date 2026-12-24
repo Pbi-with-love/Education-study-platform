@@ -93,7 +93,7 @@ export type RoomAction =
     }
   | {
       type: 'EVENT_MEMBER_REMOVED';
-      payload: { roomId: string; userId: string; reason: 'kicked' | 'banned' };
+      payload: { roomId: string; userId: string; reason: 'kicked' | 'banned' | 'left_group' };
     }
   | { type: 'STAY_ENDED'; statusText?: string }
   | { type: 'OUTBOX_ENQUEUE'; clientMessageId: string; body: string; questionId?: string | null }
