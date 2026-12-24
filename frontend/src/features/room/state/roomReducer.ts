@@ -12,9 +12,11 @@ import type {
   RoomPhase,
   RoomSnapshot,
 } from '@nexus/contracts';
+import { PHASE_DESCRIPTIONS, PHASE_NAMES } from '../constants';
 import type { ReactionItem } from '../types';
 import { insertSent, mergeOlder, replaceBefore } from './history';
 import { getMemberRemovedMessage, ROOM_MESSAGES } from './messages';
+import { isChatLocked } from './rhythm';
 
 export type ConnectionState = 'idle' | 'joining' | 'live' | 'reconnecting';
 
@@ -69,7 +71,8 @@ type QueuedRoomEvent =
       type: 'EVENT_QUESTION_MINE';
       payload: { roomId: string; askedIds: string[]; votedIds: string[] };
     }
-  | { type: 'EVENT_SESSION_ENDED'; payload: { roomId: string; sessionId: string } };
+  | { type: 'EVENT_SESSION_ENDED'; payload: { roomId: string; sessionId: string } }
+  | { type: 'EVENT_VIEWERS'; payload: { roomId: string; count: number } };
 
 export type RoomAction =
   | {
@@ -82,7 +85,8 @@ export type RoomAction =
     }
   | { type: 'JOIN_ATTEMPT_START' }
   | { type: 'CONNECTION_DROPPED' }
-  | { type: 'SNAPSHOT_APPLIED'; snapshot: RoomSnapshot; receivedAt: number }
+  | { type: 'SNAPSHOT_APPLIED'; snapshot: RoomSnapshot; receivedAt: number; socketId?: string }
+  | { type: 'ANNOUNCE'; text: string }
   | {
       type: 'EVENT_ROOM_CLOSED';
       payload: { roomId: string; closedByUserId: string; message: string };
@@ -145,6 +149,10 @@ export interface RoomState {
   lastOlderAddedCount: number | null;
   controllerUserId: string | null;
   statusText: string;
+  // What the live region reads: the last few changes, so that two in one moment are both heard.
+  statusLog: { id: number; text: string }[];
+  viewerCount: number;
+  mySocketId: string | null;
   eventQueue: QueuedRoomEvent[];
   endedReason: { kind: 'closed' | 'removed'; message: string } | null;
 }
@@ -174,9 +182,26 @@ export const initialRoomState: RoomState = {
   lastOlderAddedCount: null,
   controllerUserId: null,
   statusText: ROOM_MESSAGES.DEFAULT_LOBBY,
+  statusLog: [],
+  viewerCount: 0,
+  mySocketId: null,
   eventQueue: [],
   endedReason: null,
 };
+
+function announce(state: RoomState, text: string): RoomState {
+  const id = (state.statusLog.at(-1)?.id ?? 0) + 1;
+  return { ...state, statusText: text, statusLog: [...state.statusLog, { id, text }].slice(-5) };
+}
+
+export function isNewSessionReturn(state: RoomState, snapshot: RoomSnapshot): boolean {
+  return Boolean(
+    state.connection === 'reconnecting' &&
+      state.sessionId &&
+      snapshot.sessionId &&
+      snapshot.sessionId !== state.sessionId,
+  );
+}
 
 function dedupeParticipants(list: LiveParticipant[]): LiveParticipant[] {
   const byUser = new Map<string, LiveParticipant>();
@@ -357,11 +382,11 @@ function applyLiveEvent(state: RoomState, action: QueuedRoomEvent): RoomState {
           : [...state.participants, p];
       const name = p.displayName || p.username;
       const seenNames = name ? { ...state.seenNames, [p.userId]: name } : state.seenNames;
-      const statusText =
-        p.userId !== state.myUserId
-          ? `${p.displayName || p.username} joined the room.`
-          : state.statusText;
-      return { ...state, participants, seenNames, statusText };
+      const next = { ...state, participants, seenNames };
+      const wasHere = state.participants[idx]?.connected;
+      return p.userId !== state.myUserId && !wasHere
+        ? announce(next, `${p.displayName || p.username} joined the room.`)
+        : next;
     }
 
     case 'EVENT_PARTICIPANT_UPDATED': {
@@ -385,11 +410,9 @@ function applyLiveEvent(state: RoomState, action: QueuedRoomEvent): RoomState {
     }
 
     case 'EVENT_PHASE_CHANGED': {
-      return {
-        ...state,
-        phase: action.payload.phase,
-        statusText: `Phase changed to ${action.payload.phase}.`,
-      };
+      const { phase } = action.payload;
+      if (phase === state.phase) return state;
+      return announce({ ...state, phase }, `${PHASE_NAMES[phase]}. ${PHASE_DESCRIPTIONS[phase]}`);
     }
 
     case 'EVENT_CONTROLLER_CHANGED': {
@@ -401,7 +424,7 @@ function applyLiveEvent(state: RoomState, action: QueuedRoomEvent): RoomState {
     }
 
     case 'EVENT_POMODORO_ENDED': {
-      return { ...state, timer: null, statusText: 'Pomodoro session ended.' };
+      return { ...state, timer: null };
     }
 
     case 'EVENT_CHAT_NEW': {
@@ -484,6 +507,10 @@ function applyLiveEvent(state: RoomState, action: QueuedRoomEvent): RoomState {
       };
     }
 
+    case 'EVENT_VIEWERS': {
+      return { ...state, viewerCount: action.payload.count };
+    }
+
     case 'EVENT_SESSION_ENDED': {
       return {
         ...state,
@@ -529,23 +556,13 @@ export function roomReducer(state: RoomState, action: RoomAction): RoomState {
     }
 
     case 'SNAPSHOT_APPLIED': {
-      const { snapshot, receivedAt } = action;
+      const { snapshot, receivedAt, socketId } = action;
       if (!state.room || snapshot.roomId !== state.room.id) {
         return state;
       }
 
       const wasReconnecting = state.connection === 'reconnecting';
-      const sessionChanged = Boolean(
-        wasReconnecting &&
-          state.sessionId &&
-          snapshot.sessionId &&
-          snapshot.sessionId !== state.sessionId,
-      );
-      const statusText = wasReconnecting
-        ? sessionChanged
-          ? ROOM_MESSAGES.BACK_NEW_SESSION
-          : ROOM_MESSAGES.BACK_SAME_SESSION
-        : ROOM_MESSAGES.CONNECTED_LIVE;
+      const sessionChanged = isNewSessionReturn(state, snapshot);
 
       const incomingMessages = normalizeSnapshotMessages(snapshot.messages);
       const reconnectMerge = wasReconnecting
@@ -600,9 +617,17 @@ export function roomReducer(state: RoomState, action: RoomAction): RoomState {
         missedSince: reconnectMerge.missedSince,
         lastOlderAddedCount: null,
         controllerUserId: snapshot.controllerUserId,
-        statusText,
+        viewerCount: snapshot.viewerCount ?? 0,
+        mySocketId: socketId ?? state.mySocketId,
         eventQueue: [],
       };
+      // A new session is told by a toast (the provider), so the region stays silent about it.
+      next = sessionChanged
+        ? { ...next, statusText: ROOM_MESSAGES.BACK_NEW_SESSION }
+        : announce(
+            next,
+            wasReconnecting ? ROOM_MESSAGES.BACK_SAME_SESSION : ROOM_MESSAGES.CONNECTED_LIVE,
+          );
 
       let lastStaleEndIdx = -1;
       for (let i = 0; i < state.eventQueue.length; i++) {
@@ -660,6 +685,10 @@ export function roomReducer(state: RoomState, action: RoomAction): RoomState {
         ...initialRoomState,
         statusText: action.statusText ?? ROOM_MESSAGES.DEFAULT_LOBBY,
       };
+    }
+
+    case 'ANNOUNCE': {
+      return state.room ? announce(state, action.text) : state;
     }
 
     case 'OUTBOX_ENQUEUE': {
@@ -852,7 +881,20 @@ export function selectIsHost(state: RoomState): boolean {
 }
 
 export function selectChatLocked(state: RoomState): boolean {
-  return state.phase === 'PROBLEM' && !state.isLurking;
+  return !state.isLurking && isChatLocked(state);
+}
+
+/** Another tab of mine is the newest one: it alone plays sound and sends mic and camera. */
+export function selectIsOlderTab(state: RoomState): boolean {
+  const me = selectMe(state);
+  return Boolean(
+    state.connection === 'live' &&
+      !state.isLurking &&
+      me?.connected &&
+      me.socketId &&
+      state.mySocketId &&
+      me.socketId !== state.mySocketId,
+  );
 }
 
 export function selectVisibleCount(state: RoomState): number {

@@ -5,7 +5,7 @@ import type { AuthUser, Question, ReactionType } from '@nexus/contracts';
 import { Button } from '../../../components/ui/button';
 import { Input } from '../../../components/ui/input';
 import { Label } from '../../../components/ui/label';
-import { CHAT_CONTEXTS, CHAT_REACTION_OPTIONS } from '../constants';
+import { CHAT_CONTEXTS, CHAT_REACTION_OPTIONS, LOCKED_CHAT_TEXT } from '../constants';
 import { formatTime } from '../format';
 import { useChatScroll } from '../hooks/useChatScroll';
 import { ROOM_MESSAGES } from '../state/messages';
@@ -171,7 +171,7 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
           Live Chat
         </p>
         <p className="text-xs text-fg-muted mt-1">
-          {chatLocked ? 'Chat is locked.' : 'Messages are live and persisted.'}
+          {chatLocked ? LOCKED_CHAT_TEXT : 'Messages are live and persisted.'}
         </p>
       </div>
 
@@ -420,7 +420,7 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
       >
         {chatLocked ? (
           <div className="rounded-xl bg-surface-2 border border-line px-4 py-3 text-sm text-fg-muted text-center">
-            Chat opens in the next phase or in a break.
+            {LOCKED_CHAT_TEXT}
           </div>
         ) : (
           <>

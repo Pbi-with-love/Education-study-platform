@@ -26,12 +26,13 @@ import type {
 import { getAccessToken, refreshSession } from '../../../lib/http';
 import { disconnectSocket, getSocket, type TypedSocket } from '../../../lib/socket';
 import { getMessages, joinRoom, leaveRoom } from '../../../services/roomService';
+import { VIEWERS_SEE_VIDEO } from '../constants';
 import { AchievementToast } from '../components/AchievementToast';
 import { useLocalMedia } from '../media/useLocalMedia';
 import { useWebRtc } from '../media/useWebRtc';
 import type { RoomParticipant } from '../types';
 import type { StayEndCause } from './afterStay';
-import { canTurnCameraOn } from './entry';
+import { CAMERA_LIMIT_TEXT, canTurnCameraOn } from './entry';
 import { getGoalErrorMessage, getQuestionErrorMessage, ROOM_MESSAGES } from './messages';
 import {
   createRoomConnection,
@@ -42,11 +43,13 @@ import {
 import {
   formatCountdown,
   initialRoomState,
+  isNewSessionReturn,
   roomReducer,
   selectCanControl,
   selectChatLocked,
   selectConnectedCount,
   selectIsHost,
+  selectIsOlderTab,
   selectMe,
   selectOthers,
   selectVisibleCount,
@@ -86,6 +89,9 @@ interface RoomContextValue {
   isHost: boolean;
   canControl: boolean;
   statusText: string;
+  statusLog: { id: number; text: string }[];
+  viewerCount: number;
+  isOlderTab: boolean;
   errorMessage: string;
   setErrorMessage: (message: string) => void;
   isJoiningRoom: string | null;
@@ -144,6 +150,7 @@ function isOnRoomsPath(): boolean {
 }
 
 const OLDER_TIMEOUT_MS = 10_000;
+const ignore = () => {};
 
 export const RoomProvider: React.FC<RoomProviderProps> = ({
   currentUser,
@@ -238,6 +245,7 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
   const visibleCount = useMemo(() => selectVisibleCount(state), [state]);
   const connectedCount = useMemo(() => selectConnectedCount(state), [state]);
   const myStatus: ParticipantStatus = me?.status ?? 'reading';
+  const isOlderTab = useMemo(() => selectIsOlderTab(state), [state]);
 
   const webRtc = useWebRtc({
     socket: activeSocket,
@@ -255,6 +263,24 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
   webRtcRef.current = webRtc;
   const localMediaRef = useRef(localMedia);
   localMediaRef.current = localMedia;
+
+  // A newer tab took over: stop the devices here and say so to the others.
+  useEffect(() => {
+    if (!isOlderTab) return;
+    const media = localMediaRef.current;
+    const { isMicOn, isCameraOn } = media.mediaStateRef.current;
+    media.stopLocalStream();
+    webRtcRef.current.replaceLocalTrack('audio', null);
+    webRtcRef.current.replaceLocalTrack('video', null);
+    const roomId = stateRef.current.room?.id;
+    if ((isMicOn || isCameraOn) && roomId) {
+      void connectionRef.current?.send('participant:media', {
+        roomId,
+        isMicOn: false,
+        isCameraOn: false,
+      });
+    }
+  }, [isOlderTab]);
 
   // Countdown tick while running
   useEffect(() => {
@@ -402,6 +428,10 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
             if (action.type === 'CONNECTION_DROPPED' || action.type === 'SNAPSHOT_APPLIED') {
               abortOlderFetch(true);
             }
+            // Here and not in an effect, so that it shows once.
+            if (action.type === 'SNAPSHOT_APPLIED' && isNewSessionReturn(stateRef.current, action.snapshot)) {
+              toast(ROOM_MESSAGES.BACK_NEW_SESSION);
+            }
             if (action.type === 'SNAPSHOT_APPLIED' && action.snapshot.sessionId) {
               staySessionId = action.snapshot.sessionId;
             }
@@ -456,11 +486,11 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
             if (!entryMediaRequestedRef.current) {
               entryMediaRequestedRef.current = true;
               const wants = entryWishesRef.current;
-              if (!lurk && (wants.camera || wants.microphone)) {
-                void localMediaRef.current.requestMedia({
-                  mic: wants.microphone,
-                  camera: wants.camera,
-                });
+              // The state does not hold the snapshot yet, so the limit is checked on it here.
+              const camera = wants.camera && canTurnCameraOn(snapshot.participants, user.id);
+              if (!lurk && wants.camera && !camera) toast(CAMERA_LIMIT_TEXT);
+              if (!lurk && (camera || wants.microphone)) {
+                void localMediaRef.current.requestMedia({ mic: wants.microphone, camera });
               }
             }
             const targets = snapshot.participants
@@ -855,9 +885,10 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
     () =>
       others.map((p) => ({
         ...p,
+        isCameraOn: p.isCameraOn && (VIEWERS_SEE_VIDEO || !state.isLurking),
         stream: p.socketId ? (streamsBySocketId[p.socketId] ?? null) : null,
       })),
-    [others, streamsBySocketId],
+    [others, state.isLurking, streamsBySocketId],
   );
 
   const formattedPomodoroTime = formatCountdown(state.timer, nowMs, state.clockOffsetMs);
@@ -890,6 +921,9 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
     isHost,
     canControl,
     statusText: state.statusText,
+    statusLog: state.statusLog,
+    viewerCount: state.viewerCount,
+    isOlderTab,
     errorMessage,
     setErrorMessage,
     isJoiningRoom,
@@ -899,8 +933,8 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
     isCameraOn: localMedia.isCameraOn,
     hasLocalStream: Boolean(localMedia.localStreamRef.current),
     bindLocalVideo: localMedia.bindLocalVideo,
-    toggleMic: localMedia.toggleMic,
-    toggleCamera: localMedia.toggleCamera,
+    toggleMic: isOlderTab ? ignore : localMedia.toggleMic,
+    toggleCamera: isOlderTab ? ignore : localMedia.toggleCamera,
     enterRoom,
     cancelPendingJoin,
     leaveCurrentRoom,
@@ -924,6 +958,11 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
 
   return <RoomContext.Provider value={value}>{children}</RoomContext.Provider>;
 };
+
+/** False outside a room, so that a tile can be shown on its own. */
+export function useIsOlderTab(): boolean {
+  return useContext(RoomContext)?.isOlderTab ?? false;
+}
 
 export function useRoom(): RoomContextValue {
   const ctx = useContext(RoomContext);

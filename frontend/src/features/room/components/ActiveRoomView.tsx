@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
-import { WifiOff } from 'lucide-react';
+import { MonitorSmartphone, WifiOff } from 'lucide-react';
 import type {
   AuthUser,
   Goal,
@@ -96,7 +96,6 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
   isLurking,
   activeTab,
   onSelectMobileTab,
-  roomStatusMessage,
   isActive,
   roomPhase,
   pomodoroState,
@@ -151,6 +150,8 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
     missedSince,
     lastOlderAddedCount,
     loadOlderMessages,
+    statusLog,
+    isOlderTab,
   } = useRoom();
   const isReconnecting = connection === 'reconnecting';
   const [dismissedSessionId, setDismissedSessionId] = useState<string | null>(null);
@@ -226,6 +227,7 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
       <div
         role="status"
         aria-live="polite"
+        aria-atomic="false"
         className={
           isReconnecting
             ? 'shrink-0 bg-warning-tint border-b border-line px-4 lg:px-6 py-2 text-xs font-bold text-warning flex items-center gap-2'
@@ -238,11 +240,12 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
             <span>{ROOM_MESSAGES.RECONNECTING_BANNER}</span>
           </>
         )}
-        {!isReconnecting &&
-          pomodoroState?.status === 'running' &&
-          (pomodoroState.cycleType === 'short_break' || pomodoroState.cycleType === 'long_break') && (
-            <span>Break. Chat is open.</span>
-          )}
+        {/* Stays mounted through a drop, so that old entries are not read again. */}
+        <div className="sr-only">
+          {statusLog.map((entry) => (
+            <p key={entry.id}>{entry.text}</p>
+          ))}
+        </div>
       </div>
 
       <MobileNav
@@ -279,6 +282,15 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
           aria-label="Room video and insights"
           className={`min-h-0 min-w-0 overflow-y-auto p-4 lg:p-6 space-y-4 ${activeTab === 'video' ? 'block' : 'hidden lg:block'}`}
         >
+          {isOlderTab && (
+            <p
+              id="older-tab-line"
+              className="rounded-xl bg-surface-2 px-4 py-3 text-sm text-fg-muted flex items-center gap-3"
+            >
+              <MonitorSmartphone size={20} className="shrink-0" aria-hidden="true" />
+              Sound, mic and camera work in your other tab.
+            </p>
+          )}
           {showGoalStrip && (
             <GoalStrip
               onSetGoals={handleOpenGoalForm}
@@ -292,7 +304,7 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
             hasLocalStream={hasLocalStream}
             isCameraOn={isCameraOn}
             isMicOn={isMicOn}
-            roomStatusMessage={roomStatusMessage}
+            roomStatusMessage=""
             participants={participants}
             connectedCount={connectedCount}
             roomPhase={roomPhase}

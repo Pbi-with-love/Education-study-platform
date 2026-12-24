@@ -3,6 +3,7 @@ import { Mic, MicOff } from 'lucide-react';
 import type { ParticipantStatus } from '@nexus/contracts';
 import { Badge } from '../../../components/ui/badge';
 import { STATUS_CONFIG } from '../constants';
+import { useIsOlderTab } from '../state/RoomProvider';
 
 interface VideoTileProps {
   label: string;
@@ -26,6 +27,8 @@ export const VideoTile: React.FC<VideoTileProps> = ({
   connected = true,
 }) => {
   const videoRef = useRef<HTMLVideoElement | null>(null);
+  // Only the newest tab of a person plays sound.
+  const isOlderTab = useIsOlderTab();
 
   useEffect(() => {
     if (!videoRef.current) return;
@@ -43,7 +46,7 @@ export const VideoTile: React.FC<VideoTileProps> = ({
         ref={videoRef}
         autoPlay
         playsInline
-        muted={muted}
+        muted={muted || isOlderTab}
         className={`size-full object-cover bg-surface ${stream && isCameraOn ? 'block' : 'hidden'}`}
       />
       {(!stream || !isCameraOn) && (

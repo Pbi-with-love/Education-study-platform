@@ -8,6 +8,7 @@ import { Label } from '../../../../components/ui/label';
 import { formatTime } from '../../format';
 import { ROOM_MESSAGES } from '../../state/messages';
 import type { OlderState, OutboxMessage, RoomMessage } from '../../state/roomReducer';
+import { LOCKED_CHAT_TEXT } from '../../constants';
 
 interface AnswerListProps {
   question: Question;
@@ -246,7 +247,7 @@ export const AnswerList: React.FC<AnswerListProps> = ({
       {!isLurking && (
         chatLocked ? (
           <div className="rounded-xl bg-surface-2 px-3 py-2 text-xs text-fg-muted text-center">
-            🔒 Chat unlocked in DISCUSSION phase
+            {LOCKED_CHAT_TEXT}
           </div>
         ) : (
           <form onSubmit={handleSubmit} className="space-y-2">

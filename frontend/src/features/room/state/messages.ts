@@ -7,7 +7,7 @@ export const ROOM_MESSAGES = {
   RECONNECTING_BANNER: 'Connection lost. Reconnecting...',
   BACK_SAME_SESSION: 'You are back in the room.',
   BACK_NEW_SESSION: 'The last session ended while you were away. You are in a new one.',
-  CONNECTED_LIVE: 'Connected live. Voice, camera, and chat are now active.',
+  CONNECTED_LIVE: 'You are in the room.',
   LEFT_ROOM: 'You left the room. Pick up another session whenever you are ready.',
   DEFAULT_LOBBY: 'Choose a room from your history or create a fresh session.',
   ACK_TIMEOUT: 'Request timed out. Please try again.',

@@ -323,6 +323,7 @@ export function createRoomConnection(options: RoomConnectionOptions): RoomConnec
             type: 'SNAPSHOT_APPLIED',
             snapshot: result.data,
             receivedAt: now(),
+            socketId: socket?.id,
           });
           onSnapshotApplied?.(result.data);
 
@@ -569,6 +570,12 @@ export function createRoomConnection(options: RoomConnectionOptions): RoomConnec
       onDispatch({ type: 'EVENT_SESSION_ENDED', payload });
     };
 
+    const onViewers: ServerToClientEvents['room:viewers'] = (payload) => {
+      if (!active) return;
+      onDispatch({ type: 'EVENT_VIEWERS', payload });
+    };
+
+    s.on('room:viewers', onViewers);
     s.on('connect', onConnect);
     s.on('disconnect', onDisconnect);
     s.on('connect_error', onConnectError);
@@ -591,6 +598,7 @@ export function createRoomConnection(options: RoomConnectionOptions): RoomConnec
     s.on('session:ended', onSessionEnded);
 
     cleanupListeners = () => {
+      s.off('room:viewers', onViewers);
       s.off('connect', onConnect);
       s.off('disconnect', onDisconnect);
       s.off('connect_error', onConnectError);
