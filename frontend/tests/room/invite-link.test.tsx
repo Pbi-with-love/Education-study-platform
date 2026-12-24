@@ -15,7 +15,6 @@ import {
   ROOM_PATH,
   sent,
 } from '../helpers/app';
-import type { FetchStub } from '../helpers/fetch-stub';
 import {
   fixtureJoinResponse,
   fixturePreview,
@@ -23,7 +22,7 @@ import {
 } from '../helpers/fixtures';
 
 describe('Spec 029 piece 4: invite links, preview, join, reconnect and refusals', () => {
-  let stub: FetchStub;
+  let stub: ReturnType<typeof installAppStub>;
 
   beforeEach(() => {
     fakeSocket.reset();
