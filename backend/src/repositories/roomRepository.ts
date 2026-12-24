@@ -21,33 +21,7 @@ export interface RoomRow extends Id {
 }
 function methods(db: Database) {
   return {
-    member(roomId: string, userId: string) {
-      return db.query<Id>(
-        `
-      SELECT id
-      FROM room_members
-      WHERE room_id = $1
-        AND user_id = $2
-      LIMIT 1
-    `,
-        [roomId, userId],
-      );
-    },
-    updateMember(roomId: string, userId: string, role: string) {
-      return db.query<Record<string, never>>(
-        `
-        UPDATE room_members
-        SET
-          role = $3,
-          member_status = 'active',
-          last_joined_at = CURRENT_TIMESTAMP
-        WHERE room_id = $1
-          AND user_id = $2
-      `,
-        [roomId, userId, role],
-      );
-    },
-    insertMember(roomId: string, userId: string, role: string) {
+    upsertMember(roomId: string, userId: string, role: string) {
       return db.query<Record<string, never>>(
         `
       INSERT INTO room_members (
@@ -59,6 +33,8 @@ function methods(db: Database) {
         last_joined_at
       )
       VALUES ($1, $2, $3, 'active', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+      ON CONFLICT (room_id, user_id) DO UPDATE
+      SET role = EXCLUDED.role, member_status = 'active', last_joined_at = EXCLUDED.last_joined_at
     `,
         [roomId, userId, role],
       );
@@ -270,22 +246,10 @@ function methods(db: Database) {
             ai_summary_status
           )
           VALUES ($1, $2, $3, 'focus', CURRENT_TIMESTAMP, 'none')
+          ON CONFLICT (room_id) WHERE ended_at IS NULL DO NOTHING
           RETURNING id
         `,
         [roomId, userId, title],
-      );
-    },
-    activeParticipant(sessionId: string, userId: string) {
-      return db.query<Id>(
-        `
-        SELECT id
-        FROM session_participants
-        WHERE session_id = $1
-          AND user_id = $2
-          AND left_at IS NULL
-        LIMIT 1
-      `,
-        [sessionId, userId],
       );
     },
     insertViewer(sessionId: string, userId: string) {
@@ -298,6 +262,7 @@ function methods(db: Database) {
             participation_role
           )
           VALUES ($1, $2, CURRENT_TIMESTAMP, 'viewer')
+          ON CONFLICT (session_id, user_id) WHERE left_at IS NULL DO NOTHING
         `,
         [sessionId, userId],
       );

@@ -1,4 +1,3 @@
-BEGIN;
 
 CREATE EXTENSION IF NOT EXISTS "citext";
 CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
@@ -311,4 +310,3 @@ CREATE TRIGGER trg_study_rooms_set_updated_at
 BEFORE UPDATE ON study_rooms
 FOR EACH ROW EXECUTE FUNCTION set_updated_at();
 
-COMMIT;
