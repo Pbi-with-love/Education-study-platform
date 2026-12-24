@@ -61,3 +61,7 @@ One term per line: `Term` — meaning. Same names in specs, tests and code.
 - `Online` — people with a visible socket in the room right now, each once; what `participantCount` shows in lists (spec 025).
 - `Silent entry` — entering as a `Viewer`: same entry policy without `ROOM_FULL`, no member row, nothing written (spec 025).
 - `Preview` — what someone may see of a room before entering; nothing at all if they may not watch it (spec 025).
+- `Onboarding` — a user's 1 to 5 topics, study level and goal; may be skipped or edited later (spec 026).
+- `Study level` — `beginner`, `intermediate` or `advanced`, chosen by the user (`study_level`); not the experience `level` in the profile (spec 026).
+- `Report` — a complaint about a message, question or user in one room, with the text as it was then (`reports`, spec 026).
+- `Reporter` — the user who sent a report; stored, never shown (spec 026).

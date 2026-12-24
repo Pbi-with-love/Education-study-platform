@@ -52,6 +52,7 @@ Clients branch on `code`, never on `message`. `packages/contracts` exports the u
 | `NOT_ASKER` | `question:accept` from someone who neither asked nor controls the room now (agreed, spec 024) |
 | `NOT_CONTROLLER` | a phase or pomodoro event from someone who does not control the room now; message `'Someone else controls the room right now.'` (agreed, spec 018; until then `NOT_HOST`) |
 | `RATE_LIMITED` | over 5 chat messages per 5 s per user, or 500 events per 10 s per socket; spec 024: over 5 questions per 60 s per user |
+| `NOT_YOUR_MESSAGE` | `message:delete` from someone who is not the sender, host, a moderator or the controller (agreed, spec 026) |
 | `INTERNAL` | unexpected error (logged on the server, details never sent) |
 - Status: agreed (spec 015)
 
@@ -123,6 +124,8 @@ Used by HTTP with the status shown, and by the `room:join` ack where marked.
 - Spec 018b: for 10 s after it was replaced, the old token still answers 200, with the same new cookie as the first time, unless that one was already used. So a lost answer can simply be repeated
 - Status: agreed (specs 015b, 018b; without those notes: implemented, spec 001 baseline)
 
+**Time zone on login, register and refresh** (agreed, spec 026): each takes `timeZone?: string` in the body, from `Intl.DateTimeFormat().resolvedOptions().timeZone`. Send it every time. An invalid one is ignored. After a change, study days and streak follow about 1 s later.
+
 ### GET /api/auth/me
 - Request: Bearer
 - Response: 200 `{ ok: true, user: AuthUser }`
@@ -137,8 +140,9 @@ Used by HTTP with the status shown, and by the `room:join` ack where marked.
 - Request: Bearer
 - Response: 200 `{ ok: true, publicRooms: Room[] (public+active, ≤12, by participantCount desc then createdAt desc), history: Room[] (rooms the user is a member of, ≤8, by lastJoinedAt desc) }`. Spec 016: `history` only has rooms where the user is an active member (not removed or banned)
 - Spec 025: query, all optional and combined: `topic` (slug), `level` (`difficultyLevel`), `state`, `q` (1-100 characters, in title, description or topic name), `page` (1-100, default 1; 12 per page). The response adds `hasMore: boolean` for `publicRooms`; `history` is not filtered or paged. Counts move, so a room can appear on two pages: drop repeated ids
+- Spec 026: `sort?: 'popular' | 'for_you' = 'popular'`; `for_you` puts rooms with one of my onboarding topics first
 - Errors: 400 `INVALID_INPUT`
-- Status: agreed (specs 016, 025; without those notes: implemented, spec 001 baseline)
+- Status: agreed (specs 016, 025, 026; without those notes: implemented, spec 001 baseline)
 
 ### GET /api/rooms/:slugOrId/preview
 - Request: Bearer; query `inviteCode?`
@@ -192,6 +196,19 @@ Used by HTTP with the status shown, and by the `room:join` ack where marked.
 - Errors: 404 `ROOM_NOT_FOUND`; 409 `ROOM_CLOSED`; 403 `NOT_MODERATOR`
 - Status: agreed (spec 016b)
 
+### GET /api/rooms/:roomId/reports
+- Request: Bearer (host or moderator)
+- Response: 200 `{ ok: true, reports: [{ id, targetType: 'message'|'question'|'user', targetId, reason, content: string|null (the text when it was reported), isAnonymous, reportedUser: Person|null, createdAt }] }` (newest first, ≤100). Reports about the caller are left out. The reporter is never shown; `reportedUser` is `null` for an anonymous question
+- Errors: as `GET /api/rooms/:roomId/access`
+- Status: agreed (spec 026)
+
+### POST /api/reports
+- Request: Bearer; `{ roomId, targetType: 'message'|'question'|'user', targetId, reason (1-500 characters) }`
+- Response: 201 `{ ok: true }`, or 200 `{ ok: true }` if I reported this before (the first report stays)
+- Works for whoever may watch the room, and for anyone who was ever a member, also when banned or after closing
+- Errors: 400 `INVALID_INPUT`; the entry refusals of the join; 404 `MESSAGE_NOT_FOUND` | `QUESTION_NOT_FOUND` (`'Question not found.'`) | `MEMBER_NOT_FOUND`; 403 `INVALID_TARGET` (myself or my own text); 429 `RATE_LIMITED` `'Too many reports. Try again later.'` (10 per 10 minutes)
+- Status: agreed (spec 026)
+
 ### PATCH /api/rooms/:roomId/members/:userId
 - Request: Bearer; exactly one of `{ role: 'moderator' | 'member' }` (host only) or `{ action: 'kick' | 'ban' | 'unban' }` (host or moderator)
 - Response: 200 `{ ok: true, member: { userId, role, status: 'active' | 'banned' | 'left' } }`. Kick and ban close the user's attendance and send `member:removed` to their sockets in the room
@@ -229,6 +246,17 @@ Used by HTTP with the status shown, and by the `room:join` ack where marked.
 - Response: 200 `{ ok: true, user: { userId, username, displayName, bio, headline, avatarUrl, level, reputationScore } }`
 - Errors: 404 `'User not found.'`; 409 `'Username is already taken.'`
 - Status: implemented (spec 001 baseline)
+
+### GET /api/users/onboarding
+- Request: Bearer
+- Response: 200 `{ ok: true, onboarding: { done: boolean, topics: [{ id, slug, name }] (my order), level: 'beginner'|'intermediate'|'advanced'|null, goal: string|null, timeZone: string|null } }`
+- Status: agreed (spec 026)
+
+### PUT /api/users/onboarding
+- Request: Bearer; `{ topicIds: UUID[] (1-5, no repeats, from GET /api/topics), level, goal?: string (≤300), timeZone? }`, or `{ skip: true, timeZone? }`. Can be called again to edit; `skip` changes no answer
+- Response: 200, as `GET /api/users/onboarding`
+- Errors: 400 `INVALID_INPUT` (also an unknown topic or time zone; nothing is saved)
+- Status: agreed (spec 026)
 
 ### GET /api/users/metrics
 - Request: Bearer; query `days?`: whole number 1-90, default 7 (spec 019)
@@ -369,6 +397,11 @@ Status of every event: implemented (spec 001 baseline); the spec 006 notes below
 - Answers are chat messages: `chat:new` has `questionId: string|null`. After a reconnect only answers among the last 50 messages come back; `answerCount` and `acceptedAnswer` are always complete.
 - Questions belong to one session; drop them on `session:ended`.
 - Status: agreed (spec 024)
+
+### Deleting messages
+- Client → server `message:delete` `{ roomId, messageId }`: the sender, the host, a moderator or the controller. Lurkers `READ_ONLY`, others `NOT_YOUR_MESSAGE`, not in this room `MESSAGE_NOT_FOUND`. Repeating it acks ok.
+- Server → client `message:deleted` `{ roomId, messageId }`, to the whole room: remove it by `id`. If it was an answer, `question:updated` follows.
+- Status: agreed (spec 026)
 
 ### Achievements
 - Server → client `achievement:unlocked` `{ code, name, description, rarity }`: to every connected socket of the user who earned it, in a room or not, about 1 s after the event that earned it. It can rarely come twice; ignore a repeated `code`. Not sent later to someone who was offline.
