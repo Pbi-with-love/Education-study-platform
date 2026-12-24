@@ -497,6 +497,22 @@ export async function installFakeSocketIo(
         return;
       }
 
+      if (event === 'message:delete') {
+        const idx = currentMessages.findIndex((m) => m.id === payload.messageId);
+        if (idx >= 0) currentMessages.splice(idx, 1);
+        sendAck(ws, ackId, { ok: true });
+        broadcast('message:deleted', { roomId: payload.roomId, messageId: payload.messageId });
+        return;
+      }
+
+      if (event === 'question:delete') {
+        const idx = currentQuestions.findIndex((q) => q.id === payload.questionId);
+        if (idx >= 0) currentQuestions.splice(idx, 1);
+        sendAck(ws, ackId, { ok: true });
+        broadcast('question:deleted', { roomId: payload.roomId, questionId: payload.questionId });
+        return;
+      }
+
       sendAck(ws, ackId, { ok: true });
     });
   });
