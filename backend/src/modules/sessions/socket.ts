@@ -58,10 +58,8 @@ export function createSocketHandlers(
     return resolve(roomId, tabs(roomId));
   }
 
-  // Fetch roles before acquiring a transaction client so concurrent accepts cannot exhaust the pool.
   async function prepareController(roomId: string) {
-    const roles = await sessions.memberRoles!([roomId]);
-    return (tx: Database) => controller(roomId, tx, roles);
+    return (tx: Database) => controller(roomId, tx);
   }
 
   function publish(roomId: string, controllerUserId: string | null) {
@@ -202,11 +200,14 @@ export function createSocketHandlers(
           }
           seen = confirmed.seen;
         }
-        // A broadcast during the reads could otherwise be overwritten by this snapshot.
-        // No await between the final revision check and emitting the snapshot.
+        // Replay state changes that overtake the final bounded snapshot read.
         let revision = 0;
-        const changed = (event: string) => {
-          if (['goal:updated', 'question:updated', 'question:mine', 'session:ended'].includes(event)) revision++;
+        const captured: { event: string; payload: unknown }[] = [];
+        const changed = (event: string, payload: unknown) => {
+          if (!['goal:updated', 'question:updated', 'question:mine', 'session:ended'].includes(event)) return;
+          revision++;
+          captured.push({ event, payload });
+          if (captured.length > 128) captured.shift();
         };
         socket.onAnyOutgoing(changed);
         const read = async () => {
@@ -223,15 +224,22 @@ export function createSocketHandlers(
         };
         let result;
         try {
+          let reads = 0;
           do {
             result = await read();
+            reads++;
             ensureMember();
             if (!socket.connected) return;
-          } while (result.start !== revision);
+          } while (result.start !== revision && reads < 3);
+        } catch (error) {
+          captured.length = 0;
+          throw error;
         } finally {
           socket.offAnyOutgoing(changed);
         }
         const { roster, messages, state, resolve, goals, questions } = result;
+        const replay = result.start !== revision ? captured.splice(0) : [];
+        captured.length = 0;
         const before = viewers(roomId);
         socket.data.ready = true;
         socket.data.sessionId = roster.sessionId;
@@ -244,6 +252,10 @@ export function createSocketHandlers(
         };
         const participants = connected(roomId);
         socket.emit('room:snapshot', snapshot);
+        for (const { event, payload } of replay) {
+          if (event === 'session:ended' && (payload as { sessionId: string }).sessionId !== snapshot.sessionId) continue;
+          socket.emit(event as keyof import('@nexus/contracts').ServerToClientEvents, payload as never);
+        }
         socket.emit('room:joined', {
           roomId, sessionId: roster.sessionId!, isLurker: lurk, selfSocketId: socket.id,
           participants: participants.filter((p) => p.userId !== user.id),

@@ -104,7 +104,7 @@ test('three overtaken reads still ack and replay the final goals, question and v
       await next;
     }
     expect(await joining).toMatchObject({ ok: true });
-    expect(afterSnapshot).toEqual(['goal', 'q2', 'q2']);
+    expect(afterSnapshot).toEqual(['goal', 'q0', 'q0', 'goal', 'q1', 'q1', 'goal', 'q2', 'q2']);
     expect([latestGoal, latestQuestion, votes]).toEqual(['g2', 'q2', 1]);
   } finally {
     for (const gate of gates) gate.release(true);

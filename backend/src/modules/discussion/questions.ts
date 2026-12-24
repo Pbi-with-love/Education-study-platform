@@ -48,6 +48,7 @@ export function createQuestionService(repo: DiscussionRepository, identity: Pick
     }).catch((error: unknown) => {
       // Database details (including trigger errors) can contain the private author.
       if (error instanceof AppError) throw error;
+      console.error('Question command failed', typeof error === 'object' && error && 'code' in error ? error.code : 'UNKNOWN');
       throw new AppError('INTERNAL');
     });
   }

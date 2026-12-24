@@ -391,10 +391,10 @@ export function createRoomService({
     async lockRoom(roomId: string, tx: Database) {
       await repo.within(tx).lockForEntry(roomId);
     },
-    async memberRoles(roomIds: string[]) {
+    async memberRoles(roomIds: string[], tx?: Database) {
       const result = new Map<string, Map<string, 'host' | 'moderator' | 'member'>>();
       for (const id of roomIds) result.set(id, new Map());
-      for (const row of (await repo.roles(roomIds)).rows)
+      for (const row of (await (tx ? repo.within(tx) : repo).roles(roomIds)).rows)
         result.get(row.room_id)!.set(row.user_id, row.role);
       return result;
     },

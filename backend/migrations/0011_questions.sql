@@ -9,6 +9,8 @@ CREATE TABLE questions (
     created_at TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp()
 );
 CREATE INDEX questions_by_session ON questions(session_id, created_at);
+CREATE INDEX questions_by_author ON questions(author_user_id);
+CREATE INDEX questions_by_accepted_message ON questions(accepted_message_id);
 
 CREATE TABLE question_votes (
     question_id UUID NOT NULL REFERENCES questions(id) ON DELETE CASCADE,
