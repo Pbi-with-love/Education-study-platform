@@ -40,7 +40,7 @@ Clients branch on `code`, never on `message`. `packages/contracts` exports the u
 | `NOT_HOST` | a host-only event from someone else |
 | `CHAT_LOCKED` | `chat:send` while the phase is `PROBLEM`, for everyone including the host |
 | `MESSAGE_NOT_FOUND` | reaction to a message that is not in this room, or is deleted |
-| `PEER_NOT_FOUND` | signalling target is not a participant of the same room |
+| `PEER_NOT_FOUND` | signalling target is not a socket in the same room |
 | `INVALID_STATE` | pause, resume or cancel when the timer cannot do it |
 | `RATE_LIMITED` | over 5 chat messages per 5 s per user, or 500 events per 10 s per socket |
 | `INTERNAL` | unexpected error (logged on the server, details never sent) |
@@ -197,11 +197,12 @@ Status of every event: implemented (spec 001 baseline); the spec 006 notes below
 | Events | Allowed | Otherwise |
 |---|---|---|
 | `room:join` | active member of an active room | `NOT_A_MEMBER`, `ROOM_NOT_FOUND`, `ROOM_CLOSED` |
-| `room:leave` | anyone in the room | `NOT_IN_ROOM` |
-| `participant:*`, `chat:send`, `reaction:*`, `webrtc:*`, `screen-share:*` | anyone in the room except lurkers | `NOT_IN_ROOM`, `READ_ONLY` |
+| `room:leave`, `webrtc:*`, `screen-share:*` | anyone in the room, lurkers included; the signalling target must be in the same room (it may be a lurker) | `NOT_IN_ROOM`, `PEER_NOT_FOUND` |
+| `participant:*`, `chat:send`, `reaction:*` | anyone in the room except lurkers | `NOT_IN_ROOM`, `READ_ONLY` |
 | `room:phase:set`, `pomodoro:*`, `room:close` | the host, in the room (also while lurking) | `NOT_IN_ROOM`, `NOT_HOST` |
 - `room:join` for another room, or with another `lurk` value, first leaves the current one with the effects of `room:leave`.
 - `room:close:error` goes only to a non-host who is in the room.
+- Known limit: the server does not inspect SDP. That a lurker only receives media is kept by the client.
 - Status: agreed (spec 015)
 
 ### Client → server

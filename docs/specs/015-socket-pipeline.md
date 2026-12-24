@@ -28,9 +28,9 @@ Send every client → server event through one pipeline that checks payload, roo
 **Bugs fixed**
 - [ ] `room:join` needs an active `room_members` row, also for lurkers. `socket.data.roomId` and `sessionId` come from the database (the room's id and its open session). Refused joins leave no presence, no Socket.IO room and no `socket.data`.
 - [ ] Joining a second room, or the same room with another `lurk` value, leaves the first one as `room:leave` does. After it, the socket receives nothing from the first room. Repeating the same join keeps the phase and the timer.
-- [ ] A lurker's chat, reaction, status, media, screen-share and signalling events are refused with `READ_ONLY` and nobody receives anything.
+- [ ] A lurker's chat, reaction, status, media and `participant:screen-share` events are refused with `READ_ONLY` and nobody receives anything.
 - [ ] `reaction:send` and `reaction:remove` on a message of another room, or a deleted one, ack `MESSAGE_NOT_FOUND`; no row changes, nothing is emitted. A repeated reaction behaves as today.
-- [ ] All six signalling events reach only a socket that is a non-lurking participant of the same room. A room id as `targetSocketId` reaches nobody.
+- [ ] All six signalling events work between two sockets in the same room, lurkers included, so lurkers keep receiving video as today. An outsider or a sender in another room gets `NOT_IN_ROOM`; a target outside the room gets `PEER_NOT_FOUND`. A room id as `targetSocketId` reaches nobody.
 - [ ] `GET /api/rooms/knowledge-feed` returns only messages of public rooms that are active or archived, filtered before the limit of 10.
 
 **Limits**
@@ -47,6 +47,7 @@ Send every client → server event through one pipeline that checks payload, roo
 - **Each module declares its events' access level where it registers them** (`socket.ts`). The table test below iterates over `clientEventSchemas`, so an unregistered or unprotected event fails.
 - **Limits live in process memory**, one small sliding-window helper with an injected clock, used by both. Mark it `shortcut: one server process, move to Redis when a second one runs`. Entries older than their window must not pile up.
 - **The host may use host controls while lurking.** Today's UI shows them to a lurking host.
+- **Lurkers may signal.** Their browser sends the offer that brings them everyone's video. Known limit: the server does not inspect SDP, so "receive only" for a lurker is kept by the client. Leave a `shortcut:` comment saying so.
 - **IDs use `z.guid()`, not `z.uuid()`.** Postgres accepts any UUID-shaped value; the strict form would refuse ids that already exist.
 - **`mediaState` fields become optional in the schema.** Today's frontend never sends `isScreenSharing`, so the 013 schema would refuse every join.
 - **`sessionId` stays required where 013 requires it**, although ignored. The join payload is reworked in 017.
@@ -76,7 +77,7 @@ New:
   3. **Bad payload:** `undefined`, `null`, a string, `{}` and a non-UUID `roomId`: `INVALID_INPUT`, and the server still answers afterwards.
   4. **Lurker** and **plain member:** the result from the "Who may send" table in `CONTRACTS.md`.
   5. After the refusals, the host's socket received nothing, and message, reaction and cycle row counts did not change.
-- `backend/tests/integration/socket/trust-holes.test.ts`, one test per bug above: member removed from `room_members` or with another `member_status` cannot join (also with `lurk`); chat lock on and off, for host and guest, with reactions still allowed; reaction across rooms, send and remove; signalling to another room, to a lurker and to a room id; join then immediate `participant:status`; switching rooms; a wrong `sessionId` in `chat:send` is ignored and the row has the open session; the sixth chat message, also from a second socket of the same user; an event without an ack still works.
+- `backend/tests/integration/socket/trust-holes.test.ts`, one test per bug above: member removed from `room_members` or with another `member_status` cannot join (also with `lurk`); chat lock on and off, for host and guest, with reactions still allowed; reaction across rooms, send and remove; signalling from a lurker to a participant and the answer back both arrive, while signalling to a socket in another room, to an unjoined socket and to a room id reaches nobody; join then immediate `participant:status`; switching rooms; a wrong `sessionId` in `chat:send` is ignored and the row has the open session; the sixth chat message, also from a second socket of the same user; an event without an ack still works.
 - `backend/tests/integration/http/feed-privacy.test.ts`: eleven reacted messages in a private room and one in a public room return only the public one; archived public is shown; paused and unlisted are not.
 - `backend/tests/unit/`: pipeline (order with a slow handler, continues after a throw, `INTERNAL` hides the message, event cap), limiter with a fake clock, and both `policy.ts` files.
 
@@ -98,7 +99,7 @@ In `docs/memory/CONTRACTS.md` (this commit): "Codes used by sockets", "Ack and c
 - Never: edit or delete tests after the red commit, write docs/memory or docs/specs, commit secrets, push or merge
 
 ## Open questions
-- **Lurkers stop receiving video.** Today a lurker's browser sends WebRTC offers and gets the streams of everyone. The plan excludes lurkers from signalling. Default: exclude them; they still see chat, phase, timer and the member list. A receive-only video path would be its own spec.
+- None.
 
 ## Commands
 From the repo root, after `npm install`:
