@@ -70,8 +70,6 @@ export function createProgressService({
     const timeZone = await identity.timeZone(userId, tx);
     if (!timeZone) return [];
     await client.replaceDays(userId, since, timeZone, await sessions.studyDays(userId, timeZone, since, tx));
-    // Daily metrics can also run with only identity and sessions wired.
-    if (!rooms || !discussion) return [];
 
     const daily = (await client.daily(userId)).rows;
     const earned = (await client.profileAchievements(userId)).rows;
