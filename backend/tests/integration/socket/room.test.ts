@@ -27,7 +27,7 @@ test('visible joins, silent lurkers, host phase, leave and disconnect', async ()
     status: 'reading',
   };
   const other = { ...base, selfSocketId: guest.id, participants: [participant] };
-  guest.emit('room:join', { roomId });
+  guest.emit('room:join', { roomId, sessionId: 'bad' });
   await expectNoEvent(guest, 'room:joined');
   guest.emit('room:join', { ...ids, lurk: true });
   await Promise.all([
