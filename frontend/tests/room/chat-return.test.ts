@@ -164,8 +164,17 @@ describe('Spec 027b: chat return (repeat + page walk)', () => {
   });
 
   it.each([
-    { code: 'CHAT_LOCKED' as const, serverMessage: 'Chat is locked.', expectedReason: 'Chat is locked.' },
-    { code: 'RATE_LIMITED' as const, serverMessage: 'Too many messages.', expectedReason: 'Too many messages.' },
+    {
+      code: 'CHAT_LOCKED' as const,
+      serverMessage: 'Chat is locked.',
+      expectedReason:
+        'Chat is closed in the Problem phase. It opens in the next phase or in a break.',
+    },
+    {
+      code: 'RATE_LIMITED' as const,
+      serverMessage: 'Too many messages.',
+      expectedReason: 'Too many tries. Wait a moment and try again.',
+    },
     {
       code: 'MESSAGE_NOT_FOUND' as const,
       serverMessage: 'Message not found.',

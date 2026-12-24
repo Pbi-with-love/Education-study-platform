@@ -120,7 +120,7 @@ describe('app/room-routing', () => {
     stub.setRoute(
       'POST',
       '/api/rooms/room-1/join',
-      { status: 404, body: { ok: false, message: 'Room not found.' } },
+      { status: 404, body: { ok: false, code: 'ROOM_NOT_FOUND', message: 'Room not found.' } },
       { status: 200, body: fixtureJoinResponse },
     );
 
@@ -131,7 +131,7 @@ describe('app/room-routing', () => {
     await user.click(joinBtn);
 
     const alert = await screen.findByRole('alert');
-    expect(alert).toHaveTextContent('Room not found.');
+    expect(alert).toHaveTextContent('We could not find this room.');
 
     const retryBtn = screen.getByRole('button', { name: /^Join room$/i });
     expect(retryBtn).toBeEnabled();

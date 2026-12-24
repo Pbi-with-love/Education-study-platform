@@ -83,7 +83,11 @@ test.describe('Spec 022b: Pending and failed chat messages', () => {
     await page.getByRole('button', { name: 'Send message' }).click();
 
     await expect(page.getByText('Not sent')).toBeVisible();
-    await expect(page.getByText(/Chat is locked during PROBLEM phase\./i)).toBeVisible();
+    await expect(
+      page.getByText(
+        /Chat is closed in the Problem phase\. It opens in the next phase or in a break\./i,
+      ),
+    ).toBeVisible();
 
     const retryBtn = page.getByRole('button', { name: /^Retry$/i });
     const deleteBtn = page.getByRole('button', { name: /^Delete$/i });
