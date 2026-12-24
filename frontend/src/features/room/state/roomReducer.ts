@@ -874,7 +874,8 @@ export function selectOthers(state: RoomState): LiveParticipant[] {
 }
 
 export function selectCanControl(state: RoomState): boolean {
-  return Boolean(state.myUserId && state.controllerUserId === state.myUserId);
+  // A viewer has no controls, not even in their own room.
+  return Boolean(!state.isLurking && state.myUserId && state.controllerUserId === state.myUserId);
 }
 
 export function selectIsHost(state: RoomState): boolean {

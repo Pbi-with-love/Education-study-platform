@@ -198,7 +198,6 @@ const StudyRoom: React.FC<StudyRoomProps> = ({
       isLurking={roomCtx.isLurking}
       activeTab={activeTab}
       onSelectMobileTab={setActiveTab}
-      roomStatusMessage={roomCtx.statusText}
       isActive={isActive}
       roomPhase={roomCtx.phase}
       pomodoroState={roomCtx.timer}

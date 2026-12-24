@@ -39,7 +39,6 @@ interface ActiveRoomViewProps {
   isLurking: boolean;
   activeTab: MobileTab;
   onSelectMobileTab: (tab: MobileTab) => void;
-  roomStatusMessage: string;
   isActive: boolean;
   roomPhase: RoomPhase | null;
   pomodoroState: PomodoroState | null;
@@ -352,7 +351,6 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
             hasLocalStream={hasLocalStream}
             isCameraOn={isCameraOn}
             isMicOn={isMicOn}
-            roomStatusMessage=""
             participants={participants}
             connectedCount={connectedCount}
             roomPhase={roomPhase}
@@ -406,6 +404,7 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
                 isVisible={rightTab === 'chat'}
                 activeTab={activeTab}
                 chatLocked={chatLocked}
+                isLurking={isLurking}
                 messages={messages}
                 outbox={outbox}
                 currentUser={currentUser}

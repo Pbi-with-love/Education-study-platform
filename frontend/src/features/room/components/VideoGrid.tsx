@@ -2,6 +2,7 @@ import React from 'react';
 import { Mic, MicOff, Sparkles } from 'lucide-react';
 import type { AuthUser, PomodoroState, RoomPhase } from '@nexus/contracts';
 import { Card } from '../../../components/ui/card';
+import { PHASE_NAMES } from '../constants';
 import type { RoomParticipant } from '../types';
 import { timerName } from '../state/rhythm';
 import { VideoTile } from './VideoTile';
@@ -13,7 +14,6 @@ interface VideoGridProps {
   hasLocalStream: boolean;
   isCameraOn: boolean;
   isMicOn: boolean;
-  roomStatusMessage: string;
   participants: RoomParticipant[];
   connectedCount: number;
   roomPhase: RoomPhase | null;
@@ -28,7 +28,6 @@ export const VideoGrid: React.FC<VideoGridProps> = ({
   hasLocalStream,
   isCameraOn,
   isMicOn,
-  roomStatusMessage,
   participants,
   connectedCount,
   roomPhase,
@@ -44,6 +43,13 @@ export const VideoGrid: React.FC<VideoGridProps> = ({
         : 'grid grid-cols-1 @[440px]:grid-cols-2 @[840px]:grid-cols-3 gap-4';
 
   const selfName = currentUser.displayName || currentUser.username;
+
+  const others = participants.filter((p) => p.connected);
+  const statusSummary = (['stuck', 'coding', 'reading'] as const)
+    .map((status) => ({ status, count: others.filter((p) => p.status === status).length }))
+    .filter(({ count }) => count > 0)
+    .map(({ status, count }) => `${count} ${status}`)
+    .join(', ');
 
   return (
     <div className="@container space-y-4">
@@ -79,7 +85,6 @@ export const VideoGrid: React.FC<VideoGridProps> = ({
                   <p className="text-sm font-bold text-fg truncate" title={selfName}>
                     {selfName}
                   </p>
-                  <p className="text-xs text-fg-muted line-clamp-2">{roomStatusMessage}</p>
                 </div>
                 <div className="shrink-0">
                   <span className={`inline-flex items-center gap-1 text-xs ${isMicOn ? 'text-fg' : 'text-fg-subtle'}`}>
@@ -121,26 +126,18 @@ export const VideoGrid: React.FC<VideoGridProps> = ({
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm text-fg-muted">
           <div className="space-y-1">
             <p className="text-sm font-bold text-fg">Live session</p>
-            <p>
-              {roomPhase
-                ? `${connectedCount} connected · Phase: ${roomPhase}`
-                : `${connectedCount} connected`}
-            </p>
+            <p>{connectedCount} connected</p>
+            <p>{roomPhase ? `Phase: ${PHASE_NAMES[roomPhase]}` : 'Chill room, no phases'}</p>
             {pomodoroState && (
               <p className="text-primary">
-                {timerName(pomodoroState.cycleType)} · {formattedPomodoroTime} left
+                {timerName(pomodoroState.cycleType)}, {formattedPomodoroTime}{' '}
+                {pomodoroState.status === 'paused' ? 'paused' : 'left'}
               </p>
             )}
           </div>
           <div className="space-y-1">
             <p className="text-sm font-bold text-fg">Group status</p>
-            <p>
-              {participants.filter((p) => p.status === 'stuck').length > 0
-                ? `${participants.filter((p) => p.status === 'stuck').length} stuck 🆘`
-                : participants.filter((p) => p.status === 'coding').length > 0
-                  ? `${participants.filter((p) => p.status === 'coding').length} coding ⌨`
-                  : 'Group is reading 📖'}
-            </p>
+            <p>{statusSummary || 'Nobody else is here yet.'}</p>
           </div>
         </div>
       </Card>

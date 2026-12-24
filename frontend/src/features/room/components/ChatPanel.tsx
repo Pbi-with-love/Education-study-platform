@@ -21,6 +21,8 @@ interface ChatPanelProps {
   isVisible?: boolean;
   activeTab: MobileTab;
   chatLocked: boolean;
+  /** A viewer reads: no composer, no reactions. */
+  isLurking?: boolean;
   messages: RoomMessage[];
   outbox: OutboxMessage[];
   currentUser: AuthUser;
@@ -48,6 +50,7 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
   isVisible = true,
   activeTab,
   chatLocked,
+  isLurking = false,
   messages,
   outbox,
   currentUser,
@@ -273,6 +276,13 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
                   const msgReactions = message.reactions || [];
                   const myReact = msgReactions.find((r) => r.reaction === emoji && r.userId === currentUserId);
                   const count = msgReactions.filter((r) => r.reaction === emoji).length;
+                  if (isLurking) {
+                    return count > 0 ? (
+                      <span key={emoji} className="h-7 px-2 inline-flex items-center gap-1 text-xs text-fg-muted">
+                        {emoji} {count}
+                      </span>
+                    ) : null;
+                  }
                   return (
                     <button
                       key={emoji}
@@ -391,14 +401,14 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
         {historyAnnouncement}
       </div>
 
-      {(!isAtBottom || (messages.length > 0 && !chatLocked)) && (
+      {(!isAtBottom || (messages.length > 0 && !chatLocked && !isLurking)) && (
         <div className="shrink-0 px-4 py-2 bg-surface-1 grid grid-cols-2 gap-2">
           {!isAtBottom && (
             <Button type="button" variant="soft" onClick={jumpToBottom} className="w-full">
               Go to newest
             </Button>
           )}
-          {messages.length > 0 && !chatLocked && (
+          {messages.length > 0 && !chatLocked && !isLurking && (
             <button
               type="button"
               onClick={() => {
@@ -413,6 +423,7 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
         </div>
       )}
 
+      {!isLurking && (
       <form
         onSubmit={onSendMessage}
         data-chat-composer-visible={isActive && activeTab === 'chat' && !chatLocked ? 'true' : undefined}
@@ -467,6 +478,7 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
           </>
         )}
       </form>
+      )}
     </aside>
   );
 };
