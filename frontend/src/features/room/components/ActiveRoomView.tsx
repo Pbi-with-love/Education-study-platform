@@ -2,6 +2,7 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { flushSync } from 'react-dom';
 import { MonitorSmartphone, WifiOff } from 'lucide-react';
+import { toast } from 'sonner';
 import type {
   AuthUser,
   Goal,
@@ -17,6 +18,7 @@ import type {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../../../components/ui/tabs';
 import { useRoomAccess } from '../hooks/useRoomAccess';
 import { ROOM_MESSAGES } from '../state/messages';
+import { memberActions, type MemberAction, type Role } from '../state/moderation';
 import { openCount } from '../state/questions';
 import { useRoom, type CommandResult } from '../state/RoomProvider';
 import type { ConnectionState, OutboxMessage, RoomMessage } from '../state/roomReducer';
@@ -166,6 +168,9 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
   } = useRoom();
   const isStaff = myRole === 'host' || myRole === 'moderator';
   const [dialog, setDialog] = useState<RoomDialogState>(null);
+  const peopleListRef = useRef<HTMLDivElement | null>(null);
+  const dialogOpenerRef = useRef<HTMLElement | null>(null);
+  const dialogFallbackRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     if (autoOpenInvite && room.visibility !== 'public' && isStaff) {
@@ -180,8 +185,17 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
       setDialog(null);
     } else if (dialog.kind === 'manage' && !isStaff) {
       setDialog(null);
+    } else if (dialog.kind === 'confirm') {
+      const liveTarget = participants.find((p) => p.userId === dialog.target.userId);
+      const allowed = memberActions(
+        { userId: currentUser.id, role: myRole },
+        { userId: dialog.target.userId, role: liveTarget?.role ?? dialog.target.role },
+      );
+      if (!allowed.includes(dialog.action)) {
+        setDialog(null);
+      }
     }
-  }, [dialog, isStaff, room.visibility]);
+  }, [currentUser.id, dialog, isStaff, myRole, participants, room.visibility]);
 
   const access = useRoomAccess({
     roomId: room.id,
@@ -192,6 +206,37 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
       ((dialog?.kind === 'invite' && room.visibility !== 'public') || dialog?.kind === 'manage'),
     reportsEnabled: isActive && isStaff && dialog?.kind === 'manage',
   });
+
+  function restoreDialogFocus() {
+    if (dialogOpenerRef.current?.isConnected) {
+      dialogOpenerRef.current.focus();
+    } else {
+      dialogFallbackRef.current?.focus();
+    }
+    dialogOpenerRef.current = null;
+    dialogFallbackRef.current = null;
+  }
+
+  async function handleMemberAction(
+    action: MemberAction,
+    target: { userId: string; name: string; role: Role },
+    triggerEl: HTMLButtonElement | null,
+  ) {
+    if (action === 'promote' || action === 'demote') {
+      const res = await access.runMemberCommand(target.userId, {
+        role: action === 'promote' ? 'moderator' : 'member',
+      });
+      if (!res.ok && res.message) {
+        toast(res.message);
+      }
+      return;
+    }
+    if (action === 'kick' || action === 'ban') {
+      dialogOpenerRef.current = triggerEl;
+      dialogFallbackRef.current = peopleListRef.current;
+      setDialog({ kind: 'confirm', action, target });
+    }
+  }
   const isReconnecting = connection === 'reconnecting';
   const [dismissedSessionId, setDismissedSessionId] = useState<string | null>(null);
   const [isGoalFormOpen, setIsGoalFormOpen] = useState(false);
@@ -346,7 +391,13 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
           visibleCount={visibleCount}
           isLurking={isLurking}
           isHost={isHost}
+          myRole={myRole}
           myStatus={myStatus}
+          busyMemberKey={access.busyKey}
+          listRef={peopleListRef}
+          onMemberAction={(action, target, triggerEl) =>
+            void handleMemberAction(action, target, triggerEl)
+          }
           onSetStatus={onSetStatus}
           isMicOn={isMicOn}
           isCameraOn={isCameraOn}
@@ -524,6 +575,7 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
         dialog={dialog}
         access={access}
         onClose={() => setDialog(null)}
+        onRestoreFocus={restoreDialogFocus}
       />
     </div>
   );

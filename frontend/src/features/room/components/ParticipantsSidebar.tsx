@@ -5,10 +5,12 @@ import { Badge } from '../../../components/ui/badge';
 import { Button } from '../../../components/ui/button';
 import { STATUS_CONFIG } from '../constants';
 import { goalRows } from '../state/goals';
+import type { MemberAction, Role } from '../state/moderation';
 import type { CommandResult } from '../state/RoomProvider';
 import type { MobileTab, RoomParticipant } from '../types';
 import { GoalForm } from './goals/GoalForm';
 import { GoalList } from './goals/GoalList';
+import { MemberMenu } from './moderation/MemberMenu';
 
 interface ParticipantsSidebarProps {
   currentUser: AuthUser;
@@ -16,7 +18,15 @@ interface ParticipantsSidebarProps {
   visibleCount: number;
   isLurking: boolean;
   isHost: boolean;
+  myRole: Role;
   myStatus: ParticipantStatus;
+  busyMemberKey?: string | null;
+  listRef?: React.RefObject<HTMLDivElement | null>;
+  onMemberAction?: (
+    action: MemberAction,
+    target: { userId: string; name: string; role: Role },
+    triggerEl: HTMLButtonElement | null,
+  ) => void;
   onSetStatus: (status: ParticipantStatus) => void;
   isMicOn: boolean;
   isCameraOn: boolean;
@@ -38,7 +48,11 @@ export const ParticipantsSidebar: React.FC<ParticipantsSidebarProps> = ({
   visibleCount,
   isLurking,
   isHost,
+  myRole,
   myStatus,
+  busyMemberKey,
+  listRef,
+  onMemberAction,
   onSetStatus,
   isMicOn,
   isCameraOn,
@@ -98,7 +112,11 @@ export const ParticipantsSidebar: React.FC<ParticipantsSidebarProps> = ({
         <p className="text-xs text-fg-muted mt-1">{visibleCount} visible in room</p>
       </div>
 
-      <div className="flex-1 min-h-0 overflow-y-auto divide-y divide-line px-4">
+      <div
+        ref={listRef}
+        tabIndex={-1}
+        className="flex-1 min-h-0 overflow-y-auto divide-y divide-line px-4 focus:outline-none"
+      >
         {!isLurking && (
           <div className="py-4 space-y-3">
             <div className="flex items-center gap-3 min-w-0">
@@ -114,7 +132,13 @@ export const ParticipantsSidebar: React.FC<ParticipantsSidebarProps> = ({
                   {selfName}
                 </p>
                 <p className="text-xs text-fg-muted truncate">
-                  You {isHost && <span className="text-primary ml-1">· Host</span>}
+                  You
+                  {(isHost || myRole === 'host') && (
+                    <span className="text-primary ml-1">· Host</span>
+                  )}
+                  {myRole === 'moderator' && (
+                    <span className="text-primary ml-1">· Moderator</span>
+                  )}
                 </p>
               </div>
             </div>
@@ -188,9 +212,11 @@ export const ParticipantsSidebar: React.FC<ParticipantsSidebarProps> = ({
           const statusCfg = STATUS_CONFIG[p.status] || STATUS_CONFIG.reading;
           const name = p.displayName || p.username;
           const pGoals = present[p.userId];
+          const roleLabel =
+            p.role === 'host' ? 'Host' : p.role === 'moderator' ? 'Moderator' : null;
           return (
             <div key={p.userId} className="py-4 space-y-2">
-              <div className="flex items-center gap-3 min-w-0">
+              <div className="flex items-center gap-2 min-w-0">
                 <div className="size-10 shrink-0 rounded-full overflow-hidden bg-surface-3 border border-line">
                   <img
                     src={p.avatarUrl || undefined}
@@ -202,8 +228,28 @@ export const ParticipantsSidebar: React.FC<ParticipantsSidebarProps> = ({
                   <p className="text-sm font-bold text-fg truncate" title={name}>
                     {name}
                   </p>
-                  <p className="text-xs text-fg-muted truncate">{p.headline || 'In session'}</p>
+                  <p className="text-xs text-fg-muted truncate">
+                    {roleLabel ? (
+                      <>
+                        <span className="text-primary">{roleLabel}</span>
+                        {p.headline ? ` · ${p.headline}` : ''}
+                      </>
+                    ) : (
+                      p.headline || 'In session'
+                    )}
+                  </p>
                 </div>
+                {onMemberAction && (
+                  <MemberMenu
+                    myUserId={currentUser.id}
+                    myRole={myRole}
+                    target={{ userId: p.userId, name, role: p.role }}
+                    disabled={busyMemberKey === `member:${p.userId}`}
+                    onAction={(action, triggerEl) =>
+                      onMemberAction(action, { userId: p.userId, name, role: p.role }, triggerEl)
+                    }
+                  />
+                )}
               </div>
 
               <div className="flex items-center gap-3 flex-wrap">
