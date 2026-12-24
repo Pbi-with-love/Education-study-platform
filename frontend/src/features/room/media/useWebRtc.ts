@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef } from 'react';
 import type { RefObject } from 'react';
 import type { LiveParticipant } from '@nexus/contracts';
 import type { TypedSocket } from '../../../lib/socket';
-import { rtcConfig } from '../constants';
+import { rtcConfig, VIEWERS_SEE_VIDEO } from '../constants';
 
 interface UseWebRtcOptions {
   socket: TypedSocket | null;
@@ -13,9 +13,15 @@ interface UseWebRtcOptions {
   participants?: LiveParticipant[];
   myUserId?: string | null;
   isLive?: boolean;
+  isLurking?: boolean;
 }
 
 const REPAIR_DELAY_MS = 3_000;
+
+function directionFor(kind: string, isViewer: boolean): RTCRtpTransceiverDirection {
+  if (!isViewer) return 'sendrecv';
+  return kind === 'video' && !VIEWERS_SEE_VIDEO ? 'inactive' : 'recvonly';
+}
 
 export function useWebRtc({
   socket,
@@ -26,11 +32,15 @@ export function useWebRtc({
   participants,
   myUserId,
   isLive = true,
+  isLurking = false,
 }: UseWebRtcOptions) {
   const peersRef = useRef<Map<string, RTCPeerConnection>>(new Map());
   const repairTimersRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
   const offerTimersRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
   const makingOfferRef = useRef<Set<string>>(new Set());
+  const bufferedIceRef = useRef<Map<string, RTCIceCandidateInit[]>>(new Map());
+  const userBySocketRef = useRef<Map<string, string>>(new Map());
+  const remoteStreamsRef = useRef<Map<string, MediaStream>>(new Map());
 
   const socketRef = useRef(socket);
   const roomIdRef = useRef(roomId);
@@ -39,6 +49,7 @@ export function useWebRtc({
   const participantsRef = useRef(participants);
   const myUserIdRef = useRef(myUserId);
   const isLiveRef = useRef(isLive);
+  const isLurkingRef = useRef(isLurking);
 
   socketRef.current = socket;
   roomIdRef.current = roomId;
@@ -47,6 +58,7 @@ export function useWebRtc({
   participantsRef.current = participants;
   myUserIdRef.current = myUserId;
   isLiveRef.current = isLive;
+  isLurkingRef.current = isLurking;
 
   const cancelRepairTimer = useCallback((socketId: string) => {
     const t = repairTimersRef.current.get(socketId);
@@ -79,6 +91,8 @@ export function useWebRtc({
       cancelRepairTimer(socketId);
       cancelOfferTimer(socketId);
       makingOfferRef.current.delete(socketId);
+      bufferedIceRef.current.delete(socketId);
+      remoteStreamsRef.current.delete(socketId);
       const peer = peersRef.current.get(socketId);
       if (peer) {
         peer.ontrack = null;
@@ -95,6 +109,9 @@ export function useWebRtc({
     clearAllRepairTimers();
     clearAllOfferTimers();
     makingOfferRef.current.clear();
+    bufferedIceRef.current.clear();
+    remoteStreamsRef.current.clear();
+    userBySocketRef.current.clear();
     peersRef.current.forEach((pc) => {
       pc.ontrack = null;
       pc.onicecandidate = null;
@@ -140,11 +157,6 @@ export function useWebRtc({
       cancelRepairTimer(targetSocketId);
 
       const pc = new RTCPeerConnection(rtcConfig);
-      const localStream = localStreamRef.current;
-
-      if (localStream) {
-        localStream.getTracks().forEach((track) => pc.addTrack(track, localStream));
-      }
 
       pc.onicecandidate = (event) => {
         if (!event.candidate || !roomIdRef.current || !socketRef.current) return;
@@ -159,7 +171,16 @@ export function useWebRtc({
         const [stream] = event.streams;
         if (stream) {
           onRemoteStreamRef.current(targetSocketId, stream);
+          remoteStreamsRef.current.set(targetSocketId, stream);
+          return;
         }
+        let remoteStream = remoteStreamsRef.current.get(targetSocketId);
+        if (!remoteStream) {
+          remoteStream = new MediaStream();
+          remoteStreamsRef.current.set(targetSocketId, remoteStream);
+        }
+        remoteStream.addTrack(event.track);
+        onRemoteStreamRef.current(targetSocketId, remoteStream);
       };
 
       pc.onconnectionstatechange = () => {
@@ -176,6 +197,8 @@ export function useWebRtc({
             )
           ) {
             scheduleRepairFor(targetSocketId, initiateOfferRef.current);
+          } else {
+            userBySocketRef.current.delete(targetSocketId);
           }
         }
       };
@@ -192,6 +215,22 @@ export function useWebRtc({
       makingOfferRef.current.add(targetSocketId);
       try {
         const pc = createPeerConnection(targetSocketId);
+        if (pc.getTransceivers().length === 0) {
+          for (const kind of ['audio', 'video']) {
+            pc.addTransceiver(kind, { direction: directionFor(kind, isLurkingRef.current) });
+          }
+        }
+        const localStream = localStreamRef.current;
+        if (localStream) {
+          for (const track of localStream.getTracks()) {
+            const transceiver = pc
+              .getTransceivers()
+              .find((item) => item.receiver.track.kind === track.kind);
+            if (transceiver) {
+              void transceiver.sender.replaceTrack(track).catch(() => {});
+            }
+          }
+        }
         const offer = await pc.createOffer();
         await pc.setLocalDescription(offer);
         if (socketRef.current && roomIdRef.current) {
@@ -223,9 +262,28 @@ export function useWebRtc({
 
   initiateOfferRef.current = initiateOffer;
 
+  const replaceLocalTrack = useCallback(
+    (kind: 'audio' | 'video', track: MediaStreamTrack | null) => {
+      peersRef.current.forEach((pc) => {
+        const transceiver = pc
+          .getTransceivers()
+          .find((item) => item.receiver.track.kind === kind);
+        if (transceiver) {
+          void transceiver.sender.replaceTrack(track).catch(() => {});
+        }
+      });
+    },
+    [],
+  );
+
   const rebuildForSnapshot = useCallback(
     async (targetSocketIds: string[]) => {
       teardownPeers();
+      for (const participant of participantsRef.current ?? []) {
+        if (participant.socketId) {
+          userBySocketRef.current.set(participant.socketId, participant.userId);
+        }
+      }
       for (const sid of targetSocketIds) {
         await initiateOffer(sid);
       }
@@ -236,6 +294,11 @@ export function useWebRtc({
   // Keep peers and 3 s repair timers aligned with connected other participants
   useEffect(() => {
     if (!participants) return;
+    for (const participant of participants) {
+      if (participant.socketId) {
+        userBySocketRef.current.set(participant.socketId, participant.userId);
+      }
+    }
 
     const activeSocketIds = new Set<string>();
     for (const p of participants) {
@@ -245,9 +308,12 @@ export function useWebRtc({
       }
     }
 
-    // Close peers for disconnected or departed participants
-    for (const sid of [...peersRef.current.keys()]) {
-      if (!activeSocketIds.has(sid)) {
+    // Close every socket of a user who is away or gone. A socket that was never listed
+    // (a viewer) and the older tab of a connected user are kept.
+    for (const [sid, userId] of [...userBySocketRef.current]) {
+      if (participants.some((p) => p.userId === userId && p.connected)) continue;
+      userBySocketRef.current.delete(sid);
+      if (peersRef.current.has(sid)) {
         closePeer(sid);
         onPeerDisconnectedRef.current(sid);
       }
@@ -270,6 +336,19 @@ export function useWebRtc({
 
   useEffect(() => {
     if (!socket) return;
+
+    // Candidates can arrive while the description is still being applied.
+    const flushIce = async (socketId: string, pc: RTCPeerConnection) => {
+      const buffered = bufferedIceRef.current.get(socketId) ?? [];
+      bufferedIceRef.current.delete(socketId);
+      for (const candidate of buffered) {
+        try {
+          await pc.addIceCandidate(new RTCIceCandidate(candidate));
+        } catch {
+          // ignore stale candidates
+        }
+      }
+    };
 
     const handleOffer = async ({
       sourceSocketId,
@@ -295,6 +374,16 @@ export function useWebRtc({
       closePeer(sourceSocketId);
       const pc = createPeerConnection(sourceSocketId);
       await pc.setRemoteDescription(new RTCSessionDescription(description));
+      await flushIce(sourceSocketId, pc);
+      for (const transceiver of pc.getTransceivers()) {
+        const { kind } = transceiver.receiver.track;
+        transceiver.direction = directionFor(kind, isLurkingRef.current);
+        const localStream = localStreamRef.current;
+        const track =
+          (kind === 'audio' ? localStream?.getAudioTracks() : localStream?.getVideoTracks())?.[0] ??
+          null;
+        void transceiver.sender.replaceTrack(track).catch(() => {});
+      }
       const answer = await pc.createAnswer();
       await pc.setLocalDescription(answer);
       if (roomIdRef.current) {
@@ -318,6 +407,7 @@ export function useWebRtc({
       if (pc) {
         try {
           await pc.setRemoteDescription(new RTCSessionDescription(description));
+          await flushIce(sourceSocketId, pc);
         } catch {
           // ignore stale answer
         }
@@ -333,12 +423,13 @@ export function useWebRtc({
       candidate: RTCIceCandidateInit;
     }) => {
       const pc = peersRef.current.get(sourceSocketId);
-      if (pc && candidate) {
-        try {
-          await pc.addIceCandidate(new RTCIceCandidate(candidate));
-        } catch {
-          // drop candidate errors from an ignored offer
-        }
+      if (!pc || !candidate) return;
+      try {
+        await pc.addIceCandidate(new RTCIceCandidate(candidate));
+      } catch {
+        const buffered = bufferedIceRef.current.get(sourceSocketId) ?? [];
+        buffered.push(candidate);
+        bufferedIceRef.current.set(sourceSocketId, buffered);
       }
     };
 
@@ -352,7 +443,7 @@ export function useWebRtc({
       socket.off('webrtc:ice-candidate', handleIceCandidate);
       teardownPeers();
     };
-  }, [closePeer, createPeerConnection, socket, teardownPeers]);
+  }, [closePeer, createPeerConnection, localStreamRef, socket, teardownPeers]);
 
   return {
     peersRef,
@@ -361,5 +452,6 @@ export function useWebRtc({
     rebuildForSnapshot,
     closePeer,
     teardownPeers,
+    replaceLocalTrack,
   };
 }

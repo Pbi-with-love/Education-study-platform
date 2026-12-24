@@ -305,4 +305,52 @@ describe('Spec 027b: chat return (repeat + page walk)', () => {
     await vi.advanceTimersByTimeAsync(0);
     expect(state).toBe(beforeResolve);
   });
+
+  it('gives up on a page of the walk after 10 s', async () => {
+    const held = [makeMsg('held-1', 0)];
+    const snap50 = Array.from({ length: 50 }, (_, i) => makeMsg(`snap-${i + 1}`, 100_000 + i * 1000));
+    getMessagesPage.mockImplementation(
+      (_roomId, _before, signal) =>
+        new Promise((_resolve, reject) => {
+          signal.addEventListener('abort', () => reject(new Error('aborted')));
+        }),
+    );
+    const conn = startConn({ ...fixtureSnapshot, messages: held });
+
+    await dropAndReturn({ ...fixtureSnapshot, messages: snap50 });
+    await vi.advanceTimersByTimeAsync(9_999);
+    expect(state.older.status).toBe('loading');
+    await vi.advanceTimersByTimeAsync(1);
+    expect(state.older.status).toBe('failed');
+    expect(getMessagesPage).toHaveBeenCalledTimes(1);
+    conn.stop();
+  });
+
+  it('a chat:new queued during a reconnect settles the failed entry it belongs to', async () => {
+    const conn = startConn();
+    const cid = 'dddddddd-dddd-4ddd-8ddd-ddddddddddd1';
+    state = roomReducer(state, { type: 'OUTBOX_ENQUEUE', clientMessageId: cid, body: 'late' });
+    state = roomReducer(state, { type: 'OUTBOX_ACK_FAIL', clientMessageId: cid, reason: 'Timed out' });
+
+    socket.connected = false;
+    socket.trigger('disconnect', 'transport close');
+    await vi.advanceTimersByTimeAsync(0);
+    socket.trigger('chat:new', {
+      ...makeMsg('srv-late', 3000),
+      body: 'late',
+      senderUserId: ME,
+      roomId: ROOM_ID,
+      sessionId: SESSION_ID,
+      clientMessageId: cid,
+    });
+    expect(state.outbox).toHaveLength(1);
+
+    socket.answerJoin(fixtureSnapshot);
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(state.outbox).toEqual([]);
+    expect(state.messages.filter((m) => m.id === 'srv-late')).toHaveLength(1);
+    expect(socket.emitted.filter((e) => e.event === 'chat:send')).toHaveLength(0);
+    conn.stop();
+  });
 });

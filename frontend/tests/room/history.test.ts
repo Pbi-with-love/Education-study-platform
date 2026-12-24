@@ -182,6 +182,11 @@ describe('Spec 027b: history pure functions', () => {
         expected: false,
       },
       {
+        name: 'false when page starts at the same timestamp without the held id',
+        page: [makeMsg('m2', '2026-12-20T10:05:00.000Z')],
+        expected: false,
+      },
+      {
         name: 'false for empty page',
         page: [],
         expected: false,

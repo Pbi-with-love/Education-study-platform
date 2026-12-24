@@ -21,7 +21,17 @@ import {
   DropdownMenuLabel,
   DropdownMenuTrigger,
 } from '../../../components/ui/dropdown-menu';
-import { PHASES, PHASE_COLORS, PHASE_DESCRIPTIONS, POMODORO_PRESETS } from '../constants';
+import {
+  BREAK_OPEN_TEXT,
+  PHASES,
+  PHASE_COLORS,
+  PHASE_DESCRIPTIONS,
+  PHASE_NAMES,
+  POMODORO_PRESETS,
+} from '../constants';
+import { isBreakLive, timerName } from '../state/rhythm';
+import { useRoom } from '../state/RoomProvider';
+import { FocusSwitch } from './focus/FocusSwitch';
 
 interface RoomHeaderProps {
   room: Room;
@@ -68,6 +78,13 @@ export const RoomHeader: React.FC<RoomHeaderProps> = ({
   onCloseRoom,
   onLeaveRoom,
 }) => {
+  const { viewerCount, isOlderTab, focusEnabled, setFocusEnabled } = useRoom();
+  const description = isBreakLive(pomodoroState)
+    ? BREAK_OPEN_TEXT
+    : roomPhase
+      ? PHASE_DESCRIPTIONS[roomPhase]
+      : null;
+
   const timerColorClass =
     pomodoroState?.status === 'paused'
       ? 'text-fg-muted'
@@ -76,7 +93,7 @@ export const RoomHeader: React.FC<RoomHeaderProps> = ({
         : 'text-timer-break';
 
   const mediaToggleClass = (isOn: boolean) =>
-    `size-11 rounded-xl inline-flex items-center justify-center ${
+    `size-11 rounded-xl inline-flex items-center justify-center disabled:opacity-60 disabled:cursor-not-allowed ${
       isOn
         ? 'bg-surface-2 border border-control text-fg hover:bg-surface-2-hover hover:border-fg-muted active:bg-surface-2-active'
         : 'bg-danger-tint text-danger hover:bg-danger hover:text-primary-ink active:bg-danger-active active:text-primary-ink'
@@ -89,14 +106,19 @@ export const RoomHeader: React.FC<RoomHeaderProps> = ({
           <h3 className="text-base font-bold text-fg line-clamp-2 lg:line-clamp-none lg:truncate" title={room.title}>
             {room.title}
           </h3>
-          <div className="flex items-center gap-2 text-xs text-fg-muted truncate">
-            <span>{room.topic || 'General study'}</span>
+          <div className="flex items-center gap-2 text-xs text-fg-muted min-w-0">
             {isLurking && (
               <Badge variant="neutral">
-                <Eye size={14} className="mr-1 inline" aria-hidden="true" />
-                Lurking
+                <Eye size={14} aria-hidden="true" />
+                Watching
               </Badge>
             )}
+            {viewerCount > 0 && (
+              <span className="shrink-0">
+                {viewerCount === 1 ? '1 person is watching' : `${viewerCount} people are watching`} ·
+              </span>
+            )}
+            <span className="truncate">{room.topic || 'General study'}</span>
           </div>
         </div>
 
@@ -108,7 +130,7 @@ export const RoomHeader: React.FC<RoomHeaderProps> = ({
                 <span className={`font-mono text-2xl font-bold tabular-nums min-w-[72px] ${timerColorClass}`}>
                   {formattedPomodoroTime}
                 </span>
-                <span className="text-xs text-fg-muted leading-tight">{pomodoroState.cycleType}</span>
+                <span className="text-xs text-fg-muted leading-tight">{timerName(pomodoroState.cycleType)}</span>
               </span>
               {canControl && (
                 <Button
@@ -173,6 +195,8 @@ export const RoomHeader: React.FC<RoomHeaderProps> = ({
                   aria-label={isMicOn ? 'Mute microphone' : 'Unmute microphone'}
                   title={isMicOn ? 'Mute microphone' : 'Unmute microphone'}
                   onClick={onToggleMic}
+                  disabled={isOlderTab}
+                  aria-describedby={isOlderTab ? 'older-tab-line' : undefined}
                   className={mediaToggleClass(isMicOn)}
                 >
                   {isMicOn ? <Mic size={20} /> : <MicOff size={20} />}
@@ -182,6 +206,8 @@ export const RoomHeader: React.FC<RoomHeaderProps> = ({
                   aria-label={isCameraOn ? 'Turn camera off' : 'Turn camera on'}
                   title={isCameraOn ? 'Turn camera off' : 'Turn camera on'}
                   onClick={onToggleCamera}
+                  disabled={isOlderTab}
+                  aria-describedby={isOlderTab ? 'older-tab-line' : undefined}
                   className={mediaToggleClass(isCameraOn)}
                 >
                   {isCameraOn ? <Video size={20} /> : <VideoOff size={20} />}
@@ -189,7 +215,7 @@ export const RoomHeader: React.FC<RoomHeaderProps> = ({
               </div>
             )}
 
-            {isHost && (
+            {isHost && !isLurking && (
               <Button
                 type="button"
                 variant="secondary"
@@ -213,48 +239,50 @@ export const RoomHeader: React.FC<RoomHeaderProps> = ({
         </div>
       </div>
 
-      <div className="px-4 lg:px-6 py-1 min-h-12 flex items-center gap-3 flex-wrap lg:flex-nowrap">
-        {canControl ? (
-          <div className="flex items-center gap-1 rounded-xl bg-surface-2 p-1 shrink-0">
+      <div className="px-4 lg:px-6 pt-1 pb-0 lg:pb-1 min-h-12 flex items-center gap-x-3 flex-wrap lg:flex-nowrap">
+        {roomPhase === null ? (
+          <Badge variant="neutral">Chill room</Badge>
+        ) : canControl ? (
+          <div className="grid grid-cols-4 gap-1 w-full lg:w-auto lg:flex lg:bg-surface-2 lg:p-1 rounded-xl shrink-0">
             {PHASES.map((ph) => (
               <button
                 key={ph}
                 type="button"
+                aria-label={PHASE_NAMES[ph]}
                 aria-pressed={roomPhase === ph}
                 onClick={() => onSetPhase(ph)}
-                className={`min-h-11 px-3 rounded-lg text-xs lg:text-sm font-bold ${
+                className={`min-h-11 px-1 lg:px-3 rounded-lg text-xs lg:text-sm font-bold ${
                   roomPhase === ph
                     ? `${PHASE_COLORS[ph]} ${
                         ph === 'PROBLEM'
                           ? 'hover:bg-warning-tint-hover active:bg-warning-tint-active'
-                          : ph === 'DISCUSSION'
-                            ? 'hover:bg-info-tint-hover active:bg-info-tint-active'
-                            : 'hover:bg-success-tint-hover active:bg-success-tint-active'
+                          : ph === 'SOLUTION'
+                            ? 'hover:bg-success-tint-hover active:bg-success-tint-active'
+                            : 'hover:bg-info-tint-hover active:bg-info-tint-active'
                       }`
-                    : 'text-fg-muted hover:text-fg hover:bg-surface-3 active:bg-surface-1'
+                    : 'bg-surface-2 lg:bg-transparent text-fg-muted hover:text-fg hover:bg-surface-3 active:bg-surface-1'
                 }`}
               >
                 <span className="inline-block lowercase first-letter:uppercase">{ph}</span>
               </button>
             ))}
           </div>
-        ) : roomPhase ? (
+        ) : (
           <Badge
             variant={
-              roomPhase === 'PROBLEM'
-                ? 'warning'
-                : roomPhase === 'DISCUSSION' || roomPhase === 'SUMMARY'
-                  ? 'info'
-                  : 'success'
+              roomPhase === 'PROBLEM' ? 'warning' : roomPhase === 'SOLUTION' ? 'success' : 'info'
             }
-            className="shrink-0"
           >
             <span className="inline-block lowercase first-letter:uppercase">{roomPhase}</span>
           </Badge>
-        ) : null}
-        <p className="min-w-0 text-xs lg:text-sm text-fg-muted truncate">
-          {roomPhase && PHASE_DESCRIPTIONS[roomPhase]}
+        )}
+        {/* Without the switch the line has no height of its own on a phone. */}
+        <p
+          className={`min-w-0 flex-1 text-xs lg:text-sm text-fg-muted line-clamp-2 ${pomodoroState ? '' : 'max-lg:my-2'}`}
+        >
+          {description}
         </p>
+        {pomodoroState && <FocusSwitch checked={focusEnabled} onCheckedChange={setFocusEnabled} />}
       </div>
     </div>
   );

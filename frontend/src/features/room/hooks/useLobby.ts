@@ -12,7 +12,6 @@ interface UseLobbyOptions {
 }
 
 export function useLobby({ currentUser, onError: _onError, active = true }: UseLobbyOptions) {
-  const [lurkModeRoomId, setLurkModeRoomId] = useState<string | null>(null);
   const [createForm, setCreateForm] = useState<CreateRoomFormState>(initialCreateForm);
   const [isManualLoading, setIsManualLoading] = useState(false);
   const [isCreatingRoom, setIsCreatingRoom] = useState(false);
@@ -55,8 +54,6 @@ export function useLobby({ currentUser, onError: _onError, active = true }: UseL
   return {
     lobby,
     lastSession,
-    lurkModeRoomId,
-    setLurkModeRoomId,
     createForm,
     setCreateForm,
     isLobbyLoading,

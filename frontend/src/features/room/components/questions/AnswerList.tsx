@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { AlertCircle, CheckCircle2, Send } from 'lucide-react';
 import type { Question } from '@nexus/contracts';
@@ -8,6 +8,7 @@ import { Label } from '../../../../components/ui/label';
 import { formatTime } from '../../format';
 import { ROOM_MESSAGES } from '../../state/messages';
 import type { OlderState, OutboxMessage, RoomMessage } from '../../state/roomReducer';
+import { LOCKED_CHAT_TEXT } from '../../constants';
 
 interface AnswerListProps {
   question: Question;
@@ -50,6 +51,8 @@ export const AnswerList: React.FC<AnswerListProps> = ({
 }) => {
   const [draft, setDraft] = useState('');
   const pendingAcceptIdRef = useRef<string | null>(null);
+  const loadOlderRef = useRef<HTMLButtonElement | null>(null);
+  const loadOlderHadFocusRef = useRef(false);
   const acceptedId = question.acceptedAnswer?.messageId ?? null;
 
   useEffect(() => {
@@ -60,6 +63,13 @@ export const AnswerList: React.FC<AnswerListProps> = ({
       }
     }
   }, [acceptedId, onRestoreFocus]);
+
+  useLayoutEffect(() => {
+    if (!hasOlder && loadOlderHadFocusRef.current) {
+      loadOlderHadFocusRef.current = false;
+      onRestoreFocus?.();
+    }
+  }, [hasOlder, onRestoreFocus]);
 
   function handleSubmit(event: FormEvent): void {
     event.preventDefault();
@@ -111,6 +121,7 @@ export const AnswerList: React.FC<AnswerListProps> = ({
                 </p>
               )}
               <Button
+                ref={loadOlderRef}
                 type="button"
                 variant="secondary"
                 className="w-full"
@@ -118,6 +129,8 @@ export const AnswerList: React.FC<AnswerListProps> = ({
                 aria-disabled={olderStatus === 'loading'}
                 onClick={() => {
                   if (olderStatus !== 'loading') {
+                    loadOlderHadFocusRef.current =
+                      document.activeElement === loadOlderRef.current;
                     onLoadOlderMessages?.();
                   }
                 }}
@@ -234,7 +247,7 @@ export const AnswerList: React.FC<AnswerListProps> = ({
       {!isLurking && (
         chatLocked ? (
           <div className="rounded-xl bg-surface-2 px-3 py-2 text-xs text-fg-muted text-center">
-            🔒 Chat unlocked in DISCUSSION phase
+            {LOCKED_CHAT_TEXT}
           </div>
         ) : (
           <form onSubmit={handleSubmit} className="space-y-2">

@@ -26,6 +26,8 @@ import {
 function makeStudyLobbyProps(
   overrides: Partial<React.ComponentProps<typeof StudyLobby>> = {},
 ): React.ComponentProps<typeof StudyLobby> {
+  // spread, so the object stays valid once the Lurk props are gone
+  const lurkProps = { lurkModeRoomId: null, onLurkModeChange: vi.fn() };
   return {
     createForm: { title: '', topic: '', description: '' },
     onCreateFormChange: vi.fn(),
@@ -37,8 +39,7 @@ function makeStudyLobbyProps(
     lobby: { publicRooms: [], history: [] },
     isLobbyLoading: false,
     isJoiningRoom: null,
-    lurkModeRoomId: null,
-    onLurkModeChange: vi.fn(),
+    ...lurkProps,
     onReloadLobby: vi.fn(),
     onEnterRoom: vi.fn(),
     ...overrides,
@@ -124,7 +125,7 @@ describe('bugfix/closed-rooms-and-logout', () => {
     await user.click(rejoinButton);
 
     expect(await screen.findByText('This room is closed.')).toBeInTheDocument();
-    expect(screen.getByText('Live rooms available right now')).toBeInTheDocument();
+    expect(screen.getByText('Open study rooms')).toBeInTheDocument();
   });
 
   it('calls onLogout once when clicking the desktop Sidebar Log out button', async () => {

@@ -178,7 +178,8 @@ describe('features/room/state/roomReducer', () => {
       otherRoomAction: { type: 'EVENT_POMODORO_ENDED', payload: { roomId: otherRoomId } },
       assertApplied: (s) => {
         expect(s.timer).toBeNull();
-        expect(s.statusText).toBe('Pomodoro session ended.');
+        // timer texts are announced by the provider; the reducer leaves statusText alone
+        expect(s.statusText).toBe(makeLiveState().statusText);
       },
     },
     {

@@ -2,8 +2,10 @@ import React from 'react';
 import { Mic, MicOff, Sparkles } from 'lucide-react';
 import type { AuthUser, PomodoroState, RoomPhase } from '@nexus/contracts';
 import { Card } from '../../../components/ui/card';
+import { PHASE_NAMES } from '../constants';
 import type { RoomParticipant } from '../types';
-import { VideoTile } from './VideoTile';
+import { timerName } from '../state/rhythm';
+import { TileFrame, VideoTile } from './VideoTile';
 
 interface VideoGridProps {
   isLurking: boolean;
@@ -12,7 +14,6 @@ interface VideoGridProps {
   hasLocalStream: boolean;
   isCameraOn: boolean;
   isMicOn: boolean;
-  roomStatusMessage: string;
   participants: RoomParticipant[];
   connectedCount: number;
   roomPhase: RoomPhase | null;
@@ -27,7 +28,6 @@ export const VideoGrid: React.FC<VideoGridProps> = ({
   hasLocalStream,
   isCameraOn,
   isMicOn,
-  roomStatusMessage,
   participants,
   connectedCount,
   roomPhase,
@@ -44,50 +44,38 @@ export const VideoGrid: React.FC<VideoGridProps> = ({
 
   const selfName = currentUser.displayName || currentUser.username;
 
+  const others = participants.filter((p) => p.connected);
+  const statusSummary = (['stuck', 'coding', 'reading'] as const)
+    .map((status) => ({ status, count: others.filter((p) => p.status === status).length }))
+    .filter(({ count }) => count > 0)
+    .map(({ status, count }) => `${count} ${status}`)
+    .join(', ');
+
   return (
     <div className="@container space-y-4">
       {totalTiles > 0 && (
         <div className={gridClass}>
           {!isLurking && (
-            <div
-              data-slot="video-tile"
-              className="relative aspect-video rounded-2xl overflow-hidden bg-surface-2 border border-line"
+            <TileFrame
+              name={selfName}
+              avatarUrl={currentUser.avatarUrl}
+              showAvatar={!hasLocalStream || !isCameraOn}
+              video={
+                <video
+                  ref={bindLocalVideo}
+                  autoPlay
+                  playsInline
+                  muted
+                  style={{ transform: 'scaleX(-1)' }}
+                  className={`size-full object-cover bg-surface ${hasLocalStream && isCameraOn ? 'block' : 'hidden'}`}
+                />
+              }
             >
-              <video
-                ref={bindLocalVideo}
-                autoPlay
-                playsInline
-                muted
-                style={{ transform: 'scaleX(-1)' }}
-                className={`size-full object-cover bg-surface ${hasLocalStream && isCameraOn ? 'block' : 'hidden'}`}
-              />
-              {(!hasLocalStream || !isCameraOn) && (
-                <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-surface-2 p-4">
-                  <div className="size-20 rounded-full overflow-hidden bg-surface-3 border border-line shrink-0">
-                    <img
-                      src={currentUser.avatarUrl || undefined}
-                      alt={selfName}
-                      className="size-full object-cover"
-                    />
-                  </div>
-                  <p className="text-xs text-fg-muted">Camera is off</p>
-                </div>
-              )}
-              <div className="absolute bottom-0 inset-x-0 bg-scrim px-3 py-2 flex items-center justify-between gap-2">
-                <div className="min-w-0">
-                  <p className="text-sm font-bold text-fg truncate" title={selfName}>
-                    {selfName}
-                  </p>
-                  <p className="text-xs text-fg-muted line-clamp-2">{roomStatusMessage}</p>
-                </div>
-                <div className="shrink-0">
-                  <span className={`inline-flex items-center gap-1 text-xs ${isMicOn ? 'text-fg' : 'text-fg-subtle'}`}>
-                    {isMicOn ? <Mic size={16} aria-hidden="true" /> : <MicOff size={16} aria-hidden="true" />}
-                    {isMicOn ? 'Mic' : 'Muted'}
-                  </span>
-                </div>
-              </div>
-            </div>
+              <span className={`inline-flex items-center gap-1 text-xs ${isMicOn ? 'text-fg' : 'text-fg-subtle'}`}>
+                {isMicOn ? <Mic size={16} aria-hidden="true" /> : <MicOff size={16} aria-hidden="true" />}
+                {isMicOn ? 'Mic' : 'Muted'}
+              </span>
+            </TileFrame>
           )}
 
           {participants.map((p) => (
@@ -120,26 +108,18 @@ export const VideoGrid: React.FC<VideoGridProps> = ({
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm text-fg-muted">
           <div className="space-y-1">
             <p className="text-sm font-bold text-fg">Live session</p>
-            <p>
-              {roomPhase
-                ? `${connectedCount} connected · Phase: ${roomPhase}`
-                : `${connectedCount} connected`}
-            </p>
+            <p>{connectedCount} connected</p>
+            <p>{roomPhase ? `Phase: ${PHASE_NAMES[roomPhase]}` : 'Chill room, no phases'}</p>
             {pomodoroState && (
               <p className="text-primary">
-                🍅 {pomodoroState.cycleType} · {formattedPomodoroTime} left
+                {timerName(pomodoroState.cycleType)}, {formattedPomodoroTime}{' '}
+                {pomodoroState.status === 'paused' ? 'paused' : 'left'}
               </p>
             )}
           </div>
           <div className="space-y-1">
             <p className="text-sm font-bold text-fg">Group status</p>
-            <p>
-              {participants.filter((p) => p.status === 'stuck').length > 0
-                ? `${participants.filter((p) => p.status === 'stuck').length} stuck 🆘`
-                : participants.filter((p) => p.status === 'coding').length > 0
-                  ? `${participants.filter((p) => p.status === 'coding').length} coding ⌨`
-                  : 'Group is reading 📖'}
-            </p>
+            <p>{statusSummary || 'Nobody else is here yet.'}</p>
           </div>
         </div>
       </Card>

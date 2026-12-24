@@ -1,5 +1,8 @@
 import type {
   ActivityFeedItem,
+  EntryDecision,
+  RoomPreviewResponse,
+  TopicsResponse,
   Goal,
   ParticipantStatus,
   Question,
@@ -74,6 +77,7 @@ export const fixtureLobby = {
   ok: true,
   publicRooms: [fixturePublicRoom],
   history: [fixtureHistoryRoom],
+  hasMore: false,
 };
 
 export const fixtureLastSession = {
@@ -89,7 +93,55 @@ export const fixtureLastSession = {
     hostName: fixtureHistoryRoom.hostName,
     topic: fixtureHistoryRoom.topic,
     activeSessionId: fixtureHistoryRoom.activeSessionId,
+    state: 'open' as const,
+    participantCount: 3,
+    join: { allowed: true, code: null } as EntryDecision,
   },
+};
+
+type RoomPreview = NonNullable<RoomPreviewResponse['preview']>;
+
+export function fixturePreview(
+  overrides: {
+    join?: EntryDecision;
+    silent?: EntryDecision;
+    preview?: Partial<RoomPreview> | null;
+  } = {},
+): RoomPreviewResponse {
+  return {
+    ok: true,
+    roomId: fixturePublicRoom.id,
+    join: overrides.join ?? { allowed: true, code: null },
+    silent: overrides.silent ?? { allowed: true, code: null },
+    preview:
+      overrides.preview === null
+        ? null
+        : {
+            slug: fixturePublicRoom.slug,
+            title: fixturePublicRoom.title,
+            description: fixturePublicRoom.description,
+            topic: fixturePublicRoom.topic,
+            difficultyLevel: fixturePublicRoom.difficultyLevel,
+            roomType: fixturePublicRoom.roomType,
+            visibility: 'public',
+            hostName: fixturePublicRoom.hostName,
+            maxCapacity: 10,
+            participantCount: 3,
+            state: 'open',
+            phase: 'DISCUSSION',
+            timer: null,
+            serverTime: Date.now(),
+            ...overrides.preview,
+          },
+  };
+}
+
+export const fixtureTopics: TopicsResponse = {
+  ok: true,
+  topics: [
+    { id: 'topic-1', slug: 'algorithms', name: 'Algorithms', category: 'programming', levelHint: null },
+    { id: 'topic-2', slug: 'system-design', name: 'System Design', category: 'engineering', levelHint: null },
+  ],
 };
 
 export const fixtureParticipant = {
@@ -134,7 +186,8 @@ export const fixtureSelfLiveParticipant = {
   level: fixtureUser.level,
   role: 'host' as const,
   connected: true,
-  socketId: 'sock-self',
+  // The older-tab rule compares this with FakeSocket.id
+  socketId: 'fake-socket-id',
   isMicOn: false,
   isCameraOn: false,
   isScreenSharing: false,

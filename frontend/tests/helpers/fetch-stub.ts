@@ -1,4 +1,5 @@
 import { vi } from 'vitest';
+import { fixturePreview, fixtureTopics } from './fixtures';
 
 export interface RecordedFetchCall {
   method: string;
@@ -27,11 +28,18 @@ function headersToObject(headers: HeadersInit | undefined): Record<string, strin
   return result;
 }
 
+// Every stub knows the preview of the fixture room and the topic list; a test's own route wins.
+const defaultRoutes: Record<string, RouteHandler> = {
+  'GET /api/rooms/dsa-graph-sprint/preview': () => ({ status: 200, body: fixturePreview() }),
+  'GET /api/rooms/room-1/preview': () => ({ status: 200, body: fixturePreview() }),
+  'GET /api/topics': { status: 200, body: fixtureTopics },
+};
+
 export function installFetchStub(routes: Record<string, RouteHandler> = {}) {
   const routeMap = new Map<string, RouteHandler[]>();
   const calls: RecordedFetchCall[] = [];
 
-  for (const [key, handler] of Object.entries(routes)) {
+  for (const [key, handler] of Object.entries({ ...defaultRoutes, ...routes })) {
     routeMap.set(key.toUpperCase(), [handler]);
   }
 
@@ -69,7 +77,12 @@ export function installFetchStub(routes: Record<string, RouteHandler> = {}) {
     calls.push(recorded);
 
     const key = routeKey(method, path);
-    const queue = routeMap.get(key) || routeMap.get(key.toUpperCase());
+    // 'GET /path?*' answers any query string that has no route of its own.
+    const anyKey = `${routeKey(method, url.pathname)}?*`;
+    const anyQuery = url.search
+      ? routeMap.get(anyKey) || routeMap.get(anyKey.toUpperCase())
+      : undefined;
+    const queue = routeMap.get(key) || routeMap.get(key.toUpperCase()) || anyQuery;
     if (!queue || queue.length === 0) {
       throw new Error(`Unexpected fetch request: ${method} ${path}`);
     }

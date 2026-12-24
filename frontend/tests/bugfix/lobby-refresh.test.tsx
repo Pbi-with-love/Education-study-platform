@@ -25,6 +25,7 @@ import {
   fixtureTrendingTopics,
   fixtureUser,
 } from '../helpers/fixtures';
+import { joinFromLobby } from '../helpers/entry';
 
 const freshRoom = {
   ...fixturePublicRoom,
@@ -118,7 +119,7 @@ describe('bugfix/lobby-refresh', () => {
     // Open Study Room
     const studyBtns = screen.getAllByRole('button', { name: /Study Room/i });
     await user.click(studyBtns[0]);
-    expect(await screen.findByText('Live rooms available right now')).toBeInTheDocument();
+    expect(await screen.findByText('Open study rooms')).toBeInTheDocument();
     expect(screen.queryByText('007 Fresh Room')).not.toBeInTheDocument();
 
     // Navigate to Explore
@@ -150,7 +151,7 @@ describe('bugfix/lobby-refresh', () => {
     ).length;
     expect(callsBeforeJoin).toBe(1);
 
-    await user.click(screen.getByRole('button', { name: /^Join room$/i }));
+    await joinFromLobby(user);
     await act(async () => {
       fakeSocket.answerJoin(fixtureSnapshot);
     });
@@ -158,7 +159,7 @@ describe('bugfix/lobby-refresh', () => {
     await user.click(screen.getByRole('button', { name: /^Leave$/i }));
 
     await waitFor(() => {
-      expect(screen.getByText('Live rooms available right now')).toBeInTheDocument();
+      expect(screen.getByText('Open study rooms')).toBeInTheDocument();
     });
 
     // Let any duplicate refetch settle
@@ -181,7 +182,7 @@ describe('bugfix/lobby-refresh', () => {
       (c) => c.method === 'GET' && c.path === '/api/rooms',
     ).length;
 
-    await user.click(screen.getByRole('button', { name: /^Join room$/i }));
+    await joinFromLobby(user);
     await act(async () => {
       fakeSocket.answerJoin(fixtureSnapshot);
     });
@@ -195,7 +196,7 @@ describe('bugfix/lobby-refresh', () => {
     });
 
     await waitFor(() => {
-      expect(screen.getByText('Live rooms available right now')).toBeInTheDocument();
+      expect(screen.getByText('Open study rooms')).toBeInTheDocument();
     });
 
     await act(async () => {

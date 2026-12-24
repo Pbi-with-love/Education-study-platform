@@ -23,6 +23,7 @@ vi.mock('socket.io-client', () => ({
 import Sidebar from '../../src/components/layout/Sidebar';
 import Login from '../../src/pages/Login';
 import StudyRoom from '../helpers/room';
+import { joinFromLobby } from '../helpers/entry';
 import { setAccessToken } from '../../src/lib/http';
 import type { AuthMode } from '../../src/types/ui';
 
@@ -65,7 +66,7 @@ describe('UI Menu, Tabs, Tooltip, and aria-pressed (Spec 021)', () => {
   async function enterActiveRoom(user: ReturnType<typeof userEvent.setup>) {
     render(<StudyRoom currentUser={fixtureUser} onRequireLogin={() => {}} isActive={true} />);
     await screen.findByText('DSA - Graph Sprint');
-    await user.click(screen.getByRole('button', { name: /^Join room$/i }));
+    await joinFromLobby(user);
     await act(async () => {
       fakeSocket.answerJoin(fixtureSnapshot);
     });

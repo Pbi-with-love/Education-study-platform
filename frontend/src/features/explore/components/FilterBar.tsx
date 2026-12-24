@@ -1,0 +1,112 @@
+import React from 'react';
+import type { TopicsResponse } from '@nexus/contracts';
+import { Button } from '../../../components/ui/button';
+import { Input } from '../../../components/ui/input';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '../../../components/ui/select';
+import { ROOM_STATE_LABELS } from '../../../lib/roomState';
+import type { RoomFilters } from '../filters';
+
+interface FilterBarProps {
+  search: string;
+  filters: RoomFilters;
+  topics: TopicsResponse['topics'];
+  onSearchChange: (value: string) => void;
+  onFilterChange: (change: Pick<RoomFilters, 'topic' | 'level' | 'state'>) => void;
+  onClear?: () => void;
+}
+
+const LEVELS = [
+  ['beginner', 'Beginner'],
+  ['intermediate', 'Intermediate'],
+  ['advanced', 'Advanced'],
+] as const;
+
+const STATES = ['open', 'focusing', 'break'] as const;
+
+export const FilterBar: React.FC<FilterBarProps> = ({
+  search,
+  filters,
+  topics,
+  onSearchChange,
+  onFilterChange,
+  onClear,
+}) => {
+  const isUnknownTopic = filters.topic && !topics.some((topic) => topic.slug === filters.topic);
+  return (
+    <div className="grid grid-cols-2 gap-3 mb-4 sm:flex sm:flex-wrap sm:items-center">
+      {/* The top bar hides its search on phones; both edit the same q. */}
+      <Input
+        className="col-span-2 sm:hidden"
+        aria-label="Search rooms"
+        placeholder="Search rooms..."
+        maxLength={100}
+        value={search}
+        onChange={(event) => onSearchChange(event.target.value)}
+      />
+      <Select
+        value={filters.topic ?? 'all'}
+        onValueChange={(value) => onFilterChange({ topic: value === 'all' ? undefined : value })}
+      >
+        <SelectTrigger aria-label="Topic" className="col-span-2 w-full sm:w-44">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent position="popper" className="max-h-80">
+          <SelectItem value="all">All topics</SelectItem>
+          {topics.map((topic) => (
+            <SelectItem key={topic.slug} value={topic.slug}>
+              {topic.name}
+            </SelectItem>
+          ))}
+          {isUnknownTopic && <SelectItem value={filters.topic!}>{filters.topic}</SelectItem>}
+        </SelectContent>
+      </Select>
+      <Select
+        value={filters.level ?? 'all'}
+        onValueChange={(value) =>
+          onFilterChange({ level: LEVELS.find(([level]) => level === value)?.[0] })
+        }
+      >
+        <SelectTrigger aria-label="Level" className="w-full sm:w-44">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent position="popper">
+          <SelectItem value="all">All levels</SelectItem>
+          {LEVELS.map(([value, label]) => (
+            <SelectItem key={value} value={value}>
+              {label}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+      <Select
+        value={filters.state ?? 'all'}
+        onValueChange={(value) =>
+          onFilterChange({ state: STATES.find((state) => state === value) })
+        }
+      >
+        <SelectTrigger aria-label="State" className="w-full sm:w-44">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent position="popper">
+          <SelectItem value="all">Any state</SelectItem>
+          {STATES.map((value) => (
+            <SelectItem key={value} value={value}>
+              {ROOM_STATE_LABELS[value]}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+      {onClear && (
+        <Button type="button" variant="ghost" className="col-span-2 sm:ml-auto" onClick={onClear}>
+          Clear filters
+        </Button>
+      )}
+    </div>
+  );
+};

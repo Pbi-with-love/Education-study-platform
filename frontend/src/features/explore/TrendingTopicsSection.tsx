@@ -9,8 +9,7 @@ interface TrendingTopicsSectionProps {
   query: string;
   topics: TrendingTopic[];
   filteredTopics: TrendingTopic[];
-  onTopicPlay: (topicName: string) => void;
-  onJoinRoom: () => void;
+  onTopicPlay: (topicSlug: string) => void;
 }
 
 const TrendingTopicsSection: React.FC<TrendingTopicsSectionProps> = ({
@@ -18,7 +17,6 @@ const TrendingTopicsSection: React.FC<TrendingTopicsSectionProps> = ({
   topics,
   filteredTopics,
   onTopicPlay,
-  onJoinRoom,
 }) => {
   if (query && filteredTopics.length === 0) {
     return null;
@@ -71,7 +69,7 @@ const TrendingTopicsSection: React.FC<TrendingTopicsSectionProps> = ({
                     type="button"
                     variant="secondary"
                     size="icon"
-                    onClick={query ? onJoinRoom : () => onTopicPlay(topic.name)}
+                    onClick={() => onTopicPlay(topic.slug)}
                     aria-label={actionLabel}
                     title={actionLabel}
                   >

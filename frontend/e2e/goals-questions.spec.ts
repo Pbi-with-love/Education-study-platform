@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
+import { joinFromLobby } from './helpers/entry';
 import { installFakeSocketIo } from './helpers/fake-socket-io';
 import { installMockApi } from './helpers/mock-api';
 import { fixtureOtherUser } from '../tests/helpers/fixtures';
@@ -33,7 +34,7 @@ async function loginAndEnterRoom(page: Page) {
 
   await page.goto('/rooms');
   await expect(page.getByText('DSA - Graph Sprint')).toBeVisible();
-  await page.getByRole('button', { name: 'Join room', exact: true }).click();
+  await joinFromLobby(page);
   await expect(page.getByRole('button', { name: /^Leave$/i })).toBeVisible();
 }
 

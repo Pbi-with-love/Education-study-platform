@@ -1,7 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
+import { joinFromLobby } from './helpers/entry';
 import { installFakeSocketIo } from './helpers/fake-socket-io';
 import { installMockApi } from './helpers/mock-api';
 import { fixtureUser } from '../tests/helpers/fixtures';
@@ -29,12 +30,20 @@ async function loginAndEnterRoom(page: import('@playwright/test').Page) {
   await expect(page.getByText('Explore the Network')).toBeVisible();
 
   await page.getByRole('button', { name: /Study Room/i }).first().click();
-  await expect(page.getByText('Live rooms available right now')).toBeVisible();
-  await page.getByRole('button', { name: 'Join room', exact: true }).click();
+  await expect(page.getByText('Open study rooms')).toBeVisible();
+  await joinFromLobby(page);
   await expect(page.getByRole('button', { name: /^Leave$/i })).toBeVisible();
   if ((page.viewportSize()?.width ?? 1440) >= 1024) {
     await expect(page.getByText('Welcome to the graph sprint!')).toBeVisible();
   }
+}
+
+// The polite region keeps its text for screen readers and is visible only while reconnecting.
+async function expectBackAndHidden(page: Page, timeout: number) {
+  const status = page.getByRole('status');
+  await expect(status).toContainText('You are back in the room.', { timeout });
+  await expect(status).not.toContainText('Connection lost');
+  await expect.poll(async () => (await status.boundingBox())?.height ?? 0).toBeLessThanOrEqual(1);
 }
 
 test.describe('Spec 022: Room reconnect flows', () => {
@@ -76,7 +85,7 @@ test.describe('Spec 022: Room reconnect flows', () => {
     // Drop network (sockets closed, new ones and API calls fail) for 5 s
     apiOffline = true;
     socket.drop();
-    await expect(page.getByRole('status')).toHaveText('Connection lost. Reconnecting...');
+    await expect(page.getByRole('status')).toContainText('Connection lost. Reconnecting...');
 
     // Server gets 3 new messages meanwhile
     socket.say('Missed message 1');
@@ -84,7 +93,7 @@ test.describe('Spec 022: Room reconnect flows', () => {
     socket.say('Missed message 3');
 
     await page.waitForTimeout(5_000);
-    await expect(page.getByRole('status')).toHaveText('Connection lost. Reconnecting...');
+    await expect(page.getByRole('status')).toContainText('Connection lost. Reconnecting...');
 
     // Restore network
     const restoreAt = Date.now();
@@ -93,7 +102,7 @@ test.describe('Spec 022: Room reconnect flows', () => {
     await page.evaluate(() => window.dispatchEvent(new Event('online')));
 
     // Within 3 s: strip is empty and all messages appear once each in order
-    await expect(page.getByRole('status')).toHaveText('', { timeout: 3_000 });
+    await expectBackAndHidden(page, 3_000);
     expect(Date.now() - restoreAt).toBeLessThan(3_000);
 
     for (const text of [
@@ -146,7 +155,7 @@ test.describe('Spec 022: Room reconnect flows', () => {
     );
 
     socket.drop();
-    await expect(page.getByRole('status')).toHaveText('Connection lost. Reconnecting...');
+    await expect(page.getByRole('status')).toContainText('Connection lost. Reconnecting...');
 
     const axe = await new AxeBuilder({ page }).withTags(WCAG_TAGS).analyze();
     expect(axe.violations).toEqual([]);

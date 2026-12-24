@@ -5,7 +5,7 @@ import type { AuthUser, Question, ReactionType } from '@nexus/contracts';
 import { Button } from '../../../components/ui/button';
 import { Input } from '../../../components/ui/input';
 import { Label } from '../../../components/ui/label';
-import { CHAT_CONTEXTS, CHAT_REACTION_OPTIONS } from '../constants';
+import { CHAT_CONTEXTS, CHAT_REACTION_OPTIONS, LOCKED_CHAT_TEXT } from '../constants';
 import { formatTime } from '../format';
 import { useChatScroll } from '../hooks/useChatScroll';
 import { ROOM_MESSAGES } from '../state/messages';
@@ -21,6 +21,8 @@ interface ChatPanelProps {
   isVisible?: boolean;
   activeTab: MobileTab;
   chatLocked: boolean;
+  /** A viewer reads: no composer, no reactions. */
+  isLurking?: boolean;
   messages: RoomMessage[];
   outbox: OutboxMessage[];
   currentUser: AuthUser;
@@ -48,6 +50,7 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
   isVisible = true,
   activeTab,
   chatLocked,
+  isLurking = false,
   messages,
   outbox,
   currentUser,
@@ -77,8 +80,7 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
   const visibleOutbox = useMemo(() => outbox.filter((item) => !item.hidden), [outbox]);
   const { listRef, isAtBottom, jumpToBottom } = useChatScroll({
     messages,
-    outboxLength: visibleOutbox.length,
-    currentUserId,
+    outbox: visibleOutbox,
     isActive,
     isVisible,
     activeTab,
@@ -171,12 +173,13 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
           Live Chat
         </p>
         <p className="text-xs text-fg-muted mt-1">
-          {chatLocked ? '🔒 Locked during PROBLEM phase' : 'Messages are live and persisted.'}
+          {chatLocked ? LOCKED_CHAT_TEXT : 'Messages are live and persisted.'}
         </p>
       </div>
 
       <div
         ref={listRef}
+        tabIndex={-1}
         style={{ overflowAnchor: 'none' }}
         className="flex-1 min-h-0 overflow-y-auto p-4 space-y-4"
       >
@@ -272,6 +275,13 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
                   const msgReactions = message.reactions || [];
                   const myReact = msgReactions.find((r) => r.reaction === emoji && r.userId === currentUserId);
                   const count = msgReactions.filter((r) => r.reaction === emoji).length;
+                  if (isLurking) {
+                    return count > 0 ? (
+                      <span key={emoji} className="h-7 px-2 inline-flex items-center gap-1 text-xs text-fg-muted">
+                        {emoji} {count}
+                      </span>
+                    ) : null;
+                  }
                   return (
                     <button
                       key={emoji}
@@ -390,29 +400,29 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
         {historyAnnouncement}
       </div>
 
-      {!isAtBottom && (
-        <div className="shrink-0 px-4 pt-2 flex justify-center border-t border-line">
-          <Button type="button" variant="soft" onClick={jumpToBottom} className="w-full">
-            Go to newest
-          </Button>
+      {(!isAtBottom || (messages.length > 0 && !chatLocked && !isLurking)) && (
+        <div className="shrink-0 px-4 py-2 bg-surface-1 grid grid-cols-2 gap-2">
+          {!isAtBottom && (
+            <Button type="button" variant="soft" onClick={jumpToBottom} className="w-full">
+              Go to newest
+            </Button>
+          )}
+          {messages.length > 0 && !chatLocked && !isLurking && (
+            <button
+              type="button"
+              onClick={() => {
+                const last = messages[messages.length - 1];
+                if (last) onReaction(last.id, '❓');
+              }}
+              className={`${!isAtBottom ? '' : 'col-span-2'} w-full min-h-11 px-3 py-2 rounded-xl bg-surface-2 text-fg-muted text-xs hover:bg-surface-2-hover hover:text-fg active:bg-surface-1 text-center`}
+            >
+              ❓ I don&apos;t understand
+            </button>
+          )}
         </div>
       )}
 
-      {messages.length > 0 && !chatLocked && (
-        <div className="shrink-0 px-4 pt-2 border-t border-line">
-          <button
-            type="button"
-            onClick={() => {
-              const last = messages[messages.length - 1];
-              if (last) onReaction(last.id, '❓');
-            }}
-            className="w-full min-h-11 px-3 py-2 rounded-xl bg-surface-2 text-fg-muted text-xs hover:bg-surface-2-hover hover:text-fg active:bg-surface-1 text-center"
-          >
-            ❓ I don&apos;t understand the last message
-          </button>
-        </div>
-      )}
-
+      {!isLurking && (
       <form
         onSubmit={onSendMessage}
         data-chat-composer-visible={isActive && activeTab === 'chat' && !chatLocked ? 'true' : undefined}
@@ -420,7 +430,7 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
       >
         {chatLocked ? (
           <div className="rounded-xl bg-surface-2 border border-line px-4 py-3 text-sm text-fg-muted text-center">
-            🔒 Chat unlocked in DISCUSSION phase
+            {LOCKED_CHAT_TEXT}
           </div>
         ) : (
           <>
@@ -467,6 +477,7 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
           </>
         )}
       </form>
+      )}
     </aside>
   );
 };

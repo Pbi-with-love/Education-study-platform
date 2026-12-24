@@ -99,10 +99,10 @@ describe('app/queries', () => {
     expect(await screen.findByText('12.0')).toBeInTheDocument();
   });
 
-  it('polls Explore every 10 seconds while keeping content on screen without flashing spinner', async () => {
+  it('polls Explore every 5 seconds while keeping content on screen without flashing spinner', async () => {
     vi.useFakeTimers();
 
-    render(<Explore currentUser={fixtureUser} />);
+    render(<Explore />);
 
     await act(async () => {
       await vi.advanceTimersByTimeAsync(0);
@@ -127,7 +127,7 @@ describe('app/queries', () => {
     );
 
     await act(async () => {
-      await vi.advanceTimersByTimeAsync(10_000);
+      await vi.advanceTimersByTimeAsync(5_000);
     });
 
     // While polling refetch is in flight, existing content stays visible (no full-page spinner)
@@ -154,7 +154,7 @@ describe('app/queries', () => {
       body: { message: 'Server error' },
     });
 
-    const { unmount } = render(<Explore currentUser={fixtureUser} />);
+    const { unmount } = render(<Explore />);
 
     expect(await screen.findByText('Failed to load explore data.')).toBeInTheDocument();
     expect(screen.getByText('Explore the Network')).toBeInTheDocument();
@@ -165,7 +165,7 @@ describe('app/queries', () => {
     stub.setRoute('GET', '/api/topics/trending', { status: 200, body: fixtureTrendingTopics });
     stub.setRoute('GET', '/api/rooms/knowledge-feed', { status: 200, body: fixtureKnowledgeFeed });
 
-    render(<Explore currentUser={fixtureUser} />);
+    render(<Explore />);
     expect(await screen.findByRole('heading', { name: 'DSA - Graph Sprint' })).toBeInTheDocument();
 
     // Now fail subsequent fetches and trigger visibilitychange refocus
@@ -211,7 +211,7 @@ describe('app/queries', () => {
       { status: 200, body: fixtureKnowledgeFeed },
     );
 
-    render(<Explore currentUser={fixtureUser} />);
+    render(<Explore />);
 
     expect(await screen.findByRole('heading', { name: 'DSA - Graph Sprint' })).toBeInTheDocument();
 

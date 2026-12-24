@@ -5,6 +5,8 @@ import {
   fixtureKnowledgeFeed,
   fixtureLastSession,
   fixtureLobby,
+  fixturePreview,
+  fixtureTopics,
   fixtureSessionSummary,
   fixtureSkillTree,
   fixtureTrendingTopics,
@@ -89,6 +91,14 @@ export async function installMockApi(page: Page, options: MockApiOptions = {}) {
 
     if (method === 'GET' && path === '/api/rooms') {
       return json(200, fixtureLobby);
+    }
+
+    if (method === 'GET' && /^\/api\/rooms\/[^/]+\/preview$/.test(path)) {
+      return json(200, fixturePreview());
+    }
+
+    if (method === 'GET' && path === '/api/topics') {
+      return json(200, fixtureTopics);
     }
 
     if (method === 'GET' && path === '/api/topics/trending') {

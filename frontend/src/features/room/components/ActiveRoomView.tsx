@@ -1,6 +1,7 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
-import { WifiOff } from 'lucide-react';
+import { flushSync } from 'react-dom';
+import { MonitorSmartphone, WifiOff } from 'lucide-react';
 import type {
   AuthUser,
   Goal,
@@ -24,6 +25,7 @@ import { ParticipantsSidebar } from './ParticipantsSidebar';
 import { VideoGrid } from './VideoGrid';
 import { ChatPanel } from './ChatPanel';
 import { MobileNav } from './MobileNav';
+import { SideRail } from './focus/SideRail';
 import { GoalStrip } from './goals/GoalStrip';
 import { QuestionsPanel } from './questions/QuestionsPanel';
 
@@ -37,7 +39,6 @@ interface ActiveRoomViewProps {
   isLurking: boolean;
   activeTab: MobileTab;
   onSelectMobileTab: (tab: MobileTab) => void;
-  roomStatusMessage: string;
   isActive: boolean;
   roomPhase: RoomPhase | null;
   pomodoroState: PomodoroState | null;
@@ -96,7 +97,6 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
   isLurking,
   activeTab,
   onSelectMobileTab,
-  roomStatusMessage,
   isActive,
   roomPhase,
   pomodoroState,
@@ -151,6 +151,11 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
     missedSince,
     lastOlderAddedCount,
     loadOlderMessages,
+    statusLog,
+    isOlderTab,
+    focusFolded,
+    focusHolding,
+    openPanel,
   } = useRoom();
   const isReconnecting = connection === 'reconnecting';
   const [dismissedSessionId, setDismissedSessionId] = useState<string | null>(null);
@@ -173,7 +178,44 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
   const myGoals = goalsByUserId[currentUser.id] ?? [];
   const stripDismissed = dismissedSessionId !== null && dismissedSessionId === sessionId;
   const showGoalStrip = !isLurking && myGoals.length === 0 && !stripDismissed && !isGoalFormOpen;
-  const openQuestionCount = openCount(questions);
+  // The question count waits while Focus Mode holds.
+  const openQuestionCount = focusHolding ? 0 : openCount(questions);
+
+  const panelRef = useRef<HTMLDivElement>(null);
+  const railRefs = useRef<Partial<Record<'chat' | 'questions', HTMLButtonElement | null>>>({});
+  const viewRef = useRef({ activeTab, rightTab, onSelectMobileTab });
+  viewRef.current = { activeTab, rightTab, onSelectMobileTab };
+
+  useLayoutEffect(() => {
+    if (!focusFolded) return;
+    const view = viewRef.current;
+    const panel = panelRef.current;
+    if (panel?.contains(document.activeElement)) {
+      railRefs.current[view.rightTab]?.focus();
+      // Below lg the rail is hidden and takes no focus: the Video button is the bar there.
+      if (panel.contains(document.activeElement)) {
+        document
+          .querySelector<HTMLElement>('nav[aria-label="Study room views"] [data-view="video"]')
+          ?.focus();
+      }
+    }
+    if (view.activeTab === 'chat' || view.activeTab === 'questions') {
+      view.onSelectMobileTab('video');
+    }
+  }, [focusFolded]);
+
+  function handleSelectMobileTab(tab: MobileTab): void {
+    if (tab === 'chat' || tab === 'questions') openPanel();
+    onSelectMobileTab(tab);
+  }
+
+  function handleOpenFromRail(tab: 'chat' | 'questions'): void {
+    flushSync(() => {
+      openPanel();
+      setRightTab(tab);
+    });
+    panelRef.current?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')?.focus();
+  }
 
   function handleOpenGoalForm(): void {
     setIsGoalFormOpen(true);
@@ -183,7 +225,7 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
 
   function handleOpenQuestion(questionId: string): void {
     setRightTab('questions');
-    onSelectMobileTab('questions');
+    handleSelectMobileTab('questions');
     setExpandedQuestionIds((prev) =>
       prev.includes(questionId) ? prev : [...prev, questionId],
     );
@@ -226,6 +268,7 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
       <div
         role="status"
         aria-live="polite"
+        aria-atomic="false"
         className={
           isReconnecting
             ? 'shrink-0 bg-warning-tint border-b border-line px-4 lg:px-6 py-2 text-xs font-bold text-warning flex items-center gap-2'
@@ -238,15 +281,27 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
             <span>{ROOM_MESSAGES.RECONNECTING_BANNER}</span>
           </>
         )}
+        {/* Stays mounted through a drop, so that old entries are not read again. */}
+        <div className="sr-only">
+          {statusLog.map((entry) => (
+            <p key={entry.id}>{entry.text}</p>
+          ))}
+        </div>
       </div>
 
       <MobileNav
         activeTab={activeTab}
-        onSelectMobileTab={onSelectMobileTab}
+        onSelectMobileTab={handleSelectMobileTab}
         questionOpenCount={openQuestionCount}
       />
 
-      <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-[216px_minmax(0,1fr)_320px] xl:grid-cols-[240px_minmax(0,1fr)_344px] grid-rows-[minmax(0,1fr)] overflow-hidden">
+      <div
+        className={`flex-1 min-h-0 grid grid-cols-1 grid-rows-[minmax(0,1fr)] overflow-hidden ${
+          focusFolded
+            ? 'lg:grid-cols-[216px_minmax(0,1fr)_72px] xl:grid-cols-[240px_minmax(0,1fr)_88px]'
+            : 'lg:grid-cols-[216px_minmax(0,1fr)_320px] xl:grid-cols-[240px_minmax(0,1fr)_344px]'
+        }`}
+      >
         <ParticipantsSidebar
           currentUser={currentUser}
           participants={participants}
@@ -274,6 +329,15 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
           aria-label="Room video and insights"
           className={`min-h-0 min-w-0 overflow-y-auto p-4 lg:p-6 space-y-4 ${activeTab === 'video' ? 'block' : 'hidden lg:block'}`}
         >
+          {isOlderTab && (
+            <p
+              id="older-tab-line"
+              className="rounded-xl bg-surface-2 px-4 py-3 text-sm text-fg-muted flex items-center gap-3"
+            >
+              <MonitorSmartphone size={20} className="shrink-0" aria-hidden="true" />
+              Sound, mic and camera work in your other tab.
+            </p>
+          )}
           {showGoalStrip && (
             <GoalStrip
               onSetGoals={handleOpenGoalForm}
@@ -287,7 +351,6 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
             hasLocalStream={hasLocalStream}
             isCameraOn={isCameraOn}
             isMicOn={isMicOn}
-            roomStatusMessage={roomStatusMessage}
             participants={participants}
             connectedCount={connectedCount}
             roomPhase={roomPhase}
@@ -296,10 +359,13 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
           />
         </section>
 
+        {/* Folded with classes only: unmounting would lose the drafts. */}
         <div
+          ref={panelRef}
+          id="room-side-panel"
           className={`bg-surface-1 lg:border-l border-line flex-col min-h-0 min-w-0 overflow-hidden ${
-            activeTab === 'chat' || activeTab === 'questions' ? 'flex' : 'hidden lg:flex'
-          }`}
+            activeTab === 'chat' || activeTab === 'questions' ? 'flex' : 'hidden'
+          } ${focusFolded ? 'lg:hidden' : 'lg:flex'}`}
         >
           <Tabs
             value={rightTab}
@@ -338,6 +404,7 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
                 isVisible={rightTab === 'chat'}
                 activeTab={activeTab}
                 chatLocked={chatLocked}
+                isLurking={isLurking}
                 messages={messages}
                 outbox={outbox}
                 currentUser={currentUser}
@@ -399,6 +466,17 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
             </TabsContent>
           </Tabs>
         </div>
+
+        {focusFolded && (
+          <SideRail
+            openQuestionCount={openQuestionCount}
+            panelId="room-side-panel"
+            onOpen={handleOpenFromRail}
+            buttonRef={(tab, element) => {
+              railRefs.current[tab] = element;
+            }}
+          />
+        )}
       </div>
     </div>
   );

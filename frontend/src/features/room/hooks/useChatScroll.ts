@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import type { OlderState, RoomMessage } from '../state/roomReducer';
+import type { OlderState, OutboxMessage, RoomMessage } from '../state/roomReducer';
 import type { MobileTab } from '../types';
 
 const AT_BOTTOM_THRESHOLD_PX = 80;
@@ -12,8 +12,7 @@ interface ScrollAnchor {
 
 interface UseChatScrollOptions {
   messages: RoomMessage[];
-  outboxLength: number;
-  currentUserId: string;
+  outbox: OutboxMessage[];
   isActive: boolean;
   isVisible: boolean;
   activeTab: MobileTab;
@@ -48,8 +47,7 @@ function captureAnchor(list: HTMLDivElement): ScrollAnchor | null {
 
 export function useChatScroll({
   messages,
-  outboxLength,
-  currentUserId,
+  outbox,
   isActive,
   isVisible,
   activeTab,
@@ -65,7 +63,11 @@ export function useChatScroll({
   const savedScrollTopRef = useRef<number | null>(null);
   const prevFirstMessageIdRef = useRef<string | null>(null);
   const prevLastMessageIdRef = useRef<string | null>(null);
-  const prevOutboxLenRef = useRef(outboxLength);
+  const outboxSignature = outbox
+    .map((item) => `${item.clientMessageId}:${item.state}:${item.reason ?? ''}:${item.code ?? ''}`)
+    .join('|');
+  const prevOutboxSignatureRef = useRef(outboxSignature);
+  const prevOutboxIdsRef = useRef(new Set(outbox.map((item) => item.clientMessageId)));
   const prevOlderStatusRef = useRef<OlderState['status']>(olderStatus);
   const anchorRef = useRef<ScrollAnchor | null>(null);
   const programmaticTargetRef = useRef<number | null>(null);
@@ -110,12 +112,12 @@ export function useChatScroll({
 
     const firstId = messages[0]?.id ?? null;
     const prevFirstId = prevFirstMessageIdRef.current;
-    const lastMessage = messages[messages.length - 1];
-    const lastId = lastMessage?.id ?? null;
+    const lastId = messages[messages.length - 1]?.id ?? null;
     const prevLastId = prevLastMessageIdRef.current;
 
     const isNewMessage = lastId !== null && lastId !== prevLastId;
-    const outboxGrew = outboxLength > prevOutboxLenRef.current;
+    const outboxChanged = outboxSignature !== prevOutboxSignatureRef.current;
+    const isSending = outbox.some((item) => !prevOutboxIdsRef.current.has(item.clientMessageId));
 
     const anchor = anchorRef.current;
     const hasPrepend =
@@ -127,7 +129,8 @@ export function useChatScroll({
 
     prevFirstMessageIdRef.current = firstId;
     prevLastMessageIdRef.current = lastId;
-    prevOutboxLenRef.current = outboxLength;
+    prevOutboxSignatureRef.current = outboxSignature;
+    prevOutboxIdsRef.current = new Set(outbox.map((item) => item.clientMessageId));
 
     if (hasPrepend && anchor && (!isAtBottomRef.current || prevOlderStatus === 'loading')) {
       const anchorEl = Array.from(list.querySelectorAll<HTMLElement>('[data-message-id]')).find(
@@ -148,7 +151,8 @@ export function useChatScroll({
       return;
     }
 
-    if (outboxGrew) {
+    // Only a new send pulls down someone who scrolled up; an ack or a failure does not.
+    if (outboxChanged && (isSending || isAtBottomRef.current)) {
       setScrollTop(list, list.scrollHeight);
       isAtBottomRef.current = true;
       setIsAtBottom(true);
@@ -167,7 +171,7 @@ export function useChatScroll({
     }
 
     if (isNewMessage) {
-      if (isAtBottomRef.current || lastMessage?.senderUserId === currentUserId) {
+      if (isAtBottomRef.current) {
         setScrollTop(list, list.scrollHeight);
         isAtBottomRef.current = true;
         setIsAtBottom(true);
@@ -185,12 +189,12 @@ export function useChatScroll({
   }, [
     activeTab,
     chatLocked,
-    currentUserId,
     isActive,
     isVisible,
     messages,
     olderStatus,
-    outboxLength,
+    outbox,
+    outboxSignature,
     setScrollTop,
   ]);
 
@@ -262,6 +266,7 @@ export function useChatScroll({
     if (list) {
       setScrollTop(list, list.scrollHeight);
       anchorRef.current = captureAnchor(list);
+      list.focus();
     }
     isAtBottomRef.current = true;
     setIsAtBottom(true);

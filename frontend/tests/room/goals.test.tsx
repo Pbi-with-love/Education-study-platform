@@ -25,6 +25,7 @@ import {
   fixtureSnapshot,
   fixtureUser,
 } from '../helpers/fixtures';
+import { joinFromLobby } from '../helpers/entry';
 
 describe('Spec 027: Goals UI', () => {
   let stub: ReturnType<typeof installFetchStub>;
@@ -61,11 +62,7 @@ describe('Spec 027: Goals UI', () => {
   ) {
     render(<StudyRoom currentUser={fixtureUser} onRequireLogin={() => {}} />);
     expect(await screen.findByText('DSA - Graph Sprint')).toBeInTheDocument();
-    if (lurk) {
-      const lurkBox = screen.getByRole('checkbox', { name: /watch silently|lurk/i });
-      await user.click(lurkBox);
-    }
-    await user.click(screen.getByRole('button', { name: /^Join room$/i }));
+    await joinFromLobby(user, { silent: lurk });
     await waitFor(() => {
       expect(fakeSocket.emitted.some((e) => e.event === 'room:join')).toBe(true);
     });
@@ -326,7 +323,7 @@ describe('Spec 027: Goals UI', () => {
       </>,
     );
     expect(await screen.findByText('DSA - Graph Sprint')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: /^Join room$/i }));
+    await joinFromLobby(user);
     await waitFor(() => {
       expect(fakeSocket.emitted.some((e) => e.event === 'room:join')).toBe(true);
     });

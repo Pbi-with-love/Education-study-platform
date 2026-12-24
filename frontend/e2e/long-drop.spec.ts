@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
+import { joinFromLobby } from './helpers/entry';
 import { installFakeSocketIo } from './helpers/fake-socket-io';
 import { installMockApi } from './helpers/mock-api';
 import { fixtureOtherUser } from '../tests/helpers/fixtures';
@@ -49,8 +50,8 @@ test.describe('Spec 027b: Long drop, reliable repeat, and history pagination', (
     await expect(page.getByText('Explore the Network')).toBeVisible();
 
     await page.getByRole('button', { name: /Study Room/i }).first().click();
-    await expect(page.getByText('Live rooms available right now')).toBeVisible();
-    await page.getByRole('button', { name: 'Join room', exact: true }).click();
+    await expect(page.getByText('Open study rooms')).toBeVisible();
+    await joinFromLobby(page);
     await expect(page.getByRole('button', { name: /^Leave$/i })).toBeVisible();
 
     await page.getByRole('button', { name: /^Chat$/i }).click();
@@ -73,7 +74,7 @@ test.describe('Spec 027b: Long drop, reliable repeat, and history pagination', (
     socket.setChatAckMode('normal');
     socket.restore();
     await page.evaluate(() => window.dispatchEvent(new Event('online')));
-    await expect(page.getByRole('status')).toHaveText('', { timeout: 5_000 });
+    await expect(page.getByRole('status')).toContainText('You are back in the room.', { timeout: 5_000 });
 
     // Wait for missed banner & settled repeat
     const chatList = page.locator('aside:has-text("Live Chat") .overflow-y-auto');
@@ -153,7 +154,8 @@ test.describe('Spec 027b: Long drop, reliable repeat, and history pagination', (
     expect(allIds).toHaveLength(421);
     expect(new Set(allIds).size).toBe(421);
     expect(allIds[0]).toBe('msg-init-1');
-    expect(allIds[20]).toBeTruthy();
+    expect(allIds[20]).toBe('msg-e2e-1');
+    expect(allIds).toEqual(socket.getMessages().map((m) => m.id));
     await expect(page.getByText('My reliable message')).toHaveCount(1);
 
     // 375px overflow, axe, and start.png

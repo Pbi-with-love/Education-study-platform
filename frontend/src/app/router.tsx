@@ -1,15 +1,17 @@
 import React, { useEffect } from 'react';
 import { Zap } from 'lucide-react';
-import { Navigate, Outlet, Route, Routes, matchPath, useLocation, useNavigate, useParams } from 'react-router';
+import { Navigate, Outlet, Route, Routes, matchPath, useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
 import { Button } from '../components/ui/button';
 import { Card } from '../components/ui/card';
+import { useRoom } from '../features/room';
+import { getPreference } from '../lib/preferences';
 import Dashboard from '../pages/Dashboard';
 import Explore from '../pages/Explore';
 import Landing from '../pages/Landing';
 import Login from '../pages/Login';
 import Profile from '../pages/Profile';
 import SessionSummary from '../pages/SessionSummary';
-import { AppShell, useAppShell } from './layout';
+import { AppShell } from './layout';
 import { useSession } from './session';
 import type { AuthMode } from '../types/ui';
 
@@ -96,15 +98,28 @@ const RequireAuth: React.FC = () => {
 };
 
 const ExploreRoute: React.FC = () => {
-  const { currentUser } = useSession();
-  const { setScreen, searchQuery, onSearch } = useAppShell();
+  const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const room = useRoom();
 
   return (
     <Explore
-      setScreen={setScreen}
-      currentUser={currentUser}
-      searchQuery={searchQuery}
-      setSearchQuery={onSearch}
+      search={searchParams.toString()}
+      onSearchChange={(search, replace) => setSearchParams(search, { replace })}
+      onOpenRoom={(slug) => void navigate(`/rooms/${encodeURIComponent(slug)}`)}
+      onCreateRoom={() => void navigate('/rooms')}
+      rejoin={{
+        inRoom: Boolean(room.room),
+        errorMessage: room.errorMessage,
+        enter: async (target) => {
+          const entered = await room.enterRoom(target.id, false, {
+            camera: getPreference('camera', false),
+            microphone: getPreference('microphone', false),
+          });
+          if (entered) void navigate(`/rooms/${encodeURIComponent(target.slug)}`);
+          return entered;
+        },
+      }}
     />
   );
 };

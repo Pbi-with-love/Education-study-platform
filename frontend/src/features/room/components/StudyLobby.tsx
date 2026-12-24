@@ -5,7 +5,6 @@ import {
   BookOpen,
   ChevronRight,
   Clock3,
-  Eye,
   LoaderCircle,
   Plus,
   Radio,
@@ -33,10 +32,9 @@ interface StudyLobbyProps {
   lobby: { publicRooms: Room[]; history: Room[] };
   isLobbyLoading: boolean;
   isJoiningRoom: string | null;
-  lurkModeRoomId: string | null;
-  onLurkModeChange: (roomId: string | null) => void;
   onReloadLobby: () => void;
   onEnterRoom: (roomId: string, lurk?: boolean) => void;
+  onViewRoom?: (room: Room) => void;
 }
 
 export const StudyLobby: React.FC<StudyLobbyProps> = ({
@@ -50,14 +48,13 @@ export const StudyLobby: React.FC<StudyLobbyProps> = ({
   lobby,
   isLobbyLoading,
   isJoiningRoom,
-  lurkModeRoomId,
-  onLurkModeChange,
   onReloadLobby,
   onEnterRoom,
+  onViewRoom,
 }) => {
   return (
     <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_400px] gap-6 md:gap-8 items-start">
-      {lastSession && (
+      {lastSession && (lastSession.join.allowed || lastSession.join.code === 'ROOM_FULL') && (
         <section className="xl:col-start-1 min-w-0">
           <Card className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="min-w-0">
@@ -72,12 +69,15 @@ export const StudyLobby: React.FC<StudyLobbyProps> = ({
                 {lastSession.topic && <span>{lastSession.topic} · </span>}
                 Hosted by {lastSession.hostName || 'Nexus member'}
               </p>
+              {!lastSession.join.allowed && (
+                <p className="text-sm text-fg-muted mt-1">This room is full right now.</p>
+              )}
             </div>
             <Button
               type="button"
               variant="soft"
               onClick={() => onEnterRoom(lastSession.id)}
-              disabled={isJoiningRoom === lastSession.id}
+              disabled={!lastSession.join.allowed || isJoiningRoom === lastSession.id}
               className="w-full sm:w-auto shrink-0"
             >
               <ChevronRight size={16} aria-hidden="true" />
@@ -92,7 +92,7 @@ export const StudyLobby: React.FC<StudyLobbyProps> = ({
           <div className="mb-4">
             <p className="text-sm text-fg-muted">Public Rooms</p>
             <h3 className="text-xl font-display font-bold text-fg mt-1">
-              Live rooms available right now
+              Open study rooms
             </h3>
           </div>
 
@@ -128,7 +128,7 @@ export const StudyLobby: React.FC<StudyLobbyProps> = ({
                     <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-fg-subtle">
                       <span className="inline-flex items-center gap-2">
                         <Radio size={16} aria-hidden="true" />
-                        {room.participantCount} connected
+                        {room.participantCount} of {room.maxCapacity} people online
                       </span>
                       <span className="inline-flex items-center gap-2">
                         <BookOpen size={16} aria-hidden="true" />
@@ -142,20 +142,10 @@ export const StudyLobby: React.FC<StudyLobbyProps> = ({
                   </div>
 
                   <div className="flex flex-col sm:flex-row sm:items-center gap-3 shrink-0">
-                    <label className="inline-flex items-center gap-2 min-h-11 px-2 text-sm text-fg-muted hover:text-fg transition-colors duration-[var(--duration-interact)] ease-[var(--ease-interact)] select-none">
-                      <input
-                        type="checkbox"
-                        className="size-5 rounded accent-primary"
-                        checked={lurkModeRoomId === room.id}
-                        onChange={(e) => onLurkModeChange(e.target.checked ? room.id : null)}
-                      />
-                      <Eye size={16} aria-hidden="true" />
-                      Lurk
-                    </label>
                     <Button
                       type="button"
                       variant="soft"
-                      onClick={() => onEnterRoom(room.id, lurkModeRoomId === room.id)}
+                      onClick={() => onViewRoom?.(room)}
                       disabled={isJoiningRoom === room.id}
                       className="w-full sm:w-auto"
                     >

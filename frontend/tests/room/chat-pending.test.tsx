@@ -29,6 +29,7 @@ import {
   fixtureUserMetrics,
   fixtureUserProfile,
 } from '../helpers/fixtures';
+import { joinFromLobby } from '../helpers/entry';
 
 describe('Pending chat messages, Leave without quiz, and WebRTC first offer (Spec 022b)', () => {
   let stub: ReturnType<typeof installFetchStub>;
@@ -75,7 +76,7 @@ describe('Pending chat messages, Leave without quiz, and WebRTC first offer (Spe
   async function enterRoom(user: ReturnType<typeof userEvent.setup>) {
     render(<App />);
     expect(await screen.findByText('DSA - Graph Sprint')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: /^Join room$/i }));
+    await joinFromLobby(user);
     await waitFor(() => {
       expect(fakeSocket.emitted.some((e) => e.event === 'room:join')).toBe(true);
     });
@@ -291,7 +292,7 @@ describe('Pending chat messages, Leave without quiz, and WebRTC first offer (Spe
     expect(await screen.findByText('Create a new room')).toBeInTheDocument();
 
     // Rejoin -> outbox is empty
-    await user.click(screen.getByRole('button', { name: /^Join room$/i }));
+    await joinFromLobby(user);
     await act(async () => {
       fakeSocket.answerJoin(fixtureSnapshot);
     });
@@ -332,7 +333,7 @@ describe('Pending chat messages, Leave without quiz, and WebRTC first offer (Spe
 
     render(<App />);
     expect(await screen.findByText('DSA - Graph Sprint')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: /^Join room$/i }));
+    await joinFromLobby(user);
     expect(await screen.findByText('Live Chat')).toBeInTheDocument();
 
     await waitFor(() => {
@@ -377,5 +378,26 @@ describe('Pending chat messages, Leave without quiz, and WebRTC first offer (Spe
     expect(liveRegionBefore?.textContent).toContain('Chat is locked during PROBLEM phase.');
     expect(liveRegionBefore?.textContent).not.toContain('Will fail');
     expect(liveRegionBefore?.textContent).not.toContain('Sending...');
+  });
+
+  it('blocks a second Retry that arrives before the screen has updated', async () => {
+    const user = userEvent.setup();
+    await enterRoom(user);
+
+    await user.type(screen.getByPlaceholderText('Send a message...'), 'Twice');
+    await user.click(screen.getByRole('button', { name: 'Send message' }));
+    await act(async () => {
+      fakeSocket.answerLastAck('chat:send', { ok: false, code: 'INTERNAL', message: 'Nope.' });
+    });
+    const sends = () => fakeSocket.emitted.filter((e) => e.event === 'chat:send');
+    const before = sends().length;
+
+    const retry = screen.getByRole('button', { name: /^Retry$/i });
+    act(() => {
+      retry.click();
+      retry.click();
+    });
+
+    expect(sends()).toHaveLength(before + 1);
   });
 });

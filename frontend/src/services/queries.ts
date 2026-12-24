@@ -1,5 +1,5 @@
 import { queryOptions } from '@tanstack/react-query';
-import { getKnowledgeFeed, getLastSession, getRoomLobby } from './roomService';
+import { getKnowledgeFeed, getLastSession, getRoomLobby, getRoomPreview, getRooms } from './roomService';
 import { getSessionSummary } from './sessionService';
 import { getTrendingTopics } from './topicService';
 import {
@@ -14,6 +14,28 @@ export const roomLobbyQueryOptions = queryOptions({
   queryKey: ['rooms', 'lobby'],
   queryFn: getRoomLobby,
 });
+
+export function roomsQueryOptions(filters: {
+  q?: string;
+  topic?: string;
+  level?: 'beginner' | 'intermediate' | 'advanced';
+  state?: 'open' | 'focusing' | 'break';
+  page?: number;
+}) {
+  return queryOptions({
+    queryKey: ['rooms', 'lobby', filters],
+    queryFn: () => getRooms(filters),
+  });
+}
+
+export function roomPreviewQueryOptions(room: string) {
+  return queryOptions({
+    queryKey: ['rooms', 'preview', room],
+    queryFn: () => getRoomPreview(room),
+    retry: false,
+    refetchInterval: 5_000,
+  });
+}
 
 export const lastSessionQueryOptions = queryOptions({
   queryKey: ['rooms', 'last-session'],

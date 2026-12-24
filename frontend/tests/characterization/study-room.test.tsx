@@ -23,6 +23,7 @@ import {
   fixtureSnapshot,
   fixtureUser,
 } from '../helpers/fixtures';
+import { joinFromLobby } from '../helpers/entry';
 
 describe('pages/StudyRoom characterization', () => {
   let stub: ReturnType<typeof installFetchStub>;
@@ -56,7 +57,7 @@ describe('pages/StudyRoom characterization', () => {
     expect(screen.getAllByText('React Architecture Clinic').length).toBeGreaterThanOrEqual(1);
 
     // Click Join room on public room
-    await user.click(screen.getByRole('button', { name: /^Join room$/i }));
+    await joinFromLobby(user);
 
     // Verify POST /join and room:join emit
     await waitFor(() => {
@@ -203,7 +204,7 @@ describe('pages/StudyRoom characterization', () => {
     render(<StudyRoom currentUser={fixtureOtherUser} onRequireLogin={() => {}} />);
 
     await screen.findByText('DSA - Graph Sprint');
-    await user.click(screen.getByRole('button', { name: /^Join room$/i }));
+    await joinFromLobby(user);
 
     await act(async () => {
       fakeSocket.answerJoin(fixtureSnapshot);

@@ -26,11 +26,14 @@ import type {
 import { getAccessToken, refreshSession } from '../../../lib/http';
 import { disconnectSocket, getSocket, type TypedSocket } from '../../../lib/socket';
 import { getMessages, joinRoom, leaveRoom } from '../../../services/roomService';
+import { VIEWERS_SEE_VIDEO } from '../constants';
 import { AchievementToast } from '../components/AchievementToast';
 import { useLocalMedia } from '../media/useLocalMedia';
 import { useWebRtc } from '../media/useWebRtc';
 import type { RoomParticipant } from '../types';
 import type { StayEndCause } from './afterStay';
+import { CAMERA_LIMIT_TEXT, canTurnCameraOn } from './entry';
+import { useFocusMode } from './useFocusMode';
 import { getGoalErrorMessage, getQuestionErrorMessage, ROOM_MESSAGES } from './messages';
 import {
   createRoomConnection,
@@ -41,11 +44,13 @@ import {
 import {
   formatCountdown,
   initialRoomState,
+  isNewSessionReturn,
   roomReducer,
   selectCanControl,
   selectChatLocked,
   selectConnectedCount,
   selectIsHost,
+  selectIsOlderTab,
   selectMe,
   selectOthers,
   selectVisibleCount,
@@ -85,6 +90,14 @@ interface RoomContextValue {
   isHost: boolean;
   canControl: boolean;
   statusText: string;
+  statusLog: { id: number; text: string }[];
+  viewerCount: number;
+  isOlderTab: boolean;
+  focusEnabled: boolean;
+  setFocusEnabled: (enabled: boolean) => void;
+  focusFolded: boolean;
+  focusHolding: boolean;
+  openPanel: () => void;
   errorMessage: string;
   setErrorMessage: (message: string) => void;
   isJoiningRoom: string | null;
@@ -96,7 +109,11 @@ interface RoomContextValue {
   bindLocalVideo: (el: HTMLVideoElement | null) => void;
   toggleMic: () => void;
   toggleCamera: () => void;
-  enterRoom: (targetRoomId: string, lurk?: boolean) => Promise<void>;
+  enterRoom: (
+    targetRoomId: string,
+    lurk?: boolean,
+    wishes?: { camera: boolean; microphone: boolean },
+  ) => Promise<boolean>;
   cancelPendingJoin: () => void;
   leaveCurrentRoom: () => Promise<void>;
   sendMessage: (body: string, questionId?: string | null) => boolean;
@@ -127,6 +144,7 @@ interface RoomProviderProps {
     cause: StayEndCause;
     isLurking: boolean;
     message?: string;
+    beforeEntry?: boolean;
   }) => void;
   children: React.ReactNode;
 }
@@ -138,6 +156,7 @@ function isOnRoomsPath(): boolean {
 }
 
 const OLDER_TIMEOUT_MS = 10_000;
+const ignore = () => {};
 
 export const RoomProvider: React.FC<RoomProviderProps> = ({
   currentUser,
@@ -170,6 +189,11 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
 
   const connectionRef = useRef<RoomConnection | null>(null);
   const joinAttemptIdRef = useRef(0);
+  const entryWishesRef = useRef<{ camera: boolean; microphone: boolean }>({
+    camera: false,
+    microphone: false,
+  });
+  const entryMediaRequestedRef = useRef(false);
   const leavePromiseRef = useRef<Promise<void> | null>(null);
   const prevUserIdRef = useRef<string | null>(currentUser?.id ?? null);
   const snapshotRebuildSeqRef = useRef(0);
@@ -182,13 +206,27 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
   const shownAchievementsRef = useRef<Set<string>>(new Set());
 
   const localMedia = useLocalMedia({
-    onError: setErrorMessage,
+    canUseCamera: () =>
+      canTurnCameraOn(selectOthers(stateRef.current), currentUserRef.current?.id ?? ''),
+    onError: (message) => {
+      setErrorMessage(message);
+      toast(message);
+    },
     onMediaChange: ({ isMicOn, isCameraOn }) => {
       const conn = connectionRef.current;
       const roomId = stateRef.current.room?.id;
       if (conn?.isLive() && roomId && !stateRef.current.isLurking) {
         void conn.send('participant:media', { roomId, isMicOn, isCameraOn });
       }
+      const stream = localMedia.localStreamRef.current;
+      webRtcRef.current?.replaceLocalTrack(
+        'audio',
+        isMicOn ? stream?.getAudioTracks()[0] ?? null : null,
+      );
+      webRtcRef.current?.replaceLocalTrack(
+        'video',
+        isCameraOn ? stream?.getVideoTracks()[0] ?? null : null,
+      );
     },
   });
 
@@ -213,6 +251,7 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
   const visibleCount = useMemo(() => selectVisibleCount(state), [state]);
   const connectedCount = useMemo(() => selectConnectedCount(state), [state]);
   const myStatus: ParticipantStatus = me?.status ?? 'reading';
+  const isOlderTab = useMemo(() => selectIsOlderTab(state), [state]);
 
   const webRtc = useWebRtc({
     socket: activeSocket,
@@ -221,14 +260,45 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
     onRemoteStream: handleRemoteStream,
     onPeerDisconnected: handlePeerDisconnected,
     participants: others,
-    myUserId: currentUser?.id ?? null,
+    myUserId: state.isLurking ? null : currentUser?.id ?? null,
     isLive: state.connection === 'live',
+    isLurking: state.isLurking,
   });
 
   const webRtcRef = useRef(webRtc);
   webRtcRef.current = webRtc;
   const localMediaRef = useRef(localMedia);
   localMediaRef.current = localMedia;
+
+  const announce = useCallback((text: string) => dispatch({ type: 'ANNOUNCE', text }), []);
+  const focus = useFocusMode({
+    roomId: state.room?.id ?? null,
+    isLive: state.connection === 'live',
+    timer: state.timer,
+    isLurking: state.isLurking,
+    isMicOn: localMedia.isMicOn,
+    muteMic: localMedia.muteMic,
+    announce,
+  });
+  const { deliverToast, dropHeld } = focus;
+
+  // A newer tab took over: stop the devices here and say so to the others.
+  useEffect(() => {
+    if (!isOlderTab) return;
+    const media = localMediaRef.current;
+    const { isMicOn, isCameraOn } = media.mediaStateRef.current;
+    media.stopLocalStream();
+    webRtcRef.current.replaceLocalTrack('audio', null);
+    webRtcRef.current.replaceLocalTrack('video', null);
+    const roomId = stateRef.current.room?.id;
+    if ((isMicOn || isCameraOn) && roomId) {
+      void connectionRef.current?.send('participant:media', {
+        roomId,
+        isMicOn: false,
+        isCameraOn: false,
+      });
+    }
+  }, [isOlderTab]);
 
   // Countdown tick while running
   useEffect(() => {
@@ -271,6 +341,7 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
     if (prevUserIdRef.current !== nextId) {
       prevUserIdRef.current = nextId;
       shownAchievementsRef.current.clear();
+      dropHeld();
       joinAttemptIdRef.current += 1;
       leavePromiseRef.current = null;
       setIsLeaving(false);
@@ -278,7 +349,7 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
       cleanupStay();
       dispatch({ type: 'STAY_ENDED' });
     }
-  }, [cleanupStay, currentUser?.id]);
+  }, [cleanupStay, currentUser?.id, dropHeld]);
 
   // Rebuild WebRTC peers after activeSocket and room.id are committed
   useEffect(() => {
@@ -307,11 +378,17 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
   }, []);
 
   const enterRoom = useCallback(
-    async (targetRoomId: string, lurk = false): Promise<void> => {
+    async (
+      targetRoomId: string,
+      lurk = false,
+      wishes = { camera: false, microphone: false },
+    ): Promise<boolean> => {
       const user = currentUserRef.current;
-      if (!user) return;
+      if (!user) return false;
 
       const myJoinId = ++joinAttemptIdRef.current;
+      entryWishesRef.current = wishes;
+      entryMediaRequestedRef.current = false;
       setIsJoiningRoom(targetRoomId);
       setErrorMessage('');
 
@@ -320,38 +397,19 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
           await leavePromiseRef.current;
         }
         if (joinAttemptIdRef.current !== myJoinId || currentUserRef.current?.id !== user.id) {
-          return;
+          return false;
         }
 
-        const data = await joinRoom(targetRoomId);
+        const data = await joinRoom(targetRoomId, lurk);
 
         if (joinAttemptIdRef.current !== myJoinId || currentUserRef.current?.id !== user.id) {
           if (!lurk && data.sessionId) {
             void leaveRoom(data.room.id, data.sessionId).catch(() => {});
           }
-          return;
+          return false;
         }
 
         cleanupStay();
-
-        const media = lurk
-          ? { stream: null, isMicOn: false, isCameraOn: false }
-          : await localMediaRef.current.prepareLocalMedia(
-              () => joinAttemptIdRef.current !== myJoinId || currentUserRef.current?.id !== user.id,
-            );
-
-        if (joinAttemptIdRef.current !== myJoinId || currentUserRef.current?.id !== user.id) {
-          media.stream?.getTracks().forEach((t) => t.stop());
-          if (!lurk && data.sessionId) {
-            void leaveRoom(data.room.id, data.sessionId).catch(() => {});
-          }
-          return;
-        }
-
-        localMediaRef.current.mediaStateRef.current = {
-          isMicOn: media.isMicOn,
-          isCameraOn: media.isCameraOn,
-        };
 
         dispatch({
           type: 'STAY_START',
@@ -372,6 +430,10 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
           onDispatch: (action) => {
             if (action.type === 'CONNECTION_DROPPED' || action.type === 'SNAPSHOT_APPLIED') {
               abortOlderFetch(true);
+            }
+            // Here and not in an effect, so that it shows once.
+            if (action.type === 'SNAPSHOT_APPLIED' && isNewSessionReturn(stateRef.current, action.snapshot)) {
+              toast(ROOM_MESSAGES.BACK_NEW_SESSION);
             }
             if (action.type === 'SNAPSHOT_APPLIED' && action.snapshot.sessionId) {
               staySessionId = action.snapshot.sessionId;
@@ -404,11 +466,16 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
             if (reason.kind === 'lobby') {
               dispatch({ type: 'STAY_ENDED', statusText: reason.message });
               if (isOnRoomsPath()) {
+                if (reason.cause === 'join_refused') {
+                  setErrorMessage(reason.message);
+                  void queryClient.invalidateQueries({ queryKey: ['rooms', 'preview'] });
+                }
                 onStayEndedRef.current?.({
                   sessionId: staySessionId,
                   cause: reason.cause,
                   isLurking: lurk,
                   message: reason.message,
+                  beforeEntry: reason.cause === 'join_refused',
                 });
               } else {
                 toast(reason.message);
@@ -419,17 +486,29 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
             toast(message);
           },
           onSnapshotApplied: (snapshot) => {
+            if (!entryMediaRequestedRef.current) {
+              entryMediaRequestedRef.current = true;
+              const wants = entryWishesRef.current;
+              // The state does not hold the snapshot yet, so the limit is checked on it here.
+              const camera = wants.camera && canTurnCameraOn(snapshot.participants, user.id);
+              if (!lurk && wants.camera && !camera) toast(CAMERA_LIMIT_TEXT);
+              if (!lurk && (camera || wants.microphone)) {
+                void localMediaRef.current.requestMedia({ mic: wants.microphone, camera });
+              }
+            }
             const targets = snapshot.participants
-              .filter((p) => p.userId !== user.id && p.connected && p.socketId)
+              .filter((p) => (lurk || p.userId !== user.id) && p.connected && p.socketId)
               .map((p) => p.socketId as string);
             setSnapshotRebuild({ seq: ++snapshotRebuildSeqRef.current, targets });
           },
           onAchievementUnlocked: (payload) => {
             if (shownAchievementsRef.current.has(payload.code)) return;
             shownAchievementsRef.current.add(payload.code);
-            toast.custom(() => <AchievementToast achievement={payload} />, {
-              duration: 6000,
-              dismissible: false,
+            deliverToast(() => {
+              toast.custom(() => <AchievementToast achievement={payload} />, {
+                duration: 6000,
+                dismissible: false,
+              });
             });
           },
           getJoinParams: () => {
@@ -453,19 +532,22 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
         setActiveSocket(conn.getActiveSocket());
 
         void queryClient.invalidateQueries({ queryKey: ['me'] });
+        return true;
       } catch (error) {
         if (joinAttemptIdRef.current === myJoinId) {
           setErrorMessage(
             error instanceof Error && error.message ? error.message : 'Unable to join room.',
           );
+          void queryClient.invalidateQueries({ queryKey: ['rooms', 'preview'] });
         }
+        return false;
       } finally {
         if (joinAttemptIdRef.current === myJoinId) {
           setIsJoiningRoom(null);
         }
       }
     },
-    [abortOlderFetch, cleanupStay, queryClient],
+    [abortOlderFetch, cleanupStay, deliverToast, queryClient],
   );
 
   const leaveCurrentRoom = useCallback(async (): Promise<void> => {
@@ -810,9 +892,10 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
     () =>
       others.map((p) => ({
         ...p,
+        isCameraOn: p.isCameraOn && (VIEWERS_SEE_VIDEO || !state.isLurking),
         stream: p.socketId ? (streamsBySocketId[p.socketId] ?? null) : null,
       })),
-    [others, streamsBySocketId],
+    [others, state.isLurking, streamsBySocketId],
   );
 
   const formattedPomodoroTime = formatCountdown(state.timer, nowMs, state.clockOffsetMs);
@@ -845,6 +928,14 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
     isHost,
     canControl,
     statusText: state.statusText,
+    statusLog: state.statusLog,
+    viewerCount: state.viewerCount,
+    isOlderTab,
+    focusEnabled: focus.enabled,
+    setFocusEnabled: focus.setEnabled,
+    focusFolded: focus.folded,
+    focusHolding: focus.holding,
+    openPanel: focus.openPanel,
     errorMessage,
     setErrorMessage,
     isJoiningRoom,
@@ -854,8 +945,8 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
     isCameraOn: localMedia.isCameraOn,
     hasLocalStream: Boolean(localMedia.localStreamRef.current),
     bindLocalVideo: localMedia.bindLocalVideo,
-    toggleMic: localMedia.toggleMic,
-    toggleCamera: localMedia.toggleCamera,
+    toggleMic: isOlderTab ? ignore : localMedia.toggleMic,
+    toggleCamera: isOlderTab ? ignore : localMedia.toggleCamera,
     enterRoom,
     cancelPendingJoin,
     leaveCurrentRoom,
@@ -879,6 +970,11 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
 
   return <RoomContext.Provider value={value}>{children}</RoomContext.Provider>;
 };
+
+/** False outside a room, so that a tile can be shown on its own. */
+export function useIsOlderTab(): boolean {
+  return useContext(RoomContext)?.isOlderTab ?? false;
+}
 
 export function useRoom(): RoomContextValue {
   const ctx = useContext(RoomContext);

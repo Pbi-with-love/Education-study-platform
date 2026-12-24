@@ -21,6 +21,7 @@ import {
   fixtureLobby,
   fixtureSnapshot,
 } from '../helpers/fixtures';
+import { joinFromLobby } from '../helpers/entry';
 
 const userA: AuthUser = {
   id: 'user-a',
@@ -134,7 +135,7 @@ describe('Spec 027: Question anonymity guarantee', () => {
     const user = userEvent.setup();
     render(<StudyRoom currentUser={viewer} onRequireLogin={() => {}} />);
     expect(await screen.findByText('DSA - Graph Sprint')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: /^Join room$/i }));
+    await joinFromLobby(user);
     await waitFor(() => {
       expect(fakeSocket.emitted.some((e) => e.event === 'room:join')).toBe(true);
     });
@@ -166,6 +167,7 @@ describe('Spec 027: Question anonymity guarantee', () => {
       myQuestions: { askedIds: [], votedIds: [] },
     });
     cleanup();
+    window.history.replaceState(null, '', '/rooms');
     fakeSocket.reset();
     const htmlAskB = await renderQuestionsPanelAs(userC, {
       questions: [qBase],
@@ -179,6 +181,7 @@ describe('Spec 027: Question anonymity guarantee', () => {
     expect(htmlAskA).not.toContain('user-b');
     expect(htmlAskA).not.toContain('Asked by you');
     cleanup();
+    window.history.replaceState(null, '', '/rooms');
     fakeSocket.reset();
 
     // 2. After vote, answer, and accept (same visible message & acceptedAnswer)
@@ -212,6 +215,7 @@ describe('Spec 027: Question anonymity guarantee', () => {
       myQuestions: { askedIds: [], votedIds: ['q-anon-1'] },
     });
     cleanup();
+    window.history.replaceState(null, '', '/rooms');
     fakeSocket.reset();
     const htmlAfterB = await renderQuestionsPanelAs(userC, {
       questions: [qAccepted],
@@ -268,7 +272,7 @@ describe('Spec 027: Question anonymity guarantee', () => {
       const user = userEvent.setup();
       render(<StudyRoom currentUser={userA} onRequireLogin={() => {}} />);
       expect(await screen.findByText('DSA - Graph Sprint')).toBeInTheDocument();
-      await user.click(screen.getByRole('button', { name: /^Join room$/i }));
+      await joinFromLobby(user);
       await waitFor(() => {
         expect(fakeSocket.emitted.some((e) => e.event === 'room:join')).toBe(true);
       });

@@ -19,6 +19,7 @@ import {
   fixtureUserFeed,
   fixtureUserProfile,
 } from '../tests/helpers/fixtures';
+import { PREVIEW_MARKER, joinFromLobby } from './helpers/entry';
 import { installFakeSocketIo } from './helpers/fake-socket-io';
 import { installMockApi } from './helpers/mock-api';
 
@@ -461,7 +462,7 @@ test.describe('Screenshots capture (Spec 031b)', () => {
     await authenticateMock(page);
     const socket = await installFakeSocketIo(page);
     await page.goto('/rooms');
-    await page.getByRole('button', { name: 'Join room', exact: true }).click();
+    await joinFromLobby(page);
     await expect(page.getByText('Live Chat')).toBeVisible();
     socket.sendAchievement({
       code: 'FIRST_ROOM',
@@ -485,7 +486,7 @@ test.describe('Screenshots capture (Spec 031b)', () => {
     test.skip(!shouldRun('room'));
     await authenticateMock(page);
     await page.goto('/rooms');
-    await page.getByRole('button', { name: 'Join room', exact: true }).click();
+    await joinFromLobby(page);
     await expect(page.getByText('Maya Chen').first()).toBeVisible();
     await captureSizes(page, 'room', false);
   });
@@ -494,7 +495,7 @@ test.describe('Screenshots capture (Spec 031b)', () => {
     test.skip(!shouldRun('room-chat'));
     await authenticateMock(page);
     await page.goto('/rooms');
-    await page.getByRole('button', { name: 'Join room', exact: true }).click();
+    await joinFromLobby(page);
     await expect(page.getByText('Maya Chen').first()).toBeVisible();
     const chatInput = page.getByPlaceholder('Send a message...');
     await chatInput.fill('Let us review Dijkstra complexity after this sprint.');
@@ -555,7 +556,7 @@ test.describe('Screenshots capture (Spec 031b)', () => {
           const rawOthers = opts.participants
             ? opts.participants.map((p) => ({ role: 'member' as const, connected: true, ...p }))
             : fixtureSnapshot.participants.filter((p) => p.userId !== fixtureUser.id);
-          const participants = isLurker ? rawOthers : [fixtureSelfLiveParticipant, ...rawOthers];
+          const participants = isLurker ? rawOthers : [{ ...fixtureSelfLiveParticipant, socketId: 'e2e-ns-1' }, ...rawOthers];
           const snapshot = {
             ...fixtureSnapshot,
             participants,
@@ -677,7 +678,7 @@ test.describe('Screenshots capture (Spec 031b)', () => {
     test.skip(!shouldRun('join'));
     await authenticateMock(page);
     await page.goto('/rooms/room-1');
-    await expect(page.getByText('Ready to join this room?')).toBeVisible();
+    await expect(page.getByText(PREVIEW_MARKER)).toBeVisible();
     await captureSizes(page, 'join', true);
   });
 
@@ -699,7 +700,7 @@ test.describe('Screenshots capture (Spec 031b)', () => {
     await authenticateMock(page);
     await installShotSocket(page, { participants: [], phase: 'DISCUSSION' });
     await page.goto('/rooms');
-    await page.getByRole('button', { name: 'Join room', exact: true }).click();
+    await joinFromLobby(page);
     await expect(page.getByText('Waiting for others to join')).toBeVisible();
     await captureSizes(page, 'room-alone', false, (w) => selectPaneUnder1024(page, w, 'Video'));
   });
@@ -709,7 +710,7 @@ test.describe('Screenshots capture (Spec 031b)', () => {
     await authenticateMock(page);
     await installShotSocket(page, { participants: makeShotParticipants(1), phase: 'DISCUSSION' });
     await page.goto('/rooms');
-    await page.getByRole('button', { name: 'Join room', exact: true }).click();
+    await joinFromLobby(page);
     await expect(page.getByText('Maya Chen').first()).toBeVisible();
     await captureSizes(page, 'room-2', false, (w) => selectPaneUnder1024(page, w, 'Video'));
   });
@@ -719,7 +720,7 @@ test.describe('Screenshots capture (Spec 031b)', () => {
     await authenticateMock(page);
     await installShotSocket(page, { participants: makeShotParticipants(4), phase: 'DISCUSSION' });
     await page.goto('/rooms');
-    await page.getByRole('button', { name: 'Join room', exact: true }).click();
+    await joinFromLobby(page);
     await expect(page.getByText('Learner 4').first()).toBeVisible();
     await captureSizes(page, 'room-5', false, (w) => selectPaneUnder1024(page, w, 'Video'));
   });
@@ -729,7 +730,7 @@ test.describe('Screenshots capture (Spec 031b)', () => {
     await authenticateMock(page);
     await installShotSocket(page, { participants: makeShotParticipants(8), phase: 'DISCUSSION' });
     await page.goto('/rooms');
-    await page.getByRole('button', { name: 'Join room', exact: true }).click();
+    await joinFromLobby(page);
     await expect(page.getByText('Learner 8').first()).toBeVisible();
     await captureSizes(page, 'room-9', false, (w) => selectPaneUnder1024(page, w, 'Video'));
   });
@@ -743,9 +744,8 @@ test.describe('Screenshots capture (Spec 031b)', () => {
       isLurker: true,
     });
     await page.goto('/rooms');
-    await page.getByLabel(/Lurk/i).first().check();
-    await page.getByRole('button', { name: 'Join room', exact: true }).click();
-    await expect(page.getByText('Lurking')).toBeVisible();
+    await joinFromLobby(page, { silent: true });
+    await expect(page.getByText('Watching', { exact: true })).toBeVisible();
     await captureSizes(page, 'room-viewer', false, (w) => selectPaneUnder1024(page, w, 'Video'));
   });
 
@@ -754,7 +754,7 @@ test.describe('Screenshots capture (Spec 031b)', () => {
     await authenticateMock(page, fixtureOtherUser);
     await installShotSocket(page, { participants: makeShotParticipants(1), phase: 'DISCUSSION' });
     await page.goto('/rooms');
-    await page.getByRole('button', { name: 'Join room', exact: true }).click();
+    await joinFromLobby(page);
     await expect(page.getByRole('button', { name: /^Leave$/i })).toBeVisible();
     await captureSizes(page, 'room-guest', false, (w) => selectPaneUnder1024(page, w, 'Video'));
   });
@@ -764,8 +764,8 @@ test.describe('Screenshots capture (Spec 031b)', () => {
     await authenticateMock(page);
     await installShotSocket(page, { participants: makeShotParticipants(1), phase: 'PROBLEM' });
     await page.goto('/rooms');
-    await page.getByRole('button', { name: 'Join room', exact: true }).click();
-    await expect(page.getByText(/Chat unlocked in DISCUSSION phase/i)).toBeVisible();
+    await joinFromLobby(page);
+    await expect(page.getByText('Chat opens in the next phase or in a break.').first()).toBeVisible();
     await captureSizes(page, 'room-problem', false, (w) => selectPaneUnder1024(page, w, 'Chat'));
   });
 
@@ -774,7 +774,7 @@ test.describe('Screenshots capture (Spec 031b)', () => {
     await authenticateMock(page);
     await installShotSocket(page, { participants: makeShotParticipants(1), phase: 'SOLUTION' });
     await page.goto('/rooms');
-    await page.getByRole('button', { name: 'Join room', exact: true }).click();
+    await joinFromLobby(page);
     await expect(page.getByText(/Submit your answers and vote on approaches/i)).toBeVisible();
     await captureSizes(page, 'room-solution', false, (w) => selectPaneUnder1024(page, w, 'Video'));
   });
@@ -794,7 +794,7 @@ test.describe('Screenshots capture (Spec 031b)', () => {
       },
     });
     await page.goto('/rooms');
-    await page.getByRole('button', { name: 'Join room', exact: true }).click();
+    await joinFromLobby(page);
     await expect(page.locator('.font-mono').first()).toBeVisible();
     await captureSizes(page, 'room-timer', false, (w) => selectPaneUnder1024(page, w, 'Video'));
   });
@@ -814,7 +814,7 @@ test.describe('Screenshots capture (Spec 031b)', () => {
       },
     });
     await page.goto('/rooms');
-    await page.getByRole('button', { name: 'Join room', exact: true }).click();
+    await joinFromLobby(page);
     await expect(page.locator('.font-mono').first()).toBeVisible();
     await captureSizes(page, 'room-paused', false, (w) => selectPaneUnder1024(page, w, 'Video'));
   });
@@ -824,7 +824,7 @@ test.describe('Screenshots capture (Spec 031b)', () => {
     await authenticateMock(page);
     await installShotSocket(page, { participants: makeShotParticipants(1), phase: 'DISCUSSION' });
     await page.goto('/rooms');
-    await page.getByRole('button', { name: 'Join room', exact: true }).click();
+    await joinFromLobby(page);
     await expect(page.getByTitle('Start Pomodoro')).toBeVisible();
     await captureSizes(page, 'room-menu', false, async (w) => {
       const menu = page.getByRole('menu');
@@ -847,7 +847,7 @@ test.describe('Screenshots capture (Spec 031b)', () => {
       messages: [],
     });
     await page.goto('/rooms');
-    await page.getByRole('button', { name: 'Join room', exact: true }).click();
+    await joinFromLobby(page);
     await expect(page.getByRole('button', { name: /^Leave$/i })).toBeVisible();
     await captureSizes(page, 'chat-empty', false, (w) => selectPaneUnder1024(page, w, 'Chat'));
   });
@@ -895,7 +895,7 @@ test.describe('Screenshots capture (Spec 031b)', () => {
       ],
     });
     await page.goto('/rooms');
-    await page.getByRole('button', { name: 'Join room', exact: true }).click();
+    await joinFromLobby(page);
     await expect(page.getByRole('button', { name: /^Leave$/i })).toBeVisible();
     await captureSizes(page, 'chat-long', false, (w) => selectPaneUnder1024(page, w, 'Chat'));
   });
@@ -918,7 +918,7 @@ test.describe('Screenshots capture (Spec 031b)', () => {
       messages,
     });
     await page.goto('/rooms');
-    await page.getByRole('button', { name: 'Join room', exact: true }).click();
+    await joinFromLobby(page);
     await expect(page.getByText('Message #100:')).toBeVisible();
     await captureSizes(page, 'chat-100', false, (w) => selectPaneUnder1024(page, w, 'Chat'));
   });
@@ -933,7 +933,7 @@ test.describe('Screenshots capture (Spec 031b)', () => {
     };
     await installShotSocket(page, { participants: twelve, phase: 'DISCUSSION' });
     await page.goto('/rooms');
-    await page.getByRole('button', { name: 'Join room', exact: true }).click();
+    await joinFromLobby(page);
     await expect(page.getByText('Learner 11').first()).toBeVisible();
     await captureSizes(page, 'people', false, (w) => selectPaneUnder1024(page, w, 'People'));
   });

@@ -28,6 +28,7 @@ import {
   fixtureUserMetrics,
   fixtureUserProfile,
 } from '../helpers/fixtures';
+import { joinFromLobby } from '../helpers/entry';
 
 describe('app/room-routing', () => {
   let stub: ReturnType<typeof installFetchStub>;
@@ -146,11 +147,11 @@ describe('app/room-routing', () => {
 
     await user.click(await screen.findByRole('button', { name: /Back to rooms/i }));
 
-    expect(await screen.findByText('Live rooms available right now')).toBeInTheDocument();
+    expect(await screen.findByText('Open study rooms')).toBeInTheDocument();
     expect(window.location.pathname).toBe('/rooms');
   });
 
-  it('joins directly from lobby with replace to /rooms/<id>, survives Dashboard, / and Back, and enforces single room', async () => {
+  it('joins directly from lobby with replace to /rooms/<slug>, survives Dashboard, / and Back, and enforces single room', async () => {
     const user = userEvent.setup();
     window.history.pushState(null, '', '/rooms');
     render(<App />);
@@ -158,13 +159,13 @@ describe('app/room-routing', () => {
     expect(await screen.findByText('DSA - Graph Sprint')).toBeInTheDocument();
     const historyLengthBeforeJoin = window.history.length;
 
-    await user.click(screen.getByRole('button', { name: /^Join room$/i }));
+    await joinFromLobby(user);
     await act(async () => {
       fakeSocket.answerJoin(fixtureSnapshot);
     });
 
     expect(await screen.findByText('Live Chat')).toBeInTheDocument();
-    expect(window.location.pathname).toBe('/rooms/room-1');
+    expect(window.location.pathname).toBe('/rooms/dsa-graph-sprint');
     expect(window.history.length).toBe(historyLengthBeforeJoin);
 
     // Receive a chat message in room
@@ -193,11 +194,11 @@ describe('app/room-routing', () => {
     expect(await screen.findByText(/THE NEXUS OF/i)).toBeInTheDocument();
     expect(window.location.pathname).toBe('/');
 
-    // Return via browser Back twice (/ -> /dashboard -> /rooms/room-1)
+    // Return via browser Back twice (/ -> /dashboard -> /rooms/dsa-graph-sprint)
     window.history.back();
     await waitFor(() => expect(window.location.pathname).toBe('/dashboard'));
     window.history.back();
-    await waitFor(() => expect(window.location.pathname).toBe('/rooms/room-1'));
+    await waitFor(() => expect(window.location.pathname).toBe('/rooms/dsa-graph-sprint'));
 
     expect(screen.getByText('Persisted across routes!')).toBeInTheDocument();
     expect(
@@ -206,14 +207,14 @@ describe('app/room-routing', () => {
     expect(fakeSocket.emitted.filter((e) => e.event === 'room:leave')).toHaveLength(0);
     expect(fakeSocket.disconnect).not.toHaveBeenCalled();
 
-    // Only one room at a time: navigating to /rooms/room-2 inside app replaces with /rooms/room-1
+    // Only one room at a time: navigating to /rooms/room-2 inside app replaces with /rooms/dsa-graph-sprint
     await act(async () => {
       window.history.pushState(null, '', '/rooms/room-2');
       window.dispatchEvent(new PopStateEvent('popstate'));
     });
 
     await waitFor(() => {
-      expect(window.location.pathname).toBe('/rooms/room-1');
+      expect(window.location.pathname).toBe('/rooms/dsa-graph-sprint');
     });
     expect(
       stub.calls.filter((c) => c.method === 'POST' && c.path === '/api/rooms/room-2/join'),
@@ -236,13 +237,13 @@ describe('app/room-routing', () => {
     await user.click(screen.getAllByRole('button', { name: /Dashboard/i })[0]);
     expect(await screen.findByText('Weekly Wrap')).toBeInTheDocument();
     await user.click(screen.getAllByRole('button', { name: /Study Room/i })[0]);
-    await waitFor(() => expect(window.location.pathname).toBe('/rooms/room-1'));
+    await waitFor(() => expect(window.location.pathname).toBe('/rooms/dsa-graph-sprint'));
 
     // Leave room -> replaces with summary, then Back to rooms -> /rooms
     await user.click(screen.getByRole('button', { name: /^Leave$/i }));
     await waitFor(() => expect(window.location.pathname).toBe('/sessions/session-1/summary'));
     await user.click(await screen.findByRole('button', { name: /Back to rooms/i }));
-    expect(await screen.findByText('Live rooms available right now')).toBeInTheDocument();
+    expect(await screen.findByText('Open study rooms')).toBeInTheDocument();
     expect(window.location.pathname).toBe('/rooms');
 
     const joinCallsBeforeBack = stub.calls.filter((c) => c.path.includes('/join')).length;
@@ -265,7 +266,7 @@ describe('app/room-routing', () => {
     window.history.pushState(null, '', '/rooms');
     render(<App />);
 
-    await user.click(await screen.findByRole('button', { name: /^Join room$/i }));
+    await joinFromLobby(user);
     await act(async () => {
       fakeSocket.answerJoin(fixtureSnapshot);
     });
@@ -289,20 +290,19 @@ describe('app/room-routing', () => {
     });
   });
 
-  it('encodes roomId from URL so path traversal cannot alter the join endpoint', async () => {
-    const user = userEvent.setup();
-    stub.setRoute('POST', '/api/rooms/..%2F..%2Fauth%2Flogout/join', {
+  it('encodes roomId from URL so path traversal cannot alter the preview endpoint', async () => {
+    stub.setRoute('GET', '/api/rooms/..%2F..%2Fauth%2Flogout/preview', {
       status: 404,
-      body: { ok: false, message: 'Room not found.' },
+      body: { ok: false, code: 'ROOM_NOT_FOUND', message: 'Room not found.' },
     });
 
     window.history.pushState(null, '', '/rooms/..%2F..%2Fauth%2Flogout');
     render(<App />);
 
-    await user.click(await screen.findByRole('button', { name: /^Join room$/i }));
-
-    expect(await screen.findByRole('alert')).toHaveTextContent('Room not found.');
-    const joinCall = stub.calls.find((c) => c.method === 'POST' && c.path.includes('/join'));
-    expect(joinCall?.path).toBe('/api/rooms/..%2F..%2Fauth%2Flogout/join');
+    expect(await screen.findByText('We could not find this room.')).toBeInTheDocument();
+    const previewCall = stub.calls.find((c) => c.path.endsWith('/preview'));
+    expect(previewCall?.path).toBe('/api/rooms/..%2F..%2Fauth%2Flogout/preview');
+    expect(stub.calls.filter((c) => c.path === '/api/auth/logout')).toHaveLength(0);
+    expect(stub.calls.filter((c) => c.path.includes('/join'))).toHaveLength(0);
   });
 });

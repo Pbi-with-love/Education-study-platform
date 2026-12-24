@@ -8,6 +8,8 @@ import type {
   LeaveRoomResponse,
   RoomLobbyResponse,
   RoomMessagesResponse,
+  RoomPreviewResponse,
+  RoomsQuery,
 } from '@nexus/contracts';
 
 export function getRoomLobby(): Promise<RoomLobbyResponse> {
@@ -21,9 +23,10 @@ export function createRoom(payload: CreateRoomPayload): Promise<CreateRoomRespon
   });
 }
 
-export function joinRoom(roomId: string): Promise<JoinRoomResponse> {
+export function joinRoom(roomId: string, silent = false): Promise<JoinRoomResponse> {
   return http<JoinRoomResponse>(`/api/rooms/${encodeURIComponent(roomId)}/join`, {
     method: 'POST',
+    body: JSON.stringify({ silent }),
   });
 }
 
@@ -40,6 +43,29 @@ export function getLastSession(): Promise<LastSessionResponse> {
 
 export function getKnowledgeFeed(): Promise<KnowledgeFeedResponse> {
   return http<KnowledgeFeedResponse>('/api/rooms/knowledge-feed');
+}
+
+export function getRooms(filters: Partial<RoomsQuery> = {}): Promise<RoomLobbyResponse> {
+  const params = new URLSearchParams();
+  if (filters.q) params.set('q', filters.q);
+  if (filters.topic) params.set('topic', filters.topic);
+  if (filters.level) params.set('level', filters.level);
+  if (filters.state) params.set('state', filters.state);
+  if (filters.page) params.set('page', String(filters.page));
+  const search = params.toString();
+  return http<RoomLobbyResponse>(`/api/rooms${search ? `?${search}` : ''}`);
+}
+
+export function getRoomPreview(room: string): Promise<RoomPreviewResponse> {
+  let decoded = room;
+  try {
+    decoded = decodeURIComponent(room);
+  } catch {
+    // Keep malformed slugs intact so the server can reject them.
+  }
+  return http<RoomPreviewResponse>(
+    `/api/rooms/${encodeURIComponent(decoded)}/preview`,
+  );
 }
 
 export function getMessages(

@@ -34,6 +34,7 @@ vi.mock('socket.io-client', () => ({
 }));
 
 import StudyRoom from '../helpers/room';
+import { enterThroughPreview, PREVIEW_MARKER } from '../helpers/entry';
 
 function makeLiveState(): RoomState {
   const started = roomReducer(initialRoomState, {
@@ -289,13 +290,23 @@ describe('Spec 022 Review Round 1', () => {
       render(<StudyRoom currentUser={fixtureUser} onRequireLogin={() => {}} />);
       expect(await screen.findByText('DSA - Graph Sprint')).toBeInTheDocument();
 
-      // Start joining room A (room-1) -> pauses on getUserMedia A
-      await user.click(screen.getByRole('button', { name: /^Join room$/i }));
+      // Choose the microphone on the preview and join room A: the prompt comes after its snapshot
+      await user.click(await screen.findByRole('button', { name: /^Join room$/i }));
+      await screen.findByText(PREVIEW_MARKER);
+      await user.click(screen.getByRole('switch', { name: 'Microphone' }));
+      await enterThroughPreview(user);
+      await waitFor(() =>
+        expect(appFakeSocket.emitted.some((e) => e.event === 'room:join')).toBe(true),
+      );
+      await act(async () => {
+        appFakeSocket.answerJoin(fixtureSnapshot);
+      });
       await waitFor(() => expect(callCount).toBe(1));
 
-      // Immediately start joining room B (room-2) -> gets stream B and joins room B
-      await user.click(screen.getByRole('button', { name: /^Rejoin room$/i }));
-      await waitFor(() => expect(callCount).toBe(2));
+      // Leave A while its prompt is open, then enter room B -> gets stream B
+      await user.click(screen.getByRole('button', { name: /^Leave$/i }));
+      appFakeSocket.emitted.length = 0;
+      await user.click(await screen.findByRole('button', { name: /^Rejoin room$/i }));
       await waitFor(() =>
         expect(appFakeSocket.emitted.some((e) => e.event === 'room:join')).toBe(true),
       );
@@ -306,6 +317,7 @@ describe('Spec 022 Review Round 1', () => {
           sessionId: 'session-2',
         });
       });
+      await waitFor(() => expect(callCount).toBe(2));
 
       // Now room A's getUserMedia resolves late
       await act(async () => {
@@ -317,6 +329,7 @@ describe('Spec 022 Review Round 1', () => {
       expect(trackB.stop).not.toHaveBeenCalled();
     } finally {
       navigator.mediaDevices.getUserMedia = origGetUserMedia;
+      window.localStorage.clear();
       stub.restore();
     }
   });

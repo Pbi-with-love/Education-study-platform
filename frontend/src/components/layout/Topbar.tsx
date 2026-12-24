@@ -61,6 +61,7 @@ const Topbar: React.FC<TopbarProps> = ({
             <Input
               id="topbar-search"
               type="text"
+              maxLength={100}
               placeholder="Search topics or rooms..."
               value={searchQuery}
               onChange={(e) => onSearch && onSearch(e.target.value)}

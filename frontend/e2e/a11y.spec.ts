@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
+import { joinFromLobby } from './helpers/entry';
 import { waitForFiniteAnimations } from './helpers/animations';
 import { installFakeSocketIo, type FakeSocketIoController } from './helpers/fake-socket-io';
 import { installMockApi } from './helpers/mock-api';
@@ -267,7 +268,7 @@ test.describe('Frontend accessibility and responsive audit (Spec 003)', () => {
     await page.locator('button', { hasText: 'Study Room' }).first().click();
     await expect(page.getByText('Create a new room')).toBeVisible();
 
-    await page.getByRole('button', { name: 'Join room', exact: true }).click();
+    await joinFromLobby(page);
     await expect(page.getByText('Live Chat')).toBeVisible();
     socket.sendAchievement({
       code: 'FIRST_ROOM',

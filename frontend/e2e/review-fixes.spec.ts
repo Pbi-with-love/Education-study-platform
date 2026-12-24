@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { joinFromLobby } from './helpers/entry';
 import { installFakeSocketIo } from './helpers/fake-socket-io';
 import { installMockApi } from './helpers/mock-api';
 
@@ -31,7 +32,7 @@ test.describe('Spec 021 review fixes: stacked toasts and same look', () => {
     await expect(page.getByText('Create a new room')).toBeVisible();
 
     // First unlock
-    await page.getByRole('button', { name: 'Join room', exact: true }).click();
+    await joinFromLobby(page);
     await expect(page.getByText('Live Chat')).toBeVisible();
     socket.sendAchievement({
       code: 'FIRST_ROOM',
@@ -47,7 +48,7 @@ test.describe('Spec 021 review fixes: stacked toasts and same look', () => {
     await page.getByRole('button', { name: /Back to rooms/i }).click();
     await expect(page.getByText('Create a new room')).toBeVisible();
 
-    await page.getByRole('button', { name: 'Join room', exact: true }).click();
+    await joinFromLobby(page);
     await expect(page.getByText('Live Chat')).toBeVisible();
     socket.sendAchievement({
       code: 'FOCUS_MASTER',
@@ -157,7 +158,7 @@ test.describe('Spec 021 review fixes: stacked toasts and same look', () => {
 
     await page.locator('button', { hasText: 'Study Room' }).first().click();
     await expect(page.getByText('Create a new room')).toBeVisible();
-    await page.getByRole('button', { name: 'Join room', exact: true }).click();
+    await joinFromLobby(page);
     await expect(page.getByText('Live Chat')).toBeVisible();
 
     const chatRatio = await contrastOfPlaceholder('#room-chat-input');

@@ -47,7 +47,8 @@ test.describe('Frontend E2E router & room link flows', () => {
     await page.getByPlaceholder('Minimum 8 characters').fill('password123');
     await page.getByRole('button', { name: /Sign in/i }).click();
 
-    await expect(page).toHaveURL(/\/rooms\/room-1$/);
+    // the id in the URL is replaced by the slug once the preview is read
+    await expect(page).toHaveURL(/\/rooms\/dsa-graph-sprint$/);
     await expect(page.getByRole('button', { name: /^Join room$/i })).toBeVisible();
     await expect(page.getByRole('button', { name: /Back to rooms/i })).toBeVisible();
     expect(joinPostCount).toBe(0);
@@ -83,13 +84,13 @@ test.describe('Frontend E2E router & room link flows', () => {
     await expect(page.getByText('Weekly Wrap')).toBeVisible();
 
     await page.goBack();
-    await expect(page).toHaveURL(/\/rooms\/room-1$/);
+    await expect(page).toHaveURL(/\/rooms\/dsa-graph-sprint$/);
     await expect(page.getByText('Router Back check!')).toBeVisible();
     expect(joinPostCount).toBe(1);
 
     // F5 in the room shows the join screen again without auto-joining
     await page.reload();
-    await expect(page).toHaveURL(/\/rooms\/room-1$/);
+    await expect(page).toHaveURL(/\/rooms\/dsa-graph-sprint$/);
     await expect(page.getByRole('button', { name: /^Join room$/i })).toBeVisible();
     expect(joinPostCount).toBe(1);
   });
