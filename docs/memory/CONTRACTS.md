@@ -22,7 +22,8 @@ Base URL `http://127.0.0.1:4000` (FE: `VITE_API_BASE_URL`). JSON bodies. `undefi
 - `Room`: `{ id, title, slug, description, roomType, difficultyLevel, visibility, status, hostUserId, hostName, topic, participantCount: number, joinedAt?, lastJoinedAt?, coverImageUrl, activeSessionId, createdAt }` (`joinedAt`/`lastJoinedAt` only present in lobby `history`). Spec 016 adds `maxCapacity: number`
 - `Participant`: `{ socketId, userId, username, displayName, avatarUrl, headline, level, isMicOn, isCameraOn, isScreenSharing, status: 'coding'|'reading'|'stuck' }`
 - `LiveParticipant` (one per user; agreed, spec 017): `{ userId, username, displayName, avatarUrl, headline, level, role: 'host'|'moderator'|'member', connected: boolean, socketId: string|null, isMicOn, isCameraOn, isScreenSharing, status }`. `socketId` is the user's newest socket, for signalling only. While the user is away for up to 30 s: `connected: false`, `socketId: null`, media `false`, status `'reading'`
-- `RoomSnapshot` (agreed, spec 017): `{ roomId, sessionId: string|null (null: only viewers are there), isLurker, phase, timer: PomodoroState|null, participants: LiveParticipant[] (yourself included unless you lurk), viewerCount: number, messages: [{ id, body, messageType, createdAt, senderUserId, senderName, senderAvatarUrl, reactions: [{ reaction, userId, username }] }] (last 50, oldest first), serverTime: number (ms epoch) }`. Spec 018 adds `controllerUserId: string|null`. Spec 023 adds `goals: [{ userId, goals: Goal[] }]` (everyone with goals in this session, also people who left)
+- `RoomSnapshot` (agreed, spec 017): `{ roomId, sessionId: string|null (null: only viewers are there), isLurker, phase, timer: PomodoroState|null, participants: LiveParticipant[] (yourself included unless you lurk), viewerCount: number, messages: [{ id, body, messageType, createdAt, senderUserId, senderName, senderAvatarUrl, reactions: [{ reaction, userId, username }] }] (last 50, oldest first), serverTime: number (ms epoch) }`. Spec 018 adds `controllerUserId: string|null`. Spec 023 adds `goals: [{ userId, goals: Goal[] }]` (everyone with goals in this session, also people who left). Spec 024 adds `questions: Question[]` (newest 100 of this session, oldest first), `myQuestions: { askedIds: string[], votedIds: string[] }` (yours only) and `questionId: string|null` in each message
+- `Question` (agreed, spec 024): `{ id, body, isAnonymous, author: { userId, displayName, avatarUrl } | null, createdAt, voteCount, answerCount, acceptedAnswer: { messageId, body, createdAt, senderUserId, senderName, senderAvatarUrl } | null }`. `author` is always `null` when `isAnonymous`; it is also `null` for a deleted account. The same object goes to everybody
 - `Goal` (agreed, spec 023): `{ id, text, done: boolean }`, in the order the user chose
 - `PomodoroState`: `{ roomId, cycleType: 'focus'|'short_break'|'long_break', endsAt: number(ms epoch)|null, status: 'running'|'paused', remainingMs: number|null }`
 - Bearer auth (`Authorization: Bearer <accessToken>`, JWT 15 min): failures → 401 `{ ok: false, message: 'Access token is required.' | 'User not found.' | 'Invalid or expired access token.' }`
@@ -42,12 +43,15 @@ Clients branch on `code`, never on `message`. `packages/contracts` exports the u
 | `READ_ONLY` | a lurker sent something only participants may send |
 | `NOT_HOST` | a host-only event from someone else |
 | `CHAT_LOCKED` | `chat:send` while the phase is `PROBLEM`, for everyone including the host |
-| `MESSAGE_NOT_FOUND` | reaction to a message that is not in this room, or is deleted |
+| `MESSAGE_NOT_FOUND` | reaction to a message that is not in this room, or is deleted; spec 024: accepting a message that is not an answer to that question |
 | `PEER_NOT_FOUND` | signalling target is not a socket in the same room |
 | `INVALID_STATE` | pause, resume or cancel when the timer cannot do it; spec 018: also start while a timer is live, and start or `room:phase:set` without an open session; spec 023: a goal command after the session ended |
 | `GOAL_NOT_FOUND` | a goal id that is not the sender's own in the current session (agreed, spec 023) |
+| `QUESTION_NOT_FOUND` | a question that is not in the room's current session (agreed, spec 024) |
+| `OWN_QUESTION` | voting on your own question (agreed, spec 024) |
+| `NOT_ASKER` | `question:accept` from someone who neither asked nor controls the room now (agreed, spec 024) |
 | `NOT_CONTROLLER` | a phase or pomodoro event from someone who does not control the room now; message `'Someone else controls the room right now.'` (agreed, spec 018; until then `NOT_HOST`) |
-| `RATE_LIMITED` | over 5 chat messages per 5 s per user, or 500 events per 10 s per socket |
+| `RATE_LIMITED` | over 5 chat messages per 5 s per user, or 500 events per 10 s per socket; spec 024: over 5 questions per 60 s per user |
 | `INTERNAL` | unexpected error (logged on the server, details never sent) |
 - Status: agreed (spec 015)
 
@@ -146,11 +150,11 @@ Used by HTTP with the status shown, and by the `room:join` ack where marked.
 
 ### POST /api/rooms/:roomId/join
 - Request: Bearer; body optional: `{ inviteCode?: string (≤64) }` (spec 016b; ignored when the user may enter without it)
-- Response: 200 `{ ok: true, room: Room (participantCount: 0), sessionId, unlockedAchievement: { name, description, code, rarity } | null, messages: [{ id, body, messageType, createdAt, senderUserId, senderName, senderAvatarUrl }] }` (last 50, oldest first; opens a session if none is open)
+- Response: 200 `{ ok: true, room: Room (participantCount: 0), sessionId, unlockedAchievement: { name, description, code, rarity } | null, messages: [{ id, body, messageType, createdAt, senderUserId, senderName, senderAvatarUrl }] }` (last 50, oldest first; opens a session if none is open). Spec 024: each message has `questionId: string|null`
 - Errors: 404 `'Room not found.'`; 409 `'This room is closed.'` when the room's `status` is not `'active'` (archived or paused; no member row, session or session row is written) (spec 010). Spec 016, first match wins, nothing is written: 404 `ROOM_NOT_FOUND`, 409 `ROOM_CLOSED`, 403 `BANNED`, 403 `INVITE_REQUIRED` (room not public, caller neither host nor active member; with a bad code `INVITE_INVALID`, spec 016b), 409 `ROOM_FULL` (never for the host or someone already inside)
 - Joining never changes an existing role (spec 016)
 - Spec 019b: `unlockedAchievement` is deprecated and always `null`; listen to the socket event `achievement:unlocked`
-- Status: agreed (specs 016, 016b, 019b; without those notes: implemented, specs 001 and 010)
+- Status: agreed (specs 016, 016b, 019b, 024; without those notes: implemented, specs 001 and 010)
 
 ### POST /api/rooms/:roomId/invites
 - Request: Bearer (host or moderator); no body
@@ -190,11 +194,11 @@ Used by HTTP with the status shown, and by the `room:join` ack where marked.
 
 ### GET /api/sessions/:sessionId/summary
 - Request: Bearer
-- Response: 200 `{ ok: true, summary: { sessionId, startedAt, endedAt: string|null (null: still live), room: { id, title, goalsDone, goalsTotal }, me: { studyMinutes, focusMinutes, goals: Goal[] }, participants: [{ userId, username, displayName, avatarUrl, focusMinutes }] } }`. `participants`: everyone who attended, the caller included, in order of first arrival. Minutes are measured, for this session only; a running stay counts up to about 10 s ago. Other people's goals appear only as counts
+- Response: 200 `{ ok: true, summary: { sessionId, startedAt, endedAt: string|null (null: still live), room: { id, title, goalsDone, goalsTotal }, me: { studyMinutes, focusMinutes, goals: Goal[] }, participants: [{ userId, username, displayName, avatarUrl, focusMinutes }] } }`. `participants`: everyone who attended, the caller included, in order of first arrival. Minutes are measured, for this session only; a running stay counts up to about 10 s ago. Other people's goals appear only as counts. Spec 024 adds `questions: { total, answered }` to `summary`, for the whole session; answered = has at least one answer
 - Attended = was visibly in the room; a viewer has not attended and is not listed
 - Errors: 400 `INVALID_INPUT`; 404 `SESSION_NOT_FOUND`; 403 `BANNED` (attended, but banned from the room now)
 - The session id comes from `RoomSnapshot.sessionId`, later from `entity_id` in `GET /api/users/feed`
-- Status: agreed (spec 023)
+- Status: agreed (specs 023, 024)
 
 ### GET /api/users/profile
 - Request: Bearer
@@ -263,7 +267,7 @@ Status of every event: implemented (spec 001 baseline); the spec 006 notes below
 |---|---|---|
 | `room:join` | active member of an active room | `NOT_A_MEMBER`, `ROOM_NOT_FOUND`, `ROOM_CLOSED` |
 | `room:leave`, `webrtc:*`, `screen-share:*` | anyone in the room, lurkers included; the signalling target must be in the same room (it may be a lurker) | `NOT_IN_ROOM`, `PEER_NOT_FOUND` |
-| `participant:*`, `chat:send`, `reaction:*`, `goal:*` (spec 023) | anyone in the room except lurkers | `NOT_IN_ROOM`, `READ_ONLY` |
+| `participant:*`, `chat:send`, `reaction:*`, `goal:*` (spec 023), `question:*` (spec 024) | anyone in the room except lurkers | `NOT_IN_ROOM`, `READ_ONLY` |
 | `room:close` | the host, in the room (also while lurking) | `NOT_IN_ROOM`, `NOT_HOST` |
 | `room:phase:set`, `pomodoro:*` | spec 018: whoever controls the room now (see "Timer, phase and control"); before that the host | `NOT_IN_ROOM`, `NOT_CONTROLLER` (before 018 `NOT_HOST`) |
 - `room:join` for another room, or with another `lurk` value, first leaves the current one with the effects of `room:leave`.
@@ -311,6 +315,25 @@ Status of every event: implemented (spec 001 baseline); the spec 006 notes below
 - Goals belong to one session. They survive leaving and returning to it; the next session starts without goals, and after the end they cannot change.
 - Status: agreed (spec 023)
 
+### Questions
+| Client → server | Payload | Effect |
+|---|---|---|
+| `question:ask` | `{ roomId, body (1 to 1000 characters), isAnonymous: boolean (required) }` | asks in the current session |
+| `question:vote` | `{ roomId, questionId, vote: boolean }` | adds or removes your vote (the wanted value, not a flip); one per user, not on your own |
+| `chat:send` | `{ ..., questionId? }` | the message is an answer to that question |
+| `question:accept` | `{ roomId, questionId, messageId }` | accepts that answer, in place of an earlier one; the asker or whoever controls the room |
+
+| Server → client | Payload | When |
+|---|---|---|
+| `question:updated` | `{ roomId, question: Question }` | a new or changed question, to the whole room, you included. Add or replace by `id` |
+| `question:mine` | `{ roomId, askedIds, votedIds }` | your own full lists, only to your own sockets in the room, after you asked or voted |
+
+- Asking, voting and accepting work in every phase and during focus. Answers follow the chat rule (`CHAT_LOCKED` in `PROBLEM`, chat limit).
+- **Anonymity:** the server never sends who asked an anonymous question, who voted, or who accepted. Clients know their own questions only from `askedIds`. In a small room people may still guess; the UI should say so, and also that an answer to your own question shows your name.
+- Answers are chat messages: `chat:new` has `questionId: string|null`. After a reconnect only answers among the last 50 messages come back; `answerCount` and `acceptedAnswer` are always complete.
+- Questions belong to one session; drop them on `session:ended`.
+- Status: agreed (spec 024)
+
 ### Achievements
 - Server → client `achievement:unlocked` `{ code, name, description, rarity }`: to every connected socket of the user who earned it, in a room or not, about 1 s after the event that earned it. It can rarely come twice; ignore a repeated `code`. Not sent later to someone who was offline.
 - Status: agreed (spec 019b)
@@ -357,6 +380,6 @@ The Guard column is the spec 001 baseline; the section above adds to it and wins
 
 ## Removed (spec 004)
 Status of every item below: removed (spec 004). The server no longer registers or emits these, and the FE removes its use in spec 005. They will be redesigned later.
-- Client → server events: `question:ask`, `question:upvote`, `ai:room:ask`, `ai:private:ask` (now get no response)
+- Client → server events: `question:ask` (back with a new payload in spec 024, see "Questions"), `question:upvote`, `ai:room:ask`, `ai:private:ask` (now get no response)
 - Server → client events: `question:new`, `question:upvoted`, `ai:room:new` (AI warm-up, welcome, inactivity hint, debate challenge, host AI question and reply), `ai:private:new`
 - Field `room:joined.questions`, and the shape `AiRoomMessage`

@@ -49,3 +49,6 @@ One term per line: `Term` — meaning. Same names in specs, tests and code.
 - `Goal` — a short text a participant sets for one session, 1 to 3 per person, that they tick off in front of the room (`session_goals`, spec 023).
 - `Attended` (a session) — had an attendance that a visible socket confirmed; viewers and HTTP-only joins have not (spec 023).
 - `Session summary` — measured minutes, goals and participants of one session, readable by those who attended, live or later (spec 023).
+- `Question` — a question asked in one session, named or anonymous, that others can vote for (`questions`, spec 024).
+- `Asker` — the user who asked a question; for an anonymous one known only to the server and to themselves (spec 024).
+- `Answer` — a chat message linked to a question by `question_id`; the `Accepted answer` is the one picked by the asker or the controller (spec 024).
