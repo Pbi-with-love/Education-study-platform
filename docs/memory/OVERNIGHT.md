@@ -7,6 +7,7 @@ Stretch target 25 of 34 insights by morning, run on the normal cycle without ask
 ## Only the user can do
 - Change the Supabase database password. It is in plain text in the git history of a public repo (`CLAUDE_AlreadyImplement.md`). Deleting the file does not remove it from history.
 - Apply the new migrations to the remote database after reading them (command in the spec 014 section of STATUS).
+- After migrations 0006 and 0007 are on the remote database, run `npm run progress:rebuild` in `backend/` once (specs 019, 019b); older days show 0 until then.
 
 ## Choices made alone
 - Work stays on `Pbi-with-love/r1-foundation`; `main` was not pushed, because nothing here needs it.
@@ -15,6 +16,10 @@ Stretch target 25 of 34 insights by morning, run on the normal cycle without ask
 - Added spec 014b: the backend becomes a modular monolith before new features, checked by a test in CI (user asked for modular code).
 - Silent viewers keep receiving video, as today (spec 015).
 - Login limit is per IP: 10 wrong passwords lock login for everyone on that network for up to 15 minutes (spec 015b).
+
+- If the whole room or the server is gone for more than 30 s, the session ends and its timer is cancelled (spec 017/018).
+- A focus cycle counts for the streak when the user was there for at least half of it (spec 019).
+- Days are UTC days until onboarding stores the browser's time zone.
 
 ## Problems
 - Existing bug, fixed by spec 019: if awarding an achievement hits an SQL error while joining a room, the server answers 200 but saves nothing.
