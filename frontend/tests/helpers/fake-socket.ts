@@ -27,6 +27,9 @@ export class FakeSocket {
   private listeners = new Map<string, Set<Listener>>();
 
   connect = vi.fn(() => {
+    if (this.connected) {
+      return this;
+    }
     this.active = true;
     if (this.connectMode === 'auto') {
       this.connected = true;

@@ -161,6 +161,72 @@ test.describe('Spec 022: Room reconnect flows', () => {
     expect(fs.existsSync(SCREENSHOT_PATH)).toBe(true);
   });
 
+  test('2b. At 375x812 with a two-line title, running timer, and host view, the open pane is >= 420 px', async ({
+    page,
+  }) => {
+    await installMockApi(page);
+    await installFakeSocketIo(page, {
+      phase: 'DISCUSSION',
+      timer: {
+        roomId: 'room-1',
+        cycleType: 'focus',
+        status: 'running',
+        endsAt: Date.now() + 20 * 60 * 1000,
+        remainingMs: null,
+      },
+    });
+
+    const twoLineTitle = 'Distributed Consensus and Graph Algorithms Practice Session';
+    await page.route('http://127.0.0.1:4999/api/rooms/room-1/join', async (route) => {
+      const res = await route.fetch().catch(() => null);
+      void res;
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        headers: CORS_HEADERS,
+        body: JSON.stringify({
+          ok: true,
+          room: {
+            id: 'room-1',
+            title: twoLineTitle,
+            slug: 'dsa-graph-sprint',
+            description: 'Focused graph algorithms practice with live discussion.',
+            roomType: 'focus',
+            difficultyLevel: 'intermediate',
+            visibility: 'public',
+            maxCapacity: 10,
+            status: 'active',
+            hostUserId: fixtureUser.id,
+            hostName: fixtureUser.displayName,
+            topic: 'Algorithms',
+            participantCount: 0,
+            coverImageUrl: null,
+            activeSessionId: 'session-1',
+            createdAt: '2026-12-20T10:00:00.000Z',
+          },
+          sessionId: 'session-1',
+          unlockedAchievement: null,
+          messages: [],
+        }),
+      });
+    });
+
+    await page.setViewportSize({ width: 375, height: 812 });
+    await loginAndEnterRoom(page);
+
+    const titleBox = await page.getByRole('heading', { name: twoLineTitle }).boundingBox();
+    expect(titleBox, 'Two-line title heading must be visible').toBeTruthy();
+    expect(titleBox!.height, 'Title must wrap to two lines at 375 px').toBeGreaterThanOrEqual(40);
+
+    const videoPane = page.locator('section[aria-label="Room video and insights"]');
+    const paneBox = await videoPane.boundingBox();
+    expect(paneBox, 'Open video pane must be visible').toBeTruthy();
+    expect(
+      paneBox!.height,
+      `At 375x812 with 2-line title + running timer, pane height=${paneBox!.height} must be >= 420`,
+    ).toBeGreaterThanOrEqual(420);
+  });
+
   for (const statusCase of [
     {
       status: 401,
