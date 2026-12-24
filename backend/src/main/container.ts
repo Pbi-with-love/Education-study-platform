@@ -21,6 +21,8 @@ export function createContainer(config: typeof settings) {
     sessions: {
       places: (id, userId, tx) => sessions.places(id, userId, tx),
       startSession: (room, tx) => sessions.startSession(room, tx),
+      closeAttendance: (id, userId, tx) => sessions.closeAttendance(id, userId, tx),
+      removeSockets: (id, userId, reason) => sessions.removeSockets(id, userId, reason),
       endSessions: (id, tx) => sessions.endSessions(id, tx),
       busyRoomIds: () => sessions.busyRoomIds(),
       liveSessions: (ids) => sessions.liveSessions(ids),
@@ -47,6 +49,7 @@ export function createContainer(config: typeof settings) {
     probe: () => probe(pool),
     authenticate: identity.authenticate,
     authRoutes: identity.authRoutes,
+    inviteRoutes: rooms.inviteRoutes,
     roomRoutes: [rooms.roomRoutes, sessions.roomRoutes, discussion.roomRoutes],
     userRoutes: [identity.userRoutes, rooms.userRoutes, progress.userRoutes],
     topicRoutes: rooms.topicRoutes,

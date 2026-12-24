@@ -32,7 +32,25 @@ export const createRoomSchema = z.object({
 });
 export type CreateRoomPayload = z.infer<typeof createRoomSchema>;
 
-export const roomParamsSchema = z.object({ roomId: z.guid('Invalid roomId.') });
+export const roomParamsSchema = z.object({ roomId: z.guid('Invalid roomId.').toLowerCase() });
+export const inviteParamsSchema = z.object({ inviteId: z.guid('Invalid inviteId.') });
+export const memberParamsSchema = roomParamsSchema.extend({ userId: z.guid('Invalid userId.').toLowerCase() });
+export const joinRoomSchema = z.object({ inviteCode: limited('inviteCode', 64) });
+export type JoinRoomPayload = z.infer<typeof joinRoomSchema>;
+export const memberCommandSchema = z.union([
+  z.strictObject({ role: z.enum(['moderator', 'member']) }),
+  z.strictObject({ action: z.enum(['kick', 'ban', 'unban']) }),
+]);
+export type MemberCommand = z.infer<typeof memberCommandSchema>;
+export interface RoomInvite { id: string; code: string; expiresAt: string }
+export interface Person { userId: string; username: string; displayName: string; avatarUrl: string | null }
+export interface CreateInviteResponse { ok: true; invite: RoomInvite }
+export interface RevokeInviteResponse { ok: true }
+export interface RoomAccessResponse { ok: true; invites: RoomInvite[]; moderators: Person[]; banned: Person[] }
+export interface MemberCommandResponse {
+  ok: true;
+  member: { userId: string; role: 'member' | 'moderator'; status: 'active' | 'banned' | 'left' };
+}
 export const emptyBodySchema = z.object({});
 export const leaveRoomSchema = z.object({ sessionId: z.guid('Invalid sessionId.') });
 export type LeaveRoomPayload = z.infer<typeof leaveRoomSchema>;

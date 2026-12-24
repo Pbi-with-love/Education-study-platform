@@ -7,7 +7,7 @@ const canEnter = (room: object | undefined, entrant: object): unknown =>
 
 const open = { status: 'active', visibility: 'public', host_user_id: 'host', max_capacity: 3 };
 const hidden = { ...open, visibility: 'private' };
-const outsider = { userId: 'u', memberStatus: undefined, inside: false, insideCount: 0 };
+const outsider = { invite: 'none', userId: 'u', memberStatus: undefined, inside: false, insideCount: 0 };
 const host = { ...outsider, userId: 'host' };
 const member = { ...outsider, memberStatus: 'active' };
 const banned = { ...outsider, memberStatus: 'banned' };
@@ -20,6 +20,10 @@ describe('entry policy', () => {
     ['paused room, even for the host', { ...open, status: 'paused' }, host, 'ROOM_CLOSED'],
     ['ban beats privacy and fullness', hidden, { ...banned, ...full }, 'BANNED'],
     ['ban applies to someone inside', open, { ...banned, inside: true }, 'BANNED'],
+    ['valid invite', hidden, { ...outsider, invite: 'valid' }, null],
+    ['invalid invite beats full', hidden, { ...outsider, ...full, invite: 'invalid' }, 'INVITE_INVALID'],
+    ['valid invite cannot bypass capacity', hidden, { ...outsider, ...full, invite: 'valid' }, 'ROOM_FULL'],
+    ['valid invite cannot bypass ban', hidden, { ...banned, invite: 'valid' }, 'BANNED'],
     ['privacy beats fullness', hidden, { ...outsider, ...full }, 'INVITE_REQUIRED'],
     ['member who left a private room', hidden, { ...outsider, memberStatus: 'left' }, 'INVITE_REQUIRED'],
     ['inside does not open a private room', hidden, { ...outsider, inside: true }, 'INVITE_REQUIRED'],

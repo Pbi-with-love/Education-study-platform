@@ -10,7 +10,7 @@ type HandlerDeps = {
   io: RoomServer;
   socket: RoomSocket;
   store: RoomStore;
-  sessions: Pick<SessionService, 'socketRoom'>;
+  sessions: Pick<SessionService, 'socketRoom' | 'recheckSocketMember'>;
   pipe: Pipeline<Access>;
   pomodoro: ReturnType<typeof createPomodoroService>;
 };
@@ -39,6 +39,15 @@ export function createSocketHandlers(
     store.cleanupRoom(roomId);
   }
 
+  function removeSockets(roomId: string, userId: string, reason: 'kicked' | 'banned') {
+    for (const id of io.sockets.adapter.rooms.get(roomId) ?? []) {
+      const member = io.sockets.sockets.get(id);
+      if (member?.data.user.id !== userId || member.data.roomId !== roomId) continue;
+      member.emit('member:removed', { roomId, userId, reason });
+      leaveRoom(member, store);
+    }
+  }
+
   function registerSocket(socket: RoomSocket, pipe: Pipeline<Access>) {
     const deps = { socket, pipe, io, sessions, pomodoro, store };
     registerRoom(deps);
@@ -46,40 +55,40 @@ export function createSocketHandlers(
     registerPomodoro(deps);
     registerSignaling(socket, pipe);
   }
-  return { registerSocket, announceClosed, phase: (id: string) => store.getOrCreateMeta(id).phase };
+  return { registerSocket, removeSockets, announceClosed, phase: (id: string) => store.getOrCreateMeta(id).phase };
 }
+function leaveRoom(socket: RoomSocket, store: RoomStore) {
+  const { roomPresence, roomLurkers, mapParticipant, cleanupRoom } = store;
+  const { roomId, isLurker } = socket.data;
+  if (!roomId) return;
+  void socket.leave(roomId);
+  socket.data.roomId = null;
+  socket.data.sessionId = null;
+  socket.data.isLurker = false;
+  const state = roomPresence.get(roomId);
+  const lurkers = roomLurkers.get(roomId);
+  if (isLurker) lurkers?.delete(socket.id);
+  else if (state?.delete(socket.id)) {
+    if (state?.size) {
+      socket.to(roomId).emit('room:presence', {
+        roomId,
+        participants: Array.from(state.values()).map(mapParticipant),
+      });
+    }
+    socket.to(roomId).emit('room:user-left', { roomId, socketId: socket.id });
+  }
+  if (!state?.size && !lurkers?.size) cleanupRoom(roomId);
+}
+
 function registerRoom({ io, socket, store, sessions, pipe }: HandlerDeps) {
   const {
-    roomPresence,
     roomLurkers,
     getOrCreateMeta,
     mapParticipant,
     getRoomState,
     getPomodoroSyncPayload,
-    cleanupRoom,
   } = store;
-  function leave() {
-    const { roomId, isLurker } = socket.data;
-    if (!roomId) return;
-    void socket.leave(roomId);
-    socket.data.roomId = null;
-    socket.data.sessionId = null;
-    socket.data.isLurker = false;
-    const state = roomPresence.get(roomId);
-    const lurkers = roomLurkers.get(roomId);
-    if (isLurker) lurkers?.delete(socket.id);
-    else {
-      state?.delete(socket.id);
-      if (state?.size) {
-        socket.to(roomId).emit('room:presence', {
-          roomId,
-          participants: Array.from(state.values()).map(mapParticipant),
-        });
-      }
-      socket.to(roomId).emit('room:user-left', { roomId, socketId: socket.id });
-    }
-    if (!state?.size && !lurkers?.size) cleanupRoom(roomId);
-  }
+  const leave = () => leaveRoom(socket, store);
   pipe.on('room:leave', 'viewer', leave);
   pipe.disconnect(leave);
 
@@ -90,14 +99,25 @@ function registerRoom({ io, socket, store, sessions, pipe }: HandlerDeps) {
       const { roomId, sessionId } = await sessions.socketRoom(requested, currentUser.id);
       if (!socket.connected) return;
       if (socket.data.roomId !== roomId || socket.data.isLurker !== Boolean(lurk)) leave();
-      const state = getRoomState(roomId);
-      const meta = getOrCreateMeta(roomId);
 
       socket.data.roomId = roomId;
       socket.data.sessionId = sessionId;
       socket.data.isLurker = Boolean(lurk);
 
-      void socket.join(roomId);
+      // Removal can commit between socketRoom and registration in the adapter.
+      try {
+        await socket.join(roomId);
+        await sessions.recheckSocketMember(roomId, currentUser.id);
+      } catch (error) {
+        if (socket.data.roomId !== roomId) throw new AppError('NOT_IN_ROOM');
+        leave();
+        throw error;
+      }
+      if (socket.data.roomId !== roomId) throw new AppError('NOT_IN_ROOM');
+      if (!socket.connected) return;
+
+      const state = getRoomState(roomId);
+      const meta = getOrCreateMeta(roomId);
 
       const existing = state.get(socket.id);
       socket.emit('room:joined', {

@@ -20,6 +20,7 @@ export function createSessionsModule({
     roomRoutes: createHttp(service),
     ...createSocketHandlers(io, service, pomodoro),
     places: service.places,
+    closeAttendance: service.closeAttendance,
     startSession,
     endSessions,
     busyRoomIds,

@@ -17,6 +17,7 @@ export function createRoomsModule({
   const {
     admitMember,
     touchMember,
+    recheckSocketMember,
     requireSocketMember,
     publicRoomIds,
     roomTitles,
@@ -29,6 +30,7 @@ export function createRoomsModule({
     registerSocket: (pipe: Pipeline<Access>) => registerClose(pipe, service.closeRoom),
     admitMember,
     touchMember,
+    recheckSocketMember,
     requireSocketMember,
     publicRoomIds,
     roomTitles,

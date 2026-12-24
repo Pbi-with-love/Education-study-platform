@@ -12,7 +12,7 @@ export type JoinMessage = {
 };
 export type UnlockedAchievement = { name: string; description: string; code: string; rarity: string };
 export type SessionPorts = {
-  rooms: Pick<Rooms, 'admitMember' | 'touchMember' | 'requireSocketMember'>;
+  rooms: Pick<Rooms, 'admitMember' | 'touchMember' | 'requireSocketMember' | 'recheckSocketMember'>;
   recentMessages: (roomId: string, tx: Database) => Promise<JoinMessage[]>;
   unlockRoomMilestone: (userId: string, tx: Database) => Promise<UnlockedAchievement | null>;
 };
@@ -62,9 +62,9 @@ export function createSessionService({
       return { roomId, sessionId: session.id };
     });
   }
-  async function joinRoomById(userId: string, roomId: string) {
+  async function joinRoomById(userId: string, roomId: string, code?: string) {
     return repo.transaction(async (client, tx) => {
-      const room = await rooms.admitMember(userId, roomId, tx);
+      const room = await rooms.admitMember(userId, roomId, tx, code);
       let session = (await client.activeSession(roomId)).rows[0];
       if (!session) {
         const opened = await client.openSession(roomId, userId, `${room.title} Live Session`, 'focus');
@@ -105,6 +105,10 @@ export function createSessionService({
   }
   return {
     places,
+    recheckSocketMember: rooms.recheckSocketMember,
+    async closeAttendance(roomId: string, userId: string, tx: Database) {
+      await repo.within(tx).leaveAll(roomId, userId);
+    },
     socketRoom,
     joinRoomById,
     leaveRoomById,

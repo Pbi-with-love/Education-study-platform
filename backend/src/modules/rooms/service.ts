@@ -1,3 +1,4 @@
+import type { MemberCommand } from '@nexus/contracts';
 import { AppError } from '../../platform/appError.ts';
 import type { RoomRepository, RoomRow } from './repository.ts';
 import type { Database } from '../../platform/db.ts';
@@ -11,6 +12,8 @@ export type RoomSessions = {
     room: { id: string; title: string; roomType: string; hostUserId: string },
     tx: Database,
   ): Promise<string>;
+  closeAttendance(roomId: string, userId: string, tx: Database): Promise<void>;
+  removeSockets(roomId: string, userId: string, reason: 'kicked' | 'banned'): void;
   endSessions(roomId: string, tx: Database): Promise<void>;
   busyRoomIds(): Promise<string[]>;
   liveSessions(ids: string[]): Promise<Map<string, { sessionId: string; participantCount: number }>>;
@@ -101,12 +104,20 @@ export function createRoomService({
       history: history.map(hydrate),
     };
   }
-  async function checkEntry(userId: string, roomId: string, tx: Database) {
+  async function checkEntry(userId: string, roomId: string, tx: Database, code?: string) {
     const client = repo.within(tx);
     const room = (await client.lockForEntry(roomId)).rows[0];
     const memberStatus = (await client.membership(roomId, userId)).rows[0]?.member_status;
     const places = await sessions.places(roomId, userId, tx);
-    const denial = policy.canEnter(room, { userId, memberStatus, ...places });
+    let invite: 'none' | 'valid' | 'invalid' = 'none';
+    if (code !== undefined && room && room.visibility !== 'public' &&
+        !policy.isHost(room, userId) && memberStatus !== 'active') {
+      invite = /^[\w-]{22}$/.test(code) && (await client.validInvite(roomId, code)).rowCount
+        ? 'valid' : 'invalid';
+    }
+    const denial = policy.canEnter(room, { userId, memberStatus, invite, ...places });
+    if (denial === 'INVITE_INVALID')
+      throw new AppError(denial, 'This invite is no longer valid.', 403);
     if (denial === 'BANNED') throw new AppError(denial, 'You are banned from this room.', 403);
     if (denial === 'INVITE_REQUIRED')
       throw new AppError(denial, 'You need an invite to join this room.', 403);
@@ -114,13 +125,91 @@ export function createRoomService({
     if (denial) throw new AppError(denial);
     return { room, memberStatus };
   }
-  async function admitMember(userId: string, roomId: string, tx: Database) {
-    const { room } = await checkEntry(userId, roomId, tx);
+  async function admitMember(userId: string, roomId: string, tx: Database, code?: string) {
+    const { room } = await checkEntry(userId, roomId, tx, code);
     const role = policy.isHost(room, userId) ? 'host' : 'member';
     await repo.within(tx).upsertMember(roomId, userId, role);
     const host = (await identity.publicProfiles([room.host_user_id], tx)).get(room.host_user_id);
     return mapRoom({ ...room, host_name: host?.displayName ?? null });
   }
+  async function authorize(
+    client: ReturnType<RoomRepository['within']>,
+    roomId: string,
+    userId: string,
+    command: Parameters<typeof policy.canManage>[2] = 'access',
+    target?: string,
+  ) {
+    const room = (await client.lockForEntry(roomId)).rows[0];
+    const caller = (await client.membership(roomId, userId)).rows[0];
+    const denial = policy.canManage(room, {
+      userId, role: caller?.role, memberStatus: caller?.member_status,
+    }, command, target);
+    if (denial === 'NOT_HOST') throw new AppError(denial, 'Only the host can change roles.');
+    if (denial === 'NOT_MODERATOR')
+      throw new AppError(denial, 'Only the host or a moderator can do this.', 403);
+    if (denial === 'INVALID_TARGET')
+      throw new AppError(denial, 'You cannot do this to the host or to yourself.', 403);
+    if (denial) throw new AppError(denial);
+  }
+
+  function createInvite(userId: string, roomId: string) {
+    return repo.transaction(async (client) => {
+      await authorize(client, roomId, userId);
+      const code = crypto.randomBytes(16).toString('base64url');
+      const invite = (await client.insertInvite(roomId, userId, code)).rows[0];
+      if (!invite) throw new AppError('INTERNAL');
+      return { ok: true, invite };
+    });
+  }
+
+  function revokeInvite(userId: string, inviteId: string) {
+    return repo.transaction(async (client) => {
+      const invite = (await client.inviteRoom(inviteId)).rows[0];
+      if (!invite) throw new AppError('INVITE_NOT_FOUND', 'Invite not found.', 404);
+      await authorize(client, invite.room_id, userId);
+      await client.revokeInvite(inviteId);
+      return { ok: true };
+    });
+  }
+
+  function getAccess(userId: string, roomId: string) {
+    return repo.transaction(async (client, tx) => {
+      await authorize(client, roomId, userId);
+      const members = (await client.managedMembers(roomId)).rows;
+      const profiles = await identity.publicProfiles(members.map((m) => m.user_id), tx);
+      const people = (status: string) => members
+        .filter((m) => m.member_status === status)
+        .map(({ user_id }) => ({ userId: user_id, ...profiles.get(user_id) }));
+      const invites = (await client.liveInvites(roomId)).rows;
+      return { ok: true, invites, moderators: people('active'), banned: people('banned') };
+    });
+  }
+
+  async function changeMember(caller: string, roomId: string, userId: string, body: MemberCommand) {
+    const command = 'role' in body ? 'role' : body.action;
+    const removal = command === 'kick' || command === 'ban';
+    const member = await repo.transaction(async (client, tx) => {
+      await authorize(client, roomId, caller, command, userId);
+      const target = (await client.membership(roomId, userId)).rows[0];
+      if (!target || ((command === 'role' || command === 'kick') && target.member_status !== 'active'))
+        throw new AppError('MEMBER_NOT_FOUND', 'This user is not a member of the room.', 404);
+
+      let { role, member_status: status } = target;
+      if ('role' in body) role = body.role;
+      else if (removal) {
+        role = 'member';
+        status = command === 'kick' ? 'left' : 'banned';
+      } else if (status === 'banned') status = 'left';
+
+      if (target.role !== role || target.member_status !== status)
+        await client.updateMember(roomId, userId, role, status);
+      if (removal) await sessions.closeAttendance(roomId, userId, tx);
+      return { userId, role, status };
+    });
+    if (removal) sessions.removeSockets(roomId, userId, command === 'kick' ? 'kicked' : 'banned');
+    return { ok: true, member };
+  }
+
   async function createRoom(
     userId: string,
     {
@@ -249,6 +338,10 @@ export function createRoomService({
     return Number((await (tx ? repo.within(tx) : repo).roomCount(userId)).rows[0].count);
   }
   return {
+    createInvite,
+    revokeInvite,
+    getAccess,
+    changeMember,
     getRoomLobby,
     createRoom,
     closeRoom,
@@ -262,6 +355,13 @@ export function createRoomService({
     },
     async isHost(roomId: string, userId: string) {
       return policy.isHost((await repo.findRoom(roomId)).rows[0], userId);
+    },
+    async recheckSocketMember(roomId: string, userId: string) {
+      const access = (await repo.socketAccess(roomId, userId)).rows[0];
+      if (!policy.isOpen(access)) throw roomClosedError();
+      if (access.member_status === 'banned')
+        throw new AppError('BANNED', 'You are banned from this room.', 403);
+      if (access.member_status !== 'active') throw new AppError('NOT_A_MEMBER');
     },
     async requireSocketMember(roomId: string, userId: string, tx: Database) {
       const { memberStatus } = await checkEntry(userId, roomId, tx);

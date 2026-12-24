@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import {
   clientEventSchemas, createRoomSchema, leaveRoomSchema, loginSchema,
-  registerSchema, updateProfileSchema,
+  registerSchema, updateProfileSchema, joinRoomSchema, memberCommandSchema,
 } from '../src/index.ts';
 
 const credentials = { email: 'a', password: '12345678' };
@@ -9,6 +9,10 @@ const http = [
   ['register', registerSchema, credentials, { ...credentials, password: '1234567' }],
   ['login', loginSchema, { email: 'a', password: 'b' }, { ...credentials, email: '' }],
   ['create room', createRoomSchema, { title: 'Study' }, { title: '   ' }],
+  ['join', joinRoomSchema, { inviteCode: 'a'.repeat(64) }, { inviteCode: 'a'.repeat(65) }],
+  ['join without code', joinRoomSchema, {}, { inviteCode: 1 }],
+  ['role', memberCommandSchema, { role: 'member' }, { role: 'host' }],
+  ['command', memberCommandSchema, { action: 'kick' }, { action: 'ban', role: 'member' }],
   ['leave room', leaveRoomSchema, { sessionId: crypto.randomUUID() }, { sessionId: '' }],
   ['update profile', updateProfileSchema, { bio: '' }, { username: null }],
 ] as const;
