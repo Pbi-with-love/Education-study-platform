@@ -12,7 +12,7 @@ export type JoinMessage = {
 };
 export type UnlockedAchievement = { name: string; description: string; code: string; rarity: string };
 export type SessionPorts = {
-  rooms: Pick<Rooms, 'admitMember' | 'touchMember'>;
+  rooms: Pick<Rooms, 'admitMember' | 'touchMember' | 'requireSocketMember'>;
   recentMessages: (roomId: string, tx: Database) => Promise<JoinMessage[]>;
   unlockRoomMilestone: (userId: string, tx: Database) => Promise<UnlockedAchievement | null>;
 };
@@ -48,6 +48,19 @@ export function createSessionService({
     return new Map(
       rows.map((row) => [row.room_id, { sessionId: row.id, participantCount: Number(row.count) }]),
     );
+  }
+  const places: RoomSessions['places'] = async (roomId, userId, tx) => {
+    const { count, inside } = (await repo.within(tx).places(roomId, userId)).rows[0];
+    return { insideCount: count, inside };
+  };
+  async function socketRoom(roomId: string, userId: string) {
+    return repo.transaction(async (client, tx) => {
+      await rooms.requireSocketMember(roomId, userId, tx);
+      const session = (await client.activeSession(roomId)).rows[0];
+      if (!session) throw roomClosedError();
+      await client.insertAttendance(session.id, userId, 'viewer');
+      return { roomId, sessionId: session.id };
+    });
   }
   async function joinRoomById(userId: string, roomId: string) {
     return repo.transaction(async (client, tx) => {
@@ -91,6 +104,8 @@ export function createSessionService({
     return Number((await repo.total(userId)).rows[0]?.total_minutes || 0);
   }
   return {
+    places,
+    socketRoom,
     joinRoomById,
     leaveRoomById,
     startSession,

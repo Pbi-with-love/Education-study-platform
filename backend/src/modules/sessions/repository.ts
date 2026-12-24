@@ -3,6 +3,14 @@ type Id = { id: string };
 
 function methods(db: Database) {
   return {
+    places(roomId: string, userId: string) {
+      return db.query<{ count: number; inside: boolean }>(
+        `SELECT COUNT(*)::int AS count, COUNT(*) FILTER (WHERE p.user_id = $2) > 0 AS inside
+         FROM room_sessions s JOIN session_participants p ON p.session_id = s.id
+         WHERE s.room_id = $1 AND s.ended_at IS NULL AND p.left_at IS NULL`,
+        [roomId, userId],
+      );
+    },
     activeSession(roomId: string) {
       return db.query<Id>(
         `
