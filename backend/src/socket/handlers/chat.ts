@@ -1,4 +1,4 @@
-import { guard } from '../guard.ts';
+import { guard } from '../../platform/socket.ts';
 import type { HandlerDeps } from '../types.ts';
 export function registerChat({ io, socket, realtime }: HandlerDeps) {
   socket.on('chat:send', guard('chat:send', async ({ roomId, sessionId, body }) => {

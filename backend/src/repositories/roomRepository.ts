@@ -1,4 +1,4 @@
-import { transactional, type Database } from '../db.ts';
+import { transactional, type Database } from '../platform/db.ts';
 import type { Pool } from 'pg';
 type Id = { id: string };
 export interface RoomRow extends Id {

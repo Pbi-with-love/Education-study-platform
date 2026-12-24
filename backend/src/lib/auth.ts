@@ -1,8 +1,8 @@
 import crypto from 'node:crypto';
 import jwt from 'jsonwebtoken';
 import type { Response } from 'express';
-import type { config as settings } from '../config.ts';
-import type { createRedis } from '../redis.ts';
+import type { config as settings } from '../platform/config.ts';
+import type { createRedis } from '../platform/redis.ts';
 type Identity = { id: string; email: string; username: string };
 export function createTokens({
   config,

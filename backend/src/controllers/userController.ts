@@ -1,6 +1,6 @@
 import type { RequestHandler } from 'express';
 import type { UserService } from '../services/userService.ts';
-import { HttpError } from '../lib/httpError.ts';
+import { HttpError } from '../platform/httpError.ts';
 export function createUserController(userService: UserService) {
   const getProfile: RequestHandler = async (req, res, next) => {
     try {

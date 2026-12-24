@@ -1,13 +1,6 @@
 import type { RequestHandler } from 'express';
-import type { AuthRow } from '../repositories/authRepository.ts';
+
 import type { AuthService } from '../services/authService.ts';
-declare global {
-  namespace Express {
-    interface Request {
-      user: AuthRow;
-    }
-  }
-}
 export function createAuthenticate(auth: AuthService): RequestHandler {
   return async (req, res, next) => {
     try {

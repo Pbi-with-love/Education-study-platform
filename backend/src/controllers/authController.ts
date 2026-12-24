@@ -1,6 +1,6 @@
 import type { RequestHandler } from 'express';
 import type { AuthService } from '../services/authService.ts';
-import { HttpError } from '../lib/httpError.ts';
+import { HttpError } from '../platform/httpError.ts';
 export function createAuthController(authService: AuthService) {
   const register: RequestHandler = async (req, res, next) => {
     try {

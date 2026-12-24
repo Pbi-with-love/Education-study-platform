@@ -1,4 +1,4 @@
-import { guard } from '../guard.ts';
+import { guard } from '../../platform/socket.ts';
 import type { HandlerDeps } from '../types.ts';
 export function registerPomodoro({ io, socket, store, pomodoro }: HandlerDeps) {
   for (const action of ['start', 'pause', 'resume', 'cancel'] as const) {

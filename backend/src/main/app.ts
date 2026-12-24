@@ -1,7 +1,8 @@
+import { errorHandler } from '../platform/http.ts';
 import express from 'express';
 import cookieParser from 'cookie-parser';
 import cors from 'cors';
-import type { Router, ErrorRequestHandler } from 'express';
+import type { Router } from 'express';
 export function createApp({
   allowedOrigin,
   probe,
@@ -53,14 +54,6 @@ export function createApp({
   app.use('/api/users', userRoutes);
   app.use('/api/topics', topicRoutes);
 
-  const onError: ErrorRequestHandler = (error, req, res, next) => {
-    const statusCode = error.name === 'JsonWebTokenError' || error.name === 'TokenExpiredError' ? 401 : 500;
-
-    res.status(statusCode).json({
-      ok: false,
-      message: error.message || 'Something went wrong.',
-    });
-  };
-  app.use(onError);
+  app.use(errorHandler);
   return app;
 }

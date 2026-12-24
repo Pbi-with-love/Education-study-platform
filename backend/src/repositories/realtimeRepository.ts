@@ -1,4 +1,4 @@
-import type { Database } from '../db.ts';
+import type { Database } from '../platform/db.ts';
 import type { AuthRow } from './authRepository.ts';
 export function createRealtimeRepository(db: Database) {
   return {

@@ -1,5 +1,5 @@
 import type { RoomRepository } from '../repositories/roomRepository.ts';
-import { HttpError } from '../lib/httpError.ts';
+import { HttpError } from '../platform/httpError.ts';
 import crypto from 'node:crypto';
 import type { RoomRow } from '../repositories/roomRepository.ts';
 type RoomInput = {

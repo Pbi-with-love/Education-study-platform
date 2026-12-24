@@ -1,5 +1,5 @@
 import type { UserRepository } from '../repositories/userRepository.ts';
-import { HttpError } from '../lib/httpError.ts';
+import { HttpError } from '../platform/httpError.ts';
 
 export function createUserService({ repo }: { repo: UserRepository }) {
   async function getUserProfile(userId: string) {
@@ -48,7 +48,7 @@ export function createUserService({ repo }: { repo: UserRepository }) {
       username,
     }: { displayName?: string; bio?: string; headline?: string; username?: string },
   ) {
-    const update = (client: Omit<UserRepository, 'transaction'>) =>
+    const update = (client: Pick<UserRepository, 'update'>) =>
       client.update(displayName || null, bio || null, headline || null, username || null, userId);
 
     let result;

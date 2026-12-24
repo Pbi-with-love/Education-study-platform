@@ -1,5 +1,5 @@
 import type { AuthRepository } from '../repositories/authRepository.ts';
-import { HttpError } from '../lib/httpError.ts';
+import { HttpError } from '../platform/httpError.ts';
 import crypto from 'node:crypto';
 import bcrypt from 'bcryptjs';
 import type { Request, Response } from 'express';

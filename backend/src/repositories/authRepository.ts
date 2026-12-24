@@ -1,14 +1,7 @@
-import { transactional, type Database } from '../db.ts';
+import { transactional, type Database } from '../platform/db.ts';
 import type { Pool } from 'pg';
-export interface AuthRow {
-  id: string;
-  email: string;
-  username: string;
-  display_name: string;
-  avatar_url: string | null;
-  headline: string | null;
-  level: number;
-}
+import type {CurrentUser as AuthRow} from '../platform/currentUser.ts'
+export type {AuthRow}
 function methods(db: Database) {
   return {
     byEmail(email: string) {

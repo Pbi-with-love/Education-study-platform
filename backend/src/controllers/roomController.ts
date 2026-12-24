@@ -1,6 +1,6 @@
 import type { RequestHandler } from 'express';
 import type { RoomService } from '../services/roomService.ts';
-import { HttpError } from '../lib/httpError.ts';
+import { HttpError } from '../platform/httpError.ts';
 export function createRoomController(
   roomService: RoomService,
   onClosed: (roomId: string, userId: string) => void,
