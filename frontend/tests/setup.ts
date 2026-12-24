@@ -92,3 +92,26 @@ Object.defineProperty(globalThis, 'IntersectionObserver', {
   writable: true,
   value: FakeIntersectionObserver,
 });
+
+// Stub ResizeObserver and Pointer Capture for Radix UI primitives in jsdom
+class FakeResizeObserver {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+}
+
+Object.defineProperty(globalThis, 'ResizeObserver', {
+  configurable: true,
+  writable: true,
+  value: FakeResizeObserver,
+});
+
+if (!Element.prototype.hasPointerCapture) {
+  Element.prototype.hasPointerCapture = () => false;
+}
+if (!Element.prototype.setPointerCapture) {
+  Element.prototype.setPointerCapture = () => {};
+}
+if (!Element.prototype.releasePointerCapture) {
+  Element.prototype.releasePointerCapture = () => {};
+}

@@ -1,6 +1,7 @@
 import React from 'react';
 import { Users } from 'lucide-react';
 import type { AuthUser, ParticipantStatus } from '@nexus/contracts';
+import { Badge } from '../../../components/ui/badge';
 import { STATUS_CONFIG } from '../constants';
 import type { MobileTab, RoomParticipant } from '../types';
 
@@ -54,6 +55,7 @@ export const ParticipantsSidebar: React.FC<ParticipantsSidebarProps> = ({
                 <button
                   key={key}
                   type="button"
+                  aria-pressed={myStatus === key}
                   onClick={() => onSetStatus(key)}
                   className={`flex-1 py-2 rounded-lg text-[10px] font-medium transition-all flex flex-col items-center gap-0.5 ${
                     myStatus === key ? cfg.cls : 'bg-white/5 text-fg-subtle hover:bg-white/10 hover:text-fg-muted'
@@ -65,8 +67,8 @@ export const ParticipantsSidebar: React.FC<ParticipantsSidebarProps> = ({
               ))}
             </div>
             <div className="flex gap-2 mt-2 text-xs text-fg-muted">
-              <span className={`px-2.5 py-1 rounded-full ${isMicOn ? 'bg-green-500/15 text-green-300' : 'bg-white/5'}`}>{isMicOn ? 'Mic on' : 'Mic off'}</span>
-              <span className={`px-2.5 py-1 rounded-full ${isCameraOn ? 'bg-blue-500/15 text-blue-300' : 'bg-white/5'}`}>{isCameraOn ? 'Cam on' : 'Cam off'}</span>
+              <Badge variant="secondary" className={`border-0 font-normal ${isMicOn ? 'bg-green-500/15 text-green-300' : 'bg-white/5 text-fg-muted'}`}>{isMicOn ? 'Mic on' : 'Mic off'}</Badge>
+              <Badge variant="secondary" className={`border-0 font-normal ${isCameraOn ? 'bg-blue-500/15 text-blue-300' : 'bg-white/5 text-fg-muted'}`}>{isCameraOn ? 'Cam on' : 'Cam off'}</Badge>
             </div>
           </div>
         )}
@@ -85,8 +87,8 @@ export const ParticipantsSidebar: React.FC<ParticipantsSidebarProps> = ({
                 </div>
               </div>
               <div className="flex gap-2 mt-3 text-xs flex-wrap">
-                <span className={`px-2.5 py-1 rounded-full text-[11px] ${statusCfg.cls}`}>{statusCfg.icon} {statusCfg.label}</span>
-                <span className={`px-2.5 py-1 rounded-full ${p.isMicOn ? 'bg-green-500/15 text-green-300' : 'bg-white/5 text-fg-muted'}`}>{p.isMicOn ? 'Mic' : 'Muted'}</span>
+                <Badge variant="secondary" className={`border-0 font-normal text-[11px] ${statusCfg.cls}`}>{statusCfg.icon} {statusCfg.label}</Badge>
+                <Badge variant="secondary" className={`border-0 font-normal ${p.isMicOn ? 'bg-green-500/15 text-green-300' : 'bg-white/5 text-fg-muted'}`}>{p.isMicOn ? 'Mic' : 'Muted'}</Badge>
               </div>
             </div>
           );

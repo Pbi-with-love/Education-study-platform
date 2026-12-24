@@ -13,6 +13,15 @@ import {
   VideoOff,
 } from 'lucide-react';
 import type { PomodoroCycleType, PomodoroState, Room, RoomPhase } from '@nexus/contracts';
+import { Badge } from '../../../components/ui/badge';
+import { Button } from '../../../components/ui/button';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuTrigger,
+} from '../../../components/ui/dropdown-menu';
 import { PHASES, PHASE_COLORS, PHASE_DESCRIPTIONS, POMODORO_PRESETS } from '../constants';
 
 interface RoomHeaderProps {
@@ -23,7 +32,7 @@ interface RoomHeaderProps {
   pomodoroState: PomodoroState | null;
   formattedPomodoroTime: string;
   showPomodoroMenu: boolean;
-  onTogglePomodoroMenu: () => void;
+  onPomodoroMenuOpenChange: (open: boolean) => void;
   onStartPomodoro: (cycleType: PomodoroCycleType, durationMinutes: number) => void;
   onTogglePomodoro: () => void;
   onCancelPomodoro: () => void;
@@ -45,7 +54,7 @@ export const RoomHeader: React.FC<RoomHeaderProps> = ({
   pomodoroState,
   formattedPomodoroTime,
   showPomodoroMenu,
-  onTogglePomodoroMenu,
+  onPomodoroMenuOpenChange,
   onStartPomodoro,
   onTogglePomodoro,
   onCancelPomodoro,
@@ -64,13 +73,13 @@ export const RoomHeader: React.FC<RoomHeaderProps> = ({
         <div className="min-w-0 flex items-center gap-3">
           <div className="min-w-0">
             <div className="flex items-center gap-2 flex-wrap mb-0.5">
-              <span className={`px-2.5 py-1 rounded-full text-[10px] uppercase tracking-[0.22em] border ${PHASE_COLORS[roomPhase]}`}>
+              <Badge variant="outline" className={`text-[10px] uppercase tracking-[0.22em] font-normal ${PHASE_COLORS[roomPhase]}`}>
                 {roomPhase}
-              </span>
+              </Badge>
               {isLurking && (
-                <span className="px-2.5 py-1 rounded-full bg-white/5 text-fg-muted text-[10px] uppercase tracking-wider">
+                <Badge variant="secondary" className="border-0 text-fg-muted text-[10px] uppercase tracking-wider font-normal">
                   <Eye size={10} className="inline mr-1" />Lurking
-                </span>
+                </Badge>
               )}
               <span className="text-[11px] text-fg-muted hidden md:inline">{room.topic || 'General study'}</span>
             </div>
@@ -108,32 +117,30 @@ export const RoomHeader: React.FC<RoomHeaderProps> = ({
           )}
 
           {isHost && !pomodoroState && (
-            <div className="relative" style={{ zIndex: 200 }}>
-              <button
-                type="button"
-                aria-label="Start Pomodoro"
-                onClick={onTogglePomodoroMenu}
-                className="p-2.5 rounded-xl bg-white/5 text-fg-muted hover:bg-white/10 transition-colors"
-                title="Start Pomodoro"
-              >
-                <Timer size={17} />
-              </button>
-              {showPomodoroMenu && (
-                <div className="absolute right-0 top-full mt-2 glass rounded-[20px] p-3 min-w-[180px] border border-white/10 space-y-1" style={{ zIndex: 300 }}>
-                  <p className="text-[10px] uppercase tracking-wider text-fg-muted px-2 mb-2">Start timer</p>
-                  {POMODORO_PRESETS.map(([type, mins, label]) => (
-                    <button
-                      key={type}
-                      type="button"
-                      onClick={() => onStartPomodoro(type, mins)}
-                      className="w-full text-left px-3 py-2 rounded-xl text-sm hover:bg-white/5 transition-colors"
-                    >
-                      {label}
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
+            <DropdownMenu modal={false} open={showPomodoroMenu} onOpenChange={onPomodoroMenuOpenChange}>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="icon"
+                  aria-label="Start Pomodoro"
+                  title="Start Pomodoro"
+                  className="size-auto p-2.5 rounded-xl bg-white/5 border-0 text-fg-muted hover:bg-white/10 transition-colors"
+                >
+                  <Timer size={17} />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="space-y-1">
+                <DropdownMenuLabel className="text-[10px] uppercase tracking-wider text-fg-muted px-2 py-0 mb-2 font-normal">
+                  Start timer
+                </DropdownMenuLabel>
+                {POMODORO_PRESETS.map(([type, mins, label]) => (
+                  <DropdownMenuItem key={type} onSelect={() => onStartPomodoro(type, mins)}>
+                    {label}
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
           )}
 
           {isHost && (
@@ -142,6 +149,7 @@ export const RoomHeader: React.FC<RoomHeaderProps> = ({
                 <button
                   key={ph}
                   type="button"
+                  aria-pressed={roomPhase === ph}
                   onClick={() => onSetPhase(ph)}
                   className={`px-2.5 py-1.5 rounded-lg text-[10px] font-bold uppercase tracking-wider transition-colors ${
                     roomPhase === ph ? 'bg-blue-500/30 text-blue-200' : 'text-fg-subtle hover:text-fg-muted'
@@ -182,23 +190,25 @@ export const RoomHeader: React.FC<RoomHeaderProps> = ({
           )}
 
           {isHost && (
-            <button
+            <Button
               type="button"
+              variant="secondary"
               onClick={onCloseRoom}
               disabled={isClosingRoom}
-              className="px-3 py-2.5 rounded-xl bg-white/5 text-white/70 hover:bg-white/10 transition-colors text-sm font-semibold inline-flex items-center gap-2 disabled:opacity-60"
+              className="h-auto px-3 py-2.5 rounded-xl border-0 text-white/70 disabled:opacity-60"
             >
               <CircleX size={16} />
               <span className="sr-only md:not-sr-only">{isClosingRoom ? 'Closing...' : 'Close'}</span>
-            </button>
+            </Button>
           )}
-          <button
+          <Button
             type="button"
+            variant="destructive"
             onClick={onLeaveRoom}
-            className="px-3 py-2.5 rounded-xl bg-red-500/12 text-red-300 hover:bg-red-500 hover:text-white transition-colors text-sm font-semibold"
+            className="h-auto px-3 py-2.5 rounded-xl"
           >
             Leave
-          </button>
+          </Button>
         </div>
       </div>
 

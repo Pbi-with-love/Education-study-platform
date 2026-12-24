@@ -1,7 +1,11 @@
-import React, { useEffect, useRef } from 'react';
-import { motion } from 'motion/react';
+import React from 'react';
 import { LoaderCircle } from 'lucide-react';
 import type { EditProfileForm } from './constants';
+import { Button } from '../../components/ui/button';
+import { Dialog, DialogContent, DialogTitle } from '../../components/ui/dialog';
+import { Input } from '../../components/ui/input';
+import { Label } from '../../components/ui/label';
+import { Textarea } from '../../components/ui/textarea';
 
 interface EditProfileModalProps {
   isOpen: boolean;
@@ -22,76 +26,77 @@ const EditProfileModal: React.FC<EditProfileModalProps> = ({
   onSave,
   onClose,
 }) => {
-  const dialogRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (isOpen) {
-      dialogRef.current?.focus();
-    }
-  }, [isOpen]);
-
-  if (!isOpen) return null;
-
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
-      <motion.div
-        ref={dialogRef}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="edit-profile-title"
-        tabIndex={-1}
-        initial={{ opacity: 0, scale: 0.95 }}
-        animate={{ opacity: 1, scale: 1 }}
-        exit={{ opacity: 0, scale: 0.95 }}
-        className="glass rounded-[28px] p-6 md:p-8 w-full max-w-md"
+    <Dialog
+      open={isOpen}
+      onOpenChange={(nextOpen) => {
+        if (!nextOpen && !editSaving) onClose();
+      }}
+    >
+      <DialogContent
+        aria-describedby={undefined}
+        onEscapeKeyDown={(e) => {
+          if (editSaving) e.preventDefault();
+        }}
+        className="glass rounded-[28px] p-6 md:p-8 w-full max-w-md sm:max-w-md border-white/10 gap-0 animate-in fade-in-0 zoom-in-95 duration-200"
       >
-        <h3 id="edit-profile-title" className="text-xl font-display font-bold mb-6">Edit Neural Profile</h3>
+        <DialogTitle className="text-xl font-display font-bold leading-7 mb-6">
+          Edit Neural Profile
+        </DialogTitle>
 
         <div className="space-y-4">
           <div>
-            <label htmlFor="edit-display-name" className="block text-xs text-fg-muted mb-1 uppercase tracking-widest">Display Name</label>
-            <input
+            <Label htmlFor="edit-display-name" className="mb-1 tracking-widest">
+              Display Name
+            </Label>
+            <Input
               id="edit-display-name"
               type="text"
               value={editForm.displayName}
               onChange={(e) => setEditForm((f) => ({ ...f, displayName: e.target.value }))}
-              className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-sm text-white placeholder-white/30 focus:border-blue-500/50 transition-colors"
+              className="text-white placeholder:text-white/30"
               placeholder="Your display name"
             />
           </div>
 
           <div>
-            <label htmlFor="edit-username" className="block text-xs text-fg-muted mb-1 uppercase tracking-widest">Username</label>
-            <input
+            <Label htmlFor="edit-username" className="mb-1 tracking-widest">
+              Username
+            </Label>
+            <Input
               id="edit-username"
               type="text"
               value={editForm.username}
               onChange={(e) => setEditForm((f) => ({ ...f, username: e.target.value }))}
-              className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-sm text-white placeholder-white/30 focus:border-blue-500/50 transition-colors"
+              className="text-white placeholder:text-white/30"
               placeholder="your_username"
             />
           </div>
 
           <div>
-            <label htmlFor="edit-headline" className="block text-xs text-fg-muted mb-1 uppercase tracking-widest">Headline</label>
-            <input
+            <Label htmlFor="edit-headline" className="mb-1 tracking-widest">
+              Headline
+            </Label>
+            <Input
               id="edit-headline"
               type="text"
               value={editForm.headline}
               onChange={(e) => setEditForm((f) => ({ ...f, headline: e.target.value }))}
-              className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-sm text-white placeholder-white/30 focus:border-blue-500/50 transition-colors"
+              className="text-white placeholder:text-white/30"
               placeholder="Your headline"
             />
           </div>
 
           <div>
-            <label htmlFor="edit-bio" className="block text-xs text-fg-muted mb-1 uppercase tracking-widest">Bio</label>
-            <textarea
+            <Label htmlFor="edit-bio" className="mb-1 tracking-widest">
+              Bio
+            </Label>
+            <Textarea
               id="edit-bio"
               value={editForm.bio}
               onChange={(e) => setEditForm((f) => ({ ...f, bio: e.target.value }))}
               rows={3}
-              className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-sm text-white placeholder-white/30 focus:border-blue-500/50 transition-colors resize-none"
+              className="text-white resize-none placeholder:text-white/30"
               placeholder="Tell the network about yourself..."
             />
           </div>
@@ -102,26 +107,28 @@ const EditProfileModal: React.FC<EditProfileModalProps> = ({
         )}
 
         <div className="flex gap-3 mt-6">
-          <button
+          <Button
             type="button"
+            variant="light"
             onClick={onSave}
             disabled={editSaving}
-            className="flex-1 py-3 bg-white text-black rounded-xl font-bold hover:bg-blue-400 hover:text-white transition-all text-sm disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+            className="flex-1 h-auto py-3 rounded-xl font-bold hover:bg-blue-400 hover:text-white transition-all disabled:cursor-not-allowed"
           >
             {editSaving && <LoaderCircle size={14} className="animate-spin" />}
             {editSaving ? 'Saving...' : 'Save Changes'}
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
+            variant="secondary"
             onClick={onClose}
             disabled={editSaving}
-            className="px-6 py-3 bg-white/5 border border-white/10 rounded-xl font-bold hover:bg-white/10 transition-all text-sm disabled:opacity-50"
+            className="h-auto px-6 py-3 rounded-xl font-bold transition-all"
           >
             Cancel
-          </button>
+          </Button>
         </div>
-      </motion.div>
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 };
 

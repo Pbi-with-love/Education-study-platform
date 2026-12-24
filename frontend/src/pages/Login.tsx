@@ -2,6 +2,10 @@ import React, { useState } from 'react';
 import { ArrowLeft, ArrowRight, Lock, Mail, User, Sparkles } from 'lucide-react';
 import type { RegisterPayload } from '@nexus/contracts';
 import type { AuthMode } from '../types/ui';
+import { Button } from '../components/ui/button';
+import { Input } from '../components/ui/input';
+import { Label } from '../components/ui/label';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '../components/ui/tabs';
 
 interface LoginFormState {
   email: string;
@@ -58,14 +62,15 @@ const Login: React.FC<LoginProps> = ({
       <div className="relative min-h-screen grid lg:grid-cols-[1.1fr_0.9fr]">
         <section className="hidden lg:flex flex-col justify-between px-12 py-10 border-r border-white/5">
           <div>
-            <button
+            <Button
               type="button"
+              variant="ghost"
               onClick={onBack}
-              className="inline-flex items-center gap-2 text-sm text-fg-muted hover:text-white transition-colors"
+              className="h-auto p-0 font-normal hover:bg-transparent"
             >
               <ArrowLeft size={16} />
               Back to landing
-            </button>
+            </Button>
           </div>
 
           <div className="max-w-xl">
@@ -102,123 +107,130 @@ const Login: React.FC<LoginProps> = ({
 
         <section className="flex items-center justify-center px-4 py-10 sm:px-6 lg:px-12">
           <div className="w-full max-w-md glass rounded-[32px] p-6 sm:p-8 shadow-2xl shadow-blue-500/5">
-            <button
+            <Button
               type="button"
+              variant="ghost"
               onClick={onBack}
-              className="lg:hidden inline-flex items-center gap-2 text-sm text-fg-muted hover:text-white transition-colors mb-6"
+              className="lg:hidden h-auto p-0 font-normal hover:bg-transparent mb-6"
             >
               <ArrowLeft size={16} />
               Back
-            </button>
+            </Button>
 
-            <div className="flex p-1 rounded-full bg-white/5 border border-white/10 mb-8">
-              <button
-                type="button"
-                onClick={() => onModeChange('login')}
-                className={`flex-1 rounded-full px-4 py-2.5 text-sm font-semibold transition-all ${!isRegister ? 'bg-white text-black' : 'text-fg-muted hover:text-white'}`}
-              >
-                Login
-              </button>
-              <button
-                type="button"
-                onClick={() => onModeChange('register')}
-                className={`flex-1 rounded-full px-4 py-2.5 text-sm font-semibold transition-all ${isRegister ? 'bg-[#B5B5FF] text-black' : 'text-fg-muted hover:text-white'}`}
-              >
-                Register
-              </button>
-            </div>
+            <Tabs
+              value={mode}
+              onValueChange={(v) => onModeChange(v as AuthMode)}
+            >
+              <TabsList className="flex w-full h-auto p-1 rounded-full bg-white/5 border border-white/10 mb-8">
+                <TabsTrigger
+                  value="login"
+                  className="flex-1 rounded-full px-4 py-2.5 text-sm font-semibold text-fg-muted hover:text-white data-[state=active]:bg-white data-[state=active]:text-black"
+                >
+                  Login
+                </TabsTrigger>
+                <TabsTrigger
+                  value="register"
+                  className="flex-1 rounded-full px-4 py-2.5 text-sm font-semibold text-fg-muted hover:text-white data-[state=active]:bg-[#B5B5FF] data-[state=active]:text-black"
+                >
+                  Register
+                </TabsTrigger>
+              </TabsList>
 
-            <div className="mb-8">
-              <h2 className="text-3xl font-display font-bold tracking-tight mb-2">
-                {isRegister ? 'Create your identity' : 'Welcome back'}
-              </h2>
-              <p className="text-sm text-fg-muted">
-                {isRegister
-                  ? 'Create a focused learner profile and start syncing your study rooms.'
-                  : 'Sign in to continue into your rooms, dashboard, and study streaks.'}
-              </p>
-            </div>
+              <TabsContent value={mode} tabIndex={-1}>
+                <div className="mb-8">
+                  <h2 className="text-3xl font-display font-bold tracking-tight mb-2">
+                    {isRegister ? 'Create your identity' : 'Welcome back'}
+                  </h2>
+                  <p className="text-sm text-fg-muted">
+                    {isRegister
+                      ? 'Create a focused learner profile and start syncing your study rooms.'
+                      : 'Sign in to continue into your rooms, dashboard, and study streaks.'}
+                  </p>
+                </div>
 
-            <form onSubmit={handleSubmit} className="space-y-4">
-              {isRegister && (
-                <>
-                  <label className="block">
-                    <span className="text-xs text-fg-muted uppercase tracking-[0.24em]">Username</span>
+                <form onSubmit={handleSubmit} className="space-y-4">
+                  {isRegister && (
+                    <>
+                      <Label className="block text-base normal-case tracking-normal text-fg">
+                        <span className="text-xs text-fg-muted uppercase tracking-[0.24em]">Username</span>
+                        <div className="mt-2 relative">
+                          <User className="absolute left-4 top-1/2 -translate-y-1/2 text-white/35" size={18} />
+                          <Input
+                            name="username"
+                            value={form.username}
+                            onChange={handleChange}
+                            placeholder="alexrivera"
+                            className="rounded-2xl py-3.5 pl-12 pr-4 text-base text-white transition-all"
+                          />
+                        </div>
+                      </Label>
+
+                      <Label className="block text-base normal-case tracking-normal text-fg">
+                        <span className="text-xs text-fg-muted uppercase tracking-[0.24em]">Display Name</span>
+                        <div className="mt-2 relative">
+                          <Sparkles className="absolute left-4 top-1/2 -translate-y-1/2 text-white/35" size={18} />
+                          <Input
+                            name="displayName"
+                            value={form.displayName}
+                            onChange={handleChange}
+                            placeholder="Alex Rivera"
+                            className="rounded-2xl py-3.5 pl-12 pr-4 text-base text-white transition-all"
+                          />
+                        </div>
+                      </Label>
+                    </>
+                  )}
+
+                  <Label className="block text-base normal-case tracking-normal text-fg">
+                    <span className="text-xs text-fg-muted uppercase tracking-[0.24em]">Email</span>
                     <div className="mt-2 relative">
-                      <User className="absolute left-4 top-1/2 -translate-y-1/2 text-white/35" size={18} />
-                      <input
-                        name="username"
-                        value={form.username}
+                      <Mail className="absolute left-4 top-1/2 -translate-y-1/2 text-white/35" size={18} />
+                      <Input
+                        type="email"
+                        name="email"
+                        value={form.email}
                         onChange={handleChange}
-                        placeholder="alexrivera"
-                        className="w-full rounded-2xl bg-white/5 border border-white/10 py-3.5 pl-12 pr-4 focus:border-blue-500/50 transition-all"
+                        placeholder="you@example.com"
+                        className="rounded-2xl py-3.5 pl-12 pr-4 text-base text-white transition-all"
+                        required
                       />
                     </div>
-                  </label>
+                  </Label>
 
-                  <label className="block">
-                    <span className="text-xs text-fg-muted uppercase tracking-[0.24em]">Display Name</span>
+                  <Label className="block text-base normal-case tracking-normal text-fg">
+                    <span className="text-xs text-fg-muted uppercase tracking-[0.24em]">Password</span>
                     <div className="mt-2 relative">
-                      <Sparkles className="absolute left-4 top-1/2 -translate-y-1/2 text-white/35" size={18} />
-                      <input
-                        name="displayName"
-                        value={form.displayName}
+                      <Lock className="absolute left-4 top-1/2 -translate-y-1/2 text-white/35" size={18} />
+                      <Input
+                        type="password"
+                        name="password"
+                        value={form.password}
                         onChange={handleChange}
-                        placeholder="Alex Rivera"
-                        className="w-full rounded-2xl bg-white/5 border border-white/10 py-3.5 pl-12 pr-4 focus:border-blue-500/50 transition-all"
+                        placeholder="Minimum 8 characters"
+                        className="rounded-2xl py-3.5 pl-12 pr-4 text-base text-white transition-all"
+                        required
                       />
                     </div>
-                  </label>
-                </>
-              )}
+                  </Label>
 
-              <label className="block">
-                <span className="text-xs text-fg-muted uppercase tracking-[0.24em]">Email</span>
-                <div className="mt-2 relative">
-                  <Mail className="absolute left-4 top-1/2 -translate-y-1/2 text-white/35" size={18} />
-                  <input
-                    type="email"
-                    name="email"
-                    value={form.email}
-                    onChange={handleChange}
-                    placeholder="you@example.com"
-                    className="w-full rounded-2xl bg-white/5 border border-white/10 py-3.5 pl-12 pr-4 focus:border-blue-500/50 transition-all"
-                    required
-                  />
-                </div>
-              </label>
+                  {errorMessage && (
+                    <div role="alert" className="rounded-2xl border border-red-500/20 bg-red-500/10 px-4 py-3 text-sm text-red-200">
+                      {errorMessage}
+                    </div>
+                  )}
 
-              <label className="block">
-                <span className="text-xs text-fg-muted uppercase tracking-[0.24em]">Password</span>
-                <div className="mt-2 relative">
-                  <Lock className="absolute left-4 top-1/2 -translate-y-1/2 text-white/35" size={18} />
-                  <input
-                    type="password"
-                    name="password"
-                    value={form.password}
-                    onChange={handleChange}
-                    placeholder="Minimum 8 characters"
-                    className="w-full rounded-2xl bg-white/5 border border-white/10 py-3.5 pl-12 pr-4 focus:border-blue-500/50 transition-all"
-                    required
-                  />
-                </div>
-              </label>
-
-              {errorMessage && (
-                <div role="alert" className="rounded-2xl border border-red-500/20 bg-red-500/10 px-4 py-3 text-sm text-red-200">
-                  {errorMessage}
-                </div>
-              )}
-
-              <button
-                type="submit"
-                disabled={isSubmitting}
-                className="w-full rounded-2xl bg-[#B5B5FF] text-black font-semibold py-3.5 flex items-center justify-center gap-2 hover:bg-[#A5A5FF] transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
-              >
-                {isSubmitting ? 'Please wait...' : isRegister ? 'Create account' : 'Sign in'}
-                {!isSubmitting && <ArrowRight size={18} />}
-              </button>
-            </form>
+                  <Button
+                    type="submit"
+                    variant="default"
+                    disabled={isSubmitting}
+                    className="w-full h-auto rounded-2xl py-3.5 text-base disabled:opacity-60 disabled:cursor-not-allowed"
+                  >
+                    {isSubmitting ? 'Please wait...' : isRegister ? 'Create account' : 'Sign in'}
+                    {!isSubmitting && <ArrowRight size={18} />}
+                  </Button>
+                </form>
+              </TabsContent>
+            </Tabs>
           </div>
         </section>
       </div>

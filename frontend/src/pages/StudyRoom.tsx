@@ -3,8 +3,9 @@ import type { FormEvent } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { createRoom, joinRoom, leaveRoom } from '../services/roomService';
 import { disconnectSocket, getSocket } from '../lib/socket';
-import type { ClientToServerEvents, Room, UnlockedAchievement } from '@nexus/contracts';
+import type { ClientToServerEvents, Room } from '@nexus/contracts';
 import type { TypedSocket } from '../lib/socket';
+import { toast } from 'sonner';
 import { initialCreateForm } from '../features/study-room/constants';
 import { useLobby } from '../features/study-room/hooks/useLobby';
 import { useLocalMedia } from '../features/study-room/hooks/useLocalMedia';
@@ -16,6 +17,7 @@ import { UnauthenticatedView } from '../features/study-room/components/Unauthent
 import { JoinRoomView } from '../features/study-room/components/JoinRoomView';
 import { StudyLobby } from '../features/study-room/components/StudyLobby';
 import { ActiveRoomView } from '../features/study-room/components/ActiveRoomView';
+import { AchievementToast } from '../features/study-room/components/AchievementToast';
 import type { MobileTab, StudyRoomProps } from '../features/study-room/types';
 
 const StudyRoom: React.FC<StudyRoomProps> = ({
@@ -39,7 +41,6 @@ const StudyRoom: React.FC<StudyRoomProps> = ({
   const [isLurking, setIsLurking] = useState(false);
   const [socket, setSocket] = useState<TypedSocket | null>(null);
 
-  const [achievementToast, setAchievementToast] = useState<UnlockedAchievement | null>(null);
   const [showQuizModal, setShowQuizModal] = useState(false);
   const [quizAnswers, setQuizAnswers] = useState<Record<number, number>>({});
   const [quizSubmitted, setQuizSubmitted] = useState(false);
@@ -168,8 +169,11 @@ const StudyRoom: React.FC<StudyRoomProps> = ({
       });
 
       if (data.unlockedAchievement) {
-        setAchievementToast(data.unlockedAchievement);
-        setTimeout(() => setAchievementToast(null), 6000);
+        const unlocked = data.unlockedAchievement;
+        toast.custom(() => <AchievementToast achievement={unlocked} />, {
+          duration: 6000,
+          dismissible: false,
+        });
       }
 
       void queryClient.invalidateQueries({ queryKey: ['me'] });
@@ -280,12 +284,13 @@ const StudyRoom: React.FC<StudyRoomProps> = ({
       activeTab={activeTab}
       onSelectMobileTab={setActiveTab}
       roomStatusMessage={roomStatusMessage}
-      achievementToast={achievementToast}
+      isActive={isActive}
       showQuizModal={showQuizModal}
       quizSubmitted={quizSubmitted}
       quizAnswers={quizAnswers}
       onSelectQuizAnswer={(qi, oi) => setQuizAnswers((prev) => ({ ...prev, [qi]: oi }))}
       onQuizSubmit={() => { setQuizSubmitted(true); setTimeout(() => void doActualLeave(), 1200); }}
+      onQuizCancel={() => { if (!quizSubmitted) setShowQuizModal(false); }}
       onQuizSkip={() => void doActualLeave()}
       onLeaveRoom={handleLeaveRoom}
       roomSocket={roomSocket}

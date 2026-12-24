@@ -2,6 +2,9 @@ import React from 'react';
 import { Search, Bell, Zap, LogOut } from 'lucide-react';
 import type { AuthUser } from '@nexus/contracts';
 import type { ScreenId } from '../../types/ui';
+import { Button } from '../ui/button';
+import { Input } from '../ui/input';
+import { Label } from '../ui/label';
 
 interface TopbarProps {
   title: string;
@@ -25,14 +28,16 @@ const Topbar: React.FC<TopbarProps> = ({
   <header className="h-20 flex items-center justify-between px-4 md:px-8 glass border-b border-white/10 sticky top-0 z-40">
     <div className="flex items-center gap-3 md:gap-4">
       {currentScreen !== 'landing' && (
-        <button
+        <Button
           type="button"
+          variant="ghost"
+          size="icon"
           aria-label="Go to Landing"
           onClick={() => setScreen('landing')}
-          className="p-2 rounded-lg hover:bg-white/5 text-fg-muted hover:text-white transition-all"
+          className="size-auto p-2 rounded-lg transition-all"
         >
           <Zap size={20} />
-        </button>
+        </Button>
       )}
       <h1 className="text-lg md:text-xl font-display font-bold tracking-tight truncate max-w-[150px] md:max-w-none">
         {title}
@@ -41,20 +46,20 @@ const Topbar: React.FC<TopbarProps> = ({
 
     <div className="flex items-center gap-2 md:gap-6">
       <div className="relative group hidden sm:block">
-        <label htmlFor="topbar-search" className="sr-only">
+        <Label htmlFor="topbar-search" className="sr-only">
           Search topics or rooms
-        </label>
+        </Label>
         <Search
           className="absolute left-3 top-1/2 -translate-y-1/2 text-white/40 group-focus-within:text-blue-400 transition-colors"
           size={18}
         />
-        <input
+        <Input
           id="topbar-search"
           type="text"
           placeholder="Search topics or rooms..."
           value={searchQuery}
           onChange={(e) => onSearch && onSearch(e.target.value)}
-          className="bg-white/5 border border-white/10 rounded-full py-2 pl-10 pr-4 w-40 md:w-64 focus:border-blue-500/50 transition-all text-sm"
+          className="rounded-full py-2 pl-10 pr-4 w-40 md:w-64 transition-all text-sm"
         />
         {searchQuery && (
           <button
@@ -69,23 +74,27 @@ const Topbar: React.FC<TopbarProps> = ({
       </div>
 
       <div className="flex items-center gap-2 md:gap-4">
-        <button
+        <Button
           type="button"
+          variant="ghost"
+          size="icon"
           aria-label="Notifications"
-          className="p-2 rounded-full hover:bg-white/5 text-white/60 relative"
+          className="size-auto p-2 rounded-full text-white/60 relative"
         >
           <Bell size={20} />
           <span className="absolute top-2 right-2 w-2 h-2 bg-blue-500 rounded-full border-2 border-[#0A0A0A]"></span>
-        </button>
-        <button
+        </Button>
+        <Button
           type="button"
+          variant="ghost"
+          size="icon"
           aria-label="Logout"
           onClick={onLogout}
-          className="p-2 rounded-full hover:bg-white/5 text-white/50 hover:text-white transition-colors"
+          className="size-auto p-2 rounded-full text-white/50"
           title="Logout"
         >
           <LogOut size={18} />
-        </button>
+        </Button>
         <div className="flex items-center gap-2 md:gap-3 pl-2 md:pl-4 border-l border-white/10">
           <div className="text-right hidden lg:block">
             <p className="text-sm font-medium">

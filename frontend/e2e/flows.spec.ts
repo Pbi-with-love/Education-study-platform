@@ -90,7 +90,7 @@ test.describe('Frontend E2E characterization flows', () => {
 
     // Start Pomodoro as host
     await page.getByTitle('Start Pomodoro').click();
-    await page.getByRole('button', { name: /Focus \(25m\)/i }).click();
+    await page.getByRole('menuitem', { name: /Focus \(25m\)/i }).click();
     await expect(page.locator('.font-mono').first()).toBeVisible();
     await settleAnimations(page);
     await expect(page).toHaveScreenshot('09-study-pomodoro.png', {
