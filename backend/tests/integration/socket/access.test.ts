@@ -29,6 +29,8 @@ test('every command enforces payload, room and role before effects', async () =>
   const ice = { ...target, candidate: {} };
   const rows = {
     'room:join': [ids, 'viewer'],
+    'goal:set': [{ ...room, goals: [{ text: 'a' }] }, 'member'],
+    'goal:toggle': [{ ...room, goalId: crypto.randomUUID() as string, done: true }, 'member'],
     'room:close': [room, 'host'],
     'room:phase:set': [{ ...room, phase: 'SOLUTION' }, 'controller'],
     'pomodoro:start': [ids, 'controller'],
@@ -102,6 +104,7 @@ test('every command enforces payload, room and role before effects', async () =>
     }
     expect(received).not.toHaveBeenCalled();
     expect(await counts()).toEqual(snapshot);
+    guest.once('goal:updated', ({ goals }) => { rows['goal:toggle'][0].goalId = goals[0].id; });
     for (const event of Object.keys(rows) as Event[]) {
       const [payload, level] = rows[event];
       if (event === 'room:join' || level === 'controller' || level === 'host' || (lurk && level === 'member')) continue;
