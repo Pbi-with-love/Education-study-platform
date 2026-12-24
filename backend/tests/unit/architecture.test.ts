@@ -23,6 +23,7 @@ const owners: Record<string, string> = {
   achievements: 'progress',
   user_achievements: 'progress',
   activity_feed: 'progress',
+  domain_events: 'platform',
 };
 function violations(files: Record<string, string>) {
   const errors: string[] = [];
@@ -63,10 +64,12 @@ function violations(files: Record<string, string>) {
       if (list.includes('${')) errors.push('dynamic ' + path);
       for (const item of list.split(',')) {
         const table = item.trim().split(/\s/)[0].split('.').at(-1)!;
-        if (owners[table] && path !== 'modules/' + owners[table] + '/repository.ts')
+        if (owners[table] && owners[table] !== 'platform' && path !== 'modules/' + owners[table] + '/repository.ts')
           errors.push('owner ' + path + ' ' + table);
       }
     }
+    // platform owns domain_events, and only its events file may even name it.
+    if (sql.includes('domain_events') && path !== 'platform/events.ts') errors.push('owner ' + path);
     if (/\.query\s*(?:\?\.\s*)?(?:<|\()/.test(source) && root !== 'platform' && file !== 'repository.ts')
       errors.push('query ' + path);
   }
@@ -125,6 +128,7 @@ const planted: Record<string, Record<string, string>> = {
   'door climb': { 'modules/rooms/service.ts': "import '../../../src/modules/identity/service.ts'" },
   'layer subpath': { 'modules/rooms/service.ts': "import 'pg/lib/client'" },
   root: { 'services/x.ts': '' },
+  'owner events': { 'platform/db.ts': 'DELETE FROM domain_events' },
 };
 for (const [rule, sample] of Object.entries(planted))
   test('detects ' + rule, () => {
