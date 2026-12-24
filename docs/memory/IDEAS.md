@@ -6,3 +6,4 @@ Ideas not specced yet; Opus reviews this at every plan step. Owner: Opus (the us
 - A report about the host of a room without a moderator is read by nobody (no admin role exists). Decide who should read it.
 - Login answers faster for an unknown email (no bcrypt run), so timing shows whether an account exists. Old behaviour, found in the 015b review.
 - Logout while Redis is down clears the cookie, but the refresh token stays valid in Redis until it expires. Old behaviour, found in the 015b review.
+- The main JS bundle is 801 kB (616 kB before 021); split it by route.

@@ -25,6 +25,8 @@ Modular monolith since spec 014b. `backend/src` holds only:
 ## FE modules
 `pages/` (Landing, Login, Explore, Dashboard, Profile, StudyRoom: thin page shells), `features/<area>/` (explore, landing, profile, study-room with `components/`, `hooks/`, `types.ts`, `constants.ts`, `format.ts`), `app/` (spec 020: `providers`, `router`, `session`, and `layout`, the app shell), `components/layout` (Sidebar, Topbar), `services/` (API calls; query keys and options in `queries.ts`), `lib/` (http with token refresh, socket, `queryClient`), `types/` (UI-only types; wire types come from `@nexus/contracts`).
 
+`components/ui/` (spec 021): shadcn/ui components on Radix, for dialogs, menu, tabs, tooltip, toast (sonner) and form controls; `cn` in `lib/utils.ts`, theme variables in `index.css` map to the existing colours, no `dark:` classes.
+
 ## FE URLs, shell and server data (spec 020)
 - URLs: `/`, `/login`, `/register`, `/explore`, `/dashboard`, `/profile`, `/rooms`, `/rooms/:roomId`; anything else is a 404 page. A logged-out visit to a protected URL returns there after login.
 - StudyRoom is mounted by the app shell for the whole login and hidden outside `/rooms*`, so the room connection survives navigation.
