@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import type { OlderState, RoomMessage } from '../state/roomReducer';
+import type { OlderState, OutboxMessage, RoomMessage } from '../state/roomReducer';
 import type { MobileTab } from '../types';
 
 const AT_BOTTOM_THRESHOLD_PX = 80;
@@ -12,7 +12,7 @@ interface ScrollAnchor {
 
 interface UseChatScrollOptions {
   messages: RoomMessage[];
-  outboxSignature: string;
+  outbox: OutboxMessage[];
   currentUserId: string;
   isActive: boolean;
   isVisible: boolean;
@@ -48,7 +48,7 @@ function captureAnchor(list: HTMLDivElement): ScrollAnchor | null {
 
 export function useChatScroll({
   messages,
-  outboxSignature,
+  outbox,
   currentUserId,
   isActive,
   isVisible,
@@ -65,6 +65,9 @@ export function useChatScroll({
   const savedScrollTopRef = useRef<number | null>(null);
   const prevFirstMessageIdRef = useRef<string | null>(null);
   const prevLastMessageIdRef = useRef<string | null>(null);
+  const outboxSignature = outbox
+    .map((item) => `${item.clientMessageId}:${item.state}:${item.reason ?? ''}:${item.code ?? ''}`)
+    .join('|');
   const prevOutboxSignatureRef = useRef(outboxSignature);
   const prevOlderStatusRef = useRef<OlderState['status']>(olderStatus);
   const anchorRef = useRef<ScrollAnchor | null>(null);
@@ -262,6 +265,7 @@ export function useChatScroll({
     if (list) {
       setScrollTop(list, list.scrollHeight);
       anchorRef.current = captureAnchor(list);
+      list.focus();
     }
     isAtBottomRef.current = true;
     setIsAtBottom(true);

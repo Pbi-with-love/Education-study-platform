@@ -11,12 +11,12 @@ import type {
 } from '@nexus/contracts';
 import type { HttpError } from '../../../lib/http';
 import type { TypedSocket } from '../../../lib/socket';
-import { mergeOlder, reaches } from './history';
 import {
   getMemberRemovedMessage,
   getReconnectRefusalMessage,
   ROOM_MESSAGES,
 } from './messages';
+import { repeatSendingOutbox, walkPagesOnReturn } from './chatRecovery';
 import type { OutboxMessage, RoomAction, RoomMessage } from './roomReducer';
 
 export type SendResult =
@@ -262,120 +262,6 @@ export function createRoomConnection(options: RoomConnectionOptions): RoomConnec
     }
   }
 
-  async function repeatSendingOutbox(
-    entries: OutboxMessage[],
-    roomId: string,
-    sessionId: string,
-    myGen: number,
-  ) {
-    for (const entry of entries) {
-      if (!active || !live || myGen !== returnGen) return;
-      const latest = getOutbox?.().find((o) => o.clientMessageId === entry.clientMessageId);
-      if (getOutbox && (!latest || latest.state !== 'sending')) {
-        continue;
-      }
-      const payload = entry.questionId
-        ? {
-            roomId,
-            sessionId,
-            body: entry.body,
-            questionId: entry.questionId,
-            clientMessageId: entry.clientMessageId,
-          }
-        : {
-            roomId,
-            sessionId,
-            body: entry.body,
-            clientMessageId: entry.clientMessageId,
-          };
-      const res = await send('chat:send', payload, { silent: true });
-      if (!active || myGen !== returnGen) return;
-      if (!res.ok) {
-        if ('local' in res && res.local === 'dropped') {
-          return;
-        }
-        const failure = mapChatSendFailure(res);
-        onDispatch({
-          type: 'OUTBOX_ACK_FAIL',
-          clientMessageId: entry.clientMessageId,
-          reason: failure.reason,
-          code: failure.code,
-        });
-        continue;
-      }
-      onDispatch({
-        type: 'OUTBOX_ACK_OK',
-        clientMessageId: entry.clientMessageId,
-        message: extractChatMessage(res.data),
-      });
-    }
-  }
-
-  async function walkPagesOnReturn(
-    roomId: string,
-    snapshotFirstId: string,
-    oldestHeld: RoomMessage,
-    myGen: number,
-  ) {
-    if (!getMessagesPage) return;
-    let before = snapshotFirstId;
-    let walked: RoomSnapshot['messages'] = [];
-    let hasMore = true;
-    let failed = false;
-    onDispatch({ type: 'RETURN_WALK_START' });
-
-    for (let pageIndex = 0; pageIndex < MAX_RETURN_WALK_PAGES; pageIndex += 1) {
-      if (!active || myGen !== returnGen) return;
-      const controller = new AbortController();
-      walkAbortController = controller;
-      const timer = setTimeout(() => controller.abort(), ACK_TIMEOUT_MS);
-
-      try {
-        const res = await getMessagesPage(roomId, before, controller.signal);
-        clearTimeout(timer);
-        if (walkAbortController === controller) {
-          walkAbortController = null;
-        }
-        if (!active || myGen !== returnGen) return;
-
-        walked = mergeOlder(walked, res.messages);
-        if (!res.hasMore || res.messages.length === 0) {
-          hasMore = false;
-          break;
-        }
-        if (reaches(res.messages, oldestHeld)) {
-          hasMore = res.hasMore;
-          break;
-        }
-        const nextBefore = res.messages[0].id;
-        if (nextBefore === before) {
-          hasMore = false;
-          break;
-        }
-        before = nextBefore;
-        hasMore = res.hasMore;
-      } catch {
-        clearTimeout(timer);
-        if (walkAbortController === controller) {
-          walkAbortController = null;
-        }
-        if (!active || myGen !== returnGen) return;
-        failed = true;
-        hasMore = true;
-        break;
-      }
-    }
-
-    if (!active || myGen !== returnGen) return;
-    onDispatch({
-      type: 'RETURN_WALK_DONE',
-      snapshotFirstId,
-      pages: walked,
-      hasMore,
-      failed,
-    });
-  }
-
   function handleOnline() {
     if (!active || live || inFlightAttempt) return;
     clearRetryTimer();
@@ -467,7 +353,17 @@ export function createRoomConnection(options: RoomConnectionOptions): RoomConnec
             );
             if (sendingOutbox.length > 0) {
               const sessionId = result.data.sessionId ?? latest.sessionId ?? '';
-              void repeatSendingOutbox(sendingOutbox, latest.roomId, sessionId, myGen);
+              void repeatSendingOutbox({
+                entries: sendingOutbox,
+                roomId: latest.roomId,
+                sessionId,
+                getOutbox,
+                isCurrent: () => active && live && myGen === returnGen,
+                sendChat: (payload) => send('chat:send', payload, { silent: true }),
+                extractChatMessage,
+                mapChatSendFailure,
+                onDispatch,
+              });
             }
 
             if (getMessagesPage && result.data.messages.length >= 50 && heldMessages.length > 0) {
@@ -478,7 +374,19 @@ export function createRoomConnection(options: RoomConnectionOptions): RoomConnec
                 !snapshotIds.has(oldestHeld.id) &&
                 oldestHeld.createdAt <= snapshotFirst.createdAt
               ) {
-                void walkPagesOnReturn(latest.roomId, snapshotFirst.id, oldestHeld, myGen);
+                void walkPagesOnReturn({
+                  roomId: latest.roomId,
+                  snapshotFirstId: snapshotFirst.id,
+                  oldestHeld,
+                  isCurrent: () => active && myGen === returnGen,
+                  getMessagesPage,
+                  onDispatch,
+                  onController: (controller) => {
+                    walkAbortController = controller;
+                  },
+                  timeoutMs: ACK_TIMEOUT_MS,
+                  maxPages: MAX_RETURN_WALK_PAGES,
+                });
               }
             }
           }

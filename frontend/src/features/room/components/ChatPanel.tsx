@@ -75,19 +75,9 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
     [questions],
   );
   const visibleOutbox = useMemo(() => outbox.filter((item) => !item.hidden), [outbox]);
-  const outboxSignature = useMemo(
-    () =>
-      visibleOutbox
-        .map(
-          (item) =>
-            `${item.clientMessageId}:${item.state}:${item.reason ?? ''}:${item.code ?? ''}`,
-        )
-        .join('|'),
-    [visibleOutbox],
-  );
   const { listRef, isAtBottom, jumpToBottom } = useChatScroll({
     messages,
-    outboxSignature,
+    outbox: visibleOutbox,
     currentUserId,
     isActive,
     isVisible,
@@ -187,6 +177,7 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
 
       <div
         ref={listRef}
+        tabIndex={-1}
         style={{ overflowAnchor: 'none' }}
         className="flex-1 min-h-0 overflow-y-auto p-4 space-y-4"
       >

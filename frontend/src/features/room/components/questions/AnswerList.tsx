@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { AlertCircle, CheckCircle2, Send } from 'lucide-react';
 import type { Question } from '@nexus/contracts';
@@ -50,6 +50,8 @@ export const AnswerList: React.FC<AnswerListProps> = ({
 }) => {
   const [draft, setDraft] = useState('');
   const pendingAcceptIdRef = useRef<string | null>(null);
+  const loadOlderRef = useRef<HTMLButtonElement | null>(null);
+  const loadOlderHadFocusRef = useRef(false);
   const acceptedId = question.acceptedAnswer?.messageId ?? null;
 
   useEffect(() => {
@@ -60,6 +62,13 @@ export const AnswerList: React.FC<AnswerListProps> = ({
       }
     }
   }, [acceptedId, onRestoreFocus]);
+
+  useLayoutEffect(() => {
+    if (!hasOlder && loadOlderHadFocusRef.current) {
+      loadOlderHadFocusRef.current = false;
+      onRestoreFocus?.();
+    }
+  }, [hasOlder, onRestoreFocus]);
 
   function handleSubmit(event: FormEvent): void {
     event.preventDefault();
@@ -111,6 +120,7 @@ export const AnswerList: React.FC<AnswerListProps> = ({
                 </p>
               )}
               <Button
+                ref={loadOlderRef}
                 type="button"
                 variant="secondary"
                 className="w-full"
@@ -118,6 +128,8 @@ export const AnswerList: React.FC<AnswerListProps> = ({
                 aria-disabled={olderStatus === 'loading'}
                 onClick={() => {
                   if (olderStatus !== 'loading') {
+                    loadOlderHadFocusRef.current =
+                      document.activeElement === loadOlderRef.current;
                     onLoadOlderMessages?.();
                   }
                 }}
