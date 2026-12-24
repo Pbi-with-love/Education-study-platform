@@ -9,6 +9,7 @@ import Dashboard from '../pages/Dashboard';
 import Explore from '../pages/Explore';
 import Landing from '../pages/Landing';
 import Login from '../pages/Login';
+import Onboarding from '../pages/Onboarding';
 import Profile from '../pages/Profile';
 import SessionSummary from '../pages/SessionSummary';
 import { AppShell } from './layout';
@@ -160,6 +161,15 @@ const SessionSummaryRoute: React.FC = () => {
   );
 };
 
+const OnboardingRoute: React.FC = () => {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const rawTarget = getSafeReturnTarget(location.state);
+  const returnTarget = rawTarget === '/onboarding' ? '/explore' : rawTarget;
+
+  return <Onboarding onDone={() => void navigate(returnTarget, { replace: true })} />;
+};
+
 const NotFound: React.FC = () => {
   const navigate = useNavigate();
 
@@ -196,6 +206,7 @@ export const AppRouter: React.FC = () => (
         <Route path="/explore" element={<ExploreRoute />} />
         <Route path="/dashboard" element={<DashboardRoute />} />
         <Route path="/profile" element={<ProfileRoute />} />
+        <Route path="/onboarding" element={<OnboardingRoute />} />
         <Route path="/sessions/:sessionId/summary" element={<SessionSummaryRoute />} />
         <Route path="/rooms" element={null} />
         <Route path="/rooms/:roomId" element={null} />

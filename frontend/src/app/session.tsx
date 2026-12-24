@@ -1,6 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router';
+import { afterRegister } from '../features/onboarding';
 import { setAccessToken } from '../lib/http';
 import { getMe, login, logout, register, restoreSession } from '../services/authService';
 import type { AuthUser, RegisterPayload } from '@nexus/contracts';
@@ -56,7 +57,12 @@ export const SessionProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
       try {
         const response = mode === 'register' ? await register(form) : await login(form);
-        void navigate(returnTarget, { replace: true });
+        if (mode === 'register') {
+          const dest = afterRegister(returnTarget);
+          void navigate(dest.to, { replace: true, state: dest.state });
+        } else {
+          void navigate(returnTarget, { replace: true });
+        }
         setCurrentUser(response.user);
       } catch (error) {
         setAuthError(

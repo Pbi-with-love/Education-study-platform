@@ -1,7 +1,8 @@
 import { queryOptions } from '@tanstack/react-query';
+import { getOnboarding } from './accountService';
 import { getKnowledgeFeed, getLastSession, getRoomLobby, getRoomPreview, getRooms } from './roomService';
 import { getSessionSummary } from './sessionService';
-import { getTrendingTopics } from './topicService';
+import { getTopics, getTrendingTopics } from './topicService';
 import {
   getUserAchievements,
   getUserFeed,
@@ -50,6 +51,16 @@ export const knowledgeFeedQueryOptions = queryOptions({
 export const trendingTopicsQueryOptions = queryOptions({
   queryKey: ['topics', 'trending'],
   queryFn: getTrendingTopics,
+});
+
+export const allTopicsQueryOptions = queryOptions({
+  queryKey: ['topics', 'all'],
+  queryFn: getTopics,
+});
+
+export const onboardingQueryOptions = queryOptions({
+  queryKey: ['me', 'onboarding'],
+  queryFn: getOnboarding,
 });
 
 export const userProfileQueryOptions = queryOptions({

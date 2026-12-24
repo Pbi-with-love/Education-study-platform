@@ -32,6 +32,8 @@ function getScreenFromPath(pathname: string): ScreenId {
   if (matchPath('/explore', pathname)) return 'explore';
   if (matchPath('/dashboard', pathname)) return 'dashboard';
   if (matchPath('/profile', pathname)) return 'profile';
+  if (matchPath('/onboarding', pathname)) return 'onboarding';
+  if (matchPath('/settings', pathname)) return 'settings';
   if (matchPath('/sessions/:sessionId/summary', pathname)) return 'summary';
   if (isRoomsPath(pathname)) return 'study';
   if (matchPath('/login', pathname) || matchPath('/register', pathname)) return 'login';
@@ -52,6 +54,10 @@ function getPageTitle(screen: ScreenId): string {
       return 'Active Study Room';
     case 'summary':
       return 'Session Summary';
+    case 'onboarding':
+      return 'Study preferences';
+    case 'settings':
+      return 'Settings';
     default:
       return '';
   }
@@ -94,7 +100,9 @@ const AppShellContent: React.FC<{ skipLobbyRedirectRef: React.MutableRefObject<b
       currentScreen === 'dashboard' ||
       currentScreen === 'profile' ||
       currentScreen === 'study' ||
-      currentScreen === 'summary');
+      currentScreen === 'summary' ||
+      currentScreen === 'onboarding' ||
+      currentScreen === 'settings');
 
   const searchQuery = isExploreRoute ? (searchParams.get('q') ?? '') : '';
 
@@ -120,6 +128,12 @@ const AppShellContent: React.FC<{ skipLobbyRedirectRef: React.MutableRefObject<b
           void navigate(
             effectiveActiveRoomSlug ? `/rooms/${encodeURIComponent(effectiveActiveRoomSlug)}` : '/rooms',
           );
+          break;
+        case 'onboarding':
+          void navigate('/onboarding');
+          break;
+        case 'settings':
+          void navigate('/settings');
           break;
       }
     },
