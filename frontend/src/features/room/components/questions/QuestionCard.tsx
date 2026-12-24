@@ -3,7 +3,7 @@ import { HelpCircle, MessageSquare, ThumbsUp } from 'lucide-react';
 import type { Question } from '@nexus/contracts';
 import { Button } from '../../../../components/ui/button';
 import { formatTime } from '../../format';
-import type { OutboxMessage, RoomMessage } from '../../state/roomReducer';
+import type { OlderState, OutboxMessage, RoomMessage } from '../../state/roomReducer';
 import { AnswerList } from './AnswerList';
 
 interface QuestionCardProps {
@@ -20,12 +20,15 @@ interface QuestionCardProps {
   answers: RoomMessage[];
   loadedCount: number;
   pendingAnswers: OutboxMessage[];
+  hasOlder?: boolean;
+  olderStatus?: OlderState['status'];
+  onLoadOlderMessages?: () => void;
   onToggleExpand: (questionId: string) => void;
   onVote: (questionId: string, vote: boolean) => void;
   onAcceptAnswer: (questionId: string, messageId: string) => void;
   onSendAnswer: (questionId: string, body: string) => boolean;
-  onRetryMessage: (localId: string) => void;
-  onDeleteMessage: (localId: string) => void;
+  onRetryMessage: (clientMessageId: string) => void;
+  onDeleteMessage: (clientMessageId: string) => void;
   cardRef?: (el: HTMLElement | null) => void;
   answersButtonRef?: (el: HTMLButtonElement | null) => void;
 }
@@ -44,6 +47,9 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
   answers,
   loadedCount,
   pendingAnswers,
+  hasOlder = false,
+  olderStatus = 'idle',
+  onLoadOlderMessages,
   onToggleExpand,
   onVote,
   onAcceptAnswer,
@@ -131,6 +137,9 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
             answers={answers}
             loadedCount={loadedCount}
             pendingAnswers={pendingAnswers}
+            hasOlder={hasOlder}
+            olderStatus={olderStatus}
+            onLoadOlderMessages={onLoadOlderMessages}
             isOwnAnonymous={question.isAnonymous && isOwn}
             canAcceptAnswer={canAcceptAnswer}
             isLurking={isLurking}

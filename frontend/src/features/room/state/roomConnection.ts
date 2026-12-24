@@ -1,19 +1,57 @@
 import type {
   AckResult,
+  ChatMessage,
   ClientToServerEvents,
+  ErrorCode,
   ParticipantStatus,
+  RoomMessagesResponse,
   RoomSnapshot,
   ServerToClientEvents,
   UnlockedAchievement,
 } from '@nexus/contracts';
 import type { HttpError } from '../../../lib/http';
 import type { TypedSocket } from '../../../lib/socket';
+import { mergeOlder, reaches } from './history';
 import {
   getMemberRemovedMessage,
   getReconnectRefusalMessage,
   ROOM_MESSAGES,
 } from './messages';
-import type { RoomAction } from './roomReducer';
+import type { OutboxMessage, RoomAction, RoomMessage } from './roomReducer';
+
+export type SendResult =
+  | AckResult
+  | {
+      ok: false;
+      code: ErrorCode;
+      message: string;
+      local: 'offline' | 'dropped' | 'timeout';
+    };
+
+export function extractChatMessage(data: unknown): ChatMessage | undefined {
+  if (
+    typeof data === 'object' &&
+    data !== null &&
+    'id' in data &&
+    typeof (data as { id: unknown }).id === 'string'
+  ) {
+    return data as ChatMessage;
+  }
+  return undefined;
+}
+
+export function mapChatSendFailure(res: Extract<SendResult, { ok: false }>): {
+  reason: string;
+  code?: ErrorCode;
+} {
+  if ('local' in res && res.local === 'timeout') {
+    return { reason: ROOM_MESSAGES.UNCONFIRMED_MESSAGE, code: res.code };
+  }
+  if (res.code === 'MESSAGE_NOT_FOUND') {
+    return { reason: ROOM_MESSAGES.MESSAGE_DELETED, code: res.code };
+  }
+  return { reason: res.message || 'Could not send message.', code: res.code };
+}
 
 export type RoomEndReason =
   | { kind: 'auth_lost'; status: 401 | 403; message: string }
@@ -44,14 +82,23 @@ interface RoomConnectionOptions {
   onSnapshotApplied?: (snapshot: RoomSnapshot) => void;
   onAchievementUnlocked?: (payload: UnlockedAchievement) => void;
   getJoinParams: () => JoinParams;
+  getOutbox?: () => OutboxMessage[];
+  getHeldMessages?: () => RoomMessage[];
+  getMessagesPage?: (
+    roomId: string,
+    before: string,
+    signal: AbortSignal,
+  ) => Promise<RoomMessagesResponse>;
 }
 
 const ACK_TIMEOUT_MS = 10_000;
 const RETRY_DELAY_MS = 1_000;
+// shortcut: fixed limit, and no virtual list; add one when long chats get slow
+const MAX_RETURN_WALK_PAGES = 5;
 
 interface PendingCommand {
   timer: ReturnType<typeof setTimeout>;
-  settle: (result: AckResult) => void;
+  settle: (result: SendResult) => void;
   isJoin: boolean;
   silent?: boolean;
 }
@@ -63,7 +110,7 @@ export interface RoomConnection {
     event: E,
     payload: Parameters<ClientToServerEvents[E]>[0],
     sendOptions?: { silent?: boolean },
-  ) => Promise<AckResult>;
+  ) => Promise<SendResult>;
   getActiveSocket: () => TypedSocket | null;
   isLive: () => boolean;
 }
@@ -81,6 +128,9 @@ export function createRoomConnection(options: RoomConnectionOptions): RoomConnec
     onSnapshotApplied,
     onAchievementUnlocked,
     getJoinParams,
+    getOutbox,
+    getHeldMessages,
+    getMessagesPage,
   } = options;
 
   let socket: TypedSocket | null = null;
@@ -91,9 +141,19 @@ export function createRoomConnection(options: RoomConnectionOptions): RoomConnec
   let refreshedForOutage = false;
   let serverDisconnectCount = 0;
   let attemptId = 0;
+  let returnGen = 0;
+  let walkAbortController: AbortController | null = null;
   let retryTimer: ReturnType<typeof setTimeout> | null = null;
   let cleanupListeners: (() => void) | null = null;
   const pendingCommands = new Set<PendingCommand>();
+
+  function cancelReturnWork() {
+    returnGen += 1;
+    if (walkAbortController) {
+      walkAbortController.abort();
+      walkAbortController = null;
+    }
+  }
 
   function clearRetryTimer() {
     if (retryTimer !== null) {
@@ -109,11 +169,17 @@ export function createRoomConnection(options: RoomConnectionOptions): RoomConnec
       if (notifyDrop && !cmd.isJoin && !cmd.silent) {
         onToast(ROOM_MESSAGES.ACK_DROPPED);
       }
-      cmd.settle({ ok: false, code: 'INTERNAL', message: ROOM_MESSAGES.ACK_DROPPED });
+      cmd.settle({
+        ok: false,
+        code: 'INTERNAL',
+        message: ROOM_MESSAGES.ACK_DROPPED,
+        local: 'dropped',
+      });
     }
   }
 
   function teardownSocketAndListeners() {
+    cancelReturnWork();
     clearRetryTimer();
     clearAllPending(false);
     windowTarget?.removeEventListener('online', handleOnline);
@@ -196,6 +262,120 @@ export function createRoomConnection(options: RoomConnectionOptions): RoomConnec
     }
   }
 
+  async function repeatSendingOutbox(
+    entries: OutboxMessage[],
+    roomId: string,
+    sessionId: string,
+    myGen: number,
+  ) {
+    for (const entry of entries) {
+      if (!active || !live || myGen !== returnGen) return;
+      const latest = getOutbox?.().find((o) => o.clientMessageId === entry.clientMessageId);
+      if (getOutbox && (!latest || latest.state !== 'sending')) {
+        continue;
+      }
+      const payload = entry.questionId
+        ? {
+            roomId,
+            sessionId,
+            body: entry.body,
+            questionId: entry.questionId,
+            clientMessageId: entry.clientMessageId,
+          }
+        : {
+            roomId,
+            sessionId,
+            body: entry.body,
+            clientMessageId: entry.clientMessageId,
+          };
+      const res = await send('chat:send', payload, { silent: true });
+      if (!active || myGen !== returnGen) return;
+      if (!res.ok) {
+        if ('local' in res && res.local === 'dropped') {
+          return;
+        }
+        const failure = mapChatSendFailure(res);
+        onDispatch({
+          type: 'OUTBOX_ACK_FAIL',
+          clientMessageId: entry.clientMessageId,
+          reason: failure.reason,
+          code: failure.code,
+        });
+        continue;
+      }
+      onDispatch({
+        type: 'OUTBOX_ACK_OK',
+        clientMessageId: entry.clientMessageId,
+        message: extractChatMessage(res.data),
+      });
+    }
+  }
+
+  async function walkPagesOnReturn(
+    roomId: string,
+    snapshotFirstId: string,
+    oldestHeld: RoomMessage,
+    myGen: number,
+  ) {
+    if (!getMessagesPage) return;
+    let before = snapshotFirstId;
+    let walked: RoomSnapshot['messages'] = [];
+    let hasMore = true;
+    let failed = false;
+    onDispatch({ type: 'RETURN_WALK_START' });
+
+    for (let pageIndex = 0; pageIndex < MAX_RETURN_WALK_PAGES; pageIndex += 1) {
+      if (!active || myGen !== returnGen) return;
+      const controller = new AbortController();
+      walkAbortController = controller;
+      const timer = setTimeout(() => controller.abort(), ACK_TIMEOUT_MS);
+
+      try {
+        const res = await getMessagesPage(roomId, before, controller.signal);
+        clearTimeout(timer);
+        if (walkAbortController === controller) {
+          walkAbortController = null;
+        }
+        if (!active || myGen !== returnGen) return;
+
+        walked = mergeOlder(walked, res.messages);
+        if (!res.hasMore || res.messages.length === 0) {
+          hasMore = false;
+          break;
+        }
+        if (reaches(res.messages, oldestHeld)) {
+          hasMore = res.hasMore;
+          break;
+        }
+        const nextBefore = res.messages[0].id;
+        if (nextBefore === before) {
+          hasMore = false;
+          break;
+        }
+        before = nextBefore;
+        hasMore = res.hasMore;
+      } catch {
+        clearTimeout(timer);
+        if (walkAbortController === controller) {
+          walkAbortController = null;
+        }
+        if (!active || myGen !== returnGen) return;
+        failed = true;
+        hasMore = true;
+        break;
+      }
+    }
+
+    if (!active || myGen !== returnGen) return;
+    onDispatch({
+      type: 'RETURN_WALK_DONE',
+      snapshotFirstId,
+      pages: walked,
+      hasMore,
+      failed,
+    });
+  }
+
   function handleOnline() {
     if (!active || live || inFlightAttempt) return;
     clearRetryTimer();
@@ -250,6 +430,11 @@ export function createRoomConnection(options: RoomConnectionOptions): RoomConnec
         inFlightAttempt = false;
 
         if (result.ok && result.data) {
+          const wasReconnect = hasBeenLive;
+          const heldMessages = wasReconnect && getHeldMessages ? getHeldMessages() : [];
+          cancelReturnWork();
+          const myGen = returnGen;
+
           live = true;
           hasBeenLive = true;
           refreshedForOutage = false;
@@ -274,6 +459,28 @@ export function createRoomConnection(options: RoomConnectionOptions): RoomConnec
               isMicOn: latest.mediaState.isMicOn,
               isCameraOn: latest.mediaState.isCameraOn,
             });
+          }
+
+          if (wasReconnect) {
+            const sendingOutbox = (getOutbox?.() ?? []).filter(
+              (entry) => entry.state === 'sending',
+            );
+            if (sendingOutbox.length > 0) {
+              const sessionId = result.data.sessionId ?? latest.sessionId ?? '';
+              void repeatSendingOutbox(sendingOutbox, latest.roomId, sessionId, myGen);
+            }
+
+            if (getMessagesPage && result.data.messages.length >= 50 && heldMessages.length > 0) {
+              const snapshotFirst = result.data.messages[0];
+              const oldestHeld = heldMessages[0];
+              const snapshotIds = new Set(result.data.messages.map((m) => m.id));
+              if (
+                !snapshotIds.has(oldestHeld.id) &&
+                oldestHeld.createdAt <= snapshotFirst.createdAt
+              ) {
+                void walkPagesOnReturn(latest.roomId, snapshotFirst.id, oldestHeld, myGen);
+              }
+            }
           }
           return;
         }
@@ -314,6 +521,7 @@ export function createRoomConnection(options: RoomConnectionOptions): RoomConnec
       if (!active) return;
       live = false;
       inFlightAttempt = false;
+      cancelReturnWork();
       clearAllPending(true);
       onDispatch({ type: 'CONNECTION_DROPPED' });
 
@@ -543,19 +751,20 @@ export function createRoomConnection(options: RoomConnectionOptions): RoomConnec
     event: E,
     payload: Parameters<ClientToServerEvents[E]>[0],
     sendOptions?: { silent?: boolean },
-  ): Promise<AckResult> {
+  ): Promise<SendResult> {
     if (!active || !live || !socket) {
       onToast(ROOM_MESSAGES.OFFLINE);
       return Promise.resolve({
         ok: false,
         code: 'INTERNAL',
         message: ROOM_MESSAGES.OFFLINE,
+        local: 'offline',
       });
     }
 
     const silent = Boolean(sendOptions?.silent);
 
-    return new Promise<AckResult>((resolve) => {
+    return new Promise<SendResult>((resolve) => {
       let settled = false;
       const cmd: PendingCommand = {
         isJoin: false,
@@ -565,13 +774,23 @@ export function createRoomConnection(options: RoomConnectionOptions): RoomConnec
           settled = true;
           pendingCommands.delete(cmd);
           if (!active) {
-            resolve({ ok: false, code: 'INTERNAL', message: ROOM_MESSAGES.ACK_TIMEOUT });
+            resolve({
+              ok: false,
+              code: 'INTERNAL',
+              message: ROOM_MESSAGES.ACK_TIMEOUT,
+              local: 'timeout',
+            });
             return;
           }
           if (!silent) {
             onToast(ROOM_MESSAGES.ACK_TIMEOUT);
           }
-          resolve({ ok: false, code: 'INTERNAL', message: ROOM_MESSAGES.ACK_TIMEOUT });
+          resolve({
+            ok: false,
+            code: 'INTERNAL',
+            message: ROOM_MESSAGES.ACK_TIMEOUT,
+            local: 'timeout',
+          });
         }, ACK_TIMEOUT_MS),
         settle: (res) => {
           if (settled) return;

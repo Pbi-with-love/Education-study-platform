@@ -134,16 +134,12 @@ test.describe('Spec 022b: Pending and failed chat messages', () => {
     socket.drop();
     await expect(page.getByRole('status')).toHaveText('Connection lost. Reconnecting...');
 
+    // On return, the unsaved sending message is repeated automatically and shows once with no "Not sent"
     socket.setChatAckMode('normal');
     socket.restore();
     await page.evaluate(() => window.dispatchEvent(new Event('online')));
     await expect(page.getByRole('status')).toHaveText('', { timeout: 5_000 });
 
-    await expect(page.getByText('Not sent')).toBeVisible();
-    await expect(page.getByText(/We could not confirm this message\./i)).toBeVisible();
-
-    // Retry sends it cleanly -> becomes normal message once
-    await page.getByRole('button', { name: /^Retry$/i }).click();
     await expect(page.getByText('Not sent')).toHaveCount(0);
     await expect(page.getByText('Sending...')).toHaveCount(0);
     await expect(page.getByText('Lost during drop')).toHaveCount(1);
@@ -158,17 +154,19 @@ test.describe('Spec 022b: Pending and failed chat messages', () => {
     await loginAndEnterRoom(page);
     await openChatOnMobile(page);
 
-    // Hold back ack so the 10 s ack timeout marks the message Not sent (unconfirmed)
+    // Hold back ack so the 10 s ack timeout marks the message Not sent
     socket.setChatAckMode('hold');
     await page.locator('#room-chat-input').fill('Ack lost but saved');
     await page.getByRole('button', { name: 'Send message' }).click();
     await expect(page.getByText('Sending...')).toBeVisible();
 
     await expect(page.getByText('Not sent')).toBeVisible({ timeout: 15_000 });
-    await expect(page.getByText(/Request timed out\./i)).toBeVisible();
+    await expect(page.getByText(/We could not confirm this message\./i)).toBeVisible();
 
-    // Server had saved the message and its chat:new arrives late -> clears failed copy, shown once
-    socket.say('Ack lost but saved', fixtureUser);
+    // Server had saved the message and its chat:new arrives late with clientMessageId -> clears failed copy, shown once
+    const sentPayloads = socket.getSentChatPayloads();
+    const sentCid = sentPayloads[sentPayloads.length - 1]?.clientMessageId ?? null;
+    socket.say('Ack lost but saved', fixtureUser, sentCid);
     await expect(page.getByText('Not sent')).toHaveCount(0);
     await expect(page.getByRole('button', { name: /^Retry$/i })).toHaveCount(0);
     await expect(page.getByText('Ack lost but saved')).toHaveCount(1);

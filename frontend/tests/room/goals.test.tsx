@@ -149,6 +149,7 @@ describe('Spec 027: Goals UI', () => {
     });
 
     expect(screen.getByText('1 of 2 done')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Edit goals/i })).toHaveFocus();
 
     // Edit keeps ids; Cancel changes nothing
     await user.click(screen.getByRole('button', { name: /Edit goals/i }));

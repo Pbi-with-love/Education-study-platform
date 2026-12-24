@@ -98,6 +98,10 @@ describe('Pending chat messages, Leave without quiz, and WebRTC first offer (Spe
     expect(screen.getByText('Optimistic hello')).toBeInTheDocument();
     expect(screen.getByText('Sending...')).toBeInTheDocument();
 
+    const sentCid = (
+      fakeSocket.emitted.find((e) => e.event === 'chat:send')?.args[0] as { clientMessageId?: string }
+    )?.clientMessageId ?? null;
+
     const serverMsg = {
       id: 'srv-msg-1',
       questionId: null,
@@ -109,7 +113,7 @@ describe('Pending chat messages, Leave without quiz, and WebRTC first offer (Spe
       senderName: fixtureUser.displayName,
       senderAvatarUrl: fixtureUser.avatarUrl,
       messageType: 'text' as const,
-      clientMessageId: null,
+      clientMessageId: sentCid,
     };
 
     await act(async () => {
@@ -163,7 +167,7 @@ describe('Pending chat messages, Leave without quiz, and WebRTC first offer (Spe
     expect(document.querySelectorAll('[data-sonner-toast]')).toHaveLength(0);
   });
 
-  it('Retry sends the same body once on a double click and places it at the end', async () => {
+  it('Retry sends the same body and clientMessageId once on a double click and keeps its place', async () => {
     const user = userEvent.setup();
     await enterRoom(user);
 
@@ -180,14 +184,18 @@ describe('Pending chat messages, Leave without quiz, and WebRTC first offer (Spe
     });
 
     expect(screen.getByText('Not sent')).toBeInTheDocument();
-    const sendsBefore = fakeSocket.emitted.filter((e) => e.event === 'chat:send').length;
+    const sendsBefore = fakeSocket.emitted.filter((e) => e.event === 'chat:send');
+    const originalCid = (sendsBefore[sendsBefore.length - 1].args[0] as { clientMessageId?: string }).clientMessageId;
 
     const retryBtn = screen.getByRole('button', { name: /^Retry$/i });
     await user.dblClick(retryBtn);
 
     const sendsAfter = fakeSocket.emitted.filter((e) => e.event === 'chat:send');
-    expect(sendsAfter).toHaveLength(sendsBefore + 1);
-    expect((sendsAfter[sendsAfter.length - 1].args[0] as { body: string }).body).toBe('Retry me');
+    expect(sendsAfter).toHaveLength(sendsBefore.length + 1);
+    expect(sendsAfter[sendsAfter.length - 1].args[0]).toMatchObject({
+      body: 'Retry me',
+      clientMessageId: originalCid,
+    });
     expect(screen.getByText('Sending...')).toBeInTheDocument();
     expect(screen.queryByText('Not sent')).not.toBeInTheDocument();
   });

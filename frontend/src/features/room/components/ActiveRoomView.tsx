@@ -16,7 +16,7 @@ import type {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../../../components/ui/tabs';
 import { ROOM_MESSAGES } from '../state/messages';
 import { openCount } from '../state/questions';
-import type { CommandResult } from '../state/RoomProvider';
+import { useRoom, type CommandResult } from '../state/RoomProvider';
 import type { ConnectionState, OutboxMessage, RoomMessage } from '../state/roomReducer';
 import type { MobileTab, RoomParticipant } from '../types';
 import { RoomHeader } from './RoomHeader';
@@ -144,6 +144,14 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
   onRetryMessage,
   onDeleteMessage,
 }) => {
+  const {
+    hasOlder,
+    reachedStart,
+    older,
+    missedSince,
+    lastOlderAddedCount,
+    loadOlderMessages,
+  } = useRoom();
   const isReconnecting = connection === 'reconnecting';
   const [dismissedSessionId, setDismissedSessionId] = useState<string | null>(null);
   const [isGoalFormOpen, setIsGoalFormOpen] = useState(false);
@@ -337,6 +345,12 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
                 chatContext={chatContext}
                 chatInput={chatInput}
                 questions={questions}
+                hasOlder={hasOlder}
+                reachedStart={reachedStart}
+                older={older}
+                missedSince={missedSince}
+                lastOlderAddedCount={lastOlderAddedCount}
+                onLoadOlderMessages={() => void loadOlderMessages()}
                 onChatContextChange={onChatContextChange}
                 onChatInputChange={onChatInputChange}
                 onSendMessage={onSendMessage}
@@ -367,6 +381,9 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
                 votedIds={votedIds}
                 messages={messages}
                 outbox={outbox}
+                hasOlder={hasOlder}
+                olderStatus={older.status}
+                onLoadOlderMessages={() => void loadOlderMessages()}
                 expandedIds={expandedQuestionIds}
                 focusQuestionRequest={focusQuestionRequest}
                 askAnonymous={askAnonymous}

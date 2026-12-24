@@ -242,9 +242,7 @@ describe('Spec 027: Questions UI', () => {
 
     const qSection = screen.getByRole('region', { name: 'Questions' });
     expect(within(qSection).getByText('Deleted user')).toBeInTheDocument();
-    expect(
-      within(qSection).getByText('Showing 2 of 5 answers. Older ones are no longer loaded.'),
-    ).toBeInTheDocument();
+    expect(within(qSection).getByText('Showing 2 of 5 answers.')).toBeInTheDocument();
 
     // Send an answer -> emits chat:send with questionId and shows Sending...
     const answerInput = within(qSection).getByLabelText(/Write an answer/i);
@@ -291,9 +289,7 @@ describe('Spec 027: Questions UI', () => {
     // Accepted answer is shown once (on top, not duplicated in list)
     expect(within(qSection).getAllByText('Loaded answer 1')).toHaveLength(1);
     // Still counts as shown: 2 of 5
-    expect(
-      within(qSection).getByText('Showing 2 of 5 answers. Older ones are no longer loaded.'),
-    ).toBeInTheDocument();
+    expect(within(qSection).getByText('Showing 2 of 5 answers.')).toBeInTheDocument();
   });
 
   it('shows self-answer warning on own anonymous question, replaces answer box when chat locked, and handles refusals', async () => {

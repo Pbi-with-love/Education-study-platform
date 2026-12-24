@@ -51,6 +51,7 @@ export const AskForm: React.FC<AskFormProps> = ({
         </Label>
         <Textarea
           id="room-ask-question"
+          rows={1}
           value={body}
           maxLength={1000}
           disabled={isSubmitting}
@@ -63,7 +64,7 @@ export const AskForm: React.FC<AskFormProps> = ({
       <fieldset className="space-y-1">
         <legend className="sr-only">Question visibility</legend>
         <div className="flex items-center gap-2 flex-wrap">
-          <label className="min-h-11 flex items-center gap-2 px-2 text-sm text-fg rounded-xl">
+          <label className="min-h-11 flex items-center gap-2 px-2 text-sm text-fg-muted hover:text-fg transition-colors duration-[var(--duration-interact)] ease-[var(--ease-interact)] rounded-xl">
             <input
               type="radio"
               name="ask-visibility"
@@ -74,7 +75,7 @@ export const AskForm: React.FC<AskFormProps> = ({
             />
             <span>With my name</span>
           </label>
-          <label className="min-h-11 flex items-center gap-2 px-2 text-sm text-fg rounded-xl">
+          <label className="min-h-11 flex items-center gap-2 px-2 text-sm text-fg-muted hover:text-fg transition-colors duration-[var(--duration-interact)] ease-[var(--ease-interact)] rounded-xl">
             <input
               type="radio"
               name="ask-visibility"

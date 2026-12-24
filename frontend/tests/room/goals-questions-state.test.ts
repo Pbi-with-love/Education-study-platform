@@ -52,7 +52,8 @@ function makeChatMsg(
   body: string,
   questionId: string | null = null,
   senderUserId = ME,
-): ChatMessage & { roomId: string; sessionId: string; messageType: 'text' } {
+  clientMessageId: string | null = null,
+): ChatMessage & { roomId: string; sessionId: string; messageType: 'text'; clientMessageId: string | null } {
   return {
     id,
     questionId,
@@ -64,6 +65,7 @@ function makeChatMsg(
     senderName: senderUserId === ME ? fixtureUser.displayName : 'Maya Chen',
     senderAvatarUrl: null,
     messageType: 'text',
+    clientMessageId,
   };
 }
 
@@ -270,23 +272,23 @@ describe('Spec 027: goals & questions reducer events', () => {
     expect(next.votedIds).toEqual([]);
   });
 
-  it('outbox matches by body AND questionId on chat:new and snapshot, and Retry keeps questionId', () => {
+  it('outbox settles by clientMessageId on chat:new, Retry keeps clientMessageId and questionId, and snapshot hides matching sending entry by body and questionId', () => {
     let s = makeLiveState();
-    s = roomReducer(s, { type: 'OUTBOX_ENQUEUE', localId: 'loc-chat', body: 'Same text', questionId: null });
-    s = roomReducer(s, { type: 'OUTBOX_ENQUEUE', localId: 'loc-ans', body: 'Same text', questionId: 'q-1' });
+    s = roomReducer(s, { type: 'OUTBOX_ENQUEUE', clientMessageId: 'cid-chat', body: 'Same text', questionId: null });
+    s = roomReducer(s, { type: 'OUTBOX_ENQUEUE', clientMessageId: 'cid-ans', body: 'Same text', questionId: 'q-1' });
 
-    // Incoming answer for q-1 confirms ONLY loc-ans, not loc-chat
-    const ansMsg = makeChatMsg('srv-ans', 'Same text', 'q-1', ME);
+    // Incoming answer for q-1 with cid-ans confirms ONLY cid-ans, not cid-chat
+    const ansMsg = makeChatMsg('srv-ans', 'Same text', 'q-1', ME, 'cid-ans');
     s = roomReducer(s, { type: 'EVENT_CHAT_NEW', payload: ansMsg });
-    expect(s.outbox).toEqual([{ localId: 'loc-chat', body: 'Same text', questionId: null, state: 'sending' }]);
+    expect(s.outbox).toEqual([{ clientMessageId: 'cid-chat', body: 'Same text', questionId: null, state: 'sending' }]);
 
-    // Enqueue answer for q-2, fail it, retry it -> questionId is preserved
-    s = roomReducer(s, { type: 'OUTBOX_ENQUEUE', localId: 'loc-q2', body: 'Answer q2', questionId: 'q-2' });
-    s = roomReducer(s, { type: 'OUTBOX_ACK_FAIL', localId: 'loc-q2', reason: 'Locked' });
-    s = roomReducer(s, { type: 'OUTBOX_RETRY', oldLocalId: 'loc-q2', newLocalId: 'loc-q2-retry' });
-    expect(s.outbox.find((o) => o.localId === 'loc-q2-retry')?.questionId).toBe('q-2');
+    // Enqueue answer for q-2, fail it, retry it -> clientMessageId and questionId are preserved
+    s = roomReducer(s, { type: 'OUTBOX_ENQUEUE', clientMessageId: 'cid-q2', body: 'Answer q2', questionId: 'q-2' });
+    s = roomReducer(s, { type: 'OUTBOX_ACK_FAIL', clientMessageId: 'cid-q2', reason: 'Locked' });
+    s = roomReducer(s, { type: 'OUTBOX_RETRY', clientMessageId: 'cid-q2' });
+    expect(s.outbox.find((o) => o.clientMessageId === 'cid-q2')?.questionId).toBe('q-2');
 
-    // Drop and reconnect: snapshot has 'Same text' for q-99 (different questionId) -> does NOT confirm loc-chat
+    // Drop and reconnect: snapshot has 'Same text' for q-99 (different questionId) -> does NOT hide cid-chat
     s = roomReducer(s, { type: 'CONNECTION_DROPPED' });
     const otherQMsg = makeChatMsg('srv-q99', 'Same text', 'q-99', ME);
     const reconnected = roomReducer(s, {
@@ -294,24 +296,22 @@ describe('Spec 027: goals & questions reducer events', () => {
       snapshot: { ...fixtureSnapshot, messages: [{ ...otherQMsg, reactions: [] }] },
       receivedAt: 1_700_000_006_000,
     });
-    expect(reconnected.outbox.find((o) => o.localId === 'loc-chat')).toMatchObject({
-      state: 'failed',
-      unconfirmed: true,
-      questionId: null,
-    });
+    const chatEntry = reconnected.outbox.find((o) => o.clientMessageId === 'cid-chat');
+    expect(chatEntry).toMatchObject({ state: 'sending', questionId: null });
+    expect(Boolean(chatEntry?.hidden)).toBe(false);
   });
 
-  it('snapshot confirms a pending answer matched by body and questionId only', () => {
+  it('snapshot hides a pending answer matched by body and questionId only while keeping it sending', () => {
     let s = makeLiveState();
     s = roomReducer(s, {
       type: 'OUTBOX_ENQUEUE',
-      localId: 'loc-q1',
+      clientMessageId: 'cid-q1',
       body: 'Shared answer body',
       questionId: 'q-1',
     });
     s = roomReducer(s, {
       type: 'OUTBOX_ENQUEUE',
-      localId: 'loc-q2',
+      clientMessageId: 'cid-q2',
       body: 'Shared answer body',
       questionId: 'q-2',
     });
@@ -324,12 +324,14 @@ describe('Spec 027: goals & questions reducer events', () => {
       receivedAt: 1_700_000_007_000,
     });
 
-    expect(reconnected.outbox.find((o) => o.localId === 'loc-q1')).toBeUndefined();
-    expect(reconnected.outbox.find((o) => o.localId === 'loc-q2')).toMatchObject({
-      state: 'failed',
-      unconfirmed: true,
-      questionId: 'q-2',
+    expect(reconnected.outbox.find((o) => o.clientMessageId === 'cid-q1')).toMatchObject({
+      state: 'sending',
+      hidden: true,
+      questionId: 'q-1',
     });
+    const q2Entry = reconnected.outbox.find((o) => o.clientMessageId === 'cid-q2');
+    expect(q2Entry).toMatchObject({ state: 'sending', questionId: 'q-2' });
+    expect(Boolean(q2Entry?.hidden)).toBe(false);
   });
 });
 
