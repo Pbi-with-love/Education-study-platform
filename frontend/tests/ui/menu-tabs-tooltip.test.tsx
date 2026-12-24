@@ -164,7 +164,7 @@ describe('UI Menu, Tabs, Tooltip, and aria-pressed (Spec 021)', () => {
     const user = userEvent.setup();
     await enterActiveRoom(user);
 
-    // 1. Host phase buttons (fixtureRoomJoinedPayload sets phase to DISCUSSION)
+    // 1. Host phase buttons (fixtureSnapshot sets phase to DISCUSSION)
     expect(screen.getByRole('button', { name: /^DISCUSSION$/i })).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByRole('button', { name: /^PROBLEM$/i })).toHaveAttribute('aria-pressed', 'false');
     expect(screen.getByRole('button', { name: /^SOLUTION$/i })).toHaveAttribute('aria-pressed', 'false');

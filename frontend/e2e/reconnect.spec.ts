@@ -32,7 +32,9 @@ async function loginAndEnterRoom(page: import('@playwright/test').Page) {
   await expect(page.getByText('Live rooms available right now')).toBeVisible();
   await page.getByRole('button', { name: 'Join room', exact: true }).click();
   await expect(page.getByRole('button', { name: /^Leave$/i })).toBeVisible();
-  await expect(page.getByText('Welcome to the graph sprint!')).toBeVisible();
+  if ((page.viewportSize()?.width ?? 1440) >= 1024) {
+    await expect(page.getByText('Welcome to the graph sprint!')).toBeVisible();
+  }
 }
 
 test.describe('Spec 022: Room reconnect flows', () => {

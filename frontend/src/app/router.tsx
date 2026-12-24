@@ -50,6 +50,8 @@ const AuthRouteLayout: React.FC = () => {
   }, [setAuthError]);
 
   const returnTarget = getSafeReturnTarget(location.state);
+  const rawSessionMessage = (location.state as { sessionMessage?: unknown } | null)?.sessionMessage;
+  const sessionMessage = typeof rawSessionMessage === 'string' ? rawSessionMessage : '';
 
   if (currentUser) {
     return <Navigate to={returnTarget} replace />;
@@ -70,7 +72,7 @@ const AuthRouteLayout: React.FC = () => {
       onBack={() => navigate('/')}
       onSubmit={(form) => handleAuthSubmit(mode, form, returnTarget)}
       isSubmitting={isSubmittingAuth}
-      errorMessage={authError}
+      errorMessage={authError || sessionMessage}
     />
   );
 };

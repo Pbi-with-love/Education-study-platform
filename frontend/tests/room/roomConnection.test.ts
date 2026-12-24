@@ -120,6 +120,7 @@ describe('features/room/state/roomConnection', () => {
     mediaState = { isMicOn: false, isCameraOn: true };
     myStatus = 'stuck';
     fakeSocket.emitted.length = 0;
+    order.length = 0;
 
     fakeSocket.connected = false;
     fakeSocket.trigger('disconnect', 'transport close');

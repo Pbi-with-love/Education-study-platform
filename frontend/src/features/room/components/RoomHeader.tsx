@@ -28,6 +28,7 @@ interface RoomHeaderProps {
   roomPhase: RoomPhase;
   isLurking: boolean;
   isHost: boolean;
+  canControl: boolean;
   pomodoroState: PomodoroState | null;
   formattedPomodoroTime: string;
   showPomodoroMenu: boolean;
@@ -50,6 +51,7 @@ export const RoomHeader: React.FC<RoomHeaderProps> = ({
   roomPhase,
   isLurking,
   isHost,
+  canControl,
   pomodoroState,
   formattedPomodoroTime,
   showPomodoroMenu,
@@ -108,7 +110,7 @@ export const RoomHeader: React.FC<RoomHeaderProps> = ({
                 </span>
                 <span className="text-xs text-fg-muted leading-tight">{pomodoroState.cycleType}</span>
               </span>
-              {isHost && (
+              {canControl && (
                 <Button
                   type="button"
                   variant="ghost"
@@ -120,7 +122,7 @@ export const RoomHeader: React.FC<RoomHeaderProps> = ({
                   {pomodoroState.status === 'running' ? <Pause size={18} /> : <Play size={18} />}
                 </Button>
               )}
-              {isHost && (
+              {canControl && (
                 <Button
                   type="button"
                   variant="ghost"
@@ -134,7 +136,7 @@ export const RoomHeader: React.FC<RoomHeaderProps> = ({
               )}
             </div>
           ) : (
-            isHost && (
+            canControl && (
               <DropdownMenu modal={false} open={showPomodoroMenu} onOpenChange={onPomodoroMenuOpenChange}>
                 <DropdownMenuTrigger asChild>
                   <Button
@@ -212,7 +214,7 @@ export const RoomHeader: React.FC<RoomHeaderProps> = ({
       </div>
 
       <div className="px-4 lg:px-6 py-1 min-h-12 flex items-center gap-3 flex-wrap lg:flex-nowrap">
-        {isHost ? (
+        {canControl ? (
           <div className="flex items-center gap-1 rounded-xl bg-surface-2 p-1 shrink-0">
             {PHASES.map((ph) => (
               <button

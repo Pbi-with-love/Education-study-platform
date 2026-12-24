@@ -12,6 +12,7 @@ interface VideoTileProps {
   isMicOn?: boolean;
   avatarUrl: string | null;
   status: ParticipantStatus;
+  connected?: boolean;
 }
 
 export const VideoTile: React.FC<VideoTileProps> = ({
@@ -22,6 +23,7 @@ export const VideoTile: React.FC<VideoTileProps> = ({
   isMicOn = false,
   avatarUrl,
   status,
+  connected = true,
 }) => {
   const videoRef = useRef<HTMLVideoElement | null>(null);
 
@@ -53,9 +55,15 @@ export const VideoTile: React.FC<VideoTileProps> = ({
           </p>
         </div>
         <div className="shrink-0 flex items-center gap-2">
-          <Badge variant={statusCfg.variant} className="whitespace-nowrap">
-            {statusCfg.icon} {statusCfg.label}
-          </Badge>
+          {connected ? (
+            <Badge variant={statusCfg.variant} className="whitespace-nowrap">
+              {statusCfg.icon} {statusCfg.label}
+            </Badge>
+          ) : (
+            <Badge variant="warning" className="whitespace-nowrap">
+              Reconnecting...
+            </Badge>
+          )}
           {isMicOn ? (
             <Mic size={16} className="text-fg" role="img" aria-label="Mic on" />
           ) : (

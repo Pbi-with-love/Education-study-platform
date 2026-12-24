@@ -1,7 +1,7 @@
 import type {
   AuthUser,
   ChatMessage,
-  Participant,
+  LiveParticipant,
   ParticipantStatus,
   PomodoroState,
   ReactionType,
@@ -18,7 +18,7 @@ export interface StudyRoomProps {
   onBackToRooms?: () => void;
 }
 
-export interface RoomParticipant extends Participant {
+export interface RoomParticipant extends LiveParticipant {
   stream?: MediaStream | null;
 }
 
@@ -43,14 +43,10 @@ export interface QuizQuestion {
 
 export type MobileTab = 'people' | 'video' | 'chat';
 
-export interface RoomJoinedInitData {
-  pomodoroState?: PomodoroState | null;
-}
-
 export type {
   AuthUser,
   ChatMessage,
-  Participant,
+  LiveParticipant,
   ParticipantStatus,
   PomodoroState,
   ReactionType,

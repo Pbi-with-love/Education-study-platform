@@ -1,28 +1,27 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import type { FormEvent, RefObject } from 'react';
+import type { FormEvent } from 'react';
 import { MessageSquare, Send } from 'lucide-react';
-import type { ChatMessage, ReactionType } from '@nexus/contracts';
+import type { ReactionType } from '@nexus/contracts';
 import { Button } from '../../../components/ui/button';
 import { Input } from '../../../components/ui/input';
 import { Label } from '../../../components/ui/label';
 import { CHAT_CONTEXTS, CHAT_REACTION_OPTIONS } from '../constants';
 import { formatTime } from '../format';
-import type { MobileTab, ReactionsMap } from '../types';
+import type { RoomMessage } from '../state/roomReducer';
+import type { MobileTab } from '../types';
 
 interface ChatPanelProps {
   isActive?: boolean;
   activeTab: MobileTab;
   chatLocked: boolean;
-  messages: ChatMessage[];
+  messages: RoomMessage[];
   currentUserId: string;
-  reactions: ReactionsMap;
   chatContext: string;
   chatInput: string;
   onChatContextChange: (emoji: string) => void;
   onChatInputChange: (value: string) => void;
   onSendMessage: (event: FormEvent) => void;
   onReaction: (messageId: string, reaction: ReactionType) => void;
-  messagesEndRef: RefObject<HTMLDivElement | null>;
 }
 
 export const ChatPanel: React.FC<ChatPanelProps> = ({
@@ -31,14 +30,12 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
   chatLocked,
   messages,
   currentUserId,
-  reactions,
   chatContext,
   chatInput,
   onChatContextChange,
   onChatInputChange,
   onSendMessage,
   onReaction,
-  messagesEndRef,
 }) => {
   const listRef = useRef<HTMLDivElement | null>(null);
   const isAtBottomRef = useRef(true);
@@ -175,7 +172,7 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
 
               <div className={`flex items-center gap-1 mt-1 flex-wrap ${isOwn ? 'justify-end' : 'pl-8'}`}>
                 {CHAT_REACTION_OPTIONS.map((emoji) => {
-                  const msgReactions = reactions[message.id] || [];
+                  const msgReactions = message.reactions || [];
                   const myReact = msgReactions.find((r) => r.reaction === emoji && r.userId === currentUserId);
                   const count = msgReactions.filter((r) => r.reaction === emoji).length;
                   return (
@@ -204,7 +201,6 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
             </div>
           );
         })}
-        <div ref={messagesEndRef} />
       </div>
 
       {hasUnread && (

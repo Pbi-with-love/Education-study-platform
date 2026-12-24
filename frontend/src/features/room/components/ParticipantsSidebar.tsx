@@ -8,6 +8,7 @@ import type { MobileTab, RoomParticipant } from '../types';
 interface ParticipantsSidebarProps {
   currentUser: AuthUser;
   participants: RoomParticipant[];
+  visibleCount: number;
   isLurking: boolean;
   isHost: boolean;
   myStatus: ParticipantStatus;
@@ -20,6 +21,7 @@ interface ParticipantsSidebarProps {
 export const ParticipantsSidebar: React.FC<ParticipantsSidebarProps> = ({
   currentUser,
   participants,
+  visibleCount,
   isLurking,
   isHost,
   myStatus,
@@ -41,7 +43,7 @@ export const ParticipantsSidebar: React.FC<ParticipantsSidebarProps> = ({
           <Users size={18} className="text-accent shrink-0" aria-hidden="true" />
           Participants
         </p>
-        <p className="text-xs text-fg-muted mt-1">{(isLurking ? 0 : 1) + participants.length} visible in room</p>
+        <p className="text-xs text-fg-muted mt-1">{visibleCount} visible in room</p>
       </div>
 
       <div className="flex-1 min-h-0 overflow-y-auto divide-y divide-line px-4">
@@ -103,7 +105,7 @@ export const ParticipantsSidebar: React.FC<ParticipantsSidebarProps> = ({
           const statusCfg = STATUS_CONFIG[p.status] || STATUS_CONFIG.reading;
           const name = p.displayName || p.username;
           return (
-            <div key={p.socketId} className="py-4 space-y-2">
+            <div key={p.userId} className="py-4 space-y-2">
               <div className="flex items-center gap-3 min-w-0">
                 <div className="size-10 shrink-0 rounded-full overflow-hidden bg-surface-3 border border-line">
                   <img
@@ -121,9 +123,13 @@ export const ParticipantsSidebar: React.FC<ParticipantsSidebarProps> = ({
               </div>
 
               <div className="flex items-center gap-3 flex-wrap">
-                <Badge variant={statusCfg.variant}>
-                  {statusCfg.icon} {statusCfg.label}
-                </Badge>
+                {p.connected ? (
+                  <Badge variant={statusCfg.variant}>
+                    {statusCfg.icon} {statusCfg.label}
+                  </Badge>
+                ) : (
+                  <Badge variant="warning">Reconnecting...</Badge>
+                )}
                 <span className={`inline-flex items-center gap-1 text-xs ${p.isMicOn ? 'text-fg' : 'text-fg-subtle'}`}>
                   {p.isMicOn ? <Mic size={16} aria-hidden="true" /> : <MicOff size={16} aria-hidden="true" />}
                   {p.isMicOn ? 'Mic' : 'Muted'}

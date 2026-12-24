@@ -1,8 +1,9 @@
-import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useRef } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { matchPath, useLocation, useNavigate, useOutlet, useSearchParams } from 'react-router';
 import Sidebar from '../components/layout/Sidebar';
 import Topbar from '../components/layout/Topbar';
+import { RoomProvider, useRoom } from '../features/room';
 import StudyRoom from '../pages/StudyRoom';
 import { useSession } from './session';
 import type { ScreenId } from '../types/ui';
@@ -53,15 +54,15 @@ function getPageTitle(screen: ScreenId): string {
   }
 }
 
-export const AppShell: React.FC = () => {
+const AppShellContent: React.FC = () => {
   const { currentUser, handleLogout } = useSession();
+  const { room } = useRoom();
   const location = useLocation();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const outlet = useOutlet();
   const prefersReducedMotion = useReducedMotion();
 
-  const [activeRoomId, setActiveRoomId] = useState<string | null>(null);
   const pathnameRef = useRef(location.pathname);
   pathnameRef.current = location.pathname;
 
@@ -73,13 +74,8 @@ export const AppShell: React.FC = () => {
   }
   const pageKey = `${location.pathname}:${pageVisitRef.current}`;
 
-  const effectiveActiveRoomId = currentUser ? activeRoomId : null;
-
-  useEffect(() => {
-    if (!currentUser) {
-      setActiveRoomId(null);
-    }
-  }, [currentUser]);
+  const effectiveActiveRoomId = currentUser ? (room?.id ?? null) : null;
+  const prevActiveRoomIdRef = useRef<string | null>(effectiveActiveRoomId);
 
   const roomMatch = matchPath('/rooms/:roomId', location.pathname);
   const urlRoomId = roomMatch?.params.roomId ?? null;
@@ -140,20 +136,22 @@ export const AppShell: React.FC = () => {
     [isExploreRoute, navigate, searchParams, setSearchParams],
   );
 
-  const handleRoomChange = useCallback(
-    (roomId: string | null) => {
-      setActiveRoomId(roomId);
-      if (!isRoomsPath(pathnameRef.current)) return;
+  // Sync URL when active room starts or ends while on a /rooms path
+  useEffect(() => {
+    const prev = prevActiveRoomIdRef.current;
+    prevActiveRoomIdRef.current = effectiveActiveRoomId;
 
-      if (roomId) {
-        navigate(`/rooms/${encodeURIComponent(roomId)}`, { replace: true });
-      } else {
-        navigate('/rooms', { replace: true });
-      }
-    },
-    [navigate],
-  );
+    if (prev === effectiveActiveRoomId) return;
+    if (!isRoomsPath(pathnameRef.current)) return;
 
+    if (effectiveActiveRoomId) {
+      navigate(`/rooms/${encodeURIComponent(effectiveActiveRoomId)}`, { replace: true });
+    } else {
+      navigate('/rooms', { replace: true });
+    }
+  }, [effectiveActiveRoomId, navigate]);
+
+  // Enforce single room: navigating to /rooms/other while in a room replaces back to active room
   useEffect(() => {
     if (
       currentUser &&
@@ -227,7 +225,6 @@ export const AppShell: React.FC = () => {
                 onRequireLogin={() => navigate('/login')}
                 isActive={isRoomsRoute}
                 urlRoomId={urlRoomId}
-                onRoomChange={handleRoomChange}
                 onBackToRooms={() => navigate('/rooms')}
               />
             </div>
@@ -235,5 +232,27 @@ export const AppShell: React.FC = () => {
         </div>
       </div>
     </AppShellContext.Provider>
+  );
+};
+
+export const AppShell: React.FC = () => {
+  const { currentUser, handleSessionLost } = useSession();
+  const navigate = useNavigate();
+
+  const onSessionLost = useCallback(
+    (roomId: string, message: string) => {
+      handleSessionLost(message);
+      navigate('/login', {
+        replace: true,
+        state: { from: `/rooms/${encodeURIComponent(roomId)}`, sessionMessage: message },
+      });
+    },
+    [handleSessionLost, navigate],
+  );
+
+  return (
+    <RoomProvider currentUser={currentUser} onSessionLost={onSessionLost}>
+      <AppShellContent />
+    </RoomProvider>
   );
 };

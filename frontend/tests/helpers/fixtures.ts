@@ -150,7 +150,9 @@ export const fixtureSnapshot = {
   timer: null,
   controllerUserId: 'user-1',
   viewerCount: 0,
-  serverTime: Date.parse('2026-12-20T10:10:00.000Z'),
+  get serverTime() {
+    return Date.now();
+  },
   participants: [fixtureSelfLiveParticipant, fixtureOtherLiveParticipant],
   messages: fixtureJoinResponse.messages.map((m) => ({
     ...m,

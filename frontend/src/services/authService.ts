@@ -1,4 +1,4 @@
-import { http, setAccessToken } from '../lib/http';
+import { http, refreshSession, setAccessToken } from '../lib/http';
 import type {
   AuthResponse,
   LoginPayload,
@@ -45,11 +45,5 @@ export async function getMe(): Promise<MeResponse> {
 }
 
 export async function restoreSession(): Promise<AuthResponse> {
-  const data = await http<AuthResponse>('/api/auth/refresh', {
-    method: 'POST',
-    skipAuthRetry: true,
-  });
-
-  setAccessToken(data.accessToken);
-  return data;
+  return refreshSession();
 }
