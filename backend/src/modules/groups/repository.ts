@@ -5,12 +5,17 @@ export type GroupRow = {
   id: string; name: string; icon: GroupIcon; color: GroupColor; timeZone: string; ownerUserId: string;
   inviteCode: string | null; inviteExpiresAt: Date | null; inviteLive: boolean | null;
 };
+export type ChallengeRow = {
+  id: string; challengerGroupId: string; opponentGroupId: string; startsAt: Date; endsAt: Date; stoppedAt: Date | null;
+};
 export type MemberRow = { userId: string; joinedAt: Date; role: 'owner' | 'moderator' | 'member' };
 type Brief = { id: string; name: string; icon: GroupIcon; color: GroupColor; memberCount: number };
 
 const group = `SELECT id,name,icon,color,time_zone AS "timeZone",owner_user_id AS "ownerUserId",
   invite_code AS "inviteCode",invite_expires_at AS "inviteExpiresAt",
   invite_expires_at>clock_timestamp() AS "inviteLive" FROM study_groups WHERE id=$1`;
+const challenge = `id,challenger_group_id AS "challengerGroupId",opponent_group_id AS "opponentGroupId",
+  starts_at AS "startsAt",ends_at AS "endsAt",stopped_at AS "stoppedAt"`;
 const brief = `g.id,g.name,g.icon,g.color,
   (SELECT count(*)::int FROM group_members c WHERE c.group_id=g.id) AS "memberCount"`;
 
@@ -109,6 +114,59 @@ function methods(db: Database) {
     clearLink(groupId: string) {
       return db.query('UPDATE study_groups SET invite_code=NULL,invite_expires_at=NULL WHERE id=$1 AND invite_code IS NOT NULL',
         [groupId]);
+    },
+    // Monday 00:00 to Monday 00:00 of the week around `at`, on the group's clock.
+    weekOf(groupId: string, at: Date) {
+      return db.query<{ startsAt: Date; endsAt: Date; timeZone: string; goalMinutes: number | null }>(
+        `SELECT monday AT TIME ZONE time_zone AS "startsAt",(monday+interval '7 days') AT TIME ZONE time_zone AS "endsAt",
+           time_zone AS "timeZone",weekly_goal_minutes AS "goalMinutes"
+         FROM (SELECT *,date_trunc('week',$2::timestamptz AT TIME ZONE time_zone) AS monday
+           FROM study_groups WHERE id=$1) g`, [groupId, at]);
+    },
+    setWeeklyGoal(groupId: string, minutes: number | null) {
+      return db.query(
+        'UPDATE study_groups SET weekly_goal_minutes=$2 WHERE id=$1 AND weekly_goal_minutes IS DISTINCT FROM $2::int',
+        [groupId, minutes]);
+    },
+    challengeLink(groupId: string) {
+      return db.query<{ code: string; expiresAt: Date }>(
+        `SELECT challenge_code AS code,challenge_expires_at AS "expiresAt" FROM study_groups
+         WHERE id=$1 AND challenge_expires_at>clock_timestamp()`, [groupId]);
+    },
+    setChallengeLink(groupId: string, code: string) {
+      return db.query<{ expiresAt: Date }>(
+        `UPDATE study_groups SET challenge_code=$2,challenge_expires_at=clock_timestamp()+interval '7 days'
+         WHERE id=$1 RETURNING challenge_expires_at AS "expiresAt"`, [groupId, code]);
+    },
+    clearChallengeLinks(groupIds: string[]) {
+      return db.query(
+        `UPDATE study_groups SET challenge_code=NULL,challenge_expires_at=NULL
+         WHERE id=ANY($1) AND challenge_code IS NOT NULL`, [groupIds]);
+    },
+    challenger(code: string) {
+      return db.query<{ id: string }>(
+        'SELECT id FROM study_groups WHERE challenge_code=$1 AND challenge_expires_at>clock_timestamp()', [code]);
+    },
+    // Only the newest can be running.
+    latestChallenge(groupId: string) {
+      return db.query<ChallengeRow>(
+        `SELECT ${challenge} FROM group_challenges WHERE challenger_group_id=$1 OR opponent_group_id=$1
+         ORDER BY starts_at DESC,id LIMIT 1`, [groupId]);
+    },
+    insertChallenge(challengerId: string, opponentId: string) {
+      return db.query(
+        `INSERT INTO group_challenges(challenger_group_id,opponent_group_id,starts_at,ends_at)
+         SELECT $1,$2,t,t+interval '168 hours' FROM (SELECT clock_timestamp() AS t) x`, [challengerId, opponentId]);
+    },
+    stopChallenge(id: string) {
+      return db.query('UPDATE group_challenges SET stopped_at=clock_timestamp() WHERE id=$1 AND stopped_at IS NULL', [id]);
+    },
+    // The other groups that may still be showing a challenge with this one.
+    challengePartners(groupId: string) {
+      return db.query<{ id: string }>(
+        `SELECT DISTINCT CASE WHEN challenger_group_id=$1 THEN opponent_group_id ELSE challenger_group_id END AS id
+         FROM group_challenges WHERE (challenger_group_id=$1 OR opponent_group_id=$1)
+           AND COALESCE(stopped_at,ends_at)>clock_timestamp()-interval '7 days'`, [groupId]);
     },
     addInvitation(groupId: string, userId: string, invitedBy: string) {
       return db.query('INSERT INTO group_invitations(group_id,user_id,invited_by) VALUES($1,$2,$3)',

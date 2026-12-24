@@ -14,7 +14,7 @@ export type Dependencies = {
   identity: Pick<Identity, 'publicProfiles' | 'ownProfile' | 'timeZone' | 'userIds'>;
   rooms: Pick<Rooms, 'primaryTopics' | 'roomTitles' | 'countJoinedRooms' | 'topicsByIds' | 'groupIdOf'>;
   groups: Pick<Groups, 'group' | 'members' | 'requireMember'>;
-  sessions: Pick<Sessions, 'studySessions' | 'studyDays' | 'studyTotals' | 'openStaySince' | 'sessionUserIds' | 'togetherWeeks'>;
+  sessions: Pick<Sessions, 'studySessions' | 'studyDays' | 'studyTotals' | 'openStaySince' | 'sessionUserIds' | 'togetherWeeks' | 'sharedFocus'>;
   discussion: Pick<Discussion, 'countMessages'>;
   notifyUser: (userId: string, achievement: UnlockedAchievement) => void;
   now?: () => Date;
@@ -117,6 +117,16 @@ export function createProgressService({
   const attendance = ({ userId, payload }: DomainEvent, tx: Database) =>
     live(userId!, new Date(payload.joinedAt as string), tx);
 
+  // Stored once per cycle and never changed; members as they are when the event is handled.
+  async function measureFocus({ roomId, payload }: DomainEvent, tx: Database) {
+    const groupId = await rooms.groupIdOf(roomId!, tx);
+    if (!groupId) return;
+    const { cycleId, startedAt, endedAt } = payload as { cycleId: string; startedAt: string; endedAt: string };
+    const members = (await groups.members(groupId, tx)).map(({ userId, joinedAt }) => ({ userId, since: joinedAt }));
+    const seconds = await sessions.sharedFocus(cycleId, members, tx);
+    if (seconds > 0) await repo.within(tx).addGroupFocus(cycleId, groupId, startedAt, endedAt, seconds);
+  }
+
   // Computed from the stays as they are now, so twice, late or out of order changes nothing.
   async function countGroupWeeks({ roomId, sessionId }: DomainEvent, tx: Database) {
     const groupId = await rooms.groupIdOf(roomId!, tx);
@@ -143,6 +153,7 @@ export function createProgressService({
     'focus.completed': async (event, tx) => {
       const { sessionId, payload } = event;
       await countGroupWeeks(event, tx);
+      await measureFocus(event, tx);
       const since = new Date(payload.startedAt as string);
       const users = (await sessions.sessionUserIds(sessionId!, tx)).toSorted();
       // Lock the whole group before inserting shared achievement definitions.

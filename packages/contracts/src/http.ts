@@ -429,3 +429,21 @@ export interface GroupLastSessionResponse {
   } | null;
 }
 export interface GroupStreakResponse { ok: true; streak: { weeks: number; thisWeek: boolean; timeZone: string } }
+
+export const weeklyGoalSchema = z.object({ minutes: z.number().int().min(30).max(2400).nullable() });
+export const challengeCodeSchema = z.object({ code: inputText().min(1).max(100) });
+export interface GroupWeek { startsAt: string; endsAt: string; timeZone: string; minutes: number; goalMinutes: number | null }
+export interface GroupChallenge {
+  startsAt: string;
+  endsAt: string;
+  state: 'running' | 'ended' | 'stopped';
+  /** Both `minutes` are as of this moment. */
+  asOf: string;
+  us: { minutes: number };
+  them: { name: string; icon: GroupIcon; color: GroupColor; minutes: number };
+  ourMinutesNow: number | null;
+  outcome: 'won' | 'lost' | 'tie' | null;
+}
+export interface ChallengeLink { code: string; expiresAt: string }
+export interface GroupWeekResponse { ok: true; week: GroupWeek }
+export interface GroupChallengeResponse { ok: true; challenge: GroupChallenge | null; link: ChallengeLink | null }

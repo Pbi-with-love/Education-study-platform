@@ -39,6 +39,8 @@ export type ErrorCode =
   | 'GROUP_FULL'
   | 'ALREADY_MEMBER'
   | 'OWNER_MUST_HAND_OVER'
+  | 'CHALLENGE_INVALID'
+  | 'CHALLENGE_RUNNING'
   | 'INTERNAL';
 
 export type AckResult<T = unknown> =

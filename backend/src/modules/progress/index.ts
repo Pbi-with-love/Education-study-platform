@@ -7,5 +7,7 @@ export function createProgressModule({ pool, ...deps }: Dependencies & { pool: P
   const service = createProgressService({ ...deps, repo });
   const { eventHandlers, rebuild } = service;
   const exportData = (userId: string, tx: Database) => repo.within(tx).ownData(userId);
-  return { userRoutes: createUserRoutes(service), groupRoutes: createGroupRoutes(service), eventHandlers, rebuild, exportData };
+  const groupFocus = async (groupId: string, from: Date, to: Date, tx?: Database) =>
+    (await (tx ? repo.within(tx) : repo).groupFocus(groupId, from, to)).rows;
+  return { groupFocus, userRoutes: createUserRoutes(service), groupRoutes: createGroupRoutes(service), eventHandlers, rebuild, exportData };
 }

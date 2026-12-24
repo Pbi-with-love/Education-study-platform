@@ -8,6 +8,16 @@ type Achievement = { code: string; name: string; description: string; rarity: st
 
 function methods(db: Database) {
   return {
+    addGroupFocus(cycleId: string, groupId: string, startedAt: string, endedAt: string, seconds: number) {
+      return db.query(
+        `INSERT INTO group_focus(cycle_id,group_id,started_at,ended_at,seconds) VALUES($1,$2,$3,$4,$5)
+         ON CONFLICT DO NOTHING`, [cycleId, groupId, startedAt, endedAt, seconds]);
+    },
+    groupFocus(groupId: string, from: Date, to: Date) {
+      return db.query<{ startedAt: Date; endedAt: Date; seconds: number }>(
+        `SELECT started_at AS "startedAt",ended_at AS "endedAt",seconds FROM group_focus
+         WHERE group_id=$1 AND ended_at BETWEEN $2 AND $3`, [groupId, from, to]);
+    },
     addGroupWeeks(groupId: string, weeks: string[]) {
       return db.query(
         'INSERT INTO group_weeks(group_id,week_start) SELECT $1,w FROM unnest($2::date[]) w ON CONFLICT DO NOTHING',

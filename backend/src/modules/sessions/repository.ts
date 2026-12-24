@@ -38,6 +38,18 @@ const midnight = (day: string, zone = '$2') => {
   return `CASE WHEN (${earlier}) AT TIME ZONE ${zone} = ${local} THEN ${earlier} ELSE ${local} AT TIME ZONE ${zone} END`;
 };
 
+/** CTEs ending in "pair": when any two of the people ($2 ids, $3 since) were both there. A stay counts to "end". */
+const togetherPairs = (end: string, where: string) => `person AS (
+  SELECT * FROM unnest($2::uuid[], $3::timestamptz[]) AS v(user_id, since)
+), stay AS (
+  SELECT p.user_id, range_agg(tstzrange(GREATEST(p.joined_at, v.since), ${end})) AS m
+  FROM session_participants p JOIN person v USING (user_id)
+  WHERE ${where} AND p.last_seen_at>p.joined_at AND ${end} > GREATEST(p.joined_at, v.since)
+  GROUP BY p.user_id
+), pair AS (
+  SELECT range_agg(x) AS m FROM stay a JOIN stay b ON a.user_id<b.user_id, unnest(a.m * b.m) x
+)`;
+
 function methods(db: Database) {
   return {
     places(roomId: string, userId: string) {
@@ -383,21 +395,27 @@ function methods(db: Database) {
         [userId],
       );
     },
+    // Seconds of a completed focus cycle, while its timer ran, in which at least two of the people were there.
+    async sharedFocus(cycleId: string, people: { userId: string; since: Date }[]) {
+      // A stay that is still open counts to the end of the cycle.
+      const end = 'COALESCE(p.left_at, (SELECT ended_at FROM cycle))';
+      const { rows } = await db.query<{ seconds: number }>(
+        `WITH cycle AS (
+           SELECT id,session_id,ended_at FROM pomodoro_cycles
+           WHERE id=$1 AND cycle_type='focus' AND sync_status='completed'
+         ), run AS (
+           SELECT range_agg(tstzrange(g.started_at,g.ended_at)) AS m
+           FROM cycle c JOIN pomodoro_segments g ON g.cycle_id=c.id
+         ), ${togetherPairs(end, 'p.session_id=(SELECT session_id FROM cycle)')}
+         SELECT COALESCE(round(sum(extract(epoch FROM upper(r)-lower(r)))),0)::int AS seconds
+         FROM unnest((SELECT range_agg(x) FROM pair, unnest(pair.m) x) * (SELECT m FROM run)) r`,
+        [cycleId, people.map(p => p.userId), people.map(p => p.since)]);
+      return rows[0].seconds;
+    },
     // Weeks in which at least two of the people had `minutes` together in this session, in one piece or several.
     async togetherWeeks(sessionId: string, people: { userId: string; since: Date }[], timeZone: string, minutes: number) {
       const { rows } = await db.query<{ week: string }>(
-        `WITH person AS (
-           SELECT * FROM unnest($2::uuid[], $3::timestamptz[]) AS v(user_id, since)
-         ), stay AS (
-           SELECT p.user_id,
-             range_agg(tstzrange(GREATEST(p.joined_at, v.since), COALESCE(p.left_at, p.last_seen_at))) AS m
-           FROM session_participants p JOIN person v USING (user_id)
-           WHERE p.session_id=$1 AND p.last_seen_at>p.joined_at
-             AND COALESCE(p.left_at, p.last_seen_at) > GREATEST(p.joined_at, v.since)
-           GROUP BY p.user_id
-         ), pair AS (
-           SELECT range_agg(x) AS m FROM stay a JOIN stay b ON a.user_id<b.user_id, unnest(a.m * b.m) x
-         ), part AS (
+        `WITH ${togetherPairs('COALESCE(p.left_at, p.last_seen_at)', 'p.session_id=$1')}, part AS (
            SELECT w::date AS week, x * tstzrange(${midnight('w', '$4')}, ${midnight("w + interval '7 days'", '$4')}) AS r
            FROM pair, unnest(pair.m) x CROSS JOIN LATERAL generate_series(
              date_trunc('week', lower(x) AT TIME ZONE $4), date_trunc('week', upper(x) AT TIME ZONE $4),
