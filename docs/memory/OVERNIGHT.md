@@ -6,7 +6,7 @@ Stretch target 25 of 34 insights by morning, run on the normal cycle without ask
 
 ## Only the user can do
 - Change the Supabase database password. It is in plain text in the git history of a public repo (`CLAUDE_AlreadyImplement.md`). Deleting the file does not remove it from history.
-- Apply the new migrations to the remote database after reading them (command in the spec 014 section of STATUS).
+- Apply the new migrations to the remote database after reading them (command in the spec 014 section of STATUS). The list now includes `0011_questions.sql` (spec 024).
 - After migrations 0008 and 0009 are on the remote database, run `npm run progress:rebuild` in `backend/` once (specs 019, 019b); older days show 0 until then.
 
 ## Choices made alone
@@ -86,6 +86,9 @@ Stretch target 25 of 34 insights by morning, run on the normal cycle without ask
 - 15:25: merged 023 (2b1d6aa): session goals and summary; migration 0010; backend only.
 - 15:25: live run of 022 (integrate-4, HEAD 91625ca): PASS; faults only in the frontend, owned by 028, 030 and 040.
 - 16:25: merged 022b (8c5c583): pending chat messages, achievement toast, quiz removed, frontend boundaries and lint; frontend only, no migration.
+- About 16:30 to 18:00: all work stood still because of the Claude usage limit.
+- 18:40: merged 024 (759b19d): questions, votes, accepted answer; migration 0011; backend only; three review rounds; Astra ran out of quota at 16:29 and a Sonnet worker finished.
 
 ## Later / open points
 - The toast for the very first achievement is missed when the award is sent before the socket is connected (2 of 3 live runs; it is in the profile). 028 narrows this; notifications (035, 040) could close it.
+- Tests in `session-summary.test.ts` time out at 12 s under heavy load because of password hashing (024b helps; the test timeout is raised with 025).

@@ -337,9 +337,11 @@ Core chat table for room page and future DM groups.
 | edited_at | timestamptz null |  |
 | deleted_at | timestamptz null | soft delete |
 | created_at | timestamptz |  |
+| question_id | uuid fk questions(id) null | the message answers this question; set null on delete (migration `0011_questions.sql`) |
 
 Indexes:
 
+- `(question_id)` where `question_id` is not null
 - `(room_id, created_at desc)`
 - `(thread_root_message_id, created_at)`
 - `(session_id, created_at)`
@@ -356,6 +358,33 @@ Supports `👍 🤯 ❓`.
 | created_at | timestamptz |  |
 
 Primary key: `(message_id, user_id, reaction_code)`
+
+### `questions`
+
+Questions asked in a session (spec 024, migration `0011_questions.sql`).
+
+| column | type | note |
+|---|---|---|
+| id | uuid pk |  |
+| room_id | uuid fk study_rooms(id) | not null, cascade |
+| session_id | uuid fk room_sessions(id) | not null, cascade |
+| author_user_id | uuid fk users(id) null | set null on delete; never sent for an anonymous question |
+| body | varchar(1000) | not null |
+| is_anonymous | boolean | not null, no default |
+| accepted_message_id | uuid fk room_messages(id) null | set null on delete |
+| created_at | timestamptz | not null |
+
+Indexes: `(session_id, created_at)`, `(author_user_id)`, `(accepted_message_id)`
+
+### `question_votes`
+
+| column | type | note |
+|---|---|---|
+| question_id | uuid fk questions(id) | cascade |
+| user_id | uuid fk users(id) | cascade |
+| created_at | timestamptz | not null |
+
+Primary key: `(question_id, user_id)`
 
 ### `shared_notes` [REMOVED]
 

@@ -40,6 +40,10 @@ Modular monolith since spec 014b. `backend/src` holds only:
 - `sessions/goals.ts`: `goal:set` replaces the sender's list (1-3), `goal:toggle` sets a tick; each command first locks the open session, so goals are frozen once it ends. The first tick records `goal.completed`. A session that ends while the room stays open sends `session:ended`.
 - `sessions/summary.ts`: `GET /api/sessions/:sessionId/summary` (router `sessionRoutes`, mounted at `/api/sessions`), only for someone who attended, computed on read and writing nothing. Feed rows carry `entity_id`, the session id for `session_studied`.
 
+## Questions and the snapshot (spec 024)
+- `discussion/questions.ts` holds questions, votes and accepted answers; an answer is a chat message with `question_id`. The query for sending never returns the author of an anonymous question. `sessions` gets `roomQuestions` and `questionCounts` as ports.
+- The `room:join` snapshot is read at most 3 times, again while goal, question or session-end events went to the socket during the read. Only the events of the last read are replayed after it, the latest per key.
+
 ## FE modules
 `pages/` (Landing, Login, Explore, Dashboard, Profile, StudyRoom: thin page shells), `features/<area>/` (explore, landing, profile, room, see below), `app/` (spec 020: `providers`, `router`, `session`, and `layout`, the app shell), `components/layout` (Sidebar, Topbar), `services/` (API calls; query keys and options in `queries.ts`), `lib/` (http with token refresh, socket, `queryClient`), `types/` (UI-only types; wire types come from `@nexus/contracts`).
 
