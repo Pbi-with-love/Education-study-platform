@@ -10,11 +10,13 @@ const set = (socket: Client, roomId: string, goals: object[]) => ask(socket, 'go
 const tick = (socket: Client, roomId: string, goalId: string, done = true) =>
   ask(socket, 'goal:toggle', { roomId, goalId, done });
 const item = { text: 'one' };
-async function seed(socket: Client, roomId: string) {
-  const events: { goals: Goal[] }[] = [];
-  socket.once('goal:updated', event => events.push(event));
+async function seed(socket: Client, roomId: string, peer?: Client) {
+  const updates = (peer ? [socket, peer] : [socket]).map(client =>
+    waitFor<{ goals: Goal[] }>(client, 'goal:updated'));
   expect(await set(socket, roomId, [item])).toEqual({ ok: true });
-  return events[0].goals[0].id;
+  const [sender, other] = await Promise.all(updates);
+  if (peer) expect(other).toEqual(sender);
+  return sender.goals[0].id;
 }
 const completions = async (session: string) => (await db.query(
   "SELECT room_id,user_id,payload FROM domain_events WHERE type='goal.completed' AND session_id=$1", [session])).rows;
@@ -48,7 +50,8 @@ test('replace, trim, edit, swap 1 and 3 and remove across the room', async () =>
 
 test('bad lists, foreign IDs and repeated ticks are silent and atomic', async () => {
   const { host, guest, ids: { roomId } } = await setup();
-  const id = await seed(host, roomId), foreign = await seed(guest, roomId);
+  const id = await seed(host, roomId, guest), foreign = await seed(guest, roomId, host);
+  expect(foreign).not.toBe(id);
   const before = async () => (await db.query('SELECT *,xmin FROM session_goals WHERE id=$1', [id])).rows;
   const original = await before();
   const log = vi.fn();
@@ -125,8 +128,8 @@ test.each(['double tick','end'])('locked session race %s', async mode => {
 test('snapshot retains departed and returning goals but next session rejects old IDs', async () => {
   const { host, guest, ids } = await setup();
   const { roomId } = ids;
-  const id = await seed(host, roomId);
-  await seed(guest, roomId);
+  const id = await seed(host, roomId, guest);
+  expect(await seed(guest, roomId, host)).not.toBe(id);
   const snapshot = async (socket: Client, lurk = false) => (await ask(socket, 'room:join', { ...ids, lurk })).data;
   const goals = (await snapshot(guest)).goals;
   expect(goals).toHaveLength(2);
