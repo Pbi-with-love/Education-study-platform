@@ -64,9 +64,9 @@ describe('spec 028: Explore filters and Rejoin', () => {
     await user.click(await screen.findByRole('option', { name: option }));
   }
 
-  it('asks for exactly /api/rooms without filters', async () => {
+  it('asks for exactly /api/rooms?sort=for_you without filters', async () => {
     await open();
-    expect(roomCalls().map((c) => c.path)).toEqual(['/api/rooms']);
+    expect(roomCalls().map((c) => c.path)).toEqual(['/api/rooms?sort=for_you']);
   });
 
   it('restores every filter from the URL and sends it to the server', async () => {
@@ -79,6 +79,7 @@ describe('spec 028: Explore filters and Rejoin', () => {
       level: 'advanced',
       state: 'break',
       page: '2',
+      sort: 'for_you',
     });
     expect(searchBox()).toHaveValue('graph');
     expect(screen.getByRole('combobox', { name: 'Topic' })).toHaveTextContent('Algorithms');
@@ -94,14 +95,14 @@ describe('spec 028: Explore filters and Rejoin', () => {
   it('ignores an unknown level, state and page', async () => {
     await open('?level=expert&state=live&page=0');
 
-    expect(roomCalls().map((c) => c.path)).toEqual(['/api/rooms']);
+    expect(roomCalls().map((c) => c.path)).toEqual(['/api/rooms?sort=for_you']);
     expect(screen.queryByRole('button', { name: 'Clear filters' })).not.toBeInTheDocument();
   });
 
   it('keeps an unknown topic visible in its control', async () => {
     await open('?topic=no-such-topic');
 
-    expect(lastQuery()).toEqual({ topic: 'no-such-topic' });
+    expect(lastQuery()).toEqual({ topic: 'no-such-topic', sort: 'for_you' });
     expect(screen.getByRole('combobox', { name: 'Topic' })).toHaveTextContent('no-such-topic');
   });
 
@@ -116,7 +117,7 @@ describe('spec 028: Explore filters and Rejoin', () => {
 
     await choose(filter, option);
 
-    await waitFor(() => expect(lastQuery()).toEqual(query));
+    await waitFor(() => expect(lastQuery()).toEqual({ ...query, sort: 'for_you' }));
     expect(urlQuery()).toEqual(query);
     expect(window.history.length).toBe(entries + 1);
   });
@@ -136,7 +137,7 @@ describe('spec 028: Explore filters and Rejoin', () => {
     await act(async () => {
       await vi.advanceTimersByTimeAsync(300);
     });
-    await waitFor(() => expect(lastQuery()).toEqual({ q: 'gr' }));
+    await waitFor(() => expect(lastQuery()).toEqual({ q: 'gr', sort: 'for_you' }));
     expect(roomCalls()).toHaveLength(before + 1);
     expect(urlQuery()).toEqual({ q: 'gr' });
     expect(searchBox()).toHaveAttribute('maxlength', '100');
@@ -156,7 +157,7 @@ describe('spec 028: Explore filters and Rejoin', () => {
     expect(screen.queryByRole('button', { name: 'Previous' })).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Next' }));
-    await waitFor(() => expect(lastQuery()).toEqual({ level: 'beginner', page: '2' }));
+    await waitFor(() => expect(lastQuery()).toEqual({ level: 'beginner', page: '2', sort: 'for_you' }));
     expect(screen.getByText('Page 2')).toBeInTheDocument();
 
     rooms([fixturePublicRoom], false);

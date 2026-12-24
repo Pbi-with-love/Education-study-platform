@@ -79,12 +79,17 @@ export function installFetchStub(routes: Record<string, RouteHandler> = {}) {
     calls.push(recorded);
 
     const key = routeKey(method, path);
+    const defaultRoomsFallback =
+      method === 'GET' && path === '/api/rooms?sort=for_you'
+        ? routeMap.get(routeKey('GET', '/api/rooms'))
+        : undefined;
     // 'GET /path?*' answers any query string that has no route of its own.
     const anyKey = `${routeKey(method, url.pathname)}?*`;
     const anyQuery = url.search
       ? routeMap.get(anyKey) || routeMap.get(anyKey.toUpperCase())
       : undefined;
-    const queue = routeMap.get(key) || routeMap.get(key.toUpperCase()) || anyQuery;
+    const queue =
+      routeMap.get(key) || routeMap.get(key.toUpperCase()) || defaultRoomsFallback || anyQuery;
     if (!queue || queue.length === 0) {
       throw new Error(`Unexpected fetch request: ${method} ${path}`);
     }

@@ -72,7 +72,7 @@ describe('Explore, Dashboard, and Profile characterization', () => {
     expect(screen.getByText(/Use BFS for unweighted shortest paths/)).toBeInTheDocument();
 
     const paths = stub.calls.map((c) => `${c.method} ${c.path}`);
-    expect(paths).toContain('GET /api/rooms');
+    expect(paths).toContain('GET /api/rooms?sort=for_you');
     expect(paths).toContain('GET /api/topics/trending');
     expect(paths).toContain('GET /api/rooms/knowledge-feed');
   });
