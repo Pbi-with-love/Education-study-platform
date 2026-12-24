@@ -57,7 +57,7 @@ Clients branch on `code`, never on `message`. `packages/contracts` exports the u
 | `RATE_LIMITED` | over 5 chat messages per 5 s per user, or 500 events per 10 s per socket; spec 024: over 5 questions per 60 s per user |
 | `NOT_YOUR_MESSAGE` / `NOT_YOUR_QUESTION` | `message:delete` / `question:delete` from someone who is not its author, the host or a moderator, also when they control the room for now (agreed, spec 026) |
 | `INTERNAL` | unexpected error (logged on the server, details never sent) |
-- Status: agreed (spec 015)
+- Status: implemented (spec 015; notes that name a later spec are not covered)
 
 ### Codes used by HTTP
 | Code | Status | Message |
@@ -163,7 +163,7 @@ Used by HTTP with the status shown, and by the `room:join` ack where marked.
 ### GET /api/rooms/knowledge-feed
 - Request: Bearer
 - Response: 200 `{ ok: true, feed: [{ id, body, createdAt, messageType: 'ai'|'text', roomId, roomTitle, senderName (default 'AI Assistant'), reactionCount: number }] }` (≤10; AI messages or messages with ≥1 reaction; unchanged by spec 004, `'ai'` rows are historic only). Spec 015: only messages of rooms with `visibility = 'public'` and `status` `active` or `archived`; the 10 are picked after that filter
-- Status: agreed (spec 015; without the 015 filter: implemented, spec 001 baseline)
+- Status: implemented (spec 015)
 
 ### POST /api/rooms/:roomId/join
 - Request: Bearer; body optional: `{ inviteCode?: string (≤64) }` (spec 016b; ignored when the user may enter without it)
@@ -343,7 +343,7 @@ Status of every event: implemented (spec 001 baseline); the spec 006 notes below
 - `room:close:error` goes only to a non-host who is in the room.
 - `room:join` applies the same entry rule as `POST /api/rooms/:roomId/join`, so it can also ack `BANNED`, `INVITE_REQUIRED` or `ROOM_FULL`; it opens an attendance row if the user has none (agreed, spec 016). Spec 017: it also opens a session if none is open. With `lurk: true` it opens neither, needs no place (never `ROOM_FULL`), and closes the user's attendance if they have no other visible socket. Spec 025: with `lurk: true` it needs no member row (never `NOT_A_MEMBER`) and takes `inviteCode?` for a private room, sent again on every reconnect (`INVITE_INVALID` if it has expired); `sessionId` is optional.
 - Known limit: the server does not inspect SDP. That a lurker only receives media is kept by the client.
-- Status: agreed (spec 015)
+- Status: implemented (spec 015; notes that name a later spec are not covered)
 
 ### Presence and snapshot
 - `room:join` also takes `status?: 'coding'|'reading'|'stuck'`, so a returning client keeps its status.
