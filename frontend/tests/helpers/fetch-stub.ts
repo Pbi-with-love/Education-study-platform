@@ -14,6 +14,7 @@ export interface StubResponse {
   status?: number;
   body?: unknown;
   rawText?: string;
+  headers?: Record<string, string>;
 }
 
 type RouteHandler = StubResponse | ((req: RecordedFetchCall) => StubResponse | Promise<StubResponse>);
@@ -95,7 +96,7 @@ export function installFetchStub(routes: Record<string, RouteHandler> = {}) {
     return {
       ok: status >= 200 && status < 300,
       status,
-      headers: new Headers({ 'content-type': 'application/json' }),
+      headers: new Headers({ 'content-type': 'application/json', ...res.headers }),
       text: async () => textValue,
       json: async () => (textValue ? JSON.parse(textValue) : {}),
     } as unknown as Response;
