@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import {
-  previewQuerySchema, roomsQuerySchema, createRoomSchema, emptyBodySchema, roomParamsSchema,
+  previewKeySchema, previewQuerySchema, roomsQuerySchema, createRoomSchema, emptyBodySchema, roomParamsSchema,
   inviteParamsSchema, memberParamsSchema, memberCommandSchema,
 } from '@nexus/contracts';
 import { AppError } from '../../platform/appError.ts';
@@ -21,6 +21,7 @@ export function createHttp(service: RoomService, topics: TopicService) {
     }),
   );
   roomRoutes.get('/:slugOrId/preview', route(async (req, res) => {
+    if (!previewKeySchema.safeParse(req.params.slugOrId).success) throw new AppError('ROOM_NOT_FOUND');
     const query = previewQuerySchema.safeParse(req.query);
     if (!query.success) throw new AppError('INVALID_INPUT', query.error.issues[0].message);
     res.json(await service.preview(req.user.id, String(req.params.slugOrId), query.data.inviteCode));

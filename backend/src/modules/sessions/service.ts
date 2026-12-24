@@ -7,7 +7,7 @@ import { roomClosedError, type Rooms, type RoomSessions, type ClosedStays } from
 import type { SessionRepository } from './repository.ts';
 import { recordEvents } from '../../platform/events.ts';
 import type { SessionEvent } from './events.ts';
-import { completeCycles, timerState } from './pomodoro.ts';
+import { completeCycles, timerSnapshot } from './pomodoro.ts';
 export type JoinMessage = {
   questionId: string | null;
   id: string;
@@ -195,8 +195,7 @@ export function createSessionService({
     return {
       sessionId: row.session_id, inside, insideCount: count,
       online: row.session_id ? onlineBySession().get(row.session_id)?.size ?? 0 : 0,
-      state: stateOf(row.cycle_type), phase: await rooms.isChill(roomId) ? null : row.phase ?? 'PROBLEM',
-      timer: timerState(row), serverTime: row.stamp.getTime(),
+      state: stateOf(row.cycle_type), ...timerSnapshot(row, await rooms.isChill(roomId)),
     };
   };
   const liveRooms: RoomSessions['liveRooms'] = async () => {

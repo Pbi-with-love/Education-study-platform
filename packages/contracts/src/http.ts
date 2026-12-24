@@ -1,16 +1,17 @@
+import { inputText } from './text.ts';
 import { z } from 'zod';
 import type { ParticipantStatus, PomodoroCycleType } from './socket.ts';
 
 const required = 'Email and password are required.';
 const titleRequired = 'Room title is required.';
-const text = (field: string) => z.string({ error: field + ' must be a string.' });
+const text = (field: string) => inputText(field + ' must be a string.');
 const limited = (field: string, max: number) =>
   text(field).max(max, field + ' must be at most ' + max + ' characters.').optional();
 const names = { username: limited('username', 50), displayName: limited('displayName', 100) };
 
 export const loginSchema = z.object({
-  email: z.string({ error: required }).min(1, required),
-  password: z.string({ error: required }).min(1, required),
+  email: inputText(required).min(1, required),
+  password: inputText(required).min(1, required),
 });
 export type LoginPayload = z.infer<typeof loginSchema>;
 
@@ -21,7 +22,7 @@ export const registerSchema = loginSchema.extend({
 export type RegisterPayload = z.infer<typeof registerSchema>;
 
 export const createRoomSchema = z.object({
-  title: z.string({ error: titleRequired }).trim().min(1, titleRequired)
+  title: inputText(titleRequired).trim().min(1, titleRequired)
     .max(160, 'Room title must be at most 160 characters.'),
   description: text('description').optional(),
   visibility: z.enum(['public', 'private']).optional(),
@@ -33,11 +34,11 @@ export const createRoomSchema = z.object({
 const roomState = z.enum(['open', 'focusing', 'break']);
 export type RoomState = z.infer<typeof roomState>;
 export const roomsQuerySchema = z.object({
-  topic: z.string().max(100).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/).optional(),
+  topic: inputText().max(100).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/).optional(),
   level: createRoomSchema.shape.difficultyLevel,
   state: roomState.optional(),
-  q: z.string().trim().min(1).max(100).optional(),
-  page: z.string().regex(/^\d+$/).transform(Number).pipe(z.number().int().min(1).max(100)).default(1),
+  q: inputText().trim().min(1).max(100).optional(),
+  page: inputText().regex(/^\d+$/).transform(Number).pipe(z.number().int().min(1).max(100)).default(1),
 });
 export type RoomsQuery = z.infer<typeof roomsQuerySchema>;
 export type CreateRoomPayload = z.infer<typeof createRoomSchema>;
@@ -46,6 +47,7 @@ export const sessionParamsSchema = z.object({ sessionId: z.guid('Invalid session
 export const roomParamsSchema = z.object({ roomId: z.guid('Invalid roomId.').toLowerCase() });
 export const inviteParamsSchema = z.object({ inviteId: z.guid('Invalid inviteId.') });
 export const memberParamsSchema = roomParamsSchema.extend({ userId: z.guid('Invalid userId.').toLowerCase() });
+export const previewKeySchema = inputText();
 export const previewQuerySchema = z.object({ inviteCode: limited('inviteCode', 64) });
 export const joinRoomSchema = previewQuerySchema.extend({ silent: z.boolean().optional() });
 export type JoinRoomPayload = z.infer<typeof joinRoomSchema>;
