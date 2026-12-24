@@ -98,6 +98,9 @@ Stretch target 25 of 34 insights by morning, run on the normal cycle without ask
 - Merged 026b (6fe533a): data export, account deletion, structured logs; backend only, no migration; review PASS in one round. Insights stay 4 of 34.
 - 24/12 23:33: the user had r1-foundation (bb3d114) pushed to main; main was 70cd087 before; later merges reach main only when the user asks.
 - Since 23:27: light process for build, review and ship (user rule).
+- 25/12: merged 028 (0ccdb0f): Focus Mode, breaks, Explore filters, room preview, silent watching; frontend only, no migration. Designed by Opus, begun by Copilot, finished by Sonnet; review PASS in one round; live run with three people.
+- Complete insights: 8 of 34 (E2, E3, S6, S13, E5, E9, E11, E12).
+- Lesson: Copilot auto (GPT-6 Luna) is good for small separate pieces, not for media, state or pages with many old rules.
 
 
 ## Later / open points
@@ -108,9 +111,6 @@ Stretch target 25 of 34 insights by morning, run on the normal cycle without ask
 - Behind a reverse proxy, `trust proxy` must be set at deployment, or all users share one IP and its ten places (024b).
 - If a Redis reply is lost, a correct login can stay counted for up to 15 minutes (024b).
 - A viewer of a public room (any logged-in user) may send `webrtc:*`, because viewers need it to receive video; the server does not check that viewers only receive (025).
-- In a chill room the host still sees the phase buttons (027; fix in 028).
-- Chat looks locked in a break during PROBLEM although the server allows it (027; fix in 028).
-- Viewers must join with `silent: true` (028).
 - A person with a very long history who keeps switching time zones, or joining and leaving, can delay other people's events by tens of seconds: merge pending recomputes per user, or limit the rate (026).
 - The report limit counts refused and repeated tries too (026).
 - 029: a chat message deleted while a history page is under way can come back (027b).
@@ -119,4 +119,12 @@ Stretch target 25 of 34 insights by morning, run on the normal cycle without ask
 - No test for three guards in `identity/account.ts`: `remains`, the second `forgetUser`, the retry (026b).
 - A join, report or room creation racing its own account deletion answers 500 instead of 401 (026b).
 - The reporter's own export loses a "person" report about a user who was deleted (026b).
+- Intermittent e2e failure after the 028 merge: `webrtc-late.spec.ts` "an older tab keeps the video through a drop of both tabs and 20 s of chat" failed 2 of 2 runs (the frame counter of the older tab fell from about 810 to about 10), then passed 4 of 4 (3 here, 1 in the worktree). Cause not found; it may be a real blank in the older tab (028).
+- Repeated lines in the live region (028).
+- A new 25-minute timer shows 25:01 for a moment (028).
+- A chill room's header row holds only a badge (028).
+- The topic is cut at 375 px when someone watches (028).
+- `RoomPreview` is not in `components/preview/` (028).
+- JS chunk over 500 kB; Explore LCP 2.34 s of the 2.5 s allowed (028).
 - 24/12 23:43: the user asked to stop after the spec now running (028). Start and write no further spec (029, 030, 055 and later) until the user says so. The task text for 055 was prepared but never started.
+- 25/12 about 00:55: the user lifted the stop of 23:43 and asked for several specs at once, merged into r1-foundation. Running: 029 and 030 (design), 055 (migration 0014), 032 (migration 0015). The order 055, 055b, 032 was only about shared files. The user's wish for a clearer backend folder layout waits until the parallel backend branches are merged, and for their word on the proposed tree.
