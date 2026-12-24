@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useNavigate } from 'react-router';
+import { useLocation, useNavigate } from 'react-router';
 import type { CreateRoomPayload } from '@nexus/contracts';
 import { Page } from '../components/layout/Page';
 import { errorText } from '../lib/errors';
@@ -29,8 +29,11 @@ const StudyRoom: React.FC<StudyRoomProps> = ({
   onBackToRooms,
 }) => {
   const queryClient = useQueryClient();
+  const location = useLocation();
   const navigate = useNavigate();
   const roomCtx = useRoom();
+  const rawInvite = new URLSearchParams(location.search).get('invite');
+  const inviteCode = rawInvite ? rawInvite.slice(0, 64) : undefined;
 
   const [activeTab, setActiveTab] = useState<MobileTab>('video');
   const [chatInput, setChatInput] = useState('');
@@ -57,7 +60,7 @@ const StudyRoom: React.FC<StudyRoomProps> = ({
   });
 
   const previewQuery = useQuery({
-    ...roomPreviewQueryOptions(urlRoomId ?? ''),
+    ...roomPreviewQueryOptions(urlRoomId ?? '', inviteCode),
     enabled: Boolean(currentUser && urlRoomId && !roomCtx.room && isActive),
   });
   const previewData = urlRoomId ? previewQuery.data : undefined;
@@ -66,14 +69,19 @@ const StudyRoom: React.FC<StudyRoomProps> = ({
     if (!urlRoomId || !resolvedSlug || resolvedSlug === urlRoomId) return;
     // Only while the address is still this room's.
     if (window.location.pathname !== `/rooms/${encodeURIComponent(urlRoomId)}`) return;
-    queryClient.setQueryData(roomPreviewQueryOptions(resolvedSlug).queryKey, previewData);
-    void navigate(`/rooms/${encodeURIComponent(resolvedSlug)}`, { replace: true });
-  }, [navigate, previewData, queryClient, resolvedSlug, urlRoomId]);
+    queryClient.setQueryData(
+      roomPreviewQueryOptions(resolvedSlug, inviteCode).queryKey,
+      previewData,
+    );
+    const search = inviteCode ? `?invite=${encodeURIComponent(inviteCode)}` : '';
+    void navigate(`/rooms/${encodeURIComponent(resolvedSlug)}${search}`, { replace: true });
+  }, [inviteCode, navigate, previewData, queryClient, resolvedSlug, urlRoomId]);
 
   async function handleEnterRoom(
     targetRoomId: string,
     lurk = false,
     wishes?: { camera: boolean; microphone: boolean },
+    code?: string,
   ): Promise<void> {
     if (!currentUser) {
       onRequireLogin?.();
@@ -88,7 +96,7 @@ const StudyRoom: React.FC<StudyRoomProps> = ({
             microphone: getPreference('microphone', false),
           });
     setActiveTab('video');
-    await roomCtx.enterRoom(targetRoomId, lurk, rememberedWishes);
+    await roomCtx.enterRoom(targetRoomId, lurk, rememberedWishes, code);
   }
 
   async function handleCreateRoom(payload: CreateRoomPayload): Promise<void> {
@@ -146,9 +154,9 @@ const StudyRoom: React.FC<StudyRoomProps> = ({
           errorMessage={roomCtx.errorMessage}
           onRetry={() => void previewQuery.refetch()}
           onJoin={(roomId, camera, microphone) =>
-            void handleEnterRoom(roomId, false, { camera, microphone })
+            void handleEnterRoom(roomId, false, { camera, microphone }, inviteCode)
           }
-          onWatch={(roomId) => void handleEnterRoom(roomId, true)}
+          onWatch={(roomId) => void handleEnterRoom(roomId, true, undefined, inviteCode)}
           onBackToRooms={() => {
             roomCtx.cancelPendingJoin();
             setErrorMessage('');

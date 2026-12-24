@@ -168,16 +168,17 @@ const AppShellContent: React.FC<{ skipLobbyRedirectRef: React.MutableRefObject<b
   }, [effectiveActiveRoomId, navigate, skipLobbyRedirectRef]);
 
   // Enforce single room: navigating to /rooms/other while in a room replaces back to active room
+  const hasInviteQuery = new URLSearchParams(location.search).has('invite');
   useEffect(() => {
     if (
       currentUser &&
       effectiveActiveRoomId &&
       isRoomsRoute &&
-      urlRoomId !== effectiveActiveRoomSlug
+      (urlRoomId !== effectiveActiveRoomSlug || hasInviteQuery)
     ) {
       void navigate(`/rooms/${encodeURIComponent(effectiveActiveRoomSlug ?? effectiveActiveRoomId)}`, { replace: true });
     }
-  }, [currentUser, effectiveActiveRoomId, effectiveActiveRoomSlug, isRoomsRoute, navigate, urlRoomId]);
+  }, [currentUser, effectiveActiveRoomId, effectiveActiveRoomSlug, hasInviteQuery, isRoomsRoute, navigate, urlRoomId]);
 
   const contextValue: AppShellContextValue = {
     setScreen,
@@ -263,11 +264,14 @@ export const AppShell: React.FC = () => {
   const skipLobbyRedirectRef = useRef(false);
 
   const onSessionLost = useCallback(
-    (roomId: string, message: string) => {
+    (roomId: string, message: string, inviteCode?: string) => {
       handleSessionLost(message);
+      const from = inviteCode
+        ? `/rooms/${encodeURIComponent(roomId)}?invite=${encodeURIComponent(inviteCode)}`
+        : `/rooms/${encodeURIComponent(roomId)}`;
       void navigate('/login', {
         replace: true,
-        state: { from: `/rooms/${encodeURIComponent(roomId)}`, sessionMessage: message },
+        state: { from, sessionMessage: message },
       });
     },
     [handleSessionLost, navigate],

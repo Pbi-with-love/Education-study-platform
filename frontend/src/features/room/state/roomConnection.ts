@@ -62,6 +62,7 @@ interface JoinParams {
   roomId: string;
   sessionId?: string;
   lurk: boolean;
+  inviteCode?: string;
   mediaState: { isMicOn: boolean; isCameraOn: boolean };
   status: ParticipantStatus;
 }
@@ -299,6 +300,7 @@ export function createRoomConnection(options: RoomConnectionOptions): RoomConnec
         roomId: params.roomId,
         sessionId: params.sessionId,
         lurk: params.lurk,
+        ...(params.inviteCode ? { inviteCode: params.inviteCode } : {}),
         mediaState: sentMedia,
         status: params.status,
       },

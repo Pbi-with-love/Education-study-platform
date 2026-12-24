@@ -114,6 +114,7 @@ interface RoomContextValue {
     targetRoomId: string,
     lurk?: boolean,
     wishes?: { camera: boolean; microphone: boolean },
+    inviteCode?: string,
   ) => Promise<boolean>;
   cancelPendingJoin: () => void;
   leaveCurrentRoom: () => Promise<void>;
@@ -139,7 +140,7 @@ const RoomContext = createContext<RoomContextValue | null>(null);
 
 interface RoomProviderProps {
   currentUser: AuthUser | null;
-  onSessionLost?: (roomId: string, message: string) => void;
+  onSessionLost?: (roomId: string, message: string, inviteCode?: string) => void;
   onStayEnded?: (info: {
     sessionId: string | null;
     cause: StayEndCause;
@@ -204,6 +205,7 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
     null,
   );
   const stayGenRef = useRef(0);
+  const stayInviteCodeRef = useRef<string | undefined>(undefined);
   const shownAchievementsRef = useRef<Set<string>>(new Set());
 
   const localMedia = useLocalMedia({
@@ -334,6 +336,7 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
     localMediaRef.current.stopLocalStream();
     setStreamsBySocketId({});
     setIsClosingRoom(false);
+    stayInviteCodeRef.current = undefined;
   }, [abortOlderFetch]);
 
   // End stay when currentUser changes or logs out
@@ -383,6 +386,7 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
       targetRoomId: string,
       lurk = false,
       wishes = { camera: false, microphone: false },
+      inviteCode?: string,
     ): Promise<boolean> => {
       const user = currentUserRef.current;
       if (!user) return false;
@@ -401,7 +405,7 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
           return false;
         }
 
-        const data = await joinRoom(targetRoomId, lurk);
+        const data = await joinRoom(targetRoomId, lurk, inviteCode);
 
         if (joinAttemptIdRef.current !== myJoinId || currentUserRef.current?.id !== user.id) {
           if (!lurk && data.sessionId) {
@@ -411,6 +415,7 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
         }
 
         cleanupStay();
+        stayInviteCodeRef.current = inviteCode;
 
         dispatch({
           type: 'STAY_START',
@@ -453,6 +458,7 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
             disconnectSocket();
             setStreamsBySocketId({});
             setIsClosingRoom(false);
+            stayInviteCodeRef.current = undefined;
 
             void queryClient.invalidateQueries({ queryKey: ['rooms'] });
             void queryClient.invalidateQueries({ queryKey: ['me'] });
@@ -460,14 +466,15 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
 
             if (reason.kind === 'auth_lost') {
               dispatch({ type: 'STAY_ENDED' });
-              onSessionLostRef.current?.(stayRoomId, reason.message);
+              onSessionLostRef.current?.(stayRoomId, reason.message, lurk ? inviteCode : undefined);
               return;
             }
 
             if (reason.kind === 'lobby') {
               dispatch({ type: 'STAY_ENDED', statusText: reason.message });
               if (isOnRoomsPath()) {
-                if (reason.cause === 'join_refused') {
+                const beforeEntry = Boolean(reason.beforeEntry);
+                if (beforeEntry) {
                   setErrorMessage(reason.message);
                   void queryClient.invalidateQueries({ queryKey: ['rooms', 'preview'] });
                 }
@@ -476,7 +483,7 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
                   cause: reason.cause,
                   isLurking: lurk,
                   message: reason.message,
-                  beforeEntry: reason.cause === 'join_refused',
+                  beforeEntry,
                 });
               } else {
                 toast(reason.message);
@@ -519,13 +526,15 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
               roomId: stayRoomId,
               sessionId: s.sessionId ?? staySessionId ?? undefined,
               lurk,
+              ...(lurk && inviteCode ? { inviteCode } : {}),
               mediaState: { ...localMediaRef.current.mediaStateRef.current },
               status: selfEntry?.status ?? 'reading',
             };
           },
           getOutbox: () => stateRef.current.outbox,
           getHeldMessages: () => stateRef.current.messages,
-          getMessagesPage: getMessages,
+          getMessagesPage: (roomId, before, signal) =>
+            getMessages(roomId, before, signal, inviteCode),
         });
 
         connectionRef.current = conn;
@@ -708,7 +717,7 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
 
     dispatch({ type: 'OLDER_LOAD_START', before });
     try {
-      const res = await getMessages(roomId, before, abort.signal);
+      const res = await getMessages(roomId, before, abort.signal, stayInviteCodeRef.current);
       clearTimeout(timer);
       if (olderFetchRef.current?.abort === abort) {
         olderFetchRef.current = null;
