@@ -74,3 +74,11 @@ Stretch target 25 of 34 insights by morning, run on the normal cycle without ask
 - Specs 055 and 055b written (3c385e6), 056 and the frontend amendments follow. Backend order now: 018, 018b (with the AI clean-up, migration 0006; its chat migration is 0007), 019, 019b, 023 to 026, 026b, 055, 055b, 032 and on.
 - The user decided: old AI chat messages are deleted for good (in 018b's migration).
 - Ask before 055b: may a suspended person still download their data or delete the account (default no)? Who reads a report about the only admin (default: only the room's moderators)? May admins read whole group chats, or only reported messages (default: only reported)?
+
+## Merges after 09:30
+- 10:19: merged 017 (6feb5fd): real attendance, one tile per user, room snapshot.
+- 10:55: merged 018 (3c91c5f): timer and phase in Postgres, one controller per room; migration 0005.
+- 11:21: merged 031d (085be26): hover and press feedback.
+- 11:44: merged 018b (8b6a81a): reliable chat, refresh grace, AI leftovers gone; migrations 0006 (deletes old AI messages) and 0007.
+- 13:42: merged 019 (c493e71): domain events, measured minutes and streak; migration 0008.
+- 14:12: merged 019b (7d4e29c): achievements, skill tree and feed from events; migration 0009. One `npm run progress:rebuild` after 0008 and 0009 is enough.

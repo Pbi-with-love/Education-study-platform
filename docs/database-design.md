@@ -170,7 +170,7 @@ For recommendations like BFS after DFS.
 
 ### `user_topic_progress`
 
-Tracks personal mastery.
+Tracks personal mastery. `progress` replaces a user's rows on every refresh (spec 019b): one per primary topic of the rooms they studied in, with `total_minutes`, `sessions_joined` (different sessions) and `last_studied_at` measured from attendance. `proficiency_score` and `confidence_score` are never written and stay 0.
 
 | column | type | note |
 |---|---|---|
@@ -579,7 +579,7 @@ Supports profile feed like article/tool/resource/guide.
 
 ### `achievements`
 
-Master achievement catalog.
+Master achievement catalog. The rules live in `backend/src/modules/progress/achievements.ts`; a missing row is inserted from them and an existing row is not changed (spec 019b).
 
 | column | type | note |
 |---|---|---|
@@ -595,6 +595,8 @@ Master achievement catalog.
 
 ### `user_achievements`
 
+Awarded by `progress` when a measured value reaches a rule's target, on joining, leaving or finishing a focus cycle, and by `npm run progress:rebuild`. Once each, never taken away; `context_data` is not written.
+
 | column | type | note |
 |---|---|---|
 | id | uuid pk |  |
@@ -607,19 +609,22 @@ Unique key: `(user_id, achievement_id)`
 
 ### `activity_feed`
 
-Denormalized feed for profile/dashboard.
+Denormalized feed for profile/dashboard. `progress` writes the user's own rows (spec 019b): `session_studied` (one per session with at least 1 study minute, updated on return) and `achievement_earned`.
 
 | column | type | note |
 |---|---|---|
 | id | bigserial pk |  |
 | user_id | uuid fk users(id) | feed owner |
 | actor_user_id | uuid fk users(id) | actor |
-| activity_type | varchar(40) | `joined_room`, `earned_badge`, `posted_resource` |
-| entity_type | varchar(40) | `room`, `achievement`, `contribution` |
+| activity_type | varchar(40) | `session_studied`, `achievement_earned` |
+| entity_type | varchar(40) | `session`, `achievement` |
 | entity_id | uuid | related id |
 | summary | text | already-renderable text |
 | metadata | jsonb |  |
 | created_at | timestamptz |  |
+| source_key | varchar(100) | nullable, `session:<id>` or `achievement:<code>` |
+
+Unique key: `(user_id, source_key)`
 
 ---
 

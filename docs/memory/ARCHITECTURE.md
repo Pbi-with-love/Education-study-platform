@@ -33,7 +33,7 @@ Modular monolith since spec 014b. `backend/src` holds only:
 
 ## Events and progress (spec 019)
 - `platform/events.ts` alone names `domain_events`: `recordEvents(tx, …)` writes in the caller's transaction, `processEvents` handles waiting rows one transaction each, giving up after 5 attempts. Ticker job `events`, every 1 s.
-- `sessions` records `session.joined`, `session.left`, `session.ended`, `focus.completed`; `progress` handles `session.left` and `focus.completed`.
+- `sessions` records `session.joined`, `session.left`, `session.ended`, `focus.completed`; `progress` handles `session.joined`, `session.left` and `focus.completed`; one refresh there also fills topic progress, achievements and the activity feed, and records `achievement.unlocked`, whose handler sends `achievement:unlocked` to the user's sockets (spec 019b).
 - `progress` recomputes a user's `user_daily_metrics` from stays and pomodoro segments (`sessions.studyDays`); nothing is estimated. `npm run progress:rebuild -w backend` recomputes everyone.
 
 ## FE modules
