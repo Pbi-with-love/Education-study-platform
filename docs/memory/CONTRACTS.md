@@ -22,7 +22,7 @@ Base URL `http://127.0.0.1:4000` (FE: `VITE_API_BASE_URL`). JSON bodies. `undefi
 - `Room`: `{ id, title, slug, description, roomType, difficultyLevel, visibility, status, hostUserId, hostName, topic, participantCount: number, joinedAt?, lastJoinedAt?, coverImageUrl, activeSessionId, createdAt }` (`joinedAt`/`lastJoinedAt` only present in lobby `history`). Spec 016 adds `maxCapacity: number`. Spec 025 adds `state: 'focusing'|'break'|'open'` (the live timer is a focus, a break, or there is none), and in lists `participantCount` is the number of people online now (no viewers, nobody who dropped)
 - `Participant`: `{ socketId, userId, username, displayName, avatarUrl, headline, level, isMicOn, isCameraOn, isScreenSharing, status: 'coding'|'reading'|'stuck' }`
 - `LiveParticipant` (one per user; agreed, spec 017): `{ userId, username, displayName, avatarUrl, headline, level, role: 'host'|'moderator'|'member', connected: boolean, socketId: string|null, isMicOn, isCameraOn, isScreenSharing, status }`. `socketId` is the user's newest socket, for signalling only. While the user is away for up to 30 s: `connected: false`, `socketId: null`, media `false`, status `'reading'`
-- `RoomSnapshot` (agreed, spec 017): `{ roomId, sessionId: string|null (null: only viewers are there), isLurker, phase, timer: PomodoroState|null, participants: LiveParticipant[] (yourself included unless you lurk), viewerCount: number, messages: [{ id, body, messageType, createdAt, senderUserId, senderName, senderAvatarUrl, reactions: [{ reaction, userId, username }] }] (last 50, oldest first), serverTime: number (ms epoch) }`. Spec 018 adds `controllerUserId: string|null`. Spec 023 adds `goals: [{ userId, goals: Goal[] }]` (everyone with goals in this session, also people who left). Spec 024 adds `questions: Question[]` (newest 100 of this session, oldest first), `myQuestions: { askedIds: string[], votedIds: string[] }` (yours only) and `questionId: string|null` in each message
+- `RoomSnapshot` (agreed, spec 017): `{ roomId, sessionId: string|null (null: only viewers are there), isLurker, phase, timer: PomodoroState|null, participants: LiveParticipant[] (yourself included unless you lurk), viewerCount: number, messages: [{ id, body, messageType, createdAt, senderUserId, senderName, senderAvatarUrl, reactions: [{ reaction, userId, username }] }] (last 50, oldest first), serverTime: number (ms epoch) }`. Spec 018 adds `controllerUserId: string|null`. Spec 023 adds `goals: [{ userId, goals: Goal[] }]` (everyone with goals in this session, also people who left). Spec 024 adds `questions: Question[]` (newest 100 of this session, oldest first), `myQuestions: { askedIds: string[], votedIds: string[] }` (yours only) and `questionId: string|null` in each message. Spec 033 adds `groupId: string|null` (the group this room belongs to)
 - `Question` (agreed, spec 024): `{ id, body, isAnonymous, author: { userId, displayName, avatarUrl } | null, createdAt, voteCount, answerCount, acceptedAnswer: { messageId, body, createdAt, senderUserId, senderName, senderAvatarUrl } | null }`. `author` is always `null` when `isAnonymous`; it is also `null` for a deleted account. The same object goes to everybody
 - `Goal` (agreed, spec 023): `{ id, text, done: boolean }`, in the order the user chose
 - `PomodoroState`: `{ roomId, cycleType: 'focus'|'short_break'|'long_break', endsAt: number(ms epoch)|null, status: 'running'|'paused', remainingMs: number|null }`
@@ -170,6 +170,7 @@ Used by HTTP with the status shown, and by the `room:join` ack where marked.
 - Response: 200 `{ ok: true, room: Room (participantCount: 0), sessionId, unlockedAchievement: { name, description, code, rarity } | null, messages: [{ id, body, messageType, createdAt, senderUserId, senderName, senderAvatarUrl }] }` (last 50, oldest first; opens a session if none is open). Spec 024: each message has `questionId: string|null`
 - Errors: 404 `'Room not found.'`; 409 `'This room is closed.'` when the room's `status` is not `'active'` (archived or paused; no member row, session or session row is written) (spec 010). Spec 016, first match wins, nothing is written: 404 `ROOM_NOT_FOUND`, 409 `ROOM_CLOSED`, 403 `BANNED`, 403 `INVITE_REQUIRED` (room not public, caller neither host nor active member; with a bad code `INVITE_INVALID`, spec 016b), 409 `ROOM_FULL` (never for the host or someone already inside)
 - Joining never changes an existing role (spec 016)
+- Spec 033: a member of the group that the room belongs to never needs an invite, here, in the preview, in `room:join` and for messages
 - Spec 025: `silent?: boolean` in the body. `true`: checks entry without `ROOM_FULL`, writes nothing, makes nobody a member; `sessionId` is `null` if no session is open. Then send `room:join` with `lurk: true`
 - Spec 019b: `unlockedAchievement` is deprecated and always `null`; listen to the socket event `achievement:unlocked`
 - Status: agreed (specs 016, 016b, 019b, 024, 025; without those notes: implemented, specs 001 and 010)
@@ -461,7 +462,7 @@ The Guard column is the spec 001 baseline; the section above adds to it and wins
 - `pomodoro:ended`: `{ roomId, cycleType? }`
 - `room:closed`: `{ roomId, closedByUserId, message: 'The room host has closed this room.' }`
 - `room:close:error`: `{ roomId, message }`
-- `member:removed`: `{ roomId, userId, reason: 'kicked' | 'banned' }`, only to the removed user's sockets in that room, which are then out of the room but still connected; the others get `room:presence` and `room:user-left` (agreed, spec 016b), and `participant:left` (spec 017)
+- `member:removed`: `{ roomId, userId, reason: 'kicked' | 'banned' | 'left_group' }` (`left_group`: they left the group this room belongs to, or were removed from it, spec 033), only to the removed user's sockets in that room, which are then out of the room but still connected; the others get `room:presence` and `room:user-left` (agreed, spec 016b), and `participant:left` (spec 017)
 
 # Release R2: groups, group chat, notifications, notes
 
@@ -556,6 +557,23 @@ All need Bearer. Every path with `:groupId` answers 404 `GROUP_NOT_FOUND` to a n
 - Response: 200 `{ ok: true }`, also when repeated
 - Errors: 403 `NOT_OWNER` (a member, about someone else)
 - Status: agreed (spec 032)
+
+### GET /api/groups/:groupId/room
+- Response: 200 `{ ok: true, room: Room | null }` (the group's active room, with `state` and `participantCount` as in lists)
+- Status: agreed (spec 033)
+
+### POST /api/groups/:groupId/room
+- Request: any member; no body
+- Response: 201 `{ ok: true, room: Room }`, or 200 if it is open already. Private, 12 places, host = the owner of the group. It opens no session; go on with `POST /api/rooms/:roomId/join`
+- Status: agreed (spec 033)
+
+### GET /api/groups/:groupId/last-session
+- Response: 200 `{ ok: true, lastSession: { sessionId, startedAt, endedAt, goalsDone, goalsTotal, questions: { total, answered }, participants: [Person & { focusMinutes }] (group members who attended, by arrival), guestCount } | null }`. The newest ended session of the group's room with at least 1 minute of study; measured, never written by anyone
+- Status: agreed (spec 033)
+
+### GET /api/groups/:groupId/streak
+- Response: 200 `{ ok: true, streak: { weeks: number, thisWeek: boolean, timeZone } }`. A week (Monday to Sunday in the group's time zone) counts when, in one session of the group's room, at least two members were there together for 10 minutes. `weeks` stays until the end of this week if `thisWeek` is false. It moves about 1 s after someone leaves or a focus timer completes
+- Status: agreed (spec 033)
 
 ### Live changes of a group
 - Server → client `group:changed` `{ groupId }`, to every connected socket of all members and of the person it is about, in a room or not: load the group and the list again. A 404 then means: you are no longer in it

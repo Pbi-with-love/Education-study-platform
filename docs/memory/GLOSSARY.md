@@ -74,3 +74,8 @@ One term per line: `Term` — meaning. Same names in specs, tests and code.
 - `Owner` — the one member who runs a group: name, logo, invitations, removing people, handing over. A room has a `Host`, a group has an `Owner` (spec 032).
 - `Invite link` (of a group) — the group's one code, valid 7 days; a new one replaces it. A room's is an `Invite` (spec 032).
 - `Invitation` — the owner's offer to one user, by username, that waits until it is accepted, declined or taken back (`group_invitations`, spec 032).
+- `Group room` — the one active room that belongs to a group: private, members enter without an invite, the owner is its host (spec 033).
+- `Guest` — someone in a group room who is not a member of the group (spec 033).
+- `Together` — time in one session of a group room when at least two members of the group are present (spec 033).
+- `Group week` / `Hit week` — Monday to Sunday in the group's time zone / one with at least 10 minutes together in one session (`group_weeks`, spec 033).
+- `Last session` — the newest ended session of a group with at least 1 minute of study, shown pinned above the group chat; measured, not written (spec 033).
