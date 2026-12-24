@@ -93,7 +93,7 @@ export const RoomHeader: React.FC<RoomHeaderProps> = ({
         : 'text-timer-break';
 
   const mediaToggleClass = (isOn: boolean) =>
-    `size-11 rounded-xl inline-flex items-center justify-center disabled:opacity-60 disabled:pointer-events-none ${
+    `size-11 rounded-xl inline-flex items-center justify-center disabled:opacity-60 disabled:cursor-not-allowed ${
       isOn
         ? 'bg-surface-2 border border-control text-fg hover:bg-surface-2-hover hover:border-fg-muted active:bg-surface-2-active'
         : 'bg-danger-tint text-danger hover:bg-danger hover:text-primary-ink active:bg-danger-active active:text-primary-ink'

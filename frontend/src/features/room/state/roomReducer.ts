@@ -547,6 +547,8 @@ export function roomReducer(state: RoomState, action: RoomAction): RoomState {
       return {
         ...state,
         connection: 'reconnecting',
+        // Old changes are not read again, nor shown inside the reconnect banner.
+        statusLog: [],
         eventQueue: [],
         heldMessageIds:
           state.connection === 'reconnecting'
