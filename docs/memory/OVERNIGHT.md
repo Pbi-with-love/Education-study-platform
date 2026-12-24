@@ -33,3 +33,5 @@ Stretch target 25 of 34 insights by morning, run on the normal cycle without ask
 - Default taken: a moderator may kick or ban another moderator, never the host (spec 016b).
 - Spec 020 failed review twice (false zeros while loading; then a full-page spinner on each refetch, caused by the first fix). A fresh Claude Sonnet 5.6 worker fixed it; round 3 passed.
 - Nobody reads a report about a room host without moderators, or about a group owner: the system has no admin role. The user must decide.
+- 04:50: backend switched to the fallback flow (user agreed): Codex had 10% of its 5-hour window left, 74% of the week. From 016 on, separate Sonnet 5.6 workers write tests, implement and verify; Opus reviews. Back to Astra after the window resets at 08:11.
+- Spec 015b failed review twice (stale cookie could log B in as A, correct logins could lock the IP, a silent Redis hung logins). A fresh Claude Sonnet 5.6 worker has the last fix.
