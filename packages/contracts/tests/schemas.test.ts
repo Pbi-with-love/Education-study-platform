@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import {
   adminReportsQuerySchema, adminUsersQuerySchema, adminActionsQuerySchema, adminRoomsQuerySchema,
-  adminHandleSchema, adminContentSchema, adminRoleSchema, adminReasonSchema,
+  adminSuspensionSchema, adminHandleSchema, adminContentSchema, adminRoleSchema, adminReasonSchema,
   clientEventSchemas, deleteAccountSchema, createRoomSchema, leaveRoomSchema, loginSchema,
   registerSchema, updateProfileSchema, joinRoomSchema, memberCommandSchema,
   onboardingSchema, reportSchema, refreshSchema, messagesQuerySchema, roomsQuerySchema, previewQuerySchema,
@@ -16,6 +16,10 @@ const http = [
   ['admin handle', adminHandleSchema, { status: 'resolved', note: 'a' }, { status: 'open', note: 'a' }],
   ['admin content', adminContentSchema, { hidden: true, reason: 'b' }, { hidden: true, reason: ' ' }],
   ['admin role', adminRoleSchema, { role: 'user', reason: 'c' }, { role: 'host', reason: 'c' }],
+  ['suspended users', adminUsersQuerySchema, { suspended: 'true' }, { suspended: 'false' }],
+  ['suspend', adminSuspensionSchema, { until: '2099-01-01T00:00:00Z', reason: 'a', reportId: crypto.randomUUID() }, { until: 'bad', reason: 'x' }],
+  ['indefinite', adminSuspensionSchema, { until: null, reason: 'a' }, { reason: 'a' }],
+  ['lift and enter', adminReasonSchema, { reason: 'x' }, { reason: 'x', until: null }],
   ['admin close', adminReasonSchema, { reason: 'd'.repeat(500) }, { reason: 'd'.repeat(501) }],
   ['delete account', deleteAccountSchema, { password: 'a' }, { password: '' }],
   ['onboarding', onboardingSchema, { topicIds: [crypto.randomUUID()], level: 'advanced' }, { topicIds: [] }],

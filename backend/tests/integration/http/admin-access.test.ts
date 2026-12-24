@@ -13,6 +13,7 @@ test('gate precedes paths, bad ids, queries and JSON for nobody, user, host, mod
   await db.query("UPDATE users SET role='admin' WHERE id=$1",[admin.user.id]);
   for (const [verb,path] of [['get','reports?status=x'],['patch','reports/bad'],['put','reports/bad/content'],
     ['get','actions?before=x'],['get','users'],['patch','users/bad'],['get','rooms?page=0'],
+    ['put','users/bad/suspension'],['delete','users/bad/suspension'],['post','rooms/bad/entry'],
     ['post','rooms/bad/close'],['get','unknown']] as const) {
     for (const who of [null,user,host,mod,admin]) {
       const request = api[verb]('/api/admin/'+path);
@@ -29,7 +30,7 @@ test('gate precedes paths, bad ids, queries and JSON for nobody, user, host, mod
   expect((await api.get('/api/admin/rooms?q=Graphs').set(admin.auth)).body.rooms).toContainEqual(
     expect.objectContaining({id:room.id,visibility:'private'}));
   const result = await api.get('/api/admin/users?q='+user.user.username.toUpperCase()).set(admin.auth).expect(200);
-  expect(result.body.users).toMatchObject([{person:{userId:user.user.id},role:'user'}]);
+  expect(result.body.users).toMatchObject([{person:{userId:user.user.id},role:'user',suspension:null}]);
   for (const value of ['email','password',user.token]) expect(result.text).not.toContain(value);
   await api.get('/api/rooms/'+room.id+'/access').set(admin.auth).expect(403);
   await db.query("UPDATE users SET role='user' WHERE id=$1",[admin.user.id]);
@@ -62,6 +63,7 @@ test('role constraints and log paging by tied creation time', async () => {
   const rows = (await db.query(`INSERT INTO admin_actions(action,target_type,reason,created_at)
     SELECT 'role.grant','user','test','2090-01-01' FROM generate_series(1,51) RETURNING id`)).rows.map(r=>r.id).sort().reverse();
   const first = (await api.get('/api/admin/actions').set(who.auth).expect(200)).body;
+  expect(first.actions[0].expiresAt).toBeNull();
   expect(first.hasMore).toBe(true);
   expect(first.actions.map((r:{id:string})=>r.id)).toEqual(rows.slice(0,50));
   const next = await api.get('/api/admin/actions?before='+rows[49]).set(who.auth).expect(200);

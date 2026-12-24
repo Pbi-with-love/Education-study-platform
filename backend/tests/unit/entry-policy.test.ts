@@ -46,3 +46,18 @@ describe('entry policy', () => {
     expect(canEnter(room, entrant)).toBe(code);
   });
 });
+
+test('pass matrix across room status, visibility, membership, invites and entry mode', () => {
+  for (const status of ['active','paused','archived'])
+    for (const visibility of ['private','unlisted','public'])
+      for (const memberStatus of [undefined,'active','left','muted','banned'])
+        for (const invite of ['none','valid','invalid'])
+          for (const silent of [true,false]) {
+            const room = {...open,status,visibility};
+            const who = {...outsider,...full,memberStatus,invite,silent};
+            const ordinary = canEnter(room,who);
+            expect(canEnter(room,{...who,hasPass:false})).toBe(ordinary);
+            expect(canEnter(room,{...who,hasPass:true})).toBe(silent && status==='active' ? null : ordinary);
+          }
+  expect(canEnter(undefined,{...outsider,silent:true,hasPass:true})).toBe('ROOM_NOT_FOUND');
+});
