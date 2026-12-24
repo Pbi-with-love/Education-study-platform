@@ -23,7 +23,8 @@ export async function withDeadline<T>(
 }
 
 export function createRedis(url?: string) {
-  const redis = createClient({ url, disableOfflineQueue: true });
+  // ensureRedis reconnects on demand; a second, library-owned loop races it and orphans sockets.
+  const redis = createClient({ url, disableOfflineQueue: true, socket: { reconnectStrategy: false } });
   redis.on('error', (error) => console.error('Redis connection error', error));
 
   // connectTimeout covers only TCP, so an accepted but silent handshake needs its own limit.
@@ -40,7 +41,6 @@ export function createRedis(url?: string) {
 
   async function checkConnection() {
     if (!redis.isOpen) await redis.connect();
-    if (!redis.isReady) throw Error('Redis unavailable');
     await redis.ping();
   }
 
