@@ -1,7 +1,7 @@
 ---
 area: fe
 depends_on: [027, 018b]
-parallel_with: [026, 026b, 031]
+parallel_with: [024b, 026, 026b]
 reads: [docs/memory/CONVENTIONS.md, docs/memory/CONTRACTS.md, docs/memory/ARCHITECTURE.md, frontend/docs/style-guide.md]
 ---
 
@@ -11,29 +11,30 @@ reads: [docs/memory/CONVENTIONS.md, docs/memory/CONTRACTS.md, docs/memory/ARCHIT
 Finish FR-18 in the frontend: a message whose answer got lost is sent again without doubling, and older or missed messages can be loaded (contract: "Reliable chat", `GET /api/rooms/:roomId/messages`).
 
 ## Words used here
-- **Entry:** a message in the outbox of 022b, `sending` or `failed`.
+- **Entry:** a message in the outbox of 022b, `sending` or `failed`, with the `questionId` of 027.
 - **Return:** the snapshot after a drop has been applied and the stay is live again (022).
 - **Held:** the messages the client had just before a return.
 
 ## Acceptance criteria
 
 ### Sending
-- [ ] Every `chat:send`, answers to questions included, carries `clientMessageId`: a UUID made once, when the user presses Send. It replaces the outbox's `localId`.
+- [ ] Every `chat:send`, answers to questions included, carries `clientMessageId`: a UUID made once, when the user presses Send. It replaces the outbox's `localId` (`outbox-1`, ...) and `newLocalId` of `OUTBOX_RETRY`.
 - [ ] An entry is settled only by an ok ack, or by a `chat:new` from me with its `clientMessageId`, whichever comes first, also if it is already `failed`. Bodies are no longer compared to settle anything.
+- [ ] The flag `unconfirmed` on an entry (022b, made a flag by its leftovers) is gone, also from `OUTBOX_ACK_FAIL`. It only decided which failed entry a body may match; an id matches exactly, so a refused and an unanswered entry are settled the same way. Their `reason` still tells them apart.
 - [ ] The ack's `data` is the message. If its `id` is not in the list, it goes in by `createdAt`, after messages of the same time. If it is older than the first message in the list and older ones exist, it is not put in; it comes with its page.
-- [ ] Retry sends the same body, `questionId` and `clientMessageId`. The entry keeps its place and becomes `sending`. A double click sends once.
+- [ ] Retry sends the same body, `questionId` and `clientMessageId`. The entry keeps its place and becomes `sending`. A double click sends once, but a second Retry after another failure works: `retriedIdsRef` in `RoomProvider` blocks an id for good today, which only worked because Retry made a new one.
 - [ ] **After each return the client sends every `sending` entry again by itself, once,** same id, oldest first, each after the answer to the one before. `failed` entries are never sent by themselves.
-- [ ] No answer within 10 s: `failed`, "We could not confirm this message." A refusal shows its reason, as in 022b. `MESSAGE_NOT_FOUND`: "This message has been deleted.", with "Delete" but no "Retry".
+- [ ] No answer within 10 s: `failed`, "We could not confirm this message." (`UNCONFIRMED_MESSAGE`; today a timeout says "Request timed out. Please try again."). A refusal shows its reason, as in 022b. `MESSAGE_NOT_FOUND`: "This message has been deleted.", with "Delete" but no "Retry".
 - [ ] The same text is not drawn twice while a repeat waits for its answer: if the snapshot brought a message of mine that I did not hold, with the same body and `questionId`, the entry is hidden while `sending`. Each such message hides at most one entry. This only hides; the ack still decides.
 
 ### Older messages
 - [ ] While older messages exist, the top of the chat list has a button "Load older messages", at least 44 px high. Scrolling up to within 100 px of the top does the same. One request at a time, only while live. Automatic scrolling never starts one.
 - [ ] A page goes in front of the list in the server's order. The client never sorts pages. A message `id` already in the list is skipped and keeps its live version.
 - [ ] The first visible message stays where it was (2 px), also if a new message arrives in the same moment.
-- [ ] The first snapshot has 50 messages: older ones may exist. Fewer: there are none, and no button. After that `hasMore` decides. When the user has loaded back to the start, the top says "This is the start of the chat."
+- [ ] The first snapshot has 50 messages: older ones may exist. Fewer: there are none, and no button. On this first join today's merge with the messages of the HTTP join stays. After that `hasMore` decides. When the user has loaded back to the start, the top says "This is the start of the chat."
 - [ ] While loading, the button says "Loading..." and keeps focus. If it goes away while focused, focus moves to the start text.
 - [ ] Any failure, or no answer in 10 s: "We could not load older messages." and the button "Try again". Scrolling does not retry.
-- [ ] A new message scrolls the list down only if I was at the bottom (80 px) or sent it myself. Otherwise the list stays, and a button "Go to newest" shows until I am at the bottom. Opening the Chat tab again keeps this state.
+- [ ] A new message scrolls the list down only if I was at the bottom (80 px) or sent it myself. Otherwise the list stays, and a button "Go to newest" shows until I am at the bottom. It replaces today's "New messages", which shows only after an arrival and uses 24 px. Opening the Chat tab again keeps this state.
 
 ### After a drop
 - [ ] The list is always one unbroken stretch that ends at the newest message.
@@ -48,15 +49,15 @@ Finish FR-18 in the frontend: a message whose answer got lost is sent again with
 - [ ] "Older ones are no longer loaded." is replaced: "Showing 2 of 5 answers." and, while older messages exist, the same "Load older messages" button. Without older messages only the count shows.
 
 ### Screen reader and quality
-- [ ] The message list itself is not a live region. One `role="status"` text says "50 older messages loaded." (the number added), the start text, the failure text, or the "You missed more messages" text. Each once per event, never message contents.
+- [ ] The message list itself is not a live region. One polite live text in the chat, after the outbox's own region, says "50 older messages loaded." (the number added), the start text, the failure text, or the "You missed more messages" text. It has `aria-live="polite"` and no `role="status"`: the e2e tests expect the connection strip to be the only status. Each once per event, never message contents.
 - [ ] At 375 px nothing overflows; axe is clean in every new state; everything works by keyboard. No baseline image changes. `architecture.test.ts` and lint pass unchanged.
 
 ## Design
 ```
 features/room/state/history.ts   mergeOlder, insertSent, reaches(page, held), replaceBefore: pure
-features/room/state/roomReducer  outbox by clientMessageId; hasOlder; older: { status: 'idle'|'loading'|'failed', before }; missedSince
+features/room/state/roomReducer.ts  outbox by clientMessageId; held ids instead of knownMessageIdsBeforeDrop; hasOlder; older: { status: 'idle'|'loading'|'failed', before }; missedSince
 features/room/state/roomConnection.ts  repeat of entries and page walk after a return
-features/room/hooks/useChatScroll.ts   position, at bottom, load at the top
+features/room/hooks/useChatScroll.ts   position, at bottom, load at the top; takes over the scroll effects of ChatPanel
 services/roomService.ts          getMessages(roomId, before, signal)
 ```
 - A page result carries its `before` id. The reducer takes it only if `older` is `loading` with that same `before`.
@@ -64,7 +65,10 @@ services/roomService.ts          getMessages(roomId, before, signal)
 - `reaches` is true if the page contains the held message or starts before its `createdAt`, because the held one may have been deleted.
 - Set `overflow-anchor: none` on the list and correct the position in a layout effect by a visible message, not by the total height. Scroll the list itself, without smooth scrolling (`scrollIntoView` can move the page, and its events would load pages).
 - Pages live in the reducer, not in TanStack Query: the live room has one source (CONVENTIONS).
-- Request timeout: `AbortSignal.timeout(10_000)` through the options of `http()`.
+- Request timeout: an `AbortController` with `setTimeout`, passed as `signal` in the options of `http()`, as `doRefreshFetch` in `lib/http.ts` does. Fake timers do not move `AbortSignal.timeout`.
+- `createRoomConnection` gets what it needs for pages and repeats as **optional** options, so the existing tests that build one do not change.
+- `RoomProvider` tells a drop and a timeout apart by comparing `res.message` with our own texts. Let `send` say it in a field instead (`local: 'offline' | 'dropped' | 'timeout'`); 029 greps for such comparisons.
+- Keep in `ChatPanel`: the `<aside>` with "Live Chat", its single `.overflow-y-auto` list and `#room-chat-input`; e2e tests find the chat by them.
 
 ## Decisions (Opus's call, override if wrong)
 - **Automatic repeat, once per return.** The user already pressed Send, and the server now recognises a repeat, so it cannot double. Snapshot and pages do not carry `clientMessageId`, so only a repeat can tell whether the message was saved. Once, because a second silent failure should be visible. This replaces 022b's "no automatic resend".
@@ -72,7 +76,7 @@ services/roomService.ts          getMessages(roomId, before, signal)
 - **One stretch, no gap in the middle.** With a gap marker between old and new messages every rule about order, answers and deletion would need two cases. The gap is always at the top, where the button is.
 - **Read back to the oldest held message, not only over the gap.** One walk fills the gap and also removes messages deleted meanwhile. It costs nothing for people who hold no more than the snapshot.
 - **5 pages (250 messages).** Known cost: someone who had loaded more than that must load the rest again after a drop. Mark it `shortcut: fixed limit, and no virtual list; add one when long chats get slow`.
-- **"Go to newest" is needed** because the list no longer jumps down on every message. It has no counter.
+- **"Go to newest" is needed** because someone who reads old messages has a long way down. It has no counter.
 - **028 waits for this spec:** both change `features/room/**`. **025 must not run at the same time,** because it also edits that folder; either order works.
 
 ## Scope
@@ -90,10 +94,12 @@ Worker commits `test(027b)` red first; tests are read-only after that commit. Fa
 - `frontend/e2e/long-drop.spec.ts`, one test with the fake server and mock API: 20 messages; send one whose ack is lost, and drop at once; 400 more arrive; restore. Then: at most 5 page requests, 300 messages, the "You missed more messages" text, the same `clientMessageId` twice on the wire. Load the rest by keyboard, then by scrolling: every message exactly once, in order, the first visible one within 2 px, the start text. At 375 px: axe, overflow, screenshots `missed.png` and `start.png` in `artifacts/screenshots/027b/`.
 
 **Allowed edits to existing tests, all in `test(027b)`**
-- 022b's `outbox`, `chat-pending` and `e2e/chat-pending`, 027's outbox cases: matching by body, `localId`, Retry at the end of the list, and "failed after a drop" become the rules above.
-- 022's message merge cases in `roomReducer.test.ts`: a snapshot with fewer than 50 messages replaces the list.
-- Exact `chat:send` payloads gain `clientMessageId`; 027's text about answers that are not loaded.
-- `tests/helpers/fixtures.ts`, `tests/helpers/fake-socket.ts`, `e2e/helpers/{fake-socket-io,mock-api}.ts`: `clientMessageId`, ack data, a repeat answered with the first message, a lost ack, and `GET .../messages` from the same message store, 50 per page.
+- `tests/room/outbox.test.ts` (every case builds or reads `localId`) and 027's outbox cases in `goals-questions-state.test.ts`: matching by body, `localId`, the `unconfirmed` flag, Retry at the end of the list, and "failed after a drop" become the rules above. A case that only tests matching by body goes, if `outbox-id.test.ts` has its replacement.
+- `tests/room/chat-pending.test.tsx`: "Retry ... places it at the end" (it keeps its place); a `chat:new` or ack of my own message carries the id that was sent.
+- `e2e/chat-pending.spec.ts`: test 2, the message that was not saved is sent again by itself and shows once, with no "Not sent"; test 3, the text of the timeout, and the late `chat:new` carries the `clientMessageId`. Its screenshots in `artifacts/screenshots/022b/` are restored after the run.
+- `tests/room/roomReducer.test.ts`, "message merge on reconnect": the two cases "overlap" and "no overlap with fewer than 50" lose the messages older than the snapshot. "No overlap with 50" and "same id" stay.
+- `tests/characterization/study-room.test.tsx`: its exact `chat:send` payload gains `clientMessageId`. 027's text about answers that are not loaded.
+- `tests/helpers/fixtures.ts`, `tests/helpers/fake-socket.ts`, `e2e/helpers/{fake-socket-io,mock-api}.ts`: `clientMessageId`, ack data, a repeat answered with the first message, a lost ack, `say` with a `clientMessageId`, a snapshot of at most the newest 50, and `GET .../messages` from the same message store, 50 per page. `redesign-room*.spec.ts` have fake servers of their own, whose HTTP join has 100 messages and whose snapshot has one; they do not change.
 - Runner setup: none.
 
 ## Contract changes
