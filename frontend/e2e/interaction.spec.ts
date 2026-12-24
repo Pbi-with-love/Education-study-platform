@@ -386,7 +386,7 @@ async function auditScreen(page: Page, screenName: string, scopeSelector?: strin
   for (let i = 0; i < count; i++) {
     const loc = page.locator(`[data-int-idx="${i}"]`);
     if (!(await loc.isVisible())) continue;
-    await loc.scrollIntoViewIfNeeded();
+    await loc.evaluate((el) => el.scrollIntoView({ block: 'center', inline: 'nearest' }));
     await parkMouse(page);
 
     const rest = await readElementSnapshot(page, i);
@@ -490,7 +490,7 @@ async function runFullScreenSweep(page: Page, viewport: { width: number; height:
   await loginToExplore(page, viewport);
   if (viewport.width >= 640) {
     await page.locator('#topbar-search').fill('DSA');
-    await expect(page.getByRole('button', { name: 'Clear search' })).toBeVisible();
+    await expect(page.getByRole('banner').getByRole('button', { name: 'Clear search' })).toBeVisible();
   }
   await auditScreen(page, `explore@${tag}`);
   if (viewport.width >= 640) {
@@ -830,7 +830,7 @@ test.describe('Interaction feedback: cursor, hover, press, states (Spec 031d)', 
   }) => {
     test.setTimeout(60_000);
     const checkContrastHoverAndPress = async (loc: Locator, name: string) => {
-      await loc.scrollIntoViewIfNeeded();
+      await loc.evaluate((el) => el.scrollIntoView({ block: 'center', inline: 'nearest' }));
       await loc.evaluate((el) => el.setAttribute('data-axe-target', '1'));
       const box = await loc.boundingBox();
       expect(box, `${name} box`).toBeTruthy();
