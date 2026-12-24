@@ -113,7 +113,7 @@ interface RoomContextValue {
     targetRoomId: string,
     lurk?: boolean,
     wishes?: { camera: boolean; microphone: boolean },
-  ) => Promise<void>;
+  ) => Promise<boolean>;
   cancelPendingJoin: () => void;
   leaveCurrentRoom: () => Promise<void>;
   sendMessage: (body: string, questionId?: string | null) => boolean;
@@ -382,9 +382,9 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
       targetRoomId: string,
       lurk = false,
       wishes = { camera: false, microphone: false },
-    ): Promise<void> => {
+    ): Promise<boolean> => {
       const user = currentUserRef.current;
-      if (!user) return;
+      if (!user) return false;
 
       const myJoinId = ++joinAttemptIdRef.current;
       entryWishesRef.current = wishes;
@@ -397,7 +397,7 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
           await leavePromiseRef.current;
         }
         if (joinAttemptIdRef.current !== myJoinId || currentUserRef.current?.id !== user.id) {
-          return;
+          return false;
         }
 
         const data = await joinRoom(targetRoomId, lurk);
@@ -406,7 +406,7 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
           if (!lurk && data.sessionId) {
             void leaveRoom(data.room.id, data.sessionId).catch(() => {});
           }
-          return;
+          return false;
         }
 
         cleanupStay();
@@ -419,7 +419,7 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
           if (!lurk && data.sessionId) {
             void leaveRoom(data.room.id, data.sessionId).catch(() => {});
           }
-          return;
+          return false;
         }
 
         localMediaRef.current.mediaStateRef.current = {
@@ -548,6 +548,7 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
         setActiveSocket(conn.getActiveSocket());
 
         void queryClient.invalidateQueries({ queryKey: ['me'] });
+        return true;
       } catch (error) {
         if (joinAttemptIdRef.current === myJoinId) {
           setErrorMessage(
@@ -555,6 +556,7 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
           );
           void queryClient.invalidateQueries({ queryKey: ['rooms', 'preview'] });
         }
+        return false;
       } finally {
         if (joinAttemptIdRef.current === myJoinId) {
           setIsJoiningRoom(null);

@@ -1,15 +1,29 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { useNavigate, useSearchParams } from 'react-router';
-import { LoaderCircle } from 'lucide-react';
-import type { AuthUser } from '@nexus/contracts';
+import { AlertCircle, LoaderCircle } from 'lucide-react';
+import type { AuthUser, LastSessionRoom } from '@nexus/contracts';
 import { Page, PageHeader } from '../components/layout/Page';
-import { Badge } from '../components/ui/badge';
 import { Button } from '../components/ui/button';
 import { Card } from '../components/ui/card';
-import { Input } from '../components/ui/input';
-import { parse, toSearch } from '../features/explore/filters';
-import { lastSessionQueryOptions, roomsQueryOptions, trendingTopicsQueryOptions } from '../services/queries';
+import {
+  FilterBar,
+  hasFilters,
+  parse,
+  toSearch,
+  type RoomFilters,
+  KnowledgeFeedSection,
+  Pager,
+  RejoinCard,
+  RoomCard,
+  TrendingTopicsSection,
+} from '../features/explore';
+
+import {
+  knowledgeFeedQueryOptions,
+  lastSessionQueryOptions,
+  roomsQueryOptions,
+  trendingTopicsQueryOptions,
+} from '../services/queries';
 import { getTopics } from '../services/topicService';
 import type { ScreenId } from '../types/ui';
 
@@ -18,169 +32,238 @@ interface ExploreProps {
   currentUser: AuthUser | null;
   searchQuery?: string;
   setSearchQuery?: (query: string) => void;
+  /** The query string of the address. Without it the filters live in the page. */
+  search?: string;
+  onSearchChange?: (search: string, replace: boolean) => void;
+  onOpenRoom?: (slug: string) => void;
+  onCreateRoom?: () => void;
+  rejoin?: {
+    inRoom: boolean;
+    errorMessage: string;
+    enter: (room: LastSessionRoom) => Promise<boolean>;
+  };
 }
 
-const Explore: React.FC<ExploreProps> = ({ setScreen, currentUser: _currentUser }) => {
-  const navigate = useNavigate();
-  const [searchParams, setSearchParams] = useSearchParams();
-  const filters = useMemo(() => parse(searchParams), [searchParams]);
-  const [searchText, setSearchText] = useState(filters.q ?? '');
-  const listHeadingRef = useRef<HTMLHeadingElement | null>(null);
+const TYPING_DELAY_MS = 300;
 
-  useEffect(() => {
-    setSearchText(filters.q ?? '');
-  }, [filters.q]);
+const Explore: React.FC<ExploreProps> = ({
+  search: urlSearch,
+  onSearchChange,
+  onOpenRoom,
+  onCreateRoom,
+  rejoin,
+}) => {
+  const [localSearch, setLocalSearch] = useState('');
+  const search = urlSearch ?? localSearch;
+  const changeSearch = (next: string, replace = false) =>
+    onSearchChange ? onSearchChange(next, replace) : setLocalSearch(next);
+  const filters = useMemo(() => parse(new URLSearchParams(search)), [search]);
+  const headingRef = useRef<HTMLHeadingElement | null>(null);
 
+  // Only a changed q waits, and only the request: the address and the controls are immediate.
+  const [applied, setApplied] = useState(filters);
+  const typing = filters.q !== applied.q;
   useEffect(() => {
-    const timer = window.setTimeout(() => {
-      const next = parse(searchParams);
-      if (searchText === (next.q ?? '')) return;
-      const updated = { ...next, q: searchText || undefined, page: undefined };
-      setSearchParams(toSearch(updated), { replace: true });
-    }, 300);
+    if (!typing) {
+      setApplied(filters);
+      return;
+    }
+    const timer = window.setTimeout(() => setApplied(filters), TYPING_DELAY_MS);
     return () => window.clearTimeout(timer);
-  }, [searchText, searchParams, setSearchParams]);
+  }, [filters, typing]);
+  const queried = typing ? applied : filters;
 
   const roomsQuery = useQuery({
-    ...roomsQueryOptions(filters),
+    ...roomsQueryOptions(queried),
     refetchInterval: 5_000,
+    placeholderData: (previous) => previous,
   });
-  const topicsQuery = useQuery({
-    ...trendingTopicsQueryOptions,
-  });
-  const allTopicsQuery = useQuery({
-    queryKey: ['topics', 'all'],
-    queryFn: getTopics,
-  });
-  const lastSessionQuery = useQuery(lastSessionQueryOptions);
+  const topicsQuery = useQuery({ ...trendingTopicsQueryOptions, refetchInterval: 10_000 });
+  const feedQuery = useQuery({ ...knowledgeFeedQueryOptions, refetchInterval: 10_000 });
+  const allTopicsQuery = useQuery({ queryKey: ['topics', 'all'], queryFn: getTopics });
+  const lastSessionQuery = useQuery({ ...lastSessionQueryOptions, enabled: Boolean(rejoin) });
+  const [rejoinFailed, setRejoinFailed] = useState(false);
+  const [isRejoining, setIsRejoining] = useState(false);
 
   const rooms = roomsQuery.data?.publicRooms ?? [];
-  const topics = topicsQuery.data?.topics ?? [];
-  const allTopics = allTopicsQuery.data?.topics ?? [];
-  const lastSession = lastSessionQuery.data?.room ?? null;
-
-  function updateFilter(key: 'topic' | 'level' | 'state', value: string) {
-    const next = { ...filters, [key]: value || undefined, page: undefined };
-    setSearchParams(toSearch(next), { replace: true });
-  }
-
-  function clearFilters() {
-    setSearchParams('', { replace: true });
-    window.requestAnimationFrame(() => listHeadingRef.current?.focus());
-  }
-
-  const hasFilters = Boolean(filters.q || filters.topic || filters.level || filters.state || (filters.page && filters.page !== 1));
   const page = filters.page ?? 1;
+
+  // An empty page further on (the list shrank) goes back to the first one.
+  const isStalePage =
+    page > 1 && !typing && !roomsQuery.isPlaceholderData && roomsQuery.data?.publicRooms.length === 0;
+  useEffect(() => {
+    if (isStalePage) changeSearch(toSearch({ ...filters, page: undefined }), true);
+  }, [isStalePage]);
+
+  const isFirstLoad =
+    (!roomsQuery.isFetched && !roomsQuery.isPlaceholderData) ||
+    !topicsQuery.isFetched ||
+    !feedQuery.isFetched ||
+    Boolean(rejoin && !lastSessionQuery.isFetched);
+  const hasError = [roomsQuery, topicsQuery, feedQuery].some(
+    (query) => query.isFetched && query.data === undefined,
+  );
+
+  function showList(): void {
+    const heading = headingRef.current;
+    heading?.focus({ preventScroll: true });
+    const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    heading?.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' });
+  }
+
+  function setFilters(next: RoomFilters): void {
+    changeSearch(toSearch(next));
+  }
+
+  function clearFilters(): void {
+    changeSearch('');
+    showList();
+  }
+
+  function typeSearch(value: string): void {
+    const next = new URLSearchParams(search);
+    if (value) next.set('q', value);
+    else next.delete('q');
+    next.delete('page');
+    changeSearch(next.toString(), true);
+  }
+
+  async function handleRejoin(room: LastSessionRoom): Promise<void> {
+    if (!rejoin) return;
+    setRejoinFailed(false);
+    setIsRejoining(true);
+    const entered = await rejoin.enter(room);
+    setIsRejoining(false);
+    if (!entered) {
+      setRejoinFailed(true);
+      void lastSessionQuery.refetch();
+    }
+  }
+
+  if (isFirstLoad) {
+    return (
+      <Page>
+        <div className="flex items-center justify-center py-24">
+          <LoaderCircle className="animate-spin text-primary" size={24} />
+        </div>
+      </Page>
+    );
+  }
+
+  const lastSession = lastSessionQuery.data?.room;
+  const showRejoin =
+    lastSession && !rejoin?.inRoom && (lastSession.join.allowed || lastSession.join.code === 'ROOM_FULL');
+  const topics = topicsQuery.data?.topics ?? [];
+  const q = (filters.q ?? '').toLowerCase();
+  const filteredTopics = q
+    ? topics.filter(
+        (t) => t.name.toLowerCase().includes(q) || (t.category || '').toLowerCase().includes(q),
+      )
+    : topics;
+  const isBusy = typing || roomsQuery.isPlaceholderData;
 
   return (
     <Page>
-      <PageHeader title="Explore the Network" description="Discover active study rooms." />
+      <PageHeader
+        title="Explore the Network"
+        description="Discover active study nodes and trending knowledge clusters."
+      />
 
-      {lastSession && lastSession.join.allowed && (
-        <Card className="mb-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div>
-            <p className="text-sm text-fg-muted">Continue where you left off</p>
-            <h3 className="text-xl font-display font-bold text-fg">{lastSession.title}</h3>
-            <p className="text-sm text-fg-muted">{lastSession.topic ?? 'General'} · {lastSession.participantCount} people online</p>
-          </div>
-          <Button
-            type="button"
-            variant="soft"
-            disabled={!lastSession.join.allowed}
-            onClick={() => {
-              navigate(`/rooms/${encodeURIComponent(lastSession.slug)}`, { replace: true });
-            }}
-          >
-            Rejoin
-          </Button>
-        </Card>
+      {hasError && (
+        <div className="bg-danger-tint text-danger rounded-2xl p-4 flex items-center gap-3 mb-6">
+          <AlertCircle size={20} className="shrink-0" />
+          <p className="text-sm">Failed to load explore data.</p>
+        </div>
       )}
 
-      <section ref={undefined} aria-busy={roomsQuery.isFetching}>
-        <h2 ref={listHeadingRef} tabIndex={-1} className="text-xl font-display font-bold text-fg mb-4">
-          Study rooms
-        </h2>
-        <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 mb-6">
-          <Input
-            className="sm:col-span-1"
-            aria-label="Search rooms"
-            value={searchText}
-            onChange={(event) => setSearchText(event.target.value.slice(0, 100))}
+      <div className="space-y-8 md:space-y-12">
+        {showRejoin && (
+          <RejoinCard
+            room={lastSession}
+            isJoining={isRejoining}
+            errorMessage={rejoinFailed ? rejoin?.errorMessage : undefined}
+            onRejoin={(room) => void handleRejoin(room)}
           />
-          <label className="sr-only" htmlFor="topic-filter">Topic</label>
-          <select id="topic-filter" className="h-12 rounded-xl bg-surface-2 border border-control px-4 text-sm text-fg" value={filters.topic ?? 'all'} onChange={(event) => updateFilter('topic', event.target.value === 'all' ? '' : event.target.value)}>
-            <option value="all">All topics</option>
-            {allTopics.map((topic) => <option key={topic.slug} value={topic.slug}>{topic.name}</option>)}
-            {filters.topic && !allTopics.some((topic) => topic.slug === filters.topic) && <option value={filters.topic}>{filters.topic}</option>}
-          </select>
-          <label className="sr-only" htmlFor="level-filter">Level</label>
-          <select id="level-filter" className="h-12 rounded-xl bg-surface-2 border border-control px-4 text-sm text-fg" value={filters.level ?? 'all'} onChange={(event) => updateFilter('level', event.target.value === 'all' ? '' : event.target.value)}>
-            <option value="all">All levels</option>
-            <option value="beginner">Beginner</option>
-            <option value="intermediate">Intermediate</option>
-            <option value="advanced">Advanced</option>
-          </select>
-          <label className="sr-only" htmlFor="state-filter">State</label>
-          <select id="state-filter" className="h-12 rounded-xl bg-surface-2 border border-control px-4 text-sm text-fg" value={filters.state ?? 'all'} onChange={(event) => updateFilter('state', event.target.value === 'all' ? '' : event.target.value)}>
-            <option value="all">Any state</option>
-            <option value="open">Open</option>
-            <option value="focusing">Focusing</option>
-            <option value="break">On a break</option>
-          </select>
-        </div>
-
-        {hasFilters && (
-          <Button type="button" variant="ghost" onClick={clearFilters} className="mb-4">Clear filters</Button>
         )}
 
-        {roomsQuery.isFetching && <LoaderCircle className="animate-spin mb-4" size={16} aria-label="Loading rooms" />}
-
-        {rooms.length === 0 ? (
-          <Card className="text-center py-8">
-            <p className="text-sm text-fg-muted">{hasFilters ? 'No rooms match these filters.' : 'No public rooms right now.'}</p>
-            <Button type="button" variant="soft" onClick={() => hasFilters ? clearFilters() : navigate('/rooms')} className="mt-4">
-              {hasFilters ? 'Clear filters' : 'Create a room'}
-            </Button>
-          </Card>
-        ) : (
-          <Card className="divide-y divide-line">
-            {rooms.map((room) => (
-              <div key={room.id} className="py-4 first:pt-0 last:pb-0 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div className="min-w-0">
-                  <h3 className="text-base font-bold text-fg">{room.title}</h3>
-                  <p className="text-sm text-fg-muted">{room.topic ?? 'General'} · {room.difficultyLevel} · {room.roomType}</p>
-                  <p className="text-sm text-fg-muted">Hosted by {room.hostName} · {room.participantCount} of {room.maxCapacity} people online</p>
-                </div>
-                <div className="flex items-center gap-3">
-                  <Badge variant={room.state === 'focusing' ? 'primary' : room.state === 'break' ? 'accent' : 'neutral'}>
-                    {room.state === 'focusing' ? 'Focusing' : room.state === 'break' ? 'On a break' : 'Open'}
-                  </Badge>
-                  <Button type="button" variant="soft" aria-label={`View room ${room.title}`} onClick={() => navigate(`/rooms/${encodeURIComponent(room.slug)}`)}>
-                    View room
-                  </Button>
-                </div>
-              </div>
-            ))}
-          </Card>
-        )}
-
-        <div className="flex items-center justify-between mt-6">
-          {page > 1 ? <Button type="button" variant="secondary" onClick={() => setSearchParams(toSearch({ ...filters, page: page - 1 }))}>Previous</Button> : <span />}
-          {(page > 1 || roomsQuery.data?.hasMore) && <span className="text-sm text-fg-muted">Page {page}</span>}
-          {roomsQuery.data?.hasMore && <Button type="button" variant="secondary" onClick={() => setSearchParams(toSearch({ ...filters, page: page + 1 }))}>Next</Button>}
-        </div>
-      </section>
-
-      {topics.length > 0 && (
-        <section className="mt-8">
-          <h2 className="text-xl font-display font-bold text-fg mb-4">Trending topics</h2>
-          <div className="flex flex-wrap gap-2">
-            {topics.map((topic) => (
-              <Button key={topic.slug} type="button" variant="secondary" onClick={() => updateFilter('topic', topic.slug)}>{topic.name}</Button>
-            ))}
+        <section>
+          <div className="flex items-center gap-2 mb-4">
+            <h3
+              ref={headingRef}
+              tabIndex={-1}
+              className="text-xl font-display font-bold text-fg scroll-mt-20"
+            >
+              Study rooms
+            </h3>
+            <span className="size-4 shrink-0">
+              {isBusy && (
+                <LoaderCircle className="animate-spin text-primary" size={16} aria-label="Loading rooms" />
+              )}
+            </span>
           </div>
+          {filters.q && (
+            <p className="text-sm text-fg-muted mb-3 break-words">
+              Showing results for <span className="font-bold text-fg">&quot;{filters.q}&quot;</span>
+            </p>
+          )}
+          <FilterBar
+            search={new URLSearchParams(search).get('q') ?? ''}
+            filters={filters}
+            topics={allTopicsQuery.data?.topics ?? []}
+            onSearchChange={typeSearch}
+            onFilterChange={(change) => setFilters({ ...filters, ...change, page: undefined })}
+            onClear={hasFilters(filters) ? clearFilters : undefined}
+          />
+
+          <div aria-busy={isBusy}>
+            {rooms.length > 0 ? (
+              <Card className="p-0 md:p-0 overflow-hidden">
+                <div className="divide-y divide-line">
+                  {rooms.map((room) => (
+                    <RoomCard key={room.id} room={room} onView={(slug) => onOpenRoom?.(slug)} />
+                  ))}
+                </div>
+              </Card>
+            ) : roomsQuery.data ? (
+              <Card className="py-8 flex flex-col items-center gap-4 text-center">
+                <p className="text-sm text-fg-muted">
+                  {hasFilters(filters)
+                    ? 'No rooms match these filters.'
+                    : 'No public rooms right now.'}
+                </p>
+                <Button
+                  type="button"
+                  variant="soft"
+                  onClick={hasFilters(filters) ? clearFilters : onCreateRoom}
+                >
+                  {hasFilters(filters) ? 'Clear filters' : 'Create a room'}
+                </Button>
+              </Card>
+            ) : null}
+          </div>
+
+          <Pager
+            page={page}
+            hasNext={Boolean(roomsQuery.data?.hasMore) && !isBusy}
+            onPageChange={(next) => {
+              setFilters({ ...filters, page: next === 1 ? undefined : next });
+              showList();
+            }}
+          />
         </section>
-      )}
+
+        <TrendingTopicsSection
+          query={q}
+          topics={topics}
+          filteredTopics={filteredTopics}
+          onTopicPlay={(slug) => {
+            setFilters({ ...filters, topic: slug, page: undefined });
+            showList();
+          }}
+        />
+
+        {!q && <KnowledgeFeedSection knowledgeFeed={feedQuery.data?.feed ?? []} />}
+      </div>
     </Page>
   );
 };

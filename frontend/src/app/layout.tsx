@@ -123,7 +123,7 @@ const AppShellContent: React.FC<{ skipLobbyRedirectRef: React.MutableRefObject<b
           break;
       }
     },
-    [effectiveActiveRoomId, navigate],
+    [effectiveActiveRoomSlug, navigate],
   );
 
   const handleSearch = useCallback(
@@ -135,6 +135,7 @@ const AppShellContent: React.FC<{ skipLobbyRedirectRef: React.MutableRefObject<b
         } else {
           next.delete('q');
         }
+        next.delete('page');
         setSearchParams(next, { replace: true });
       } else {
         void navigate(query ? `/explore?q=${encodeURIComponent(query)}` : '/explore');
