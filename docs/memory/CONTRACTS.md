@@ -23,7 +23,7 @@ Base URL `http://127.0.0.1:4000` (FE: `VITE_API_BASE_URL`). JSON bodies. `undefi
 - `Room`: `{ id, title, slug, description, roomType, difficultyLevel, visibility, status, hostUserId, hostName, topic, participantCount: number, joinedAt?, lastJoinedAt?, coverImageUrl, activeSessionId, createdAt }` (`joinedAt`/`lastJoinedAt` only present in lobby `history`). Spec 016 adds `maxCapacity: number`. Spec 025 adds `state: 'focusing'|'break'|'open'` (the live timer is a focus, a break, or there is none), and in lists `participantCount` is the number of people online now (no viewers, nobody who dropped)
 - `Participant`: `{ socketId, userId, username, displayName, avatarUrl, headline, level, isMicOn, isCameraOn, isScreenSharing, status: 'coding'|'reading'|'stuck' }`
 - `LiveParticipant` (one per user; implemented, spec 017): `{ userId, username, displayName, avatarUrl, headline, level, role: 'host'|'moderator'|'member', connected: boolean, socketId: string|null, isMicOn, isCameraOn, isScreenSharing, status }`. `socketId` is the user's newest socket, for signalling only. While the user is away for up to 30 s: `connected: false`, `socketId: null`, media `false`, status `'reading'`
-- `RoomSnapshot` (implemented, spec 017, except `controllerUserId` and the fields of later specs): `{ roomId, sessionId: string|null (null: only viewers are there), isLurker, phase, timer: PomodoroState|null, participants: LiveParticipant[] (yourself included unless you lurk), viewerCount: number, messages: [{ id, body, messageType, createdAt, senderUserId, senderName, senderAvatarUrl, reactions: [{ reaction, userId, username }] }] (last 50, oldest first), serverTime: number (ms epoch) }`. Spec 018 adds `controllerUserId: string|null`. Spec 023 adds `goals: [{ userId, goals: Goal[] }]` (everyone with goals in this session, also people who left). Spec 024 adds `questions: Question[]` (newest 100 of this session, oldest first), `myQuestions: { askedIds: string[], votedIds: string[] }` (yours only) and `questionId: string|null` in each message. Spec 033 adds `groupId: string|null` (the group this room belongs to)
+- `RoomSnapshot` (implemented, specs 017 and 018, except the fields of later specs): `{ roomId, sessionId: string|null (null: only viewers are there), isLurker, phase, timer: PomodoroState|null, participants: LiveParticipant[] (yourself included unless you lurk), viewerCount: number, messages: [{ id, body, messageType, createdAt, senderUserId, senderName, senderAvatarUrl, reactions: [{ reaction, userId, username }] }] (last 50, oldest first), serverTime: number (ms epoch) }`. Spec 018 adds `controllerUserId: string|null` (implemented). Spec 023 adds `goals: [{ userId, goals: Goal[] }]` (everyone with goals in this session, also people who left). Spec 024 adds `questions: Question[]` (newest 100 of this session, oldest first), `myQuestions: { askedIds: string[], votedIds: string[] }` (yours only) and `questionId: string|null` in each message. Spec 033 adds `groupId: string|null` (the group this room belongs to)
 - `Question` (agreed, spec 024): `{ id, body, isAnonymous, author: { userId, displayName, avatarUrl } | null, createdAt, voteCount, answerCount, acceptedAnswer: { messageId, body, createdAt, senderUserId, senderName, senderAvatarUrl } | null }`. `author` is always `null` when `isAnonymous`; it is also `null` for a deleted account. The same object goes to everybody
 - `Goal` (agreed, spec 023): `{ id, text, done: boolean }`, in the order the user chose
 - `PomodoroState`: `{ roomId, cycleType: 'focus'|'short_break'|'long_break', endsAt: number(ms epoch)|null, status: 'running'|'paused', remainingMs: number|null }`
@@ -54,11 +54,11 @@ Clients branch on `code`, never on `message`. `packages/contracts` exports the u
 | `QUESTION_NOT_FOUND` | a question that is not in the room's current session (agreed, spec 024) |
 | `OWN_QUESTION` | voting on your own question (agreed, spec 024) |
 | `NOT_ASKER` | `question:accept` from someone who neither asked nor controls the room now (agreed, spec 024) |
-| `NOT_CONTROLLER` | a phase or pomodoro event from someone who does not control the room now; message `'Someone else controls the room right now.'` (agreed, spec 018; until then `NOT_HOST`) |
+| `NOT_CONTROLLER` | a phase or pomodoro event from someone who does not control the room now; message `'Someone else controls the room right now.'` (implemented, spec 018) |
 | `RATE_LIMITED` | over 5 chat messages per 5 s per user, or 500 events per 10 s per socket; spec 024: over 5 questions per 60 s per user |
 | `NOT_YOUR_MESSAGE` / `NOT_YOUR_QUESTION` | `message:delete` / `question:delete` from someone who is not its author, the host or a moderator, also when they control the room for now (agreed, spec 026) |
 | `INTERNAL` | unexpected error (logged on the server, details never sent) |
-- Status: implemented (spec 015; notes that name a later spec are not covered)
+- Status: implemented (specs 015, 018; notes that name another later spec are not covered)
 
 ### Codes used by HTTP
 | Code | Status | Message |
@@ -344,12 +344,12 @@ Status of every event: implemented (spec 001 baseline); the spec 006 notes below
 | `room:leave`, `webrtc:*`, `screen-share:*` | anyone in the room, lurkers included; the signalling target must be in the same room (it may be a lurker) | `NOT_IN_ROOM`, `PEER_NOT_FOUND` |
 | `participant:*`, `chat:send`, `reaction:*`, `goal:*` (spec 023), `question:*` (spec 024) | anyone in the room except lurkers | `NOT_IN_ROOM`, `READ_ONLY` |
 | `room:close` | the host, in the room (also while lurking) | `NOT_IN_ROOM`, `NOT_HOST` |
-| `room:phase:set`, `pomodoro:*` | spec 018: whoever controls the room now (see "Timer, phase and control"); before that the host | `NOT_IN_ROOM`, `NOT_CONTROLLER` (before 018 `NOT_HOST`) |
+| `room:phase:set`, `pomodoro:*` | whoever controls the room now (see "Timer, phase and control") | `NOT_IN_ROOM`, `NOT_CONTROLLER` |
 - `room:join` for another room, or with another `lurk` value, first leaves the current one with the effects of `room:leave`.
 - `room:close:error` goes only to a non-host who is in the room.
 - `room:join` applies the same entry rule as `POST /api/rooms/:roomId/join`, so it can also ack `BANNED`, `INVITE_REQUIRED` or `ROOM_FULL`; it opens an attendance row if the user has none (agreed, spec 016). Spec 017: it also opens a session if none is open. With `lurk: true` it opens neither, needs no place (never `ROOM_FULL`), and closes the user's attendance if they have no other visible socket. Spec 025: with `lurk: true` it needs no member row (never `NOT_A_MEMBER`) and takes `inviteCode?` for a private room, sent again on every reconnect (`INVITE_INVALID` if it has expired); `sessionId` is optional.
 - Known limit: the server does not inspect SDP. That a lurker only receives media is kept by the client.
-- Status: implemented (specs 015, 016, 017; other notes that name a later spec are not covered)
+- Status: implemented (specs 015, 016, 017, 018; other notes that name a later spec are not covered)
 
 ### Presence and snapshot
 - `room:join` also takes `status?: 'coding'|'reading'|'stuck'`, so a returning client keeps its status.
@@ -374,7 +374,7 @@ Status of every event: implemented (spec 001 baseline); the spec 006 notes below
 - Control: the host if in the room or away for less than 2 minutes; else the moderator who has been there longest; else the person who has been there longest. Only connected people count. `room:close` stays with the host.
 - Server → client `room:controller` `{ roomId, controllerUserId: string|null }`: after people or roles change, and every 10 s. It may repeat the same value.
 - When the session ends while viewers stay: `pomodoro:ended { roomId }` if a timer was cancelled, and `room:phase:changed` with `PROBLEM`.
-- Status: agreed (spec 018)
+- Status: implemented (spec 018)
 
 ### Chat lock, phases and room types
 - Phases (spec 025): `PROBLEM`, `DISCUSSION`, `SOLUTION`, `SUMMARY`, in any order.
