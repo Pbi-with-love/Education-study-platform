@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useState } from 'react';
-import { getLastSession, getRoomLobby } from '../../../services/roomService';
-import type { AuthUser, LastSessionRoom, Room } from '@nexus/contracts';
+import { useCallback, useMemo, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import type { AuthUser } from '@nexus/contracts';
+import { lastSessionQueryOptions, roomLobbyQueryOptions } from '../../../services/queries';
 import { initialCreateForm } from '../constants';
 import type { CreateRoomFormState } from '../types';
 
@@ -10,47 +11,46 @@ export interface UseLobbyOptions {
   active?: boolean;
 }
 
-export function useLobby({ currentUser, onError, active = true }: UseLobbyOptions) {
-  const [lobby, setLobby] = useState<{ publicRooms: Room[]; history: Room[] }>({
-    publicRooms: [],
-    history: [],
-  });
-  const [lastSession, setLastSession] = useState<LastSessionRoom | null>(null);
+export function useLobby({ currentUser, onError: _onError, active = true }: UseLobbyOptions) {
   const [lurkModeRoomId, setLurkModeRoomId] = useState<string | null>(null);
   const [createForm, setCreateForm] = useState<CreateRoomFormState>(initialCreateForm);
-  const [isLobbyLoading, setIsLobbyLoading] = useState(false);
+  const [isManualLoading, setIsManualLoading] = useState(false);
   const [isCreatingRoom, setIsCreatingRoom] = useState(false);
 
+  const enabled = Boolean(currentUser) && active;
+
+  const lobbyQuery = useQuery({
+    ...roomLobbyQueryOptions,
+    enabled,
+  });
+
+  const lastSessionQuery = useQuery({
+    ...lastSessionQueryOptions,
+    enabled,
+  });
+
+  const refetchLobby = lobbyQuery.refetch;
+  const refetchLastSession = lastSessionQuery.refetch;
+
   const loadLobby = useCallback(async () => {
-    setIsLobbyLoading(true);
+    setIsManualLoading(true);
     try {
-      const [lobbyData, lastSessionData] = await Promise.allSettled([
-        getRoomLobby(),
-        getLastSession(),
-      ]);
-
-      if (lobbyData.status === 'fulfilled') {
-        setLobby({
-          publicRooms: lobbyData.value.publicRooms || [],
-          history: lobbyData.value.history || [],
-        });
-      }
-      if (lastSessionData.status === 'fulfilled') {
-        setLastSession(lastSessionData.value.room ?? null);
-      }
-    } catch (error) {
-      const message = error instanceof Error && error.message ? error.message : 'Unable to load room lobby.';
-      onError?.(message);
+      await Promise.allSettled([refetchLobby(), refetchLastSession()]);
     } finally {
-      setIsLobbyLoading(false);
+      setIsManualLoading(false);
     }
-  }, [onError]);
+  }, [refetchLobby, refetchLastSession]);
 
-  useEffect(() => {
-    if (currentUser && active) {
-      void loadLobby();
-    }
-  }, [currentUser, active, loadLobby]);
+  const lobby = useMemo(
+    () => ({
+      publicRooms: lobbyQuery.data?.publicRooms || [],
+      history: lobbyQuery.data?.history || [],
+    }),
+    [lobbyQuery.data],
+  );
+
+  const lastSession = lastSessionQuery.data?.room ?? null;
+  const isLobbyLoading = lobbyQuery.isLoading || lastSessionQuery.isLoading || isManualLoading;
 
   return {
     lobby,

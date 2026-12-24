@@ -1,4 +1,5 @@
-import React, { useEffect, useState } from 'react';
+import React from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { motion } from 'motion/react';
 import {
   Sparkles,
@@ -13,17 +14,14 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import {
-  getUserAchievements,
-  getUserMetrics,
-  getUserProfile,
-  getUserSkillTree,
-} from '../services/userService';
+  userAchievementsQueryOptions,
+  userMetricsQueryOptions,
+  userProfileQueryOptions,
+  userSkillTreeQueryOptions,
+} from '../services/queries';
 import type {
   AuthUser,
   SkillNode,
-  UserAchievement,
-  UserMetricsResponse,
-  UserProfile,
   WeeklyMinutesItem,
 } from '@nexus/contracts';
 
@@ -85,39 +83,23 @@ const CATEGORY_COLORS: Record<string, string> = {
 };
 
 const Dashboard: React.FC<DashboardProps> = ({ currentUser: _currentUser }) => {
-  const [metrics, setMetrics] = useState<UserMetricsResponse | null>(null);
-  const [achievements, setAchievements] = useState<UserAchievement[]>([]);
-  const [profile, setProfile] = useState<UserProfile | null>(null);
-  const [skills, setSkills] = useState<SkillNode[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
+  const metricsQuery = useQuery(userMetricsQueryOptions);
+  const achievementsQuery = useQuery(userAchievementsQueryOptions);
+  const profileQuery = useQuery(userProfileQueryOptions);
+  const skillsQuery = useQuery(userSkillTreeQueryOptions);
 
-  useEffect(() => {
-    let cancelled = false;
-    async function load(): Promise<void> {
-      setLoading(true);
-      setError('');
-      try {
-        const [metricsRes, achievementsRes, profileRes, skillsRes] = await Promise.allSettled([
-          getUserMetrics(),
-          getUserAchievements(),
-          getUserProfile(),
-          getUserSkillTree(),
-        ]);
-        if (cancelled) return;
-        if (metricsRes.status === 'fulfilled') setMetrics(metricsRes.value);
-        if (achievementsRes.status === 'fulfilled') setAchievements(achievementsRes.value.achievements || []);
-        if (profileRes.status === 'fulfilled') setProfile(profileRes.value.user || null);
-        if (skillsRes.status === 'fulfilled') setSkills(skillsRes.value.skills || []);
-      } catch {
-        if (!cancelled) setError('Failed to load dashboard data.');
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    }
-    load();
-    return () => { cancelled = true; };
-  }, []);
+  const metrics = metricsQuery.data ?? null;
+  const achievements = achievementsQuery.data?.achievements ?? [];
+  const profile = profileQuery.data?.user ?? null;
+  const skills = skillsQuery.data?.skills ?? [];
+  const isPending =
+    metricsQuery.isPending &&
+    achievementsQuery.isPending &&
+    profileQuery.isPending &&
+    skillsQuery.isPending;
+  const hasError = [metricsQuery, achievementsQuery, profileQuery, skillsQuery].some(
+    (q) => q.isError && q.data === undefined,
+  );
 
   const chartData = buildWeeklyChart(metrics?.weeklyMinutes || []);
   const totalMinutes = metrics?.totalMinutes ?? 0;
@@ -134,7 +116,7 @@ const Dashboard: React.FC<DashboardProps> = ({ currentUser: _currentUser }) => {
     { label: 'Current Streak', value: metrics?.currentStreak ?? 0, sub: 'Days', icon: Flame, color: 'text-orange-400' },
   ];
 
-  if (loading) {
+  if (isPending) {
     return (
       <div className="p-8 flex items-center justify-center min-h-[40vh]">
         <LoaderCircle className="animate-spin text-blue-400" size={32} />
@@ -156,8 +138,8 @@ const Dashboard: React.FC<DashboardProps> = ({ currentUser: _currentUser }) => {
         </button>
       </header>
 
-      {error && (
-        <div className="mb-6 glass rounded-2xl p-4 text-red-300 text-sm">{error}</div>
+      {hasError && (
+        <div className="mb-6 glass rounded-2xl p-4 text-red-300 text-sm">Failed to load dashboard data.</div>
       )}
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 md:gap-8 mb-6 md:mb-8">

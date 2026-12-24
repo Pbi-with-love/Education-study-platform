@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { createRoom, joinRoom, leaveRoom } from '../services/roomService';
 import { disconnectSocket, getSocket } from '../lib/socket';
 import type { ClientToServerEvents, Room, UnlockedAchievement } from '@nexus/contracts';
@@ -12,11 +13,20 @@ import { useChat } from '../features/study-room/hooks/useChat';
 import { usePomodoro } from '../features/study-room/hooks/usePomodoro';
 import { useRoomSocket } from '../features/study-room/hooks/useRoomSocket';
 import { UnauthenticatedView } from '../features/study-room/components/UnauthenticatedView';
+import { JoinRoomView } from '../features/study-room/components/JoinRoomView';
 import { StudyLobby } from '../features/study-room/components/StudyLobby';
 import { ActiveRoomView } from '../features/study-room/components/ActiveRoomView';
 import type { MobileTab, StudyRoomProps } from '../features/study-room/types';
 
-const StudyRoom: React.FC<StudyRoomProps> = ({ currentUser, onRequireLogin, isActive = true }) => {
+const StudyRoom: React.FC<StudyRoomProps> = ({
+  currentUser,
+  onRequireLogin,
+  isActive = true,
+  urlRoomId = null,
+  onRoomChange,
+  onBackToRooms,
+}) => {
+  const queryClient = useQueryClient();
   const [activeTab, setActiveTab] = useState<MobileTab>('video');
   const [isJoiningRoom, setIsJoiningRoom] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState('');
@@ -41,11 +51,16 @@ const StudyRoom: React.FC<StudyRoomProps> = ({ currentUser, onRequireLogin, isAc
   useEffect(() => { roomRef.current = currentRoom; }, [currentRoom]);
   useEffect(() => { sessionRef.current = currentSessionId; }, [currentSessionId]);
   useEffect(() => { socketRef.current = socket; }, [socket]);
+  useEffect(() => { setErrorMessage(''); }, [urlRoomId]);
 
   const isHost = Boolean(currentRoom && currentUser && currentRoom.hostUserId === currentUser.id);
   const roomId = currentRoom?.id ?? null;
 
-  const lobbyState = useLobby({ currentUser, onError: setErrorMessage, active: isActive && !currentRoom });
+  const lobbyState = useLobby({
+    currentUser,
+    onError: setErrorMessage,
+    active: isActive && !currentRoom && !urlRoomId,
+  });
   const localMedia = useLocalMedia({ socket, roomId, onError: setErrorMessage });
   const chat = useChat({ socket, roomId, sessionId: currentSessionId, currentUserId: currentUser?.id ?? null });
   const pomodoro = usePomodoro({ socket, roomId, sessionId: currentSessionId, onStatusMessage: setRoomStatusMessage });
@@ -82,8 +97,12 @@ const StudyRoom: React.FC<StudyRoomProps> = ({ currentUser, onRequireLogin, isAc
       webRtc.teardownPeers();
       localMedia.stopLocalStream();
       disconnectSocket();
+      void queryClient.invalidateQueries({ queryKey: ['rooms'] });
+      void queryClient.invalidateQueries({ queryKey: ['me'] });
       resetRoomUi();
+      setIsLurking(false);
       setRoomStatusMessage(message);
+      onRoomChange?.(null);
     },
     onStatusMessage: setRoomStatusMessage,
     onError: setErrorMessage,
@@ -152,6 +171,9 @@ const StudyRoom: React.FC<StudyRoomProps> = ({ currentUser, onRequireLogin, isAc
         setAchievementToast(data.unlockedAchievement);
         setTimeout(() => setAchievementToast(null), 6000);
       }
+
+      void queryClient.invalidateQueries({ queryKey: ['me'] });
+      onRoomChange?.(data.room.id);
     } catch (error) {
       setErrorMessage(error instanceof Error && error.message ? error.message : 'Unable to join room.');
     } finally {
@@ -171,6 +193,7 @@ const StudyRoom: React.FC<StudyRoomProps> = ({ currentUser, onRequireLogin, isAc
       const data = await createRoom(lobbyState.createForm);
       lobbyState.setCreateForm(initialCreateForm);
       await lobbyState.loadLobby();
+      void queryClient.invalidateQueries({ queryKey: ['topics'] });
       await enterRoom(data.room.id);
     } catch (error) {
       setErrorMessage(error instanceof Error && error.message ? error.message : 'Unable to create room.');
@@ -205,12 +228,28 @@ const StudyRoom: React.FC<StudyRoomProps> = ({ currentUser, onRequireLogin, isAc
     webRtc.teardownPeers();
     localMedia.stopLocalStream();
     disconnectSocket();
+    void queryClient.invalidateQueries({ queryKey: ['rooms'] });
+    void queryClient.invalidateQueries({ queryKey: ['me'] });
     resetRoomUi();
     setIsLurking(false);
     setRoomStatusMessage('You left the room. Pick up another session whenever you are ready.');
+    onRoomChange?.(null);
   }
 
   if (!currentUser) return <UnauthenticatedView onRequireLogin={onRequireLogin} />;
+  if (!currentRoom && urlRoomId) {
+    return (
+      <JoinRoomView
+        isJoining={isJoiningRoom === urlRoomId}
+        errorMessage={errorMessage}
+        onJoin={() => void enterRoom(urlRoomId)}
+        onBackToRooms={() => {
+          setErrorMessage('');
+          onBackToRooms?.();
+        }}
+      />
+    );
+  }
   if (!currentRoom) {
     return (
       <StudyLobby

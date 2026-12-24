@@ -1,0 +1,239 @@
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
+import { matchPath, useLocation, useNavigate, useOutlet, useSearchParams } from 'react-router';
+import Sidebar from '../components/layout/Sidebar';
+import Topbar from '../components/layout/Topbar';
+import StudyRoom from '../pages/StudyRoom';
+import { useSession } from './session';
+import type { ScreenId } from '../types/ui';
+
+interface AppShellContextValue {
+  setScreen: (screen: ScreenId) => void;
+  searchQuery: string;
+  onSearch: (query: string) => void;
+}
+
+const AppShellContext = createContext<AppShellContextValue | null>(null);
+
+export function useAppShell(): AppShellContextValue {
+  const ctx = useContext(AppShellContext);
+  if (!ctx) {
+    throw new Error('useAppShell must be used within AppShell');
+  }
+  return ctx;
+}
+
+function isRoomsPath(pathname: string): boolean {
+  return Boolean(matchPath('/rooms', pathname) || matchPath('/rooms/:roomId', pathname));
+}
+
+function getScreenFromPath(pathname: string): ScreenId {
+  if (pathname === '/explore') return 'explore';
+  if (pathname === '/dashboard') return 'dashboard';
+  if (pathname === '/profile') return 'profile';
+  if (isRoomsPath(pathname)) return 'study';
+  if (pathname === '/login' || pathname === '/register') return 'login';
+  return 'landing';
+}
+
+function getPageTitle(screen: ScreenId): string {
+  switch (screen) {
+    case 'login':
+      return 'Secure Access';
+    case 'explore':
+      return 'Network Explorer';
+    case 'dashboard':
+      return 'Performance Dashboard';
+    case 'profile':
+      return 'Neural Profile';
+    case 'study':
+      return 'Active Study Room';
+    default:
+      return '';
+  }
+}
+
+export const AppShell: React.FC = () => {
+  const { currentUser, handleLogout } = useSession();
+  const location = useLocation();
+  const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const outlet = useOutlet();
+
+  const [activeRoomId, setActiveRoomId] = useState<string | null>(null);
+  const pathnameRef = useRef(location.pathname);
+  pathnameRef.current = location.pathname;
+
+  const prevPathnameRef = useRef(location.pathname);
+  const pageVisitRef = useRef(0);
+  if (prevPathnameRef.current !== location.pathname) {
+    prevPathnameRef.current = location.pathname;
+    pageVisitRef.current += 1;
+  }
+  const pageKey = `${location.pathname}:${pageVisitRef.current}`;
+
+  const effectiveActiveRoomId = currentUser ? activeRoomId : null;
+
+  useEffect(() => {
+    if (!currentUser) {
+      setActiveRoomId(null);
+    }
+  }, [currentUser]);
+
+  const roomMatch = matchPath('/rooms/:roomId', location.pathname);
+  const urlRoomId = roomMatch?.params.roomId ?? null;
+  const isRoomsRoute = isRoomsPath(location.pathname);
+  const isExploreRoute = location.pathname === '/explore';
+  const currentScreen = getScreenFromPath(location.pathname);
+  const showChrome =
+    Boolean(currentUser) &&
+    (isExploreRoute ||
+      location.pathname === '/dashboard' ||
+      location.pathname === '/profile' ||
+      isRoomsRoute);
+
+  const searchQuery = isExploreRoute ? (searchParams.get('q') ?? '') : '';
+
+  const setScreen = useCallback(
+    (screen: ScreenId) => {
+      switch (screen) {
+        case 'landing':
+          navigate('/');
+          break;
+        case 'login':
+          navigate('/login');
+          break;
+        case 'explore':
+          navigate('/explore');
+          break;
+        case 'dashboard':
+          navigate('/dashboard');
+          break;
+        case 'profile':
+          navigate('/profile');
+          break;
+        case 'study':
+          navigate(
+            effectiveActiveRoomId ? `/rooms/${encodeURIComponent(effectiveActiveRoomId)}` : '/rooms',
+          );
+          break;
+      }
+    },
+    [effectiveActiveRoomId, navigate],
+  );
+
+  const handleSearch = useCallback(
+    (query: string) => {
+      if (isExploreRoute) {
+        const next = new URLSearchParams(searchParams);
+        if (query) {
+          next.set('q', query);
+        } else {
+          next.delete('q');
+        }
+        setSearchParams(next, { replace: true });
+      } else {
+        navigate(query ? `/explore?q=${encodeURIComponent(query)}` : '/explore');
+      }
+    },
+    [isExploreRoute, navigate, searchParams, setSearchParams],
+  );
+
+  const handleRoomChange = useCallback(
+    (roomId: string | null) => {
+      setActiveRoomId(roomId);
+      if (!isRoomsPath(pathnameRef.current)) return;
+
+      if (roomId) {
+        navigate(`/rooms/${encodeURIComponent(roomId)}`, { replace: true });
+      } else {
+        navigate('/rooms', { replace: true });
+      }
+    },
+    [navigate],
+  );
+
+  useEffect(() => {
+    if (
+      currentUser &&
+      effectiveActiveRoomId &&
+      isRoomsRoute &&
+      urlRoomId !== effectiveActiveRoomId
+    ) {
+      navigate(`/rooms/${encodeURIComponent(effectiveActiveRoomId)}`, { replace: true });
+    }
+  }, [currentUser, effectiveActiveRoomId, isRoomsRoute, navigate, urlRoomId]);
+
+  const contextValue: AppShellContextValue = {
+    setScreen,
+    searchQuery,
+    onSearch: handleSearch,
+  };
+
+  if (!currentUser) {
+    return <AppShellContext.Provider value={contextValue}>{outlet}</AppShellContext.Provider>;
+  }
+
+  return (
+    <AppShellContext.Provider value={contextValue}>
+      <div className={showChrome ? 'min-h-screen flex' : undefined}>
+        {showChrome && (
+          <Sidebar
+            currentScreen={currentScreen}
+            setScreen={setScreen}
+            onLogout={handleLogout}
+          />
+        )}
+
+        <div className={showChrome ? 'flex-1 md:ml-20 min-w-0' : undefined}>
+          {showChrome && (
+            <Topbar
+              title={getPageTitle(currentScreen)}
+              currentScreen={currentScreen}
+              setScreen={setScreen}
+              currentUser={currentUser}
+              onLogout={handleLogout}
+              searchQuery={searchQuery}
+              onSearch={handleSearch}
+            />
+          )}
+
+          <div
+            role={showChrome ? 'main' : undefined}
+            className={showChrome ? 'min-h-[calc(100vh-80px)]' : undefined}
+          >
+            {!showChrome ? (
+              outlet
+            ) : (
+              <AnimatePresence mode="popLayout">
+                {!isRoomsRoute && outlet && (
+                  <motion.div
+                    key={pageKey}
+                    initial={{ opacity: 0, y: 20 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -20 }}
+                    transition={{ duration: 0.3 }}
+                  >
+                    {outlet}
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            )}
+
+            {/* StudyRoom stays mounted for the whole login to preserve room connection */}
+            <div className={isRoomsRoute ? '' : 'hidden'}>
+              <StudyRoom
+                currentUser={currentUser}
+                onRequireLogin={() => navigate('/login')}
+                isActive={isRoomsRoute}
+                urlRoomId={urlRoomId}
+                onRoomChange={handleRoomChange}
+                onBackToRooms={() => navigate('/rooms')}
+              />
+            </div>
+          </div>
+        </div>
+      </div>
+    </AppShellContext.Provider>
+  );
+};

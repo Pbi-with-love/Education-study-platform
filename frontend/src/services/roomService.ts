@@ -21,13 +21,13 @@ export function createRoom(payload: CreateRoomPayload): Promise<CreateRoomRespon
 }
 
 export function joinRoom(roomId: string): Promise<JoinRoomResponse> {
-  return http<JoinRoomResponse>(`/api/rooms/${roomId}/join`, {
+  return http<JoinRoomResponse>(`/api/rooms/${encodeURIComponent(roomId)}/join`, {
     method: 'POST',
   });
 }
 
 export function leaveRoom(roomId: string, sessionId: string): Promise<LeaveRoomResponse> {
-  return http<LeaveRoomResponse>(`/api/rooms/${roomId}/leave`, {
+  return http<LeaveRoomResponse>(`/api/rooms/${encodeURIComponent(roomId)}/leave`, {
     method: 'POST',
     body: JSON.stringify({ sessionId }),
   });
