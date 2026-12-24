@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import jwt from 'jsonwebtoken';
 
 import type { config as settings } from '../../platform/config.ts';
-import type { createRedis } from '../../platform/redis.ts';
+import { withDeadline, type createRedis } from '../../platform/redis.ts';
 export const REFRESH_TTL_SECONDS = 60 * 60 * 24 * 7;
 type Identity = { id: string; email: string; username: string };
 export function createTokens({
@@ -41,9 +41,9 @@ export function createTokens({
       { expiresIn: REFRESH_TTL_SECONDS },
     );
 
-    await client.set(`refresh:${jti}`, user.id, {
+    await withDeadline(client, client.set(`refresh:${jti}`, user.id, {
       EX: REFRESH_TTL_SECONDS,
-    });
+    }));
 
     return token;
   }
@@ -58,12 +58,12 @@ export function createTokens({
 
   async function revokeRefreshTokenByJti(jti: string) {
     const client = await ensureRedis();
-    await client.del(`refresh:${jti}`);
+    await withDeadline(client, client.del(`refresh:${jti}`));
   }
 
   async function findRefreshSession(jti: string) {
     const client = await ensureRedis();
-    return client.get(`refresh:${jti}`);
+    return withDeadline(client, client.get(`refresh:${jti}`));
   }
 
   return {

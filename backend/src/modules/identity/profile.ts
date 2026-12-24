@@ -1,6 +1,6 @@
 import type { AuthRepository } from './repository.ts';
 import type { Database } from '../../platform/db.ts';
-import { HttpError } from '../../platform/httpError.ts';
+import { AppError } from '../../platform/appError.ts';
 export type PublicProfile = { username: string; displayName: string; avatarUrl: string | null };
 export function defaultAvatarUrl(seed: string) {
   return `https://api.dicebear.com/7.x/avataaars/svg?seed=${seed}`;
@@ -22,7 +22,7 @@ export function createProfileService(repo: AuthRepository) {
     const userResult = await repo.profile(userId);
 
     if (userResult.rowCount === 0) {
-      throw new HttpError('User not found.', 404);
+      throw new AppError('USER_NOT_FOUND');
     }
 
     const row = userResult.rows[0];
@@ -56,11 +56,11 @@ export function createProfileService(repo: AuthRepository) {
       result = username === undefined ? await update(repo) : await repo.transaction(update);
     } catch (error) {
       if (username !== undefined && (error as { code?: string }).code === '23505')
-        throw new HttpError('Username is already taken.', 409);
+        throw new AppError('USERNAME_TAKEN');
       throw error;
     }
     if (result.rowCount === 0) {
-      throw new HttpError('User not found.', 404);
+      throw new AppError('USER_NOT_FOUND');
     }
 
     const row = result.rows[0];

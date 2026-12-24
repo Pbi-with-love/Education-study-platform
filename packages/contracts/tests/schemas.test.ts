@@ -9,7 +9,7 @@ const http = [
   ['register', registerSchema, credentials, { ...credentials, password: '1234567' }],
   ['login', loginSchema, { email: 'a', password: 'b' }, { ...credentials, email: '' }],
   ['create room', createRoomSchema, { title: 'Study' }, { title: '   ' }],
-  ['leave room', leaveRoomSchema, { sessionId: 's' }, { sessionId: '' }],
+  ['leave room', leaveRoomSchema, { sessionId: crypto.randomUUID() }, { sessionId: '' }],
   ['update profile', updateProfileSchema, { bio: '' }, { username: null }],
 ] as const;
 
@@ -76,4 +76,40 @@ test('socket identifiers, media and size limits', () => {
   expect(clientEventSchemas['chat:send'].safeParse({ ...session, body: 'x'.repeat(4001) }).success).toBe(false);
   expect(clientEventSchemas['pomodoro:start'].safeParse({ ...room, durationMinutes: 181 }).success).toBe(false);
   expect(clientEventSchemas['webrtc:offer'].safeParse({ ...offer, targetSocketId: 'x'.repeat(65) }).success).toBe(false);
+});
+
+for (const [schema, input, message] of [
+  [registerSchema, {}, 'Email and password are required.'],
+  [loginSchema, { email: 'a', password: '' }, 'Email and password are required.'],
+  [registerSchema, { ...credentials, password: 'short' }, 'Password must be at least 8 characters.'],
+  [createRoomSchema, { title: '  ' }, 'Room title is required.'],
+] as const) {
+  test(message, () => {
+    expect(schema.safeParse(input).error?.issues[0].message).toBe(message);
+  });
+}
+
+for (const [schema, base, field, limit] of [
+  [registerSchema, credentials, 'username', 50],
+  [registerSchema, credentials, 'displayName', 100],
+  [updateProfileSchema, {}, 'username', 50],
+  [updateProfileSchema, {}, 'displayName', 100],
+  [updateProfileSchema, {}, 'headline', 150],
+  [createRoomSchema, {}, 'title', 160],
+  [createRoomSchema, { title: 'a' }, 'topic', 100],
+] as const) {
+  test(field + ' length boundary', () => {
+    const input = (n: number) => ({ ...base, [field]: 'a'.repeat(n) });
+    expect(schema.safeParse(input(limit)).success).toBe(true);
+    expect(schema.safeParse(input(limit + 1)).error?.issues[0].message).toMatch(new RegExp(field, 'i'));
+  });
+}
+
+test('room enums and session UUIDs', () => {
+  for (const roomType of ['focus', 'discussion', 'mixed', 'private'])
+    for (const difficultyLevel of ['beginner', 'intermediate', 'advanced'])
+      createRoomSchema.parse({ title: 'a', roomType, difficultyLevel });
+  for (const field of ['roomType', 'difficultyLevel'])
+    expect(createRoomSchema.safeParse({ title: 'a', [field]: 'bad' }).success).toBe(false);
+  expect(leaveRoomSchema.safeParse({ sessionId: 's' }).success).toBe(false);
 });

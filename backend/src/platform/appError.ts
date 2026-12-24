@@ -1,6 +1,11 @@
 import type { ErrorCode } from '@nexus/contracts';
 
-const messages: Record<ErrorCode, string> = {
+const messages: Partial<Record<ErrorCode, string>> = {
+  UNAUTHENTICATED: 'Invalid or expired access token.',
+  INVALID_CREDENTIALS: 'Invalid credentials.',
+  USER_NOT_FOUND: 'User not found.',
+  EMAIL_TAKEN: 'Email is already registered.',
+  USERNAME_TAKEN: 'Username is already taken.',
   INVALID_INPUT: 'Invalid input.',
   NOT_IN_ROOM: 'You are not in this room.',
   NOT_A_MEMBER: 'You are not a member of this room.',
@@ -16,10 +21,25 @@ const messages: Record<ErrorCode, string> = {
   INTERNAL: 'Something went wrong.',
 };
 
+const statuses: Partial<Record<ErrorCode, number>> = {
+  INVALID_INPUT: 400,
+  UNAUTHENTICATED: 401,
+  INVALID_CREDENTIALS: 401,
+  NOT_HOST: 403,
+  USER_NOT_FOUND: 404,
+  ROOM_NOT_FOUND: 404,
+  ROOM_CLOSED: 409,
+  EMAIL_TAKEN: 409,
+  USERNAME_TAKEN: 409,
+  RATE_LIMITED: 429,
+};
+
 export class AppError extends Error {
   readonly code: ErrorCode;
-  constructor(code: ErrorCode, message = messages[code]) {
+  readonly status: number;
+  constructor(code: ErrorCode, message = messages[code] ?? code, status = statuses[code] ?? 500) {
     super(message);
+    this.status = status;
     this.code = code;
   }
 }
