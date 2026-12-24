@@ -14,5 +14,8 @@ One term per line: `Term` — meaning. Same names in specs, tests and code.
 - `Knowledge feed` — reacted messages (and historic AI messages) across rooms (`GET /api/rooms/knowledge-feed`).
 - `Repository` — BE module that holds SQL only; services call it, never the db pool.
 - `Composition root` — `backend/src/server.ts`: reads config once and wires repositories, services, app and socket server.
-- `Unused tables` — the 21 tables removed from `schema.sql` in spec 004 (to be redesigned); `npm run db:drop-unused` drops them from an existing DB.
+- `Unused tables` — the 21 tables removed from the schema in spec 004 (to be redesigned); already dropped from the user's DB, and the drop script is removed by spec 014.
 - `Characterization test` — a black-box test that pins today's behaviour so a refactor can prove it changed nothing.
+- `Migration` — a numbered SQL file in `backend/migrations/`, run once by `npm run db:migrate` and never edited after merge (spec 014).
+- `Baseline` — migration `0001`: the schema as it was in `schema.sql`; safe to run on a DB that already has it.
+- `Attendance` — a `session_participants` row: one stay of a user in a session; open while `left_at IS NULL`, at most one open per user and session.
