@@ -37,6 +37,7 @@ People pin a message or an answer that made something click, and keep it as a no
 - [ ] `GET /api/notes/public?before=`: public notes, last agreed first, 20 per page.
 - [ ] A note shows the text as it is, when it was written, the contributor (name and picture, or "Deleted user"), the pinner and, for an answer, the question's text. **The public form leaves out the question, the room and the group:** the asker and the place agreed to nothing.
 - [ ] The question's text is there only while the question is not deleted.
+- [ ] `publicStatus` is `none` for everyone but the pinner, so a group does not see who refused.
 
 **Public**
 - [ ] `PATCH /api/notes/:noteId { public: true }` by the pinner: `none` becomes `asked`, and the event `note.public_asked` (user = the contributor, payload `{ noteId }`) is written in the same transaction. If the pinner is the contributor, it becomes `agreed` at once, without an event.
@@ -107,7 +108,7 @@ New:
 
 Edits to existing tests, all in the red commit, nothing beyond this list:
 - `architecture.test.ts`: `notes` belongs to `discussion`.
-- 035's tests: exact settings gain the sixth type, exact notifications gain `noteId`.
+- 035's tests: exact settings gain the sixth type, exact notifications gain `noteId: null`.
 - The export test gains notes; `packages/contracts/tests/schemas.test.ts`: rows for the new bodies.
 - Runner setup: none.
 
