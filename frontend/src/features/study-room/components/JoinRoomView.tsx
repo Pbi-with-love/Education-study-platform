@@ -1,4 +1,5 @@
 import React from 'react';
+import { Button } from '../../../components/ui/button';
 
 interface JoinRoomViewProps {
   isJoining: boolean;
@@ -34,21 +35,23 @@ export const JoinRoomView: React.FC<JoinRoomViewProps> = ({
         )}
 
         <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
-          <button
+          <Button
             type="button"
+            variant="default"
             disabled={isJoining}
             onClick={onJoin}
-            className="px-8 py-3.5 rounded-full bg-[#B5B5FF] text-black font-semibold hover:bg-[#A5A5FF] transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
+            className="h-auto px-8 py-3.5 rounded-full text-base disabled:opacity-60 disabled:cursor-not-allowed"
           >
             {isJoining ? 'Joining...' : 'Join room'}
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
+            variant="secondary"
             onClick={onBackToRooms}
-            className="px-8 py-3.5 rounded-full border border-white/15 bg-white/5 text-white font-semibold hover:bg-white/10 transition-colors"
+            className="h-auto px-8 py-3.5 rounded-full border-white/15 text-white text-base"
           >
             Back to rooms
-          </button>
+          </Button>
         </div>
       </div>
     </div>

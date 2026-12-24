@@ -10,6 +10,12 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import type { ScreenId } from '../../types/ui';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from '../ui/tooltip';
 
 interface SidebarProps {
   currentScreen: ScreenId;
@@ -32,7 +38,7 @@ const items: NavItem[] = [
 
 const Sidebar: React.FC<SidebarProps> = ({ currentScreen, setScreen, onLogout }) => {
   return (
-    <>
+    <TooltipProvider delayDuration={0}>
       {/* Desktop Sidebar */}
       <nav
         aria-label="Primary navigation"
@@ -49,22 +55,26 @@ const Sidebar: React.FC<SidebarProps> = ({ currentScreen, setScreen, onLogout })
 
         <div className="flex-1 flex flex-col gap-8">
           {items.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              aria-current={currentScreen === item.id ? 'page' : undefined}
-              onClick={() => setScreen(item.id)}
-              className={`p-3 rounded-xl transition-all duration-300 group relative ${
-                currentScreen === item.id
-                  ? 'bg-white/10 text-blue-400'
-                  : 'text-fg-muted hover:text-white hover:bg-white/5'
-              }`}
-            >
-              <item.icon size={24} />
-              <span className="absolute left-full ml-4 px-2 py-1 bg-white text-black text-xs rounded opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap pointer-events-none z-50">
+            <Tooltip key={item.id}>
+              <TooltipTrigger asChild>
+                <button
+                  type="button"
+                  aria-current={currentScreen === item.id ? 'page' : undefined}
+                  onClick={() => setScreen(item.id)}
+                  className={`p-3 rounded-xl transition-all duration-300 relative ${
+                    currentScreen === item.id
+                      ? 'bg-white/10 text-blue-400'
+                      : 'text-fg-muted hover:text-white hover:bg-white/5'
+                  }`}
+                >
+                  <item.icon size={24} />
+                  <span className="sr-only">{item.label}</span>
+                </button>
+              </TooltipTrigger>
+              <TooltipContent side="right" sideOffset={16}>
                 {item.label}
-              </span>
-            </button>
+              </TooltipContent>
+            </Tooltip>
           ))}
         </div>
 
@@ -107,7 +117,7 @@ const Sidebar: React.FC<SidebarProps> = ({ currentScreen, setScreen, onLogout })
           </button>
         ))}
       </nav>
-    </>
+    </TooltipProvider>
   );
 };
 

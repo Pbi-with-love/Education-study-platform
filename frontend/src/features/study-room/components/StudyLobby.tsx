@@ -14,6 +14,11 @@ import {
   Users,
 } from 'lucide-react';
 import type { LastSessionRoom, Room } from '@nexus/contracts';
+import { Badge } from '../../../components/ui/badge';
+import { Button } from '../../../components/ui/button';
+import { Input } from '../../../components/ui/input';
+import { Label } from '../../../components/ui/label';
+import { Textarea } from '../../../components/ui/textarea';
 import { formatTime } from '../format';
 import type { CreateRoomFormState } from '../types';
 
@@ -66,41 +71,43 @@ export const StudyLobby: React.FC<StudyLobbyProps> = ({
           </div>
 
           <form onSubmit={onCreateRoom} className="space-y-4">
-            <label className="block">
+            <Label className="block text-base normal-case tracking-normal text-fg">
               <span className="text-xs uppercase tracking-[0.24em] text-fg-muted">Room title</span>
-              <input
+              <Input
                 value={createForm.title}
                 onChange={(e) => onCreateFormChange((f) => ({ ...f, title: e.target.value }))}
                 placeholder="DSA - Graph Sprint"
-                className="mt-2 w-full rounded-2xl bg-white/5 border border-white/10 px-4 py-3.5 focus:border-blue-500/50 transition-all"
+                className="mt-2 rounded-2xl px-4 py-3.5 text-base"
               />
-            </label>
-            <label className="block">
+            </Label>
+            <Label className="block text-base normal-case tracking-normal text-fg">
               <span className="text-xs uppercase tracking-[0.24em] text-fg-muted">Topic</span>
-              <input
+              <Input
                 value={createForm.topic}
                 onChange={(e) => onCreateFormChange((f) => ({ ...f, topic: e.target.value }))}
                 placeholder="Algorithms"
-                className="mt-2 w-full rounded-2xl bg-white/5 border border-white/10 px-4 py-3.5 focus:border-blue-500/50 transition-all"
+                className="mt-2 rounded-2xl px-4 py-3.5 text-base"
               />
-            </label>
-            <label className="block">
+            </Label>
+            <Label className="block text-base normal-case tracking-normal text-fg">
               <span className="text-xs uppercase tracking-[0.24em] text-fg-muted">Description</span>
-              <textarea
+              <Textarea
                 value={createForm.description}
                 onChange={(e) => onCreateFormChange((f) => ({ ...f, description: e.target.value }))}
                 rows={3}
                 placeholder="Quiet focus room with live code discussion during breaks."
-                className="mt-2 w-full rounded-2xl bg-white/5 border border-white/10 px-4 py-3.5 focus:border-blue-500/50 transition-all resize-none"
+                className="mt-2 rounded-2xl px-4 py-3.5 text-base resize-none"
               />
-            </label>
-            <button
+            </Label>
+            <Button
               type="submit"
+              variant="default"
+              size="lg"
               disabled={isCreatingRoom}
-              className="w-full rounded-2xl bg-[#B5B5FF] text-black py-3.5 font-semibold hover:bg-[#A5A5FF] transition-colors disabled:opacity-60"
+              className="w-full h-auto py-3.5 text-base disabled:opacity-60"
             >
               {isCreatingRoom ? 'Creating room...' : 'Create room and enter'}
-            </button>
+            </Button>
           </form>
 
           <div className="mt-6 glass-dark rounded-[24px] p-5">
@@ -127,15 +134,16 @@ export const StudyLobby: React.FC<StudyLobbyProps> = ({
                     Hosted by {lastSession.hostName || 'Nexus member'}
                   </p>
                 </div>
-                <button
+                <Button
                   type="button"
+                  variant="default"
                   onClick={() => onEnterRoom(lastSession.id)}
                   disabled={isJoiningRoom === lastSession.id}
-                  className="shrink-0 px-5 py-2.5 rounded-xl bg-[#B5B5FF] text-black font-semibold hover:bg-[#A5A5FF] transition-colors disabled:opacity-60 flex items-center gap-2"
+                  className="shrink-0 h-auto px-5 py-2.5 text-base disabled:opacity-60"
                 >
                   <ChevronRight size={16} />
                   Rejoin
-                </button>
+                </Button>
               </div>
             </div>
           )}
@@ -147,13 +155,14 @@ export const StudyLobby: React.FC<StudyLobbyProps> = ({
                 <p className="text-xs uppercase tracking-[0.28em] text-blue-400 mb-2">History</p>
                 <h3 className="text-2xl font-display font-bold">Jump back into recent rooms</h3>
               </div>
-              <button
+              <Button
                 type="button"
+                variant="secondary"
                 onClick={onReloadLobby}
-                className="px-4 py-2 rounded-xl bg-white/5 border border-white/10 text-sm font-medium hover:bg-white/10 transition-colors w-fit"
+                className="h-auto px-4 py-2 text-sm font-medium w-fit"
               >
                 {isLobbyLoading ? 'Refreshing...' : 'Refresh'}
-              </button>
+              </Button>
             </div>
 
             {isLobbyLoading ? (
@@ -178,22 +187,24 @@ export const StudyLobby: React.FC<StudyLobbyProps> = ({
                       <span className="inline-flex items-center gap-2"><BookOpen size={14} /> {room.topic || 'General'}</span>
                     </div>
                     {room.status !== 'active' ? (
-                      <button
+                      <Button
                         type="button"
+                        variant="light"
                         disabled
-                        className="px-4 py-2.5 rounded-xl bg-white text-black font-semibold hover:bg-[#B5B5FF] transition-colors disabled:opacity-60"
+                        className="h-auto px-4 py-2.5 text-base disabled:opacity-60"
                       >
                         Closed
-                      </button>
+                      </Button>
                     ) : (
-                      <button
+                      <Button
                         type="button"
+                        variant="light"
                         onClick={() => onEnterRoom(room.id)}
                         disabled={isJoiningRoom === room.id}
-                        className="px-4 py-2.5 rounded-xl bg-white text-black font-semibold hover:bg-[#B5B5FF] transition-colors disabled:opacity-60"
+                        className="h-auto px-4 py-2.5 text-base disabled:opacity-60"
                       >
                         {isJoiningRoom === room.id ? 'Joining...' : 'Rejoin room'}
-                      </button>
+                      </Button>
                     )}
                   </div>
                 ))}
@@ -219,9 +230,9 @@ export const StudyLobby: React.FC<StudyLobbyProps> = ({
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-3 mb-2">
                       <p className="text-lg font-semibold">{room.title}</p>
-                      <span className="px-3 py-1 rounded-full bg-blue-500/15 text-blue-300 text-[11px] uppercase tracking-[0.2em]">
+                      <Badge variant="secondary" className="px-3 py-1 border-0 bg-blue-500/15 text-blue-300 text-[11px] uppercase tracking-[0.2em] font-normal">
                         {room.roomType}
-                      </span>
+                      </Badge>
                     </div>
                     <p className="text-sm text-fg-muted mb-3">{room.description || 'A live collaborative room waiting for the next participant.'}</p>
                     <div className="flex flex-wrap gap-4 text-xs text-fg-subtle">
@@ -231,7 +242,7 @@ export const StudyLobby: React.FC<StudyLobbyProps> = ({
                     </div>
                   </div>
                   <div className="flex flex-wrap items-center gap-3 shrink-0">
-                    <label className="flex items-center gap-2 text-xs text-fg-muted cursor-pointer select-none">
+                    <Label className="flex items-center gap-2 text-xs font-normal normal-case tracking-normal text-fg-muted cursor-pointer">
                       <input
                         type="checkbox"
                         className="rounded"
@@ -240,15 +251,16 @@ export const StudyLobby: React.FC<StudyLobbyProps> = ({
                       />
                       <Eye size={13} />
                       Lurk
-                    </label>
-                    <button
+                    </Label>
+                    <Button
                       type="button"
+                      variant="default"
                       onClick={() => onEnterRoom(room.id, lurkModeRoomId === room.id)}
                       disabled={isJoiningRoom === room.id}
-                      className="px-5 py-3 rounded-2xl bg-[#B5B5FF] text-black font-semibold hover:bg-[#A5A5FF] transition-colors disabled:opacity-60"
+                      className="h-auto px-5 py-3 rounded-2xl text-base disabled:opacity-60"
                     >
                       {isJoiningRoom === room.id ? 'Joining...' : 'Join room'}
-                    </button>
+                    </Button>
                   </div>
                 </div>
               ))}

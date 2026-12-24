@@ -1,11 +1,10 @@
 import React from 'react';
-import type { AuthUser, Room, UnlockedAchievement } from '@nexus/contracts';
+import type { AuthUser, Room } from '@nexus/contracts';
 import type { useChat } from '../hooks/useChat';
 import type { useLocalMedia } from '../hooks/useLocalMedia';
 import type { usePomodoro } from '../hooks/usePomodoro';
 import type { useRoomSocket } from '../hooks/useRoomSocket';
 import type { MobileTab } from '../types';
-import { AchievementToast } from './AchievementToast';
 import { QuizModal } from './QuizModal';
 import { RoomHeader } from './RoomHeader';
 import { ParticipantsSidebar } from './ParticipantsSidebar';
@@ -21,12 +20,13 @@ export interface ActiveRoomViewProps {
   activeTab: MobileTab;
   onSelectMobileTab: (tab: MobileTab) => void;
   roomStatusMessage: string;
-  achievementToast: UnlockedAchievement | null;
+  isActive: boolean;
   showQuizModal: boolean;
   quizSubmitted: boolean;
   quizAnswers: Record<number, number>;
   onSelectQuizAnswer: (qi: number, oi: number) => void;
   onQuizSubmit: () => void;
+  onQuizCancel: () => void;
   onQuizSkip: () => void;
   onLeaveRoom: () => void;
   roomSocket: ReturnType<typeof useRoomSocket>;
@@ -43,12 +43,13 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
   activeTab,
   onSelectMobileTab,
   roomStatusMessage,
-  achievementToast,
+  isActive,
   showQuizModal,
   quizSubmitted,
   quizAnswers,
   onSelectQuizAnswer,
   onQuizSubmit,
+  onQuizCancel,
   onQuizSkip,
   onLeaveRoom,
   roomSocket,
@@ -60,13 +61,13 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
 
   return (
     <div className="h-[calc(100vh-80px)] flex flex-col overflow-hidden pb-32 md:pb-0">
-      <AchievementToast achievement={achievementToast} />
       <QuizModal
-        open={showQuizModal}
+        open={isActive && showQuizModal}
         quizSubmitted={quizSubmitted}
         quizAnswers={quizAnswers}
         onSelectAnswer={onSelectQuizAnswer}
         onSubmit={onQuizSubmit}
+        onCancel={onQuizCancel}
         onSkip={onQuizSkip}
       />
 
@@ -77,8 +78,8 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
         isHost={isHost}
         pomodoroState={pomodoro.pomodoroState}
         formattedPomodoroTime={pomodoro.formattedTime}
-        showPomodoroMenu={pomodoro.showPomodoroMenu}
-        onTogglePomodoroMenu={() => pomodoro.setShowPomodoroMenu((v) => !v)}
+        showPomodoroMenu={isActive && pomodoro.showPomodoroMenu}
+        onPomodoroMenuOpenChange={pomodoro.setShowPomodoroMenu}
         onStartPomodoro={pomodoro.handleStartPomodoro}
         onTogglePomodoro={pomodoro.handlePomodoroToggle}
         onCancelPomodoro={pomodoro.handlePomodoroCancel}

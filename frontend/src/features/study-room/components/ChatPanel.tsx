@@ -2,6 +2,9 @@ import React from 'react';
 import type { FormEvent, RefObject } from 'react';
 import { MessageSquare, Send } from 'lucide-react';
 import type { ChatMessage, ReactionType } from '@nexus/contracts';
+import { Button } from '../../../components/ui/button';
+import { Input } from '../../../components/ui/input';
+import { Label } from '../../../components/ui/label';
 import { CHAT_CONTEXTS, CHAT_REACTION_OPTIONS } from '../constants';
 import { formatTime } from '../format';
 import type { MobileTab, ReactionsMap } from '../types';
@@ -121,6 +124,7 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
                 <button
                   key={ctx.emoji}
                   type="button"
+                  aria-pressed={chatContext === ctx.emoji}
                   onClick={() => onChatContextChange(ctx.emoji)}
                   title={ctx.label}
                   className={`flex-1 py-1.5 rounded-xl text-xs font-medium transition-colors ${
@@ -134,21 +138,23 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
               ))}
             </div>
             <div className="relative">
-              <label htmlFor="room-chat-input" className="sr-only">Chat message</label>
-              <input
+              <Label htmlFor="room-chat-input" className="sr-only">Chat message</Label>
+              <Input
                 id="room-chat-input"
                 value={chatInput}
                 onChange={(e) => onChatInputChange(e.target.value)}
                 placeholder={chatContext === '💬' ? 'Send a message...' : `${chatContext} Type here...`}
-                className="w-full rounded-2xl bg-white/5 border border-white/10 py-3 pl-4 pr-12 focus:border-blue-500/50 transition-all text-sm"
+                className="rounded-2xl py-3 pl-4 pr-12 text-sm"
               />
-              <button
+              <Button
                 type="submit"
+                variant="ghost"
+                size="icon"
                 aria-label="Send message"
-                className="absolute right-2 top-1/2 -translate-y-1/2 p-2 rounded-xl text-blue-400 hover:bg-white/5 transition-colors"
+                className="absolute right-2 top-1/2 -translate-y-1/2 size-auto p-2 rounded-xl text-blue-400 hover:text-blue-400 hover:bg-white/5"
               >
                 <Send size={18} />
-              </button>
+              </Button>
             </div>
           </>
         )}
