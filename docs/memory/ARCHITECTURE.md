@@ -13,14 +13,19 @@ Owner: Opus. `shipper` updates it at Ship.
 
 ## BE modules
 Modular monolith since spec 014b. `backend/src` holds only:
-- `server.ts` (entry: config, container, listen) and `main/` (`container.ts` builds and connects modules and ports, `app.ts` mounts routers).
-- `platform/`: config, db (`transactional`), redis, HTTP errors and error handler, socket server and guard, `CurrentUser`. Knows no module.
+- `server.ts` (entry: calls `startServer`, starts the ticker, stops on `SIGTERM`/`SIGINT`) and `main/` (`start.ts` `startServer(config)` builds the container, listens and returns `{ ticker, stop }`; `container.ts` builds and connects modules, ports and ticker jobs; `app.ts` mounts routers).
+- `platform/`: config, db (`transactional`), redis, HTTP errors and error handler, socket server and guard, `CurrentUser`, `ticker.ts` (named interval jobs, no overlap; spec 017). Knows no module.
 - `modules/{identity,rooms,sessions,discussion,progress}`: `http.ts`/`socket.ts` → `service.ts` → `repository.ts` (the only SQL); the only door is `index.ts`. Enforced by `tests/unit/architecture.test.ts`; `npm run lint` (root `eslint.config.js`) runs in CI for backend and contracts.
 
 ## Socket pipeline (spec 015)
 - `platform/pipeline.ts` is the only `socket.on` for client events: per-socket cap (500 per 10 s) → Zod parse → `payload.roomId` equals `socket.data.roomId` (except `room:join`) → role check (passed in by `main/container.ts`) → optional limit → handler → ack. `AppError` acks its `code`, anything else `INTERNAL`.
 - Events of one socket, and its `disconnect`, run in order through one queue. Handlers take room, session and user from `socket.data`, never `sessionId` from the payload.
 - Each module's `socket.ts` declares the access level (`viewer`, `member`, `host`) when it registers an event; the rules are pure functions in `policy.ts`. Sliding-window limits (`platform/limiter.ts`) live in process memory.
+
+## Presence and attendance (spec 017)
+- One ticker job, `attendance`, every 10 s: stamps `last_seen_at` for users with a visible socket, then closes stays not seen for 30 s. In `sessions`, `closeStays` is the only code that sets `left_at` and `endSession` the only code that sets `ended_at`.
+- One tile per user: `modules/sessions/tiles.ts` (pure) merges visible sockets and open seen stays; lurkers only count as viewers. People's live state is in `socket.data`.
+- `roomStore` holds only phase and timer, in memory, until spec 018 moves them.
 
 ## FE modules
 `pages/` (Landing, Login, Explore, Dashboard, Profile, StudyRoom: thin page shells), `features/<area>/` (explore, landing, profile, study-room with `components/`, `hooks/`, `types.ts`, `constants.ts`, `format.ts`), `app/` (spec 020: `providers`, `router`, `session`, and `layout`, the app shell), `components/layout` (Sidebar, Topbar), `services/` (API calls; query keys and options in `queries.ts`), `lib/` (http with token refresh, socket, `queryClient`), `types/` (UI-only types; wire types come from `@nexus/contracts`).
