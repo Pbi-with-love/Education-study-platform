@@ -95,6 +95,10 @@ Stretch target 25 of 34 insights by morning, run on the normal cycle without ask
 - Merged 027b (f67d589): chat that loses and doubles nothing, history pages; frontend only, no migration. Neon wrote it until its quota ended at about 21:19, a Sonnet worker finished it.
 - Antigravity's quota is back on 26/12 at 23:10; until then FE specs run as "Opus designs, Sonnet builds".
 - Complete insights: 4 of 34 (E2, E3, S6, S13), checked against the requirement table of `docs/refactor-plan.md`; the full live run follows after R1.
+- Merged 026b (6fe533a): data export, account deletion, structured logs; backend only, no migration; review PASS in one round. Insights stay 4 of 34.
+- 24/12 23:33: the user had r1-foundation (bb3d114) pushed to main; main was 70cd087 before; later merges reach main only when the user asks.
+- Since 23:27: light process for build, review and ship (user rule).
+
 
 ## Later / open points
 - The toast for the very first achievement is missed when the award is sent before the socket is connected (2 of 3 live runs; it is in the profile). 028 narrows this; notifications (035, 040) could close it.
@@ -111,3 +115,7 @@ Stretch target 25 of 34 insights by morning, run on the normal cycle without ask
 - The report limit counts refused and repeated tries too (026).
 - 029: a chat message deleted while a history page is under way can come back (027b).
 - 029: `useChatScroll.ts:113-119` must hold the reading position also when messages above are removed (240 px jump) (027b).
+- A socket whose handshake falls within milliseconds of the account deletion may stay connected; it could only watch public rooms (026b).
+- No test for three guards in `identity/account.ts`: `remains`, the second `forgetUser`, the retry (026b).
+- A join, report or room creation racing its own account deletion answers 500 instead of 401 (026b).
+- The reporter's own export loses a "person" report about a user who was deleted (026b).

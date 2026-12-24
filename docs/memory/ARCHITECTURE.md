@@ -61,6 +61,12 @@ Modular monolith since spec 014b. `backend/src` holds only:
 - `message:delete` and `question:delete` (author, host or moderator) only set `deleted_at`; the text stays stored. Both are replayed after a join snapshot.
 - `rooms/reports.ts`: `POST /api/reports` copies the text (port `reportedContent`, supplied by `discussion`); host and moderators list them. No answer names the reporter, an anonymous author, or a report about the reader. 10 per user per 10 minutes, in process memory.
 
+## Export, deletion and logs (spec 026b)
+- `identity/account.ts` owns `GET /api/users/me/export` (one `REPEATABLE READ` transaction) and `DELETE /api/users/me`; the other modules' `exporters` and `releasers` are passed in by `main/container.ts`.
+- Deleting really deletes the user row, in one transaction. Messages, questions and reports about them stay without an author; hosted rooms are passed on or closed.
+- `platform/logger.ts` (pino): one JSON line per HTTP request (route pattern, `X-Request-Id`) and socket event, without private content; `question:*` events and chat answers name no user or socket. `LOG_LEVEL`, default `info`.
+- `platform/config.ts` always loads `.env`; variables already set win.
+
 ## FE modules
 `pages/` (Landing, Login, Explore, Dashboard, Profile, StudyRoom: thin page shells), `features/<area>/` (explore, landing, profile, room, see below, and session-summary), `app/` (spec 020: `providers`, `router`, `session`, and `layout`, the app shell), `components/layout` (Sidebar, Topbar), `services/` (API calls; query keys and options in `queries.ts`), `lib/` (http with token refresh, socket, `queryClient`), `types/` (UI-only types; wire types come from `@nexus/contracts`).
 

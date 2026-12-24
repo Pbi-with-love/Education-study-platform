@@ -47,6 +47,7 @@ Topic: Education Online
 - 2026-12-24: spec 026 onboarding and safety backend merged (e9e2a4a). Onboarding answers and time zone, `for_you` sort, `message:delete`, `question:delete`, reports to the host and moderators. Backend and contracts only, no UI yet. After merge: typecheck and lint (all three) pass; tests contracts 67, frontend 302, backend 642 (e2e skipped, no frontend file changed; live app not run).
 - USER ACTION: migration `0013_onboarding-and-reports.sql` also has to run on the remote database.
 - 2026-12-24: spec 027b reliable chat frontend merged (f67d589). A message is repeated after a reconnect with the same `clientMessageId`, so it is neither lost nor doubled; older messages load in pages; after a long drop the missed ones are fetched. Frontend only, no migration. After merge: typecheck, lint (all three), contracts 67, frontend 337, build and Playwright pass (59 passed, 49 skipped); backend tests not run; not run against a live backend.
+- 2026-12-24: spec 026b export, account deletion and logs merged (6fe533a). `GET /api/users/me/export`, `DELETE /api/users/me`, one log line per request and socket event. Backend and contracts only, no UI yet, no migration.
 
 ## In progress
 - Final integrate (spec 011 FE).
