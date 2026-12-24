@@ -6,19 +6,19 @@ import { disconnectSocket, getSocket } from '../lib/socket';
 import type { ClientToServerEvents, Room } from '@nexus/contracts';
 import type { TypedSocket } from '../lib/socket';
 import { toast } from 'sonner';
-import { initialCreateForm } from '../features/study-room/constants';
-import { useLobby } from '../features/study-room/hooks/useLobby';
-import { useLocalMedia } from '../features/study-room/hooks/useLocalMedia';
-import { useWebRtc } from '../features/study-room/hooks/useWebRtc';
-import { useChat } from '../features/study-room/hooks/useChat';
-import { usePomodoro } from '../features/study-room/hooks/usePomodoro';
-import { useRoomSocket } from '../features/study-room/hooks/useRoomSocket';
-import { UnauthenticatedView } from '../features/study-room/components/UnauthenticatedView';
-import { JoinRoomView } from '../features/study-room/components/JoinRoomView';
-import { StudyLobby } from '../features/study-room/components/StudyLobby';
-import { ActiveRoomView } from '../features/study-room/components/ActiveRoomView';
-import { AchievementToast } from '../features/study-room/components/AchievementToast';
-import type { MobileTab, StudyRoomProps } from '../features/study-room/types';
+import { initialCreateForm } from '../features/room/constants';
+import { useLobby } from '../features/room/hooks/useLobby';
+import { useLocalMedia } from '../features/room/hooks/useLocalMedia';
+import { useWebRtc } from '../features/room/hooks/useWebRtc';
+import { useChat } from '../features/room/hooks/useChat';
+import { usePomodoro } from '../features/room/hooks/usePomodoro';
+import { useRoomSocket } from '../features/room/hooks/useRoomSocket';
+import { UnauthenticatedView } from '../features/room/components/UnauthenticatedView';
+import { JoinRoomView } from '../features/room/components/JoinRoomView';
+import { StudyLobby } from '../features/room/components/StudyLobby';
+import { ActiveRoomView } from '../features/room/components/ActiveRoomView';
+import { AchievementToast } from '../features/room/components/AchievementToast';
+import type { MobileTab, StudyRoomProps } from '../features/room/types';
 
 const StudyRoom: React.FC<StudyRoomProps> = ({
   currentUser,
