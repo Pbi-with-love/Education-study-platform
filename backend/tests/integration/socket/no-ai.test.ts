@@ -1,6 +1,6 @@
 import { setTimeout as delay } from 'node:timers/promises';
 import { afterEach, expect, test, vi } from 'vitest';
-import { createRoom, iso, register } from '../../helpers/fixtures.ts';
+import { api, createRoom, iso, register } from '../../helpers/fixtures.ts';
 import { connect, setup, waitFor } from '../../helpers/socket.ts';
 
 afterEach(() => {
@@ -24,7 +24,9 @@ async function joinPair() {
   const room = await createRoom(account);
   const ids = { roomId: room.id, sessionId: room.activeSessionId };
   const host = await connect(account.token);
-  const guest = await connect((await register()).token);
+  const member = await register();
+  await api.post('/api/rooms/' + room.id + '/join').set(member.auth).expect(200);
+  const guest = await connect(member.token);
   const received = vi.fn();
   for (const socket of [host, guest]) {
     socket.on('ai:room:new', received);
