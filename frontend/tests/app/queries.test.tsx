@@ -66,7 +66,7 @@ describe('app/queries', () => {
     rtlRender(<App />);
 
     expect(await screen.findByText('Weekly Wrap')).toBeInTheDocument();
-    expect(screen.getByText('6.0')).toBeInTheDocument();
+    expect(await screen.findByText('6 h')).toBeInTheDocument();
 
     // Navigate away to Explore
     await user.click(screen.getAllByRole('button', { name: /Explore/i })[0]);
@@ -78,9 +78,9 @@ describe('app/queries', () => {
       body: { ...fixtureUserMetrics, totalMinutes: 540 },
     });
 
-    // Return to Dashboard -> refetches and shows 9.0 Hrs
+    // Return to Dashboard -> refetches and shows 9 h
     await user.click(screen.getAllByRole('button', { name: /Dashboard/i })[0]);
-    expect(await screen.findByText('9.0')).toBeInTheDocument();
+    expect(await screen.findByText('9 h')).toBeInTheDocument();
 
     // Update metrics again and simulate tab refocus via visibilitychange
     stub.setRoute('GET', '/api/users/metrics', {
@@ -96,7 +96,7 @@ describe('app/queries', () => {
       document.dispatchEvent(new Event('visibilitychange', { bubbles: true }));
     });
 
-    expect(await screen.findByText('12.0')).toBeInTheDocument();
+    expect(await screen.findByText('12 h')).toBeInTheDocument();
   });
 
   it('polls Explore every 5 seconds while keeping content on screen without flashing spinner', async () => {

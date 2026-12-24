@@ -89,13 +89,13 @@ describe('app/refetch after a failed first load', () => {
   it('Dashboard keeps the page while a failed query refetches on refocus', async () => {
     stub.setRoute('GET', '/api/users/metrics', failed);
     render(<Dashboard currentUser={fixtureUser} />);
-    expect(await screen.findByText('Failed to load dashboard data.')).toBeInTheDocument();
+    expect(await screen.findByText('Could not load this.')).toBeInTheDocument();
 
     stub.setRoute('GET', '/api/users/metrics', neverSettles);
     await refocus();
 
     expect(callsTo('/api/users/metrics')).toBe(2);
     expect(screen.getByText('Weekly Wrap')).toBeInTheDocument();
-    expect(screen.getByText('Failed to load dashboard data.')).toBeInTheDocument();
+    expect(screen.getByText('Could not load this.')).toBeInTheDocument();
   });
 });

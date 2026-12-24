@@ -2,7 +2,8 @@ import React from 'react';
 import { screen } from '@testing-library/react';
 import { render } from '../helpers/render';
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
-import Dashboard, { buildWeeklyChart } from '../../src/pages/Dashboard';
+import Dashboard from '../../src/pages/Dashboard';
+import { weekChart } from '../../src/features/progress';
 import { setAccessToken } from '../../src/lib/http';
 import { installFetchStub } from '../helpers/fetch-stub';
 import {
@@ -49,19 +50,23 @@ describe('bugfix/dashboard-metrics', () => {
     render(<Dashboard currentUser={fixtureUser} />);
 
     const label = await screen.findByText('Messages Sent');
-    const card = label.closest('div');
+    const card = label.closest('div')?.parentElement;
     expect(card).not.toBeNull();
+    expect(await screen.findByText('7')).toBeInTheDocument();
     expect(card?.textContent).toContain('7');
     expect(card?.textContent).not.toContain('—');
   });
 
-  it('maps YYYY-MM-DD local calendar date to the right weekday under America/Los_Angeles', () => {
-    // 2026-12-14 is a Monday
-    const chart = buildWeeklyChart([{ date: '2026-12-14', minutes: 45 }]);
+  it('maps YYYY-MM-DD calendar date to the right weekday under America/Los_Angeles', () => {
+    // 2026-12-14 is a Monday, 2026-12-15 is Today
+    const chart = weekChart([
+      { date: '2026-12-14', minutes: 45 },
+      { date: '2026-12-15', minutes: 0 },
+    ]);
     const mon = chart.find((p) => p.label === 'Mon');
-    const sun = chart.find((p) => p.label === 'Sun');
+    const today = chart.find((p) => p.label === 'Today');
 
-    expect(mon?.value).toBe(45);
-    expect(sun?.value).toBe(0);
+    expect(mon?.minutes).toBe(45);
+    expect(today?.minutes).toBe(0);
   });
 });

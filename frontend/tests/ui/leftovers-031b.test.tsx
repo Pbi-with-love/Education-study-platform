@@ -88,12 +88,13 @@ describe('Spec 031c: leftovers of 031b', () => {
     stub.restore();
   });
 
-  it('Leftover 1: Dashboard Recap displays reputation XP as a whole number (no .00)', async () => {
+  it('Leftover 1: Dashboard Recap and reputation XP are not shown', async () => {
     render(<Dashboard currentUser={fixtureUser} />);
 
-    const recap = await screen.findByText(/reputation XP/i);
-    expect(recap.textContent).toContain('240 reputation XP');
-    expect(recap.textContent).not.toContain('240.00');
+    expect(await screen.findByText('Weekly Wrap')).toBeInTheDocument();
+    expect(await screen.findByText('6 h')).toBeInTheDocument();
+    expect(screen.queryByText(/reputation XP/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/^Recap$/i)).not.toBeInTheDocument();
   });
 
   it('Leftover 2: AppShell disables page fade when prefers-reduced-motion is enabled', () => {
