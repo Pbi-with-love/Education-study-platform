@@ -1,6 +1,6 @@
 import type { AckResult } from './errors.ts';
 import { z } from 'zod';
-import type { ChatMessage, Participant, PomodoroState, UnlockedAchievement } from './http.ts';
+import type { Goal, ChatMessage, Participant, PomodoroState, UnlockedAchievement } from './http.ts';
 
 const status = z.enum(['coding', 'reading', 'stuck']);
 const phase = z.enum(['PROBLEM', 'DISCUSSION', 'SOLUTION']);
@@ -30,7 +30,20 @@ const candidate = z.object({
 const descriptionEvent = signal.extend({ description });
 const candidateEvent = signal.extend({ candidate });
 
+const goal = z.object({
+  id: id.toLowerCase().optional(),
+  text: z.string().trim().min(1).refine(text => [...text].length <= 200 && !text.includes('\0')),
+});
+export type GoalInput = z.infer<typeof goal>;
+
 export const clientEventSchemas = {
+  'goal:set': room.extend({
+    goals: z.array(goal).min(1).max(3).refine(list => {
+      const ids = list.flatMap(item => item.id ?? []);
+      return ids.length === new Set(ids).size;
+    }),
+  }),
+  'goal:toggle': room.extend({ goalId: id.toLowerCase(), done: z.boolean() }),
   'room:join': room.extend({
     sessionId: id,
     mediaState: z.object({ ...media, isScreenSharing: z.boolean() }).partial().optional(),
@@ -84,6 +97,7 @@ export type LiveParticipant = Omit<Participant, 'socketId'> & {
 };
 
 export interface RoomSnapshot {
+  goals: { userId: string; goals: Goal[] }[];
   controllerUserId: string | null;
   roomId: string;
   sessionId: string | null;
@@ -107,6 +121,8 @@ export type NewChatMessage = ChatMessage & {
 };
 
 export interface ServerToClientEvents {
+  'goal:updated': (payload: { roomId: string; userId: string; goals: Goal[] }) => void;
+  'session:ended': (payload: { roomId: string; sessionId: string }) => void;
   'achievement:unlocked': (payload: UnlockedAchievement) => void;
   'room:controller': (payload: { roomId: string; controllerUserId: string | null }) => void;
   'room:snapshot': (payload: RoomSnapshot) => void;

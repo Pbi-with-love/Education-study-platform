@@ -4,6 +4,7 @@ export type ErrorCode =
   | 'USER_NOT_FOUND'
   | 'EMAIL_TAKEN'
   | 'USERNAME_TAKEN'
+  | 'SESSION_NOT_FOUND'
   | 'GOAL_NOT_FOUND'
   | 'QUESTION_NOT_FOUND'
   | 'OWN_QUESTION'

@@ -2,7 +2,9 @@ import type { Pool } from '../../platform/db.ts';
 import type { RoomServer } from '../../platform/socket.ts';
 import { createSessionService, type SessionPorts, type PresencePorts } from './service.ts';
 import { createSessionRepository } from './repository.ts';
-import { createHttp } from './http.ts';
+import { createGoalService } from './goals.ts';
+import { createSummaryService } from './summary.ts';
+import { createHttp, createSessionRoutes } from './http.ts';
 import { createSocketHandlers } from './socket.ts';
 import { createPomodoroService } from './pomodoro.ts';
 export type { JoinMessage } from './service.ts';
@@ -23,11 +25,14 @@ export function createSessionsModule({
     },
   });
   const pomodoro = createPomodoroService({ repo });
-  const sockets = createSocketHandlers(io, service, pomodoro);
+  const goals = createGoalService(repo);
+  const summary = createSummaryService(repo, ports.rooms, publicProfiles);
+  const sockets = createSocketHandlers(io, { ...service, ...goals }, pomodoro);
   const { startSession, endSessions, busyRoomIds, liveSessions,
     studyDays, studySessions, studyTotals, openStaySince, sessionUserIds } = service;
   return {
     roomRoutes: createHttp(service),
+    sessionRoutes: createSessionRoutes(summary),
     ...sockets,
     async attendance() {
       await service.attendance();

@@ -4,6 +4,7 @@ import type { RoomSocket, RoomServer } from '../../platform/socket.ts';
 import type { Departure, SessionService } from './service.ts';
 import type { Access } from '../rooms/index.ts';
 import { defaultAvatarUrl } from '../identity/index.ts';
+import type { createGoalService } from './goals.ts';
 import type { createPomodoroService } from './pomodoro.ts';
 import { registerSignaling } from './signaling.socket.ts';
 import { groupTiles } from './tiles.ts';
@@ -24,7 +25,7 @@ function detach(socket: RoomSocket) {
 export function createSocketHandlers(
   io: RoomServer,
   sessions: Pick<SessionService, 'socketRoom' | 'recheckSocketMember'> &
-    Partial<Pick<SessionService, 'confirm' | 'leave' | 'roster' | 'messages' | 'controls'>>,
+    Partial<ReturnType<typeof createGoalService>> & Partial<Pick<SessionService, 'confirm' | 'leave' | 'roster' | 'messages' | 'controls'>>,
   pomodoro: HandlerDeps['pomodoro'],
 ) {
 
@@ -88,6 +89,7 @@ export function createSocketHandlers(
   }
 
   function announce(roomId: string, closed: Departure) {
+    if (closed.ended && closed.sessionId) io.to(roomId).emit('session:ended', { roomId, sessionId: closed.sessionId });
     for (const userId of closed.users) io.to(roomId).emit('participant:left', { roomId, userId });
     if (closed.timerEnded) io.to(roomId).emit('pomodoro:ended', { roomId, ...closed.timerEnded });
     if (closed.resetPhase) io.to(roomId).emit('room:phase:changed', { roomId, phase: 'PROBLEM' });
@@ -195,7 +197,9 @@ export function createSocketHandlers(
         const [roster, messages] = await Promise.all([
           sessions.roster!(roomId), sessions.messages!(roomId),
         ]);
-        const [state, resolve] = await Promise.all([pomodoro.snapshot(roomId), sessions.controls!([roomId])]);
+        const [state, resolve, goals] = await Promise.all([
+          pomodoro.snapshot(roomId), sessions.controls!([roomId]), roster.sessionId ? sessions.goalsOf!(roster.sessionId) : [],
+        ]);
         ensureMember();
         if (!socket.connected) return;
         const before = viewers(roomId);
@@ -206,7 +210,7 @@ export function createSocketHandlers(
         const live = groupTiles(tabs(roomId), roster.stays, roster.roles);
         const snapshot: RoomSnapshot = {
           roomId, sessionId: roster.sessionId, isLurker: lurk, ...live,
-          ...state, messages, controllerUserId: resolve(roomId, tabs(roomId)),
+          ...state, messages, goals, controllerUserId: resolve(roomId, tabs(roomId)),
         };
         const participants = connected(roomId);
         socket.emit('room:snapshot', snapshot);
@@ -232,6 +236,16 @@ export function createSocketHandlers(
       }
     });
 
+    pipe.on('goal:set', 'member', async (input, { roomId, sessionId, user }) => {
+      const userId = user.id;
+      const goals = await sessions.setGoals!({ roomId, sessionId, userId }, input.goals);
+      io.to(roomId).emit('goal:updated', { roomId, userId, goals });
+    });
+    pipe.on('goal:toggle', 'member', async ({ goalId, done }, { roomId, sessionId, user }) => {
+      const userId = user.id;
+      const goals = await sessions.toggleGoal!({ roomId, sessionId, userId }, goalId, done);
+      if (goals) io.to(roomId).emit('goal:updated', { roomId, userId, goals });
+    });
     pipe.on('room:phase:set', 'controller', async ({ phase }, { roomId }) => {
       await pomodoro.setPhase(roomId, phase);
       io.to(roomId).emit('room:phase:changed', { roomId, phase });

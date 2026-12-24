@@ -17,6 +17,7 @@ export type JoinMessage = {
   senderAvatarUrl: string;
 };
 export type Departure = ClosedStays & {
+  sessionId?: string;
   resetPhase?: boolean;
   timerEnded?: { cycleType?: PomodoroCycleType };
 };
@@ -27,7 +28,7 @@ export type PresencePorts = {
   announce(roomId: string, closed: Departure): void;
 };
 export type SessionPorts = {
-  rooms: Pick<Rooms, 'lockRoom' | 'memberRoles' | 'admitMember' | 'touchMember' | 'requireSocketMember' | 'recheckSocketMember'>;
+  rooms: Pick<Rooms, 'isBanned' | 'roomTitles' | 'lockRoom' | 'memberRoles' | 'admitMember' | 'touchMember' | 'requireSocketMember' | 'recheckSocketMember'>;
   recentMessages: (roomId: string, tx: Database) => Promise<JoinMessage[]>;
 };
 export function createSessionService({
@@ -68,25 +69,27 @@ export function createSessionService({
       ? presence!.visible(roomId).map((tab) => tab.userId) : [];
     const { rows } = await client.closeStays(session.id, userId, reason === 'stale', visible);
     const users = rows.filter(row => row.seen).map(row => row.user_id);
-    await record(tx, rows.map((row) => ({
+    if (!rows.length && reason !== 'close') return { ended: false, users };
+    const events: SessionEvent[] = rows.map((row) => ({
       type: 'session.left', roomId, sessionId: session.id, userId: row.user_id,
       payload: { joinedAt: row.joined_at, leftAt: row.left_at },
-    })));
-    if (!rows.length && reason !== 'close') return { ended: false, users };
-    return { users, ...await endSession(client, tx, roomId, session.id) };
+    }));
+    const result = await endSession(client, tx, roomId, session.id, events);
+    await record(tx, events);
+    return { users, ...result };
   }
 
   async function endSession(client: ReturnType<SessionRepository['within']>, tx: Database,
-    roomId: string, sessionId: string) {
+    roomId: string, sessionId: string, events: SessionEvent[]) {
     const session = (await client.endSession(sessionId)).rows[0];
     if (!session) return { ended: false };
-    const result: Omit<Departure, 'users'> = { ended: true, resetPhase: session.phase !== 'PROBLEM' };
+    const result: Omit<Departure, 'users'> = { ended: true, sessionId, resetPhase: session.phase !== 'PROBLEM' };
     if ((await client.lockCycle(roomId)).rowCount) {
       const completed = (await completeCycles(client, tx, roomId))[0];
       if (completed) result.timerEnded = { cycleType: completed.cycle_type };
       else if ((await client.cancelSessionCycle(sessionId)).rowCount) result.timerEnded = {};
     }
-    await record(tx, [{ type: 'session.ended', roomId, sessionId, payload: { endedAt: session.ended_at } }]);
+    events.push({ type: 'session.ended', roomId, sessionId, payload: { endedAt: session.ended_at } });
     return result;
   }
 
@@ -222,7 +225,7 @@ export function createSessionService({
     return (await (tx ? repo.within(tx) : repo).studyDays(userId, timeZone, since)).rows;
   }
   async function studySessions(userId: string, tx?: Database) {
-    return (await (tx ? repo.within(tx) : repo).studySessions(userId)).rows;
+    return (await (tx ? repo.within(tx) : repo).studySessions({ userId })).rows;
   }
   async function studyTotals(userId: string, tx?: Database) {
     return (await (tx ? repo.within(tx) : repo).studyTotals(userId)).rows[0];

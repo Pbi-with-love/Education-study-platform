@@ -1,7 +1,15 @@
 import { Router } from 'express';
-import { joinRoomSchema, leaveRoomSchema, roomParamsSchema } from '@nexus/contracts';
+import type { createSummaryService } from './summary.ts';
+import { emptyBodySchema, sessionParamsSchema, joinRoomSchema, leaveRoomSchema, roomParamsSchema } from '@nexus/contracts';
 import { route, validate } from '../../platform/http.ts';
 import type { SessionService } from './service.ts';
+export function createSessionRoutes(service: ReturnType<typeof createSummaryService>) {
+  const router = Router();
+  router.get('/:sessionId/summary', validate(emptyBodySchema, sessionParamsSchema), route(async (req, res) =>
+    res.json({ ok: true, summary: await service.getSummary(req.params.sessionId, req.user.id) })));
+  return router;
+}
+
 export function createHttp(service: SessionService) {
   const router = Router();
   router.post(
