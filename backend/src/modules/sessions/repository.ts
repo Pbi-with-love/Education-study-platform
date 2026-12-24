@@ -61,7 +61,7 @@ function methods(db: Database) {
       return db.query<Record<string, never>>(
         `
       UPDATE session_participants
-      SET left_at = CURRENT_TIMESTAMP
+      SET left_at = clock_timestamp()
       WHERE session_id = $1
         AND user_id = $2
         AND left_at IS NULL
@@ -71,7 +71,7 @@ function methods(db: Database) {
     },
     endSessions(roomId: string) {
       return db.query<Record<string, never>>(
-        `UPDATE room_sessions SET ended_at = CURRENT_TIMESTAMP WHERE room_id = $1 AND ended_at IS NULL`,
+        `UPDATE room_sessions SET ended_at = clock_timestamp() WHERE room_id = $1 AND ended_at IS NULL`,
         [roomId],
       );
     },
@@ -79,7 +79,7 @@ function methods(db: Database) {
       return db.query<Record<string, never>>(
         `
         UPDATE session_participants
-        SET left_at = CURRENT_TIMESTAMP
+        SET left_at = clock_timestamp()
         WHERE session_id IN (
           SELECT id FROM room_sessions WHERE room_id = $1
         )
@@ -104,7 +104,7 @@ function methods(db: Database) {
     },
     completeCycle(cycleId: string) {
       return db.query<Record<string, never>>(
-        `UPDATE pomodoro_cycles SET sync_status='completed', ended_at=CURRENT_TIMESTAMP WHERE id=$1`,
+        `UPDATE pomodoro_cycles SET sync_status='completed', ended_at=clock_timestamp() WHERE id=$1`,
         [cycleId],
       );
     },
@@ -122,7 +122,7 @@ function methods(db: Database) {
     },
     cancelCycle(cycleId: string) {
       return db.query<Record<string, never>>(
-        `UPDATE pomodoro_cycles SET sync_status='cancelled', ended_at=CURRENT_TIMESTAMP WHERE id=$1`,
+        `UPDATE pomodoro_cycles SET sync_status='cancelled', ended_at=clock_timestamp() WHERE id=$1`,
         [cycleId],
       );
     },

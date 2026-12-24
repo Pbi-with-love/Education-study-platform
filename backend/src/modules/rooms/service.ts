@@ -51,7 +51,7 @@ function mapRoom(row: RoomRow) {
     roomType: row.room_type,
     difficultyLevel: row.difficulty_level,
     visibility: row.visibility,
-    maxCapacity: row.max_capacity ?? defaultCapacity,
+    maxCapacity: row.max_capacity,
     status: row.status,
     hostUserId: row.host_user_id,
     hostName: row.host_name,

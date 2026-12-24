@@ -7,7 +7,7 @@ export interface RoomRow extends Id {
   room_type: string;
   difficulty_level: string;
   visibility: string;
-  max_capacity?: number;
+  max_capacity: number;
   status: string;
   host_user_id: string;
   host_name?: string | null;
@@ -153,7 +153,7 @@ function methods(db: Database) {
       );
     },
     lockForEntry(roomId: string) {
-      return db.query<RoomRow & { max_capacity: number }>(
+      return db.query<RoomRow>(
         `
         SELECT
           sr.*,
