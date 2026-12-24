@@ -117,7 +117,8 @@ test.describe('Spec 027b: Long drop, reliable repeat, and history pagination', (
     });
     expect(beforeAnchor).not.toBeNull();
 
-    await loadBtn.focus();
+    // A plain focus() scrolls the button into view, which moves the list before anything loads.
+    await loadBtn.evaluate((el) => (el as HTMLElement).focus({ preventScroll: true }));
     await page.keyboard.press('Enter');
     await expect(chatList.locator('[data-message-id]')).toHaveCount(350);
 
