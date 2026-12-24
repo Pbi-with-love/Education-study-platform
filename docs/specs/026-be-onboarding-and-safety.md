@@ -43,7 +43,7 @@ Learn what a user studies and in which time zone they live (FR-02), so Explore c
 **`POST /api/reports { roomId, targetType, targetId, reason }`**
 - [ ] `reason` is 1 to 500 characters. 201 for a new report; the same reporter and target again is 200 and keeps the first. A user can be reported once per room.
 - [ ] For a message or question, its text at that moment is copied into `content`; later deletion does not change the copy. A message or question that is already deleted can still be reported. For a user, `content` is null.
-- [ ] Allowed for anyone who may watch the room now (025), and for anyone who has a member row in it, whatever its status, also after the room closed. So a banned person can still report what happened. Others get the refusal of the entry policy.
+- [ ] Allowed for anyone who may watch the room now without an invite code (025), and for anyone who has a member row in it, whatever its status, also after the room closed. So a banned person can still report what happened. Others get the refusal of the entry policy.
 - [ ] The target must belong to that room (`MESSAGE_NOT_FOUND`, `QUESTION_NOT_FOUND`; a user needs a member row there, else `MEMBER_NOT_FOUND`). Reporting yourself or your own text is `INVALID_TARGET`.
 - [ ] At most 10 reports per user in 10 minutes, then 429 `RATE_LIMITED`.
 
@@ -82,6 +82,7 @@ Learn what a user studies and in which time zone they live (FR-02), so Explore c
 - **Known limit:** if neither host nor moderators are there, people can tell that the asker removed the question, but not who that is.
 - **The text stays in the database after deletion,** unreadable for everyone. Otherwise someone could write an insult, delete it and be safe from a report. Account deletion removes it (026b).
 - **Reports are stored, and the room's own host and moderators read them.** There is no admin role. Known limit: a report about the host is seen only by moderators, if there are any.
+- **Known limit:** `POST /api/reports` follows the contract and takes no invite code, so a viewer who only watches a private room by invite gets `INVITE_REQUIRED`.
 - **Hiding the reporter** protects them from the person who runs the room.
 - **No "handled" mark, no counter, no automatic ban.** Nobody asked for them.
 - **`reason` is free text;** the UI may offer fixed choices.
@@ -118,7 +119,7 @@ In `docs/memory/CONTRACTS.md` (this commit): `GET` and `PUT /api/users/onboardin
 - Never: send or log the author of an anonymous question or a reporter, connect to a remote database, edit or delete tests after the red commit, write docs/memory or docs/specs, commit secrets, push or merge
 
 ## Open questions
-- `POST /api/reports` has no `inviteCode`, so someone who only watches a private room by invite gets `INVITE_REQUIRED`, although "anyone who may watch" may report. Default: build it as the contract says, without a code.
+- None.
 
 ## Commands
 From the repo root, after `npm install`:
