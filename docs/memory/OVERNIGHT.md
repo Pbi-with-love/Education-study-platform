@@ -128,3 +128,5 @@ Stretch target 25 of 34 insights by morning, run on the normal cycle without ask
 - JS chunk over 500 kB; Explore LCP 2.34 s of the 2.5 s allowed (028).
 - 24/12 23:43: the user asked to stop after the spec now running (028). Start and write no further spec (029, 030, 055 and later) until the user says so. The task text for 055 was prepared but never started.
 - 25/12 about 00:55: the user lifted the stop of 23:43 and asked for several specs at once, merged into r1-foundation. Running: 029 and 030 (design), 055 (migration 0014), 032 (migration 0015). The order 055, 055b, 032 was only about shared files. The user's wish for a clearer backend folder layout waits until the parallel backend branches are merged, and for their word on the proposed tree.
+- 25/12 about 01:20: Antigravity is back (user), so Neon builds 029 and 030; Copilot had finished pieces 1, 3 and 5 of 029. main was pushed to 8d0dc67 with the user's yes. New user rules: at least 5 independent specs at once; tests per spec, then one merge of the batch and one full run.
+- Migration numbers of this batch: 0014 = 055, 0015 = 032, 0016 = 052, 0017 = 033, 0018 = 055b.
