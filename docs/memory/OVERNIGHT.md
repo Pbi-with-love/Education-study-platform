@@ -28,3 +28,4 @@ Stretch target 25 of 34 insights by morning, run on the normal cycle without ask
 - Existing bug, fixed by spec 019: if awarding an achievement hits an SQL error while joining a room, the server answers 200 but saves nothing.
 - Do not release specs 016/016b without 017: until 017, a closed tab keeps its seat, so a room can look full.
 - Default taken: a moderator may kick or ban another moderator, never the host (spec 016b).
+- Spec 020 failed review twice (false zeros while loading; then a full-page spinner on each refetch, caused by the first fix). A fresh Claude Sonnet 5.6 worker fixed it; round 3 passed.
