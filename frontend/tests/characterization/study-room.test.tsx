@@ -119,7 +119,7 @@ describe('pages/StudyRoom characterization', () => {
 
     // Host pomodoro start emits pomodoro:start
     await user.click(screen.getByTitle('Start Pomodoro'));
-    await user.click(screen.getByRole('button', { name: /Focus \(25m\)/i }));
+    await user.click(screen.getByRole('menuitem', { name: /Focus \(25m\)/i }));
     const pomoStart = fakeSocket.emitted.find((e) => e.event === 'pomodoro:start');
     expect(pomoStart?.args[0]).toEqual({
       roomId: 'room-1',

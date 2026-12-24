@@ -188,7 +188,7 @@ describe('app/routing', () => {
     await user.type(screen.getByPlaceholderText('you@example.com'), 'alex@example.com');
     await user.type(screen.getByPlaceholderText('Minimum 8 characters'), 'password123');
 
-    await user.click(screen.getByRole('button', { name: /^Register$/i }));
+    await user.click(screen.getByRole('tab', { name: /^Register$/i }));
 
     expect(await screen.findByText('Create your identity')).toBeInTheDocument();
     expect(window.location.pathname).toBe('/register');
