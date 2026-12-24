@@ -22,7 +22,7 @@ Base URL `http://127.0.0.1:4000` (FE: `VITE_API_BASE_URL`). JSON bodies. `undefi
 - `Room`: `{ id, title, slug, description, roomType, difficultyLevel, visibility, status, hostUserId, hostName, topic, participantCount: number, joinedAt?, lastJoinedAt?, coverImageUrl, activeSessionId, createdAt }` (`joinedAt`/`lastJoinedAt` only present in lobby `history`). Spec 016 adds `maxCapacity: number`
 - `Participant`: `{ socketId, userId, username, displayName, avatarUrl, headline, level, isMicOn, isCameraOn, isScreenSharing, status: 'coding'|'reading'|'stuck' }`
 - `LiveParticipant` (one per user; agreed, spec 017): `{ userId, username, displayName, avatarUrl, headline, level, role: 'host'|'moderator'|'member', connected: boolean, socketId: string|null, isMicOn, isCameraOn, isScreenSharing, status }`. `socketId` is the user's newest socket, for signalling only. While the user is away for up to 30 s: `connected: false`, `socketId: null`, media `false`, status `'reading'`
-- `RoomSnapshot` (agreed, spec 017): `{ roomId, sessionId: string|null (null: only viewers are there), isLurker, phase, timer: PomodoroState|null, participants: LiveParticipant[] (yourself included unless you lurk), viewerCount: number, messages: [{ id, body, messageType, createdAt, senderUserId, senderName, senderAvatarUrl, reactions: [{ reaction, userId, username }] }] (last 50, oldest first), serverTime: number (ms epoch) }`
+- `RoomSnapshot` (agreed, spec 017): `{ roomId, sessionId: string|null (null: only viewers are there), isLurker, phase, timer: PomodoroState|null, participants: LiveParticipant[] (yourself included unless you lurk), viewerCount: number, messages: [{ id, body, messageType, createdAt, senderUserId, senderName, senderAvatarUrl, reactions: [{ reaction, userId, username }] }] (last 50, oldest first), serverTime: number (ms epoch) }`. Spec 018 adds `controllerUserId: string|null`
 - `PomodoroState`: `{ roomId, cycleType: 'focus'|'short_break'|'long_break', endsAt: number(ms epoch)|null, status: 'running'|'paused', remainingMs: number|null }`
 - Bearer auth (`Authorization: Bearer <accessToken>`, JWT 15 min): failures → 401 `{ ok: false, message: 'Access token is required.' | 'User not found.' | 'Invalid or expired access token.' }`
 - Unhandled error → 500 `{ ok: false, message }`; a `JsonWebTokenError`/`TokenExpiredError` reaching the error handler → 401 `{ ok: false, message }`.
@@ -43,7 +43,8 @@ Clients branch on `code`, never on `message`. `packages/contracts` exports the u
 | `CHAT_LOCKED` | `chat:send` while the phase is `PROBLEM`, for everyone including the host |
 | `MESSAGE_NOT_FOUND` | reaction to a message that is not in this room, or is deleted |
 | `PEER_NOT_FOUND` | signalling target is not a socket in the same room |
-| `INVALID_STATE` | pause, resume or cancel when the timer cannot do it |
+| `INVALID_STATE` | pause, resume or cancel when the timer cannot do it; spec 018: also start while a timer is live, and start or `room:phase:set` without an open session |
+| `NOT_CONTROLLER` | a phase or pomodoro event from someone who does not control the room now; message `'Someone else controls the room right now.'` (agreed, spec 018; until then `NOT_HOST`) |
 | `RATE_LIMITED` | over 5 chat messages per 5 s per user, or 500 events per 10 s per socket |
 | `INTERNAL` | unexpected error (logged on the server, details never sent) |
 - Status: agreed (spec 015)
@@ -244,7 +245,8 @@ Status of every event: implemented (spec 001 baseline); the spec 006 notes below
 | `room:join` | active member of an active room | `NOT_A_MEMBER`, `ROOM_NOT_FOUND`, `ROOM_CLOSED` |
 | `room:leave`, `webrtc:*`, `screen-share:*` | anyone in the room, lurkers included; the signalling target must be in the same room (it may be a lurker) | `NOT_IN_ROOM`, `PEER_NOT_FOUND` |
 | `participant:*`, `chat:send`, `reaction:*` | anyone in the room except lurkers | `NOT_IN_ROOM`, `READ_ONLY` |
-| `room:phase:set`, `pomodoro:*`, `room:close` | the host, in the room (also while lurking) | `NOT_IN_ROOM`, `NOT_HOST` |
+| `room:close` | the host, in the room (also while lurking) | `NOT_IN_ROOM`, `NOT_HOST` |
+| `room:phase:set`, `pomodoro:*` | spec 018: whoever controls the room now (see "Timer, phase and control"); before that the host | `NOT_IN_ROOM`, `NOT_CONTROLLER` (before 018 `NOT_HOST`) |
 - `room:join` for another room, or with another `lurk` value, first leaves the current one with the effects of `room:leave`.
 - `room:close:error` goes only to a non-host who is in the room.
 - `room:join` applies the same entry rule as `POST /api/rooms/:roomId/join`, so it can also ack `BANNED`, `INVITE_REQUIRED` or `ROOM_FULL`; it opens an attendance row if the user has none (agreed, spec 016). Spec 017: it also opens a session if none is open. With `lurk: true` it opens neither, needs no place (never `ROOM_FULL`), and closes the user's attendance if they have no other visible socket.
@@ -267,6 +269,14 @@ Status of every event: implemented (spec 001 baseline); the spec 006 notes below
 
 - **Deprecated, still sent for today's frontend, removed by a clean-up spec after 022:** `room:joined`, `room:user-joined`, `room:presence`, `room:user-left`, and server → client `participant:status`, `participant:media`, `participant:screen-share`, and `sessionId` in the `room:join` payload. Their lists hold connected users only, one entry per user.
 - Status: agreed (spec 017)
+
+### Timer, phase and control
+- Both live in the database: they survive a server restart and a room that drops for a moment. They end with the session; a new one starts with phase `PROBLEM` and no timer.
+- Count down from `endsAt`, corrected by `serverTime - Date.now()` taken when the snapshot arrives. The end is announced by `pomodoro:ended`, up to about 1 s after `endsAt`.
+- Control: the host if in the room or away for less than 2 minutes; else the moderator who has been there longest; else the person who has been there longest. Only connected people count. `room:close` stays with the host.
+- Server → client `room:controller` `{ roomId, controllerUserId: string|null }`: after people or roles change, and every 10 s. It may repeat the same value.
+- When the session ends while viewers stay: `pomodoro:ended { roomId }` if a timer was cancelled, and `room:phase:changed` with `PROBLEM`.
+- Status: agreed (spec 018)
 
 ### Client → server
 The Guard column is the spec 001 baseline; the section above adds to it and wins where they differ (spec 015).

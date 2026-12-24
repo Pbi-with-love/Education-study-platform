@@ -3,7 +3,7 @@
 One term per line: `Term` — meaning. Same names in specs, tests and code.
 
 - `Room` — a study room (`study_rooms`); has one host (`hostUserId`) and members (`room_members`).
-- `Host` — the user who created a room; only the host may set the phase, run the pomodoro or close the room.
+- `Host` — the user who created a room; only the host may close the room. Since spec 018 the `Controller` sets the phase and runs the pomodoro (before that, the host).
 - `Closed room` — a room whose `status` is not `'active'` (`'archived'` after the host closes it; `'paused'` is allowed by the schema but unused); it cannot be joined (spec 010).
 - `Session` — one live run of a room (`room_sessions`); a room has at most one open session (`ended_at IS NULL`).
 - `Participant` — a user in a room's live session, one entry however many tabs: a visible socket, or an open attendance waiting out the 30 s (spec 017; before that, one per socket).
@@ -37,3 +37,6 @@ One term per line: `Term` — meaning. Same names in specs, tests and code.
 - `Stale` — an open attendance not seen for 30 s; it is closed with `left_at = last_seen_at` (spec 017).
 - `Room snapshot` — the full room state sent on every `room:join` (spec 017).
 - `Ticker` — the small scheduler in `src/platform/` that runs named jobs at an interval and never overlaps a job with itself (spec 017).
+- `Controller` — the one user who may use phase and timer right now: the host, or a stand-in while the host is away for 2 minutes or more (spec 018).
+- `Live cycle` — a pomodoro cycle that is `running` or `paused`; at most one per room (spec 018).
+- `Segment` — one stretch in which a cycle's timer really ran (`pomodoro_segments`); pause closes it, resume opens a new one (spec 018).
