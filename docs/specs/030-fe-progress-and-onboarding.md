@@ -14,7 +14,8 @@ Dashboard and profile show only what was measured, and say so honestly when ther
 
 ### Rule for every number
 - [ ] A number is shown only from a loaded answer. While loading there is a placeholder without digits; after a failure with no data there is "Could not load this. Try again." with a button, for that card only. A 0 always means a measured 0.
-- [ ] Minutes read "0 min", "45 min", "2 h 5 min", from one function.
+- [ ] Minutes read "0 min", "45 min", "1 h", "2 h 5 min", from one function. This also ends today's "Deep Work 0.0h" beside a full bar: the text rounded to hours while the bar used minutes.
+- [ ] Counted words are right at 1, from one function: "1 session", "2 sessions"; the same for rooms, messages, achievements and days. No "1 sessions" anywhere on Dashboard, Profile and Explore.
 
 ### Dashboard
 - [ ] Bar chart of the last 7 days: exactly the 7 entries of `weeklyMinutes`, in their order, labelled by weekday, the last one "Today". The day comes from the date text, not from the browser's time zone. A day with 0 minutes has no bar. Each bar has its value as text, and the same data can be read by a screen reader.
@@ -22,7 +23,8 @@ Dashboard and profile show only what was measured, and say so honestly when ther
 - [ ] Cards: day streak ("A day counts when you complete a focus timer."), rooms joined, messages sent, achievements.
 - [ ] Topics: name, category, sessions and minutes per topic, in the order received. The bar length is the share of the largest topic. No percentage, and `proficiencyScore` and `confidenceScore` are not read anywhere in `frontend/src`.
 - [ ] With no study time at all, one card replaces chart and cards: "Nothing measured yet. Your study time appears here after your first session." with "Find a room".
-- [ ] Gone: "Generate Report", "Recap" with "Smart Insights", the "Live" tags, "Deep Work", "Collaborative", "days active".
+- [ ] Gone: the "Recap" card, "Deep Work", "Collaborative", "days active". ("Generate Report", "Smart Insights" and the "Live" tags left the code with 031.)
+- [ ] These stay, because many tests find the pages by them: "Weekly Wrap", also with nothing measured, the section "Study Velocity" with its cards, "Edit Neural Profile", "Virtual Desk", "Welcome back, <name>", and the Topbar titles.
 
 ### Profile
 - [ ] Gone, on Profile and in the Topbar: level, XP, reputation and the XP bar. Nothing measures them. The Topbar shows name and `@username`.
@@ -31,6 +33,7 @@ Dashboard and profile show only what was measured, and say so honestly when ther
 - [ ] Achievements: name, description as visible text, rarity and the date earned. Empty: "No achievements yet. You earn the first one by joining a room."
 - [ ] Activity: `session_studied` with study and focus minutes from `metadata` and 027's "View summary"; `achievement_earned` with its name; an unknown type shows its `summary`. Empty: "No activity yet."
 - [ ] Virtual Desk stays as it is: it follows from the number of achievements.
+- [ ] Alerts of Dashboard and Profile, saving the profile included, use `errorText` (029).
 - [ ] Links to "Settings" and "Edit" are reachable at 375 px.
 
 ### Onboarding
@@ -73,6 +76,8 @@ services/accountService.ts (onboarding, export, delete), lib/timeZone.ts
 - Keys: `['me','onboarding']`, invalidated with `['me']`. Saving onboarding also invalidates `['rooms']`.
 - Export goes through `http()` and a `Blob` with a temporary link, so an expired token is refreshed as usual.
 - For deletion, tell `RoomProvider` first that the account is going, so a socket closed by the server ends the stay in silence; take that back if the request is refused. The stay itself goes on until the answer is ok.
+- `ScreenId` in `types/ui.ts` gets `settings` and `onboarding`; `getScreenFromPath`, `getPageTitle` and the frame rule in `app/layout.tsx` follow.
+- `architecture.test.ts` rule h: `.tsx` files in `features/` import no service and no React Query; pages or hooks in `.ts` files pass data in. Rule d: `Sidebar` gets a callback like its other buttons.
 - `refreshSession()` (022) is the only place that needs the time zone for refreshes. It then has a JSON body.
 - Commit in this order: numbers and dashboard, profile, time zone, onboarding, settings.
 
@@ -104,9 +109,14 @@ Worker commits `test(030)` red first; tests are read-only after that commit, exc
 
 **Allowed edits to existing tests, all in `test(030)`**
 - Helpers and fixtures: 7 days in `fixtureUserMetrics`, minutes per topic, `earned_at`, both feed types, onboarding (`done: true` by default, so existing flows see no card).
-- Requests to login, register and refresh now have `timeZone` in the body.
+- Requests to login, register and refresh now have `timeZone` in the body. The assertions in `tests/characterization/services.test.ts` are `toMatchObject` and should pass as they are.
+- Every `<App/>` test and e2e mock gets `GET /api/users/onboarding`. `tests/helpers/fetch-stub.ts` matches the path with its query and throws on an unknown one, so stubs of `GET /api/rooms` need the query with `sort=for_you`; the same for `page.route(".../api/rooms")` in `e2e/redesign.spec.ts` and `e2e/shots.spec.ts`.
 - `velocity-bars.spec.ts`: days in received order, "Today" last, no bar at 0; `dashboard-metrics.test.tsx`: `buildWeeklyChart` becomes `weekChart` with the same time zone case.
-- Texts and elements this spec removes or renames: level, XP, "6.0", "Total Focus", skill percentages, room list requests with `sort`.
+- Texts and elements this spec removes or renames: level, XP, skill percentages, room list requests with `sort`. Known places:
+  - "6.0" in `tests/characterization/pages.test.tsx`, `tests/app/loading-and-trailing-slash.test.tsx` and `tests/app/queries.test.tsx` (there also the later totals, such as "9.0"): now the text of `formatMinutes`. "keeps showing the loading spinner until all initial queries settle" for Dashboard and Profile: the page may show at once, but no digit before the answer.
+  - `tests/app/refetch-after-failed-load.test.tsx`: "Failed to load dashboard data." and "Failed to load profile data." become the text of the failed card; that the page and the open form stay is kept.
+  - `tests/ui/review-round-1.test.tsx`, first test (level, XP and reputation on `ProfileCard`), and `tests/ui/leftovers-031b.test.tsx`, "Leftover 1" (reputation in the Recap): replaced by "is not shown".
+  - `tests/app/honest-content.test.tsx`: only the topic fixtures. `e2e/redesign.spec.ts` and `e2e/shots.spec.ts`: only fixtures and routes; layout checks (cards of a row aligned, first section at most 208 px from the top, one primary button) stay.
 - Baselines that may be regenerated in the `feat(030)` commit: `03` to `10` in `flows.spec.ts-snapshots/` (the Topbar changes on all of them) and all in `ui-look.spec.ts-snapshots/`. Attach before and after, and check that the room pages differ only in the Topbar.
 - Runner setup: none.
 
