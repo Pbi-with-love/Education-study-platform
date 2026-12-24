@@ -22,7 +22,8 @@ Base URL `http://127.0.0.1:4000` (FE: `VITE_API_BASE_URL`). JSON bodies. `undefi
 - `Room`: `{ id, title, slug, description, roomType, difficultyLevel, visibility, status, hostUserId, hostName, topic, participantCount: number, joinedAt?, lastJoinedAt?, coverImageUrl, activeSessionId, createdAt }` (`joinedAt`/`lastJoinedAt` only present in lobby `history`). Spec 016 adds `maxCapacity: number`
 - `Participant`: `{ socketId, userId, username, displayName, avatarUrl, headline, level, isMicOn, isCameraOn, isScreenSharing, status: 'coding'|'reading'|'stuck' }`
 - `LiveParticipant` (one per user; agreed, spec 017): `{ userId, username, displayName, avatarUrl, headline, level, role: 'host'|'moderator'|'member', connected: boolean, socketId: string|null, isMicOn, isCameraOn, isScreenSharing, status }`. `socketId` is the user's newest socket, for signalling only. While the user is away for up to 30 s: `connected: false`, `socketId: null`, media `false`, status `'reading'`
-- `RoomSnapshot` (agreed, spec 017): `{ roomId, sessionId: string|null (null: only viewers are there), isLurker, phase, timer: PomodoroState|null, participants: LiveParticipant[] (yourself included unless you lurk), viewerCount: number, messages: [{ id, body, messageType, createdAt, senderUserId, senderName, senderAvatarUrl, reactions: [{ reaction, userId, username }] }] (last 50, oldest first), serverTime: number (ms epoch) }`. Spec 018 adds `controllerUserId: string|null`
+- `RoomSnapshot` (agreed, spec 017): `{ roomId, sessionId: string|null (null: only viewers are there), isLurker, phase, timer: PomodoroState|null, participants: LiveParticipant[] (yourself included unless you lurk), viewerCount: number, messages: [{ id, body, messageType, createdAt, senderUserId, senderName, senderAvatarUrl, reactions: [{ reaction, userId, username }] }] (last 50, oldest first), serverTime: number (ms epoch) }`. Spec 018 adds `controllerUserId: string|null`. Spec 023 adds `goals: [{ userId, goals: Goal[] }]` (everyone with goals in this session, also people who left)
+- `Goal` (agreed, spec 023): `{ id, text, done: boolean }`, in the order the user chose
 - `PomodoroState`: `{ roomId, cycleType: 'focus'|'short_break'|'long_break', endsAt: number(ms epoch)|null, status: 'running'|'paused', remainingMs: number|null }`
 - Bearer auth (`Authorization: Bearer <accessToken>`, JWT 15 min): failures → 401 `{ ok: false, message: 'Access token is required.' | 'User not found.' | 'Invalid or expired access token.' }`
 - Unhandled error → 500 `{ ok: false, message }`; a `JsonWebTokenError`/`TokenExpiredError` reaching the error handler → 401 `{ ok: false, message }`.
@@ -43,7 +44,8 @@ Clients branch on `code`, never on `message`. `packages/contracts` exports the u
 | `CHAT_LOCKED` | `chat:send` while the phase is `PROBLEM`, for everyone including the host |
 | `MESSAGE_NOT_FOUND` | reaction to a message that is not in this room, or is deleted |
 | `PEER_NOT_FOUND` | signalling target is not a socket in the same room |
-| `INVALID_STATE` | pause, resume or cancel when the timer cannot do it; spec 018: also start while a timer is live, and start or `room:phase:set` without an open session |
+| `INVALID_STATE` | pause, resume or cancel when the timer cannot do it; spec 018: also start while a timer is live, and start or `room:phase:set` without an open session; spec 023: a goal command after the session ended |
+| `GOAL_NOT_FOUND` | a goal id that is not the sender's own in the current session (agreed, spec 023) |
 | `NOT_CONTROLLER` | a phase or pomodoro event from someone who does not control the room now; message `'Someone else controls the room right now.'` (agreed, spec 018; until then `NOT_HOST`) |
 | `RATE_LIMITED` | over 5 chat messages per 5 s per user, or 500 events per 10 s per socket |
 | `INTERNAL` | unexpected error (logged on the server, details never sent) |
@@ -78,6 +80,8 @@ Used by HTTP with the status shown, and by the `room:join` ack where marked.
 | `INVALID_TARGET` | 403 | `'You cannot do this to the host or to yourself.'` | no | 016b |
 | `MEMBER_NOT_FOUND` | 404 | `'This user is not a member of the room.'` | no | 016b |
 | `INVITE_NOT_FOUND` | 404 | `'Invite not found.'` | no | 016b |
+
+`SESSION_NOT_FOUND` is 404 `'Session not found.'`, the same for an unknown session and one the caller did not attend (agreed, spec 023).
 
 `NOT_HOST` on a role change has the message `'Only the host can change roles.'` (016b).
 - Status: agreed (specs 016, 016b)
@@ -184,6 +188,14 @@ Used by HTTP with the status shown, and by the `room:join` ack where marked.
 - Errors: 404 `'Room not found.'`; 403 `'Only the room creator can close this room.'`
 - Status: implemented (spec 006)
 
+### GET /api/sessions/:sessionId/summary
+- Request: Bearer
+- Response: 200 `{ ok: true, summary: { sessionId, startedAt, endedAt: string|null (null: still live), room: { id, title, goalsDone, goalsTotal }, me: { studyMinutes, focusMinutes, goals: Goal[] }, participants: [{ userId, username, displayName, avatarUrl, focusMinutes }] } }`. `participants`: everyone who attended, the caller included, in order of first arrival. Minutes are measured, for this session only; a running stay counts up to about 10 s ago. Other people's goals appear only as counts
+- Attended = was visibly in the room; a viewer has not attended and is not listed
+- Errors: 400 `INVALID_INPUT`; 404 `SESSION_NOT_FOUND`; 403 `BANNED` (attended, but banned from the room now)
+- The session id comes from `RoomSnapshot.sessionId`, later from `entity_id` in `GET /api/users/feed`
+- Status: agreed (spec 023)
+
 ### GET /api/users/profile
 - Request: Bearer
 - Response: 200 `{ ok: true, user: { id, email, username, displayName, avatarUrl, bio, headline, level, reputationScore (numeric string, e.g. '0.00') }, stats: { roomsJoined, messagesSent, achievementCount }, achievements: [{ code, name, description, rarity, earned_at }] }`
@@ -214,7 +226,8 @@ Used by HTTP with the status shown, and by the `room:join` ack where marked.
 - Request: Bearer
 - Response: 200 `{ ok: true, feed: [{ id, activity_type, entity_type, summary, metadata, created_at, actor_name, actor_avatar }] }` (≤20, newest first, snake_case rows, only the caller's own)
 - Spec 019b, `activity_type`: `session_studied` (`metadata: { roomId, studyMinutes, focusMinutes }`, one per session, updated when the user returns to it) and `achievement_earned` (`metadata: { code, rarity }`)
-- Status: agreed (spec 019b; without the 019b note: implemented, spec 001 baseline)
+- Spec 023: each row also has `entity_id: string|null`; for `session_studied` it is the session id, for the summary
+- Status: agreed (specs 019b, 023; without those notes: implemented, spec 001 baseline)
 
 ### GET /api/users/last-session
 - Request: Bearer
@@ -250,7 +263,7 @@ Status of every event: implemented (spec 001 baseline); the spec 006 notes below
 |---|---|---|
 | `room:join` | active member of an active room | `NOT_A_MEMBER`, `ROOM_NOT_FOUND`, `ROOM_CLOSED` |
 | `room:leave`, `webrtc:*`, `screen-share:*` | anyone in the room, lurkers included; the signalling target must be in the same room (it may be a lurker) | `NOT_IN_ROOM`, `PEER_NOT_FOUND` |
-| `participant:*`, `chat:send`, `reaction:*` | anyone in the room except lurkers | `NOT_IN_ROOM`, `READ_ONLY` |
+| `participant:*`, `chat:send`, `reaction:*`, `goal:*` (spec 023) | anyone in the room except lurkers | `NOT_IN_ROOM`, `READ_ONLY` |
 | `room:close` | the host, in the room (also while lurking) | `NOT_IN_ROOM`, `NOT_HOST` |
 | `room:phase:set`, `pomodoro:*` | spec 018: whoever controls the room now (see "Timer, phase and control"); before that the host | `NOT_IN_ROOM`, `NOT_CONTROLLER` (before 018 `NOT_HOST`) |
 - `room:join` for another room, or with another `lurk` value, first leaves the current one with the effects of `room:leave`.
@@ -283,6 +296,20 @@ Status of every event: implemented (spec 001 baseline); the spec 006 notes below
 - Server → client `room:controller` `{ roomId, controllerUserId: string|null }`: after people or roles change, and every 10 s. It may repeat the same value.
 - When the session ends while viewers stay: `pomodoro:ended { roomId }` if a timer was cancelled, and `room:phase:changed` with `PROBLEM`.
 - Status: agreed (spec 018)
+
+### Goals
+| Client → server | Payload | Effect |
+|---|---|---|
+| `goal:set` | `{ roomId, goals: [{ id?, text }] }`, 1 to 3 goals, text 1 to 200 characters | replaces your whole list. Send the `id` of a goal you keep (its tick stays); without `id` it is new; one you leave out is deleted |
+| `goal:toggle` | `{ roomId, goalId, done: boolean }` | sets your goal to `done` (the wanted value, not a flip) |
+
+| Server → client | Payload | When |
+|---|---|---|
+| `goal:updated` | `{ roomId, userId, goals: Goal[] }` | that user's list changed; full list, to the whole room, you included. Replace, do not merge |
+| `session:ended` | `{ roomId, sessionId }` | the session ended but the room is still open (only viewers are left): drop goals and questions. Not sent with `room:closed` |
+
+- Goals belong to one session. They survive leaving and returning to it; the next session starts without goals, and after the end they cannot change.
+- Status: agreed (spec 023)
 
 ### Achievements
 - Server → client `achievement:unlocked` `{ code, name, description, rarity }`: to every connected socket of the user who earned it, in a room or not, about 1 s after the event that earned it. It can rarely come twice; ignore a repeated `code`. Not sent later to someone who was offline.

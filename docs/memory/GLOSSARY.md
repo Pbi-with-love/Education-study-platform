@@ -46,3 +46,6 @@ One term per line: `Term` — meaning. Same names in specs, tests and code.
 - `Attended cycle` — a pomodoro cycle whose running time the user was present for at least half (spec 019).
 - `Streak day` — a day in the user's time zone on which an attended focus cycle was completed (spec 019).
 - `Refresh` / `Rebuild` — recompute one user's progress from the source tables after an event / for all users with `npm run progress:rebuild` (spec 019).
+- `Goal` — a short text a participant sets for one session, 1 to 3 per person, that they tick off in front of the room (`session_goals`, spec 023).
+- `Attended` (a session) — had an attendance that a visible socket confirmed; viewers and HTTP-only joins have not (spec 023).
+- `Session summary` — measured minutes, goals and participants of one session, readable by those who attended, live or later (spec 023).
