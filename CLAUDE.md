@@ -71,8 +71,8 @@ A worker reads only its spec, the spec's `reads:` files and its area rules. Work
 
 ## Parallel specs (user rule, 2026-12-25)
 - Build independent specs at the same time, each in its own worktree, and merge them into the orchestrator branch as they pass. `depends_on` counts only where a spec needs the other's code; an order that only avoids conflicts does not block.
-- At most 4 workers (8 cores, 8 GB). Heavy commands go through one shared lock, one at a time. Reserve migration numbers in advance and merge in that order.
-- Each worker merges the orchestrator branch into its own before `worker_done`. Ship one branch at a time.
+- At least 5 specs at once when they do not touch each other (user rule, 2026-12-25). Heavy commands go through one shared lock, one at a time (8 cores, 8 GB). Reserve migration numbers in advance and merge in that order. A spec may be built on another spec's finished branch before that one is merged.
+- **Test per spec, full run per batch (user rule, 2026-12-25; wins over the gates above):** a worker runs only its spec's tests, the tests of files it changed, typecheck and lint; no whole suite. The review stays per spec. Then the passed branches are merged together in one go, the full suites run once on the result, and all failures are fixed there in one round.
 
 ## Orca commands
 Guide: `orca skills get orchestration` (+ `--reference references/coordinator-loop.md`, `references/recovery-and-cleanup.md`).
