@@ -6,7 +6,7 @@ Owner: Opus. `shipper` updates it at Ship.
 - `packages/contracts` (`@nexus/contracts`): the one source of HTTP and socket shapes (Zod schemas in `src/http.ts`, `src/socket.ts`), loaded from TypeScript source with no build step. FE imports types only; BE parses every client socket event with them (spec 015); HTTP bodies and `:roomId`/`sessionId` params too (spec 015b). `src/errors.ts` has `ErrorCode` and `AckResult`.
 - BE `backend/` (TypeScript, `npm run typecheck`, vitest): Node ESM + Express 4 + Socket.IO 4, `pg` (`src/platform/db.ts`), Redis 4 (`src/platform/redis.ts`). No AI, no Gemini, no Prisma (removed by spec 004). JWT access + refresh-cookie auth. Port `PORT` (default 4000) on `HOST` (default 127.0.0.1).
 - DB: Postgres 17, 21 tables. Source of truth is `backend/migrations/` (SQL files run by node-pg-migrate, `npm run db:migrate`; forward only). Unique partial indexes allow one open session per room and one open attendance row per user in a session.
-- FE `frontend/` (TypeScript since spec 002): React 19 + Vite 6 + Tailwind 4 + `motion` + `lucide-react` + `socket.io-client`. Routing by `react-router`, server data through TanStack Query (spec 020). API base `VITE_API_BASE_URL` (default `http://localhost:4000`). FE AI/questions UI is removed (spec 005).
+- FE `frontend/` (TypeScript since spec 002): React 19 + Vite 6 + Tailwind 4 + `motion` + `lucide-react` + `socket.io-client`. Routing by `react-router`, server data through TanStack Query (spec 020). API base `VITE_API_BASE_URL` (default `http://localhost:4000`). The FE AI UI is removed (spec 005).
 
 - FE looks (spec 031b): `frontend/docs/style-guide.md` is the source for colour, type, spacing, motion and shared components; new screens follow it. Tokens live in `frontend/src/index.css` (surface steps, `line`/`control`, `fg`, `primary`, `accent`, state hues; `--color-focus` is the 2px focus outline). Fonts are self-hosted in `src/assets/fonts/`. Pages use `components/layout/Page.tsx` (`Page`, `PageHeader`). `Button` has a `soft` variant (`primary-tint` with `primary` text) for secondary actions, one `default` button per screen. Guarded by `tests/ui/theme.test.ts` and `style-rules.test.ts`. Accessibility e2e suite: `frontend/e2e/a11y.spec.ts`. Audit: `frontend/docs/ui-audit.md`.
 - CI (spec 012): `.github/workflows/ci.yml` runs backend (Postgres 17 + Redis 7), frontend and a gitleaks working-tree scan on PRs and pushes to `main`. It uses the root `npm ci`.
@@ -73,14 +73,23 @@ Modular monolith since spec 014b. `backend/src` holds only:
 `components/ui/` (spec 021): shadcn/ui components on Radix, for dialogs, menu, tabs, tooltip, toast (sonner) and form controls; `cn` in `lib/utils.ts`, theme variables in `index.css` map to the existing colours, no `dark:` classes.
 
 ## FE URLs, shell and server data (spec 020)
-- URLs: `/`, `/login`, `/register`, `/explore`, `/dashboard`, `/profile`, `/rooms`, `/rooms/:roomId`; anything else is a 404 page. A logged-out visit to a protected URL returns there after login.
+- URLs: `/`, `/login`, `/register`, `/explore`, `/dashboard`, `/profile`, `/rooms`, `/rooms/:slug` (an old id link is replaced by the slug); anything else is a 404 page. A logged-out visit to a protected URL returns there after login.
 - StudyRoom is mounted by the app shell for the whole login and hidden outside `/rooms*`, because its `<video>` elements also play the sound.
-- Server data is read with TanStack Query: refetch on mount and focus, no retry; Explore also polls every 10 s.
+- Server data is read with TanStack Query: refetch on mount and focus, no retry; Explore also polls every 5 s.
 
 ## FE live room (spec 022)
-- `features/room/` is imported only through its `index.ts` (tests may import its files): `state/` (pure `roomReducer`, plain-TypeScript `roomConnection`, `RoomProvider` with `useRoom()`, `messages`), `media/` (`useLocalMedia`, `useWebRtc`), `components/`, `hooks/useLobby`.
-- `RoomProvider` sits in `app/layout.tsx` above the routed pages, so room state survives a page change; `pages/StudyRoom.tsx` only picks the view.
+- `features/room/` is imported only through its `index.ts` (tests may import its files): `state/` (pure `roomReducer`, plain-TypeScript `roomConnection`, `RoomProvider` with `useRoom()`, `messages`, `rhythm`, `entry`, `useFocusMode`, `chatRecovery`), `media/` (`useLocalMedia`, `useWebRtc`), `components/`, `hooks/useLobby`.
+- `RoomProvider` sits in `app/layout.tsx` above the routed pages, so room state survives a page change; `pages/StudyRoom.tsx` picks the view and loads the preview.
 - Reconnect, run by us (Socket.IO's own is off): `refreshSession()`, connect, `room:join`, then the snapshot from its ack replaces the state and queued events apply on top; a failed attempt repeats after 1 s or on `online`. A 401 or 403 from refresh, or a refused join, ends the stay; peer connections are rebuilt after every snapshot.
+
+## Preview, Explore and the room's rhythm (spec 028)
+- `/rooms/:slug` outside that room is the preview (`components/RoomPreview.tsx`). Every entry except Rejoin goes through it; "Watch silently" enters as a viewer.
+- Explore's filters and page live in the URL (`features/explore/filters.ts`); the server filters.
+- Camera and mic are off the first time (`lib/preferences.ts` remembers the choice) and are asked for only after entry.
+- One peer connection per socket, with one audio and one video transceiver set at creation; tracks go in and out with `replaceTrack`. A peer closes when its user is away or gone, or its own connection ends.
+- Only a person's newest tab plays sound and sends mic and camera.
+- Focus Mode (fold, mute once, hold toasts) is in `state/useFocusMode.ts`, the rules in `state/rhythm.ts`; it sends nothing of its own besides the mic change.
+- `VIEWERS_SEE_VIDEO` (`features/room/constants.ts`, `true`) decides whether viewers get video or sound only; the client alone keeps it.
 
 ## Pending chat and achievements (spec 022b)
 - Sent messages that are not confirmed yet are an outbox in `roomReducer` (`sending` or `failed`), one `clientMessageId` each; the ack or `chat:new` with that id removes the entry.

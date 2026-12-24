@@ -48,6 +48,8 @@ Topic: Education Online
 - USER ACTION: migration `0013_onboarding-and-reports.sql` also has to run on the remote database.
 - 2026-12-24: spec 027b reliable chat frontend merged (f67d589). A message is repeated after a reconnect with the same `clientMessageId`, so it is neither lost nor doubled; older messages load in pages; after a long drop the missed ones are fetched. Frontend only, no migration. After merge: typecheck, lint (all three), contracts 67, frontend 337, build and Playwright pass (59 passed, 49 skipped); backend tests not run; not run against a live backend.
 - 2026-12-24: spec 026b export, account deletion and logs merged (6fe533a). `GET /api/users/me/export`, `DELETE /api/users/me`, one log line per request and socket event. Backend and contracts only, no UI yet, no migration.
+- 2026-12-25: spec 028 Focus Mode, breaks, Explore filters and room preview merged (0ccdb0f). Rooms open at `/rooms/:slug` with a preview, camera and mic are off by default, viewers can watch silently. Frontend only, no migration. After merge: typecheck, lint (all workspaces), contracts 68, frontend 559 and build pass; Playwright 73 passed, 1 failed, 49 skipped. The failure (`webrtc-late.spec.ts`, older tab keeps the video) failed again in the rerun of that file, then passed 3 times alone here and once in the 028 worktree, so it is intermittent and not explained. Backend tests not run (no backend change). JS chunk 904 kB.
+
 
 ## In progress
 - Final integrate (spec 011 FE).
