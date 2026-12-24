@@ -100,8 +100,11 @@ describe('Spec 029 piece 9: delete messages and questions', () => {
     });
 
     // Open delete for otherMsg, go offline -> shows offline error in dialog, no toast
+    const otherRow = document.querySelector<HTMLElement>('[data-message-id="m-other"]')!;
     await user.click(
-      screen.getByRole('button', { name: `Actions for message from ${fixtureOtherUser.displayName}` }),
+      within(otherRow).getByRole('button', {
+        name: `Actions for message from ${fixtureOtherUser.displayName}`,
+      }),
     );
     await user.click(await screen.findByRole('menuitem', { name: 'Delete' }));
     const otherDialog = await screen.findByRole('dialog', {
