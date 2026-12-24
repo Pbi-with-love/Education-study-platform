@@ -26,6 +26,18 @@ export function createRedis(url?: string) {
   const redis = createClient({ url, disableOfflineQueue: true });
   redis.on('error', (error) => console.error('Redis connection error', error));
 
+  // connectTimeout covers only TCP, so an accepted but silent handshake needs its own limit.
+  let handshake: NodeJS.Timeout | undefined;
+  redis.on('connect', () => {
+    clearTimeout(handshake);
+    handshake = setTimeout(() => {
+      redis.disconnect().catch((error) => console.error('Redis disconnect failed', error));
+    }, 1000);
+  });
+  redis.on('ready', () => clearTimeout(handshake));
+  redis.on('error', () => clearTimeout(handshake));
+  redis.on('end', () => clearTimeout(handshake));
+
   async function checkConnection() {
     if (!redis.isOpen) await redis.connect();
     if (!redis.isReady) throw Error('Redis unavailable');
