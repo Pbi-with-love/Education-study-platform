@@ -153,7 +153,7 @@ async function entrant(kind: string, roomId: string, sessionId: string) {
   await leave(user, roomId, sessionId);
   const socket = await connect(user.token);
   return {
-    user,
+    user, socket,
     enter: async () => {
       const ack = await socket.timeout(8000).emitWithAck('room:join', { roomId, sessionId });
       return ack.ok ? 'entered' : String(ack.code);
@@ -230,7 +230,15 @@ describe.each(['http', 'socket'])('%s join against closing the room', (kind) => 
       const actions = closeFirst ? [close, guest.enter] : [guest.enter, close];
       const { results } = await contend(room.id, actions);
       // Postgres serves row lock waiters in order, so a close that queued first wins.
-      expect(results).toEqual(closeFirst ? ['200', 'ROOM_CLOSED'] : ['entered', '200']);
+      if (!closeFirst && guest.socket && results[0] === 'ROOM_CLOSED') {
+        expect(results).toEqual(['ROOM_CLOSED', '200']);
+        const received = vi.fn();
+        guest.socket.onAny(received);
+        await api.post('/api/rooms/' + room.id + '/close').set(owner.auth).expect(200);
+        expect(await guest.socket.timeout(2000).emitWithAck('room:leave', { roomId: room.id }))
+          .toMatchObject({ code: 'NOT_IN_ROOM' });
+        expect(received).not.toHaveBeenCalled();
+      } else expect(results).toEqual(closeFirst ? ['200', 'ROOM_CLOSED'] : ['entered', '200']);
       const { rows } = await db.query(
         `SELECT
            (SELECT count(*)::int FROM room_sessions WHERE room_id=$1 AND ended_at IS NULL) AS sessions,

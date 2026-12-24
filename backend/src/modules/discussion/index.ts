@@ -27,6 +27,7 @@ export function createDiscussionModule({
   return {
     roomRoutes: createRoomRoutes(service),
     registerSocket: (pipe: Pipeline<Access>) => registerDiscussion(pipe, io, service, phase, allowChat),
+    messagesWithReactions: service.messagesWithReactions,
     recentMessages: service.recentMessages,
     countMessages: service.countMessages,
   };

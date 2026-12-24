@@ -25,13 +25,13 @@ test('removed and inactive memberships cannot join even invisibly', async () => 
   expect(seen).not.toHaveBeenCalled();
 });
 
-test('missing room and missing open session refuse join', async () => {
+test('missing room refuses join, missing session opens a new one', async () => {
   const { guest, ids } = await setup(false);
   expect(
     await guest.timeout(2000).emitWithAck('room:join', { ...ids, roomId: crypto.randomUUID() }),
   ).toMatchObject({ code: 'ROOM_NOT_FOUND' });
   await db.query('UPDATE room_sessions SET ended_at=now() WHERE id=$1', [ids.sessionId]);
-  expect(await guest.timeout(2000).emitWithAck('room:join', ids)).toMatchObject({ code: 'ROOM_CLOSED' });
+  expect(await guest.timeout(2000).emitWithAck('room:join', ids)).toMatchObject({ ok: true, data: { sessionId: expect.not.stringMatching(ids.sessionId) } });
 });
 
 test('problem locks chat for everyone but permits repeated reactions', async () => {

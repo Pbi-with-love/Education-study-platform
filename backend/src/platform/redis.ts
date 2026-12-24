@@ -22,7 +22,9 @@ export async function withDeadline<T>(
   }
 }
 
-export function createRedis(url?: string) {
+export function createRedis(url?: string): (() => Promise<ReturnType<typeof createClient>>) & {
+  close?: () => Promise<void>;
+} {
   // ensureRedis reconnects on demand; a second, library-owned loop races it and orphans sockets.
   const redis = createClient({ url, disableOfflineQueue: true, socket: { reconnectStrategy: false } });
   redis.on('error', (error) => console.error('Redis connection error', error));
@@ -45,11 +47,16 @@ export function createRedis(url?: string) {
   }
 
   let checking: Promise<void> | undefined;
-  return async function ensureRedis() {
+  async function ensureRedis() {
     // Callers share one probe, so a silent connection is dropped once. While still
     // connecting, a timed-out probe stays until it settles and later calls fail fast.
     checking ??= withDeadline(redis, checkConnection().finally(() => { checking = undefined; }));
     await checking;
     return redis;
-  };
+  }
+  return Object.assign(ensureRedis, {
+    async close() {
+      if (redis.isOpen) await redis.disconnect();
+    },
+  });
 }

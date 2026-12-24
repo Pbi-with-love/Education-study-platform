@@ -1,0 +1,36 @@
+type Job = {
+  everyMs: number;
+  work: () => void | Promise<void>;
+  timer?: NodeJS.Timeout;
+  pending?: Promise<void>;
+};
+
+export function createTicker() {
+  const jobs = new Map<string, Job>();
+  let stopped = false;
+  function run(name: string) {
+    if (stopped) return Promise.resolve();
+    const job = jobs.get(name);
+    if (!job) throw Error('Unknown job ' + name);
+    return job.pending ??= Promise.resolve().then(job.work)
+      .catch((error) => console.error('[job ' + name + ']', error))
+      .finally(() => { job.pending = undefined; });
+  }
+  return {
+    add(name: string, everyMs: number, work: Job['work']) {
+      if (jobs.has(name)) throw Error('Duplicate job ' + name);
+      jobs.set(name, { everyMs, work });
+    },
+    run,
+    start() {
+      if (stopped) return;
+      for (const [name, job] of jobs)
+        job.timer ??= setInterval(() => void run(name), job.everyMs);
+    },
+    async stop() {
+      stopped = true;
+      for (const job of jobs.values()) clearInterval(job.timer);
+      await Promise.all([...jobs.values()].map((job) => job.pending));
+    },
+  };
+}

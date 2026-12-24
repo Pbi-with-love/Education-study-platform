@@ -1,6 +1,6 @@
 import type { Pool } from '../../platform/db.ts';
 import type { RoomServer } from '../../platform/socket.ts';
-import { createSessionService, type SessionPorts } from './service.ts';
+import { createSessionService, type SessionPorts, type PresencePorts } from './service.ts';
 import { createSessionRepository } from './repository.ts';
 import { createHttp } from './http.ts';
 import { createSocketHandlers } from './socket.ts';
@@ -9,16 +9,26 @@ export type { JoinMessage, UnlockedAchievement } from './service.ts';
 export function createSessionsModule({
   pool,
   io,
+  publicProfiles, messagesWithReactions,
   ...ports
-}: SessionPorts & { pool: Pool; io: RoomServer }) {
+}: SessionPorts & Pick<PresencePorts, 'publicProfiles' | 'messagesWithReactions'> & { pool: Pool; io: RoomServer }) {
   const repo = createSessionRepository(pool);
-  const service = createSessionService({ repo, ...ports });
+  const service = createSessionService({
+    repo, ...ports,
+    presence: {
+      publicProfiles, messagesWithReactions,
+      visible: (id) => sockets.visible(id),
+      announce: (id, closed) => sockets.announce(id, closed),
+    },
+  });
   const pomodoro = createPomodoroService({ repo });
+  const sockets = createSocketHandlers(io, service, pomodoro);
   const { startSession, endSessions, busyRoomIds, liveSessions, studyMinutesByDay, totalStudyMinutes } =
     service;
   return {
     roomRoutes: createHttp(service),
-    ...createSocketHandlers(io, service, pomodoro),
+    ...sockets,
+    attendance: service.attendance,
     places: service.places,
     closeAttendance: service.closeAttendance,
     startSession,

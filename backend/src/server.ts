@@ -1,10 +1,8 @@
-import http from 'node:http';
 import { config } from './platform/config.ts';
-import { createContainer } from './main/container.ts';
-const { app, io } = createContainer(config);
-const { host, port } = config;
-const server = http.createServer(app);
-io.attach(server);
-server.listen(port, host, () => {
-  console.log(`Backend listening on http://${host}:${port}`);
-});
+import { startServer } from './main/start.ts';
+
+const { ticker, stop } = await startServer(config);
+console.log(`Backend listening on http://${config.host}:${config.port}`);
+ticker.start();
+process.once('SIGINT', stop);
+process.once('SIGTERM', stop);

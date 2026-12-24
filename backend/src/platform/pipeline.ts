@@ -1,4 +1,4 @@
-import { clientEventSchemas, type AckResult, type ClientToServerEvents } from '@nexus/contracts';
+import { clientEventSchemas, type AckResult, type RoomSnapshot, type ClientToServerEvents } from '@nexus/contracts';
 import type { RoomSocket, Data } from './socket.ts';
 import { AppError } from './appError.ts';
 import { slidingWindow } from './limiter.ts';
@@ -10,7 +10,7 @@ type Context<K extends Event> = K extends 'room:join'
   ? Data
   : Data & { roomId: string; sessionId: string };
 type Ack = (result: AckResult) => void;
-type Work = () => void | Promise<void>;
+type Work = () => void | Promise<void | RoomSnapshot>;
 
 function refusal(error: AppError): AckResult {
   return { ok: false, code: error.code, message: error.message };
@@ -25,8 +25,8 @@ export function createPipeline<Access>(
   function enqueue(event: string, work: Work, ack?: Ack) {
     queue = queue.then(async () => {
       try {
-        await work();
-        ack?.({ ok: true });
+        const data = await work();
+        ack?.(data === undefined ? { ok: true } : { ok: true, data });
       } catch (error) {
         if (error instanceof AppError) ack?.(refusal(error));
         else {
@@ -63,7 +63,7 @@ export function createPipeline<Access>(
           if (event !== 'room:join' && context.roomId !== socket.data.roomId)
             throw new AppError('NOT_IN_ROOM');
           if (limit && !limit(context.user.id)) throw new AppError('RATE_LIMITED');
-          await handler(parsed.data as Payload<K>, context as Context<K>);
+          return handler(parsed.data as Payload<K>, context as Context<K>);
         },
         ack,
       );
@@ -73,6 +73,6 @@ export function createPipeline<Access>(
   function disconnect(handler: Work) {
     socket.on('disconnect', () => enqueue('disconnect', handler));
   }
-  return { on, disconnect };
+  return { on, disconnect, drain: () => queue };
 }
 export type Pipeline<Access> = ReturnType<typeof createPipeline<Access>>;

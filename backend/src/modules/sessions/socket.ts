@@ -1,221 +1,251 @@
+import type { Participant, RoomSnapshot } from '@nexus/contracts';
 import { AppError, type Pipeline } from '../../platform/pipeline.ts';
 import type { RoomSocket, RoomServer } from '../../platform/socket.ts';
 import type { SessionService } from './service.ts';
-import type { Access } from '../rooms/index.ts';
+import type { Access, ClosedStays } from '../rooms/index.ts';
 import { defaultAvatarUrl } from '../identity/index.ts';
 import { createRoomStore, type RoomStore } from './roomStore.ts';
 import type { createPomodoroService } from './pomodoro.ts';
 import { registerSignaling } from './signaling.socket.ts';
+import { groupTiles } from './tiles.ts';
+
 type HandlerDeps = {
   io: RoomServer;
-  socket: RoomSocket;
   store: RoomStore;
-  sessions: Pick<SessionService, 'socketRoom' | 'recheckSocketMember'>;
   pipe: Pipeline<Access>;
   pomodoro: ReturnType<typeof createPomodoroService>;
 };
+
+function detach(socket: RoomSocket) {
+  if (socket.data.roomId) void socket.leave(socket.data.roomId);
+  Object.assign(socket.data, {
+    roomId: null, sessionId: null, isLurker: false, participant: undefined, ready: false,
+  });
+}
+
 export function createSocketHandlers(
   io: RoomServer,
-  sessions: HandlerDeps['sessions'],
+  sessions: Pick<SessionService, 'socketRoom' | 'recheckSocketMember'> &
+    Partial<Pick<SessionService, 'confirm' | 'leave' | 'roster' | 'messages'>>,
   pomodoro: HandlerDeps['pomodoro'],
 ) {
   const store = createRoomStore();
-  function announceClosed(roomId: string, closedByUserId: string) {
-    io.to(roomId).emit('room:closed', {
-      roomId,
-      closedByUserId,
-      message: 'The room host has closed this room.',
-    });
+
+  function members(roomId: string) {
+    // shortcut: one server process, store a join time when a second one runs.
+    const sockets: RoomSocket[] = [];
     for (const id of io.sockets.adapter.rooms.get(roomId) ?? []) {
-      const member = io.sockets.sockets.get(id);
-      if (!member) continue;
-      void member.leave(roomId);
-      if (member.data.roomId === roomId) {
-        member.data.roomId = null;
-        member.data.sessionId = null;
-        member.data.isLurker = false;
-      }
+      const socket = io.sockets.sockets.get(id);
+      if (socket?.data.roomId === roomId) sockets.push(socket);
     }
-    store.cleanupRoom(roomId);
+    return sockets;
   }
 
-  function removeSockets(roomId: string, userId: string, reason: 'kicked' | 'banned') {
-    for (const id of io.sockets.adapter.rooms.get(roomId) ?? []) {
-      const member = io.sockets.sockets.get(id);
-      if (member?.data.user.id !== userId || member.data.roomId !== roomId) continue;
-      member.emit('member:removed', { roomId, userId, reason });
-      leaveRoom(member, store);
+  function visible(roomId?: string) {
+    const sockets = roomId ? members(roomId) : [...io.sockets.sockets.values()];
+    return sockets.flatMap(({ data }) =>
+      data.sessionId && data.participant && (data.ready || roomId)
+        ? [{ sessionId: data.sessionId, userId: data.user.id }] : []);
+  }
+
+  function tabs(roomId: string) {
+    return members(roomId).filter((s) => s.data.ready)
+      .map(({ data }) => data.participant ?? { userId: data.user.id });
+  }
+
+  function connected(roomId: string) {
+    const people = new Map<string, Participant>();
+    for (const tab of tabs(roomId)) if ('socketId' in tab) people.set(tab.userId, tab);
+    return [...people.values()];
+  }
+
+  function viewers(roomId: string) {
+    return groupTiles(tabs(roomId), [], new Map()).viewerCount;
+  }
+
+  function announceViewers(roomId: string, before: number) {
+    const count = viewers(roomId);
+    if (count !== before) io.to(roomId).emit('room:viewers', { roomId, count });
+  }
+
+  function announce(roomId: string, closed: ClosedStays, archived = false) {
+    if (closed.ended || archived) store.cleanupRoom(roomId);
+    if (!archived)
+      for (const userId of closed.users) io.to(roomId).emit('participant:left', { roomId, userId });
+  }
+
+  function announceClosed(roomId: string, closedByUserId: string, closed: ClosedStays) {
+    announce(roomId, closed, true);
+    io.to(roomId).emit('room:closed', {
+      roomId, closedByUserId, message: 'The room host has closed this room.',
+    });
+    for (const socket of members(roomId)) {
+      socket.data.closed = true;
+      detach(socket);
     }
+  }
+
+  function legacyLeft(roomId: string, socketId: string) {
+    io.to(roomId).emit('room:presence', { roomId, participants: connected(roomId) });
+    io.to(roomId).emit('room:user-left', { roomId, socketId });
+  }
+
+  function removeSockets(roomId: string, userId: string, reason: 'kicked' | 'banned', closed: ClosedStays) {
+    const before = viewers(roomId);
+    const removed: string[] = [];
+    for (const socket of members(roomId)) {
+      if (socket.data.user.id !== userId) continue;
+      socket.emit('member:removed', { roomId, userId, reason });
+      if (socket.data.ready && socket.data.participant) removed.push(socket.id);
+      detach(socket);
+    }
+    for (const id of removed) legacyLeft(roomId, id);
+    announceViewers(roomId, before);
+    announce(roomId, closed);
+  }
+
+  async function memberChanged(roomId: string, userId: string) {
+    const { stays, roles } = await sessions.roster!(roomId);
+    if (!roles.has(userId) || !stays.some((stay) => stay.userId === userId)) return;
+    const participant = groupTiles(tabs(roomId), stays, roles).participants.find((p) => p.userId === userId);
+    if (participant) io.to(roomId).emit('participant:updated', { roomId, participant });
+  }
+
+  async function leave(socket: RoomSocket, drop: boolean) {
+    const { roomId, sessionId, participant, user, ready } = socket.data;
+    if (!roomId) return;
+    // Socket.IO already removed a disconnected socket from the adapter.
+    const before = drop && ready
+      ? groupTiles([...tabs(roomId), participant ?? { userId: user.id }], [], new Map()).viewerCount
+      : viewers(roomId);
+    detach(socket);
+    if (!ready) return;
+    if (participant) legacyLeft(roomId, socket.id);
+    if (participant && sessionId) {
+      if (drop) await sessions.confirm!(roomId, user.id, sessionId, true);
+      else await sessions.leave!(roomId, user.id);
+      if (drop || connected(roomId).some((p) => p.userId === user.id))
+        await memberChanged(roomId, user.id);
+    }
+    announceViewers(roomId, before);
   }
 
   function registerSocket(socket: RoomSocket, pipe: Pipeline<Access>) {
-    const deps = { socket, pipe, io, sessions, pomodoro, store };
-    registerRoom(deps);
-    registerPresence(deps);
-    registerPomodoro(deps);
-    registerSignaling(socket, pipe);
-  }
-  return { registerSocket, removeSockets, announceClosed, phase: (id: string) => store.getOrCreateMeta(id).phase };
-}
-function leaveRoom(socket: RoomSocket, store: RoomStore) {
-  const { roomPresence, roomLurkers, mapParticipant, cleanupRoom } = store;
-  const { roomId, isLurker } = socket.data;
-  if (!roomId) return;
-  void socket.leave(roomId);
-  socket.data.roomId = null;
-  socket.data.sessionId = null;
-  socket.data.isLurker = false;
-  const state = roomPresence.get(roomId);
-  const lurkers = roomLurkers.get(roomId);
-  if (isLurker) lurkers?.delete(socket.id);
-  else if (state?.delete(socket.id)) {
-    if (state?.size) {
-      socket.to(roomId).emit('room:presence', {
-        roomId,
-        participants: Array.from(state.values()).map(mapParticipant),
-      });
-    }
-    socket.to(roomId).emit('room:user-left', { roomId, socketId: socket.id });
-  }
-  if (!state?.size && !lurkers?.size) cleanupRoom(roomId);
-}
+    pipe.on('room:leave', 'viewer', () => leave(socket, false));
+    pipe.disconnect(() => leave(socket, true));
 
-function registerRoom({ io, socket, store, sessions, pipe }: HandlerDeps) {
-  const {
-    roomLurkers,
-    getOrCreateMeta,
-    mapParticipant,
-    getRoomState,
-    getPomodoroSyncPayload,
-  } = store;
-  const leave = () => leaveRoom(socket, store);
-  pipe.on('room:leave', 'viewer', leave);
-  pipe.disconnect(leave);
-
-  pipe.on(
-    'room:join',
-    'viewer',
-    async ({ roomId: requested, mediaState, lurk }, { user: currentUser }) => {
-      const { roomId, sessionId } = await sessions.socketRoom(requested, currentUser.id);
+    pipe.on('room:join', 'viewer', async ({ roomId, mediaState, lurk = false, status }, { user }) => {
+      if (socket.data.roomId !== roomId || socket.data.isLurker !== lurk) await leave(socket, false);
+      const entry = await sessions.socketRoom(roomId, user.id, lurk);
       if (!socket.connected) return;
-      if (socket.data.roomId !== roomId || socket.data.isLurker !== Boolean(lurk)) leave();
-
-      socket.data.roomId = roomId;
-      socket.data.sessionId = sessionId;
-      socket.data.isLurker = Boolean(lurk);
-
-      // Removal can commit between socketRoom and registration in the adapter.
+      const repeated = socket.data.ready;
+      const ensureMember = () => {
+        if (socket.data.roomId !== roomId)
+          throw new AppError(socket.data.closed ? 'ROOM_CLOSED' : 'NOT_IN_ROOM');
+      };
       try {
         await socket.join(roomId);
-        await sessions.recheckSocketMember(roomId, currentUser.id);
+        Object.assign(socket.data, { ...entry, isLurker: lurk, closed: false });
+        await sessions.recheckSocketMember(roomId, user.id);
+        ensureMember();
+        if (!socket.connected) return;
+        let seen = false;
+        if (!lurk) {
+          const previous = connected(roomId).find((p) => p.userId === user.id);
+          socket.data.participant ??= {
+            socketId: socket.id, userId: user.id, username: user.username, displayName: user.display_name,
+            avatarUrl: user.avatar_url || defaultAvatarUrl(user.id), headline: user.headline, level: user.level,
+            isMicOn: !!mediaState?.isMicOn, isCameraOn: !!mediaState?.isCameraOn,
+            isScreenSharing: !!mediaState?.isScreenSharing, status: status ?? previous?.status ?? 'reading',
+          };
+          let confirmed = await sessions.confirm!(roomId, user.id, entry.sessionId!);
+          ensureMember();
+          if (!confirmed) {
+            const retry = await sessions.socketRoom(roomId, user.id);
+            ensureMember();
+            socket.data.sessionId = retry.sessionId;
+            confirmed = await sessions.confirm!(roomId, user.id, retry.sessionId!);
+            ensureMember();
+            if (!confirmed) throw new AppError('ROOM_CLOSED');
+          }
+          seen = confirmed.seen;
+        }
+        const [roster, messages] = await Promise.all([
+          sessions.roster!(roomId), sessions.messages!(roomId),
+        ]);
+        ensureMember();
+        if (!socket.connected) return;
+        const before = viewers(roomId);
+        socket.data.ready = true;
+        socket.data.sessionId = roster.sessionId;
+        if (!lurk && status) setStatus(roomId, user.id, status);
+        announceViewers(roomId, before);
+        const live = groupTiles(tabs(roomId), roster.stays, roster.roles);
+        const snapshot: RoomSnapshot = {
+          roomId, sessionId: roster.sessionId, isLurker: lurk, ...live,
+          phase: store.getOrCreateMeta(roomId).phase, timer: store.getPomodoroSyncPayload(roomId),
+          messages, serverTime: Date.now(),
+        };
+        const participants = connected(roomId);
+        socket.emit('room:snapshot', snapshot);
+        socket.emit('room:joined', {
+          roomId, sessionId: roster.sessionId!, isLurker: lurk, selfSocketId: socket.id,
+          participants: participants.filter((p) => p.userId !== user.id),
+          phase: snapshot.phase, pomodoroState: snapshot.timer,
+        });
+        if (!lurk && (!repeated || status)) {
+          const participant = live.participants.find((p) => p.userId === user.id)!;
+          if (seen) io.to(roomId).emit('participant:updated', { roomId, participant });
+          else socket.to(roomId).emit('participant:joined', { roomId, participant });
+          if (!repeated) {
+            socket.to(roomId).emit('room:user-joined', { roomId, participant: socket.data.participant! });
+            io.to(roomId).emit('room:presence', { roomId, participants });
+          }
+        }
+        return snapshot;
       } catch (error) {
-        if (socket.data.roomId !== roomId) throw new AppError('NOT_IN_ROOM');
-        leave();
+        if (socket.data.roomId === roomId) detach(socket);
         throw error;
       }
-      if (socket.data.roomId !== roomId) throw new AppError('NOT_IN_ROOM');
-      if (!socket.connected) return;
+    });
 
-      const state = getRoomState(roomId);
-      const meta = getOrCreateMeta(roomId);
+    pipe.on('room:phase:set', 'host', ({ phase }, { roomId }) => {
+      store.getOrCreateMeta(roomId).phase = phase;
+      io.to(roomId).emit('room:phase:changed', { roomId, phase });
+    });
+    pipe.on('participant:status', 'member', async ({ status }, { roomId, user }) => {
+      setStatus(roomId, user.id, status);
+      io.to(roomId).emit('participant:status', { roomId, socketId: socket.id, userId: user.id, status });
+      await memberChanged(roomId, user.id);
+    });
+    pipe.on('participant:media', 'member', async ({ isMicOn, isCameraOn }, { roomId, user }) => {
+      const participant = socket.data.participant!;
+      Object.assign(participant, { isMicOn, isCameraOn });
+      io.to(roomId).emit('participant:media', { roomId, participant });
+      await memberChanged(roomId, user.id);
+    });
+    pipe.on('participant:screen-share', 'member', async ({ isScreenSharing }, { roomId, user }) => {
+      const participant = socket.data.participant!;
+      participant.isScreenSharing = isScreenSharing;
+      io.to(roomId).emit('participant:screen-share', { roomId, participant });
+      await memberChanged(roomId, user.id);
+    });
+    registerPomodoro({ pipe, io, store, pomodoro });
+    registerSignaling(socket, pipe);
+  }
 
-      const existing = state.get(socket.id);
-      socket.emit('room:joined', {
-        roomId,
-        sessionId,
-        participants: Array.from(state.values())
-          .filter((member) => member.socketId !== socket.id)
-          .map(mapParticipant),
-        selfSocketId: socket.id,
-        phase: meta.phase,
-        pomodoroState: getPomodoroSyncPayload(roomId),
-        isLurker: Boolean(lurk),
-      });
+  function setStatus(roomId: string, userId: string, status: Participant['status']) {
+    for (const { data } of members(roomId))
+      if (data.participant?.userId === userId) data.participant.status = status;
+  }
 
-      if (lurk) {
-        if (!roomLurkers.has(roomId)) roomLurkers.set(roomId, new Set());
-        roomLurkers.get(roomId)!.add(socket.id);
-        return;
-      }
-      if (existing) return;
-
-      const participant = {
-        socketId: socket.id,
-        userId: currentUser.id,
-        username: currentUser.username,
-        displayName: currentUser.display_name,
-        avatarUrl: currentUser.avatar_url || defaultAvatarUrl(currentUser.id),
-        headline: currentUser.headline,
-        level: currentUser.level,
-        isMicOn: Boolean(mediaState?.isMicOn),
-        isCameraOn: Boolean(mediaState?.isCameraOn),
-        isScreenSharing: Boolean(mediaState?.isScreenSharing),
-        status: 'reading' as const,
-      };
-
-      state.set(socket.id, participant);
-
-      socket.to(roomId).emit('room:user-joined', {
-        roomId,
-        participant: mapParticipant(participant),
-      });
-
-      io.to(roomId).emit('room:presence', {
-        roomId,
-        participants: Array.from(state.values()).map(mapParticipant),
-      });
+  return {
+    registerSocket, visible, announce, removeSockets, memberChanged, announceClosed,
+    clearTimers() {
+      for (const id of store.roomMeta.keys()) store.cleanupRoom(id);
     },
-  );
-
-  pipe.on('room:phase:set', 'host', ({ phase }, { roomId }) => {
-    getOrCreateMeta(roomId).phase = phase;
-    io.to(roomId).emit('room:phase:changed', { roomId, phase });
-  });
-}
-function registerPresence({ socket, io, store, pipe }: HandlerDeps) {
-  const { roomPresence, mapParticipant } = store;
-  pipe.on('participant:status', 'member', ({ status }, { roomId, user }) => {
-    const state = roomPresence.get(roomId);
-    if (!state?.has(socket.id)) return;
-
-    const participant = state.get(socket.id)!;
-    participant.status = status;
-
-    io.to(roomId).emit('participant:status', {
-      roomId,
-      socketId: socket.id,
-      userId: user.id,
-      status,
-    });
-  });
-
-  // ─── Media State ────────────────────────────────────────────────────────
-  pipe.on('participant:media', 'member', ({ isMicOn, isCameraOn }, { roomId }) => {
-    const state = roomPresence.get(roomId);
-    if (!state?.has(socket.id)) return;
-
-    const participant = state.get(socket.id)!;
-    participant.isMicOn = Boolean(isMicOn);
-    participant.isCameraOn = Boolean(isCameraOn);
-
-    io.to(roomId).emit('participant:media', {
-      roomId,
-      participant: mapParticipant(participant),
-    });
-  });
-
-  pipe.on('participant:screen-share', 'member', ({ isScreenSharing }, { roomId }) => {
-    const state = roomPresence.get(roomId);
-    if (!state?.has(socket.id)) return;
-
-    const participant = state.get(socket.id)!;
-    participant.isScreenSharing = Boolean(isScreenSharing);
-
-    io.to(roomId).emit('participant:screen-share', {
-      roomId,
-      participant: mapParticipant(participant),
-    });
-  });
+    phase: (id: string) => store.getOrCreateMeta(id).phase,
+  };
 }
 function registerPomodoro({ io, pipe, store, pomodoro }: HandlerDeps) {
   for (const action of ['start', 'pause', 'resume', 'cancel'] as const) {

@@ -12,9 +12,7 @@ export function createHttp(service: SessionService) {
   router.post(
     '/:roomId/leave',
     validate(leaveRoomSchema, roomParamsSchema),
-    route(async (req, res) =>
-      res.json(await service.leaveRoomById(req.user.id, req.params.roomId, req.body.sessionId)),
-    ),
+    route(async (req, res) => res.json(await service.leaveRoomById(req.user.id, req.params.roomId))),
   );
   return router;
 }

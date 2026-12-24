@@ -127,3 +127,10 @@ test('room enums and session UUIDs', () => {
     expect(createRoomSchema.safeParse({ title: 'a', [field]: 'bad' }).success).toBe(false);
   expect(leaveRoomSchema.safeParse({ sessionId: 's' }).success).toBe(false);
 });
+
+test('room:join accepts only supported statuses and retains them', () => {
+  const schema = clientEventSchemas['room:join'];
+  for (const status of ['stuck', 'coding', 'reading'])
+    expect(schema.parse({ ...session, status }).status).toBe(status);
+  expect(schema.safeParse({ ...session, status: 'away' }).success).toBe(false);
+});
