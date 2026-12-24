@@ -82,7 +82,6 @@ const Topbar: React.FC<TopbarProps> = ({
           className="size-auto p-2 rounded-full text-white/60 relative"
         >
           <Bell size={20} />
-          <span className="absolute top-2 right-2 w-2 h-2 bg-blue-500 rounded-full border-2 border-[#0A0A0A]"></span>
         </Button>
         <Button
           type="button"

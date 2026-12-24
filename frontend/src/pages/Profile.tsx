@@ -8,9 +8,8 @@ import {
   userProfileQueryOptions,
   userSkillTreeQueryOptions,
 } from '../services/queries';
-import { buildRadarPoints, type EditProfileForm } from '../features/profile/constants';
+import type { EditProfileForm } from '../features/profile/constants';
 import ProfileCard from '../features/profile/ProfileCard';
-import SkillRadar from '../features/profile/SkillRadar';
 import VirtualDesk from '../features/profile/VirtualDesk';
 import SkillTreeSection from '../features/profile/SkillTreeSection';
 import AchievementsSection from '../features/profile/AchievementsSection';
@@ -107,7 +106,6 @@ const Profile: React.FC<ProfileProps> = ({ currentUser }) => {
   const xpForNextLevel = level * 100;
   const xpProgress = Math.min(100, Math.round(((repScoreNum % xpForNextLevel) / xpForNextLevel) * 100));
 
-  const { points: radarPoints, labelPoints } = buildRadarPoints(skills);
   const unlockedDeskCount = achievements.length;
 
   return (
@@ -139,7 +137,6 @@ const Profile: React.FC<ProfileProps> = ({ currentUser }) => {
               setEditOpen(true);
             }}
           />
-          <SkillRadar radarPoints={radarPoints} labelPoints={labelPoints} />
           <VirtualDesk unlockedDeskCount={unlockedDeskCount} />
         </div>
 

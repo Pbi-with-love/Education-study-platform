@@ -2,7 +2,7 @@ import React from 'react';
 import LandingNav from '../features/landing/LandingNav';
 import LandingHero from '../features/landing/LandingHero';
 import LandingFeatures from '../features/landing/LandingFeatures';
-import LandingStats from '../features/landing/LandingStats';
+import LandingCta from '../features/landing/LandingCta';
 import LandingFooter from '../features/landing/LandingFooter';
 import type { AuthUser } from '@nexus/contracts';
 
@@ -31,8 +31,12 @@ const Landing: React.FC<LandingProps> = ({
       onStart={onStart}
       onOpenLogin={onOpenLogin}
     />
-    <LandingFeatures />
-    <LandingStats
+    <LandingFeatures
+      currentUser={currentUser}
+      onStart={onStart}
+      onOpenLogin={onOpenLogin}
+    />
+    <LandingCta
       currentUser={currentUser}
       onStart={onStart}
       onOpenLogin={onOpenLogin}

@@ -83,6 +83,9 @@ test.describe('shadcn/ui interactive & accessibility checks (Spec 021)', () => {
     await assertNoAxeViolations(page);
 
     // Page behind does not scroll while dialog is open
+    await page.setViewportSize({ width: 1440, height: 600 });
+    const openPageHeight = await page.evaluate(() => document.documentElement.scrollHeight);
+    expect(openPageHeight).toBeGreaterThan(600);
     const scrollBefore = await page.evaluate(() => window.scrollY);
     await page.mouse.wheel(0, 400);
     await page.waitForTimeout(100);
@@ -114,14 +117,17 @@ test.describe('shadcn/ui interactive & accessibility checks (Spec 021)', () => {
     expect(canScrollDialog).toBe(true);
 
     // Escape closes and restores page scrolling
-    await page.setViewportSize(DESKTOP);
+    await page.setViewportSize({ width: 1440, height: 600 });
     await page.keyboard.press('Escape');
     await expect(page.getByRole('dialog')).toHaveCount(0);
 
     // Page can scroll again after dialog closes
+    const closedPageHeight = await page.evaluate(() => document.documentElement.scrollHeight);
+    expect(closedPageHeight).toBeGreaterThan(600);
     await page.evaluate(() => window.scrollTo(0, 200));
     const scrollAfter = await page.evaluate(() => window.scrollY);
     expect(scrollAfter).toBeGreaterThan(0);
+    await page.setViewportSize(DESKTOP);
 
     // Reduced motion: opening dialog has no running animations
     await page.emulateMedia({ reducedMotion: 'reduce' });
