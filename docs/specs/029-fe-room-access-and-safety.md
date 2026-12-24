@@ -20,7 +20,7 @@ A host creates exactly the room they want and brings friends in with a link (FR-
 ### Create a room
 - [ ] The form in the lobby has: title (required, 160), topic (100, with suggestions from `GET /api/topics`; free text still allowed), description, level (Beginner, Intermediate, Advanced; default Intermediate), type (Focus, Discussion, Chill; default Focus; each with one line that explains it), who can enter (Public, Private; default Public), number of people (2 to 20, default 10).
 - [ ] The explanations are true: Focus and Discussion have phases, Chill has none and its chat is always open. Public: "Everyone can find and join it." Private: "Only people with an invite link can see and join it. Admins of Nexus can look into this room when needed, as a viewer without a name. Each time is logged with a reason."
-- [ ] Wrong input is shown at its field, before sending, and focus goes to the first wrong one. A refusal by the server keeps what was typed.
+- [ ] Wrong input is shown at its field, before sending, and focus goes to the first wrong one. The missing title keeps its words, "Please add a room title.", but moves from the page alert to the field. A refusal by the server keeps what was typed.
 - [ ] On success I am in the room at `/rooms/:slug`, with the camera and mic switches of 028. In a private room the "Invite" dialog opens by itself, once.
 
 ### Invite
@@ -31,6 +31,7 @@ A host creates exactly the room they want and brings friends in with a link (FR-
 
 ### Enter with an invite link
 - [ ] `/rooms/:slug?invite=<code>` works logged out: after login the preview opens with the code still there. F5 keeps it.
+- [ ] The page link uses `invite`; the API field and query are `inviteCode` (contract). A page link with `?inviteCode=` is not an invite link and gets no special handling.
 - [ ] The code goes into the preview, the join, `room:join` as a viewer, every reconnect as a viewer, and requests for older messages if the app makes them. After entering, the URL is `/rooms/:slug` without the code.
 - [ ] The code is never put into storage, the console, an error text or a link other than the invite itself.
 - [ ] The preview screen of every room that is not public has the same line about admins, for everyone who sees the preview. Both places take it from `adminViewText(place)` in `lib/privacyTexts.ts`.
@@ -38,7 +39,7 @@ A host creates exactly the room they want and brings friends in with a link (FR-
 - [ ] A viewer whose link expires is sent to the lobby on the next reconnect with "This invite link no longer works. Ask the host for a new one."
 
 ### People
-- [ ] The people list shows "Host" and "Moderator" as text next to a name.
+- [ ] The people list shows "Host" and "Moderator" as text next to every name that has the role (today "Host" stands only next to my own).
 - [ ] Each person has a menu (`ui/dropdown-menu`, named "Actions for <name>") with only what I may do. One pure function gives the list:
 
 | I am | Target | Actions |
@@ -74,7 +75,7 @@ A host creates exactly the room they want and brings friends in with a link (FR-
 - [ ] **An anonymous question gives nothing away:** its report dialog and its refusals name nobody and do not differ, whoever asked it.
 
 ### Texts for error codes
-- [ ] `lib/errors.ts` exports `errorText(error, overrides?)`: first the text for this place, then the general text of the `code`, then the server's `message`, then "Something went wrong. Please try again." Every alert, field error and toast in the frontend uses it. No component compares a `message`.
+- [ ] `lib/errors.ts` exports `errorText(error, overrides?)`: first the text for this place, then the general text of the `code`, then the server's `message`, then "Something went wrong. Please try again." Every alert, field error and toast of the room, lobby, preview, Explore and session summary uses it, in place of the raw `message` in `RoomProvider.tsx`, `roomConnection.ts` and `pages/StudyRoom.tsx`. Dashboard and Profile follow in 030; Login and Register stay. Fixed texts without an error object, such as "Failed to load explore data.", stay. No code compares a `message`.
 - [ ] General texts exist for every code in `CONTRACTS.md` that a person can meet:
 
 | Code | Text |
@@ -100,22 +101,24 @@ A host creates exactly the room they want and brings friends in with a link (FR-
 | `UNAUTHENTICATED` | Please log in again. |
 | `INTERNAL` | Something went wrong on our side. Please try again. |
 
-- [ ] Texts of 022, 027 and 028 for a certain place stay as overrides with their words. Login and Register keep showing the server's message. Reports, over the limit: "You sent many reports. Wait 10 minutes and try again."
+- [ ] Texts of 022, 027 and 028 for a certain place stay as overrides with their words (`ROOM_MESSAGES`, `RECONNECT_REFUSAL_BY_CODE` and the functions in `features/room/state/messages.ts`). Login and Register keep showing the server's message. Reports, over the limit: "You sent many reports. Wait 10 minutes and try again."
 
 ### Quality
 - [ ] At 375 px nothing overflows and dialogs scroll; menus and dialogs work by keyboard and give focus back, or move it to the list if the item is gone; controls are at least 44 px high; axe is clean; reduced motion is respected.
-- [ ] `architecture.test.ts` and lint pass unchanged.
+- [ ] The room keeps one `role="status"` region and `ChatPanel` its `<aside>` with one scrolling list; existing tests find both that way. "Invite" and "Manage room" fit the header limits of 028, in a menu if needed; "Leave" stays a button with exactly that text. The lobby keeps one visible primary button and its section order (`e2e/redesign-room.spec.ts`).
+- [ ] `architecture.test.ts` and lint pass unchanged. Its rule h: `.tsx` files outside a `state/` folder import no service, `lib/http`, `lib/socket` or React Query, so dialogs get data and commands from hooks in `.ts` files or from `state/`.
 
 ## Design
 ```
 features/room/state/moderation.ts        myRole, memberActions, canDelete, reportReason
-features/room/components/create/          CreateRoomForm (out of StudyLobby), validate in state/createRoom.ts
+features/room/components/create/          CreateRoomForm (out of StudyLobby; replaces CreateRoomFormState and initialCreateForm), validate in state/createRoom.ts
 features/room/components/access/          InviteDialog, InviteList
 features/room/components/moderation/      MemberMenu, ContentMenu, ConfirmDialog, ReportDialog, ManageRoomDialog
 services/moderationService.ts             invites, access, members, reports
 lib/errors.ts                             errorText
 lib/privacyTexts.ts                       adminViewText(place), place: "this room" (038 adds "the group's room")
 ```
+- `message:deleted` and `question:deleted` join `QueuedRoomEvent` in the reducer.
 - One `ConfirmDialog` serves all questions; it starts with focus on "Cancel".
 - Keys: `['rooms', id, 'access']`, `['rooms', id, 'reports']`, enabled only while the dialog is open. They leave the cache when I lose the role or the room.
 - Dialogs and menus live inside the room view, so they close with it (021: only while `isActive`).
@@ -136,7 +139,7 @@ lib/privacyTexts.ts                       adminViewText(place), place: "this roo
 - **Room settings cannot be changed after creation.** No endpoint, and nobody asked.
 
 ## Scope
-- May edit: `frontend/src/features/room/**`, `frontend/src/features/explore/**` (error texts only), `frontend/src/pages/{StudyRoom,Explore,SessionSummary}.tsx`, `frontend/src/features/session-summary/**` (error texts only), `frontend/src/app/**`, `frontend/src/lib/{errors,privacyTexts}.ts` (new), `frontend/src/lib/http.ts` (only to put `code` on the error, if it is not there), `frontend/src/services/{roomService,moderationService,queries}.ts`, `frontend/src/components/ui/**` (new variants, a `radio-group` copied as 021 describes), the tests and baselines below
+- May edit: `frontend/src/features/room/**`, `frontend/src/features/explore/**` (error texts only), `frontend/src/pages/{StudyRoom,Explore,SessionSummary}.tsx`, `frontend/src/features/session-summary/**` (error texts only), `frontend/src/app/**`, `frontend/src/lib/{errors,privacyTexts}.ts` (new), `frontend/src/services/{roomService,moderationService,queries}.ts`, `frontend/src/components/ui/**` (new variants, a `radio-group` copied as 021 describes), the tests and baselines below
 - Must not touch: any `package.json` or lockfile, `packages/**`, `backend/**`, `docs/**`, Dashboard, Profile, Login; onboarding, export, account deletion (030)
 
 ## Tests (written test-first by the area worker)
@@ -154,6 +157,9 @@ Worker commits `test(029)` red first; tests are read-only after that commit, exc
 **Allowed edits to existing tests, all in `test(029)`**
 - Helpers and fixtures: roles, new endpoints and events.
 - Error texts that change by the table, for tests of the room, preview and Explore. Login texts do not change.
+- `tests/room/room-provider.test.tsx`, `tests/app/room-routing.test.tsx` and others that expect a server sentence as an alert: "Room not found." (twice in `room-routing.test.tsx`) becomes the text of `ROOM_NOT_FOUND` when the stub sends that code. Add the missing `code` to refusals in stubs.
+- `tests/bugfix/closed-rooms-and-logout.test.tsx`: `makeStudyLobbyProps` passes `createForm` with three fields; change it to the new props of `StudyLobby`, the assertions stay.
+- `e2e/shots.spec.ts` (runs only with `SHOTS_DIR`): the missing title is found at its field.
 - Queries that now match more than one button or menu.
 - Baselines that may be regenerated in the `feat(029)` commit: `06-study-lobby`, `07` to `09`, `10-study-after-leave` in `flows.spec.ts-snapshots/`, `pomodoro-menu` and `achievement-toast` in `ui-look.spec.ts-snapshots/`. Attach before and after.
 - Runner setup: none.
