@@ -112,14 +112,14 @@ Used by HTTP with the status shown, and by the `room:join` ack where marked.
 - Request: `{ email, password, username?, displayName? }`
 - Response: 201 `{ ok: true, accessToken, user: AuthUser }` + Set-Cookie `refresh_token`
 - Errors: 400 `'Email and password are required.'` | `'Password must be at least 8 characters.'`; 409 `'Email is already registered.'` | `'Username is already taken.'`; 429 `RATE_LIMITED` `'Too many requests. Try again later.'` when too many passwords wait to be checked (spec 024b)
-- Status: implemented (spec 001 baseline); the 429 agreed (spec 024b)
+- Status: implemented (specs 001, 024b)
 
 ### POST /api/auth/login
 - Request: `{ email, password }`
 - Response: 200 `{ ok: true, accessToken, user: AuthUser }` + Set-Cookie `refresh_token`
 - Errors: 400 `'Email and password are required.'`; 401 `'Invalid credentials.'`; 429 `RATE_LIMITED` after 10 failed logins in 15 min from one IP, also for a correct password (spec 015b), also while Redis is down (spec 024b); 429 `RATE_LIMITED` `'Too many requests. Try again later.'` when too many passwords wait to be checked (spec 024b)
 - If Redis is down: still 200, without the refresh cookie (spec 015b)
-- Status: implemented (specs 001, 015b); the notes of 024b agreed
+- Status: implemented (specs 001, 015b, 024b)
 
 ### POST /api/auth/refresh
 - Request: cookie `refresh_token`
