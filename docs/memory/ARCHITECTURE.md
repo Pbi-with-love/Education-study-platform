@@ -8,7 +8,7 @@ Owner: Opus. `shipper` updates it at Ship.
 - DB: Postgres 17, 17 tables. Source of truth is `backend/migrations/` (SQL files run by node-pg-migrate, `npm run db:migrate`; forward only). Unique partial indexes allow one open session per room and one open attendance row per user in a session.
 - FE `frontend/` (TypeScript since spec 002): React 19 + Vite 6 + Tailwind 4 + `motion` + `lucide-react` + `socket.io-client`. Routing by `react-router`, server data through TanStack Query (spec 020). API base `VITE_API_BASE_URL` (default `http://localhost:4000`). FE AI/questions UI is removed (spec 005).
 
-- FE design tokens in `frontend/src/index.css`: `--color-fg`, `--color-fg-muted`, `--color-fg-subtle`, `--color-surface`, `--color-focus` (used for the 2px focus outline). Accessibility e2e suite: `frontend/e2e/a11y.spec.ts` (8 tests). Audit: `frontend/docs/ui-audit.md`.
+- FE looks (spec 031b): `frontend/docs/style-guide.md` is the source for colour, type, spacing, motion and shared components; new screens follow it. Tokens live in `frontend/src/index.css` (surface steps, `line`/`control`, `fg`, `primary`, `accent`, state hues; `--color-focus` is the 2px focus outline). Fonts are self-hosted in `src/assets/fonts/`. Pages use `components/layout/Page.tsx` (`Page`, `PageHeader`). `Button` has a `soft` variant (`primary-tint` with `primary` text) for secondary actions, one `default` button per screen. Guarded by `tests/ui/theme.test.ts` and `style-rules.test.ts`. Accessibility e2e suite: `frontend/e2e/a11y.spec.ts`. Audit: `frontend/docs/ui-audit.md`.
 - CI (spec 012): `.github/workflows/ci.yml` runs backend (Postgres 17 + Redis 7), frontend and a gitleaks working-tree scan on PRs and pushes to `main`. It uses the root `npm ci`.
 
 ## BE modules
