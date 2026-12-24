@@ -7,6 +7,7 @@ Owner: Opus. `shipper` updates it at Ship.
 - FE `frontend/` (TypeScript since spec 002): React 19 + Vite 6 + Tailwind 4 + `motion` + `lucide-react` + `socket.io-client`. No router: `App.tsx` switches pages by state. API base `VITE_API_BASE_URL` (default `http://localhost:4000`). FE AI/questions UI removal is spec 005 (in progress).
 
 - FE design tokens in `frontend/src/index.css`: `--color-fg`, `--color-fg-muted`, `--color-fg-subtle`, `--color-surface`, `--color-focus` (used for the 2px focus outline). Accessibility e2e suite: `frontend/e2e/a11y.spec.ts` (8 tests). Audit: `frontend/docs/ui-audit.md`.
+- CI (spec 012): `.github/workflows/ci.yml` runs backend (Postgres 17 + Redis 7), frontend and a gitleaks working-tree scan on PRs and pushes to `main`. Root `npm ci` needs spec 013's workspaces.
 
 ## BE modules
 routes → controllers → services → repositories (`src/repositories/*`, all SQL) → `db`. Realtime split into `src/socket/` (transport), `realtimeService`, `pomodoroService`, `realtimeRepository`.

@@ -14,6 +14,7 @@ Topic: Education Online
 - 2026-12-21: spec 008 FE merged (4afaaa9). Dashboard Study Velocity bars now render with height; e2e `velocity-bars.spec.ts`; 04-dashboard baseline updated. Test uses Dashboard's real day order Mon..Sun (spec said Sun..Sat).
 - 2026-12-21: spec 010 BE merged (bbcc3a3). Join returns 409 and socket room:join emits nothing for non-active rooms. Risk: room:join now awaits a DB lookup, so an event sent right after it (e.g. participant:status) could be handled before the join completes.
 - 2026-12-21: spec 011 FE merged (ba32016). Closed rooms hidden/disabled in lobby, sidebar logout fixed. Nit: disabled Closed button keeps hover colour.
+- 2026-12-24: spec 012 CI and secrets merged (6a6626c). `.github/workflows/ci.yml` (backend, frontend, gitleaks jobs), leaked file deleted, test-store guard accepts `education_online_test_<suffix>`. CI has not run on GitHub yet, and its `npm ci` needs spec 013. USER ACTION: change the leaked database password in Supabase (it remains in git history).
 
 ## In progress
 - Final integrate (spec 011 FE).
