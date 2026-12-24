@@ -102,3 +102,4 @@ One term per line: `Term` — meaning. Same names in specs, tests and code.
 - `Quote` — a note attached to a post; shown there only while its contributor agrees to the post's current `version` (spec 045).
 - `Helpful` / `Mark` — one reader's sign that a post helped; not by its author or the people quoted (`post_marks`, spec 045).
 - `Notable` — published in the last 7 days with at least 5 marks from accounts older than 7 days, not covered, one per author (spec 045).
+- `Person page` — `/people/:userId`: name, picture, at most two counts and the way to follow; never activity. Not `Profile`, which is my own page with my measured progress (spec 046).
