@@ -79,9 +79,10 @@ export function installFetchStub(routes: Record<string, RouteHandler> = {}) {
     calls.push(recorded);
 
     const key = routeKey(method, path);
+    const roomsBaseKey = routeKey('GET', '/api/rooms');
     const defaultRoomsFallback =
       method === 'GET' && path === '/api/rooms?sort=for_you'
-        ? routeMap.get(routeKey('GET', '/api/rooms'))
+        ? routeMap.get(roomsBaseKey) || routeMap.get(roomsBaseKey.toUpperCase())
         : undefined;
     // 'GET /path?*' answers any query string that has no route of its own.
     const anyKey = `${routeKey(method, url.pathname)}?*`;

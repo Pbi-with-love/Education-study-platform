@@ -183,7 +183,7 @@ describe('app/queries', () => {
 
     await waitFor(() => {
       expect(
-        stub.calls.filter((c) => c.method === 'GET' && c.path === '/api/rooms').length,
+        stub.calls.filter((c) => c.method === 'GET' && c.path === '/api/rooms?sort=for_you').length,
       ).toBeGreaterThanOrEqual(2);
     });
 
@@ -218,7 +218,9 @@ describe('app/queries', () => {
     expect(
       stub.calls.filter((c) => c.method === 'POST' && c.path === '/api/auth/refresh'),
     ).toHaveLength(1);
-    expect(stub.calls.filter((c) => c.method === 'GET' && c.path === '/api/rooms')).toHaveLength(2);
+    expect(
+      stub.calls.filter((c) => c.method === 'GET' && c.path === '/api/rooms?sort=for_you'),
+    ).toHaveLength(2);
     expect(
       stub.calls.filter((c) => c.method === 'GET' && c.path === '/api/topics/trending'),
     ).toHaveLength(2);
