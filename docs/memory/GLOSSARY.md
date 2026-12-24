@@ -87,3 +87,7 @@ One term per line: `Term` — meaning. Same names in specs, tests and code.
 - `Note` — a message or answer that one user pinned; it points to the message and keeps no copy (`notes`, spec 036).
 - `Pinner` / `Contributor` — who made a note / who wrote the message in it. Only the contributor can agree to make it public (spec 036).
 - `Public note` — a note its contributor agreed to show to everyone signed in, for as long as they agree (spec 036).
+- `Follow` — one user reads what another shares; needs no approval, but only someone who shares something can be followed (`user_follows`, spec 042).
+- `Sharing` — a person's four switches (`sessions`, `goals`, `achievements`, `notes`), off at first; each shows only what happens after it was switched on (`activity_sharing`, spec 042).
+- `Removed follower` — someone a person took off their followers; cannot follow again until allowed, and is not told. Not a `Ban`, which is about a room (spec 042).
+- `Study feed` — what the people I follow share, newest first (`GET /api/social/feed`, spec 042); not the `Knowledge feed`, and not my own activity (`GET /api/users/feed`).

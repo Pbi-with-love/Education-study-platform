@@ -266,7 +266,7 @@ Used by HTTP with the status shown, and by the `room:join` ack where marked.
 
 ### GET /api/users/me/export
 - Request: Bearer
-- Response: 200, a JSON file (`Content-Disposition: attachment; filename="nexus-data.json"`): `{ identity, groups (spec 032), rooms, sessions, discussion, progress, notifications (spec 035) }`, only the caller's own data. For saving, not for display; the inner shape may grow
+- Response: 200, a JSON file (`Content-Disposition: attachment; filename="nexus-data.json"`): `{ identity, groups (spec 032), rooms, sessions, discussion, progress, notifications (spec 035), social (spec 042) }`, only the caller's own data. For saving, not for display; the inner shape may grow
 - Status: agreed (spec 026b)
 
 ### DELETE /api/users/me
@@ -701,6 +701,83 @@ All need Bearer. Every path with `:groupId` answers 404 `GROUP_NOT_FOUND` to a n
 - Response: 200 `{ ok: true }`
 - Errors: 404 `NOTE_NOT_FOUND`
 - Status: agreed (spec 036)
+
+# Release R3: community
+
+## Following and the study feed
+All need Bearer.
+- `ActivityKind`: `sessions|goals|achievements|notes`. `Sharing`: `Record<ActivityKind, boolean>`, all `false` at first
+- `FeedItem`: `{ id, at, person: Person }` plus, by `kind`:
+  - `{ kind: 'sessions', studyMinutes, focusMinutes, topic: { id, name } | null }`
+  - `{ kind: 'goals', count }` (goals reached in one session)
+  - `{ kind: 'achievements', code, name, rarity }`
+  - `{ kind: 'notes', note: PublicNote }`
+- `SocialProfile`: `{ person: Person, isMe, isFollowing, followsMe, canFollow, isRemoved (I removed them), counts: { followers, following } | null }`
+- `FollowEntry`: `{ person: Person, since }`
+- **Paging in this section:** 20 per page, newest first. Send the received `nextCursor` as `before`; `null` means the last page. Do not read or build a cursor. A bad one is 400 `INVALID_INPUT`
+- **Sharing** is off until its owner switches a kind on, and shows only what happens from then on. Anyone signed in can follow a person who shares something, so say that at the switches. Off: gone from every feed with the next request; followers stay
+- Sessions and goals appear after the session has ended, and only from public rooms. Do not name a room, and do not say or guess that something is missing
+- `canFollow: false` with `counts: null` has more than one reason; the UI says only "You can't follow this person right now."
+
+| Code | Status | When |
+|---|---|---|
+| `CANNOT_FOLLOW` | 403 | the person shares nothing, or removed me (same body, `'You cannot follow this person right now.'`) |
+| `FOLLOW_LIMIT` | 409 | I follow 500 people |
+
+- `INVALID_TARGET` here: 403, myself. `USER_NOT_FOUND`: 404, no such account
+- Status: agreed (spec 042)
+
+### GET /api/social/sharing
+- Response: 200 `{ ok: true, sharing: Sharing }`
+- Status: agreed (spec 042)
+
+### PUT /api/social/sharing
+- Request: any part of `Sharing`, at least one key
+- Response: 200, as the `GET`
+- Errors: 400 `INVALID_INPUT`
+- Status: agreed (spec 042)
+
+### GET /api/social/people/:userId
+- Response: 200 `{ ok: true, profile: SocialProfile }`
+- Errors: 400; 404 `USER_NOT_FOUND`
+- Status: agreed (spec 042)
+
+### PUT /api/social/following/:userId
+- Response: 200 `{ ok: true }`, also when I follow them already
+- Errors: 400; 403 `CANNOT_FOLLOW` | `INVALID_TARGET`; 404 `USER_NOT_FOUND`; 409 `FOLLOW_LIMIT`; 429 `RATE_LIMITED` (20 tries per 10 minutes)
+- Status: agreed (spec 042)
+
+### DELETE /api/social/following/:userId
+- Response: 200 `{ ok: true }`, also when repeated
+- Status: agreed (spec 042)
+
+### GET /api/social/following
+- Request: query `before?`
+- Response: 200 `{ ok: true, people: FollowEntry[], nextCursor: string | null }` (people I follow; only mine)
+- Status: agreed (spec 042)
+
+### GET /api/social/followers
+- Request and response: as `GET /api/social/following`, for people who follow me
+- Status: agreed (spec 042)
+
+### DELETE /api/social/followers/:userId
+- Response: 200 `{ ok: true }`. They stop following me and cannot follow me again until I allow it. Also works before they ever followed. They are not told
+- Errors: 400; 403 `INVALID_TARGET`; 404 `USER_NOT_FOUND`
+- Status: agreed (spec 042)
+
+### GET /api/social/removed
+- Request and response: as `GET /api/social/following`, for people I removed
+- Status: agreed (spec 042)
+
+### DELETE /api/social/removed/:userId
+- Response: 200 `{ ok: true }`, also when repeated. They may follow me again, but do not yet
+- Status: agreed (spec 042)
+
+### GET /api/social/feed
+- Request: query `before?`
+- Response: 200 `{ ok: true, items: FeedItem[], nextCursor: string | null }`: what the people I follow share, never my own. No live event; load again on focus. Drop an item whose `id` you already have
+- Errors: 400 `INVALID_INPUT`
+- Status: agreed (spec 042)
 
 ## Removed (spec 004)
 Status of every item below: removed (spec 004). The server no longer registers or emits these, and the FE removes its use in spec 005. They will be redesigned later.
