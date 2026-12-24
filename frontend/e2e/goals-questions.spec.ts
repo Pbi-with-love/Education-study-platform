@@ -34,7 +34,7 @@ async function loginAndEnterRoom(page: Page) {
   await page.goto('/rooms');
   await expect(page.getByText('DSA - Graph Sprint')).toBeVisible();
   await page.getByRole('button', { name: 'Join room', exact: true }).click();
-  await expect(page.getByText('Live Chat')).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Leave$/i })).toBeVisible();
 }
 
 test.describe('Spec 027: Goals, Questions, and Session Summary', () => {
