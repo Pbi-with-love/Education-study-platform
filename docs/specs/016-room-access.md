@@ -47,6 +47,9 @@ Decide entry in one policy function, used by HTTP join and socket `room:join`, s
 **Compatibility**
 - [ ] A public room under its capacity behaves as today for today's frontend. `npm run typecheck` passes in `frontend/` with no edit there. `architecture.test.ts` passes.
 
+**Rule in the right module (added after the 015 review)**
+- [ ] The `room:close:error` special case moves from `backend/src/main/container.ts` into the `rooms` module, and the container only wires it. Behaviour and payload stay the same; the existing close tests pass unchanged.
+
 ## Decisions (Opus's call, override if wrong)
 - **Split in two:** this spec is the rule, 016b is invites and moderation. Until 016b only the host and existing members can enter a private room.
 - **One row lock makes the last place safe:** the entry transaction starts with `SELECT ... FROM study_rooms WHERE id = $1 FOR NO KEY UPDATE`, then reads membership and places in later statements, applies the policy, then writes. Not `FOR UPDATE`: that also blocks every chat insert, through its foreign key. Closing already updates the same row, which gives the close guarantee; it must touch `study_rooms` first.
