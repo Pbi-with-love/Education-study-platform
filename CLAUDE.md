@@ -62,6 +62,13 @@ A worker reads only its spec, the spec's `reads:` files and its area rules. Work
 5. **Ship** (on `reviewer` PASS). Run `Agent(subagent_type: "shipper", prompt: "step=ship spec=<path> branch=<worker branch> contract-needs=<from worker_done, or none>")`, one branch at a time. Then Opus runs `orca orchestration worker-release` for that spec's dispatch (Astra or FE), marks the Task completed and starts the Tasks that just became ready. Contract entries the shipper reports as not implemented become a spec for the delivering area, or a line in `IDEAS.md`. Push or open a PR only when the user asks.
 6. **Integrate** (once both sides of a contract are merged, i.e. its endpoints are `implemented` and the FE spec that uses them is merged). Run `Agent(subagent_type: "shipper", prompt: "step=integrate spec=<fe spec path>")`. A failure it reports becomes a new fix spec for the area at fault.
 
+## Light process (user rule, 2026-12-24; wins over the steps above and docs/agents/*)
+- **Build:** one worker, tests first, then code. While working, run only the affected tests; the full gate runs once, at the end. No separate verifier, no stress run.
+- **Review:** one round by `reviewer`: reads the diff, checks scope and test integrity, runs typecheck, lint and the spec's own tests, and tries the main flow once. No mutations, no repeated runs of what passed. FAIL only for data loss, a leak of personal data, a security hole or a broken main flow; the rest goes to "Later". After a FAIL, only the fix is checked.
+- **Ship:** the full suites run once after the merge.
+- **Still deep** (races, stress, live checks): specs that delete data, change permissions or handle personal data, and migrations that delete.
+- Put these limits into every Task and reviewer prompt; workers do not read this file.
+
 ## Orca commands
 Guide: `orca skills get orchestration` (+ `--reference references/coordinator-loop.md`, `references/recovery-and-cleanup.md`).
 ```
