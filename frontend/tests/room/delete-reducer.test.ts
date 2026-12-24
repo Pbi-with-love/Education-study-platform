@@ -78,7 +78,7 @@ describe('Spec 029 piece 6: delete events and deletedIds in roomReducer', () => 
         body: m1.body,
         createdAt: m1.createdAt,
         senderUserId: m1.senderUserId,
-        senderName: m1.senderName,
+        senderName: fixtureOtherUser.displayName,
         senderAvatarUrl: m1.senderAvatarUrl,
       },
     });
