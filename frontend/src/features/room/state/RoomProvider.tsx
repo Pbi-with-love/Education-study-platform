@@ -42,6 +42,7 @@ import {
   mapChatSendFailure,
   type RoomConnection,
 } from './roomConnection';
+import type { Role } from './moderation';
 import {
   formatCountdown,
   initialRoomState,
@@ -53,6 +54,7 @@ import {
   selectIsHost,
   selectIsOlderTab,
   selectMe,
+  selectMyRole,
   selectOthers,
   selectVisibleCount,
   type ConnectionState,
@@ -88,6 +90,7 @@ interface RoomContextValue {
   lastOlderAddedCount: number | null;
   chatLocked: boolean;
   myStatus: ParticipantStatus;
+  myRole: Role;
   isHost: boolean;
   canControl: boolean;
   statusText: string;
@@ -248,6 +251,7 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
 
   const others = useMemo(() => selectOthers(state), [state]);
   const me = useMemo(() => selectMe(state), [state]);
+  const myRole = useMemo(() => selectMyRole(state), [state]);
   const isHost = useMemo(() => selectIsHost(state), [state]);
   const canControl = useMemo(() => selectCanControl(state), [state]);
   const chatLocked = useMemo(() => selectChatLocked(state), [state]);
@@ -933,6 +937,7 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
     lastOlderAddedCount: state.lastOlderAddedCount,
     chatLocked,
     myStatus,
+    myRole,
     isHost,
     canControl,
     statusText: state.statusText,
