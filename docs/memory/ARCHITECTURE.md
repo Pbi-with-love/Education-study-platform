@@ -6,7 +6,7 @@ Owner: Opus. `shipper` updates it at Ship.
 - `packages/contracts` (`@nexus/contracts`): the one source of HTTP and socket shapes (Zod schemas in `src/http.ts`, `src/socket.ts`), loaded from TypeScript source with no build step. FE imports types only; BE does not call the schemas at runtime yet (spec 015).
 - BE `backend/` (TypeScript, `npm run typecheck`, vitest): Node ESM + Express 4 + Socket.IO 4, `pg` (`src/platform/db.ts`), Redis 4 (`src/platform/redis.ts`). No AI, no Gemini, no Prisma (removed by spec 004). JWT access + refresh-cookie auth. Port `PORT` (default 4000) on `HOST` (default 127.0.0.1).
 - DB: Postgres 17, 17 tables. Source of truth is `backend/migrations/` (SQL files run by node-pg-migrate, `npm run db:migrate`; forward only). Unique partial indexes allow one open session per room and one open attendance row per user in a session.
-- FE `frontend/` (TypeScript since spec 002): React 19 + Vite 6 + Tailwind 4 + `motion` + `lucide-react` + `socket.io-client`. No router: `App.tsx` switches pages by state. API base `VITE_API_BASE_URL` (default `http://localhost:4000`). FE AI/questions UI is removed (spec 005).
+- FE `frontend/` (TypeScript since spec 002): React 19 + Vite 6 + Tailwind 4 + `motion` + `lucide-react` + `socket.io-client`. Routing by `react-router`, server data through TanStack Query (spec 020). API base `VITE_API_BASE_URL` (default `http://localhost:4000`). FE AI/questions UI is removed (spec 005).
 
 - FE design tokens in `frontend/src/index.css`: `--color-fg`, `--color-fg-muted`, `--color-fg-subtle`, `--color-surface`, `--color-focus` (used for the 2px focus outline). Accessibility e2e suite: `frontend/e2e/a11y.spec.ts` (8 tests). Audit: `frontend/docs/ui-audit.md`.
 - CI (spec 012): `.github/workflows/ci.yml` runs backend (Postgres 17 + Redis 7), frontend and a gitleaks working-tree scan on PRs and pushes to `main`. It uses the root `npm ci`.
@@ -18,7 +18,12 @@ Modular monolith since spec 014b. `backend/src` holds only:
 - `modules/{identity,rooms,sessions,discussion,progress}`: `http.ts`/`socket.ts` → `service.ts` → `repository.ts` (the only SQL); the only door is `index.ts`. Enforced by `tests/unit/architecture.test.ts`; `npm run lint` (root `eslint.config.js`) runs in CI for backend and contracts.
 
 ## FE modules
-`pages/` (Landing, Login, Explore, Dashboard, Profile, StudyRoom: thin page shells), `features/<area>/` (explore, landing, profile, study-room with `components/`, `hooks/`, `types.ts`, `constants.ts`, `format.ts`), `components/layout` (Sidebar, Topbar), `services/` (auth, room), `lib/` (http with token refresh, socket), `types/` (UI-only types; wire types come from `@nexus/contracts`).
+`pages/` (Landing, Login, Explore, Dashboard, Profile, StudyRoom: thin page shells), `features/<area>/` (explore, landing, profile, study-room with `components/`, `hooks/`, `types.ts`, `constants.ts`, `format.ts`), `app/` (spec 020: `providers`, `router`, `session`, and `layout`, the app shell), `components/layout` (Sidebar, Topbar), `services/` (API calls; query keys and options in `queries.ts`), `lib/` (http with token refresh, socket, `queryClient`), `types/` (UI-only types; wire types come from `@nexus/contracts`).
+
+## FE URLs, shell and server data (spec 020)
+- URLs: `/`, `/login`, `/register`, `/explore`, `/dashboard`, `/profile`, `/rooms`, `/rooms/:roomId`; anything else is a 404 page. A logged-out visit to a protected URL returns there after login.
+- StudyRoom is mounted by the app shell for the whole login and hidden outside `/rooms*`, so the room connection survives navigation.
+- Server data is read with TanStack Query: refetch on mount and focus, no retry; Explore also polls every 10 s.
 
 ## Known coupling
 - StudyRoom emits `room:join` before hook listeners bind (safe while the socket is disconnected before join).
