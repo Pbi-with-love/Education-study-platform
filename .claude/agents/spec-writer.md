@@ -2,7 +2,7 @@
 name: spec-writer
 description: Writes one self-contained implementation spec into docs/specs/ (plus any CONTRACTS.md change) from the agreed plan the orchestrator passes in. Runs before the area worker is dispatched. Does not write code or tests, and does not dispatch workers.
 tools: Read, Write, Edit, Bash, Glob, Grep, Skill, WebFetch, mcp__codegraph__codegraph_explore, mcp__context7__resolve-library-id, mcp__context7__query-docs
-model: opus
+model: claude-opus-5-6
 effort: medium
 ---
 

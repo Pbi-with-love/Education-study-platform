@@ -7,9 +7,9 @@ Topic: Education Online, AI social learning platform (`docs/product-brief.md`, `
 ## Roles
 | Role | Who | How |
 |---|---|---|
-| Orchestrator + planner | Claude Opus 5.5, high (this main session) | User sets `/effort high` |
-| Spec writer | `spec-writer` subagent (Opus, medium) | Claude subagent |
-| Final reviewer | `reviewer` subagent (Opus, medium) | Claude subagent; PASS/FAIL |
+| Orchestrator + planner | Claude Opus 5.6, medium (this main session) | User sets `/model` and `/effort medium` |
+| Spec writer | `spec-writer` subagent (Opus 5.6, medium) | Claude subagent |
+| Final reviewer | `reviewer` subagent (Opus 5.6, medium) | Claude subagent; PASS/FAIL |
 | Researcher | `researcher` subagent (Haiku) | Claude subagent, only for facts |
 | BE implementer + decider | Codex `gpt-6.3-astra`, medium | Orca worker, `backend/` |
 | BE test runner | Codex `gpt-6.1-terra` | started by Astra, same worktree; reports to Astra, does not decide |

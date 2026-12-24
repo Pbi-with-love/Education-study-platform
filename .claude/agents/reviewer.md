@@ -2,7 +2,7 @@
 name: reviewer
 description: Final gate before merge. Reviews one worker's branch for a spec, in that worker's worktree. It runs the tests and checks scope, test integrity and the contract, then replies PASS or FAIL with exact fixes. Never edits files.
 tools: Read, Bash, Grep, Glob, Skill, mcp__codegraph__codegraph_explore
-model: opus
+model: claude-opus-5-6
 effort: medium
 ---
 
