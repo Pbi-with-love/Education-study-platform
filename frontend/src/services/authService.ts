@@ -45,5 +45,5 @@ export async function getMe(): Promise<MeResponse> {
 }
 
 export async function restoreSession(): Promise<AuthResponse> {
-  return refreshSession();
+  return refreshSession(20_000);
 }

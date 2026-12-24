@@ -55,9 +55,9 @@ function getErrorCode(data: unknown): string | undefined {
 
 const REFRESH_TIMEOUT_MS = 5_000;
 
-async function doRefreshFetch(): Promise<AuthResponse> {
+async function doRefreshFetch(timeoutMs: number): Promise<AuthResponse> {
   const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), REFRESH_TIMEOUT_MS);
+  const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
 
   try {
     const response = await fetch(buildUrl('/api/auth/refresh'), {
@@ -86,13 +86,15 @@ async function doRefreshFetch(): Promise<AuthResponse> {
   }
 }
 
-export async function refreshSession(): Promise<AuthResponse> {
+export async function refreshSession(
+  timeoutMs: number = REFRESH_TIMEOUT_MS,
+): Promise<AuthResponse> {
   if (!refreshPromise) {
     const run = () => {
       if (typeof navigator !== 'undefined' && navigator.locks?.request) {
-        return navigator.locks.request('nexus-refresh', () => doRefreshFetch());
+        return navigator.locks.request('nexus-refresh', () => doRefreshFetch(timeoutMs));
       }
-      return doRefreshFetch();
+      return doRefreshFetch(timeoutMs);
     };
 
     refreshPromise = run().finally(() => {

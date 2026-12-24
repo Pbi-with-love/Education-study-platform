@@ -27,6 +27,7 @@ export function useWebRtc({
 }: UseWebRtcOptions) {
   const peersRef = useRef<Map<string, RTCPeerConnection>>(new Map());
   const repairTimersRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
+  const offerTimersRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
   const makingOfferRef = useRef<Set<string>>(new Set());
 
   const socketRef = useRef(socket);
@@ -56,9 +57,23 @@ export function useWebRtc({
     repairTimersRef.current.clear();
   }, []);
 
+  const cancelOfferTimer = useCallback((socketId: string) => {
+    const t = offerTimersRef.current.get(socketId);
+    if (t !== undefined) {
+      clearTimeout(t);
+      offerTimersRef.current.delete(socketId);
+    }
+  }, []);
+
+  const clearAllOfferTimers = useCallback(() => {
+    offerTimersRef.current.forEach((t) => clearTimeout(t));
+    offerTimersRef.current.clear();
+  }, []);
+
   const closePeer = useCallback(
     (socketId: string) => {
       cancelRepairTimer(socketId);
+      cancelOfferTimer(socketId);
       makingOfferRef.current.delete(socketId);
       const peer = peersRef.current.get(socketId);
       if (peer) {
@@ -69,11 +84,12 @@ export function useWebRtc({
         peersRef.current.delete(socketId);
       }
     },
-    [cancelRepairTimer],
+    [cancelOfferTimer, cancelRepairTimer],
   );
 
   const teardownPeers = useCallback(() => {
     clearAllRepairTimers();
+    clearAllOfferTimers();
     makingOfferRef.current.clear();
     peersRef.current.forEach((pc) => {
       pc.ontrack = null;
@@ -82,7 +98,7 @@ export function useWebRtc({
       pc.close();
     });
     peersRef.current.clear();
-  }, [clearAllRepairTimers]);
+  }, [clearAllOfferTimers, clearAllRepairTimers]);
 
   const scheduleRepairFor = useCallback(
     (targetSocketId: string, initiateOfferFn: (id: string) => Promise<void>) => {
@@ -180,12 +196,25 @@ export function useWebRtc({
             targetSocketId,
             description: offer,
           });
+          cancelOfferTimer(targetSocketId);
+          const timer = setTimeout(() => {
+            offerTimersRef.current.delete(targetSocketId);
+            if (!socketRef.current || !roomIdRef.current) return;
+            if (
+              peersRef.current.get(targetSocketId) === pc &&
+              pc.signalingState === 'have-local-offer'
+            ) {
+              closePeer(targetSocketId);
+              void initiateOfferRef.current(targetSocketId);
+            }
+          }, REPAIR_DELAY_MS);
+          offerTimersRef.current.set(targetSocketId, timer);
         }
       } finally {
         makingOfferRef.current.delete(targetSocketId);
       }
     },
-    [createPeerConnection],
+    [cancelOfferTimer, closePeer, createPeerConnection],
   );
 
   initiateOfferRef.current = initiateOffer;
@@ -257,9 +286,9 @@ export function useWebRtc({
         if (ownId && ownId < sourceSocketId) {
           return;
         }
-        closePeer(sourceSocketId);
       }
 
+      closePeer(sourceSocketId);
       const pc = createPeerConnection(sourceSocketId);
       await pc.setRemoteDescription(new RTCSessionDescription(description));
       const answer = await pc.createAnswer();
