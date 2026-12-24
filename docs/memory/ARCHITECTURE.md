@@ -16,3 +16,29 @@ routes → controllers → services → repositories (`src/repositories/*`, all 
 
 ## Known coupling
 - StudyRoom emits `room:join` before hook listeners bind (safe while the socket is disconnected before join).
+
+## Target architecture for R1 (agreed with the user 2026-12-24; overrides docs/refactor-plan.md)
+One Express + Socket.IO process, Postgres as the truth, Redis only for refresh tokens and login limits. **No BullMQ, no Redis presence, no Redis socket adapter, no separate worker process in R1.** Second server and worker process come when R2 or load needs them; nothing below may keep truth in RAM, so that step stays small.
+
+### Modules (`backend/src/modules/`)
+| Module | Owns | Tables |
+|---|---|---|
+| `identity` | auth, profile, settings, onboarding | users, user_profiles, user_settings |
+| `rooms` | rooms, members, roles, invites, bans, reports, topics, entry policy | study_rooms, room_members, room_topics, topics, room_invites, reports |
+| `sessions` | session, attendance, presence, phase, pomodoro, goals, summary | room_sessions, session_participants, pomodoro_cycles, pomodoro_segments, session_goals |
+| `discussion` | chat, reactions, questions, knowledge feed | room_messages, message_reactions, questions, question_votes |
+| `progress` | daily metrics, streak, achievements, skill tree, activity feed | user_daily_metrics, user_topic_progress, achievements, user_achievements, activity_feed |
+
+Allowed imports: discussion → sessions → rooms → identity. `progress` is driven by events and may call read functions exported by the others; nobody imports `progress` except `main`. Shared plumbing (db, redis, http errors, socket pipeline, ticker, logger, events table) is `src/platform/`.
+
+### Rules
+1. **Socket commands go through one pipeline:** Zod parse → the socket is in that room → role check → rate limit → service → ack `{ ok: true, data }` or `{ ok: false, code, message }`. Room and session come from `socket.data` (set by `room:join`), never trusted from the payload. Signalling events check that both sockets are in the same room.
+2. **HTTP and socket call the same service function.** Closing a room exists once.
+3. **Presence = live sockets + open attendance.** Who is connected is read from Socket.IO (`socket.data`, grouped by `userId`). Attendance is a `session_participants` row with `left_at IS NULL`; every 10 s the server sets `last_seen_at` for its connected users; a sweeper closes rows not seen for 30 s with `left_at = last_seen_at`. That one path covers a closed tab, a network drop and a server crash. An explicit leave closes the row at once if the user has no other socket in the room. When the last row closes, the session ends.
+4. **The timer lives in Postgres.** `pomodoro_cycles.ends_at` / `remaining_ms`; a 1 s ticker completes due cycles with one atomic `UPDATE ... WHERE sync_status='running' AND ends_at <= now() RETURNING`. Clients count down from `ends_at` corrected by the server time offset.
+5. **Focus minutes are measured:** overlap of a user's attendance with `pomodoro_segments` (one row per stretch the focus timer really ran; pause closes it, resume opens a new one). A cancelled cycle still counts the minutes that ran. A streak day needs at least one completed focus cycle, in the user's time zone. Never estimate.
+6. **Domain events:** the service writes the row in `domain_events` in the same transaction as the data. The ticker picks `processed_at IS NULL` rows with `FOR UPDATE SKIP LOCKED`. Handlers must be safe to repeat: recompute the user's day from the source tables and upsert, or `ON CONFLICT DO NOTHING`. No `event_consumptions` table.
+7. **Reconnect = snapshot.** `room:join` answers with `room:snapshot`: participants, phase, timer, goals, questions, last 50 messages, server time. The client merges messages by id and loads older pages over HTTP. There is no `lastMessageId` (ids are random UUIDs and cannot be ordered). Join the Socket.IO room before reading the snapshot, so no event falls between.
+8. **Who controls the room** is computed when a command arrives, not stored: the host if present (or away for less than 2 minutes), else a present moderator, else the member who has been present longest.
+9. **Leaving the page is not leaving the room:** opening the dashboard keeps the user in the room, as today.
+10. **Private rooms never leak:** the knowledge feed, lobby and preview only read public rooms.
