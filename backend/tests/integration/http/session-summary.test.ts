@@ -46,7 +46,7 @@ test('live pause and arrivals, private goals, ended feed link and closed summary
   await leaveEarly('room:leave');
   const live = await read(sessionId, owner);
   expect(JSON.stringify(live)).not.toContain('private words');
-  expect(live).toEqual({ sessionId, startedAt: iso, endedAt: null, room: { id: roomId, title: 'Graphs', goalsDone: 1, goalsTotal: 3 },
+  expect(live).toEqual({ questions: { total: 0, answered: 0 }, sessionId, startedAt: iso, endedAt: null, room: { id: roomId, title: 'Graphs', goalsDone: 1, goalsTotal: 3 },
     me: { studyMinutes: 10, focusMinutes: 7, goals: [{ id: goalId, text: 'mine', done: true },
       { id: expect.any(String), text: 'later', done: false }] },
     participants: [owner,early,late].map(({ user },i) => ({ userId: user.id, username: user.username,

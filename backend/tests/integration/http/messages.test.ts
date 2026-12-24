@@ -78,7 +78,7 @@ test('a page has the shape of the snapshot messages, with reactions', async () =
   const { user } = room.owner;
   const shape = (id: string, body: string, reactions: object[]) => ({
     id, body, messageType: 'text', createdAt: iso, senderUserId: user.id, senderName: 'Ada',
-    senderAvatarUrl: str, reactions,
+    questionId: null, senderAvatarUrl: str, reactions,
   });
   expect((await room.read().expect(200)).body).toEqual({
     ok: true, hasMore: false,

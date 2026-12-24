@@ -17,6 +17,8 @@ const owners: Record<string, string> = {
   session_goals: 'sessions',
   pomodoro_segments: 'sessions',
   pomodoro_cycles: 'sessions',
+  questions: 'discussion',
+  question_votes: 'discussion',
   room_messages: 'discussion',
   message_reactions: 'discussion',
   user_daily_metrics: 'progress',

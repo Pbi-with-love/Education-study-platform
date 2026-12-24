@@ -13,7 +13,6 @@ test('removed requests produce no response to the host', async () => {
   host.onAny((event) => events.push(event));
   host.emit('ai:room:ask', { ...ids, body: 'help' });
   host.emit('ai:private:ask', { body: 'help' });
-  host.emit('question:ask', { ...ids, body: 'why?', isAnonymous: true });
   host.emit('question:upvote', { ...ids, questionId: 'q-1' });
   await delay(1000);
   expect(events).toEqual([]);
@@ -57,7 +56,7 @@ test('five discussion chats keep their shape without AI timers or messages', asy
       expect(message).toEqual({
         ...ids, body, id: expect.stringMatching(/^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/), createdAt: iso,
         senderName: 'Ada', senderUserId: account.user.id,
-        senderAvatarUrl: account.user.avatarUrl, messageType: 'text', clientMessageId: null,
+        questionId: null, senderAvatarUrl: account.user.avatarUrl, messageType: 'text', clientMessageId: null,
       });
     }
   }

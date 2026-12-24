@@ -37,7 +37,7 @@ test('the ack is the message of chat:new, with or without clientMessageId', asyn
   expect(ack).toEqual({ ok: true, data: await event });
   expect(ack.data).toEqual({
     ...ids, id: str, body: 'hi', createdAt: iso, clientMessageId, messageType: 'text',
-    senderUserId: account.user.id, senderName: 'Ada', senderAvatarUrl: account.user.avatarUrl,
+    senderUserId: account.user.id, senderName: 'Ada', questionId: null, senderAvatarUrl: account.user.avatarUrl,
   });
   expect(await rows(clientMessageId)).toEqual([
     { id: ack.data.id, body: 'hi', room_id: ids.roomId, sender_user_id: account.user.id },
