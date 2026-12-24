@@ -3,7 +3,7 @@ import * as policy from '../../src/modules/rooms/policy.ts';
 
 // canEnter(room, entrant): ErrorCode | null. Read through the namespace so a missing rule shows as a failed assertion.
 const canEnter = (room: object | undefined, entrant: object): unknown =>
-  (policy as Record<string, any>).canEnter?.(room, entrant);
+  (policy as { canEnter?: typeof canEnter }).canEnter?.(room, entrant);
 
 const open = { status: 'active', visibility: 'public', host_user_id: 'host', max_capacity: 3 };
 const hidden = { ...open, visibility: 'private' };
