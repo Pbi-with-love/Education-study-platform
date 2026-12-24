@@ -73,10 +73,10 @@ SELECT $1,$2,CASE WHEN n=50 THEN NULL WHEN n%2=0 THEN $3::uuid ELSE $4::uuid END
     Array.from({ length: 50 }, (_, i) =>
       expect.objectContaining({
         body: String(i + 1),
-        senderName: i === 49 ? 'Unknown' : i % 2 ? 'Ada' : 'Bob',
+        senderName: i === 49 ? 'Deleted user' : i % 2 ? 'Ada' : 'Bob',
         senderAvatarUrl:
           i === 49
-            ? 'https://api.dicebear.com/7.x/avataaars/svg?seed=user'
+            ? null
             : i % 2
               ? host.user.avatarUrl
               : guest.user.avatarUrl,
