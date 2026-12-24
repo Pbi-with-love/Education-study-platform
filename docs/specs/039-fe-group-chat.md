@@ -2,7 +2,7 @@
 area: fe
 depends_on: [038, 034]
 parallel_with: [035, 036, 040]
-reads: [docs/memory/CONVENTIONS.md, docs/memory/CONTRACTS.md, docs/memory/ARCHITECTURE.md]
+reads: [docs/memory/CONVENTIONS.md, docs/memory/CONTRACTS.md, docs/memory/ARCHITECTURE.md, frontend/docs/style-guide.md]
 ---
 
 # Spec 039: Group chat, and mentions in both chats (frontend)
@@ -81,7 +81,7 @@ Worker commits `test(039)` red first; tests are read-only after that commit. Fak
 - **Contract needs:** none.
 
 ## Boundaries
-- Always: design with `ui-ux-pro-max` first, as `docs/agents/fe.md` says, in the glass theme with the 021 components; branch on `code`; run tests before reporting; follow `docs/memory/CONVENTIONS.md`; smallest diff that passes
+- Always: design with `ui-ux-pro-max` first, as `docs/agents/fe.md` says, following `frontend/docs/style-guide.md` with the 021 components; branch on `code`; run tests before reporting; follow `docs/memory/CONVENTIONS.md`; smallest diff that passes
 - Ask first (via `orca orchestration ask`): new dependencies, edits outside scope, any other change to an existing test, another baseline that differs, a type missing in `@nexus/contracts`
 - Never: put message text into HTML by hand, hint at who asked an anonymous question, say who deleted something; edit or delete tests after the red commit; write docs/memory or docs/specs; touch lockfiles; commit secrets; push or merge
 

@@ -467,6 +467,7 @@ Worker commits `test(031b)` red first; tests are read-only after that commit, ex
 
 ## Commands
 - Prereq: `npm install` at the repo root, then `cd frontend && npx playwright install chromium`
+- The user's demo listens on `[::1]:3100` only, and Playwright on `127.0.0.1:3100`, so both can run: leave the demo alone. If Playwright still cannot bind, ask. Old note:
 - Port 3100 must be free for Playwright (`lsof -nP -iTCP:3100 -sTCP:LISTEN`). At the time of writing the user's demo runs there. If it is taken, do not stop it: use `orca orchestration ask`.
 - Red check: `cd frontend && npx vitest run tests/ui/theme.test.ts tests/ui/style-rules.test.ts`
 - Test: `cd frontend && npm test && npm run typecheck && npm run build && npm run test:e2e`

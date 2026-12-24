@@ -1,6 +1,6 @@
 ---
 area: fe
-depends_on: [018, 021]
+depends_on: [018, 021, 031c]
 parallel_with: [019, 019b]
 reads: [docs/memory/CONVENTIONS.md, docs/memory/CONTRACTS.md, docs/memory/ARCHITECTURE.md]
 ---

@@ -2,7 +2,7 @@
 area: fe
 depends_on: [022b, 024]
 parallel_with: [026, 026b]
-reads: [docs/memory/CONVENTIONS.md, docs/memory/CONTRACTS.md, docs/memory/ARCHITECTURE.md]
+reads: [docs/memory/CONVENTIONS.md, docs/memory/CONTRACTS.md, docs/memory/ARCHITECTURE.md, frontend/docs/style-guide.md]
 ---
 
 # Spec 027: Goals, questions and the session summary (frontend)
@@ -110,7 +110,7 @@ Worker commits `test(027)` red first; tests are read-only after that commit, exc
 - **Contract needs:** none known. If the name of someone who left is wanted next to their goals, `RoomSnapshot.goals` would need `displayName`. Repeat it in `worker_done`.
 
 ## Boundaries
-- Always: design with `ui-ux-pro-max` first, as `docs/agents/fe.md` says, in the glass theme with the 021 components; branch on `code`; run tests before reporting; follow `docs/memory/CONVENTIONS.md`; smallest diff that passes
+- Always: design with `ui-ux-pro-max` first, as `docs/agents/fe.md` says, following `frontend/docs/style-guide.md` with the 021 components; branch on `code`; run tests before reporting; follow `docs/memory/CONVENTIONS.md`; smallest diff that passes
 - Ask first (via `orca orchestration ask`): new dependencies, edits outside scope, any other change to an existing test, another baseline that differs, a type from 023 or 024 missing in `@nexus/contracts`
 - Never: show, store or log who asked an anonymous question; edit or delete tests after the red commit; write docs/memory or docs/specs; touch lockfiles; commit secrets; push or merge
 

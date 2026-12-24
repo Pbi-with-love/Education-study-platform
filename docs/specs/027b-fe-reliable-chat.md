@@ -2,7 +2,7 @@
 area: fe
 depends_on: [027, 018b]
 parallel_with: [026, 026b, 031]
-reads: [docs/memory/CONVENTIONS.md, docs/memory/CONTRACTS.md, docs/memory/ARCHITECTURE.md]
+reads: [docs/memory/CONVENTIONS.md, docs/memory/CONTRACTS.md, docs/memory/ARCHITECTURE.md, frontend/docs/style-guide.md]
 ---
 
 # Spec 027b: Chat that loses nothing and doubles nothing (frontend)

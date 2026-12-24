@@ -71,7 +71,7 @@ Show what happens to a chat message after Send (FR-18), show achievements when t
 - **No automatic resend.** The server cannot yet recognise a repeated message, so only the user can decide to send again. See the Contract need.
 - **"Leave" has no confirmation.** Coming back is one click on the join screen, and 023 puts the real end-of-session summary here. This replaces 021's "Escape on the quiz stays".
 - **Remove the quiz, not hide it.** Its answers go nowhere and its questions do not depend on the session. Spec 031 builds a real one.
-- **The "Share screen" button stays,** although it does nothing yet: removing it changes the look, and nobody asked for it. Listed under Open questions.
+- **"Share screen" is already gone:** spec 031c removed the dead button.
 - **No React hooks lint rules:** the plugin is not installed, and this spec adds no dependency.
 - **`services/` stays a shared folder** next to `lib/`, instead of moving into features. Several pages use the lobby and profile data.
 
@@ -108,7 +108,7 @@ Worker commits `test(022b)` red first; tests are read-only after that commit.
 - Never: add an exceptions list or `eslint-disable`, edit or delete tests after the red commit, update snapshots, write docs/memory or docs/specs, touch lockfiles, commit secrets, push or merge
 
 ## Open questions
-- Should the "Share screen" button be hidden until it works? Default: leave it.
+- None.
 
 ## Commands
 - Prereq: `npm install` at the repo root, then `cd frontend && npx playwright install chromium`
