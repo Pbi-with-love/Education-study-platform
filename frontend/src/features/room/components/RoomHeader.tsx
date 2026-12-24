@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React from 'react';
 import {
   CircleX,
   Eye,
@@ -66,13 +66,6 @@ export const RoomHeader: React.FC<RoomHeaderProps> = ({
   onCloseRoom,
   onLeaveRoom,
 }) => {
-  useEffect(() => {
-    if (!showPomodoroMenu) return;
-    const handleResize = () => onPomodoroMenuOpenChange(false);
-    window.addEventListener('resize', handleResize);
-    return () => window.removeEventListener('resize', handleResize);
-  }, [showPomodoroMenu, onPomodoroMenuOpenChange]);
-
   const timerColorClass =
     pomodoroState?.status === 'paused'
       ? 'text-fg-muted'

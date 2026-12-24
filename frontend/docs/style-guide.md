@@ -10,7 +10,14 @@ Selected in Step 1 with the highest evaluation score (**9/10**) on Explore (`exp
 | `--color-line` / `--color-control` | `#383530` / `#827B71` | Card/divider border; input/secondary button border |
 | `--color-fg` / `-muted` / `-subtle` | `#F5F2EC` / `#C2BCB1` / `#A39C91` | Primary, secondary, and meta/placeholder ink |
 | `--color-primary` / `-ink` / `-tint` | `#F0DDA8` / `#1F1909` / `#3A352C` | Main CTA, active nav, focus, primary tint |
-| `--color-primary-hover` / `-active` / `-tint-hover` | `mix(white 12%)` / `mix(black 12%)` / `mix(tint, white 10%)` | `oklab` interactive button states (`soft` uses `-tint-hover`) |
+| `--color-primary-hover` / `-active` | `mix(white 45%)` / `mix(black 18%)` | `oklab` interactive states for `default` button |
+| `--color-primary-tint-hover` / `-active` | `mix(white 18%)` / `mix(black 18%)` | `oklab` interactive states for `soft` button and selected pills |
+| `--color-surface-2-hover` / `-active` | `mix(white 16%)` / `mix(black 18%)` | `oklab` interactive states for `secondary` controls and menu/select items |
+| `--color-surface-3-hover` / `-active` | `mix(white 15%)` / `mix(black 18%)` | `oklab` interactive states for active/selected toggles |
+| `--color-danger-active` | `mix(black 15%)` | `oklab` pressed state for destructive controls |
+| `--color-warning-tint-hover` / `-active` | `mix(white 14%)` / `mix(black 18%)` | `oklab` interactive states for PROBLEM phase button |
+| `--color-info-tint-hover` / `-active` | `mix(white 14%)` / `mix(black 18%)` | `oklab` interactive states for DISCUSSION phase button |
+| `--color-success-tint-hover` / `-active` | `mix(white 14%)` / `mix(black 18%)` | `oklab` interactive states for SOLUTION phase button |
 | `--color-accent` / `-tint` | `#7FCBC4` / `#2A3330` | Secondary series, break timer, section heading icons |
 | `--color-success` / `-tint` | `#4FD1B0` / `#12291F` | Connected, live, `--color-phase-solution` |
 | `--color-warning` / `-tint` | `#F5C451` / `#2E2510` | Locked, legendary, `--color-phase-problem` |

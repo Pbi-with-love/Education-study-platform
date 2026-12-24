@@ -40,7 +40,7 @@ function DropdownMenuItem({
     <DropdownMenuPrimitive.Item
       data-slot="dropdown-menu-item"
       className={cn(
-        "relative flex min-h-12 items-center gap-2 rounded-xl px-3 py-2 text-sm text-fg select-none not-data-[disabled]:hover:bg-surface-2-hover not-data-[disabled]:focus:bg-surface-2-hover not-data-[disabled]:data-[highlighted]:bg-surface-2-hover not-data-[disabled]:active:bg-surface-2 focus:text-fg data-[disabled]:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='text-'])]:text-fg-muted",
+        "relative flex min-h-12 items-center gap-2 rounded-xl px-3 py-2 text-sm text-fg select-none not-data-[disabled]:hover:bg-surface-2-hover not-data-[disabled]:focus:bg-surface-2-hover not-data-[disabled]:data-[highlighted]:bg-surface-2-hover not-data-[disabled]:active:bg-surface-2-active not-data-[disabled]:data-[highlighted]:active:bg-surface-2-active focus:text-fg data-[disabled]:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='text-'])]:text-fg-muted",
         className,
       )}
       {...props}

@@ -19,10 +19,6 @@ export function useChat({ socket, roomId, sessionId, currentUserId }: UseChatOpt
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [messages]);
-
-  useEffect(() => {
     if (!socket) return;
 
     const handleChatNew = (message: ChatMessage) => {
