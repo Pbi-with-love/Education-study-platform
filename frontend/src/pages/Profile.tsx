@@ -42,9 +42,9 @@ const Profile: React.FC<ProfileProps> = ({ currentUser }) => {
   const achievements = achievementsQuery.data?.achievements ?? [];
   const feed = feedQuery.data?.feed ?? [];
   const isPending =
-    profileQuery.isPending &&
-    skillsQuery.isPending &&
-    achievementsQuery.isPending &&
+    profileQuery.isPending ||
+    skillsQuery.isPending ||
+    achievementsQuery.isPending ||
     feedQuery.isPending;
   const hasError = [profileQuery, skillsQuery, achievementsQuery, feedQuery].some(
     (q) => q.isError && q.data === undefined,

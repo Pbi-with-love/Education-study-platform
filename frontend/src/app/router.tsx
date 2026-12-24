@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react';
-import { Navigate, Outlet, Route, Routes, useLocation, useNavigate } from 'react-router';
+import { Navigate, Outlet, Route, Routes, matchPath, useLocation, useNavigate } from 'react-router';
 import Dashboard from '../pages/Dashboard';
 import Explore from '../pages/Explore';
 import Landing from '../pages/Landing';
@@ -52,7 +52,7 @@ const AuthRouteLayout: React.FC = () => {
     return <Navigate to={returnTarget} replace />;
   }
 
-  const mode: AuthMode = location.pathname === '/register' ? 'register' : 'login';
+  const mode: AuthMode = matchPath('/register', location.pathname) ? 'register' : 'login';
 
   return (
     <Login

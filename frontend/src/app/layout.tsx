@@ -28,11 +28,11 @@ function isRoomsPath(pathname: string): boolean {
 }
 
 function getScreenFromPath(pathname: string): ScreenId {
-  if (pathname === '/explore') return 'explore';
-  if (pathname === '/dashboard') return 'dashboard';
-  if (pathname === '/profile') return 'profile';
+  if (matchPath('/explore', pathname)) return 'explore';
+  if (matchPath('/dashboard', pathname)) return 'dashboard';
+  if (matchPath('/profile', pathname)) return 'profile';
   if (isRoomsPath(pathname)) return 'study';
-  if (pathname === '/login' || pathname === '/register') return 'login';
+  if (matchPath('/login', pathname) || matchPath('/register', pathname)) return 'login';
   return 'landing';
 }
 
@@ -82,15 +82,15 @@ export const AppShell: React.FC = () => {
 
   const roomMatch = matchPath('/rooms/:roomId', location.pathname);
   const urlRoomId = roomMatch?.params.roomId ?? null;
-  const isRoomsRoute = isRoomsPath(location.pathname);
-  const isExploreRoute = location.pathname === '/explore';
   const currentScreen = getScreenFromPath(location.pathname);
+  const isRoomsRoute = currentScreen === 'study';
+  const isExploreRoute = currentScreen === 'explore';
   const showChrome =
     Boolean(currentUser) &&
-    (isExploreRoute ||
-      location.pathname === '/dashboard' ||
-      location.pathname === '/profile' ||
-      isRoomsRoute);
+    (currentScreen === 'explore' ||
+      currentScreen === 'dashboard' ||
+      currentScreen === 'profile' ||
+      currentScreen === 'study');
 
   const searchQuery = isExploreRoute ? (searchParams.get('q') ?? '') : '';
 
