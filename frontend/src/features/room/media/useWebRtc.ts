@@ -17,6 +17,7 @@ interface UseWebRtcOptions {
 }
 
 const REPAIR_DELAY_MS = 3_000;
+const DISCONNECTED_GRACE_MS = 5_000;
 
 function directionFor(kind: string, isViewer: boolean): RTCRtpTransceiverDirection {
   if (!isViewer) return 'sendrecv';
@@ -37,6 +38,7 @@ export function useWebRtc({
   const peersRef = useRef<Map<string, RTCPeerConnection>>(new Map());
   const repairTimersRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
   const offerTimersRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
+  const disconnectTimersRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
   const makingOfferRef = useRef<Set<string>>(new Set());
   const bufferedIceRef = useRef<Map<string, RTCIceCandidateInit[]>>(new Map());
   const userBySocketRef = useRef<Map<string, string>>(new Map());
@@ -86,10 +88,24 @@ export function useWebRtc({
     offerTimersRef.current.clear();
   }, []);
 
+  const cancelDisconnectTimer = useCallback((socketId: string) => {
+    const t = disconnectTimersRef.current.get(socketId);
+    if (t !== undefined) {
+      clearTimeout(t);
+      disconnectTimersRef.current.delete(socketId);
+    }
+  }, []);
+
+  const clearAllDisconnectTimers = useCallback(() => {
+    disconnectTimersRef.current.forEach((t) => clearTimeout(t));
+    disconnectTimersRef.current.clear();
+  }, []);
+
   const closePeer = useCallback(
     (socketId: string) => {
       cancelRepairTimer(socketId);
       cancelOfferTimer(socketId);
+      cancelDisconnectTimer(socketId);
       makingOfferRef.current.delete(socketId);
       bufferedIceRef.current.delete(socketId);
       remoteStreamsRef.current.delete(socketId);
@@ -102,12 +118,13 @@ export function useWebRtc({
         peersRef.current.delete(socketId);
       }
     },
-    [cancelOfferTimer, cancelRepairTimer],
+    [cancelDisconnectTimer, cancelOfferTimer, cancelRepairTimer],
   );
 
   const teardownPeers = useCallback(() => {
     clearAllRepairTimers();
     clearAllOfferTimers();
+    clearAllDisconnectTimers();
     makingOfferRef.current.clear();
     bufferedIceRef.current.clear();
     remoteStreamsRef.current.clear();
@@ -119,7 +136,7 @@ export function useWebRtc({
       pc.close();
     });
     peersRef.current.clear();
-  }, [clearAllOfferTimers, clearAllRepairTimers]);
+  }, [clearAllDisconnectTimers, clearAllOfferTimers, clearAllRepairTimers]);
 
   const scheduleRepairFor = useCallback(
     (targetSocketId: string, initiateOfferFn: (id: string) => Promise<void>) => {
@@ -183,30 +200,48 @@ export function useWebRtc({
         onRemoteStreamRef.current(targetSocketId, remoteStream);
       };
 
-      pc.onconnectionstatechange = () => {
-        if (['failed', 'closed', 'disconnected'].includes(pc.connectionState)) {
-          closePeer(targetSocketId);
-          onPeerDisconnectedRef.current(targetSocketId);
-          const list = participantsRef.current;
-          if (
-            list?.some(
-              (p) =>
-                p.userId !== myUserIdRef.current &&
-                p.connected &&
-                p.socketId === targetSocketId,
-            )
-          ) {
-            scheduleRepairFor(targetSocketId, initiateOfferRef.current);
-          } else {
-            userBySocketRef.current.delete(targetSocketId);
-          }
+      const handlePeerDropped = () => {
+        closePeer(targetSocketId);
+        onPeerDisconnectedRef.current(targetSocketId);
+        const list = participantsRef.current;
+        if (
+          list?.some(
+            (p) =>
+              p.userId !== myUserIdRef.current &&
+              p.connected &&
+              p.socketId === targetSocketId,
+          )
+        ) {
+          scheduleRepairFor(targetSocketId, initiateOfferRef.current);
+        } else {
+          userBySocketRef.current.delete(targetSocketId);
         }
+      };
+
+      pc.onconnectionstatechange = () => {
+        const state = pc.connectionState;
+        if (state === 'failed' || state === 'closed') {
+          handlePeerDropped();
+          return;
+        }
+        if (state === 'disconnected') {
+          if (disconnectTimersRef.current.has(targetSocketId)) return;
+          const timer = setTimeout(() => {
+            disconnectTimersRef.current.delete(targetSocketId);
+            if (peersRef.current.get(targetSocketId) !== pc) return;
+            if (pc.connectionState !== 'disconnected') return;
+            handlePeerDropped();
+          }, DISCONNECTED_GRACE_MS);
+          disconnectTimersRef.current.set(targetSocketId, timer);
+          return;
+        }
+        cancelDisconnectTimer(targetSocketId);
       };
 
       peersRef.current.set(targetSocketId, pc);
       return pc;
     },
-    [cancelRepairTimer, closePeer, localStreamRef, scheduleRepairFor],
+    [cancelDisconnectTimer, cancelRepairTimer, closePeer, localStreamRef, scheduleRepairFor],
   );
 
   const initiateOffer = useCallback(
