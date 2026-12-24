@@ -92,6 +92,9 @@ Stretch target 25 of 34 insights by morning, run on the normal cycle without ask
 - 19:52: merged 025 (e3cc49f): rhythm, Explore filters, preview, silent entry; migration 0012.
 - 20:18: merged 027 (6cccdc2): goals, questions and session summary in the frontend; two review rounds; no migration.
 - 21:14: merged 026 (e9e2a4a): onboarding, time zone, deleting messages and questions, reports; backend only; migration 0013 joins the list to apply to the remote database. Work was paused from 20:41 to 21:14 because of the battery.
+- Merged 027b (f67d589): chat that loses and doubles nothing, history pages; frontend only, no migration. Neon wrote it until its quota ended at about 21:19, a Sonnet worker finished it.
+- Antigravity's quota is back on 26/12 at 23:10; until then FE specs run as "Opus designs, Sonnet builds".
+- Complete insights: 4 of 34 (E2, E3, S6, S13), checked against the requirement table of `docs/refactor-plan.md`; the full live run follows after R1.
 
 ## Later / open points
 - The toast for the very first achievement is missed when the award is sent before the socket is connected (2 of 3 live runs; it is in the profile). 028 narrows this; notifications (035, 040) could close it.
@@ -106,3 +109,5 @@ Stretch target 25 of 34 insights by morning, run on the normal cycle without ask
 - Viewers must join with `silent: true` (028).
 - A person with a very long history who keeps switching time zones, or joining and leaving, can delay other people's events by tens of seconds: merge pending recomputes per user, or limit the rate (026).
 - The report limit counts refused and repeated tries too (026).
+- 029: a chat message deleted while a history page is under way can come back (027b).
+- 029: `useChatScroll.ts:113-119` must hold the reading position also when messages above are removed (240 px jump) (027b).

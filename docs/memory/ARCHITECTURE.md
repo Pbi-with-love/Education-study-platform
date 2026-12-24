@@ -77,7 +77,10 @@ Modular monolith since spec 014b. `backend/src` holds only:
 - Reconnect, run by us (Socket.IO's own is off): `refreshSession()`, connect, `room:join`, then the snapshot from its ack replaces the state and queued events apply on top; a failed attempt repeats after 1 s or on `online`. A 401 or 403 from refresh, or a refused join, ends the stay; peer connections are rebuilt after every snapshot.
 
 ## Pending chat and achievements (spec 022b)
-- Sent messages that are not confirmed yet are an outbox in `roomReducer` (`sending` or `failed`), matched against `chat:new` and the snapshot by body; nothing is resent by itself.
+- Sent messages that are not confirmed yet are an outbox in `roomReducer` (`sending` or `failed`), one `clientMessageId` each; the ack or `chat:new` with that id removes the entry.
+- After a return, `sending` entries are sent again with the same id. One whose body matches a new own message in the snapshot is only hidden until its ack. A `failed` one waits for Retry.
+- Older chat messages come from the message pages (spec 027b): `state/history.ts` merges them without sorting; `hooks/useChatScroll.ts` holds the reading position.
+- If the 50 messages of a return snapshot do not reach what was held, up to 5 pages are read back towards it. A gap that stays is marked as missed messages, with older pages still loadable.
 - Goals and questions are part of the room state (spec 027): every snapshot replaces them. After leaving, `/sessions/:sessionId/summary` shows `features/session-summary/`, entered through its `index.ts`.
 - `achievement:unlocked` shows `AchievementToast` on any page during a room stay, once per `code` per logged-in user.
 
