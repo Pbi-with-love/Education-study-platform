@@ -52,7 +52,7 @@ A burst of logins no longer blocks the server, and no longer gets past the limit
 ## Tests (written test-first by the area worker)
 Worker commits `test(024b)` red first; tests are read-only after that commit. No sleeps: block the loop with a busy loop, inject the clock, wait for promises and events.
 - `backend/tests/unit/passwords.test.ts` (new):
-  - a hash made with `bcrypt.hashSync` is accepted and a wrong password is not; a new hash matches `/^\$2a\$12\$.{53}$/`
+  - a new hash matches `/^\$2a\$12\$.{53}$/`; a hash made with `bcrypt.hashSync` is accepted and a wrong password is not
   - with cost-4 hashes, 40 compares at once: 32 answer, 8 reject with `RATE_LIMITED`; afterwards a new one works
   - 17 hashes at once: the 17th rejects at once with `RATE_LIMITED`, and a compare started then still gives its normal answer (test timeout 30 s, as it waits for 16 real hashes)
   - a broken 60-character hash rejects alone, its neighbours answer
