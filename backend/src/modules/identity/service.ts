@@ -1,13 +1,21 @@
 import type { AuthRepository } from './repository.ts';
 import { AppError } from '../../platform/appError.ts';
 import crypto from 'node:crypto';
-import bcrypt from 'bcryptjs';
 import { defaultAvatarUrl } from './profile.ts';
 import type { Tokens } from './tokens.ts';
+import type { Passwords } from './passwords.ts';
 import type { CurrentUser } from '../../platform/currentUser.ts';
 type Credentials = { email?: string; password?: string; username?: string; displayName?: string };
 
-export function createAuthService({ repo, tokens }: { repo: AuthRepository; tokens: Tokens }) {
+export function createAuthService({
+  repo,
+  tokens,
+  passwords,
+}: {
+  repo: AuthRepository;
+  tokens: Tokens;
+  passwords: Passwords;
+}) {
   const {
     verifyAccessToken,
 
@@ -71,6 +79,9 @@ export function createAuthService({ repo, tokens }: { repo: AuthRepository; toke
       throw new AppError('INVALID_INPUT', 'Password must be at least 8 characters.');
     }
 
+    // Before the transaction: a waiting job must not hold a database connection.
+    const passwordHash = await passwords.hash(password);
+
     const fullUser = await repo.transaction(async (client) => {
       const existingUser = await client.existingEmail(email);
 
@@ -84,8 +95,6 @@ export function createAuthService({ repo, tokens }: { repo: AuthRepository; toke
       if (usernameExists.rows.length > 0) {
         throw new AppError('USERNAME_TAKEN');
       }
-
-      const passwordHash = await bcrypt.hash(password, 12);
 
       const userInsert = await client.insertUser(email, passwordHash);
 
@@ -119,7 +128,7 @@ export function createAuthService({ repo, tokens }: { repo: AuthRepository; toke
       throw new AppError('INVALID_CREDENTIALS');
     }
 
-    const isValidPassword = await bcrypt.compare(password, user.password_hash);
+    const isValidPassword = await passwords.compare(password, user.password_hash);
 
     if (!isValidPassword) {
       throw new AppError('INVALID_CREDENTIALS');

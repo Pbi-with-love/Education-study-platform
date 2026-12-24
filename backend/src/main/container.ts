@@ -87,6 +87,7 @@ export function createContainer(config: typeof settings) {
       await Promise.all([...queues].map((drain) => drain()));
     },
     async closeStores() {
+      await identity.close();
       await pool.end();
       await ensureRedis.close?.();
     },
