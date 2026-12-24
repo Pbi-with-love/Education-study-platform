@@ -19,6 +19,7 @@ import {
   fixtureKnowledgeFeed,
   fixtureLastSession,
   fixtureLobby,
+  fixtureSessionSummary,
   fixtureSkillTree,
   fixtureSnapshot,
   fixtureTrendingTopics,
@@ -56,6 +57,10 @@ describe('Pending chat messages, Leave without quiz, and WebRTC first offer (Spe
       'POST /api/rooms/room-1/leave': {
         status: 200,
         body: { ok: true, message: 'Left room successfully.' },
+      },
+      'GET /api/sessions/session-1/summary': {
+        status: 200,
+        body: fixtureSessionSummary,
       },
     });
   });
@@ -270,8 +275,11 @@ describe('Pending chat messages, Leave without quiz, and WebRTC first offer (Spe
     expect(screen.getByText('Failed across nav')).toBeInTheDocument();
     expect(screen.getByText('Not sent')).toBeInTheDocument();
 
-    // Leave ends stay and clears outbox
+    // Leave ends stay and clears outbox -> opens summary -> Back to rooms
     await user.click(screen.getByRole('button', { name: /^Leave$/i }));
+    await waitFor(() => expect(window.location.pathname).toBe('/sessions/session-1/summary'));
+    await user.click(await screen.findByRole('button', { name: /Back to rooms/i }));
+    await waitFor(() => expect(window.location.pathname).toBe('/rooms'));
     expect(await screen.findByText('Create a new room')).toBeInTheDocument();
 
     // Rejoin -> outbox is empty
@@ -284,17 +292,15 @@ describe('Pending chat messages, Leave without quiz, and WebRTC first offer (Spe
     expect(screen.queryByText('Failed across nav')).not.toBeInTheDocument();
   });
 
-  it('Leave goes straight to the lobby with no dialog, emitting room:leave and POST /leave', async () => {
+  it('Leave opens the summary with no dialog, emitting room:leave and POST /leave', async () => {
     const user = userEvent.setup();
     await enterRoom(user);
 
     await user.click(screen.getByRole('button', { name: /^Leave$/i }));
 
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    expect(await screen.findByText('Create a new room')).toBeInTheDocument();
-    expect(
-      screen.getByText('You left the room. Pick up another session whenever you are ready.'),
-    ).toBeInTheDocument();
+    await waitFor(() => expect(window.location.pathname).toBe('/sessions/session-1/summary'));
+    expect(await screen.findByRole('button', { name: /Back to rooms/i })).toBeInTheDocument();
     expect(fakeSocket.emitted.some((e) => e.event === 'room:leave')).toBe(true);
     expect(
       stub.calls.some((c) => c.method === 'POST' && c.path === '/api/rooms/room-1/leave'),

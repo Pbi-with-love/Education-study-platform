@@ -1,9 +1,11 @@
 import type {
+  ActivityFeedItem,
   Goal,
   ParticipantStatus,
   Question,
   RoomPhase,
   RoomSnapshot,
+  SessionSummaryResponse,
 } from '@nexus/contracts';
 
 export const fixtureUser = {
@@ -318,4 +320,56 @@ export const fixtureUserFeed = {
       actor_avatar: fixtureUser.avatarUrl,
     },
   ],
+};
+
+export const fixtureSessionStudiedFeedItem: ActivityFeedItem = {
+  id: 'act-session-1',
+  activity_type: 'session_studied',
+  entity_type: 'session',
+  entity_id: 'session-1',
+  summary: 'Studied 42 min in DSA - Graph Sprint',
+  metadata: { roomId: 'room-1', studyMinutes: 42, focusMinutes: 25 },
+  created_at: '2026-12-20T11:00:00.000Z',
+  actor_name: 'Alex Rivera',
+  actor_avatar: fixtureUser.avatarUrl,
+};
+
+export const fixtureSessionSummary: SessionSummaryResponse = {
+  ok: true,
+  summary: {
+    sessionId: 'session-1',
+    startedAt: '2026-12-20T10:00:00.000Z',
+    endedAt: '2026-12-20T10:42:00.000Z',
+    room: {
+      id: 'room-1',
+      title: 'DSA - Graph Sprint',
+      goalsDone: 3,
+      goalsTotal: 5,
+    },
+    me: {
+      studyMinutes: 42,
+      focusMinutes: 25,
+      goals: [
+        { id: 'g-1', text: 'Finish Dijkstra notes', done: true },
+        { id: 'g-2', text: 'Solve 2 BFS problems', done: false },
+      ],
+    },
+    questions: { total: 2, answered: 1 },
+    participants: [
+      {
+        userId: fixtureUser.id,
+        username: fixtureUser.username,
+        displayName: fixtureUser.displayName,
+        avatarUrl: fixtureUser.avatarUrl,
+        focusMinutes: 25,
+      },
+      {
+        userId: fixtureOtherUser.id,
+        username: fixtureOtherUser.username,
+        displayName: fixtureOtherUser.displayName,
+        avatarUrl: fixtureOtherUser.avatarUrl,
+        focusMinutes: 20,
+      },
+    ],
+  },
 };
