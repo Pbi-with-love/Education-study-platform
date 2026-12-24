@@ -210,8 +210,8 @@ test.describe('Spec 028: media added after joining, between real pages', () => {
 
     relay.drop(fixtureUser.id);
     for (const page of [older, newer]) {
-      await expect(page.getByText('Connection lost. Reconnecting...')).toBeVisible();
-      await expect(page.getByText('Connection lost. Reconnecting...')).toBeHidden();
+      // The first retry is immediate, so the banner can be gone before it is looked for.
+      await expect(page.getByRole('status')).toContainText('You are back in the room.');
     }
     await expectFrames(older, fixtureOtherUser.displayName);
     await expectFrames(newer, fixtureOtherUser.displayName);
