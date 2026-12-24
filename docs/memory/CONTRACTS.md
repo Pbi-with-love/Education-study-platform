@@ -92,7 +92,7 @@ Used by HTTP with the status shown, and by the `room:join` ack where marked.
 `SESSION_NOT_FOUND` is 404 `'Session not found.'`, the same for an unknown session and one the caller did not attend (agreed, spec 023).
 
 `NOT_HOST` on a role change has the message `'Only the host can change roles.'` (016b).
-- Status: agreed (spec 016b; the 016 rows `BANNED`, `INVITE_REQUIRED` and `ROOM_FULL` are live. Still missing: invite codes (`INVITE_INVALID`, `INVITE_NOT_FOUND`) and moderation codes)
+- Status: implemented (specs 016, 016b; notes that name a later spec are not covered)
 
 ## HTTP
 
@@ -173,7 +173,7 @@ Used by HTTP with the status shown, and by the `room:join` ack where marked.
 - Spec 033: a member of the group that the room belongs to never needs an invite, here, in the preview, in `room:join` and for messages
 - Spec 025: `silent?: boolean` in the body. `true`: checks entry without `ROOM_FULL`, writes nothing, makes nobody a member; `sessionId` is `null` if no session is open. Then send `room:join` with `lurk: true`
 - Spec 019b: `unlockedAchievement` is deprecated and always `null`; listen to the socket event `achievement:unlocked`
-- Status: agreed (specs 016b, 019b, 024, 025; without those notes: implemented, specs 001, 010, 016. Invite codes are still missing, 016b)
+- Status: agreed (specs 019b, 024, 025; without those notes: implemented, specs 001, 010, 016, 016b)
 
 ### GET /api/rooms/:roomId/messages
 - Request: Bearer; query `before?`: id of a message in this room
@@ -186,19 +186,19 @@ Used by HTTP with the status shown, and by the `room:join` ack where marked.
 - Request: Bearer (host or moderator); no body
 - Response: 201 `{ ok: true, invite: { id, code, expiresAt } }` (valid 7 days, for any number of people)
 - Errors: 404 `ROOM_NOT_FOUND`; 409 `ROOM_CLOSED`; 403 `NOT_MODERATOR`
-- Status: agreed (spec 016b)
+- Status: implemented (spec 016b)
 
 ### DELETE /api/invites/:inviteId
 - Request: Bearer (host or moderator of the invite's room)
 - Response: 200 `{ ok: true }` (also when already revoked)
 - Errors: 404 `INVITE_NOT_FOUND`; 409 `ROOM_CLOSED`; 403 `NOT_MODERATOR`
-- Status: agreed (spec 016b)
+- Status: implemented (spec 016b)
 
 ### GET /api/rooms/:roomId/access
 - Request: Bearer (host or moderator)
 - Response: 200 `{ ok: true, invites: [{ id, code, expiresAt }] (not expired or revoked, newest first), moderators: Person[], banned: Person[] }`, `Person` = `{ userId, username, displayName, avatarUrl }`
 - Errors: 404 `ROOM_NOT_FOUND`; 409 `ROOM_CLOSED`; 403 `NOT_MODERATOR`
-- Status: agreed (spec 016b)
+- Status: implemented (spec 016b)
 
 ### GET /api/rooms/:roomId/reports
 - Request: Bearer (host or moderator)
@@ -221,7 +221,7 @@ Used by HTTP with the status shown, and by the `room:join` ack where marked.
 - Request: Bearer; exactly one of `{ role: 'moderator' | 'member' }` (host only) or `{ action: 'kick' | 'ban' | 'unban' }` (host or moderator)
 - Response: 200 `{ ok: true, member: { userId, role, status: 'active' | 'banned' | 'left' } }`. Kick and ban close the user's attendance and send `member:removed` to their sockets in the room
 - Errors: 400 `INVALID_INPUT`; 404 `ROOM_NOT_FOUND`; 409 `ROOM_CLOSED`; 403 `NOT_HOST` | `NOT_MODERATOR` | `INVALID_TARGET`; 404 `MEMBER_NOT_FOUND`
-- Status: agreed (spec 016b)
+- Status: implemented (spec 016b)
 
 ### POST /api/rooms/:roomId/leave
 - Request: Bearer; `{ sessionId }`
@@ -467,7 +467,7 @@ The Guard column is the spec 001 baseline; the section above adds to it and wins
 - `pomodoro:ended`: `{ roomId, cycleType? }`
 - `room:closed`: `{ roomId, closedByUserId, message: 'The room host has closed this room.' }`
 - `room:close:error`: `{ roomId, message }`
-- `member:removed`: `{ roomId, userId, reason: 'kicked' | 'banned' | 'left_group' }` (`left_group`: they left the group this room belongs to, or were removed from it, spec 033), only to the removed user's sockets in that room, which are then out of the room but still connected; the others get `room:presence` and `room:user-left` (agreed, spec 016b), and `participant:left` (spec 017)
+- `member:removed`: `{ roomId, userId, reason: 'kicked' | 'banned' | 'left_group' }` (`left_group`: they left the group this room belongs to, or were removed from it, spec 033), only to the removed user's sockets in that room, which are then out of the room but still connected; the others get `room:presence` and `room:user-left` (implemented, spec 016b), and `participant:left` (spec 017)
 
 # Release R2: groups, group chat, notifications, notes
 
