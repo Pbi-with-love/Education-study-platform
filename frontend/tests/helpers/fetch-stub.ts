@@ -1,5 +1,5 @@
 import { vi } from 'vitest';
-import { fixturePreview, fixtureTopics } from './fixtures';
+import { fixtureOnboarding, fixturePreview, fixtureTopics } from './fixtures';
 
 export interface RecordedFetchCall {
   method: string;
@@ -34,6 +34,7 @@ const defaultRoutes: Record<string, RouteHandler> = {
   'GET /api/rooms/dsa-graph-sprint/preview': () => ({ status: 200, body: fixturePreview() }),
   'GET /api/rooms/room-1/preview': () => ({ status: 200, body: fixturePreview() }),
   'GET /api/topics': { status: 200, body: fixtureTopics },
+  'GET /api/users/onboarding': { status: 200, body: fixtureOnboarding },
 };
 
 export function installFetchStub(routes: Record<string, RouteHandler> = {}) {
