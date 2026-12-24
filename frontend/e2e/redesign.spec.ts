@@ -306,14 +306,16 @@ async function assertTopbarClean(page: Page, width: number) {
 }
 
 async function assertRowCardsAligned(page: Page, selector: string, label: string) {
-  const rects = await page.evaluate((sel) => {
-    return Array.from(document.querySelectorAll<HTMLElement>(sel))
+  const locator = page.locator(selector);
+  expect(await locator.count(), `${label}: locator ${selector} matched 0 elements`).toBeGreaterThan(0);
+  const rects = await locator.evaluateAll((els) => {
+    return els
       .map((el) => {
         const r = el.getBoundingClientRect();
         return { top: Math.round(r.top), height: Math.round(r.height), width: Math.round(r.width) };
       })
       .filter((r) => r.width > 0 && r.height > 0);
-  }, selector);
+  });
 
   expect(rects.length, `${label}: expected cards matching ${selector}`).toBeGreaterThanOrEqual(2);
 
