@@ -7,7 +7,7 @@ import { canListReports, canReport } from './policy.ts';
 import type { RoomRepository } from './repository.ts';
 import { entryError } from './service.ts';
 
-export type ReportedContent = (type: 'message' | 'question', id: string, tx: Database) =>
+export type ReportedContent = (type: 'message' | 'question', id: string, tx?: Database) =>
   Promise<{ roomId: string; authorUserId: string | null; text: string; isAnonymous: boolean } | null>;
 
 function failure(error: unknown): never {

@@ -30,12 +30,15 @@ export function createOnboardingService(repo: AuthRepository, activeTopics: Acti
       await client.complete(userId);
       if ('topicIds' in input) {
         const { topicIds, level, goal } = input;
-        if ((await activeTopics(topicIds, tx)).size !== topicIds.length) throw new AppError('INVALID_INPUT');
         await client.answers(userId, topicIds, level, goal || null);
       }
       if (input.timeZone !== undefined && !await saveTimeZone(userId, input.timeZone, tx))
         throw new AppError('INVALID_INPUT');
-      return get(userId, tx);
+      // Validate against the same active topics returned to the caller. A mismatch rolls back every change.
+      const saved = await get(userId, tx);
+      if ('topicIds' in input && saved.onboarding.topics.length !== input.topicIds.length)
+        throw new AppError('INVALID_INPUT');
+      return saved;
     });
   }
   async function topicIds(userId: string) {

@@ -1,4 +1,4 @@
-import type { Pool } from '../../platform/db.ts';
+import type { Database, Pool } from '../../platform/db.ts';
 import type { RoomServer } from '../../platform/socket.ts';
 import type { Identity } from '../identity/index.ts';
 import type { Pipeline } from '../../platform/pipeline.ts';
@@ -29,8 +29,8 @@ export function createDiscussionModule({
   const allowAsk = slidingWindow(5, 60_000);
   const allowChat = slidingWindow(5, 5000);
   return {
-    reportedContent: (type: 'message' | 'question', id: string, tx: import('../../platform/db.ts').Database) =>
-      repo.within(tx).reportedContent(type, id),
+    reportedContent: (type: 'message' | 'question', id: string, tx?: Database) =>
+      (tx ? repo.within(tx) : repo).reportedContent(type, id),
     roomQuestions: questions.roomQuestions, questionCounts: questions.questionCounts,
     roomRoutes: createRoomRoutes(service),
     registerSocket: (pipe: Pipeline<Access>) => registerDiscussion(pipe, io, service, sessions.rhythm, allowChat, questions, allowAsk),
