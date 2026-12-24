@@ -71,3 +71,6 @@ Stretch target 25 of 34 insights by morning, run on the normal cycle without ask
 - Roles, decided by the user: system roles are only `user` and `admin`; an admin can see every room; a moderator belongs to one group or room, never to the whole app; more roles later. Permissions are fixed in code. Specs 055 (backend, after 026b) and 056 (frontend); 032 to 036, 044, 045 and 049 are amended.
 - AI leftovers (three columns, a test helper, one frontend constant) were missed by spec 004: they go in 018b and 022.
 - 10:35: Codex hit its 5-hour limit (back at 13:26, 42% of the week used). 018: red tests by Astra (0eb8a1f), a Sonnet 5.6 implementer finishes Astra's uncommitted code; backend stays on the fallback flow until 13:26.
+- Specs 055 and 055b written (3c385e6), 056 and the frontend amendments follow. Backend order now: 018, 018b (with the AI clean-up, migration 0006; its chat migration is 0007), 019, 019b, 023 to 026, 026b, 055, 055b, 032 and on.
+- The user decided: old AI chat messages are deleted for good (in 018b's migration).
+- Ask before 055b: may a suspended person still download their data or delete the account (default no)? Who reads a report about the only admin (default: only the room's moderators)? May admins read whole group chats, or only reported messages (default: only reported)?
