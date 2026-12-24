@@ -38,7 +38,7 @@ const EditProfileModal: React.FC<EditProfileModalProps> = ({
         onEscapeKeyDown={(e) => {
           if (editSaving) e.preventDefault();
         }}
-        className="glass rounded-[28px] p-6 md:p-8 w-full max-w-md sm:max-w-md border-white/10 gap-0"
+        className="glass rounded-[28px] p-6 md:p-8 w-full max-w-md sm:max-w-md border-white/10 gap-0 animate-in fade-in-0 zoom-in-95 duration-200"
       >
         <DialogTitle className="text-xl font-display font-bold leading-7 mb-6">
           Edit Neural Profile
@@ -54,7 +54,7 @@ const EditProfileModal: React.FC<EditProfileModalProps> = ({
               type="text"
               value={editForm.displayName}
               onChange={(e) => setEditForm((f) => ({ ...f, displayName: e.target.value }))}
-              className="text-white"
+              className="text-white placeholder:text-white/30"
               placeholder="Your display name"
             />
           </div>
@@ -68,7 +68,7 @@ const EditProfileModal: React.FC<EditProfileModalProps> = ({
               type="text"
               value={editForm.username}
               onChange={(e) => setEditForm((f) => ({ ...f, username: e.target.value }))}
-              className="text-white"
+              className="text-white placeholder:text-white/30"
               placeholder="your_username"
             />
           </div>
@@ -82,7 +82,7 @@ const EditProfileModal: React.FC<EditProfileModalProps> = ({
               type="text"
               value={editForm.headline}
               onChange={(e) => setEditForm((f) => ({ ...f, headline: e.target.value }))}
-              className="text-white"
+              className="text-white placeholder:text-white/30"
               placeholder="Your headline"
             />
           </div>
@@ -96,7 +96,7 @@ const EditProfileModal: React.FC<EditProfileModalProps> = ({
               value={editForm.bio}
               onChange={(e) => setEditForm((f) => ({ ...f, bio: e.target.value }))}
               rows={3}
-              className="text-white resize-none"
+              className="text-white resize-none placeholder:text-white/30"
               placeholder="Tell the network about yourself..."
             />
           </div>

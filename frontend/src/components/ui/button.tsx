@@ -1,6 +1,5 @@
 import * as React from 'react';
 import { cva, type VariantProps } from 'class-variance-authority';
-import { Slot } from 'radix-ui';
 import { cn } from '../../lib/utils';
 
 const buttonVariants = cva(
@@ -16,7 +15,6 @@ const buttonVariants = cva(
       },
       size: {
         default: 'h-10 px-4 py-2.5',
-        sm: 'h-8 rounded-lg px-3 text-xs',
         lg: 'h-12 rounded-2xl px-6 py-3.5',
         icon: 'size-10 p-2.5',
       },
@@ -32,16 +30,10 @@ function Button({
   className,
   variant = 'default',
   size = 'default',
-  asChild = false,
   ...props
-}: React.ComponentProps<'button'> &
-  VariantProps<typeof buttonVariants> & {
-    asChild?: boolean;
-  }) {
-  const Comp = asChild ? Slot.Root : 'button';
-
+}: React.ComponentProps<'button'> & VariantProps<typeof buttonVariants>) {
   return (
-    <Comp
+    <button
       data-slot="button"
       data-variant={variant}
       data-size={size}
@@ -51,4 +43,4 @@ function Button({
   );
 }
 
-export { Button, buttonVariants };
+export { Button };

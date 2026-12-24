@@ -160,7 +160,7 @@ const Login: React.FC<LoginProps> = ({
                             value={form.username}
                             onChange={handleChange}
                             placeholder="alexrivera"
-                            className="rounded-2xl py-3.5 pl-12 pr-4 text-base text-white placeholder:text-white/50 transition-all"
+                            className="rounded-2xl py-3.5 pl-12 pr-4 text-base text-white transition-all"
                           />
                         </div>
                       </Label>
@@ -174,7 +174,7 @@ const Login: React.FC<LoginProps> = ({
                             value={form.displayName}
                             onChange={handleChange}
                             placeholder="Alex Rivera"
-                            className="rounded-2xl py-3.5 pl-12 pr-4 text-base text-white placeholder:text-white/50 transition-all"
+                            className="rounded-2xl py-3.5 pl-12 pr-4 text-base text-white transition-all"
                           />
                         </div>
                       </Label>
@@ -191,7 +191,7 @@ const Login: React.FC<LoginProps> = ({
                         value={form.email}
                         onChange={handleChange}
                         placeholder="you@example.com"
-                        className="rounded-2xl py-3.5 pl-12 pr-4 text-base text-white placeholder:text-white/50 transition-all"
+                        className="rounded-2xl py-3.5 pl-12 pr-4 text-base text-white transition-all"
                         required
                       />
                     </div>
@@ -207,7 +207,7 @@ const Login: React.FC<LoginProps> = ({
                         value={form.password}
                         onChange={handleChange}
                         placeholder="Minimum 8 characters"
-                        className="rounded-2xl py-3.5 pl-12 pr-4 text-base text-white placeholder:text-white/50 transition-all"
+                        className="rounded-2xl py-3.5 pl-12 pr-4 text-base text-white transition-all"
                         required
                       />
                     </div>

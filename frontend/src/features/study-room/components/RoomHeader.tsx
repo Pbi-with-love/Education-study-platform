@@ -125,7 +125,7 @@ export const RoomHeader: React.FC<RoomHeaderProps> = ({
                   size="icon"
                   aria-label="Start Pomodoro"
                   title="Start Pomodoro"
-                  className="p-2.5 rounded-xl bg-white/5 border-0 text-fg-muted hover:bg-white/10 transition-colors"
+                  className="size-auto p-2.5 rounded-xl bg-white/5 border-0 text-fg-muted hover:bg-white/10 transition-colors"
                 >
                   <Timer size={17} />
                 </Button>
