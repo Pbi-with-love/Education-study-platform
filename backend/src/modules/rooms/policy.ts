@@ -31,6 +31,15 @@ export function canEnter(
   return null;
 }
 
+/** Reading the history: whoever may enter, full or not, and is an active member. */
+export function canRead(
+  room: Parameters<typeof canEnter>[0],
+  { userId, memberStatus }: { userId: string; memberStatus: string | null | undefined },
+): ErrorCode | null {
+  const denial = canEnter(room, { userId, memberStatus, invite: 'none', inside: true, insideCount: 0 });
+  return denial ?? (memberStatus === 'active' ? null : 'NOT_A_MEMBER');
+}
+
 export function canManage(
   room: { status: string; host_user_id: string } | undefined,
   caller: { userId: string; role?: string; memberStatus?: string },

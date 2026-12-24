@@ -162,7 +162,7 @@ test('join and chat use the open session even with forged ids', async () => {
   expect(await joined).toMatchObject(ids);
   await host.timeout(2000).emitWithAck('room:phase:set', { ...ids, phase: 'DISCUSSION' });
   expect(await guest.timeout(2000).emitWithAck('chat:send', { ...forged, body: 'hello' })).toEqual({
-    ok: true,
+    ok: true, data: expect.objectContaining({ ...ids, body: 'hello', clientMessageId: null }),
   });
   expect(
     (await db.query('SELECT session_id FROM room_messages WHERE room_id=$1', [ids.roomId])).rows,
@@ -173,7 +173,9 @@ test('chat window spans sockets and reconnects', async () => {
   const { host, account, ids } = await setup(false);
   await host.timeout(2000).emitWithAck('room:phase:set', { ...ids, phase: 'DISCUSSION' });
   const send = (s: typeof host) => s.timeout(2000).emitWithAck('chat:send', { ...ids, body: 'hello' });
-  for (let i = 0; i < 5; i++) expect(await send(host)).toEqual({ ok: true });
+  for (let i = 0; i < 5; i++) expect(await send(host)).toEqual({
+    ok: true, data: expect.objectContaining({ ...ids, body: 'hello', clientMessageId: null }),
+  });
   const second = await connect(account.token);
   await second.timeout(2000).emitWithAck('room:join', ids);
   expect(await send(second)).toMatchObject({ code: 'RATE_LIMITED' });

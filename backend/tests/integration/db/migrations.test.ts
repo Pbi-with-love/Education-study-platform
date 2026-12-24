@@ -38,7 +38,77 @@ async function populate(db: pg.Client) {
     INSERT INTO room_messages(session_id,body) SELECT id,'repair' FROM room_sessions WHERE title='new';
     INSERT INTO room_messages(body) VALUES ('orphan');
     INSERT INTO room_messages(room_id,body) SELECT id,'normal' FROM study_rooms;
+    INSERT INTO room_messages(room_id,sender_user_id,message_type,body,deleted_at)
+      SELECT r.id,CASE WHEN v.own THEN u.id END,v.type,v.body,v.gone::timestamptz
+      FROM study_rooms r CROSS JOIN users u CROSS JOIN (VALUES
+        (true,'ai','ai with sender',NULL),(false,'ai','ai without sender',NULL),
+        (false,'ai','ai deleted','2025-01-01'),(true,'text','human',NULL),(false,'system','system',NULL)
+      ) v(own,type,body,gone);
+    INSERT INTO room_messages(room_id,sender_user_id,body,thread_root_message_id)
+      SELECT root.room_id,u.id,v.body,root.id FROM users u
+      CROSS JOIN (VALUES ('reply to ai','ai without sender'),('reply to human','human')) v(body,root)
+      JOIN room_messages root ON root.body=v.root;
+    INSERT INTO message_reactions(message_id,user_id,reaction_code)
+      SELECT m.id,u.id,'🔥' FROM room_messages m CROSS JOIN users u WHERE m.body IN ('ai with sender','human');
+    UPDATE room_sessions SET total_messages=7;
+    INSERT INTO user_daily_metrics(user_id,metric_date,messages_sent) SELECT id,'2025-01-01',3 FROM users;
   `);
+}
+
+async function humanMessages(db: pg.Client) {
+  return (await db.query(
+    `SELECT m.id,m.body,m.message_type,m.created_at::text,m.sender_user_id,
+       (SELECT json_agg(json_build_array(r.user_id,r.reaction_code,r.created_at) ORDER BY r.reaction_code)
+        FROM message_reactions r WHERE r.message_id=m.id) AS reactions
+     FROM room_messages m WHERE m.message_type<>'ai' AND m.body<>'orphan' ORDER BY m.body`,
+  )).rows;
+}
+
+async function checkAiLeftovers(db: pg.Client, before: Awaited<ReturnType<typeof humanMessages>>) {
+  // Only 'repair' gets its room from 0002; everything compared here stays as it was.
+  expect(await humanMessages(db)).toEqual(before);
+  expect((await db.query("SELECT body FROM room_messages WHERE body LIKE 'ai %'")).rows).toEqual([]);
+  expect((await db.query('SELECT count(*)::int AS n FROM message_reactions')).rows).toEqual([{ n: 1 }]);
+  expect((await db.query(
+    `SELECT m.body,root.body AS root FROM room_messages m
+     LEFT JOIN room_messages root ON root.id=m.thread_root_message_id
+     WHERE m.body LIKE 'reply %' ORDER BY m.body`,
+  )).rows).toEqual([{ body: 'reply to ai', root: null }, { body: 'reply to human', root: 'human' }]);
+  expect((await db.query('SELECT DISTINCT total_messages FROM room_sessions')).rows)
+    .toEqual([{ total_messages: 7 }]);
+  expect((await db.query('SELECT messages_sent FROM user_daily_metrics')).rows).toEqual([{ messages_sent: 3 }]);
+  expect((await db.query(
+    `SELECT column_name FROM information_schema.columns WHERE table_schema='public'
+     AND column_name IN ('has_ai_assistant','ai_summary_status','ai_personalization_enabled')`,
+  )).rows).toEqual([]);
+}
+
+async function checkMessageGuards(db: pg.Client) {
+  const insert = (type: string) => db.query(
+    "INSERT INTO room_messages(room_id,message_type,body) SELECT id,$1,'check' FROM study_rooms", [type]);
+  await expect(insert('ai')).rejects.toMatchObject({ code: '23514' });
+  for (const type of ['text', 'system', 'file', 'summary']) expect((await insert(type)).rowCount).toBe(1);
+  expect((await db.query(
+    `SELECT conrelid::regclass::text AS source,confdeltype FROM pg_constraint
+     WHERE contype='f' AND confrelid='room_messages'::regclass ORDER BY 1`,
+  )).rows).toEqual([
+    { source: 'message_reactions', confdeltype: 'c' },
+    { source: 'room_messages', confdeltype: 'n' },
+  ]);
+}
+
+async function checkClientMessageId(db: pg.Client) {
+  expect((await db.query(
+    `SELECT data_type,is_nullable FROM information_schema.columns
+     WHERE table_name='room_messages' AND column_name='client_message_id'`,
+  )).rows).toEqual([{ data_type: 'uuid', is_nullable: 'YES' }]);
+  expect((await db.query('SELECT id FROM room_messages WHERE client_message_id IS NOT NULL')).rows).toEqual([]);
+  const index = (await db.query(
+    "SELECT indexdef FROM pg_indexes WHERE tablename='room_messages' AND indexdef LIKE '%client_message_id%'",
+  )).rows.map((row) => row.indexdef);
+  expect(index).toEqual([expect.stringMatching(
+    /^CREATE UNIQUE INDEX .*\(sender_user_id, client_message_id\) WHERE \(client_message_id IS NOT NULL\)$/,
+  )]);
 }
 
 async function checkRepair(db: pg.Client) {
@@ -59,8 +129,10 @@ async function checkRepair(db: pg.Client) {
     ['2025-01-04', '2025-01-05', '2025-01-05'],
   ]);
   const room = (await db.query('SELECT id FROM study_rooms')).rows[0].id;
-  expect((await db.query('SELECT body,room_id FROM room_messages ORDER BY body')).rows)
-    .toEqual([{ body: 'normal', room_id: room }, { body: 'repair', room_id: room }]);
+  expect((await db.query('SELECT body,room_id FROM room_messages ORDER BY body')).rows).toEqual(
+    ['human', 'normal', 'repair', 'reply to ai', 'reply to human', 'system']
+      .map((body) => ({ body, room_id: room })),
+  );
 }
 
 async function checkGuards(db: pg.Client) {
@@ -96,14 +168,26 @@ test('fresh install and legacy adoption converge, repair data and enforce live s
       try {
         await admin.query(`CREATE DATABASE "${name}"`);
         await db.connect();
-        if (suffix === 'adopted') await populate(db);
+        let human: Awaited<ReturnType<typeof humanMessages>> = [];
+        if (suffix === 'adopted') {
+          await populate(db);
+          human = await humanMessages(db);
+          expect(human.map((row) => row.body))
+            .toEqual(['human', 'normal', 'repair', 'reply to ai', 'reply to human', 'system']);
+        }
         migrate(url.href);
         schemas.push(await schema(db));
         const history = async () => (await db.query('SELECT * FROM pgmigrations ORDER BY id')).rows;
         const before = await history();
         expect(before.map(row => row.name + '.sql')).toEqual(files);
+        expect(files).toEqual(expect.arrayContaining([
+          '0006_remove-ai-leftovers.sql', '0007_client-message-id.sql',
+        ]));
         if (suffix === 'adopted') {
           await checkRepair(db);
+          await checkAiLeftovers(db, human);
+          await checkClientMessageId(db);
+          await checkMessageGuards(db);
           await checkGuards(db);
         }
         migrate(url.href);

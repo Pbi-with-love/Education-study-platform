@@ -105,7 +105,9 @@ test('every command enforces payload, room and role before effects', async () =>
     for (const event of Object.keys(rows) as Event[]) {
       const [payload, level] = rows[event];
       if (event === 'room:join' || level === 'controller' || level === 'host' || (lurk && level === 'member')) continue;
-      expect(await guest.timeout(2000).emitWithAck(event, payload), event).toEqual({ ok: true });
+      expect(await guest.timeout(2000).emitWithAck(event, payload), event).toEqual(
+        event === 'chat:send' ? { ok: true, data: expect.objectContaining({ body: 'hi', clientMessageId: null }) } : { ok: true },
+      );
     }
   }
 });

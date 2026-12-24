@@ -1,5 +1,5 @@
 import { createIdentityModule } from '../modules/identity/index.ts';
-import { createRoomsModule, type Access } from '../modules/rooms/index.ts';
+import { canSend, createRoomsModule, type Access } from '../modules/rooms/index.ts';
 import { createSessionsModule } from '../modules/sessions/index.ts';
 import { createDiscussionModule } from '../modules/discussion/index.ts';
 import { createProgressModule } from '../modules/progress/index.ts';
@@ -51,8 +51,9 @@ export function createContainer(config: typeof settings) {
     const check = rooms.roleGuard(socket);
     const pipe = createPipeline<Access>(socket, async (level, event) => {
       if (level !== 'controller') return check(level, event);
-      if (await sessions.controller(socket.data.roomId!) !== socket.data.user.id)
-        throw new AppError('NOT_CONTROLLER', 'Someone else controls the room right now.', 403);
+      const isController = await sessions.controller(socket.data.roomId!) === socket.data.user.id;
+      const code = canSend(level, { isHost: false, isLurker: false, isController });
+      if (code) throw new AppError(code, 'Someone else controls the room right now.', 403);
     });
     rooms.registerSocket(pipe);
     sessions.registerSocket(socket, pipe);

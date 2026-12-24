@@ -1,4 +1,4 @@
-import type { MemberCommand } from '@nexus/contracts';
+import type { ErrorCode, MemberCommand } from '@nexus/contracts';
 import { AppError } from '../../platform/appError.ts';
 import type { RoomRepository, RoomRow } from './repository.ts';
 import type { Database } from '../../platform/db.ts';
@@ -25,6 +25,15 @@ function bannedError() {
 }
 export function roomClosedError() {
   return new AppError('ROOM_CLOSED');
+}
+export function entryError(denial: ErrorCode) {
+  if (denial === 'BANNED') return bannedError();
+  if (denial === 'INVITE_INVALID') return new AppError(denial, 'This invite is no longer valid.', 403);
+  if (denial === 'INVITE_REQUIRED')
+    return new AppError(denial, 'You need an invite to join this room.', 403);
+  if (denial === 'ROOM_FULL') return new AppError(denial, 'This room is full.', 409);
+  if (denial === 'NOT_A_MEMBER') return new AppError(denial, undefined, 403);
+  return new AppError(denial);
 }
 type RoomInput = {
   visibility?: 'public' | 'private';
@@ -121,13 +130,7 @@ export function createRoomService({
         ? 'valid' : 'invalid';
     }
     const denial = policy.canEnter(room, { userId, memberStatus, invite, ...places });
-    if (denial === 'INVITE_INVALID')
-      throw new AppError(denial, 'This invite is no longer valid.', 403);
-    if (denial === 'BANNED') throw bannedError();
-    if (denial === 'INVITE_REQUIRED')
-      throw new AppError(denial, 'You need an invite to join this room.', 403);
-    if (denial === 'ROOM_FULL') throw new AppError(denial, 'This room is full.', 409);
-    if (denial) throw new AppError(denial);
+    if (denial) throw entryError(denial);
     return { room, memberStatus };
   }
   async function admitMember(userId: string, roomId: string, tx: Database, code?: string) {
@@ -364,6 +367,11 @@ export function createRoomService({
     },
     async isHost(roomId: string, userId: string) {
       return policy.isHost((await repo.findRoom(roomId)).rows[0], userId);
+    },
+    async readAccess(roomId: string, userId: string) {
+      const room = (await repo.findRoom(roomId)).rows[0];
+      const member = (await repo.membership(roomId, userId)).rows[0];
+      return policy.canRead(room, { userId, memberStatus: member?.member_status });
     },
     async recheckSocketMember(roomId: string, userId: string) {
       const access = (await repo.socketAccess(roomId, userId)).rows[0];

@@ -43,7 +43,11 @@ export const clientEventSchemas = {
   'participant:status': room.extend({ status }),
   'participant:media': room.extend(media),
   'participant:screen-share': room.extend({ isScreenSharing: z.boolean() }),
-  'chat:send': room.extend({ sessionId: id, body: z.string().trim().min(1).max(4000) }),
+  'chat:send': room.extend({
+    sessionId: id,
+    body: z.string().trim().min(1).max(4000),
+    clientMessageId: id.optional(),
+  }),
   'reaction:send': reactionEvent,
   'reaction:remove': reactionEvent,
   'pomodoro:start': room.extend({
@@ -94,6 +98,14 @@ export interface RoomSnapshot {
   serverTime: number;
 }
 
+/** `chat:new`, and the ack data of `chat:send`. */
+export type NewChatMessage = ChatMessage & {
+  roomId: string;
+  sessionId: string;
+  messageType: 'text';
+  clientMessageId: string | null;
+};
+
 export interface ServerToClientEvents {
   'room:controller': (payload: { roomId: string; controllerUserId: string | null }) => void;
   'room:snapshot': (payload: RoomSnapshot) => void;
@@ -123,7 +135,7 @@ export interface ServerToClientEvents {
   }) => void;
   'participant:media': (payload: { roomId: string; participant: Participant }) => void;
   'participant:screen-share': (payload: { roomId: string; participant: Participant }) => void;
-  'chat:new': (payload: ChatMessage & { roomId: string; sessionId: string; messageType: 'text' }) => void;
+  'chat:new': (payload: NewChatMessage) => void;
   'reaction:new': (payload: {
     roomId: string;
     messageId: string;

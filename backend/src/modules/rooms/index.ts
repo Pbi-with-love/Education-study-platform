@@ -1,13 +1,13 @@
 import type { Pool } from '../../platform/db.ts';
 import type { Pipeline } from '../../platform/pipeline.ts';
 import type { Access } from './policy.ts';
-export { type Access } from './policy.ts';
+export { canSend, type Access } from './policy.ts';
 import { createRoomService } from './service.ts';
 import { createRoomRepository } from './repository.ts';
 import { createTopicService } from './topics.ts';
 import { createHttp } from './http.ts';
 import { registerClose, roleGuard } from './socket.ts';
-export { roomClosedError, type RoomView, type RoomSessions, type ClosedStays } from './service.ts';
+export { entryError, roomClosedError, type RoomView, type RoomSessions, type ClosedStays } from './service.ts';
 export function createRoomsModule({
   pool,
   ...deps
@@ -22,6 +22,7 @@ export function createRoomsModule({
     recheckSocketMember,
     requireSocketMember,
     publicRoomIds,
+    readAccess,
     roomTitles,
     topicsByIds,
     countJoinedRooms,
@@ -37,6 +38,7 @@ export function createRoomsModule({
     recheckSocketMember,
     requireSocketMember,
     publicRoomIds,
+    readAccess,
     roomTitles,
     topicsByIds,
     countJoinedRooms,
