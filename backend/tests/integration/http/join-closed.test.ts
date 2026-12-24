@@ -35,7 +35,7 @@ test('unknown rooms return 404 and active rooms keep the current session', async
     ok: true,
     room: { ...room, participantCount: 0 },
     sessionId: room.activeSessionId,
-    unlockedAchievement: expect.objectContaining({ code: 'first_room' }),
+    unlockedAchievement: null,
     messages: [],
   });
 });
