@@ -238,6 +238,11 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
             <span>{ROOM_MESSAGES.RECONNECTING_BANNER}</span>
           </>
         )}
+        {!isReconnecting &&
+          pomodoroState?.status === 'running' &&
+          (pomodoroState.cycleType === 'short_break' || pomodoroState.cycleType === 'long_break') && (
+            <span>Break. Chat is open.</span>
+          )}
       </div>
 
       <MobileNav

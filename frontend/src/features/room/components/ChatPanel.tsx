@@ -171,7 +171,7 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
           Live Chat
         </p>
         <p className="text-xs text-fg-muted mt-1">
-          {chatLocked ? '🔒 Locked during PROBLEM phase' : 'Messages are live and persisted.'}
+          {chatLocked ? 'Chat is locked.' : 'Messages are live and persisted.'}
         </p>
       </div>
 
@@ -420,7 +420,7 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
       >
         {chatLocked ? (
           <div className="rounded-xl bg-surface-2 border border-line px-4 py-3 text-sm text-fg-muted text-center">
-            🔒 Chat unlocked in DISCUSSION phase
+            Chat opens in the next phase or in a break.
           </div>
         ) : (
           <>

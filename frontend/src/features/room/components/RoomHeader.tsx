@@ -21,7 +21,8 @@ import {
   DropdownMenuLabel,
   DropdownMenuTrigger,
 } from '../../../components/ui/dropdown-menu';
-import { PHASES, PHASE_COLORS, PHASE_DESCRIPTIONS, POMODORO_PRESETS } from '../constants';
+import { PHASES, PHASE_COLORS, POMODORO_PRESETS } from '../constants';
+import { timerName } from '../state/rhythm';
 
 interface RoomHeaderProps {
   room: Room;
@@ -108,7 +109,7 @@ export const RoomHeader: React.FC<RoomHeaderProps> = ({
                 <span className={`font-mono text-2xl font-bold tabular-nums min-w-[72px] ${timerColorClass}`}>
                   {formattedPomodoroTime}
                 </span>
-                <span className="text-xs text-fg-muted leading-tight">{pomodoroState.cycleType}</span>
+                <span className="text-xs text-fg-muted leading-tight">{timerName(pomodoroState.cycleType)}</span>
               </span>
               {canControl && (
                 <Button
@@ -253,7 +254,15 @@ export const RoomHeader: React.FC<RoomHeaderProps> = ({
           </Badge>
         ) : null}
         <p className="min-w-0 text-xs lg:text-sm text-fg-muted truncate">
-          {roomPhase && PHASE_DESCRIPTIONS[roomPhase]}
+          {roomPhase === 'PROBLEM'
+            ? 'Read the problem on your own. Chat opens in the next phase or in a break.'
+            : roomPhase === 'DISCUSSION'
+              ? 'Chat is open. Share ideas and questions.'
+              : roomPhase === 'SOLUTION'
+                ? 'Compare your solutions.'
+                : roomPhase === 'SUMMARY'
+                  ? 'Wrap up and tick off your goals.'
+                  : null}
         </p>
       </div>
     </div>

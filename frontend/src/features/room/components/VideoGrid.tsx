@@ -3,6 +3,7 @@ import { Mic, MicOff, Sparkles } from 'lucide-react';
 import type { AuthUser, PomodoroState, RoomPhase } from '@nexus/contracts';
 import { Card } from '../../../components/ui/card';
 import type { RoomParticipant } from '../types';
+import { timerName } from '../state/rhythm';
 import { VideoTile } from './VideoTile';
 
 interface VideoGridProps {
@@ -127,7 +128,7 @@ export const VideoGrid: React.FC<VideoGridProps> = ({
             </p>
             {pomodoroState && (
               <p className="text-primary">
-                🍅 {pomodoroState.cycleType} · {formattedPomodoroTime} left
+                {timerName(pomodoroState.cycleType)} · {formattedPomodoroTime} left
               </p>
             )}
           </div>
