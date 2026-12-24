@@ -285,7 +285,7 @@ Used by HTTP with the status shown, and by the `room:join` ack where marked.
 - Spec 019: all numbers are measured, 0 without data. `weeklyMinutes` has exactly `days` entries, oldest first, the last one is today in the user's time zone (UTC if none is set). `totalMinutes` and `focusMinutes` are all-time; focus is the time present while a focus timer ran. `currentStreak` stays until the end of today when today has no completed focus cycle yet. Before 019: up to 7 days with data, and `focusMinutes` could be an estimate
 - Numbers follow about 1 s after someone leaves or a cycle ends; a running stay is included up to about 10 s ago
 - Errors: 400 `INVALID_INPUT` (bad `days`)
-- Status: agreed (spec 019; without the 019 notes: implemented, spec 006)
+- Status: implemented (specs 006, 019)
 
 ### GET /api/users/skill-tree
 - Request: Bearer
