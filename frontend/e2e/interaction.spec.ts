@@ -26,6 +26,7 @@ interface ElementStyleSnapshot {
   rotate: string;
   boxShadow: string;
   rect: { left: number; top: number; right: number; bottom: number; width: number; height: number };
+  tabRelativeRect: { left: number; top: number; right: number; bottom: number; width: number; height: number } | null;
   isMark: boolean;
   isTextField: boolean;
   isCheckbox: boolean;
@@ -289,6 +290,19 @@ async function readElementSnapshot(page: Page, idx: number): Promise<ElementStyl
     const isPressTarget =
       tag === 'BUTTON' || tag === 'A' || role === 'tab' || role === 'button';
 
+    const tablist = role === 'tab' ? el.closest('[role="tablist"]') : null;
+    const tlRect = tablist ? tablist.getBoundingClientRect() : null;
+    const tabRelativeRect = tlRect
+      ? {
+          left: r.left - tlRect.left,
+          top: r.top - tlRect.top,
+          right: r.right - tlRect.left,
+          bottom: r.bottom - tlRect.top,
+          width: r.width,
+          height: r.height,
+        }
+      : null;
+
     const label = `${tag.toLowerCase()}[${el.getAttribute('aria-label') || (el.textContent || '').trim().slice(0, 32) || el.getAttribute('placeholder') || index}]`;
 
     return {
@@ -311,6 +325,7 @@ async function readElementSnapshot(page: Page, idx: number): Promise<ElementStyl
         width: r.width,
         height: r.height,
       },
+      tabRelativeRect,
       isMark: el.getAttribute('data-gradient') === 'mark',
       isTextField,
       isCheckbox,
@@ -437,7 +452,10 @@ async function auditScreen(page: Page, screenName: string, scopeSelector?: strin
       }
 
       expect(movementChanged(rest, pressed), `${ctx} press must include movement`).toBe(true);
-      const edgeDelta = maxEdgeDelta(rest.rect, pressed.rect);
+      const edgeDelta =
+        rest.tabRelativeRect && pressed.tabRelativeRect
+          ? maxEdgeDelta(rest.tabRelativeRect, pressed.tabRelativeRect)
+          : maxEdgeDelta(rest.rect, pressed.rect);
       expect(edgeDelta, `${ctx} press edge movement (${edgeDelta.toFixed(2)}px)`).toBeLessThanOrEqual(2.1);
     } else {
       await parkMouse(page);
@@ -515,7 +533,7 @@ async function runFullScreenSweep(page: Page, viewport: { width: number; height:
     // Audit each pane at 375: Video (default), People, Chat
     await auditScreen(page, `room-video@${tag}`);
     await page.getByRole('button', { name: /^People$/i }).click();
-    await expect(page.getByText('Participants')).toBeVisible();
+    await expect(page.getByText('Participants', { exact: true })).toBeVisible();
     await auditScreen(page, `room-people@${tag}`);
     await page.getByRole('button', { name: /^Chat$/i }).click();
     await expect(page.locator('#room-chat-input')).toBeVisible();
@@ -607,7 +625,7 @@ test.describe('Interaction feedback: cursor, hover, press, states (Spec 031d)', 
 
     // People row in active room
     await page.getByRole('button', { name: 'Join room', exact: true }).click();
-    await expect(page.getByText('Participants')).toBeVisible();
+    await expect(page.getByText('Participants', { exact: true })).toBeVisible();
     const peopleRow = page.locator('aside').first().locator('div.py-4').first();
     await assertStaticOnHover(peopleRow, 'People row');
   });
@@ -697,7 +715,7 @@ test.describe('Interaction feedback: cursor, hover, press, states (Spec 031d)', 
     await expect(page.getByRole('button', { name: /^Leave$/i })).toBeVisible();
     const peopleBtn = page.getByRole('button', { name: /^People$/i });
     await peopleBtn.tap();
-    await expect(page.getByText('Participants')).toBeVisible();
+    await expect(page.getByText('Participants', { exact: true })).toBeVisible();
     const readingBtn = page.getByRole('button', { name: /Reading/i });
     await readingBtn.tap();
     await waitForTransition(page);
