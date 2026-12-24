@@ -1,4 +1,5 @@
 import { createIdentityModule } from '../modules/identity/index.ts';
+import { createGroupsModule } from '../modules/groups/index.ts';
 import { canSend, createRoomsModule, type Access } from '../modules/rooms/index.ts';
 import { createSessionsModule } from '../modules/sessions/index.ts';
 import { createDiscussionModule } from '../modules/discussion/index.ts';
@@ -8,7 +9,7 @@ import { createPool, probe } from '../platform/db.ts';
 import { processEvents } from '../platform/events.ts';
 import { createRedis } from '../platform/redis.ts';
 import { AppError, createPipeline } from '../platform/pipeline.ts';
-import { createSocketServer } from '../platform/socket.ts';
+import { createEmitToUsers, createSocketServer } from '../platform/socket.ts';
 import { createTicker } from '../platform/ticker.ts';
 import { createLogger, type DestinationStream } from '../platform/logger.ts';
 import { createApp } from './app.ts';
@@ -22,17 +23,19 @@ export function createContainer(config: typeof settings, stream?: DestinationStr
     activeTopics: (ids, tx) => rooms.topicsByIds(ids, true, tx),
     account: {
       exporters: {
+        groups: (id, tx) => groups.exportUser(id, tx),
         rooms: (id, tx) => rooms.account.exportData(id, tx),
         sessions: (id, tx) => sessions.exportData(id, tx),
         discussion: (id, tx) => discussion.exportData(id, tx),
         progress: (id, tx) => progress.exportData(id, tx),
       },
       releasers: [
+        (id, tx) => groups.releaseUser(id, tx),
         (id, tx) => rooms.account.release(id, tx),
         (id, tx) => sessions.release(id, tx),
         (id, tx) => discussion.release(id, tx),
       ],
-      remains: (id, tx) => rooms.account.holds(id, tx),
+      remains: async (id, tx) => await groups.holds(id, tx) || await rooms.account.holds(id, tx),
       disconnect(userId) {
         for (const socket of io.sockets.sockets.values())
           if (socket.data.user.id === userId) socket.disconnect(true);
@@ -40,6 +43,9 @@ export function createContainer(config: typeof settings, stream?: DestinationStr
     },
   });
   const io = createSocketServer({ corsOrigin, logger, authenticate: identity.authenticateSocket });
+  const emitToUsers = createEmitToUsers(io);
+  const groups = createGroupsModule({ pool, identity,
+    notify: (userIds, groupId) => emitToUsers(userIds, 'group:changed', { groupId }) });
   const rooms = createRoomsModule({
     pool,
     identity,
@@ -72,9 +78,7 @@ export function createContainer(config: typeof settings, stream?: DestinationStr
   const progress = createProgressModule({
     pool, identity, rooms, sessions, discussion,
     notifyUser(userId, achievement) {
-      // shortcut: one server process, use a Socket.IO room per user when a second one runs
-      for (const socket of io.sockets.sockets.values())
-        if (socket.data.user.id === userId) socket.emit('achievement:unlocked', achievement);
+      emitToUsers([userId], 'achievement:unlocked', achievement);
     },
   });
   const ticker = createTicker(logger);
@@ -101,6 +105,7 @@ export function createContainer(config: typeof settings, stream?: DestinationStr
     probe: () => probe(pool),
     authenticate: identity.authenticate,
     authRoutes: identity.authRoutes,
+    groupRoutes: [groups.groupRoutes],
     inviteRoutes: rooms.inviteRoutes,
     reportRoutes: rooms.reportRoutes,
     sessionRoutes: sessions.sessionRoutes,

@@ -106,6 +106,10 @@ function methods(db: Database) {
         'SELECT up.timezone FROM users u LEFT JOIN user_profiles up ON up.user_id=u.id WHERE u.id=$1', [userId],
       );
     },
+    byUsername(username: string) {
+      return db.query<{ user_id: string; username: string }>(
+        'SELECT user_id,username FROM user_profiles WHERE lower(username)=lower($1)', [username]);
+    },
     userIds() {
       return db.query<{ id: string }>('SELECT id FROM users');
     },

@@ -53,5 +53,19 @@ export function createSocketServer({
     }
   });
 
+  // One room per user, so that a message reaches all their tabs, in a study room or not.
+  io.on('connection', (socket) => void socket.join(userRoom(socket.data.user.id)));
+
   return io;
+}
+
+const userRoom = (userId: string) => 'user:' + userId;
+
+export function createEmitToUsers(io: RoomServer) {
+  return function emitToUsers<E extends keyof ServerToClientEvents>(
+    userIds: string[], event: E, ...payload: Parameters<ServerToClientEvents[E]>
+  ) {
+    // Socket.IO reads an empty list of rooms as "everybody".
+    if (userIds.length) io.to(userIds.map(userRoom)).emit(event, ...payload);
+  };
 }

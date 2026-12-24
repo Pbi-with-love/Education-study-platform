@@ -153,6 +153,7 @@ export interface ServerToClientEvents {
   'goal:updated': (payload: { roomId: string; userId: string; goals: Goal[] }) => void;
   'session:ended': (payload: { roomId: string; sessionId: string }) => void;
   'achievement:unlocked': (payload: UnlockedAchievement) => void;
+  'group:changed': (payload: { groupId: string }) => void;
   'room:controller': (payload: { roomId: string; controllerUserId: string | null }) => void;
   'room:snapshot': (payload: RoomSnapshot) => void;
   'participant:joined': (payload: { roomId: string; participant: LiveParticipant }) => void;

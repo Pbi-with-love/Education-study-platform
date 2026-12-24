@@ -372,3 +372,48 @@ export interface RoomReportsResponse {
     id: string; content: string | null; isAnonymous: boolean; reportedUser: Person | null; createdAt: string;
   })[];
 }
+
+const groupIcon = z.enum(['book', 'code', 'brain', 'rocket', 'flask', 'calculator', 'globe', 'leaf', 'music', 'puzzle', 'star', 'coffee']);
+const groupColor = z.enum(['lilac', 'blue', 'green', 'amber', 'red', 'pink', 'teal', 'gray']);
+export type GroupIcon = z.infer<typeof groupIcon>;
+export type GroupColor = z.infer<typeof groupColor>;
+export type GroupRole = 'owner' | 'moderator' | 'member';
+export const createGroupSchema = z.object({
+  name: inputText().trim().min(1).refine(value => [...value].length <= 60, 'name must be at most 60 characters.'),
+  icon: groupIcon,
+  color: groupColor,
+});
+export type CreateGroupPayload = z.infer<typeof createGroupSchema>;
+export const updateGroupSchema = createGroupSchema.partial();
+export const groupParamsSchema = z.object({ groupId: z.guid('Invalid groupId.').toLowerCase() });
+export const groupMemberParamsSchema = groupParamsSchema.extend({ userId: z.guid('Invalid userId.').toLowerCase() });
+export const groupRoleSchema = z.object({ role: z.enum(['moderator', 'member']) });
+export const groupOwnerSchema = z.object({ userId: z.guid('Invalid userId.').toLowerCase() });
+export const groupInviteSchema = z.object({ username: inputText().min(1).max(50) });
+export interface GroupBrief { id: string; name: string; icon: GroupIcon; color: GroupColor; memberCount: number }
+export type GroupSummary = GroupBrief & { role: GroupRole };
+export interface Group {
+  id: string;
+  name: string;
+  icon: GroupIcon;
+  color: GroupColor;
+  timeZone: string;
+  ownerUserId: string;
+  maxMembers: number;
+  members: (Person & { joinedAt: string; role: GroupRole })[];
+  inviteLink: { code: string; expiresAt: string } | null;
+  invitations: { person: Person; createdAt: string }[];
+}
+export interface GroupsResponse {
+  ok: true;
+  groups: GroupSummary[];
+  invitations: { group: GroupBrief; invitedBy: Person | null; createdAt: string }[];
+}
+export interface GroupResponse { ok: true; group: Group }
+export interface GroupPreviewResponse {
+  ok: true;
+  group: GroupBrief & { ownerName: string };
+  isMember: boolean;
+  isFull: boolean;
+}
+export interface GroupInviteLinkResponse { ok: true; inviteLink: { code: string; expiresAt: string } }

@@ -37,6 +37,7 @@ export function createIdentityModule({
     ownProfile: profile.ownProfile,
     timeZone: profile.timeZone,
     userIds: profile.userIds,
+    findByUsername: profile.findByUsername,
   };
 }
 export type Identity = ReturnType<typeof createIdentityModule>;

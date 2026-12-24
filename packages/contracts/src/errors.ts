@@ -34,6 +34,11 @@ export type ErrorCode =
   | 'PEER_NOT_FOUND'
   | 'INVALID_STATE'
   | 'RATE_LIMITED'
+  | 'GROUP_NOT_FOUND'
+  | 'NOT_OWNER'
+  | 'GROUP_FULL'
+  | 'ALREADY_MEMBER'
+  | 'OWNER_MUST_HAND_OVER'
   | 'INTERNAL';
 
 export type AckResult<T = unknown> =
