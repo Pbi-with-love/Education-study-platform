@@ -63,7 +63,7 @@ features/groups/   GroupList, GroupForm, GroupLogo, GroupHeader, RoomCard, Strea
 pages/Groups.tsx, pages/Group.tsx, services/groupService.ts (calls and query options)
 ```
 - Keys: `['groups']`, `['groups', id]`, `['groups', id, 'room' | 'last-session' | 'streak']`. Invalidating `['groups']` covers all.
-- `ConfirmDialog` and the copy-link field of 029 are shared: move them to `components/shared/` with `git mv` and only change imports; if they need rule-bound code, export them from `features/room/index.ts` instead.
+- `ConfirmDialog` and the copy-link field of 029 are needed here too: move them with `git mv` to `components/ui/{confirm-dialog,copy-link}.tsx`, the one shared folder that features may import (022b, rule e), and only change imports. They get texts and callbacks as props.
 - Icon and colour maps are typed by the enums of `@nexus/contracts`, so a missing one fails the type check.
 - Texts of new codes go into the table of `lib/errors.ts`.
 - Commit in this order: list and form, page, owner's tools, joining, live.
@@ -76,7 +76,7 @@ pages/Groups.tsx, pages/Group.tsx, services/groupService.ts (calls and query opt
 - **"Last session" is a block here;** 039 moves it to the top of the chat, where FR-37 wants it.
 
 ## Scope
-- May edit: `frontend/src/features/groups/**` (new), `frontend/src/pages/{Groups,Group}.tsx` (new), `frontend/src/services/groupService.ts` (new), `frontend/src/app/**`, `frontend/src/components/layout/Sidebar.tsx`, `frontend/src/components/shared/**` (new, only what is moved), `frontend/src/components/ui/**` (missing variants only), `frontend/src/lib/errors.ts`, `frontend/src/types/ui.ts`, in `frontend/src/features/room/**` only the moved parts, the text for `left_group` and `index.ts`, the tests and baselines below
+- May edit: `frontend/src/features/groups/**` (new), `frontend/src/pages/{Groups,Group}.tsx` (new), `frontend/src/services/groupService.ts` (new), `frontend/src/app/**`, `frontend/src/components/layout/Sidebar.tsx`, `frontend/src/components/ui/**` (the two moved files, missing variants), `frontend/src/lib/errors.ts`, `frontend/src/types/ui.ts`, in `frontend/src/features/room/**` only the moved parts, the text for `left_group` and `index.ts`, the tests and baselines below
 - Must not touch: any `package.json` or lockfile, `packages/**`, `backend/**`, `docs/**`, Topbar, other features and pages
 
 ## Tests (written test-first by the area worker)
@@ -92,7 +92,7 @@ Worker commits `test(038)` red first; tests are read-only after that commit, exc
 
 **Allowed edits to existing tests, all in `test(038)`**
 - `tests/helpers/**` and `e2e/helpers/**`: group endpoints and events.
-- The number of entries in Sidebar and mobile bar; error table rows; `architecture.test.ts` only if `components/shared` needs to be named in rule d's list (nothing is loosened).
+- The number of entries in Sidebar and mobile bar; error table rows; import paths of the two moved files.
 - Baselines that may be regenerated in the `feat(038)` commit: `03` to `10` in `flows.spec.ts-snapshots/` and all in `ui-look.spec.ts-snapshots/`, for the new Sidebar entry only. Attach before and after.
 - Runner setup: none.
 
