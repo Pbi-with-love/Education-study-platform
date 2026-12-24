@@ -126,7 +126,7 @@ Used by HTTP with the status shown, and by the `room:join` ack where marked.
 - Response: 200 `{ ok: true, accessToken, user: AuthUser }` + new cookie (old token revoked)
 - Errors: 401 `'Refresh token is required.'` | `'Refresh session is no longer valid.'` | `'User not found.'` | JWT error message; cookie cleared on every 401. A 500 keeps the cookie (spec 015b; was cleared)
 - Spec 018b: for 10 s after it was replaced, the old token still answers 200, with the same new cookie as the first time, unless that one was already used. So a lost answer can simply be repeated
-- Status: agreed (spec 018b; without that note: implemented, specs 001, 015b)
+- Status: implemented (specs 001, 015b, 018b)
 
 **Time zone on login, register and refresh** (agreed, spec 026): each takes `timeZone?: string` in the body, from `Intl.DateTimeFormat().resolvedOptions().timeZone`. Send it every time. An invalid one is ignored. After a change, study days and streak follow about 1 s later.
 
@@ -163,8 +163,8 @@ Used by HTTP with the status shown, and by the `room:join` ack where marked.
 
 ### GET /api/rooms/knowledge-feed
 - Request: Bearer
-- Response: 200 `{ ok: true, feed: [{ id, body, createdAt, messageType: 'text', roomId, roomTitle, senderName, reactionCount: number }] }` (≤10, messages with ≥1 reaction). Spec 018b deletes the old AI messages; until then `messageType` can be `'ai'`, with the name `'AI Assistant'`. Spec 015: only messages of rooms with `visibility = 'public'` and `status` `active` or `archived`; the 10 are picked after that filter
-- Status: agreed (spec 018b; without that note: implemented, spec 015)
+- Response: 200 `{ ok: true, feed: [{ id, body, createdAt, messageType: 'text', roomId, roomTitle, senderName, reactionCount: number }] }` (≤10, messages with ≥1 reaction). Spec 018b: the old AI messages are deleted, so none is in the feed. Spec 015: only messages of rooms with `visibility = 'public'` and `status` `active` or `archived`; the 10 are picked after that filter
+- Status: implemented (specs 015, 018b)
 
 ### POST /api/rooms/:roomId/join
 - Request: Bearer; body optional: `{ inviteCode?: string (≤64) }` (spec 016b; ignored when the user may enter without it)
@@ -181,7 +181,7 @@ Used by HTTP with the status shown, and by the `room:join` ack where marked.
 - Response: 200 `{ ok: true, messages: [as RoomSnapshot.messages] (the 50 just before it, or the newest 50; oldest first), hasMore: boolean }`. To fill a gap after a reconnect, start at the first message of the snapshot and go back until you meet a message you know
 - Errors: 400 `INVALID_INPUT`; the refusals of `POST /api/rooms/:roomId/join` except `ROOM_FULL`; 403 `NOT_A_MEMBER` `'You are not a member of this room.'`; 404 `MESSAGE_NOT_FOUND` `'Message not found.'`
 - Spec 025: whoever may watch the room may read (no `NOT_A_MEMBER` any more); query `inviteCode?` for a viewer of a private room
-- Status: agreed (specs 018b, 025)
+- Status: agreed (spec 025; without that note: implemented, spec 018b)
 
 ### POST /api/rooms/:roomId/invites
 - Request: Bearer (host or moderator); no body
@@ -386,7 +386,7 @@ Status of every event: implemented (spec 001 baseline); the spec 006 notes below
 - `chat:send` also takes `clientMessageId?: UUID`, new for each message the user writes. `chat:new` has `clientMessageId: string|null`.
 - No ack, or a drop before it: send the same message again with the same `clientMessageId`, as often as needed. If it was saved the first time, the ack returns that first message and nobody receives it twice. This works also while chat is locked. The chat limit counts retries.
 - `INVALID_INPUT`: the id was used in another room. `MESSAGE_NOT_FOUND`: the first message has been deleted since.
-- Status: agreed (spec 018b)
+- Status: implemented (spec 018b)
 
 ### Goals
 | Client → server | Payload | Effect |
