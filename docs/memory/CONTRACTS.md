@@ -19,7 +19,7 @@ Base URL `http://127.0.0.1:4000` (FE: `VITE_API_BASE_URL`). JSON bodies. `undefi
 
 ## Shared shapes
 - `AuthUser`: `{ id, email, username, displayName, avatarUrl, headline, level }`
-- `Room`: `{ id, title, slug, description, roomType, difficultyLevel, visibility, status, hostUserId, hostName, topic, participantCount: number, joinedAt?, lastJoinedAt?, coverImageUrl, activeSessionId, createdAt }` (`joinedAt`/`lastJoinedAt` only present in lobby `history`)
+- `Room`: `{ id, title, slug, description, roomType, difficultyLevel, visibility, status, hostUserId, hostName, topic, participantCount: number, joinedAt?, lastJoinedAt?, coverImageUrl, activeSessionId, createdAt }` (`joinedAt`/`lastJoinedAt` only present in lobby `history`). Spec 016 adds `maxCapacity: number`
 - `Participant`: `{ socketId, userId, username, displayName, avatarUrl, headline, level, isMicOn, isCameraOn, isScreenSharing, status: 'coding'|'reading'|'stuck' }`
 - `PomodoroState`: `{ roomId, cycleType: 'focus'|'short_break'|'long_break', endsAt: number(ms epoch)|null, status: 'running'|'paused', remainingMs: number|null }`
 - Bearer auth (`Authorization: Bearer <accessToken>`, JWT 15 min): failures → 401 `{ ok: false, message: 'Access token is required.' | 'User not found.' | 'Invalid or expired access token.' }`
@@ -61,6 +61,23 @@ Clients branch on `code`, never on `message`. `packages/contracts` exports the u
 
 Input limits (over them: 400 `INVALID_INPUT`, was 500): `:roomId` and `sessionId` are UUIDs; `title` 160, `topic` 100, `username` 50, `displayName` 100, `headline` 150 characters; `roomType` `focus|discussion|mixed|private`; `difficultyLevel` `beginner|intermediate|advanced`. Malformed JSON: 400.
 - Status: agreed (spec 015b)
+
+### Codes for room access
+Used by HTTP with the status shown, and by the `room:join` ack where marked.
+
+| Code | Status | Message | Socket | Spec |
+|---|---|---|---|---|
+| `BANNED` | 403 | `'You are banned from this room.'` | yes | 016 |
+| `INVITE_REQUIRED` | 403 | `'You need an invite to join this room.'` | yes | 016 |
+| `ROOM_FULL` | 409 | `'This room is full.'` | yes | 016 |
+| `INVITE_INVALID` | 403 | `'This invite is no longer valid.'` (expired, revoked, unknown or another room's) | no | 016b |
+| `NOT_MODERATOR` | 403 | `'Only the host or a moderator can do this.'` | no | 016b |
+| `INVALID_TARGET` | 403 | `'You cannot do this to the host or to yourself.'` | no | 016b |
+| `MEMBER_NOT_FOUND` | 404 | `'This user is not a member of the room.'` | no | 016b |
+| `INVITE_NOT_FOUND` | 404 | `'Invite not found.'` | no | 016b |
+
+`NOT_HOST` on a role change has the message `'Only the host can change roles.'` (016b).
+- Status: agreed (specs 016, 016b)
 
 ## HTTP
 
@@ -106,14 +123,14 @@ Input limits (over them: 400 `INVALID_INPUT`, was 500): `:roomId` and `sessionId
 
 ### GET /api/rooms
 - Request: Bearer
-- Response: 200 `{ ok: true, publicRooms: Room[] (public+active, ≤12, by participantCount desc then createdAt desc), history: Room[] (rooms the user is a member of, ≤8, by lastJoinedAt desc) }`
-- Status: implemented (spec 001 baseline)
+- Response: 200 `{ ok: true, publicRooms: Room[] (public+active, ≤12, by participantCount desc then createdAt desc), history: Room[] (rooms the user is a member of, ≤8, by lastJoinedAt desc) }`. Spec 016: `history` only has rooms where the user is an active member (not removed or banned)
+- Status: agreed (spec 016; without the 016 note: implemented, spec 001 baseline)
 
 ### POST /api/rooms
-- Request: Bearer; `{ title, description?, topic?, roomType? = 'focus', difficultyLevel? = 'intermediate' }`
+- Request: Bearer; `{ title, description?, topic?, roomType? = 'focus', difficultyLevel? = 'intermediate' }`; spec 016: `visibility?: 'public' | 'private' = 'public'`, `maxCapacity?: integer 2-20 = 10`
 - Response: 201 `{ ok: true, room: Room }` (`participantCount: 1`, `activeSessionId` = new session; creator is host member and session participant)
 - Errors: 400 `'Room title is required.'`
-- Status: implemented (spec 001 baseline)
+- Status: agreed (spec 016; without the 016 fields: implemented, spec 001 baseline)
 
 ### GET /api/rooms/knowledge-feed
 - Request: Bearer
@@ -121,10 +138,35 @@ Input limits (over them: 400 `INVALID_INPUT`, was 500): `:roomId` and `sessionId
 - Status: agreed (spec 015; without the 015 filter: implemented, spec 001 baseline)
 
 ### POST /api/rooms/:roomId/join
-- Request: Bearer
+- Request: Bearer; body optional: `{ inviteCode?: string (≤64) }` (spec 016b; ignored when the user may enter without it)
 - Response: 200 `{ ok: true, room: Room (participantCount: 0), sessionId, unlockedAchievement: { name, description, code, rarity } | null, messages: [{ id, body, messageType, createdAt, senderUserId, senderName, senderAvatarUrl }] }` (last 50, oldest first; opens a session if none is open)
-- Errors: 404 `'Room not found.'`; 409 `'This room is closed.'` when the room's `status` is not `'active'` (archived or paused; no member row, session or session row is written) (spec 010)
-- Status: implemented (spec 001 baseline; the 409 case: spec 010)
+- Errors: 404 `'Room not found.'`; 409 `'This room is closed.'` when the room's `status` is not `'active'` (archived or paused; no member row, session or session row is written) (spec 010). Spec 016, first match wins, nothing is written: 404 `ROOM_NOT_FOUND`, 409 `ROOM_CLOSED`, 403 `BANNED`, 403 `INVITE_REQUIRED` (room not public, caller neither host nor active member; with a bad code `INVITE_INVALID`, spec 016b), 409 `ROOM_FULL` (never for the host or someone already inside)
+- Joining never changes an existing role (spec 016)
+- Status: agreed (specs 016, 016b; without those notes: implemented, specs 001 and 010)
+
+### POST /api/rooms/:roomId/invites
+- Request: Bearer (host or moderator); no body
+- Response: 201 `{ ok: true, invite: { id, code, expiresAt } }` (valid 7 days, for any number of people)
+- Errors: 404 `ROOM_NOT_FOUND`; 409 `ROOM_CLOSED`; 403 `NOT_MODERATOR`
+- Status: agreed (spec 016b)
+
+### DELETE /api/invites/:inviteId
+- Request: Bearer (host or moderator of the invite's room)
+- Response: 200 `{ ok: true }` (also when already revoked)
+- Errors: 404 `INVITE_NOT_FOUND`; 409 `ROOM_CLOSED`; 403 `NOT_MODERATOR`
+- Status: agreed (spec 016b)
+
+### GET /api/rooms/:roomId/access
+- Request: Bearer (host or moderator)
+- Response: 200 `{ ok: true, invites: [{ id, code, expiresAt }] (not expired or revoked, newest first), moderators: Person[], banned: Person[] }`, `Person` = `{ userId, username, displayName, avatarUrl }`
+- Errors: 404 `ROOM_NOT_FOUND`; 409 `ROOM_CLOSED`; 403 `NOT_MODERATOR`
+- Status: agreed (spec 016b)
+
+### PATCH /api/rooms/:roomId/members/:userId
+- Request: Bearer; exactly one of `{ role: 'moderator' | 'member' }` (host only) or `{ action: 'kick' | 'ban' | 'unban' }` (host or moderator)
+- Response: 200 `{ ok: true, member: { userId, role, status: 'active' | 'banned' | 'left' } }`. Kick and ban close the user's attendance and send `member:removed` to their sockets in the room
+- Errors: 400 `INVALID_INPUT`; 404 `ROOM_NOT_FOUND`; 409 `ROOM_CLOSED`; 403 `NOT_HOST` | `NOT_MODERATOR` | `INVALID_TARGET`; 404 `MEMBER_NOT_FOUND`
+- Status: agreed (spec 016b)
 
 ### POST /api/rooms/:roomId/leave
 - Request: Bearer; `{ sessionId }`
@@ -166,8 +208,8 @@ Input limits (over them: 400 `INVALID_INPUT`, was 500): `:roomId` and `sessionId
 
 ### GET /api/users/last-session
 - Request: Bearer
-- Response: 200 `{ ok: true, room: { id, title, slug, description, roomType, status, lastJoinedAt, hostName, topic, activeSessionId } | null }` (only rooms with `status = 'active'`; an archived/closed room is never returned)
-- Status: implemented (spec 001 baseline)
+- Response: 200 `{ ok: true, room: { id, title, slug, description, roomType, status, lastJoinedAt, hostName, topic, activeSessionId } | null }` (only rooms with `status = 'active'`; an archived/closed room is never returned). Spec 016: only rooms where the user is an active member
+- Status: agreed (spec 016; without the 016 note: implemented, spec 001 baseline)
 
 ### GET /api/users/achievements
 - Request: Bearer
@@ -176,8 +218,8 @@ Input limits (over them: 400 `INVALID_INPUT`, was 500): `:roomId` and `sessionId
 
 ### GET /api/topics/trending
 - Request: Bearer
-- Response: 200 `{ ok: true, topics: [{ id, name, category, slug, levelHint, roomCount, learnerCount }] }` (active topics, ≤12)
-- Status: implemented (spec 001 baseline)
+- Response: 200 `{ ok: true, topics: [{ id, name, category, slug, levelHint, roomCount, learnerCount }] }` (active topics, ≤12). Spec 016: counts only public rooms; a topic used only by non-public rooms is not listed
+- Status: agreed (spec 016; without the 016 note: implemented, spec 001 baseline)
 
 ## Socket.IO (same origin/port, FE uses `transports: ['websocket']`)
 Status of every event: implemented (spec 001 baseline); the spec 006 notes below are implemented (spec 006). Handlers that fail a guard (missing field, not host, not in room, invalid value) emit nothing. Spec 006: a handler that hits a DB error logs it and emits nothing; the socket stays connected.
@@ -202,6 +244,7 @@ Status of every event: implemented (spec 001 baseline); the spec 006 notes below
 | `room:phase:set`, `pomodoro:*`, `room:close` | the host, in the room (also while lurking) | `NOT_IN_ROOM`, `NOT_HOST` |
 - `room:join` for another room, or with another `lurk` value, first leaves the current one with the effects of `room:leave`.
 - `room:close:error` goes only to a non-host who is in the room.
+- `room:join` applies the same entry rule as `POST /api/rooms/:roomId/join`, so it can also ack `BANNED`, `INVITE_REQUIRED` or `ROOM_FULL`; it opens an attendance row if the user has none (agreed, spec 016).
 - Known limit: the server does not inspect SDP. That a lurker only receives media is kept by the client.
 - Status: agreed (spec 015)
 
@@ -243,6 +286,7 @@ The Guard column is the spec 001 baseline; the section above adds to it and wins
 - `pomodoro:ended`: `{ roomId, cycleType? }`
 - `room:closed`: `{ roomId, closedByUserId, message: 'The room host has closed this room.' }`
 - `room:close:error`: `{ roomId, message }`
+- `member:removed`: `{ roomId, userId, reason: 'kicked' | 'banned' }`, only to the removed user's sockets in that room, which are then out of the room but still connected; the others get `room:presence` and `room:user-left` (agreed, spec 016b)
 
 ## Removed (spec 004)
 Status of every item below: removed (spec 004). The server no longer registers or emits these, and the FE removes its use in spec 005. They will be redesigned later.

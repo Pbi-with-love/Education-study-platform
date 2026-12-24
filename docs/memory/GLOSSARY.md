@@ -26,3 +26,10 @@ One term per line: `Term` — meaning. Same names in specs, tests and code.
 - `Ack` — the answer to one socket event: `{ ok: true, data? }` or `{ ok: false, code, message }`.
 - `Error code` — the fixed `code` next to a human `message`, listed in `CONTRACTS.md`; clients branch on it.
 - `Outsider` — a signed-in user whose socket has not joined the room, member or not.
+- `Private room` — a room whose `visibility` is not `public`; only the host, active members and people with a valid invite may enter (`roomType: 'private'` is unrelated).
+- `Active member` — a user whose `room_members.member_status` is `active`; `left` and `banned` are not.
+- `Inside` — having an open attendance row in the room's open session; each one uses a place of `maxCapacity` (spec 016).
+- `Entry policy` — the one pure function in `rooms/policy.ts` that decides who may enter a room (spec 016).
+- `Moderator` — an active member with role `moderator`, given by the host; may invite, kick and ban (spec 016b).
+- `Invite` — a `room_invites` row with a random code for one room, valid 7 days or until revoked (spec 016b).
+- `Kick` / `Ban` — both remove a user from the room at once; a kicked user may come back, a banned one may not until unbanned (spec 016b).
