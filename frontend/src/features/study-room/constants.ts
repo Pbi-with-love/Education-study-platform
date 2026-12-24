@@ -45,21 +45,24 @@ export const PHASE_DESCRIPTIONS: Record<RoomPhase, string> = {
   SOLUTION: 'Submit your answers and vote on approaches.',
 };
 
-export const STATUS_CONFIG: Record<ParticipantStatus, { icon: string; label: string; cls: string }> = {
+export const STATUS_CONFIG: Record<
+  ParticipantStatus,
+  { icon: string; label: string; variant: 'accent' | 'neutral' | 'danger' }
+> = {
   coding: {
     icon: '⌨',
     label: 'Coding',
-    cls: 'bg-accent-tint text-accent',
+    variant: 'accent',
   },
   reading: {
     icon: '📖',
     label: 'Reading',
-    cls: 'bg-surface-3 text-fg-muted',
+    variant: 'neutral',
   },
   stuck: {
     icon: '🆘',
     label: 'Stuck',
-    cls: 'bg-danger-tint text-danger',
+    variant: 'danger',
   },
 };
 

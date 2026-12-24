@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useLayoutEffect, useRef } from 'react';
 import type { FormEvent, RefObject } from 'react';
 import { MessageSquare, Send } from 'lucide-react';
 import type { ChatMessage, ReactionType } from '@nexus/contracts';
@@ -10,6 +10,7 @@ import { formatTime } from '../format';
 import type { MobileTab, ReactionsMap } from '../types';
 
 interface ChatPanelProps {
+  isActive?: boolean;
   activeTab: MobileTab;
   chatLocked: boolean;
   messages: ChatMessage[];
@@ -25,6 +26,7 @@ interface ChatPanelProps {
 }
 
 export const ChatPanel: React.FC<ChatPanelProps> = ({
+  isActive = true,
   activeTab,
   chatLocked,
   messages,
@@ -38,13 +40,46 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
   onReaction,
   messagesEndRef,
 }) => {
+  const listRef = useRef<HTMLDivElement | null>(null);
+  const isAtBottomRef = useRef(true);
+
+  useLayoutEffect(() => {
+    const list = listRef.current;
+    if (!list || list.clientHeight === 0) return;
+    list.scrollTop = list.scrollHeight;
+    isAtBottomRef.current = true;
+  }, [activeTab, chatLocked, isActive, messages.length]);
+
+  useEffect(() => {
+    const list = listRef.current;
+    if (!list || typeof ResizeObserver === 'undefined') return;
+    let prevHeight = list.clientHeight;
+    const handleScroll = () => {
+      if (list.clientHeight === 0 || list.clientHeight !== prevHeight) return;
+      isAtBottomRef.current = list.scrollHeight - list.scrollTop - list.clientHeight <= 24;
+    };
+    list.addEventListener('scroll', handleScroll, { passive: true });
+    const observer = new ResizeObserver(() => {
+      const nextHeight = list.clientHeight;
+      if (nextHeight > 0 && (prevHeight === 0 || isAtBottomRef.current)) {
+        list.scrollTop = list.scrollHeight;
+      }
+      prevHeight = nextHeight;
+    });
+    observer.observe(list);
+    return () => {
+      list.removeEventListener('scroll', handleScroll);
+      observer.disconnect();
+    };
+  }, []);
+
   return (
     <aside
       className={`bg-surface-1 lg:border-l border-line flex-col min-h-0 min-w-0 overflow-hidden ${
         activeTab === 'chat' ? 'flex' : 'hidden lg:flex'
       }`}
     >
-      <div className="shrink-0 p-4 border-b border-line">
+      <div className="sr-only lg:not-sr-only lg:shrink-0 lg:p-4 lg:border-b lg:border-line">
         <p className="text-base font-bold text-fg flex items-center gap-2">
           <MessageSquare size={18} className="text-accent shrink-0" aria-hidden="true" />
           Live Chat
@@ -54,7 +89,7 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
         </p>
       </div>
 
-      <div className="flex-1 min-h-0 overflow-y-auto p-4 space-y-4">
+      <div ref={listRef} className="flex-1 min-h-0 overflow-y-auto p-4 space-y-4">
         {messages.map((message) => {
           const isOwn = message.senderUserId === currentUserId;
 
@@ -137,7 +172,11 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
         </div>
       )}
 
-      <form onSubmit={onSendMessage} className="shrink-0 p-4 border-t border-line space-y-2 bg-surface-1">
+      <form
+        onSubmit={onSendMessage}
+        data-chat-composer-visible={isActive && activeTab === 'chat' && !chatLocked ? 'true' : undefined}
+        className="shrink-0 p-4 border-t border-line space-y-2 bg-surface-1"
+      >
         {chatLocked ? (
           <div className="rounded-xl bg-surface-2 border border-line px-4 py-3 text-sm text-fg-muted text-center">
             🔒 Chat unlocked in DISCUSSION phase

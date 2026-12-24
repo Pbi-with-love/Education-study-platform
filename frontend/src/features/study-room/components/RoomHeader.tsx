@@ -89,7 +89,7 @@ export const RoomHeader: React.FC<RoomHeaderProps> = ({
 
   return (
     <div className="shrink-0 bg-surface-1 border-b border-line">
-      <div className="grid grid-cols-[minmax(0,1fr)_auto] lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-x-4 gap-y-2 px-4 lg:px-6 py-2 lg:py-3 border-b border-line">
+      <div className="grid grid-cols-[minmax(0,1fr)_auto] lg:grid-cols-[minmax(0,1fr)_auto_minmax(max-content,1fr)] items-center gap-x-2 sm:gap-x-4 gap-y-2 px-4 lg:px-6 py-2 lg:py-3 border-b border-line">
         <div className="col-start-1 row-start-1 min-w-0">
           <h3 className="text-base font-bold text-fg line-clamp-2 lg:line-clamp-none lg:truncate" title={room.title}>
             {room.title}
@@ -107,12 +107,14 @@ export const RoomHeader: React.FC<RoomHeaderProps> = ({
 
         <div className="col-start-1 row-start-2 lg:col-start-2 lg:row-start-1 lg:justify-self-center flex items-center min-w-0">
           {pomodoroState ? (
-            <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap shrink-0">
-              <Timer size={20} className={`${timerColorClass} shrink-0`} aria-hidden="true" />
-              <span className={`font-mono text-2xl font-bold tabular-nums min-w-[72px] ${timerColorClass}`}>
-                {formattedPomodoroTime}
+            <div className="flex items-center gap-1 sm:gap-2 shrink-0">
+              <Timer size={20} className={`hidden sm:block ${timerColorClass} shrink-0`} aria-hidden="true" />
+              <span className="inline-flex flex-col xl:flex-row xl:items-baseline xl:gap-2 leading-none">
+                <span className={`font-mono text-2xl font-bold tabular-nums min-w-[72px] ${timerColorClass}`}>
+                  {formattedPomodoroTime}
+                </span>
+                <span className="text-xs text-fg-muted leading-tight">{pomodoroState.cycleType}</span>
               </span>
-              <span className="text-xs text-fg-muted">{pomodoroState.cycleType}</span>
               {isHost && (
                 <Button
                   type="button"
@@ -168,7 +170,7 @@ export const RoomHeader: React.FC<RoomHeaderProps> = ({
         </div>
 
         <div className="contents lg:col-start-3 lg:row-start-1 lg:justify-self-end lg:flex lg:items-center lg:justify-end lg:gap-4">
-          <div className="col-start-2 row-start-2 flex items-center justify-end gap-4">
+          <div className="col-start-2 row-start-2 flex items-center justify-end gap-2 sm:gap-4">
             {!isLurking && (
               <div className="flex items-center gap-2">
                 <button
@@ -225,13 +227,13 @@ export const RoomHeader: React.FC<RoomHeaderProps> = ({
                 type="button"
                 aria-pressed={roomPhase === ph}
                 onClick={() => onSetPhase(ph)}
-                className={`min-h-11 px-3 rounded-lg text-xs lg:text-sm font-bold lowercase first-letter:uppercase transition-colors duration-150 ${
+                className={`min-h-11 px-3 rounded-lg text-xs lg:text-sm font-bold transition-colors duration-150 ${
                   roomPhase === ph
                     ? PHASE_COLORS[ph]
                     : 'text-fg-muted hover:text-fg hover:bg-surface-3'
                 }`}
               >
-                {ph}
+                <span className="inline-block lowercase first-letter:uppercase">{ph}</span>
               </button>
             ))}
           </div>
@@ -244,9 +246,9 @@ export const RoomHeader: React.FC<RoomHeaderProps> = ({
                   ? 'info'
                   : 'success'
             }
-            className="lowercase first-letter:uppercase shrink-0"
+            className="shrink-0"
           >
-            {roomPhase}
+            <span className="inline-block lowercase first-letter:uppercase">{roomPhase}</span>
           </Badge>
         )}
         <p className="min-w-0 text-xs lg:text-sm text-fg-muted truncate">

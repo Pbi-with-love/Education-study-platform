@@ -121,7 +121,7 @@ export const ParticipantsSidebar: React.FC<ParticipantsSidebarProps> = ({
               </div>
 
               <div className="flex items-center gap-3 flex-wrap">
-                <Badge variant={p.status === 'coding' ? 'accent' : p.status === 'stuck' ? 'danger' : 'neutral'}>
+                <Badge variant={statusCfg.variant}>
                   {statusCfg.icon} {statusCfg.label}
                 </Badge>
                 <span className={`inline-flex items-center gap-1 text-xs ${p.isMicOn ? 'text-fg' : 'text-fg-subtle'}`}>

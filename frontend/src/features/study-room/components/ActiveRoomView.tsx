@@ -132,6 +132,7 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
         </section>
 
         <ChatPanel
+          isActive={isActive}
           activeTab={activeTab}
           chatLocked={chatLocked}
           messages={chat.messages}

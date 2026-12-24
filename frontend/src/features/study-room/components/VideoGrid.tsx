@@ -92,7 +92,6 @@ export const VideoGrid: React.FC<VideoGridProps> = ({
             <VideoTile
               key={p.socketId}
               label={p.displayName || p.username}
-              subtitle={p.headline || 'Connected live'}
               stream={p.stream}
               isCameraOn={p.isCameraOn}
               isMicOn={p.isMicOn}

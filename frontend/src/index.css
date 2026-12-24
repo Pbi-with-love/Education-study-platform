@@ -156,8 +156,8 @@
   }
 }
 
-@media (max-width: 767px) {
-  body:has(#room-chat-input) [data-sonner-toaster][data-x-position='left'][data-y-position='bottom'] {
+@media (max-width: 1023px) {
+  body:has([data-chat-composer-visible='true']) [data-sonner-toaster][data-x-position='left'][data-y-position='bottom'] {
     bottom: 204px !important;
   }
 }

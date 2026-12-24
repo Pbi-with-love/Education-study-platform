@@ -6,7 +6,6 @@ import { STATUS_CONFIG } from '../constants';
 
 interface VideoTileProps {
   label: string;
-  subtitle?: string;
   stream?: MediaStream | null;
   muted?: boolean;
   isCameraOn?: boolean;
@@ -54,7 +53,7 @@ export const VideoTile: React.FC<VideoTileProps> = ({
           </p>
         </div>
         <div className="shrink-0 flex items-center gap-2">
-          <Badge variant={status === 'coding' ? 'accent' : status === 'stuck' ? 'danger' : 'neutral'} className="whitespace-nowrap">
+          <Badge variant={statusCfg.variant} className="whitespace-nowrap">
             {statusCfg.icon} {statusCfg.label}
           </Badge>
           {isMicOn ? (
