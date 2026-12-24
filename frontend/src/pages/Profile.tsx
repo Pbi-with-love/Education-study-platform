@@ -42,12 +42,12 @@ const Profile: React.FC<ProfileProps> = ({ currentUser }) => {
   const achievements = achievementsQuery.data?.achievements ?? [];
   const feed = feedQuery.data?.feed ?? [];
   const isPending =
-    profileQuery.isPending ||
-    skillsQuery.isPending ||
-    achievementsQuery.isPending ||
-    feedQuery.isPending;
+    !profileQuery.isFetched ||
+    !skillsQuery.isFetched ||
+    !achievementsQuery.isFetched ||
+    !feedQuery.isFetched;
   const hasError = [profileQuery, skillsQuery, achievementsQuery, feedQuery].some(
-    (q) => q.isError && q.data === undefined,
+    (q) => q.isFetched && q.data === undefined,
   );
 
   const [editOpen, setEditOpen] = useState(false);

@@ -44,8 +44,8 @@ const Explore: React.FC<ExploreProps> = ({
   const rooms = roomsQuery.data?.publicRooms ?? [];
   const topics = topicsQuery.data?.topics ?? [];
   const knowledgeFeed = feedQuery.data?.feed ?? [];
-  const isPending = roomsQuery.isPending || topicsQuery.isPending || feedQuery.isPending;
-  const hasError = [roomsQuery, topicsQuery, feedQuery].some((q) => q.isError && q.data === undefined);
+  const isPending = !roomsQuery.isFetched || !topicsQuery.isFetched || !feedQuery.isFetched;
+  const hasError = [roomsQuery, topicsQuery, feedQuery].some((q) => q.isFetched && q.data === undefined);
 
   function handleTopicPlay(topicName: string): void {
     if (setSearchQuery) setSearchQuery(topicName);

@@ -93,12 +93,12 @@ const Dashboard: React.FC<DashboardProps> = ({ currentUser: _currentUser }) => {
   const profile = profileQuery.data?.user ?? null;
   const skills = skillsQuery.data?.skills ?? [];
   const isPending =
-    metricsQuery.isPending ||
-    achievementsQuery.isPending ||
-    profileQuery.isPending ||
-    skillsQuery.isPending;
+    !metricsQuery.isFetched ||
+    !achievementsQuery.isFetched ||
+    !profileQuery.isFetched ||
+    !skillsQuery.isFetched;
   const hasError = [metricsQuery, achievementsQuery, profileQuery, skillsQuery].some(
-    (q) => q.isError && q.data === undefined,
+    (q) => q.isFetched && q.data === undefined,
   );
 
   const chartData = buildWeeklyChart(metrics?.weeklyMinutes || []);
