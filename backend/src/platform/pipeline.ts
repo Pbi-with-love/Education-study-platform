@@ -14,7 +14,7 @@ type Ack = (result: AckResult) => void;
 type Work = () => void | Promise<void | RoomSnapshot>;
 
 function refusal(error: AppError): AckResult {
-  return { ok: false, code: error.code, message: error.message };
+  return { ok: false, code: error.code, message: error.message, ...(error.until !== undefined && { until: error.until }) };
 }
 
 export function createPipeline<Access>(
@@ -41,6 +41,7 @@ export function createPipeline<Access>(
   trace('connect')({ ok: true });
   function enqueue(event: string, work: Work, ack?: Ack, log = trace(event)) {
     queue = queue.then(async () => {
+      if (socket.data.revoked && event !== 'disconnect') return;
       let result: AckResult;
       try {
         const data = await work();
@@ -83,6 +84,7 @@ export function createPipeline<Access>(
           if (event !== 'room:join' && parsed.data.roomId !== context.roomId)
             throw new AppError('NOT_IN_ROOM');
           await checkRole(level, event);
+          if (socket.data.revoked) return;
           // Closing a room can evict a socket during an asynchronous host lookup.
           if (event !== 'room:join' && context.roomId !== socket.data.roomId)
             throw new AppError('NOT_IN_ROOM');

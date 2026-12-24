@@ -382,6 +382,7 @@ export const adminActionsQuerySchema = z.strictObject({ before });
 export const adminUsersQuerySchema = z.union([
   z.strictObject({ q: inputText().trim().min(1).max(50) }),
   z.strictObject({ role: z.literal('admin') }),
+  z.strictObject({ suspended: z.literal('true') }),
 ]);
 export const adminRoomsQuerySchema = z.strictObject({
   q: inputText().trim().min(1).max(100).optional(),
@@ -390,6 +391,11 @@ export const adminRoomsQuerySchema = z.strictObject({
 });
 export const adminHandleSchema = z.strictObject({ status: reportStatus.exclude(['open']), note: reportSchema.shape.reason });
 export const adminReasonSchema = z.strictObject({ reason: reportSchema.shape.reason });
+export const adminSuspensionSchema = adminReasonSchema.extend({
+  until: z.iso.datetime({ offset: true }).nullable(),
+  reportId: z.guid().toLowerCase().optional(),
+});
+export type AdminSuspension = z.infer<typeof adminSuspensionSchema>;
 export const adminContentSchema = adminReasonSchema.extend({ hidden: z.boolean() });
 export const adminRoleSchema = adminReasonSchema.extend({ role: z.enum(['user','admin']) });
 export const reportParamsSchema = z.object({ reportId: z.guid().toLowerCase() });
@@ -406,9 +412,9 @@ export type AdminReport = RoomReportsResponse['reports'][number] & {
   handledAt: string | null;
   note: string | null;
 };
-export interface AdminUser { person: Person; role: SystemRole; createdAt: string }
+export interface AdminUser { person: Person; role: SystemRole; createdAt: string; suspension: { until: string | null } | null }
 export interface AdminAction {
-  id: string; action: 'role.grant'|'role.revoke'|'report.resolve'|'report.dismiss'|'content.hide'|'content.restore'|'room.close';
+  id: string; action: 'role.grant'|'role.revoke'|'report.resolve'|'report.dismiss'|'content.hide'|'content.restore'|'room.close'|'user.suspend'|'user.lift'|'room.enter';
   actor: Person | null; targetType: 'user'|'room'|'report'|'message'|'question'; targetId: string | null;
-  targetUser: Person | null; reportId: string | null; reason: string; createdAt: string;
+  targetUser: Person | null; reportId: string | null; reason: string; createdAt: string; expiresAt: string | null;
 }

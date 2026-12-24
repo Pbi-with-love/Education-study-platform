@@ -1,4 +1,5 @@
 export type ErrorCode =
+  | 'SUSPENDED'
   | 'NOT_ADMIN'
   | 'LAST_ADMIN'
   | 'REPORT_HANDLED'
@@ -42,4 +43,4 @@ export type ErrorCode =
 
 export type AckResult<T = unknown> =
   | { ok: true; data?: T }
-  | { ok: false; code: ErrorCode; message: string };
+  | { ok: false; code: ErrorCode; message: string; until?: string | null };

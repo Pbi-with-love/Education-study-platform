@@ -1,6 +1,7 @@
 import type { ErrorCode } from '@nexus/contracts';
 
 const messages: Partial<Record<ErrorCode, string>> = {
+  SUSPENDED: 'This account is suspended.',
   NOT_ADMIN: 'Only admins can do this.',
   LAST_ADMIN: 'Make someone else an admin first.',
   REPORT_HANDLED: 'This report has already been handled.',
@@ -27,6 +28,7 @@ const messages: Partial<Record<ErrorCode, string>> = {
 };
 
 const statuses: Partial<Record<ErrorCode, number>> = {
+  SUSPENDED: 403,
   NOT_ADMIN: 403,
   LAST_ADMIN: 409,
   REPORT_HANDLED: 409,
@@ -45,10 +47,12 @@ const statuses: Partial<Record<ErrorCode, number>> = {
 };
 
 export class AppError extends Error {
+  readonly until?: string | null;
   readonly code: ErrorCode;
   readonly status: number;
-  constructor(code: ErrorCode, message = messages[code] ?? code, status = statuses[code] ?? 500) {
+  constructor(code: ErrorCode, message = messages[code] ?? code, status = statuses[code] ?? 500, until?: string | null) {
     super(message);
+    this.until = until;
     this.status = status;
     this.code = code;
   }

@@ -2,6 +2,9 @@ import type { AdminUsersQuery, SystemRole } from '@nexus/contracts';
 import { transactional, type Database } from '../../platform/db.ts';
 import type { Pool } from 'pg';
 import type { CurrentUser as AuthRow } from '../../platform/currentUser.ts';
+const suspended = "(u.status='suspended' AND (u.suspended_until IS NULL OR u.suspended_until>clock_timestamp()))";
+const suspensionFields = `${suspended} AS suspended, u.suspended_until`;
+type Suspension = { suspended: boolean; suspended_until: Date | null };
 type Profile = {
   username: string;
   display_name: string;
@@ -46,6 +49,13 @@ function methods(db: Database) {
     // The key of `lockUser` in progress.
     lockUser(userId: string) {
       return db.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [userId]);
+    },
+    async entryAccount(userId: string, lock: boolean) {
+      if (lock) await db.query('SELECT id FROM users WHERE id=$1 FOR SHARE',[userId]);
+      return (await db.query<Suspension>(`SELECT ${suspensionFields} FROM users u WHERE id=$1`,[userId])).rows[0];
+    },
+    async suspendedIds(ids: string[]) {
+      return (await db.query<{id:string}>(`SELECT id FROM users u WHERE id=ANY($1) AND ${suspended}`,[ids])).rows;
     },
     keepAccount(userId: string) {
       return db.query('SELECT 1 FROM users WHERE id=$1 FOR KEY SHARE', [userId]);
@@ -115,11 +125,11 @@ function methods(db: Database) {
       return db.query<{ id: string }>('SELECT id FROM users');
     },
     byEmail(email: string) {
-      return db.query<AuthRow & { password_hash: string | null }>(
+      return db.query<AuthRow & Suspension & { password_hash: string | null }>(
         `
       SELECT
         u.id,
-        u.email, u.role,
+        u.email, u.role, ${suspensionFields},
         u.password_hash,
         up.username,
         up.display_name,
@@ -135,11 +145,11 @@ function methods(db: Database) {
       );
     },
     byId(userId: string) {
-      return db.query<AuthRow & { timezone?: string | null }>(
+      return db.query<AuthRow & Suspension & { timezone?: string | null }>(
         `
       SELECT
         u.id,
-        u.email, u.role,
+        u.email, u.role, ${suspensionFields},
         up.username,
         up.display_name,
         up.avatar_url,
@@ -212,11 +222,11 @@ function methods(db: Database) {
       );
     },
     activeUser(userId: string) {
-      return db.query<AuthRow>(
+      return db.query<AuthRow & Suspension>(
         `
         SELECT
           u.id,
-          u.email, u.role,
+          u.email, u.role, ${suspensionFields},
           up.username,
           up.display_name,
           up.avatar_url,
@@ -224,7 +234,7 @@ function methods(db: Database) {
           up.level
         FROM users u
         LEFT JOIN user_profiles up ON up.user_id = u.id
-        WHERE u.id = $1 AND u.status = 'active'
+        WHERE u.id = $1 AND u.status IN ('active','suspended')
         LIMIT 1
       `,
         [userId],
@@ -248,7 +258,9 @@ export async function countAdmins(tx: Database) {
 
 export async function systemRole(userId: string, tx: Database) {
   await tx.query('SELECT id FROM users WHERE id=$1 FOR SHARE',[userId]);
-  return (await tx.query<{ role: SystemRole; status: string }>('SELECT role,status FROM users WHERE id=$1',[userId])).rows[0];
+  return (await tx.query<{ role: SystemRole; status: string }>(
+    `SELECT role,CASE WHEN u.status='suspended' AND NOT ${suspended} THEN 'active' ELSE status END AS status
+     FROM users u WHERE id=$1`,[userId])).rows[0];
 }
 
 export async function accountByEmail(email: string, tx: Database) {
@@ -256,15 +268,33 @@ export async function accountByEmail(email: string, tx: Database) {
 }
 
 export function setSystemRole(userId: string, role: SystemRole, tx: Database) {
-  return tx.query('UPDATE users SET role=$2 WHERE id=$1',[userId,role]);
+  return tx.query(`UPDATE users SET role=$2,
+    status=CASE WHEN $2='admin' THEN 'active' ELSE status END,
+    suspended_until=CASE WHEN $2='admin' THEN NULL ELSE suspended_until END WHERE id=$1`,[userId,role]);
 }
 
 export async function findUsers(query: AdminUsersQuery | { id: string }, tx: Database) {
   const result = await tx.query<{ userId: string; username: string; displayName: string; avatarUrl: string | null;
-    role: SystemRole; createdAt: Date }>(
+    role: SystemRole; createdAt: Date } & Suspension>(
     `SELECT u.id AS "userId",p.username,p.display_name AS "displayName",p.avatar_url AS "avatarUrl",
-      u.role,u.created_at AS "createdAt" FROM users u JOIN user_profiles p ON p.user_id=u.id
+      ${suspensionFields},u.role,u.created_at AS "createdAt" FROM users u JOIN user_profiles p ON p.user_id=u.id
       WHERE u.id=$1 OR u.role=$2 OR strpos(lower(p.username),lower($3))>0 OR strpos(lower(p.display_name),lower($3))>0
-      ORDER BY p.username LIMIT 50`,['id' in query ? query.id : null,'role' in query ? query.role : null,'q' in query ? query.q : null]);
-  return result.rows.map(({role,createdAt,...person}) => ({role,createdAt:createdAt.toISOString(),person}));
+        OR ($4 AND ${suspended})
+      ORDER BY p.username LIMIT 50`,['id' in query ? query.id : null,'role' in query ? query.role : null,
+    'q' in query ? query.q : null,'suspended' in query]);
+  return result.rows.map(({role,createdAt,suspended,suspended_until,...person}) => ({
+    role,createdAt:createdAt.toISOString(),person,suspension:suspended ? {until:suspended_until?.toISOString() ?? null} : null,
+  }));
+}
+
+export async function suspensionTarget(id: string, until: string | null, tx: Database) {
+  // Conflicts with entry's FOR SHARE, while unrelated foreign keys can still be checked.
+  await tx.query('SELECT id FROM users WHERE id=$1 FOR NO KEY UPDATE',[id]);
+  return (await tx.query<{ role: SystemRole; suspended: boolean; same: boolean; valid: boolean }>(
+    `SELECT role,${suspended} AS suspended, suspended_until IS NOT DISTINCT FROM $2::timestamptz AS same,
+      $2::timestamptz IS NULL OR $2>clock_timestamp() AS valid FROM users u WHERE id=$1`,[id,until])).rows[0];
+}
+
+export function setSuspension(id: string, until: string | null, lift: boolean, tx: Database) {
+  return tx.query('UPDATE users SET status=$2,suspended_until=$3 WHERE id=$1',[id,lift ? 'active' : 'suspended',until]);
 }

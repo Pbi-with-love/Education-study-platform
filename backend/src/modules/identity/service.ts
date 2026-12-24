@@ -9,6 +9,10 @@ import type { CurrentUser } from '../../platform/currentUser.ts';
 import { saveTimeZone } from './onboarding.ts';
 type Credentials = { timeZone?: string; email?: string; password?: string; username?: string; displayName?: string };
 
+export function assertUsable(row: { suspended: boolean; suspended_until: Date | null }) {
+  if (row.suspended) throw new AppError('SUSPENDED', undefined, 403, row.suspended_until?.toISOString() ?? null);
+}
+
 export function createAuthService({
   repo,
   tokens,
@@ -139,6 +143,7 @@ export function createAuthService({
       throw new AppError('INVALID_CREDENTIALS');
     }
 
+    assertUsable(user);
     if (timeZone === undefined) await repo.touch(user.id);
     else await repo.transaction(async (client, tx) => {
       await client.touch(user.id);
@@ -164,6 +169,7 @@ export function createAuthService({
       throw new AppError('UNAUTHENTICATED', 'User not found.');
     }
 
+    assertUsable(user);
     if (timeZone !== undefined && timeZone !== user.timezone)
       await repo.transaction((_, tx) => saveTimeZone(user.id, timeZone, tx));
     const jti = await rotate(payload.jti, payload.sub);
@@ -199,6 +205,7 @@ export function createAuthService({
     const payload = verifyAccessToken(token);
     const result = await repo.activeUser(payload.sub);
 
+    if (result.rows[0]) assertUsable(result.rows[0]);
     return result.rows[0];
   }
   return {
@@ -208,7 +215,7 @@ export function createAuthService({
     logoutUser,
     getMe,
     authenticate,
-    authenticateSocket: (token: string) => getUserWithProfileById(verifyAccessToken(token).sub),
+    authenticateSocket: authenticate,
   };
 }
 export type AuthService = ReturnType<typeof createAuthService>;
