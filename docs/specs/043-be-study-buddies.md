@@ -23,6 +23,7 @@ Suggest a few people who study the same topics, at the same level and in the sam
 - [ ] `user_profiles.suggest_since` TIMESTAMPTZ, nullable; NULL means off. A partial GIN index on `user_profiles (topic_ids)` where `suggest_since IS NOT NULL`.
 - [ ] `buddy_lists`: `user_id` primary key → users, cascade; `next_at` NOT NULL.
 - [ ] `buddy_suggestions`: `user_id` and `suggested_user_id` → users, both cascade; `topic_ids` UUID[] NOT NULL; `study_level` VARCHAR(20) and `day_part` VARCHAR(20), nullable; `made_at` NOT NULL; `dismissed_at` nullable. Primary key `(user_id, suggested_user_id)`; index on `suggested_user_id`.
+- [ ] A partial index on `reports (reported_user_id)` where `NOT is_anonymous`.
 
 **The switch: `PUT /api/social/buddies { on }`**
 - [ ] Off for everyone at first, existing accounts too. On stores the time now; on again keeps the old time. Off clears it.
@@ -33,7 +34,8 @@ Suggest a few people who study the same topics, at the same level and in the sam
 - [ ] `people` is empty with a `reason`, the first that applies: `off`; `not_sharing` (shares nothing); `no_topics` (no onboarding topics); `none` (nobody to show now). With people, `reason` is `null`.
 - [ ] The first request while taking part and with topics makes a list, and so does the first one after `nextAt`. `nextAt` is 7 days later, or 1 day if nobody was found. There is no page, size or refresh parameter.
 - [ ] Two requests at the same moment make one list and return the same people.
-- [ ] **Who can be in it:** takes part, has at least one onboarding topic in common with me, is not me, is not followed by me, is not dismissed by me, and neither of us removed the other (042).
+- [ ] **Who can be in it:** takes part, has at least one onboarding topic in common with me, is not me, is not followed by me, is not dismissed by me, neither of us removed the other (042), and no report connects us.
+- [ ] **A report connects two people** in both directions, whoever sent it and whatever its target type, from the next request on, also in a list already made. Reports without a `reported_user_id` and reports on anonymous questions (`is_anonymous`) do not count: after one, both people's lists are exactly as before.
 - [ ] **Score: one point for each thing we have in common:** each shared topic, the same study level, one shared usual day part. Highest first. Equal scores are ordered by a hash of both ids and the date, so it is not always the same people who win.
 - [ ] Each person comes with exactly what gave the points: `topics` (at least one), `level` and `dayPart` (`null` if not shared). If several day parts are shared, it is the one where the smaller of the two day counts is highest, then the earliest in the day.
 - [ ] While a list lasts it only shrinks. Every request leaves out people who no longer meet "who can be in it", and topics or a level that one of us has changed since. Nobody is added and no reason is added. The day part stays as it was when the list was made.
@@ -74,6 +76,11 @@ matchCandidates(q: { userId: string; topicIds: string[]; level: StudyLevel; excl
 studyDayParts(people: SharedBy, timeZone: string, roomIds: string[]): Promise<Map<string, Partial<Record<DayPart, number>>>>   // days per part
 ```
   `since` is the later of `suggest_since` and 28 days ago. The local day is that of the middle minus 5 hours.
+- **`rooms`** owns `reports` (026) and exports one read, both directions in one query, only rows with `NOT is_anonymous` and both ids set:
+```ts
+reportConnections(userId: string, tx?): Promise<string[]>
+```
+  `main/container.ts` passes it to `social` like the other reads. The filter is inside this function, so `social` never learns of an anonymous report. The ids go into `exclude` when a list is made, and are checked again on every request.
 - **`social`**: new files `buddies.ts` (service) and its queries in `repository.ts`. Pure functions in `policy.ts`: `pickBuddies(me, candidates, 5)` (score, reasons, order) and `stillTrue(suggestion, me, them)`.
 - **Making a list,** in one transaction: insert the `buddy_lists` row if missing (`next_at = now()`), lock it with `FOR UPDATE`, check `next_at` again. If due: `matchCandidates` (limit 200) → keep those who share something → `studyDayParts` → `pickBuddies` → delete my undismissed rows, insert the new ones, set `next_at`. Pass the open transaction to every query inside it.
 - **Reading a list** joins nothing new: a row counts only if `made_at >= suggest_since` of the suggested person. That one condition covers "off", and "off and on again". The follow, removal and sharing checks reuse the queries and the policy of 042.
@@ -93,11 +100,13 @@ studyDayParts(people: SharedBy, timeZone: string, roomIds: string[]): Promise<Ma
 - **5 people, 7 days.** Enough to choose from, too few to collect users.
 - **Someone ignored may be suggested again,** someone dismissed never. There is no undo.
 - **Inviting to a group needs nothing new:** 032 already lets an owner invite by username, and `Person` has it.
-- **Known limits:** a person I reported can be suggested until I dismiss or remove them (removing also hides me from them). After changing topics, a list with people is not remade before `nextAt`.
+- **People connected by a report are never suggested to each other,** in either direction. Neither should be led back to the other.
+- **Reports on anonymous questions do not count.** If they did, someone could report an anonymous question and see who disappears from their list: that is the asker (024). Leaving them out only later, or in one direction, would still show it. Cost: that asker may be suggested to the reporter, who cannot know it is them.
+- **Known limit:** after changing topics, a list with people is not remade before `nextAt`.
 
 ## Scope
-- May edit: the new migration, `packages/contracts/src/**`, `packages/contracts/tests/schemas.test.ts`, `backend/src/modules/social/**`, only the functions named above in `backend/src/modules/{identity,sessions}/**`, `backend/src/main/**`, `backend/tests/**` as listed
-- Must not touch: any `package.json` or lockfile, merged migrations, `backend/src/platform/**`, `backend/src/modules/{groups,rooms,discussion,progress,notifications}/**`, `frontend/**`, `docs/**`; direct messages, notifications about suggestions, Q&A (044), posts (045)
+- May edit: the new migration, `packages/contracts/src/**`, `packages/contracts/tests/schemas.test.ts`, `backend/src/modules/social/**`, only the functions named above in `backend/src/modules/{identity,rooms,sessions}/**`, `backend/src/main/**`, `backend/tests/**` as listed
+- Must not touch: any `package.json` or lockfile, merged migrations, `backend/src/platform/**`, `backend/src/modules/{groups,discussion,progress,notifications}/**`, `frontend/**`, `docs/**`; direct messages, notifications about suggestions, Q&A (044), posts (045)
 
 ## Tests (written test-first by the area worker)
 Worker commits `test(043)` red first; tests are read-only after that commit. Time is moved with SQL; stays older than today are inserted with SQL.
@@ -111,6 +120,7 @@ New:
   - 2 days against 3; a stay of 9 minutes; stays before `suggest_since`; a night over midnight; two people in different zones, with and without a real overlap; a reader without a zone;
   - study only in a private room, in a group room, or in a running session gives the same response as no study;
   - the reader changes topics and level during a list: no new reason appears;
+  - reports on a message, a named question and a person, each sent by either side, before a list is made and during one: neither is suggested to the other, and the response has no hint of a report. A report on an anonymous question, by either side, before and during a list: both responses stay the same. A report whose `reported_user_id` is null breaks nothing;
   - a scan of every response for hours, zones, room and group ids, and topics that are not shared: no hit.
 
 Edits to existing tests, all in the red commit, nothing beyond this list:
