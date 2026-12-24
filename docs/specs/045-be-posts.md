@@ -49,6 +49,7 @@ A public note is one message by one person, without a title, a text around it or
 **Consent (036, extended)**
 - [ ] `PUT /api/notes/:noteId/consent { agree: true, postVersion }`: for a note in a post, `postVersion` must be the current version, else 409 `POST_CHANGED` and nothing changes. So nobody agrees to a text they have not seen. `agree: false` never needs it. Notes without a post behave as in 036.
 - [ ] `GET /api/notes/about-me` gives each entry `post: { id, title, version } | null`.
+- [ ] `Note` gains `post: { id, title } | null`, set only when the caller is the pinner, by the same check that hides `publicStatus` (036). In a group's notes everyone else gets `null`, the contributor too, so nobody there learns that a note is attached or waiting. `PublicNote` has no such field; the contributor learns of the post only from `about-me`.
 - [ ] Being asked uses the type `note_public_asked`, at most once per note, post and version. An edit while a question is still open asks no second time.
 - [ ] `PATCH /api/notes/:noteId { public }` works on a quote as in 036: `false` takes it out of sight, `true` asks again for the current version.
 - [ ] While a note is in a post, it is not in `GET /api/notes/public` and not an item of its own in the feed. Sharing it with a group is not affected.
@@ -87,6 +88,7 @@ A public note is one message by one person, without a title, a text around it or
 - **036's one visibility condition stays the only one** and is used for quotes with `post_id = $post`. "Public on its own" adds `post_id IS NULL`.
 - Locks, always in this order: the post row, then its notes `ORDER BY id`. `PATCH` and `DELETE` take the post `FOR UPDATE`, consent and `{ public }` take it `FOR SHARE`, then look again whether the note still belongs to it; if not, `POST_CHANGED`. Making a post locks its notes only.
 - Asking writes `note.public_asked` in the same transaction, with `postId` and `version` added to the payload for quotes. The source key in `notifications` is as in 036 without a post, else `note:<noteId>:<postId>:<version>`.
+- `Note` is built in one function that takes the caller, for every place that returns it: `POST` and `GET /api/notes`, `PATCH /api/notes/:noteId`, `GET /api/groups/:groupId/notes`, and `notes` of a `Post`. Titles come with the same query, not one per note.
 - `isCovered`, `reportCounts` and the report port come from 044 and are extended by the target type, not copied. The 7-day rule becomes one pure function exported by `identity`, used for reports and marks.
 - `publicNotesBy` (042) returns both sorts in one list; the feed `id` is made from the note's or the post's id.
 - Notable: one query for posts of the last 7 days with 5 or more counting marks, best 100; then `pickNotable` removes covered ones and seconds of an author. Computed on each request, nothing stored.
@@ -114,19 +116,19 @@ New:
 - `backend/tests/unit/post-policy.test.ts`: `canMark`; `pickNotable` with ties, covered posts, two by one author, six candidates, none.
 - `backend/tests/integration/http/posts.test.ts`: make, read, change, delete; every refusal, with nothing changed after it; limits of length and number; `<script>` and markdown come back as sent; the sixth post and the 21st change; paging over 45 with equal times; `mine`; same number of queries for 2 and 20; a stranger; 401 on every endpoint.
 - `backend/tests/integration/http/post-consent.test.ts`: own, asked, agreed and declined notes; an earlier agreement for the note alone does not carry over; agree, take back, edit, agree with the old and the new version; an edit against an agreement and a deletion against an agreement, both orders, with a held row lock; note removed, note deleted, message deleted, contributor deleted: after each, the words are in no post, list or feed; notifications once per version; the public list never has a quote.
-- `backend/tests/integration/http/post-privacy.test.ts`: a post with quotes from a private room, a group chat and an answer to an anonymous question. A scan of every response to others for ids, titles and slugs of rooms and groups, for the question and for its asker: no hit. A post with a pending or declined quote is equal, for others, to the same post without it, `canMark` of that contributor aside.
+- `backend/tests/integration/http/post-privacy.test.ts`: a post with quotes from a private room, a group chat and an answer to an anonymous question. A scan of every response to others for ids, titles and slugs of rooms and groups, for the question and for its asker: no hit. A post with a pending or declined quote is equal, for others, to the same post without it, `canMark` of that contributor aside. `Note.post`: a note shared with a group and attached to a post (pending, agreed, declined) has it for the pinner in every endpoint that returns `Note`; the contributor and another member get exactly what they get for the same note without a post. It is `null` again after the note is removed or the post deleted.
 - `backend/tests/integration/http/post-notable.test.ts`: 4 and 5 marks; an account of 6 days, also when it is older later; author and contributor; mark, repeat, undo; the 31st mark; 7 days and a minute; covered by the third report; reports from young accounts; empty.
 - `backend/tests/integration/http/post-account.test.ts`: deletion of author, contributor and reader with the scan of all columns (026b); export.
 
 Edits to existing tests, all in the red commit, nothing beyond this list:
 - `architecture.test.ts`: the two tables belong to `discussion`.
-- 036's tests: exact `about-me` entries gain `post: null`.
+- 036's tests: exact `about-me` entries and exact `Note`s gain `post: null`.
 - 042's feed tests: exact `notes` items gain `post: null`; new cases for a post and for its quotes, which are no items.
 - The export test gains posts; `packages/contracts/tests/schemas.test.ts`: rows for the new bodies.
 - Runner setup: none.
 
 ## Contract changes
-In `docs/memory/CONTRACTS.md` (this commit): "Posts" under Release R3 with shapes, eight endpoints, `POST_NOT_FOUND`, `NOT_YOUR_POST`, `POST_CHANGED`; `postId` in `POST /api/reports`; `post` in `about-me` and in feed items; `postVersion` in the consent.
+In `docs/memory/CONTRACTS.md` (this commit): "Posts" under Release R3 with shapes, eight endpoints, `POST_NOT_FOUND`, `NOT_YOUR_POST`, `POST_CHANGED`; `postId` in `POST /api/reports`; `post` in `Note` (pinner only), in `about-me` and in feed items; `postVersion` in the consent.
 
 ## Boundaries
 - Always: run tests before reporting, follow `docs/memory/CONVENTIONS.md`, smallest diff that passes. Pass `DATABASE_URL` explicitly, pointing at `127.0.0.1`, for every `db:*` command.

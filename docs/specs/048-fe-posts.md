@@ -20,7 +20,8 @@ A learner writes a post around notes they pinned, the people quoted read it befo
 ### Where it is
 - [ ] The Community links (047) get a third entry, "Posts". The Sidebar entry is also current on `/posts*`.
 - [ ] Routes, all guarded: `/posts` (`?mine=true`), `/posts/new` (`?note=<noteId>`), `/posts/:id`, `/posts/:id/edit`. F5 and Back keep the place.
-- [ ] In the study feed (046) the title of a post leads to `/posts/:id`; while covered there is no link before "Show anyway". "My notes" gets the menu entry "Write a post with this", not for a declined note or a deleted contributor.
+- [ ] In the study feed (046) the title of a post leads to `/posts/:id`; while covered there is no link before "Show anyway". "My notes" gets the menu entry "Write a post with this", not for a declined note, a deleted contributor or a note with a `post`.
+- [ ] In "My notes" a note with a `post` says "In your post "<title>"" with a link to it, and its state reads as in the table below ("Readers see this." instead of "Public"). In a group's notes nothing shows that a note is in a post.
 
 ### Posts page
 - [ ] "Write a post" (the primary button), then "Notable this week", then "Newest" with "Load more" and the choice "All" or "Mine".
@@ -52,10 +53,10 @@ A learner writes a post around notes they pinned, the people quoted read it befo
 - [ ] `isCounted: false`: "Thanks. Your account is less than 7 days old, so this mark is not counted." `INVALID_TARGET`: "You can't mark this post.", and it loads again. `RATE_LIMITED`: "You marked 30 posts in 24 hours. Try again later."
 
 ### Write a post
-- [ ] Title (1 to 120) and text (1 to 10,000), both with a counter, and "Notes to quote": my notes with "Load more", chosen by checkbox, 1 to 10 ("3 of 10"; at 10 the others are disabled with that reason). A declined note or a deleted contributor can't be chosen and says why. No notes at all: "You need at least one note. Pin a message in a room or a group chat first."
+- [ ] Title (1 to 120) and text (1 to 10,000), both with a counter, and "Notes to quote": my notes with "Load more", chosen by checkbox, 1 to 10 ("3 of 10"; at 10 the others are disabled with that reason). A declined note, a deleted contributor and a note in another post ("Already in your post "<title>"") can't be chosen and say why. When editing, the notes of this post can. No notes at all: "You need at least one note. Pin a message in a room or a group chat first."
 - [ ] Above the button: "Everyone signed in to Nexus can read this at once, with your name." If a chosen note is by someone else: "<names> are asked first. Their words show up when they agree." Beside the text: "Quote people through notes, not in your own text. Then they are asked." and "Plain text: it shows exactly as you type it."
 - [ ] After "Publish": the post, replacing the form in the history, with the status "Published.", "Published. 1 person was asked." or "Published. 2 people were asked."
-- [ ] After any refusal everything typed and chosen stays. `INVALID_STATE`: "One of these notes can't be used: the person said no or deleted their account, or the note is already in another post. Nothing was published." `NOTE_NOT_FOUND`: "One of these notes is no longer there. Nothing was published.", and the notes load again. `RATE_LIMITED`: "You published 5 posts in 24 hours. Try again later."
+- [ ] After any refusal everything typed and chosen stays. `INVALID_STATE`: "One of these notes can't be used: the person said no or deleted their account, or the note is already in another post. Nothing was published.", and the notes load again, so the list shows which `NOTE_NOT_FOUND`: "One of these notes is no longer there. Nothing was published.", and the notes load again. `RATE_LIMITED`: "You published 5 posts in 24 hours. Try again later."
 
 ### Edit
 - [ ] The same form with the current title, text and notes; attached notes come first, a declined one can stay or go. Only what changed is sent, `noteIds` only if the set changed. If every note is gone, title and text can still be saved.
@@ -116,24 +117,25 @@ pages/{Posts,Post,PostEditor}.tsx, services/postService.ts
 Worker commits `test(048)` red first; tests are read-only after that commit. Fake timers, no real waiting in Vitest.
 
 **New**
-- `frontend/tests/posts/rules.test.ts`: every row of the state table, a deleted contributor with each status; what can be chosen; changes with only spaces added, title, text, set, nothing; names to ask for own, agreed, asked and declined notes; 0, 1 and 7 marks.
+- `frontend/tests/posts/rules.test.ts`: every row of the state table, a deleted contributor with each status; what can be chosen, with a note in this post, in another and in none; changes with only spaces added, title, text, set, nothing; names to ask for own, agreed, asked and declined notes; 0, 1 and 7 marks.
 - `frontend/tests/posts/posts-page.test.tsx` (`<App/>`): notable filled, empty, failed; paging with a repeated `id`; mine; empty; covered cards.
 - `frontend/tests/posts/post.test.tsx`: as reader, author and quoted person; **for readers the HTML is identical with `quotes: []` whether or not the author has pending notes**; helpful in every mix of `canMark` and `isMarked`, not counted, refused, double click; report, delete, not found, covered.
 - `frontend/tests/posts/editor.test.tsx`: publish; limits; 10 notes; each refusal with everything kept; edit sends only changes; the warning comes and goes with the text; a post without notes left; a stranger; focus reload does not overwrite.
 - `frontend/tests/posts/draft.test.tsx`: refresh for new and edit; another version; another user in the same tab; saved, discarded, logout, account deleted; storage that throws; no note text in storage; a chosen note on page 3 and one that is gone; `?note=`.
 - `frontend/tests/posts/plain-text.test.tsx`: `<script>`, `<img onerror>`, markdown and a `javascript:` link in title, text, excerpt and quote stay text in card, page, feed and consent dialog.
 - `frontend/tests/notes/quote-consent.test.tsx`: agree sends the version of the loaded post, also when the list has an older one; `POST_CHANGED`, then agree to the new one; post gone, failed to load, covered; no reload on focus; no, take back, agree after all; a note without a post as before.
+- `frontend/tests/notes/note-in-post.test.tsx`: "My notes" with `post` in each status, the link, the menu entry gone; the group's notes show nothing of it.
 - `frontend/e2e/posts.spec.ts`: write, refresh, publish, read and agree, mark, edit, delete, by keyboard at 1440 px and at 375 px; axe and overflow at 375, 768 and 1440 on all pages, menus and dialogs, with the long data.
 
 **Allowed edits to existing tests, all in `test(048)`**
-- Helpers and fixtures: post endpoints, empty by default; `post: null` in `about-me`. New data goes into `tests/helpers/posts.ts` and `e2e/helpers/posts.ts`.
+- Helpers and fixtures: post endpoints, empty by default; `post: null` in `about-me` and in every `Note`. New data goes into `tests/helpers/posts.ts` and `e2e/helpers/posts.ts`.
 - One more link in the Community row, one more entry in the menu of "My notes", the title of a post in the feed is a link, one more line in the delete dialog.
 - `e2e/shots.spec.ts`: `posts`, `post`, `post-author`, `post-editor`, each also empty or long, `post-covered`, `quote-consent`.
 - Runner setup: none.
 
 ## Contract changes
 - None. Do not touch `CONTRACTS.md`.
-- **Contract needs:** `Note` does not say that it is in a post. So the picker can't mark notes that are in another post (only the refusal tells, without saying which), and "My notes" shows "Public" for a quote. Wanted: `Note.post: { id, title } | null`, for the pinner only. Build without it and repeat it in `worker_done`.
+- **Contract needs:** none (`Note.post` comes with spec 045).
 
 ## Boundaries
 - Always: design with `ui-ux-pro-max` first, as `docs/agents/fe.md` says, following `frontend/docs/style-guide.md` with the 021 components; branch on `code`; open the shots and fill in the checklist; run tests before reporting; follow `docs/memory/CONVENTIONS.md`; smallest diff that passes
@@ -145,7 +147,7 @@ Worker commits `test(048)` red first; tests are read-only after that commit. Fak
 
 ## Commands
 - Prereq: `npm install` at the repo root, then `cd frontend && npx playwright install chromium`
-- Red check: `cd frontend && npx vitest run tests/posts tests/notes/quote-consent.test.tsx`
+- Red check: `cd frontend && npx vitest run tests/posts tests/notes`
 - Test, from the repo root: `npm run lint -w frontend && npm test -w frontend && npm run typecheck -w frontend && npm run build -w frontend && npm run test:e2e -w frontend` (first check that port 3100 is free: `lsof -nP -iTCP:3100 -sTCP:LISTEN`)
 - Shots: `cd frontend && SHOTS_DIR=../artifacts/screenshots/048 npx playwright test e2e/shots.spec.ts` (do not commit `html/`)
 - Run FE: `cd frontend && VITE_API_BASE_URL=http://127.0.0.1:4000 npx vite --host 127.0.0.1 --port 3000 --strictPort`

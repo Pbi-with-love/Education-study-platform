@@ -652,7 +652,7 @@ All need Bearer. Every path with `:groupId` answers 404 `GROUP_NOT_FOUND` to a n
 
 ## Notes
 - `Contributor`: `{ userId: string | null, displayName, avatarUrl: string | null }`; a deleted account is `userId: null`, `displayName: 'Deleted user'`
-- `Note`: `{ id, body, saidAt, createdAt, contributor: Contributor, pinnedBy: Person, question: { body } | null, group: { id, name } | null (where it is or could be shared), share: 'private'|'group', publicStatus: 'none'|'asked'|'agreed'|'declined' }`. `publicStatus` is `'none'` for everyone but the pinner
+- `Note`: `{ id, body, saidAt, createdAt, contributor: Contributor, pinnedBy: Person, question: { body } | null, group: { id, name } | null (where it is or could be shared), share: 'private'|'group', publicStatus: 'none'|'asked'|'agreed'|'declined', post: { id, title } | null (spec 045: the post it is attached to) }`. For everyone but the pinner `publicStatus` is `'none'` and `post` is `null`, also when the note is in a post
 - `PublicNote`: `{ id, body, saidAt, contributor: Contributor, pinnedBy: Person }`, never the question, room or group
 - **Who asked the question of an answer is never sent,** for named questions either. Do not show that it is missing
 - A note points to a message. When the message is deleted, the note is gone from every list
