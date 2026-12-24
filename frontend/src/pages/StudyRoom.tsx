@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
+import { Page } from '../components/layout/Page';
 import { createRoom } from '../services/roomService';
 import {
   ActiveRoomView,
@@ -28,10 +29,6 @@ const StudyRoom: React.FC<StudyRoomProps> = ({
   const [chatInput, setChatInput] = useState('');
   const [chatContext, setChatContext] = useState('💬');
   const [showPomodoroMenu, setShowPomodoroMenu] = useState(false);
-
-  const [showQuizModal, setShowQuizModal] = useState(false);
-  const [quizAnswers, setQuizAnswers] = useState<Record<number, number>>({});
-  const [quizSubmitted, setQuizSubmitted] = useState(false);
 
   const setErrorMessage = roomCtx.setErrorMessage;
   useEffect(() => {
@@ -77,62 +74,64 @@ const StudyRoom: React.FC<StudyRoomProps> = ({
     }
   }
 
-  async function handleSendMessage(event: FormEvent): Promise<void> {
+  function handleSendMessage(event: FormEvent): void {
     event.preventDefault();
     const trimmed = chatInput.trim();
     if (!trimmed) return;
     const body = chatContext === '💬' ? trimmed : `${chatContext} ${trimmed}`;
-    const ok = await roomCtx.sendMessage(body);
-    if (ok) {
+    if (roomCtx.sendMessage(body)) {
       setChatInput('');
     }
   }
 
   function handleLeaveRoom(): void {
-    setQuizAnswers({});
-    setQuizSubmitted(false);
-    setShowQuizModal(true);
-  }
-
-  async function doActualLeave(): Promise<void> {
-    setShowQuizModal(false);
     setChatInput('');
-    await roomCtx.leaveCurrentRoom();
+    void roomCtx.leaveCurrentRoom();
   }
 
-  if (!currentUser) return <UnauthenticatedView onRequireLogin={onRequireLogin} />;
+  if (!currentUser) {
+    return (
+      <Page className="pt-12 md:pt-16">
+        <UnauthenticatedView onRequireLogin={onRequireLogin} />
+      </Page>
+    );
+  }
   if (!roomCtx.room && urlRoomId) {
     return (
-      <JoinRoomView
-        isJoining={roomCtx.isJoiningRoom === urlRoomId}
-        errorMessage={roomCtx.errorMessage}
-        onJoin={() => void handleEnterRoom(urlRoomId)}
-        onBackToRooms={() => {
-          roomCtx.cancelPendingJoin();
-          setErrorMessage('');
-          onBackToRooms?.();
-        }}
-      />
+      <Page className="pt-12 md:pt-16">
+        <JoinRoomView
+          isJoining={roomCtx.isJoiningRoom === urlRoomId}
+          errorMessage={roomCtx.errorMessage}
+          onJoin={() => void handleEnterRoom(urlRoomId)}
+          onBackToRooms={() => {
+            roomCtx.cancelPendingJoin();
+            setErrorMessage('');
+            onBackToRooms?.();
+          }}
+        />
+      </Page>
     );
   }
   if (!roomCtx.room) {
     return (
-      <StudyLobby
-        createForm={lobbyState.createForm}
-        onCreateFormChange={lobbyState.setCreateForm}
-        onCreateRoom={handleCreateRoom}
-        isCreatingRoom={lobbyState.isCreatingRoom}
-        roomStatusMessage={roomCtx.statusText}
-        errorMessage={roomCtx.errorMessage}
-        lastSession={lobbyState.lastSession}
-        lobby={lobbyState.lobby}
-        isLobbyLoading={lobbyState.isLobbyLoading}
-        isJoiningRoom={roomCtx.isJoiningRoom}
-        lurkModeRoomId={lobbyState.lurkModeRoomId}
-        onLurkModeChange={lobbyState.setLurkModeRoomId}
-        onReloadLobby={lobbyState.loadLobby}
-        onEnterRoom={handleEnterRoom}
-      />
+      <Page>
+        <StudyLobby
+          createForm={lobbyState.createForm}
+          onCreateFormChange={lobbyState.setCreateForm}
+          onCreateRoom={handleCreateRoom}
+          isCreatingRoom={lobbyState.isCreatingRoom}
+          roomStatusMessage={roomCtx.statusText}
+          errorMessage={roomCtx.errorMessage}
+          lastSession={lobbyState.lastSession}
+          lobby={lobbyState.lobby}
+          isLobbyLoading={lobbyState.isLobbyLoading}
+          isJoiningRoom={roomCtx.isJoiningRoom}
+          lurkModeRoomId={lobbyState.lurkModeRoomId}
+          onLurkModeChange={lobbyState.setLurkModeRoomId}
+          onReloadLobby={lobbyState.loadLobby}
+          onEnterRoom={handleEnterRoom}
+        />
+      </Page>
     );
   }
 
@@ -175,24 +174,16 @@ const StudyRoom: React.FC<StudyRoomProps> = ({
       onCloseRoom={() => void roomCtx.closeRoom()}
       onLeaveRoom={handleLeaveRoom}
       messages={roomCtx.messages}
+      outbox={roomCtx.outbox}
+      chatLocked={roomCtx.chatLocked}
       chatContext={chatContext}
       chatInput={chatInput}
       onChatContextChange={setChatContext}
       onChatInputChange={setChatInput}
       onSendMessage={handleSendMessage}
       onReaction={(msgId, reaction) => void roomCtx.toggleReaction(msgId, reaction)}
-      showQuizModal={showQuizModal}
-      quizSubmitted={quizSubmitted}
-      quizAnswers={quizAnswers}
-      onSelectQuizAnswer={(qi, oi) => setQuizAnswers((prev) => ({ ...prev, [qi]: oi }))}
-      onQuizSubmit={() => {
-        setQuizSubmitted(true);
-        setTimeout(() => void doActualLeave(), 1200);
-      }}
-      onQuizCancel={() => {
-        if (!quizSubmitted) setShowQuizModal(false);
-      }}
-      onQuizSkip={() => void doActualLeave()}
+      onRetryMessage={roomCtx.retryMessage}
+      onDeleteMessage={roomCtx.deleteOutboxMessage}
     />
   );
 };

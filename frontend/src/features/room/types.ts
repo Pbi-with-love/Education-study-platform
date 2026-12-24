@@ -1,13 +1,4 @@
-import type {
-  AuthUser,
-  ChatMessage,
-  LiveParticipant,
-  ParticipantStatus,
-  PomodoroState,
-  ReactionType,
-  Room,
-  RoomPhase,
-} from '@nexus/contracts';
+import type { AuthUser, LiveParticipant, ReactionType } from '@nexus/contracts';
 
 export interface StudyRoomProps {
   currentUser: AuthUser | null;
@@ -34,22 +25,4 @@ export interface ReactionItem {
   username: string;
 }
 
-export type ReactionsMap = Record<string, ReactionItem[]>;
-
-export interface QuizQuestion {
-  q: string;
-  options: string[];
-}
-
 export type MobileTab = 'people' | 'video' | 'chat';
-
-export type {
-  AuthUser,
-  ChatMessage,
-  LiveParticipant,
-  ParticipantStatus,
-  PomodoroState,
-  ReactionType,
-  Room,
-  RoomPhase,
-};

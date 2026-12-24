@@ -56,7 +56,7 @@ export const SessionProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
       try {
         const response = mode === 'register' ? await register(form) : await login(form);
-        navigate(returnTarget, { replace: true });
+        void navigate(returnTarget, { replace: true });
         setCurrentUser(response.user);
       } catch (error) {
         setAuthError(
@@ -74,7 +74,7 @@ export const SessionProvider: React.FC<{ children: React.ReactNode }> = ({ child
       await logout();
     } finally {
       queryClient.clear();
-      navigate('/');
+      void navigate('/');
       setCurrentUser(null);
     }
   }, [navigate, queryClient]);

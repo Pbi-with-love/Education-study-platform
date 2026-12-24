@@ -1,6 +1,4 @@
 export { RoomProvider, useRoom } from './state/RoomProvider';
-export type { RoomContextValue, RoomProviderProps } from './state/RoomProvider';
-export { ROOM_MESSAGES } from './state/messages';
 export { initialCreateForm } from './constants';
 export { useLobby } from './hooks/useLobby';
 export { UnauthenticatedView } from './components/UnauthenticatedView';

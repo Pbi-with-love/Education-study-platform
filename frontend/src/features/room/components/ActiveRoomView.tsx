@@ -11,9 +11,8 @@ import type {
   RoomPhase,
 } from '@nexus/contracts';
 import { ROOM_MESSAGES } from '../state/messages';
-import type { ConnectionState, RoomMessage } from '../state/roomReducer';
+import type { ConnectionState, OutboxMessage, RoomMessage } from '../state/roomReducer';
 import type { MobileTab, RoomParticipant } from '../types';
-import { QuizModal } from './QuizModal';
 import { RoomHeader } from './RoomHeader';
 import { ParticipantsSidebar } from './ParticipantsSidebar';
 import { VideoGrid } from './VideoGrid';
@@ -55,19 +54,16 @@ export interface ActiveRoomViewProps {
   onCloseRoom: () => void;
   onLeaveRoom: () => void;
   messages: RoomMessage[];
+  outbox: OutboxMessage[];
+  chatLocked: boolean;
   chatContext: string;
   chatInput: string;
   onChatContextChange: (emoji: string) => void;
   onChatInputChange: (value: string) => void;
   onSendMessage: (event: FormEvent) => void;
   onReaction: (messageId: string, reaction: ReactionType) => void;
-  showQuizModal: boolean;
-  quizSubmitted: boolean;
-  quizAnswers: Record<number, number>;
-  onSelectQuizAnswer: (qi: number, oi: number) => void;
-  onQuizSubmit: () => void;
-  onQuizCancel: () => void;
-  onQuizSkip: () => void;
+  onRetryMessage: (localId: string) => void;
+  onDeleteMessage: (localId: string) => void;
 }
 
 export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
@@ -105,35 +101,21 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
   onCloseRoom,
   onLeaveRoom,
   messages,
+  outbox,
+  chatLocked,
   chatContext,
   chatInput,
   onChatContextChange,
   onChatInputChange,
   onSendMessage,
   onReaction,
-  showQuizModal,
-  quizSubmitted,
-  quizAnswers,
-  onSelectQuizAnswer,
-  onQuizSubmit,
-  onQuizCancel,
-  onQuizSkip,
+  onRetryMessage,
+  onDeleteMessage,
 }) => {
-  const chatLocked = roomPhase === 'PROBLEM' && !isLurking;
   const isReconnecting = connection === 'reconnecting';
 
   return (
     <div className="h-[calc(100dvh-var(--topbar-h)-64px)] md:h-[calc(100dvh-var(--topbar-h))] flex flex-col overflow-hidden bg-surface">
-      <QuizModal
-        open={isActive && showQuizModal}
-        quizSubmitted={quizSubmitted}
-        quizAnswers={quizAnswers}
-        onSelectAnswer={onSelectQuizAnswer}
-        onSubmit={onQuizSubmit}
-        onCancel={onQuizCancel}
-        onSkip={onQuizSkip}
-      />
-
       <RoomHeader
         room={room}
         roomPhase={roomPhase}
@@ -216,13 +198,17 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
           activeTab={activeTab}
           chatLocked={chatLocked}
           messages={messages}
-          currentUserId={currentUser.id}
+          outbox={outbox}
+          currentUser={currentUser}
+          isLive={connection === 'live'}
           chatContext={chatContext}
           chatInput={chatInput}
           onChatContextChange={onChatContextChange}
           onChatInputChange={onChatInputChange}
           onSendMessage={onSendMessage}
           onReaction={onReaction}
+          onRetryMessage={onRetryMessage}
+          onDeleteMessage={onDeleteMessage}
         />
       </div>
     </div>

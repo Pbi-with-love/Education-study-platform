@@ -1,9 +1,11 @@
 import React from 'react';
-import LandingNav from '../features/landing/LandingNav';
-import LandingHero from '../features/landing/LandingHero';
-import LandingFeatures from '../features/landing/LandingFeatures';
-import LandingCta from '../features/landing/LandingCta';
-import LandingFooter from '../features/landing/LandingFooter';
+import {
+  LandingCta,
+  LandingFeatures,
+  LandingFooter,
+  LandingHero,
+  LandingNav,
+} from '../features/landing';
 import type { AuthUser } from '@nexus/contracts';
 
 interface LandingProps {

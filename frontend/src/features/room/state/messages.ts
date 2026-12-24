@@ -12,6 +12,7 @@ export const ROOM_MESSAGES = {
   DEFAULT_LOBBY: 'Choose a room from your history or create a fresh session.',
   ACK_TIMEOUT: 'Request timed out. Please try again.',
   ACK_DROPPED: 'Connection lost before the server could respond.',
+  UNCONFIRMED_MESSAGE: 'We could not confirm this message.',
 } as const;
 
 export const RECONNECT_REFUSAL_BY_CODE: Record<string, string> = {

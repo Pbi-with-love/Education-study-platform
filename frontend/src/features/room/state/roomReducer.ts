@@ -13,6 +13,13 @@ import { getMemberRemovedMessage, ROOM_MESSAGES } from './messages';
 
 export type ConnectionState = 'idle' | 'joining' | 'live' | 'reconnecting';
 
+export interface OutboxMessage {
+  localId: string;
+  body: string;
+  state: 'sending' | 'failed';
+  reason?: string;
+}
+
 export interface RoomMessage extends ChatMessage {
   reactions: ReactionItem[];
 }
@@ -71,6 +78,11 @@ export type RoomAction =
     }
   | { type: 'STAY_ENDED'; statusText?: string }
   | { type: 'SET_STATUS_TEXT'; statusText: string }
+  | { type: 'OUTBOX_ENQUEUE'; localId: string; body: string }
+  | { type: 'OUTBOX_ACK_OK'; localId: string; message?: ChatMessage }
+  | { type: 'OUTBOX_ACK_FAIL'; localId: string; reason: string }
+  | { type: 'OUTBOX_RETRY'; oldLocalId: string; newLocalId: string }
+  | { type: 'OUTBOX_DELETE'; localId: string }
   | QueuedRoomEvent;
 
 export interface RoomState {
@@ -84,6 +96,8 @@ export interface RoomState {
   clockOffsetMs: number;
   participants: LiveParticipant[];
   messages: RoomMessage[];
+  outbox: OutboxMessage[];
+  knownMessageIdsBeforeDrop: string[];
   controllerUserId: string | null;
   statusText: string;
   eventQueue: QueuedRoomEvent[];
@@ -101,6 +115,8 @@ export const initialRoomState: RoomState = {
   clockOffsetMs: 0,
   participants: [],
   messages: [],
+  outbox: [],
+  knownMessageIdsBeforeDrop: [],
   controllerUserId: null,
   statusText: ROOM_MESSAGES.DEFAULT_LOBBY,
   eventQueue: [],
@@ -193,6 +209,57 @@ function mergeMessages(
   return [...older, ...incoming];
 }
 
+function consumeMatchingPendingOutbox(
+  outbox: OutboxMessage[],
+  incoming: Pick<ChatMessage, 'body' | 'senderUserId'>,
+  myUserId: string | null,
+): OutboxMessage[] {
+  if (!myUserId || incoming.senderUserId !== myUserId) {
+    return outbox;
+  }
+  const idx = outbox.findIndex((item) => item.state === 'sending' && item.body === incoming.body);
+  if (idx < 0) {
+    return outbox;
+  }
+  return [...outbox.slice(0, idx), ...outbox.slice(idx + 1)];
+}
+
+function reconcileOutboxOnSnapshot(
+  outbox: OutboxMessage[],
+  snapshotMessages: RoomSnapshot['messages'],
+  knownIdsBeforeDrop: string[],
+  myUserId: string | null,
+): OutboxMessage[] {
+  const knownIds = new Set(knownIdsBeforeDrop);
+  const newCountsByBody = new Map<string, number>();
+  if (myUserId) {
+    for (const msg of snapshotMessages) {
+      if (msg.senderUserId === myUserId && !knownIds.has(msg.id)) {
+        newCountsByBody.set(msg.body, (newCountsByBody.get(msg.body) ?? 0) + 1);
+      }
+    }
+  }
+
+  const nextOutbox: OutboxMessage[] = [];
+  for (const item of outbox) {
+    if (item.state !== 'sending') {
+      nextOutbox.push(item);
+      continue;
+    }
+    const count = newCountsByBody.get(item.body) ?? 0;
+    if (count > 0) {
+      newCountsByBody.set(item.body, count - 1);
+    } else {
+      nextOutbox.push({
+        ...item,
+        state: 'failed',
+        reason: ROOM_MESSAGES.UNCONFIRMED_MESSAGE,
+      });
+    }
+  }
+  return nextOutbox;
+}
+
 function applyLiveEvent(state: RoomState, action: QueuedRoomEvent): RoomState {
   if (!state.room || action.payload.roomId !== state.room.id) {
     return state;
@@ -258,6 +325,7 @@ function applyLiveEvent(state: RoomState, action: QueuedRoomEvent): RoomState {
       return {
         ...state,
         messages: [...state.messages, { ...action.payload, reactions: [] }],
+        outbox: consumeMatchingPendingOutbox(state.outbox, action.payload, state.myUserId),
       };
     }
 
@@ -313,7 +381,15 @@ export function roomReducer(state: RoomState, action: RoomAction): RoomState {
 
     case 'CONNECTION_DROPPED': {
       if (!state.room) return state;
-      return { ...state, connection: 'reconnecting', eventQueue: [] };
+      return {
+        ...state,
+        connection: 'reconnecting',
+        eventQueue: [],
+        knownMessageIdsBeforeDrop:
+          state.connection === 'reconnecting'
+            ? state.knownMessageIdsBeforeDrop
+            : state.messages.map((m) => m.id),
+      };
     }
 
     case 'SNAPSHOT_APPLIED': {
@@ -337,6 +413,14 @@ export function roomReducer(state: RoomState, action: RoomAction): RoomState {
 
       const incomingMessages = normalizeSnapshotMessages(snapshot.messages);
       const mergedMessages = mergeMessages(state.messages, incomingMessages, wasReconnecting);
+      const nextOutbox = wasReconnecting
+        ? reconcileOutboxOnSnapshot(
+            state.outbox,
+            snapshot.messages,
+            state.knownMessageIdsBeforeDrop,
+            state.myUserId,
+          )
+        : state.outbox;
 
       let next: RoomState = {
         ...state,
@@ -348,6 +432,8 @@ export function roomReducer(state: RoomState, action: RoomAction): RoomState {
         clockOffsetMs: snapshot.serverTime - receivedAt,
         participants: dedupeParticipants(snapshot.participants),
         messages: mergedMessages,
+        outbox: nextOutbox,
+        knownMessageIdsBeforeDrop: [],
         controllerUserId: snapshot.controllerUserId,
         statusText,
         eventQueue: [],
@@ -397,6 +483,66 @@ export function roomReducer(state: RoomState, action: RoomAction): RoomState {
       return { ...state, statusText: action.statusText };
     }
 
+    case 'OUTBOX_ENQUEUE': {
+      if (!state.room) return state;
+      return {
+        ...state,
+        outbox: [
+          ...state.outbox,
+          { localId: action.localId, body: action.body, state: 'sending' },
+        ],
+      };
+    }
+
+    case 'OUTBOX_ACK_OK': {
+      if (!state.room) return state;
+      const outbox = state.outbox.filter((item) => item.localId !== action.localId);
+      if (
+        action.message &&
+        !state.messages.some((m) => m.id === action.message?.id)
+      ) {
+        return {
+          ...state,
+          outbox,
+          messages: [...state.messages, { ...action.message, reactions: [] }],
+        };
+      }
+      return { ...state, outbox };
+    }
+
+    case 'OUTBOX_ACK_FAIL': {
+      if (!state.room) return state;
+      let changed = false;
+      const outbox = state.outbox.map((item) => {
+        if (item.localId === action.localId && item.state === 'sending') {
+          changed = true;
+          return { ...item, state: 'failed' as const, reason: action.reason };
+        }
+        return item;
+      });
+      return changed ? { ...state, outbox } : state;
+    }
+
+    case 'OUTBOX_RETRY': {
+      if (!state.room) return state;
+      const idx = state.outbox.findIndex(
+        (item) => item.localId === action.oldLocalId && item.state === 'failed',
+      );
+      if (idx < 0) return state;
+      const item = state.outbox[idx];
+      const rest = [...state.outbox.slice(0, idx), ...state.outbox.slice(idx + 1)];
+      return {
+        ...state,
+        outbox: [...rest, { localId: action.newLocalId, body: item.body, state: 'sending' }],
+      };
+    }
+
+    case 'OUTBOX_DELETE': {
+      if (!state.room) return state;
+      const outbox = state.outbox.filter((item) => item.localId !== action.localId);
+      return outbox.length === state.outbox.length ? state : { ...state, outbox };
+    }
+
     default: {
       if (!state.room || action.payload.roomId !== state.room.id) {
         return state;
@@ -425,6 +571,10 @@ export function selectCanControl(state: RoomState): boolean {
 
 export function selectIsHost(state: RoomState): boolean {
   return Boolean(state.room && state.myUserId && state.room.hostUserId === state.myUserId);
+}
+
+export function selectChatLocked(state: RoomState): boolean {
+  return state.phase === 'PROBLEM' && !state.isLurking;
 }
 
 export function selectVisibleCount(state: RoomState): number {

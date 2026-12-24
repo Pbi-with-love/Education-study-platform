@@ -34,7 +34,6 @@ export function useWebRtc({
 
   const socketRef = useRef(socket);
   const roomIdRef = useRef(roomId);
-  const localStreamRefRef = useRef(localStreamRef);
   const onRemoteStreamRef = useRef(onRemoteStream);
   const onPeerDisconnectedRef = useRef(onPeerDisconnected);
   const participantsRef = useRef(participants);
@@ -43,7 +42,6 @@ export function useWebRtc({
 
   socketRef.current = socket;
   roomIdRef.current = roomId;
-  localStreamRefRef.current = localStreamRef;
   onRemoteStreamRef.current = onRemoteStream;
   onPeerDisconnectedRef.current = onPeerDisconnected;
   participantsRef.current = participants;
@@ -142,7 +140,7 @@ export function useWebRtc({
       cancelRepairTimer(targetSocketId);
 
       const pc = new RTCPeerConnection(rtcConfig);
-      const localStream = localStreamRefRef.current.current;
+      const localStream = localStreamRef.current;
 
       if (localStream) {
         localStream.getTracks().forEach((track) => pc.addTrack(track, localStream));
@@ -185,7 +183,7 @@ export function useWebRtc({
       peersRef.current.set(targetSocketId, pc);
       return pc;
     },
-    [cancelRepairTimer, closePeer, scheduleRepairFor],
+    [cancelRepairTimer, closePeer, localStreamRef, scheduleRepairFor],
   );
 
   const initiateOffer = useCallback(

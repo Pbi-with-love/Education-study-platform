@@ -4,28 +4,13 @@ import type {
   ReactionType,
   RoomPhase,
 } from '@nexus/contracts';
-import type { CreateRoomFormState, QuizQuestion } from './types';
+import type { CreateRoomFormState } from './types';
 
 export const initialCreateForm: CreateRoomFormState = {
   title: '',
   topic: '',
   description: '',
 };
-
-export const QUIZ_QUESTIONS: QuizQuestion[] = [
-  {
-    q: 'What was the most important concept discussed today?',
-    options: ['Time Complexity', 'Space Complexity', 'Algorithm Design', 'Data Structures'],
-  },
-  {
-    q: 'Rate your confidence level after this session:',
-    options: ['Much more confident', 'Slightly better', 'Still confused', 'Need more practice'],
-  },
-  {
-    q: 'What will you practice next?',
-    options: ['More problems', 'Read theory', 'Try implementation', 'Review notes'],
-  },
-];
 
 export const rtcConfig: RTCConfiguration = {
   iceServers: [{ urls: 'stun:stun.l.google.com:19302' }],

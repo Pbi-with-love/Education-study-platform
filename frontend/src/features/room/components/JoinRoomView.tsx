@@ -1,6 +1,5 @@
 import React from 'react';
 import { AlertCircle } from 'lucide-react';
-import { Page } from '../../../components/layout/Page';
 import { Button } from '../../../components/ui/button';
 import { Card } from '../../../components/ui/card';
 
@@ -18,8 +17,7 @@ export const JoinRoomView: React.FC<JoinRoomViewProps> = ({
   onBackToRooms,
 }) => {
   return (
-    <Page className="pt-12 md:pt-16">
-      <Card className="max-w-[560px] mx-auto space-y-6">
+    <Card className="max-w-[560px] mx-auto space-y-6">
         <div className="space-y-2">
           <p className="text-sm text-fg-muted">Study Room</p>
           <h2 className="text-2xl font-display font-bold text-fg">Ready to join this room?</h2>
@@ -58,6 +56,5 @@ export const JoinRoomView: React.FC<JoinRoomViewProps> = ({
           </Button>
         </div>
       </Card>
-    </Page>
   );
 };

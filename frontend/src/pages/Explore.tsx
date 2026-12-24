@@ -9,9 +9,11 @@ import {
 import { Page, PageHeader } from '../components/layout/Page';
 import { Button } from '../components/ui/button';
 import { Card } from '../components/ui/card';
-import TrendingTopicsSection from '../features/explore/TrendingTopicsSection';
-import ActiveRoomsSection from '../features/explore/ActiveRoomsSection';
-import KnowledgeFeedSection from '../features/explore/KnowledgeFeedSection';
+import {
+  ActiveRoomsSection,
+  KnowledgeFeedSection,
+  TrendingTopicsSection,
+} from '../features/explore';
 import type { AuthUser } from '@nexus/contracts';
 import type { ScreenId } from '../types/ui';
 

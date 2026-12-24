@@ -13,7 +13,6 @@ import {
   Users,
 } from 'lucide-react';
 import type { LastSessionRoom, Room } from '@nexus/contracts';
-import { Page } from '../../../components/layout/Page';
 import { Badge } from '../../../components/ui/badge';
 import { Button } from '../../../components/ui/button';
 import { Card } from '../../../components/ui/card';
@@ -57,8 +56,7 @@ export const StudyLobby: React.FC<StudyLobbyProps> = ({
   onEnterRoom,
 }) => {
   return (
-    <Page>
-      <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_400px] gap-6 md:gap-8 items-start">
+    <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_400px] gap-6 md:gap-8 items-start">
         {lastSession && (
           <section className="xl:col-start-1 min-w-0">
             <Card className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -329,7 +327,6 @@ export const StudyLobby: React.FC<StudyLobbyProps> = ({
             )}
           </Card>
         </section>
-      </div>
-    </Page>
+    </div>
   );
 };

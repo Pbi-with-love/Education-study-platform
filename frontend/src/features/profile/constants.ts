@@ -7,7 +7,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 
-export interface VirtualDeskItem {
+interface VirtualDeskItem {
   emoji: string;
   label: string;
   required: number;
@@ -21,7 +21,7 @@ export interface EditProfileForm {
   bio: string;
 }
 
-export type RarityBadgeVariant = 'neutral' | 'accent' | 'primary' | 'warning';
+type RarityBadgeVariant = 'neutral' | 'accent' | 'primary' | 'warning';
 
 export function getRarityBadgeVariant(rarity?: string | null): RarityBadgeVariant {
   if (rarity === 'rare') return 'accent';
