@@ -41,6 +41,7 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
+      - run: npm run lint -w backend && npm run lint -w @nexus/contracts
       - run: npm run typecheck -w backend
       - run: npm test -w backend
 

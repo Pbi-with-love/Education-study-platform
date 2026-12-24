@@ -1,5 +1,7 @@
-import type { RequestHandler } from 'express';
-
+import { Router, type RequestHandler, type Response } from 'express';
+import { route } from '../../platform/http.ts';
+import type { createProfileService } from './profile.ts';
+import { REFRESH_TTL_SECONDS } from './tokens.ts';
 import type { AuthService } from './service.ts';
 function createAuthenticate(auth: AuthService): RequestHandler {
   return async (req, res, next) => {
@@ -33,10 +35,6 @@ function createAuthenticate(auth: AuthService): RequestHandler {
   };
 }
 
-import { Router, type Response } from 'express';
-import { route } from '../../platform/http.ts';
-import type { createProfileService } from './profile.ts';
-import { REFRESH_TTL_SECONDS } from './tokens.ts';
 export function createHttp(
   auth: AuthService,
   profile: ReturnType<typeof createProfileService>,
