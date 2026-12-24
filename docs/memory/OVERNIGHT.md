@@ -35,3 +35,5 @@ Stretch target 25 of 34 insights by morning, run on the normal cycle without ask
 - Nobody reads a report about a room host without moderators, or about a group owner: the system has no admin role. The user must decide.
 - 04:50: backend switched to the fallback flow (user agreed): Codex had 10% of its 5-hour window left, 74% of the week. From 016 on, separate Sonnet 5.6 workers write tests, implement and verify; Opus reviews. Back to Astra after the window resets at 08:11.
 - Spec 015b failed review twice (stale cookie could log B in as A, correct logins could lock the IP, a silent Redis hung logins). A fresh Claude Sonnet 5.6 worker has the last fix.
+- 05:20: spec 015b failed a third time (a silent Redis handshake is never dropped); the user approved one more fix round.
+- The user saw the app and finds the UI weak: spec 031b is a full redesign by Neon with the ui-ux-pro-max design and ui-styling skills and the taste skill, after 031 and before 022.
