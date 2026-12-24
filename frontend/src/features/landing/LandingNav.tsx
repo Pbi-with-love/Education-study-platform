@@ -16,52 +16,55 @@ const LandingNav: React.FC<LandingNavProps> = ({
   onOpenLogin,
   onLogout,
 }) => (
-  <nav className="fixed top-0 w-full h-20 flex items-center justify-between px-6 md:px-12 z-50 bg-black/20 backdrop-blur-md border-b border-white/5">
-    <div className="flex items-center gap-2">
-      <div className="w-8 h-8 bg-blue-500 rounded-lg flex items-center justify-center">
-        <Zap size={18} className="fill-white" aria-hidden="true" />
+  <nav className="bg-surface border-b border-line sticky top-0 z-40">
+    <div className="mx-auto max-w-7xl px-4 md:px-6 lg:px-8 h-16 flex items-center justify-between gap-2 sm:gap-4">
+      <div className="flex items-center gap-2 sm:gap-3">
+        <div
+          data-gradient="mark"
+          className="size-11 rounded-xl bg-gradient-to-br from-primary to-accent text-primary-ink flex items-center justify-center shrink-0"
+        >
+          <Zap size={20} aria-hidden="true" />
+        </div>
+        <span className="font-display font-bold text-xl text-fg">NEXUS</span>
       </div>
-      <span className="font-display font-bold text-xl tracking-tighter">NEXUS</span>
-    </div>
 
-    <div className="flex items-center gap-2 sm:gap-4">
-      {currentUser ? (
-        <>
-          <Button
-            type="button"
-            variant="secondary"
-            onClick={onLogout}
-            className="h-auto min-h-11 px-5 py-2.5 rounded-full font-bold text-sm cursor-pointer"
-          >
-            Logout
-          </Button>
-          <Button
-            type="button"
-            onClick={onStart}
-            className="h-auto min-h-11 px-6 py-2.5 bg-[#5555E6] text-white rounded-full hover:bg-[#4747D6] font-bold text-sm cursor-pointer"
-          >
-            Enter App
-          </Button>
-        </>
-      ) : (
-        <>
-          <Button
-            type="button"
-            variant="secondary"
-            onClick={onOpenLogin}
-            className="h-auto min-h-11 px-5 py-2.5 rounded-full font-bold text-sm cursor-pointer"
-          >
-            Login
-          </Button>
-          <Button
-            type="button"
-            onClick={onOpenLogin}
-            className="h-auto min-h-11 px-6 py-2.5 bg-[#5555E6] text-white rounded-full hover:bg-[#4747D6] font-bold text-sm cursor-pointer"
-          >
-            Join Now
-          </Button>
-        </>
-      )}
+      <div className="flex items-center gap-2 sm:gap-4">
+        {currentUser ? (
+          <>
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={onLogout}
+            >
+              Logout
+            </Button>
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={onStart}
+            >
+              Enter App
+            </Button>
+          </>
+        ) : (
+          <>
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={onOpenLogin}
+            >
+              Login
+            </Button>
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={onOpenLogin}
+            >
+              Join Now
+            </Button>
+          </>
+        )}
+      </div>
     </div>
   </nav>
 );

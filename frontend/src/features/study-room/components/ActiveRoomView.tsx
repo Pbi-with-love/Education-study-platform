@@ -60,7 +60,7 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
   const chatLocked = roomSocket.roomPhase === 'PROBLEM' && !isLurking;
 
   return (
-    <div className="h-[calc(100vh-80px)] flex flex-col overflow-hidden pb-32 md:pb-0">
+    <div className="h-[calc(100dvh-var(--topbar-h))] flex flex-col overflow-hidden pb-32 md:pb-0">
       <QuizModal
         open={isActive && showQuizModal}
         quizSubmitted={quizSubmitted}

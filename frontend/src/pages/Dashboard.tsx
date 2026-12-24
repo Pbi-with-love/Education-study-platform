@@ -2,13 +2,14 @@ import React from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { motion } from 'motion/react';
 import {
-  Sparkles,
-  ChevronRight,
+  Activity,
+  AlertCircle,
   BrainCircuit,
-  Trophy,
+  Clock,
   Flame,
-  MessageSquare,
   LoaderCircle,
+  MessageSquare,
+  Trophy,
   Users,
   Zap,
   type LucideIcon,
@@ -19,6 +20,9 @@ import {
   userProfileQueryOptions,
   userSkillTreeQueryOptions,
 } from '../services/queries';
+import { Page, PageHeader } from '../components/layout/Page';
+import { Badge } from '../components/ui/badge';
+import { Card } from '../components/ui/card';
 import type {
   AuthUser,
   SkillNode,
@@ -38,9 +42,7 @@ interface WeeklyChartPoint {
 interface StatCard {
   label: string;
   value: string | number;
-  sub: string;
   icon: LucideIcon;
-  color: string;
 }
 
 const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] as const;
@@ -55,6 +57,12 @@ function getTopTopic(skills: SkillNode[]): SkillNode | null {
     (best, s) => (s.proficiencyScore > (best?.proficiencyScore ?? 0) ? s : best),
     null,
   );
+}
+
+function getCategoryBadgeVariant(category?: string | null): 'primary' | 'accent' | 'neutral' {
+  if (category === 'programming') return 'primary';
+  if (category === 'engineering') return 'accent';
+  return 'neutral';
 }
 
 export function buildWeeklyChart(weeklyMinutes: WeeklyMinutesItem[]): WeeklyChartPoint[] {
@@ -74,13 +82,6 @@ export function buildWeeklyChart(weeklyMinutes: WeeklyMinutesItem[]): WeeklyChar
     return { label, value: val, pct: Math.round((val / maxMin) * 100) };
   });
 }
-
-const CATEGORY_COLORS: Record<string, string> = {
-  programming: 'bg-blue-500/20 text-blue-300',
-  engineering: 'bg-purple-500/20 text-purple-300',
-  'data-science': 'bg-cyan-500/20 text-cyan-300',
-  default: 'bg-white/10 text-fg-muted',
-};
 
 const Dashboard: React.FC<DashboardProps> = ({ currentUser: _currentUser }) => {
   const metricsQuery = useQuery(userMetricsQueryOptions);
@@ -106,171 +107,205 @@ const Dashboard: React.FC<DashboardProps> = ({ currentUser: _currentUser }) => {
   const focusMinutes = metrics?.focusMinutes ?? 0;
   const totalHours = minutesToHours(totalMinutes);
   const focusHours = minutesToHours(focusMinutes);
+  const collabHours = minutesToHours(Math.max(0, totalMinutes - focusMinutes));
+  const focusPct = totalMinutes > 0 ? Math.round((focusMinutes / totalMinutes) * 100) : 0;
+  const collabPct =
+    totalMinutes > 0 ? Math.round(((totalMinutes - focusMinutes) / totalMinutes) * 100) : 0;
   const topTopic = getTopTopic(skills);
   const weekSessions = (metrics?.weeklyMinutes || []).filter((w) => w.minutes > 0).length;
 
   const statCards: StatCard[] = [
-    { label: 'Rooms Joined', value: metrics?.roomsJoined ?? '—', sub: 'Total sessions', icon: Users, color: 'text-blue-400' },
-    { label: 'Messages Sent', value: metrics?.messagesSent ?? '—', sub: 'Contributions', icon: MessageSquare, color: 'text-purple-400' },
-    { label: 'Achievements', value: achievements.length, sub: 'Unlocked', icon: Trophy, color: 'text-yellow-400' },
-    { label: 'Current Streak', value: metrics?.currentStreak ?? 0, sub: 'Days', icon: Flame, color: 'text-orange-400' },
+    { label: 'Rooms Joined', value: metrics?.roomsJoined ?? '—', icon: Users },
+    { label: 'Messages Sent', value: metrics?.messagesSent ?? '—', icon: MessageSquare },
+    { label: 'Achievements', value: achievements.length, icon: Trophy },
+    { label: 'Current Streak', value: metrics?.currentStreak ?? 0, icon: Flame },
   ];
 
   if (isPending) {
     return (
-      <div className="p-8 flex items-center justify-center min-h-[40vh]">
-        <LoaderCircle className="animate-spin text-blue-400" size={32} />
-      </div>
+      <Page>
+        <div className="flex items-center justify-center py-24">
+          <LoaderCircle className="animate-spin text-primary" size={24} />
+        </div>
+      </Page>
     );
   }
 
   return (
-    <div className="p-4 md:p-8 pb-24 md:pb-8">
-      <header className="flex flex-col sm:flex-row items-start sm:items-center justify-between mb-8 md:mb-12 gap-4 sm:gap-0">
-        <div>
-          <h2 className="text-3xl md:text-4xl font-display font-bold mb-2">Weekly Wrap</h2>
-          <p className="text-fg-muted text-sm md:text-base">
-            Welcome back{profile?.displayName ? `, ${profile.displayName}` : ''}. Here are your study metrics.
-          </p>
-        </div>
-        <button type="button" className="w-full sm:w-auto px-6 py-3 glass rounded-xl flex items-center justify-center gap-2 font-bold hover:bg-white/10 transition-all">
-          <Sparkles size={18} className="text-blue-400" /> Generate Report
-        </button>
-      </header>
+    <Page>
+      <PageHeader
+        title="Weekly Wrap"
+        description={`Welcome back${profile?.displayName ? `, ${profile.displayName}` : ''}. Here are your study metrics.`}
+      />
 
       {hasError && (
-        <div className="mb-6 glass rounded-2xl p-4 text-red-300 text-sm">Failed to load dashboard data.</div>
+        <div className="bg-danger-tint text-danger rounded-2xl p-4 flex items-center gap-3 mb-6">
+          <AlertCircle size={20} className="shrink-0" />
+          <p className="text-sm">Failed to load dashboard data.</p>
+        </div>
       )}
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 md:gap-8 mb-6 md:mb-8">
-        <div className="glass rounded-3xl p-6 md:p-8 lg:col-span-2">
-          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between mb-8 gap-4 sm:gap-0">
-            <h3 className="text-lg md:text-xl font-bold">Study Velocity</h3>
-            <div className="flex gap-2">
-              <span className="px-3 py-1 rounded-full bg-blue-500/20 text-blue-400 text-[10px] font-bold">
-                {weekSessions} days active
-              </span>
-              <span className="px-3 py-1 rounded-full bg-purple-500/20 text-purple-400 text-[10px] font-bold">
-                {achievements.length} achievements
-              </span>
-            </div>
-          </div>
-          <div className="h-48 md:h-64 flex items-end justify-between gap-2 md:gap-4">
-            {chartData.map((day, i) => (
-              <div key={i} className="flex-1 h-full flex flex-col items-center gap-3 md:gap-4">
-                <div className="flex-1 min-h-0 w-full flex items-end">
-                  <motion.div
-                    initial={{ height: 0 }}
-                    animate={{ height: `${Math.max(day.pct, 2)}%` }}
-                    transition={{ duration: 1, delay: i * 0.1 }}
-                    className={`w-full rounded-t-lg md:rounded-t-xl bg-gradient-to-t ${day.pct > 60 ? 'from-blue-600 to-blue-400' : 'from-white/5 to-white/10'}`}
-                  />
+      <div className="space-y-8 md:space-y-12">
+        <section>
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 md:gap-6 items-stretch">
+            <Card className="lg:col-span-2 flex flex-col justify-between gap-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <h3 className="text-xl font-display font-bold text-fg flex items-center gap-2">
+                  <Activity className="text-accent shrink-0" size={20} />
+                  Study Velocity
+                </h3>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Badge variant="neutral">{weekSessions} days active</Badge>
+                  <Badge variant="neutral">{achievements.length} achievements</Badge>
                 </div>
-                <span className="text-[8px] md:text-[10px] font-bold text-fg-subtle uppercase">{day.label}</span>
               </div>
-            ))}
-          </div>
-        </div>
 
-        <div className="glass rounded-3xl p-6 md:p-8 flex flex-col justify-between min-h-[300px]">
-          <div>
-            <h3 className="text-lg md:text-xl font-bold mb-2">Total Focus</h3>
-            <p className="text-3xl md:text-4xl font-display font-bold text-blue-400">
-              {totalHours} <span className="text-base md:text-lg text-fg-muted">Hrs</span>
-            </p>
-            <p className="text-[10px] md:text-xs text-green-400 mt-2 flex items-center gap-1">
-              <ChevronRight size={12} className="-rotate-90" /> All-time study hours
-            </p>
-          </div>
-          <div className="space-y-4 mt-8 lg:mt-0">
-            <div className="flex items-center justify-between text-xs md:text-sm">
-              <span className="text-fg-muted">Deep Work</span>
-              <span className="font-bold">{focusHours}h</span>
-            </div>
-            <div className="w-full h-1.5 bg-white/5 rounded-full overflow-hidden">
-              <div
-                className="h-full bg-blue-500 transition-all duration-1000"
-                style={{ width: `${totalMinutes > 0 ? Math.round((focusMinutes / totalMinutes) * 100) : 0}%` }}
-              />
-            </div>
-            <div className="flex items-center justify-between text-xs md:text-sm">
-              <span className="text-fg-muted">Collaborative</span>
-              <span className="font-bold">{minutesToHours(Math.max(0, totalMinutes - focusMinutes))}h</span>
-            </div>
-            <div className="w-full h-1.5 bg-white/5 rounded-full overflow-hidden">
-              <div
-                className="h-full bg-purple-500 transition-all duration-1000"
-                style={{ width: `${totalMinutes > 0 ? Math.round(((totalMinutes - focusMinutes) / totalMinutes) * 100) : 0}%` }}
-              />
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 md:gap-6 mb-6 md:mb-8">
-        {statCards.map((stat, i) => (
-          <div key={i} className="glass rounded-2xl p-4 md:p-6">
-            <div className="flex items-center justify-between mb-4">
-              <stat.icon className={stat.color} size={18} />
-              <span className="text-[8px] md:text-[10px] font-bold text-fg-subtle uppercase tracking-widest">Live</span>
-            </div>
-            <p className="text-xl md:text-2xl font-display font-bold">{stat.value}</p>
-            <p className="text-[10px] md:text-xs text-fg-muted truncate">{stat.label}</p>
-          </div>
-        ))}
-      </div>
-
-      <div className="glass rounded-3xl p-6 md:p-8 mb-6 md:mb-8">
-        <div className="flex items-center gap-3 mb-6">
-          <BrainCircuit className="text-blue-400" size={20} />
-          <h3 className="text-lg md:text-xl font-bold">Skill Tree</h3>
-        </div>
-        {skills.length === 0 ? (
-          <p className="text-fg-muted text-sm">Join study rooms to build your skill tree.</p>
-        ) : (
-          <div className="space-y-4">
-            {skills.map((skill, i) => {
-              const pct = Math.min(100, Math.round(skill.proficiencyScore));
-              const catColor = CATEGORY_COLORS[skill.category] || CATEGORY_COLORS.default;
-              return (
-                <div key={i}>
-                  <div className="flex items-center justify-between mb-2">
-                    <div className="flex items-center gap-3">
-                      <span className="font-semibold text-sm">{skill.name}</span>
-                      <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${catColor}`}>{skill.category}</span>
+              <div className="h-48 flex items-end justify-between gap-2 md:gap-4">
+                {chartData.map((day, i) => (
+                  <div key={day.label} className="flex-1 h-full flex flex-col items-center gap-2">
+                    <div className="flex-1 min-h-0 w-full flex items-end">
+                      <motion.div
+                        data-gradient="chart"
+                        initial={{ height: 0 }}
+                        animate={{ height: `${Math.max(day.pct, 2)}%` }}
+                        transition={{ duration: 0.6, delay: i * 0.05 }}
+                        className="w-full rounded-t-xl bg-gradient-to-t from-primary-tint to-primary"
+                      />
                     </div>
-                    <span className="text-xs font-bold text-fg-muted">{pct}%</span>
+                    <span className="text-xs text-fg-muted">{day.label}</span>
                   </div>
-                  <div className="w-full h-2 bg-white/5 rounded-full overflow-hidden">
-                    <motion.div
-                      initial={{ width: 0 }}
-                      animate={{ width: `${pct}%` }}
-                      transition={{ duration: 1, delay: i * 0.1 }}
-                      className="h-full rounded-full bg-gradient-to-r from-blue-600 to-purple-500"
+                ))}
+              </div>
+            </Card>
+
+            <Card className="flex flex-col justify-between gap-4">
+              <h3 className="text-xl font-display font-bold text-fg flex items-center gap-2">
+                <Clock className="text-accent shrink-0" size={20} />
+                Total Focus
+              </h3>
+
+              <div className="space-y-1">
+                <p className="text-3xl font-bold tabular-nums text-fg">
+                  {totalHours} <span className="text-sm font-normal text-fg-muted">Hrs</span>
+                </p>
+                <p className="text-sm text-fg-muted">All-time study hours</p>
+              </div>
+
+              <div className="space-y-3">
+                <div className="space-y-1">
+                  <div className="flex items-center justify-between text-sm">
+                    <span className="text-fg-muted">Deep Work</span>
+                    <span className="font-bold tabular-nums text-fg">{focusHours}h</span>
+                  </div>
+                  <div className="w-full h-2 bg-surface-3 rounded-full overflow-hidden">
+                    <div
+                      className="h-full rounded-full bg-primary"
+                      style={{ width: `${focusPct}%` }}
                     />
                   </div>
                 </div>
-              );
-            })}
-          </div>
-        )}
-      </div>
 
-      <div className="glass rounded-3xl p-6 md:p-8 border border-blue-500/20">
-        <div className="flex items-center gap-3 mb-4">
-          <Zap className="text-yellow-400" size={20} />
-          <h3 className="text-lg font-bold">Recap</h3>
-          <span className="px-2 py-0.5 rounded-full bg-blue-500/20 text-blue-300 text-[10px] font-bold uppercase">Smart Insights</span>
-        </div>
-        <p className="text-white/70 text-sm leading-relaxed">
-          {weekSessions > 0
-            ? `Based on your ${weekSessions} active session${weekSessions !== 1 ? 's' : ''} this week, you're making real progress${topTopic ? ` in ${topTopic.name}` : ''}. Keep up the momentum! 🔥`
-            : profile
-            ? `Welcome back, ${profile.displayName || profile.username}! You're Level ${profile.level || 1} with ${profile.reputationScore || 0} reputation XP. Join a study room to build your skill tree and earn more achievements.`
-            : 'Start your first study session to get personalized insights based on your progress.'}
-        </p>
+                <div className="space-y-1">
+                  <div className="flex items-center justify-between text-sm">
+                    <span className="text-fg-muted">Collaborative</span>
+                    <span className="font-bold tabular-nums text-fg">{collabHours}h</span>
+                  </div>
+                  <div className="w-full h-2 bg-surface-3 rounded-full overflow-hidden">
+                    <div
+                      className="h-full rounded-full bg-accent"
+                      style={{ width: `${collabPct}%` }}
+                    />
+                  </div>
+                </div>
+              </div>
+            </Card>
+          </div>
+        </section>
+
+        <section>
+          <Card className="p-0 md:p-0 overflow-hidden">
+            <div className="grid grid-cols-2 lg:grid-cols-4">
+              {statCards.map((stat, i) => {
+                const dividerClasses = [
+                  i % 2 === 1 ? 'border-l border-line' : '',
+                  i === 2 ? 'lg:border-l lg:border-line' : '',
+                  i >= 2 ? 'border-t border-line lg:border-t-0' : '',
+                ]
+                  .filter(Boolean)
+                  .join(' ');
+                return (
+                  <div key={stat.label} className={`p-4 md:p-6 space-y-2 ${dividerClasses}`}>
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="text-2xl font-bold tabular-nums text-fg">{stat.value}</p>
+                      <stat.icon className="text-fg-muted shrink-0" size={16} aria-hidden="true" />
+                    </div>
+                    <p className="text-sm text-fg-muted">{stat.label}</p>
+                  </div>
+                );
+              })}
+            </div>
+          </Card>
+        </section>
+
+        <section>
+          <Card className="space-y-4">
+            <h3 className="text-xl font-display font-bold text-fg flex items-center gap-2">
+              <BrainCircuit className="text-accent shrink-0" size={20} />
+              Skill Tree
+            </h3>
+
+            {skills.length === 0 ? (
+              <p className="text-sm text-fg-muted">Join study rooms to build your skill tree.</p>
+            ) : (
+              <div className="space-y-4">
+                {skills.map((skill, i) => {
+                  const pct = Math.min(100, Math.round(skill.proficiencyScore));
+                  return (
+                    <div key={skill.slug || i} className="space-y-2">
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="flex flex-wrap items-center gap-2 min-w-0 flex-1">
+                          <span className="text-base font-bold text-fg break-words min-w-0">
+                            {skill.name}
+                          </span>
+                          <Badge variant={getCategoryBadgeVariant(skill.category)}>
+                            {skill.category}
+                          </Badge>
+                        </div>
+                        <span className="text-sm font-bold tabular-nums text-fg shrink-0">
+                          {pct}%
+                        </span>
+                      </div>
+                      <div className="w-full h-2 bg-surface-3 rounded-full overflow-hidden">
+                        <div
+                          className="h-full rounded-full bg-primary"
+                          style={{ width: `${pct}%` }}
+                        />
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </Card>
+        </section>
+
+        <section>
+          <Card className="space-y-4">
+            <h3 className="text-xl font-display font-bold text-fg flex items-center gap-2">
+              <Zap className="text-accent shrink-0" size={20} />
+              Recap
+            </h3>
+            <p className="text-sm text-fg-muted max-w-prose">
+              {weekSessions > 0
+                ? `Based on your ${weekSessions} active session${weekSessions !== 1 ? 's' : ''} this week, you're making real progress${topTopic ? ` in ${topTopic.name}` : ''}. Keep up the momentum! 🔥`
+                : profile
+                ? `Welcome back, ${profile.displayName || profile.username}! You're Level ${profile.level || 1} with ${profile.reputationScore || 0} reputation XP. Join a study room to build your skill tree and earn more achievements.`
+                : 'Start your first study session to get personalized insights based on your progress.'}
+            </p>
+          </Card>
+        </section>
       </div>
-    </div>
+    </Page>
   );
 };
 

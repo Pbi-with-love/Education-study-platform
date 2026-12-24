@@ -176,7 +176,7 @@ export const AppShell: React.FC = () => {
 
   return (
     <AppShellContext.Provider value={contextValue}>
-      <div className={showChrome ? 'min-h-screen flex' : undefined}>
+      <div className={showChrome ? 'min-h-dvh flex bg-surface' : undefined}>
         {showChrome && (
           <Sidebar
             currentScreen={currentScreen}
@@ -185,7 +185,7 @@ export const AppShell: React.FC = () => {
           />
         )}
 
-        <div className={showChrome ? 'flex-1 md:ml-20 min-w-0' : undefined}>
+        <div className={showChrome ? 'flex-1 min-w-0 flex flex-col' : undefined}>
           {showChrome && (
             <Topbar
               title={getPageTitle(currentScreen)}
@@ -200,7 +200,7 @@ export const AppShell: React.FC = () => {
 
           <div
             role={showChrome ? 'main' : undefined}
-            className={showChrome ? 'min-h-[calc(100vh-80px)]' : undefined}
+            className={showChrome ? 'min-h-[calc(100dvh-var(--topbar-h))]' : undefined}
           >
             {!showChrome ? (
               outlet

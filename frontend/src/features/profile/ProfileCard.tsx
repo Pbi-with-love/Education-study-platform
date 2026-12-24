@@ -1,5 +1,7 @@
 import React from 'react';
-import { motion } from 'motion/react';
+import { Badge } from '../../components/ui/badge';
+import { Button } from '../../components/ui/button';
+import { Card } from '../../components/ui/card';
 
 interface ProfileCardProps {
   displayName: string;
@@ -26,67 +28,51 @@ const ProfileCard: React.FC<ProfileCardProps> = ({
   achievementCount,
   onEditClick,
 }) => (
-  <div className="glass rounded-[30px] md:rounded-[40px] p-6 md:p-8 text-center relative overflow-hidden">
-    <div className="absolute top-0 left-0 w-full h-32 bg-gradient-to-br from-blue-500/20 to-purple-600/20 -z-10" />
-    <div className="w-24 h-24 md:w-32 md:h-32 rounded-full border-4 border-[#0A0A0A] bg-gradient-to-br from-orange-400 to-pink-500 mx-auto mb-4 md:mb-6 overflow-hidden shadow-2xl">
-      <img src={avatarUrl} alt={displayName} />
+  <Card className="space-y-6">
+    <div className="size-24 rounded-full bg-surface-3 border border-line overflow-hidden mx-auto">
+      <img src={avatarUrl} alt={displayName} className="size-full object-cover" />
     </div>
-    <div className="flex items-center justify-center gap-2 mb-1">
-      <h2 className="text-2xl md:text-3xl font-display font-bold">{displayName}</h2>
+
+    <div className="text-center space-y-2">
+      <h3 className="text-2xl font-display font-bold text-fg break-words">{displayName}</h3>
+      {headline && <p className="text-sm text-fg-muted break-words">{headline}</p>}
+      <div className="flex flex-wrap items-center justify-center gap-2">
+        <Badge variant="primary">Level {level}</Badge>
+        {repScoreNum > 0 && <Badge variant="accent">{rawRepScore} XP</Badge>}
+      </div>
     </div>
-    <div className="flex items-center justify-center gap-2 mb-2">
-      <span className="px-3 py-1 rounded-full bg-blue-500/20 text-blue-300 text-xs font-bold">
-        Level {level}
-      </span>
-      {repScoreNum > 0 && (
-        <span className="px-3 py-1 rounded-full bg-purple-500/20 text-purple-300 text-xs font-bold">
-          {rawRepScore} XP
+
+    <div className="space-y-2">
+      <div className="flex items-center justify-between gap-2 text-xs text-fg-muted tabular-nums">
+        <span>Next level</span>
+        <span>
+          {repScoreNum % xpForNextLevel} / {xpForNextLevel} XP to Level {level + 1}
         </span>
-      )}
-    </div>
-    {headline && (
-      <p className="text-blue-400 text-sm md:text-base font-medium mb-4">{headline}</p>
-    )}
-
-    <div className="mb-6">
-      <div className="flex items-center justify-between text-[10px] text-fg-subtle mb-1">
-        <span>Level {level}</span>
-        <span>{repScoreNum % xpForNextLevel} / {xpForNextLevel} XP to Level {level + 1}</span>
       </div>
-      <div className="w-full h-2 bg-white/5 rounded-full overflow-hidden">
-        <motion.div
-          initial={{ width: 0 }}
-          animate={{ width: `${xpProgress}%` }}
-          transition={{ duration: 1 }}
-          className="h-full bg-gradient-to-r from-blue-500 to-purple-500 rounded-full"
-        />
+      <div className="w-full h-2 bg-surface-3 rounded-full overflow-hidden">
+        <div className="h-full bg-primary rounded-full" style={{ width: `${xpProgress}%` }} />
       </div>
     </div>
 
-    <div className="flex items-center justify-center gap-3 md:gap-4 mb-6 md:mb-8">
-      <div className="text-center">
-        <p className="text-lg md:text-xl font-bold">{achievementCount}</p>
-        <p className="text-[8px] md:text-[10px] text-fg-subtle uppercase tracking-widest">Badges</p>
+    <div className="grid grid-cols-3 gap-2 text-center border-t border-line pt-4">
+      <div>
+        <p className="text-xl font-bold tabular-nums text-fg">{achievementCount}</p>
+        <p className="text-xs text-fg-muted">Badges</p>
       </div>
-      <div className="w-px h-6 md:h-8 bg-white/10" />
-      <div className="text-center">
-        <p className="text-lg md:text-xl font-bold">{rawRepScore}</p>
-        <p className="text-[8px] md:text-[10px] text-fg-subtle uppercase tracking-widest">Reputation</p>
+      <div>
+        <p className="text-xl font-bold tabular-nums text-fg">{rawRepScore}</p>
+        <p className="text-xs text-fg-muted">Reputation</p>
       </div>
-      <div className="w-px h-6 md:h-8 bg-white/10" />
-      <div className="text-center">
-        <p className="text-lg md:text-xl font-bold">{level}</p>
-        <p className="text-[8px] md:text-[10px] text-fg-subtle uppercase tracking-widest">Level</p>
+      <div>
+        <p className="text-xl font-bold tabular-nums text-fg">{xpProgress}%</p>
+        <p className="text-xs text-fg-muted">Progress</p>
       </div>
     </div>
-    <button
-      type="button"
-      onClick={onEditClick}
-      className="w-full py-3 md:py-4 bg-white text-black rounded-xl md:rounded-2xl font-bold hover:bg-blue-400 hover:text-white transition-all text-sm md:text-base"
-    >
+
+    <Button type="button" variant="default" onClick={onEditClick} className="w-full">
       Edit Neural Profile
-    </button>
-  </div>
+    </Button>
+  </Card>
 );
 
 export default ProfileCard;

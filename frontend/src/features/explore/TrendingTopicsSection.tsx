@@ -31,7 +31,7 @@ const TrendingTopicsSection: React.FC<TrendingTopicsSectionProps> = ({
     <section>
       <div className="flex items-center justify-between mb-4">
         <h3 className="text-xl font-display font-bold text-fg flex items-center gap-2">
-          <Flame className="text-fg-muted shrink-0" size={20} />
+          <Flame className="text-accent shrink-0" size={20} />
           {query ? 'Matching Topics' : 'Trending Topics'}
         </h3>
       </div>

@@ -56,7 +56,7 @@ export const StudyLobby: React.FC<StudyLobbyProps> = ({
   onEnterRoom,
 }) => {
   return (
-    <div className="min-h-[calc(100vh-80px)] p-4 md:p-8 pb-24 md:pb-8">
+    <div className="min-h-[calc(100dvh-var(--topbar-h))] p-4 md:p-8 pb-24 md:pb-8">
       <div className="flex flex-col xl:flex-row gap-6 md:gap-8">
         {/* Create room panel */}
         <section className="xl:w-[420px] min-w-0 glass rounded-[32px] p-6 md:p-8 h-fit">

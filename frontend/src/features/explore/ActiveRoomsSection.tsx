@@ -23,7 +23,7 @@ const ActiveRoomsSection: React.FC<ActiveRoomsSectionProps> = ({
   <section ref={roomsSectionRef}>
     <div className="flex items-center justify-between mb-4">
       <h3 className="text-xl font-display font-bold text-fg flex items-center gap-2">
-        <Activity className="text-fg-muted shrink-0" size={20} />
+        <Activity className="text-accent shrink-0" size={20} />
         {query ? `Rooms matching "${searchQuery}"` : 'Active Study Rooms'}
       </h3>
       {query && filteredRooms.length > 0 && (
@@ -79,7 +79,7 @@ const ActiveRoomsSection: React.FC<ActiveRoomsSectionProps> = ({
                 </Badge>
                 <Button
                   type="button"
-                  variant="secondary"
+                  variant="soft"
                   onClick={onJoinRoom}
                   className="w-full sm:w-auto"
                 >

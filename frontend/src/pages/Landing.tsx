@@ -19,29 +19,31 @@ const Landing: React.FC<LandingProps> = ({
   onLogout,
   currentUser,
 }) => (
-  <div className="min-h-screen bg-[#050505] text-white selection:bg-blue-500/30 overflow-x-hidden">
+  <div className="bg-surface text-fg min-h-dvh overflow-x-hidden">
     <LandingNav
       currentUser={currentUser}
       onStart={onStart}
       onOpenLogin={onOpenLogin}
       onLogout={onLogout}
     />
-    <LandingHero
-      currentUser={currentUser}
-      onStart={onStart}
-      onOpenLogin={onOpenLogin}
-    />
-    <LandingFeatures
-      currentUser={currentUser}
-      onStart={onStart}
-      onOpenLogin={onOpenLogin}
-    />
-    <LandingCta
-      currentUser={currentUser}
-      onStart={onStart}
-      onOpenLogin={onOpenLogin}
-    />
-    <LandingFooter />
+    <div className="space-y-16 lg:space-y-24">
+      <LandingHero
+        currentUser={currentUser}
+        onStart={onStart}
+        onOpenLogin={onOpenLogin}
+      />
+      <LandingFeatures
+        currentUser={currentUser}
+        onStart={onStart}
+        onOpenLogin={onOpenLogin}
+      />
+      <LandingCta
+        currentUser={currentUser}
+        onStart={onStart}
+        onOpenLogin={onOpenLogin}
+      />
+      <LandingFooter />
+    </div>
   </div>
 );
 

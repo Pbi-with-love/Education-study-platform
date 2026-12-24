@@ -42,57 +42,63 @@ const Sidebar: React.FC<SidebarProps> = ({ currentScreen, setScreen, onLogout })
       {/* Desktop Sidebar */}
       <nav
         aria-label="Primary navigation"
-        className="hidden md:flex fixed left-0 top-0 h-full w-20 flex-col items-center py-8 glass border-r border-white/10 z-50"
+        className="hidden md:flex sticky top-0 h-dvh w-22 shrink-0 flex-col items-center py-6 px-2 bg-surface border-r border-line z-50"
       >
         <button
           type="button"
           aria-label="Go to Landing"
-          className="w-12 h-12 rounded-xl bg-gradient-to-br from-blue-500 to-purple-600 flex items-center justify-center mb-12 cursor-pointer"
+          data-gradient="mark"
+          className="size-11 rounded-xl bg-gradient-to-br from-primary to-accent text-primary-ink flex items-center justify-center mb-8 cursor-pointer"
           onClick={() => setScreen('landing')}
         >
-          <Zap className="text-white fill-white" size={24} />
+          <Zap size={20} />
         </button>
 
-        <div className="flex-1 flex flex-col gap-8">
-          {items.map((item) => (
-            <Tooltip key={item.id}>
-              <TooltipTrigger asChild>
-                <button
-                  type="button"
-                  aria-current={currentScreen === item.id ? 'page' : undefined}
-                  onClick={() => setScreen(item.id)}
-                  className={`p-3 rounded-xl transition-all duration-300 relative ${
-                    currentScreen === item.id
-                      ? 'bg-white/10 text-blue-400'
-                      : 'text-fg-muted hover:text-white hover:bg-white/5'
-                  }`}
-                >
-                  <item.icon size={24} />
-                  <span className="sr-only">{item.label}</span>
-                </button>
-              </TooltipTrigger>
-              <TooltipContent side="right" sideOffset={16}>
-                {item.label}
-              </TooltipContent>
-            </Tooltip>
-          ))}
+        <div className="flex-1 flex flex-col gap-2 w-full">
+          {items.map((item) => {
+            const isCurrent = currentScreen === item.id;
+            return (
+              <Tooltip key={item.id}>
+                <TooltipTrigger asChild>
+                  <button
+                    type="button"
+                    aria-current={isCurrent ? 'page' : undefined}
+                    onClick={() => setScreen(item.id)}
+                    className={`min-h-14 w-full px-1 py-2 rounded-xl flex flex-col items-center justify-center gap-1 transition-colors duration-150 ${
+                      isCurrent
+                        ? 'bg-surface-3 text-fg'
+                        : 'text-fg-muted hover:bg-surface-2 hover:text-fg'
+                    }`}
+                  >
+                    <item.icon size={20} className={isCurrent ? 'text-primary' : undefined} />
+                    <span className="text-xs leading-4 text-center">{item.label}</span>
+                  </button>
+                </TooltipTrigger>
+                <TooltipContent side="right" sideOffset={16}>
+                  {item.label}
+                </TooltipContent>
+              </Tooltip>
+            );
+          })}
         </div>
 
-        <div className="flex flex-col gap-6 mt-auto">
+        <div className="flex flex-col gap-2 mt-auto w-full">
           <button
             type="button"
             aria-label="Settings"
-            className="text-fg-muted hover:text-white transition-colors"
+            className="min-h-14 w-full px-1 py-2 rounded-xl flex flex-col items-center justify-center gap-1 text-fg-muted hover:bg-surface-2 hover:text-fg transition-colors duration-150"
           >
-            <Settings size={24} />
+            <Settings size={20} />
+            <span className="text-xs leading-4 text-center">Settings</span>
           </button>
           <button
             type="button"
             aria-label="Log out"
             onClick={onLogout}
-            className="text-fg-muted hover:text-red-400 transition-colors"
+            className="min-h-14 w-full px-1 py-2 rounded-xl flex flex-col items-center justify-center gap-1 text-fg-muted hover:bg-surface-2 hover:text-danger transition-colors duration-150"
           >
-            <LogOut size={24} />
+            <LogOut size={20} />
+            <span className="text-xs leading-4 text-center">Log out</span>
           </button>
         </div>
       </nav>
@@ -100,22 +106,28 @@ const Sidebar: React.FC<SidebarProps> = ({ currentScreen, setScreen, onLogout })
       {/* Mobile Bottom Bar */}
       <nav
         aria-label="Mobile navigation"
-        className="md:hidden fixed bottom-0 left-0 w-full h-16 glass border-t border-white/10 z-50 flex justify-around items-center px-4"
+        className="md:hidden fixed bottom-0 left-0 w-full h-16 bg-surface border-t border-line z-50 flex justify-around items-center px-2"
       >
-        {items.map((item) => (
-          <button
-            key={item.id}
-            type="button"
-            aria-label={item.label}
-            aria-current={currentScreen === item.id ? 'page' : undefined}
-            onClick={() => setScreen(item.id)}
-            className={`p-2 rounded-xl transition-all duration-300 ${
-              currentScreen === item.id ? 'text-blue-400' : 'text-fg-muted'
-            }`}
-          >
-            <item.icon size={24} />
-          </button>
-        ))}
+        {items.map((item) => {
+          const isCurrent = currentScreen === item.id;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              aria-label={item.label}
+              aria-current={isCurrent ? 'page' : undefined}
+              onClick={() => setScreen(item.id)}
+              className={`min-w-16 min-h-12 px-2 py-1 rounded-xl flex flex-col items-center justify-center gap-1 transition-colors duration-150 ${
+                isCurrent ? 'bg-surface-3 text-primary' : 'text-fg-muted'
+              }`}
+            >
+              <item.icon size={20} />
+              <span className={`text-xs leading-4 text-center ${isCurrent ? 'text-fg' : ''}`}>
+                {item.label}
+              </span>
+            </button>
+          );
+        })}
       </nav>
     </TooltipProvider>
   );

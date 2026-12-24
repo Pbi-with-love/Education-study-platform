@@ -1,6 +1,7 @@
 import React from 'react';
 import type { AuthUser } from '@nexus/contracts';
 import { Button } from '../../components/ui/button';
+import { Card } from '../../components/ui/card';
 
 interface LandingCtaProps {
   currentUser: AuthUser | null;
@@ -13,24 +14,25 @@ const LandingCta: React.FC<LandingCtaProps> = ({
   onStart,
   onOpenLogin,
 }) => (
-  <section className="py-20 px-6 md:px-12 max-w-4xl mx-auto text-center">
-    <div className="glass rounded-[32px] p-10 md:p-16">
-      <h2 className="text-3xl md:text-5xl font-display font-bold mb-4">
+  <section className="mx-auto max-w-7xl px-4 md:px-6 lg:px-8">
+    <Card className="p-8 md:p-12 text-center flex flex-col items-center">
+      <h2 className="text-2xl md:text-3xl font-display font-bold text-fg mb-4">
         Start a study session
       </h2>
-      <p className="text-fg-muted max-w-xl mx-auto mb-8 leading-relaxed">
+      <p className="text-sm md:text-base text-fg-muted max-w-prose mx-auto mb-6 leading-relaxed">
         {currentUser
           ? 'Join an open room or create one for your group.'
           : 'Sign in to join an open room or create one for your group.'}
       </p>
       <Button
         type="button"
+        variant="secondary"
+        size="lg"
         onClick={currentUser ? onStart : onOpenLogin}
-        className="h-auto min-h-14 px-10 py-4 bg-[#B5B5FF] text-black rounded-full font-bold text-lg hover:bg-[#A5A5FF] cursor-pointer"
       >
         {currentUser ? 'Open Study Rooms' : 'Sign in to start'}
       </Button>
-    </div>
+    </Card>
   </section>
 );
 

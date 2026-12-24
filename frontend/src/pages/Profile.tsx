@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { LoaderCircle } from 'lucide-react';
+import { AlertCircle, LoaderCircle } from 'lucide-react';
 import { updateUserProfile } from '../services/userService';
 import {
   userAchievementsQueryOptions,
@@ -8,6 +8,7 @@ import {
   userProfileQueryOptions,
   userSkillTreeQueryOptions,
 } from '../services/queries';
+import { Page, PageHeader } from '../components/layout/Page';
 import type { EditProfileForm } from '../features/profile/constants';
 import ProfileCard from '../features/profile/ProfileCard';
 import VirtualDesk from '../features/profile/VirtualDesk';
@@ -82,7 +83,9 @@ const Profile: React.FC<ProfileProps> = ({ currentUser }) => {
       }
       setEditOpen(false);
     } catch (err) {
-      setEditError(err instanceof Error && err.message ? err.message : 'Failed to save profile. Please try again.');
+      setEditError(
+        err instanceof Error && err.message ? err.message : 'Failed to save profile. Please try again.',
+      );
     } finally {
       setEditSaving(false);
     }
@@ -90,32 +93,50 @@ const Profile: React.FC<ProfileProps> = ({ currentUser }) => {
 
   if (isPending) {
     return (
-      <div className="p-8 flex items-center justify-center min-h-[40vh]">
-        <LoaderCircle className="animate-spin text-blue-400" size={32} />
-      </div>
+      <Page>
+        <div className="flex items-center justify-center py-24">
+          <LoaderCircle className="animate-spin text-primary" size={24} />
+        </div>
+      </Page>
     );
   }
 
   const displayName =
-    profile?.displayName || profile?.username || currentUser?.displayName || currentUser?.username || 'Nexus User';
+    profile?.displayName ||
+    profile?.username ||
+    currentUser?.displayName ||
+    currentUser?.username ||
+    'Nexus User';
   const avatarSeed = profile?.id || currentUser?.id || 'user';
-  const avatarUrl = profile?.avatarUrl || `https://api.dicebear.com/7.x/avataaars/svg?seed=${avatarSeed}`;
+  const avatarUrl =
+    profile?.avatarUrl || `https://api.dicebear.com/7.x/avataaars/svg?seed=${avatarSeed}`;
   const level = profile?.level || 1;
   const rawRepScore = profile?.reputationScore || 0;
   const repScoreNum = Number(rawRepScore) || 0;
   const xpForNextLevel = level * 100;
-  const xpProgress = Math.min(100, Math.round(((repScoreNum % xpForNextLevel) / xpForNextLevel) * 100));
+  const xpProgress = Math.min(
+    100,
+    Math.round(((repScoreNum % xpForNextLevel) / xpForNextLevel) * 100),
+  );
 
   const unlockedDeskCount = achievements.length;
 
   return (
-    <div className="p-4 md:p-8 max-w-6xl mx-auto pb-24 md:pb-8">
+    <Page>
+      <PageHeader
+        title="Profile"
+        description="Your learner identity, skills, and recent activity."
+      />
+
       {hasError && (
-        <div className="mb-6 glass rounded-2xl p-4 text-red-300 text-sm">Failed to load profile data.</div>
+        <div className="bg-danger-tint text-danger rounded-2xl p-4 flex items-center gap-3 mb-6">
+          <AlertCircle size={20} className="shrink-0" />
+          <p className="text-sm">Failed to load profile data.</p>
+        </div>
       )}
 
-      <div className="flex flex-col lg:flex-row gap-8 md:gap-12 items-start">
-        <div className="w-full lg:w-1/3 space-y-6 md:space-y-8">
+      <section className="grid grid-cols-1 lg:grid-cols-[352px_1fr] gap-6 items-start">
+        <div className="space-y-6">
           <ProfileCard
             displayName={displayName}
             avatarUrl={avatarUrl}
@@ -140,12 +161,12 @@ const Profile: React.FC<ProfileProps> = ({ currentUser }) => {
           <VirtualDesk unlockedDeskCount={unlockedDeskCount} />
         </div>
 
-        <div className="flex-1 w-full space-y-8">
+        <div className="space-y-6 min-w-0">
           <SkillTreeSection skills={skills} />
           <AchievementsSection achievements={achievements} />
           <ActivityFeedSection feed={feed} />
         </div>
-      </div>
+      </section>
 
       <EditProfileModal
         isOpen={editOpen}
@@ -156,7 +177,7 @@ const Profile: React.FC<ProfileProps> = ({ currentUser }) => {
         onSave={handleSaveProfile}
         onClose={() => setEditOpen(false)}
       />
-    </div>
+    </Page>
   );
 };
 

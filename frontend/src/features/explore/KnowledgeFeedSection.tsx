@@ -11,7 +11,7 @@ const KnowledgeFeedSection: React.FC<KnowledgeFeedSectionProps> = ({ knowledgeFe
   <section>
     <div className="flex flex-col sm:flex-row sm:items-baseline sm:justify-between gap-2 mb-4">
       <h3 className="text-xl font-display font-bold text-fg flex items-center gap-2">
-        <Sparkles className="text-fg-muted shrink-0" size={20} /> Community Knowledge Feed
+        <Sparkles className="text-accent shrink-0" size={20} /> Community Knowledge Feed
       </h3>
       <span className="text-xs text-fg-subtle">Top voted moments across all rooms</span>
     </div>

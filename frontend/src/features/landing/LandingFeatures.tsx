@@ -1,14 +1,7 @@
 import React from 'react';
-import {
-  Activity,
-  Clock,
-  Layers,
-  MessageSquare,
-  Trophy,
-  Video,
-} from 'lucide-react';
 import type { AuthUser } from '@nexus/contracts';
 import { Button } from '../../components/ui/button';
+import { Card, CardTitle } from '../../components/ui/card';
 
 interface LandingFeaturesProps {
   currentUser: AuthUser | null;
@@ -21,130 +14,89 @@ const LandingFeatures: React.FC<LandingFeaturesProps> = ({
   onStart,
   onOpenLogin,
 }) => (
-  <section className="py-24 px-6 md:px-12 max-w-7xl mx-auto text-center">
-    <div className="mb-16">
-      <h2 className="text-4xl md:text-6xl font-display font-bold mb-6">
+  <section id="features" className="mx-auto max-w-7xl px-4 md:px-6 lg:px-8">
+    <div className="mb-8 md:mb-12 text-center">
+      <h2 className="text-2xl md:text-3xl font-display font-bold text-fg mb-4">
         What is inside a study room
       </h2>
-      <p className="text-fg-muted max-w-2xl mx-auto">
+      <p className="text-sm text-fg-muted max-w-prose mx-auto">
         Tools for studying together in a small group.
       </p>
     </div>
 
-    <div className="grid grid-cols-1 md:grid-cols-12 gap-6 text-left">
-      <div className="md:col-span-8 glass rounded-[32px] p-8 md:p-10 flex flex-col justify-between">
-        <div className="w-12 h-12 rounded-2xl bg-blue-500/20 flex items-center justify-center mb-8">
-          <MessageSquare size={24} className="text-blue-400" aria-hidden="true" />
-        </div>
+    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-4 md:gap-6 items-stretch">
+      <Card className="lg:col-span-7 flex flex-col justify-between h-full">
         <div>
-          <h3 className="text-2xl md:text-3xl font-bold mb-4">Live study rooms</h3>
-          <p className="text-fg-muted max-w-xl mb-6 leading-relaxed">
+          <CardTitle className="mb-2">Live study rooms</CardTitle>
+          <p className="text-sm text-fg-muted max-w-prose leading-relaxed">
             Join a room with live chat and emoji reactions so everyone can share notes and react as you work through material together.
           </p>
-          <div className="flex flex-wrap gap-3">
-            {['Live chat', 'Emoji reactions'].map((tag) => (
-              <span
-                key={tag}
-                className="px-4 py-1.5 rounded-full bg-white/5 border border-white/10 text-xs font-semibold uppercase tracking-wider text-fg-muted"
-              >
-                {tag}
-              </span>
-            ))}
-          </div>
         </div>
-      </div>
+        <p className="mt-4 text-xs text-fg-subtle">
+          {['Live chat', 'Emoji reactions'].join(' · ')}
+        </p>
+      </Card>
 
-      <div className="md:col-span-4 bg-[#B5B5FF] rounded-[32px] p-8 md:p-10 text-black flex flex-col justify-between">
-        <div className="w-12 h-12 rounded-2xl bg-black/10 flex items-center justify-center mb-8">
-          <Clock size={24} aria-hidden="true" />
-        </div>
+      <Card className="lg:col-span-5 flex flex-col justify-between h-full">
         <div>
-          <h3 className="text-2xl font-bold mb-4">Shared Pomodoro timer</h3>
-          <p className="text-black/80 text-sm leading-relaxed">
+          <CardTitle className="mb-2">Shared Pomodoro timer</CardTitle>
+          <p className="text-sm text-fg-muted max-w-prose leading-relaxed">
             The host runs one Pomodoro timer that the whole room sees.
           </p>
         </div>
-      </div>
+      </Card>
 
-      <div className="md:col-span-4 glass rounded-[32px] p-8 md:p-10 flex flex-col justify-between">
-        <div className="w-12 h-12 rounded-2xl bg-blue-500/20 flex items-center justify-center mb-8">
-          <Video size={24} className="text-blue-400" aria-hidden="true" />
-        </div>
+      <Card className="lg:col-span-4 flex flex-col justify-between h-full">
         <div>
-          <h3 className="text-2xl font-bold mb-4">Camera and microphone</h3>
-          <p className="text-fg-muted text-sm leading-relaxed">
+          <CardTitle className="mb-2">Camera and microphone</CardTitle>
+          <p className="text-sm text-fg-muted max-w-prose leading-relaxed">
             You can turn your microphone and camera off at any time, or join without them.
           </p>
         </div>
-      </div>
+      </Card>
 
-      <div className="md:col-span-4 glass rounded-[32px] p-8 md:p-10 flex flex-col justify-between">
-        <div className="w-12 h-12 rounded-2xl bg-blue-500/20 flex items-center justify-center mb-8">
-          <Layers size={24} className="text-blue-400" aria-hidden="true" />
-        </div>
+      <Card className="lg:col-span-4 flex flex-col justify-between h-full">
         <div>
-          <h3 className="text-2xl font-bold mb-4">Room phases</h3>
-          <p className="text-fg-muted text-sm leading-relaxed mb-6">
+          <CardTitle className="mb-2">Room phases</CardTitle>
+          <p className="text-sm text-fg-muted max-w-prose leading-relaxed">
             The host moves the session through Problem, Discussion and Solution, so the group knows what stage it is in.
           </p>
-          <div className="flex flex-wrap gap-2">
-            {['Problem', 'Discussion', 'Solution'].map((tag) => (
-              <span
-                key={tag}
-                className="px-3 py-1 rounded-full bg-white/5 border border-white/10 text-xs font-semibold uppercase tracking-wider text-fg-muted"
-              >
-                {tag}
-              </span>
-            ))}
-          </div>
         </div>
-      </div>
+        <p className="mt-4 text-xs text-fg-subtle">
+          {['Problem', 'Discussion', 'Solution'].join(' · ')}
+        </p>
+      </Card>
 
-      <div className="md:col-span-4 glass rounded-[32px] p-8 md:p-10 flex flex-col justify-between">
-        <div className="w-12 h-12 rounded-2xl bg-blue-500/20 flex items-center justify-center mb-8">
-          <Activity size={24} className="text-blue-400" aria-hidden="true" />
-        </div>
+      <Card className="lg:col-span-4 flex flex-col justify-between h-full">
         <div>
-          <h3 className="text-2xl font-bold mb-4">Study status</h3>
-          <p className="text-fg-muted text-sm leading-relaxed mb-6">
+          <CardTitle className="mb-2">Study status</CardTitle>
+          <p className="text-sm text-fg-muted max-w-prose leading-relaxed">
             Set your status to coding, reading, or stuck so others in the room can see what you are doing.
           </p>
-          <div className="flex flex-wrap gap-2">
-            {['Coding', 'Reading', 'Stuck'].map((tag) => (
-              <span
-                key={tag}
-                className="px-3 py-1 rounded-full bg-white/5 border border-white/10 text-xs font-semibold uppercase tracking-wider text-fg-muted"
-              >
-                {tag}
-              </span>
-            ))}
-          </div>
         </div>
-      </div>
+        <p className="mt-4 text-xs text-fg-subtle">
+          {['Coding', 'Reading', 'Stuck'].join(' · ')}
+        </p>
+      </Card>
 
-      <div className="md:col-span-12 glass rounded-[32px] p-8 md:p-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
-        <div className="flex items-start gap-5">
-          <div className="w-12 h-12 rounded-2xl bg-blue-500/20 flex items-center justify-center shrink-0">
-            <Trophy size={24} className="text-blue-400" aria-hidden="true" />
-          </div>
-          <div>
-            <h3 className="text-2xl font-bold mb-2">
-              Dashboard, profile, and achievements
-            </h3>
-            <p className="text-fg-muted text-sm max-w-2xl leading-relaxed">
-              Keep track of your sessions with a dashboard, a personal profile, and achievements as you go.
-            </p>
-          </div>
+      <Card className="lg:col-span-12 flex flex-col lg:flex-row lg:items-center justify-between gap-4 md:gap-6 h-full">
+        <div>
+          <CardTitle className="mb-2">
+            Dashboard, profile, and achievements
+          </CardTitle>
+          <p className="text-sm text-fg-muted max-w-prose leading-relaxed">
+            Keep track of your sessions with a dashboard, a personal profile, and achievements as you go.
+          </p>
         </div>
         <Button
           type="button"
           variant="secondary"
           onClick={currentUser ? onStart : onOpenLogin}
-          className="h-auto min-h-11 px-6 py-3 rounded-xl font-bold text-sm cursor-pointer self-start md:self-center"
+          className="self-start lg:self-center"
         >
           Browse Rooms
         </Button>
-      </div>
+      </Card>
     </div>
   </section>
 );
