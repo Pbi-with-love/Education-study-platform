@@ -140,7 +140,7 @@ export interface KnowledgeFeedItem {
   id: string;
   body: string;
   createdAt: string;
-  messageType: 'ai' | 'text';
+  messageType: 'text';
   roomId: string;
   roomTitle: string;
   senderName: string;

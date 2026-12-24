@@ -46,6 +46,12 @@
    WHERE m.room_id IS NULL AND s.room_id IS NULL;
    ```
 
+   Before applying 0006, count the AI chat messages. They are deleted for good and only the backup has them.
+
+   ```sql
+   SELECT count(*) FROM room_messages WHERE message_type = 'ai';
+   ```
+
 6. Stop the backend, run `npm run db:migrate` from `backend/`, then start the new version after success. This command handles empty databases, first adoption of the old `schema.sql` and every later upgrade. A failure rolls back the entire run.
 7. Check the applied migrations in the SQL editor.
 

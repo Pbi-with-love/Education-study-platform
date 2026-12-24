@@ -55,12 +55,11 @@ function methods(db: Database) {
             rm.sender_user_id,
             COUNT(mr.user_id) AS reaction_count
      FROM room_messages rm
-
      LEFT JOIN message_reactions mr ON mr.message_id = rm.id
      WHERE rm.deleted_at IS NULL AND rm.room_id = ANY($1)
-       AND rm.message_type IN ('ai', 'text')
+       AND rm.message_type = 'text'
      GROUP BY rm.id
-     HAVING COUNT(mr.user_id) >= 1 OR rm.message_type = 'ai'
+     HAVING COUNT(mr.user_id) >= 1
      ORDER BY reaction_count DESC, rm.created_at DESC
      LIMIT 10`,
         [roomIds],

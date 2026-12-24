@@ -9,6 +9,8 @@ export function createDiscussionService(
   identity: Pick<Identity, 'publicProfiles'>,
   rooms: Pick<Rooms, 'roomTitles' | 'publicRoomIds'>,
 ) {
+  const senderName = (profile?: { displayName: string | null; username: string }) =>
+    profile?.displayName || profile?.username || 'Unknown';
   async function recentMessages(roomId: string, tx?: Database): Promise<JoinMessage[]> {
     const { rows } = await (tx ? repo.within(tx) : repo).messages(roomId);
     const profiles = await identity.publicProfiles(
@@ -23,7 +25,7 @@ export function createDiscussionService(
         messageType: message.message_type,
         createdAt: message.created_at,
         senderUserId: message.sender_user_id,
-        senderName: profile?.displayName || profile?.username || 'Unknown',
+        senderName: senderName(profile),
         senderAvatarUrl: profile?.avatarUrl || defaultAvatarUrl(message.sender_user_id || 'user'),
       };
     });
@@ -47,7 +49,7 @@ export function createDiscussionService(
         messageType: r.message_type,
         roomId: r.room_id,
         roomTitle: r.room_id ? (titles.get(r.room_id) ?? null) : null,
-        senderName: (r.sender_user_id && profiles.get(r.sender_user_id)?.displayName) || 'AI Assistant',
+        senderName: senderName(r.sender_user_id ? profiles.get(r.sender_user_id) : undefined),
         reactionCount: Number(r.reaction_count || 0),
       })),
     };

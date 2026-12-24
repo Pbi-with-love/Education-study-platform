@@ -41,10 +41,9 @@ function methods(db: Database) {
             started_by_user_id,
             title,
             session_mode,
-            started_at,
-            ai_summary_status
+            started_at
           )
-          VALUES ($1, $2, $3, $4, clock_timestamp(), 'none')
+          VALUES ($1, $2, $3, $4, clock_timestamp())
           ON CONFLICT (room_id) WHERE ended_at IS NULL DO NOTHING
           RETURNING id
         `,
