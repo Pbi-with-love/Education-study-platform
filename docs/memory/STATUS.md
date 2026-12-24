@@ -16,6 +16,8 @@ Topic: Education Online
 - 2026-12-21: spec 011 FE merged (ba32016). Closed rooms hidden/disabled in lobby, sidebar logout fixed. Nit: disabled Closed button keeps hover colour.
 - 2026-12-24: spec 012 CI and secrets merged (6a6626c). `.github/workflows/ci.yml` (backend, frontend, gitleaks jobs), leaked file deleted, test-store guard accepts `education_online_test_<suffix>`. CI has not run on GitHub yet, and its `npm ci` needs spec 013. USER ACTION: change the leaked database password in Supabase (it remains in git history).
 
+- 2026-12-24: spec 013 npm workspaces and `packages/contracts` merged (30349fe). After merge: typecheck and frontend build pass; tests contracts 28, backend 81, frontend 55 (Playwright not run at ship). Run `npm install` at the repo root; per-app lockfiles are gone. Build warns that the JS chunk is over 500 kB.
+
 ## In progress
 - Final integrate (spec 011 FE).
 
