@@ -81,4 +81,28 @@ describe('errorText', () => {
     expect(errorText(null)).toBe('Something went wrong. Please try again.');
     expect(errorText('oops')).toBe('Something went wrong. Please try again.');
   });
+
+  it('maps WRONG_PASSWORD and LAST_ADMIN (and accepts LAST_ADMIN override)', () => {
+    expect(errorText({ code: 'WRONG_PASSWORD', message: 'raw' })).toBe(
+      'The password is not correct.',
+    );
+    expect(errorText({ code: 'LAST_ADMIN', message: 'raw' })).toBe(
+      'You are the only admin. Make someone else an admin first.',
+    );
+    expect(errorText({ code: 'LAST_ADMIN', message: 'raw' }, { LAST_ADMIN: 'Custom admin text' })).toBe(
+      'Custom admin text',
+    );
+  });
+
+  it('appends Error code: <requestId> only for INTERNAL', () => {
+    expect(errorText({ code: 'INTERNAL', requestId: 'req-99', message: 'raw' })).toBe(
+      'Something went wrong on our side. Please try again. Error code: req-99',
+    );
+    expect(errorText({ code: 'ROOM_FULL', requestId: 'req-99', message: 'raw' })).toBe(
+      'This room is full right now.',
+    );
+    expect(errorText({ code: 'WRONG_PASSWORD', requestId: 'req-99', message: 'raw' })).toBe(
+      'The password is not correct.',
+    );
+  });
 });
