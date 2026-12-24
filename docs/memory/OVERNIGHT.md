@@ -48,6 +48,8 @@ Stretch target 25 of 34 insights by morning, run on the normal cycle without ask
 - Posts (045): editing a post asks the quoted people again and hides their words until they agree; "notable this week" needs 5 helpful marks from accounts at least 7 days old, so it is often empty at first; posts are public at once and are erased with the author's account. OK?
 - People page (046): switching on sharing asks no second question (the explanation stands above the switches); names in the chat do not open the person's page, only the room's people menu does; no people search and no "invite to my group" button on a suggestion. OK?
 - Board and posts pages (047, 048): questions are published from a "My questions" page only, because a button in the summary would reveal who asked; the board never marks "your question" openly; the report dialogs say plainly that nobody at Nexus reads these reports yet; unsaved post text survives a refresh but not closing the tab. OK?
+- Weekly challenge (049): measured by completed group timers with at least 2 members present, at most 240 minutes a day; opponents are invited with a code shared outside the app; no viewer voting (cannot be honest without AI or opening private rooms). OK?
+- **Friends ranking (050), the main question:** only public rooms count, so people who study only in their group's room have 0. Counting private rooms would let friends see that someone studies privately. Friends = follow each other and both opted in; only places 1 to 3 are shown. The week starts Monday 07:00 in Vietnam. OK?
 
 ## State at 06:12 (the orchestrator hit its Claude usage limit)
 - Merged: 012, 013, 014, 014b, 015, 015b, 020, 021, 031 (9 specs). Insights complete: 0 of 34.
