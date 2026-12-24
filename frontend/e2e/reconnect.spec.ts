@@ -178,8 +178,6 @@ test.describe('Spec 022: Room reconnect flows', () => {
 
     const twoLineTitle = 'Distributed Consensus and Graph Algorithms Practice Session';
     await page.route('http://127.0.0.1:4999/api/rooms/room-1/join', async (route) => {
-      const res = await route.fetch().catch(() => null);
-      void res;
       await route.fulfill({
         status: 200,
         contentType: 'application/json',
