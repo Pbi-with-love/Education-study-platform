@@ -15,7 +15,7 @@ vi.mock('socket.io-client', () => ({
 
 import StudyRoom from '../helpers/room';
 import { setAccessToken } from '../../src/lib/http';
-import { installFetchStub } from '../helpers/fetch-stub';
+import { installFetchStub, type StubResponse } from '../helpers/fetch-stub';
 import {
   fixtureJoinResponse,
   fixtureLastSession,
@@ -95,9 +95,9 @@ describe('Spec 027b: Chat history UI', () => {
     const snap50 = makeSnapMessages(50, 51);
     const olderPage = makeSnapMessages(50, 1);
 
-    let resolveOlder!: (v: unknown) => void;
-    stub.setRoute('GET', '/api/rooms/room-1/messages', () => {
-      return new Promise((resolve) => {
+    let resolveOlder!: (v: StubResponse) => void;
+    stub.setRoute('GET', '/api/rooms/room-1/messages?before=m-51', () => {
+      return new Promise<StubResponse>((resolve) => {
         resolveOlder = resolve;
       });
     });
@@ -131,12 +131,12 @@ describe('Spec 027b: Chat history UI', () => {
   it('scrolls within 100px triggers one request for many scroll events, no request while offline, failure shows Try again and scroll does not retry', async () => {
     const user = userEvent.setup();
     const snap50 = makeSnapMessages(50, 51);
-    let resolveFail!: (v: unknown) => void;
+    let resolveFail!: (v: StubResponse) => void;
     let callCount = 0;
 
-    stub.setRoute('GET', '/api/rooms/room-1/messages', () => {
+    stub.setRoute('GET', '/api/rooms/room-1/messages?before=m-51', () => {
       callCount += 1;
-      return new Promise((resolve) => {
+      return new Promise<StubResponse>((resolve) => {
         resolveFail = resolve;
       });
     });
@@ -168,7 +168,7 @@ describe('Spec 027b: Chat history UI', () => {
     expect(callCount).toBe(1);
 
     // Clicking Try again retries
-    stub.setRoute('GET', '/api/rooms/room-1/messages', {
+    stub.setRoute('GET', '/api/rooms/room-1/messages?before=m-51', {
       status: 200,
       body: { ok: true, messages: makeSnapMessages(10, 41), hasMore: true },
     });
@@ -207,7 +207,7 @@ describe('Spec 027b: Chat history UI', () => {
       body: 'Use a min-heap priority queue.',
     };
 
-    stub.setRoute('GET', '/api/rooms/room-1/messages', {
+    stub.setRoute('GET', '/api/rooms/room-1/messages?before=m-2', {
       status: 200,
       body: { ok: true, messages: [oldAnswer], hasMore: false },
     });
