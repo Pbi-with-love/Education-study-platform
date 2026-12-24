@@ -6,7 +6,7 @@ Stretch target 25 of 34 insights by morning, run on the normal cycle without ask
 
 ## Only the user can do
 - Change the Supabase database password. It is in plain text in the git history of a public repo (`CLAUDE_AlreadyImplement.md`). Deleting the file does not remove it from history.
-- Apply the new migrations to the remote database after reading them (command in the spec 014 section of STATUS). The list now includes `0011_questions.sql` (spec 024).
+- Apply the new migrations to the remote database after reading them (command in the spec 014 section of STATUS). The list now includes `0011_questions.sql` (spec 024) and `0012_rhythm.sql` (spec 025).
 - After migrations 0008 and 0009 are on the remote database, run `npm run progress:rebuild` in `backend/` once (specs 019, 019b); older days show 0 until then.
 
 ## Choices made alone
@@ -89,11 +89,13 @@ Stretch target 25 of 34 insights by morning, run on the normal cycle without ask
 - About 16:30 to 18:00: all work stood still because of the Claude usage limit.
 - 18:40: merged 024 (759b19d): questions, votes, accepted answer; migration 0011; backend only; three review rounds; Astra ran out of quota at 16:29 and a Sonnet worker finished.
 - 19:32: merged 024b (1334a8c): password hashing in a worker thread, login limit also while Redis is down; backend only, no migration.
+- 19:52: merged 025 (e3cc49f): rhythm, Explore filters, preview, silent entry; migration 0012.
 
 ## Later / open points
 - The toast for the very first achievement is missed when the award is sent before the socket is connected (2 of 3 live runs; it is in the profile). 028 narrows this; notifications (035, 040) could close it.
-- Tests in `session-summary.test.ts` time out at 12 s under heavy load because of password hashing (024b helps; the test timeout is raised with 025).
+- Tests in `session-summary.test.ts` time out at 12 s under heavy load because of password hashing (024b helps; spec 025 raised the test timeout to 30 s).
 - A school behind one IP gets ten logins at a time; the rest are told "Too many failed logins" although none failed. They get in on a retry; the text should say something else (024b).
 - IPv6: count login attempts per /64 before a public IPv6 deployment (024b).
 - Behind a reverse proxy, `trust proxy` must be set at deployment, or all users share one IP and its ten places (024b).
 - If a Redis reply is lost, a correct login can stay counted for up to 15 minutes (024b).
+- A viewer of a public room (any logged-in user) may send `webrtc:*`, because viewers need it to receive video; the server does not check that viewers only receive (025).

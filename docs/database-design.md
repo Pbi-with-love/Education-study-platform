@@ -201,7 +201,7 @@ Persistent room entity shown in Explore.
 | title | varchar(160) | `DSA - Graph Algorithms` |
 | slug | varchar(180) unique | public URL slug |
 | description | text | room summary |
-| room_type | varchar(30) | `focus`, `discussion`, `mixed`, `private` |
+| room_type | varchar(30) | `focus`, `discussion`, `mixed`, `private`, `chill` (spec 025, migration `0012_rhythm.sql`) |
 | difficulty_level | varchar(20) | `beginner`, `intermediate`, `advanced` |
 | max_capacity | integer | room limit |
 | visibility | varchar(20) | `public`, `private`, `unlisted` |
@@ -271,6 +271,7 @@ Tracks each live session for analytics and presence history.
 | started_by_user_id | uuid fk users(id) |  |
 | title | varchar(160) | optional session title |
 | session_mode | varchar(20) | `focus`, `discussion`, `break`, `pairing` |
+| phase | text | `PROBLEM` (default), `DISCUSSION`, `SOLUTION`, `SUMMARY` (spec 025, migration `0012_rhythm.sql`) |
 | started_at | timestamptz |  |
 | ended_at | timestamptz null | null while active |
 | peak_participants | integer default 0 | updated by service |
@@ -803,7 +804,7 @@ To keep the schema clean, these values should be standardized in code or DB enum
 
 ### Room/session statuses
 
-- `room_type`: `focus`, `discussion`, `mixed`, `private`
+- `room_type`: `focus`, `discussion`, `mixed`, `private`, `chill`
 - `room_status`: `active`, `paused`, `archived`
 - `session_mode`: `focus`, `discussion`, `break`, `pairing`
 

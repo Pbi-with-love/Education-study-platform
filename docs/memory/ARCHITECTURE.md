@@ -49,6 +49,12 @@ Modular monolith since spec 014b. `backend/src` holds only:
 - `identity/loginLimit.ts` counts login attempts per IP in process memory and in Redis (10 failed in 15 min); the stricter count wins, so it also holds while Redis is down.
 - The Redis deadline and handshake timers (`platform/redis.ts`) count 10 turns of 100 ms, so a blocked event loop costs one turn.
 
+## Rhythm, Explore and silent entry (spec 025)
+- `sessions` exports `liveRooms()` (`roomId` to session, online count of distinct visible users, state). `rooms` passes it into one list query that filters, sorts and pages in Postgres, so `rooms` names no session table. `participantCount` in lists is people online.
+- One entry policy, `canEnter`, takes `silent`, which skips only `ROOM_FULL`. A silent join or `lurk: true` needs no member row and writes none; a viewer of a private room sends the invite code again on every reconnect. History reading uses the same rule.
+- Chat is locked only in `PROBLEM` outside a break (`canChat`, fed by `sessions.rhythm`). Phases include `SUMMARY`.
+- Chill rooms (`room_type = 'chill'`) have no phase; only `rooms` knows (`isChill`), and the stored phase stays `PROBLEM` and is sent as `null`.
+
 ## FE modules
 `pages/` (Landing, Login, Explore, Dashboard, Profile, StudyRoom: thin page shells), `features/<area>/` (explore, landing, profile, room, see below), `app/` (spec 020: `providers`, `router`, `session`, and `layout`, the app shell), `components/layout` (Sidebar, Topbar), `services/` (API calls; query keys and options in `queries.ts`), `lib/` (http with token refresh, socket, `queryClient`), `types/` (UI-only types; wire types come from `@nexus/contracts`).
 
@@ -121,4 +127,4 @@ Small functions named after what they do; one reason to change per file; no dupl
 7. **Reconnect = snapshot.** `room:join` answers with `room:snapshot`: participants, phase, timer, goals, questions, last 50 messages, server time. The client merges messages by id and loads older pages over HTTP. There is no `lastMessageId` (ids are random UUIDs and cannot be ordered). Join the Socket.IO room before reading the snapshot, so no event falls between.
 8. **Who controls the room** is computed when a command arrives, not stored: the host if present (or away for less than 2 minutes), else a present moderator, else the member who has been present longest.
 9. **Leaving the page is not leaving the room:** opening the dashboard keeps the user in the room, as today.
-10. **Private rooms never leak:** the knowledge feed, lobby and preview only read public rooms.
+10. **Private rooms never leak:** the knowledge feed and lobby only read public rooms; the preview shows a private room only to someone who may watch it.
