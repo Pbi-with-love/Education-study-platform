@@ -52,3 +52,5 @@ One term per line: `Term` — meaning. Same names in specs, tests and code.
 - `Question` — a question asked in one session, named or anonymous, that others can vote for (`questions`, spec 024).
 - `Asker` — the user who asked a question; for an anonymous one known only to the server and to themselves (spec 024).
 - `Answer` — a chat message linked to a question by `question_id`; the `Accepted answer` is the one picked by the asker or the controller (spec 024).
+- `Client message id` — a UUID the client makes for each message it writes; sending it again returns the first message instead of a second one (spec 018b).
+- `Successor` — the refresh token that replaced a used one; for the 10 s `Refresh grace` the used one returns it again (spec 018b).

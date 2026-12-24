@@ -16,7 +16,7 @@ Each participant sets 1 to 3 goals for the current session and ticks them off wh
 
 ## Acceptance criteria
 
-**Migration `backend/migrations/0008_session-goals.sql`** (the next free number if 0008 is taken)
+**Migration `backend/migrations/0009_session-goals.sql`** (the next free number if 0009 is taken)
 - [ ] Table `session_goals`: `id` UUID key, `session_id` and `user_id` (NOT NULL, cascade), `position` SMALLINT 1 to 3, `body` VARCHAR(200) NOT NULL, `is_done` BOOLEAN NOT NULL default false, `first_done_at` TIMESTAMPTZ, `created_at` NOT NULL. Unique `(session_id, user_id, position)`, `DEFERRABLE INITIALLY DEFERRED`, so the database also allows at most 3 and reordering works.
 
 **`goal:set { roomId, goals: [{ id?, text }] }`** replaces the sender's whole list

@@ -38,7 +38,7 @@ Fill the skill tree and the activity feed from measured data, and award achievem
 - [ ] `proficiency_score` and `confidence_score` are never written and stay 0. `GET /api/users/skill-tree` keeps both fields and orders by `totalMinutes` descending, then name.
 
 **Activity feed**
-- [ ] Migration `backend/migrations/0007_activity-feed-key.sql` (next free number): `activity_feed.source_key VARCHAR(100)`, nullable, unique together with `user_id`. Existing rows keep NULL.
+- [ ] Migration `backend/migrations/0008_activity-feed-key.sql` (next free number): `activity_feed.source_key VARCHAR(100)`, nullable, unique together with `user_id`. Existing rows keep NULL.
 
 | `activity_type` | `entity_type`, `entity_id` | `source_key` | `summary` | `metadata` | `created_at` |
 |---|---|---|---|---|---|

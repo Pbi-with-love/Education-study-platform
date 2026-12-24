@@ -25,7 +25,7 @@ Known limit: in a small room people can still guess, from the topic, the style, 
 
 ## Acceptance criteria
 
-**Migration `backend/migrations/0009_questions.sql`** (the next free number if 0009 is taken)
+**Migration `backend/migrations/0010_questions.sql`** (the next free number if 0010 is taken)
 - [ ] `questions`: `id` UUID key; `room_id`, `session_id` NOT NULL, cascade; `author_user_id`, set null when the user is deleted; `body` VARCHAR(1000) NOT NULL; `is_anonymous` BOOLEAN NOT NULL, no default; `accepted_message_id` → `room_messages`, set null on delete; `created_at` NOT NULL. Index on `(session_id, created_at)`.
 - [ ] `question_votes`: `question_id`, `user_id` (both cascade), `created_at`; primary key `(question_id, user_id)`.
 - [ ] `room_messages.question_id` → `questions`, nullable, set null on delete, with a partial index where it is not null.
@@ -48,7 +48,7 @@ Known limit: in a small room people can still guess, from the topic, the style, 
 **What is sent** (shapes in `CONTRACTS.md`)
 - [ ] `question:updated { roomId, question: Question }`, identical for the whole room, after a new question, vote, answer or accept; always the full question.
 - [ ] `question:mine { roomId, askedIds, votedIds }`, full lists for this session, to all sockets of the sender in this room and to nobody else, after their own ask or changed vote.
-- [ ] `chat:new`, and the messages in the snapshot and in the HTTP join response, have `questionId: string|null`.
+- [ ] `chat:new`, and the messages in the snapshot, in the HTTP join response and in `GET /api/rooms/:roomId/messages` (018b), have `questionId: string|null`.
 - [ ] `RoomSnapshot.questions`: the newest 100 questions of the session, oldest first (`shortcut:` comment for the cap). `RoomSnapshot.myQuestions`: `{ askedIds, votedIds }` of the joining user. Both are empty in a new session.
 - [ ] Deleted messages (`deleted_at`) are not counted and not shown as accepted.
 - [ ] The number of queries for a snapshot does not grow with the number of questions.

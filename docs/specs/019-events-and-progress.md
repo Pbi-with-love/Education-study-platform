@@ -1,6 +1,6 @@
 ---
 area: be
-depends_on: [018]
+depends_on: [018b]
 parallel_with: [020, 021, 022]
 reads: [docs/memory/CONVENTIONS.md, docs/memory/CONTRACTS.md, docs/memory/ARCHITECTURE.md]
 ---
@@ -19,7 +19,7 @@ Sessions record what happened as events in the same transaction as the data, and
 
 ## Acceptance criteria
 
-**Migration `backend/migrations/0006_domain-events.sql`** (the next free number if 0006 is taken)
+**Migration `backend/migrations/0007_domain-events.sql`** (the next free number if 0007 is taken)
 - [ ] Table `domain_events`: `id` BIGINT identity key, `type` NOT NULL, `room_id`, `session_id`, `user_id` (nullable UUIDs, no foreign keys), `payload` JSONB NOT NULL default `{}`, `created_at` NOT NULL default `clock_timestamp()`, `processed_at`, `attempts` INTEGER NOT NULL default 0, `last_error`.
 - [ ] A partial index on `(id)` where `processed_at IS NULL`, and an index on `pomodoro_cycles (session_id)`.
 

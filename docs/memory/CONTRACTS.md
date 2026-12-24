@@ -120,7 +120,8 @@ Used by HTTP with the status shown, and by the `room:join` ack where marked.
 - Request: cookie `refresh_token`
 - Response: 200 `{ ok: true, accessToken, user: AuthUser }` + new cookie (old token revoked)
 - Errors: 401 `'Refresh token is required.'` | `'Refresh session is no longer valid.'` | `'User not found.'` | JWT error message; cookie cleared on every 401. A 500 keeps the cookie (spec 015b; was cleared)
-- Status: agreed (spec 015b; without the 015b note: implemented, spec 001 baseline)
+- Spec 018b: for 10 s after it was replaced, the old token still answers 200, with the same new cookie as the first time, unless that one was already used. So a lost answer can simply be repeated
+- Status: agreed (specs 015b, 018b; without those notes: implemented, spec 001 baseline)
 
 ### GET /api/auth/me
 - Request: Bearer
@@ -155,6 +156,12 @@ Used by HTTP with the status shown, and by the `room:join` ack where marked.
 - Joining never changes an existing role (spec 016)
 - Spec 019b: `unlockedAchievement` is deprecated and always `null`; listen to the socket event `achievement:unlocked`
 - Status: agreed (specs 016, 016b, 019b, 024; without those notes: implemented, specs 001 and 010)
+
+### GET /api/rooms/:roomId/messages
+- Request: Bearer; query `before?`: id of a message in this room
+- Response: 200 `{ ok: true, messages: [as RoomSnapshot.messages] (the 50 just before it, or the newest 50; oldest first), hasMore: boolean }`. To fill a gap after a reconnect, start at the first message of the snapshot and go back until you meet a message you know
+- Errors: 400 `INVALID_INPUT`; the refusals of `POST /api/rooms/:roomId/join` except `ROOM_FULL`; 403 `NOT_A_MEMBER` `'You are not a member of this room.'`; 404 `MESSAGE_NOT_FOUND` `'Message not found.'`
+- Status: agreed (spec 018b)
 
 ### POST /api/rooms/:roomId/invites
 - Request: Bearer (host or moderator); no body
@@ -256,7 +263,7 @@ Status of every event: implemented (spec 001 baseline); the spec 006 notes below
 - Failure → `connect_error` with message `'Access token is required.'` | `'User not found.'` | `'Socket authentication failed.'`
 
 ### Ack and checks for every client → server event
-- Optional last argument `ack(result)`: `{ ok: true, data? }` or `{ ok: false, code, message }` (`AckResult` in `packages/contracts`). A client that passes no callback works as before. Only `room:join` returns `data`, a `RoomSnapshot` (spec 017).
+- Optional last argument `ack(result)`: `{ ok: true, data? }` or `{ ok: false, code, message }` (`AckResult` in `packages/contracts`). A client that passes no callback works as before. Only `room:join` returns `data`, a `RoomSnapshot` (spec 017), and `chat:send`, the message as in `chat:new` (spec 018b).
 - Order: event cap → payload schema → the socket is in `payload.roomId` → role → chat limit → handler → ack. A refused event changes nothing and emits nothing, except `room:close:error`. The socket stays connected.
 - Events of one socket run one after the other in the order sent, so an event sent right after `room:join` is handled once the join has finished.
 - `sessionId` stays in the payloads but its value is ignored; the server uses the room's open session.
@@ -300,6 +307,12 @@ Status of every event: implemented (spec 001 baseline); the spec 006 notes below
 - Server → client `room:controller` `{ roomId, controllerUserId: string|null }`: after people or roles change, and every 10 s. It may repeat the same value.
 - When the session ends while viewers stay: `pomodoro:ended { roomId }` if a timer was cancelled, and `room:phase:changed` with `PROBLEM`.
 - Status: agreed (spec 018)
+
+### Reliable chat
+- `chat:send` also takes `clientMessageId?: UUID`, new for each message the user writes. `chat:new` has `clientMessageId: string|null`.
+- No ack, or a drop before it: send the same message again with the same `clientMessageId`, as often as needed. If it was saved the first time, the ack returns that first message and nobody receives it twice. This works also while chat is locked. The chat limit counts retries.
+- `INVALID_INPUT`: the id was used in another room. `MESSAGE_NOT_FOUND`: the first message has been deleted since.
+- Status: agreed (spec 018b)
 
 ### Goals
 | Client → server | Payload | Effect |
