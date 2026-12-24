@@ -213,6 +213,7 @@ Used by HTTP with the status shown, and by the `room:join` ack where marked.
 - Spec 034: `groupId` instead of `roomId` (exactly one of them) reports a `message` or `user` of a group; members only, else 404 `GROUP_NOT_FOUND`
 - Spec 036: `{ noteId, reason }`, without `targetType` and `targetId`, reports the message of a public note; else 404 `NOTE_NOT_FOUND`
 - Spec 044: `{ boardQuestionId, reason }` or `{ boardAnswerId, reason }`, without the other targets, reports something on the question board; else 404 `QUESTION_NOT_FOUND` | `ANSWER_NOT_FOUND`. No list shows these reports
+- Spec 045: `{ postId, reason }`, without the other targets, reports a post; else 404 `POST_NOT_FOUND`. No list shows these reports
 - Errors: 400 `INVALID_INPUT`; the entry refusals of the join; 404 `MESSAGE_NOT_FOUND` | `QUESTION_NOT_FOUND` (`'Question not found.'`) | `MEMBER_NOT_FOUND`; 403 `INVALID_TARGET` (myself or my own text); 429 `RATE_LIMITED` `'Too many reports. Try again later.'` (10 per 10 minutes)
 - Status: agreed (spec 026)
 
@@ -655,6 +656,7 @@ All need Bearer. Every path with `:groupId` answers 404 `GROUP_NOT_FOUND` to a n
 - `PublicNote`: `{ id, body, saidAt, contributor: Contributor, pinnedBy: Person }`, never the question, room or group
 - **Who asked the question of an answer is never sent,** for named questions either. Do not show that it is missing
 - A note points to a message. When the message is deleted, the note is gone from every list
+- Spec 045: a note can be a quote in one post. It is then shown publicly only there, and its `publicStatus` is about that post
 - `NOTE_NOT_FOUND` is 404 `'Note not found.'`, the same for an unknown note and one the caller may not use
 - Status: agreed (spec 036)
 
@@ -682,7 +684,7 @@ All need Bearer. Every path with `:groupId` answers 404 `GROUP_NOT_FOUND` to a n
 
 ### GET /api/notes/about-me
 - Request: Bearer
-- Response: 200 `{ ok: true, notes: [{ id, body, saidAt, pinnedBy: Person, publicStatus: 'asked'|'agreed'|'declined' }] }`: my words that someone wants to make public, or did (newest first, ≤100)
+- Response: 200 `{ ok: true, notes: [{ id, body, saidAt, pinnedBy: Person, publicStatus: 'asked'|'agreed'|'declined', post: { id, title, version } | null (spec 045: the post it would be quoted in; let me read it before I agree) }] }`: my words that someone wants to make public, or did (newest first, ≤100)
 - Status: agreed (spec 036)
 
 ### PATCH /api/notes/:noteId
@@ -692,9 +694,9 @@ All need Bearer. Every path with `:groupId` answers 404 `GROUP_NOT_FOUND` to a n
 - Status: agreed (spec 036)
 
 ### PUT /api/notes/:noteId/consent
-- Request: the contributor; `{ agree: boolean }`, at any time, also to take it back
+- Request: the contributor; `{ agree: boolean, postVersion?: number }`, at any time, also to take it back. Spec 045: to agree to a note with a `post`, send the `version` I read
 - Response: 200 `{ ok: true, publicStatus: 'agreed'|'declined' }`
-- Errors: 404 `NOTE_NOT_FOUND`
+- Errors: 404 `NOTE_NOT_FOUND`; 409 `POST_CHANGED` (spec 045: the post was edited since; load `about-me` again)
 - Status: agreed (spec 036)
 
 ### DELETE /api/notes/:noteId
@@ -712,7 +714,7 @@ All need Bearer.
   - `{ kind: 'sessions', studyMinutes, focusMinutes, topic: { id, name } | null }`
   - `{ kind: 'goals', count }` (goals reached in one session)
   - `{ kind: 'achievements', code, name, rarity }`
-  - `{ kind: 'notes', note: PublicNote }`
+  - `{ kind: 'notes', note: PublicNote | null, post: PostCard | null }`: exactly one of them is set (`post`: spec 045)
 - `SocialProfile`: `{ person: Person, isMe, isFollowing, followsMe, canFollow, isRemoved (I removed them), counts: { followers, following } | null }`
 - `FollowEntry`: `{ person: Person, since }`
 - **Paging in this section:** 20 per page, newest first. Send the received `nextCursor` as `before`; `null` means the last page. Do not read or build a cursor. A bad one is 400 `INVALID_INPUT`
@@ -868,6 +870,66 @@ All need Bearer. Questions that found no answer in their room, put here by the p
 - Response: 200 `{ ok: true }`
 - Errors: 403 `NOT_YOUR_ANSWER`; 404 `ANSWER_NOT_FOUND`
 - Status: agreed (spec 044)
+
+## Posts
+All need Bearer. A title and the author's own text, with notes as quotes.
+- `PostCard`: `{ id, title, excerpt (the first 300 characters of the text), author: Person, publishedAt, editedAt: string | null, helpfulCount, isCovered }`
+- `Post`: `{ id, title, body, version, author: Person, publishedAt, editedAt: string | null, quotes: PublicNote[], notes: Note[] | null, helpfulCount, isMarked, canMark, isCovered }`. `notes` is there only for the author: all attached notes, also those not shown, with `publicStatus`
+- `title` and `body` are plain text: never render them as HTML or markdown; keep the line breaks
+- **Other people's words appear only while they agree.** Quotes can come and go. Do not say to readers that one is missing, and never name a room, group or question
+- Before making a post, say: everyone signed in can read it at once; each quoted person is asked first. Before saving a new title or text, say: the people quoted are asked again, and their words are hidden until they agree
+- `isCovered` as in "Question board". `helpfulCount` counts marks from accounts that were at least 7 days old. Paging and `nextCursor` as in "Following and the study feed". No live event; load again on focus
+
+| Code | Status | When |
+|---|---|---|
+| `POST_NOT_FOUND` | 404 | no such post (`'Post not found.'`) |
+| `NOT_YOUR_POST` | 403 | I am not its author |
+| `POST_CHANGED` | 409 | I agree to a version that is no longer the current one |
+
+- Status: agreed (spec 045)
+
+### GET /api/posts
+- Request: query `mine?=true`, `before?`
+- Response: 200 `{ ok: true, posts: PostCard[] (20, newest first), nextCursor: string | null }`
+- Errors: 400 `INVALID_INPUT`
+- Status: agreed (spec 045)
+
+### GET /api/posts/notable
+- Response: 200 `{ ok: true, posts: PostCard[] (≤5) }`: published in the last 7 days, marked helpful by at least 5 people, most marks first, one per author. Empty when nothing qualifies: show no section, or the newest posts under the name "Newest"
+- Status: agreed (spec 045)
+
+### POST /api/posts
+- Request: `{ title (1-120 characters), body (1-10000), noteIds (1-10 of my notes) }`. Public at once
+- Response: 201 `{ ok: true, post: Post }`
+- Errors: 400; 404 `NOTE_NOT_FOUND`; 409 `INVALID_STATE` (a note whose contributor said no or has no account, or that is in another post); 429 `RATE_LIMITED` (5 a day)
+- Status: agreed (spec 045)
+
+### GET /api/posts/:id
+- Response: 200 `{ ok: true, post: Post }`
+- Errors: 400; 404 `POST_NOT_FOUND`
+- Status: agreed (spec 045)
+
+### PATCH /api/posts/:id
+- Request: the author; any of `{ title, body, noteIds (the full new set, 1-10) }`
+- Response: 200 `{ ok: true, post: Post }`
+- Errors: as for making one; 403 `NOT_YOUR_POST`; 404 `POST_NOT_FOUND`; 429 `RATE_LIMITED` (20 a day)
+- Status: agreed (spec 045)
+
+### DELETE /api/posts/:id
+- Request: the author. The notes stay in my notes and are no longer public
+- Response: 200 `{ ok: true }`
+- Errors: 403 `NOT_YOUR_POST`; 404 `POST_NOT_FOUND`
+- Status: agreed (spec 045)
+
+### PUT /api/posts/:id/helpful
+- Response: 200 `{ ok: true, isMarked: true, isCounted, helpfulCount }`, also when repeated. `isCounted: false`: my account was younger than 7 days
+- Errors: 403 `INVALID_TARGET` (my own post, or one with my words attached); 404 `POST_NOT_FOUND`; 429 `RATE_LIMITED` (30 a day)
+- Status: agreed (spec 045)
+
+### DELETE /api/posts/:id/helpful
+- Response: 200 `{ ok: true, isMarked: false, helpfulCount }`, also when repeated
+- Errors: 404 `POST_NOT_FOUND`
+- Status: agreed (spec 045)
 
 ## Removed (spec 004)
 Status of every item below: removed (spec 004). The server no longer registers or emits these, and the FE removes its use in spec 005. They will be redesigned later.

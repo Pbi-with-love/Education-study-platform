@@ -98,3 +98,7 @@ One term per line: `Term` — meaning. Same names in specs, tests and code.
 - `Publish` / `Withdraw` — the asker puts their own question on the board, with a text they can edit / takes it off together with its answers (spec 044).
 - `Board answer` — one person's answer on the board, always with their name; not a chat message, unlike an `Answer` (spec 044).
 - `Covered` — reported by at least 3 people with accounts older than 7 days; shown behind a cover, never removed by it (spec 044).
+- `Post` — a title and text by one author with 1 to 10 of their notes attached, public at once (`posts`, spec 045); not a message and not a feed item of its own kind.
+- `Quote` — a note attached to a post; shown there only while its contributor agrees to the post's current `version` (spec 045).
+- `Helpful` / `Mark` — one reader's sign that a post helped; not by its author or the people quoted (`post_marks`, spec 045).
+- `Notable` — published in the last 7 days with at least 5 marks from accounts older than 7 days, not covered, one per author (spec 045).
