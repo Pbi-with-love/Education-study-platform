@@ -32,11 +32,11 @@ The room follows its rhythm: quiet while a focus timer runs, talkative in breaks
 - [ ] The timer is named "Focus", "Short break" or "Long break", never by its raw type.
 - [ ] A chill room (`phase: null`) shows the badge "Chill room" and no phase badge, strip or buttons. Its chat is never locked. Its timer works as elsewhere.
 - [ ] "Room insight" makes no claim about people who are not there: it counts statuses of connected people, or says "Nobody else is here yet."
-- [ ] My own video tile shows no status sentence. The room has one polite live region: today's `role="status"` strip, visible only while reconnecting, otherwise for screen readers only. It announces who joined, "You are in the room." on entry (today's text claims that voice, camera and chat are active), the return after a drop, the phase with its text from the table, and timer changes with the Focus Mode texts or, without Focus Mode, by timer name ("Short break is over."). Each change is announced once and never with a raw type. Sighted people read phase and timer in the header and the phase strip.
+- [ ] My own video tile shows no status sentence. The room has one polite live region: today's `role="status"` strip, visible only while reconnecting, otherwise for screen readers only. It announces who joined, "You are in the room." on entry (today's text claims that voice, camera and chat are active), the return after a drop ("You are back in the room.", the text the reducer has today), the phase with its text from the table, and timer changes with the Focus Mode texts or, without Focus Mode, by timer name ("Short break is over."). Each change is announced once and never with a raw type. Sighted people read phase and timer in the header and the phase strip.
 - [ ] One exception: "The last session ended while you were away. You are in a new one." is a normal toast, shown once per return, also during Focus Mode, because my goals and session changed. The toast is announced by itself, so the live region stays silent about it.
 
 ### Focus Mode
-- [ ] When focus starts running, or I enter while it is running: the right column folds to a slim bar with "Chat" and "Questions" buttons; my mic is switched off if it was on, and the others see that; achievement toasts and the question count wait. A `role="status"` text says "Focus started. Chat is folded and your mic is off." (without the mic part if it was off).
+- [ ] When focus starts running, or I enter while it is running: the right column folds to a slim bar with "Chat" and "Questions" buttons; my mic is switched off if it was on, and the others see that; achievement toasts and the question count wait. The live region (the same one, never a second `role="status"`) says "Focus started. Chat is folded and your mic is off." (without the mic part if it was off).
 - [ ] On mobile, if the Chat or Questions tab is open, the view changes to Video. A draft is kept in all cases.
 - [ ] I can still open a panel or switch my mic on during focus. That does not end Focus Mode, and nothing closes it again until focus starts the next time.
 - [ ] These are never held back: errors of my own commands, the connection strip, removal from the room, room closed.
@@ -83,6 +83,7 @@ The room follows its rhythm: quiet while a focus timer runs, talkative in breaks
 
 ### Quality
 - [ ] At 375 px nothing overflows; controls are at least 44 px high and work by keyboard; axe is clean; folding does not animate under reduced motion. Focus does not get lost when a panel folds: it moves to the bar's button.
+- [ ] The room header stays inside the limits of `e2e/redesign-room*.spec.ts` with the Focus Mode switch and four phase buttons: everything above the video at most 136 px high at 1440 px, the video pane at least 420 px high at 375 px with a timer running, every header button reachable at 375 and 1024 px. If it does not fit, group controls in a menu; do not loosen the tests.
 - [ ] `architecture.test.ts` and lint pass unchanged.
 
 ## Design
@@ -137,6 +138,7 @@ Worker commits `test(028)` red first; tests are read-only after that commit, exc
 **Allowed edits to existing tests, all in `test(028)`**
 - Helpers and fixtures: `state`, `maxCapacity`, `join`, preview, topics, `SUMMARY`, viewers; the slug of each room.
 - Where a test joins from the lobby or the join screen, it now goes through the preview screen; URLs have the slug; the "Lurk" checkbox becomes "Watch silently"; tests that expect camera and mic to be on switch them on first.
+- The live region is no longer empty after a return: `e2e/reconnect.spec.ts` (`toHaveText('')` after the restore), `e2e/chat-pending.spec.ts` (the same, twice) and "status strip appears and empties" in `tests/room/room-provider.test.tsx` (at entry and at the end) now expect the text of this spec, and that the strip is not visible.
 - Explore tests that filter in the browser or expect 10 s now expect the request or 5 s.
 - Texts that this spec changes: phase texts, timer names, "Live Session", status sentences.
 - Baselines that may be regenerated in the `feat(028)` commit: `03-explore`, `06-study-lobby`, `07` to `09`, `10-study-after-leave` in `flows.spec.ts-snapshots/`, `pomodoro-menu` and `achievement-toast` in `ui-look.spec.ts-snapshots/`. Attach before and after.
