@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import type { Question } from '@nexus/contracts';
 import { answersOf, canAccept, canVote, sortQuestions } from '../../state/questions';
 import type { CommandResult } from '../../state/RoomProvider';
-import type { OutboxMessage, RoomMessage } from '../../state/roomReducer';
+import type { OlderState, OutboxMessage, RoomMessage } from '../../state/roomReducer';
 import { AskForm } from './AskForm';
 import { QuestionCard } from './QuestionCard';
 
@@ -17,6 +17,9 @@ interface QuestionsPanelProps {
   votedIds: string[];
   messages: RoomMessage[];
   outbox: OutboxMessage[];
+  hasOlder?: boolean;
+  olderStatus?: OlderState['status'];
+  onLoadOlderMessages?: () => void;
   expandedIds: string[];
   focusQuestionRequest?: { id: string; seq: number } | null;
   askAnonymous: boolean;
@@ -26,8 +29,8 @@ interface QuestionsPanelProps {
   onVoteQuestion: (questionId: string, vote: boolean) => Promise<void>;
   onAcceptAnswer: (questionId: string, messageId: string) => Promise<void>;
   onSendAnswer: (questionId: string, body: string) => boolean;
-  onRetryMessage: (localId: string) => void;
-  onDeleteMessage: (localId: string) => void;
+  onRetryMessage: (clientMessageId: string) => void;
+  onDeleteMessage: (clientMessageId: string) => void;
 }
 
 export const QuestionsPanel: React.FC<QuestionsPanelProps> = ({
@@ -41,6 +44,9 @@ export const QuestionsPanel: React.FC<QuestionsPanelProps> = ({
   votedIds,
   messages,
   outbox,
+  hasOlder = false,
+  olderStatus = 'idle',
+  onLoadOlderMessages,
   expandedIds,
   focusQuestionRequest,
   askAnonymous,
@@ -109,7 +115,9 @@ export const QuestionsPanel: React.FC<QuestionsPanelProps> = ({
                 messages,
                 question.acceptedAnswer,
               );
-              const pendingAnswers = outbox.filter((item) => item.questionId === question.id);
+              const pendingAnswers = outbox.filter(
+                (item) => item.questionId === question.id && !item.hidden,
+              );
 
               return (
                 <QuestionCard
@@ -127,6 +135,9 @@ export const QuestionsPanel: React.FC<QuestionsPanelProps> = ({
                   answers={answers}
                   loadedCount={loadedCount}
                   pendingAnswers={pendingAnswers}
+                  hasOlder={hasOlder}
+                  olderStatus={olderStatus}
+                  onLoadOlderMessages={onLoadOlderMessages}
                   onToggleExpand={onToggleExpand}
                   onVote={(id, vote) => void handleVote(id, vote)}
                   onAcceptAnswer={(qId, msgId) => void onAcceptAnswer(qId, msgId)}

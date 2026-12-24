@@ -7,6 +7,7 @@ import type {
   LastSessionResponse,
   LeaveRoomResponse,
   RoomLobbyResponse,
+  RoomMessagesResponse,
 } from '@nexus/contracts';
 
 export function getRoomLobby(): Promise<RoomLobbyResponse> {
@@ -39,4 +40,16 @@ export function getLastSession(): Promise<LastSessionResponse> {
 
 export function getKnowledgeFeed(): Promise<KnowledgeFeedResponse> {
   return http<KnowledgeFeedResponse>('/api/rooms/knowledge-feed');
+}
+
+export function getMessages(
+  roomId: string,
+  before?: string,
+  signal?: AbortSignal,
+): Promise<RoomMessagesResponse> {
+  const query = before ? `?before=${encodeURIComponent(before)}` : '';
+  return http<RoomMessagesResponse>(
+    `/api/rooms/${encodeURIComponent(roomId)}/messages${query}`,
+    { signal },
+  );
 }

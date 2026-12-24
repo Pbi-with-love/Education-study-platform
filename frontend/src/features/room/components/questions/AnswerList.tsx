@@ -6,13 +6,17 @@ import { Button } from '../../../../components/ui/button';
 import { Input } from '../../../../components/ui/input';
 import { Label } from '../../../../components/ui/label';
 import { formatTime } from '../../format';
-import type { OutboxMessage, RoomMessage } from '../../state/roomReducer';
+import { ROOM_MESSAGES } from '../../state/messages';
+import type { OlderState, OutboxMessage, RoomMessage } from '../../state/roomReducer';
 
 interface AnswerListProps {
   question: Question;
   answers: RoomMessage[];
   loadedCount: number;
   pendingAnswers: OutboxMessage[];
+  hasOlder?: boolean;
+  olderStatus?: OlderState['status'];
+  onLoadOlderMessages?: () => void;
   isOwnAnonymous: boolean;
   canAcceptAnswer: boolean;
   isLurking: boolean;
@@ -20,8 +24,8 @@ interface AnswerListProps {
   chatLocked: boolean;
   onAcceptAnswer: (questionId: string, messageId: string) => void;
   onSendAnswer: (questionId: string, body: string) => boolean;
-  onRetryMessage: (localId: string) => void;
-  onDeleteMessage: (localId: string) => void;
+  onRetryMessage: (clientMessageId: string) => void;
+  onDeleteMessage: (clientMessageId: string) => void;
   onRestoreFocus?: () => void;
 }
 
@@ -30,6 +34,9 @@ export const AnswerList: React.FC<AnswerListProps> = ({
   answers,
   loadedCount,
   pendingAnswers,
+  hasOlder = false,
+  olderStatus = 'idle',
+  onLoadOlderMessages,
   isOwnAnonymous,
   canAcceptAnswer,
   isLurking,
@@ -92,9 +99,38 @@ export const AnswerList: React.FC<AnswerListProps> = ({
       )}
 
       {loadedCount < question.answerCount && (
-        <p className="text-xs text-fg-muted">
-          Showing {loadedCount} of {question.answerCount} answers. Older ones are no longer loaded.
-        </p>
+        <div className="space-y-2">
+          <p className="text-xs text-fg-muted">
+            Showing {loadedCount} of {question.answerCount} answers.
+          </p>
+          {hasOlder && (
+            <div className="space-y-2">
+              {olderStatus === 'failed' && (
+                <p className="bg-danger-tint text-danger rounded-xl px-3 py-2 text-xs text-center">
+                  {ROOM_MESSAGES.OLDER_LOAD_FAILED}
+                </p>
+              )}
+              <Button
+                type="button"
+                variant="secondary"
+                className="w-full"
+                aria-busy={olderStatus === 'loading'}
+                aria-disabled={olderStatus === 'loading'}
+                onClick={() => {
+                  if (olderStatus !== 'loading') {
+                    onLoadOlderMessages?.();
+                  }
+                }}
+              >
+                {olderStatus === 'loading'
+                  ? 'Loading...'
+                  : olderStatus === 'failed'
+                    ? 'Try again'
+                    : 'Load older messages'}
+              </Button>
+            </div>
+          )}
+        </div>
       )}
 
       {answers.length > 0 && (
@@ -139,9 +175,10 @@ export const AnswerList: React.FC<AnswerListProps> = ({
         <div className="space-y-2">
           {pendingAnswers.map((item) => {
             const isFailed = item.state === 'failed';
+            const canRetry = isFailed && item.code !== 'MESSAGE_NOT_FOUND';
             return (
               <div
-                key={item.localId}
+                key={item.clientMessageId}
                 className={
                   isFailed
                     ? 'bg-danger-tint rounded-xl p-3 space-y-2'
@@ -167,18 +204,20 @@ export const AnswerList: React.FC<AnswerListProps> = ({
                 </div>
                 {isFailed ? (
                   <div className="flex items-center gap-2 flex-wrap">
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      disabled={!isLive}
-                      onClick={() => onRetryMessage(item.localId)}
-                    >
-                      Retry
-                    </Button>
+                    {canRetry && (
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        disabled={!isLive}
+                        onClick={() => onRetryMessage(item.clientMessageId)}
+                      >
+                        Retry
+                      </Button>
+                    )}
                     <Button
                       type="button"
                       variant="ghost"
-                      onClick={() => onDeleteMessage(item.localId)}
+                      onClick={() => onDeleteMessage(item.clientMessageId)}
                     >
                       Delete
                     </Button>

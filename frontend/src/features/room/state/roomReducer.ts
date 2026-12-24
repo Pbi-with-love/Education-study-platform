@@ -1,7 +1,9 @@
 import type {
   ChatMessage,
+  ErrorCode,
   Goal,
   LiveParticipant,
+  NewChatMessage,
   PomodoroCycleType,
   PomodoroState,
   Question,
@@ -11,17 +13,19 @@ import type {
   RoomSnapshot,
 } from '@nexus/contracts';
 import type { ReactionItem } from '../types';
+import { insertSent, mergeOlder, replaceBefore } from './history';
 import { getMemberRemovedMessage, ROOM_MESSAGES } from './messages';
 
 export type ConnectionState = 'idle' | 'joining' | 'live' | 'reconnecting';
 
 export interface OutboxMessage {
-  localId: string;
+  clientMessageId: string;
   body: string;
   questionId?: string | null;
   state: 'sending' | 'failed';
   reason?: string;
-  unconfirmed?: boolean;
+  code?: ErrorCode;
+  hidden?: boolean;
 }
 
 export interface RoomMessage extends ChatMessage {
@@ -38,7 +42,7 @@ type QueuedRoomEvent =
   | { type: 'EVENT_POMODORO_ENDED'; payload: { roomId: string; cycleType?: PomodoroCycleType } }
   | {
       type: 'EVENT_CHAT_NEW';
-      payload: ChatMessage & { roomId: string; sessionId: string; messageType: 'text' };
+      payload: Omit<NewChatMessage, 'clientMessageId'> & { clientMessageId?: string | null };
     }
   | {
       type: 'EVENT_REACTION_NEW';
@@ -88,12 +92,33 @@ export type RoomAction =
       payload: { roomId: string; userId: string; reason: 'kicked' | 'banned' };
     }
   | { type: 'STAY_ENDED'; statusText?: string }
-  | { type: 'OUTBOX_ENQUEUE'; localId: string; body: string; questionId?: string | null }
-  | { type: 'OUTBOX_ACK_OK'; localId: string; message?: ChatMessage }
-  | { type: 'OUTBOX_ACK_FAIL'; localId: string; reason: string; unconfirmed?: boolean }
-  | { type: 'OUTBOX_RETRY'; oldLocalId: string; newLocalId: string }
-  | { type: 'OUTBOX_DELETE'; localId: string }
+  | { type: 'OUTBOX_ENQUEUE'; clientMessageId: string; body: string; questionId?: string | null }
+  | { type: 'OUTBOX_ACK_OK'; clientMessageId: string; message?: ChatMessage }
+  | { type: 'OUTBOX_ACK_FAIL'; clientMessageId: string; reason: string; code?: ErrorCode }
+  | { type: 'OUTBOX_RETRY'; clientMessageId: string }
+  | { type: 'OUTBOX_DELETE'; clientMessageId: string }
+  | { type: 'OLDER_LOAD_START'; before: string }
+  | {
+      type: 'OLDER_LOAD_OK';
+      before: string;
+      messages: RoomSnapshot['messages'];
+      hasMore: boolean;
+    }
+  | { type: 'OLDER_LOAD_FAIL'; before: string }
+  | { type: 'RETURN_WALK_START' }
+  | {
+      type: 'RETURN_WALK_DONE';
+      snapshotFirstId: string;
+      pages: RoomSnapshot['messages'];
+      hasMore: boolean;
+      failed: boolean;
+    }
   | QueuedRoomEvent;
+
+export interface OlderState {
+  status: 'idle' | 'loading' | 'failed';
+  before: string | null;
+}
 
 export interface RoomState {
   room: Room | null;
@@ -112,7 +137,12 @@ export interface RoomState {
   votedIds: string[];
   messages: RoomMessage[];
   outbox: OutboxMessage[];
-  knownMessageIdsBeforeDrop: string[];
+  heldMessageIds: string[];
+  hasOlder: boolean;
+  reachedStart: boolean;
+  older: OlderState;
+  missedSince: string | null;
+  lastOlderAddedCount: number | null;
   controllerUserId: string | null;
   statusText: string;
   eventQueue: QueuedRoomEvent[];
@@ -136,7 +166,12 @@ export const initialRoomState: RoomState = {
   votedIds: [],
   messages: [],
   outbox: [],
-  knownMessageIdsBeforeDrop: [],
+  heldMessageIds: [],
+  hasOlder: false,
+  reachedStart: false,
+  older: { status: 'idle', before: null },
+  missedSince: null,
+  lastOlderAddedCount: null,
   controllerUserId: null,
   statusText: ROOM_MESSAGES.DEFAULT_LOBBY,
   eventQueue: [],
@@ -178,81 +213,84 @@ function normalizeSnapshotMessages(raw: RoomSnapshot['messages']): RoomMessage[]
   return out;
 }
 
-function mergeMessages(
+function mergeInitialMessages(
   existing: RoomMessage[],
   incoming: RoomMessage[],
-  isReconnect: boolean,
 ): RoomMessage[] {
   if (incoming.length === 0) {
     return existing;
   }
 
-  const incomingIds = new Set(incoming.map((m) => m.id));
   const existingIds = new Set(existing.map((m) => m.id));
-  const hasOverlap = incoming.some((m) => existingIds.has(m.id));
-
-  if (incoming.length >= 50 && !hasOverlap) {
-    return incoming;
+  const incomingById = new Map(incoming.map((m) => [m.id, m]));
+  const updatedExisting: RoomMessage[] = existing.map((m) => incomingById.get(m.id) ?? m);
+  const extraIncoming = incoming.filter((m) => !existingIds.has(m.id));
+  if (extraIncoming.length === 0) {
+    return updatedExisting;
   }
-
-  if (!isReconnect) {
-    // First join: preserve initial HTTP join messages while incorporating snapshot updates/additions
-    const incomingById = new Map(incoming.map((m) => [m.id, m]));
-    const updatedExisting: RoomMessage[] = existing.map((m) => incomingById.get(m.id) ?? m);
-    const extraIncoming = incoming.filter((m) => !existingIds.has(m.id));
-    if (extraIncoming.length === 0) {
-      return updatedExisting;
-    }
-    const lastExistingTime = updatedExisting[updatedExisting.length - 1]?.createdAt;
-    const olderExtra = lastExistingTime
-      ? extraIncoming.filter((m) => m.createdAt < lastExistingTime)
-      : [];
-    const newerExtra = lastExistingTime
-      ? extraIncoming.filter((m) => m.createdAt >= lastExistingTime)
-      : extraIncoming;
-    return [...olderExtra, ...updatedExisting, ...newerExtra];
-  }
-
-  if (hasOverlap) {
-    const firstOverlapIdx = existing.findIndex((m) => incomingIds.has(m.id));
-    const older = existing
-      .slice(0, firstOverlapIdx)
-      .filter((m) => !incomingIds.has(m.id));
-    return [...older, ...incoming];
-  }
-
-  // No overlap and fewer than 50 messages: keep local messages older than snapshot's first message
-  const firstSnapTime = incoming[0].createdAt;
-  const older = existing.filter(
-    (m) => !incomingIds.has(m.id) && m.createdAt <= firstSnapTime,
-  );
-  return [...older, ...incoming];
+  const lastExistingTime = updatedExisting[updatedExisting.length - 1]?.createdAt;
+  const olderExtra = lastExistingTime
+    ? extraIncoming.filter((m) => m.createdAt < lastExistingTime)
+    : [];
+  const newerExtra = lastExistingTime
+    ? extraIncoming.filter((m) => m.createdAt >= lastExistingTime)
+    : extraIncoming;
+  return [...olderExtra, ...updatedExisting, ...newerExtra];
 }
 
-function consumeMatchingPendingOutbox(
+function mergeSnapshotOnReconnect(
+  existing: RoomMessage[],
+  incoming: RoomMessage[],
+  currentMissedSince: string | null,
+): { messages: RoomMessage[]; hasOlder: boolean; missedSince: string | null } {
+  if (incoming.length < 50) {
+    return {
+      messages: incoming,
+      hasOlder: false,
+      missedSince: null,
+    };
+  }
+
+  const incomingIds = new Set(incoming.map((m) => m.id));
+  const firstOverlapIdx = existing.findIndex((m) => incomingIds.has(m.id));
+
+  if (firstOverlapIdx >= 0) {
+    const olderHeld = existing
+      .slice(0, firstOverlapIdx)
+      .filter((m) => !incomingIds.has(m.id));
+    return {
+      messages: [...olderHeld, ...incoming],
+      hasOlder: true,
+      missedSince: currentMissedSince,
+    };
+  }
+
+  let nextMissedSince = currentMissedSince;
+  if (existing.length > 0) {
+    const newestHeldCreatedAt = existing[existing.length - 1].createdAt;
+    nextMissedSince =
+      currentMissedSince !== null && currentMissedSince <= newestHeldCreatedAt
+        ? currentMissedSince
+        : newestHeldCreatedAt;
+  }
+
+  return {
+    messages: incoming,
+    hasOlder: true,
+    missedSince: nextMissedSince,
+  };
+}
+
+function settleOutboxByClientId(
   outbox: OutboxMessage[],
-  incoming: Pick<ChatMessage, 'body' | 'senderUserId' | 'questionId'>,
+  clientMessageId: string | null | undefined,
+  senderUserId: string | null,
   myUserId: string | null,
 ): OutboxMessage[] {
-  if (!myUserId || incoming.senderUserId !== myUserId) {
+  if (!myUserId || senderUserId !== myUserId || !clientMessageId) {
     return outbox;
   }
-  const incomingQId = incoming.questionId ?? null;
-  let idx = outbox.findIndex(
-    (item) =>
-      item.state === 'sending' &&
-      item.body === incoming.body &&
-      (item.questionId ?? null) === incomingQId,
-  );
-  if (idx < 0) {
-    idx = outbox.findIndex(
-      (item) =>
-        item.state === 'failed' &&
-        Boolean(item.unconfirmed) &&
-        item.body === incoming.body &&
-        (item.questionId ?? null) === incomingQId,
-    );
-  }
+  const idx = outbox.findIndex((item) => item.clientMessageId === clientMessageId);
   if (idx < 0) {
     return outbox;
   }
@@ -271,17 +309,19 @@ function consumeOutboxKeyCount(
   return true;
 }
 
-function reconcileOutboxOnSnapshot(
+function hideMatchedSendingOutboxOnSnapshot(
   outbox: OutboxMessage[],
   snapshotMessages: RoomSnapshot['messages'],
-  knownIdsBeforeDrop: string[],
+  heldIdsBeforeDrop: string[],
   myUserId: string | null,
 ): OutboxMessage[] {
-  const knownIds = new Set(knownIdsBeforeDrop);
+  if (outbox.length === 0) return outbox;
+
+  const heldIds = new Set(heldIdsBeforeDrop);
   const newCountsByKey = new Map<string | null, Map<string, number>>();
   if (myUserId) {
     for (const msg of snapshotMessages) {
-      if (msg.senderUserId === myUserId && !knownIds.has(msg.id)) {
+      if (msg.senderUserId === myUserId && !heldIds.has(msg.id)) {
         const qKey = msg.questionId ?? null;
         let byBody = newCountsByKey.get(qKey);
         if (!byBody) {
@@ -293,36 +333,13 @@ function reconcileOutboxOnSnapshot(
     }
   }
 
-  const resolved: (OutboxMessage | null)[] = new Array(outbox.length).fill(null);
-
-  // Pass 1: match 'sending' items first (oldest first)
-  for (let i = 0; i < outbox.length; i++) {
-    const item = outbox[i];
-    if (item.state !== 'sending') continue;
-    if (!consumeOutboxKeyCount(newCountsByKey, item.questionId, item.body)) {
-      resolved[i] = {
-        ...item,
-        state: 'failed',
-        reason: ROOM_MESSAGES.UNCONFIRMED_MESSAGE,
-        unconfirmed: true,
-      };
-    }
-  }
-
-  // Pass 2: match failed unconfirmed items (oldest first); refused items are never matched
-  for (let i = 0; i < outbox.length; i++) {
-    const item = outbox[i];
-    if (item.state !== 'failed') continue;
-    if (item.unconfirmed) {
-      if (!consumeOutboxKeyCount(newCountsByKey, item.questionId, item.body)) {
-        resolved[i] = item;
-      }
-    } else {
-      resolved[i] = item;
-    }
-  }
-
-  return resolved.filter((item): item is OutboxMessage => item !== null);
+  return outbox.map((item) => {
+    // A hidden entry stays hidden: after a second drop its message is held and matches nothing.
+    if (item.state !== 'sending' || item.hidden) return item;
+    return consumeOutboxKeyCount(newCountsByKey, item.questionId, item.body)
+      ? { ...item, hidden: true }
+      : item;
+  });
 }
 
 function applyLiveEvent(state: RoomState, action: QueuedRoomEvent): RoomState {
@@ -388,17 +405,23 @@ function applyLiveEvent(state: RoomState, action: QueuedRoomEvent): RoomState {
     }
 
     case 'EVENT_CHAT_NEW': {
-      if (state.messages.some((m) => m.id === action.payload.id)) {
-        return state;
-      }
-      const nextOutbox = consumeMatchingPendingOutbox(
+      const nextOutbox = settleOutboxByClientId(
         state.outbox,
-        action.payload,
+        action.payload.clientMessageId,
+        action.payload.senderUserId,
         state.myUserId,
       );
+      const nextMessages = insertSent(
+        state.messages,
+        { ...action.payload, reactions: [] },
+        state.hasOlder,
+      );
+      if (nextOutbox === state.outbox && nextMessages === state.messages) {
+        return state;
+      }
       return {
         ...state,
-        messages: [...state.messages, { ...action.payload, reactions: [] }],
+        messages: nextMessages,
         outbox: nextOutbox,
       };
     }
@@ -498,9 +521,9 @@ export function roomReducer(state: RoomState, action: RoomAction): RoomState {
         ...state,
         connection: 'reconnecting',
         eventQueue: [],
-        knownMessageIdsBeforeDrop:
+        heldMessageIds:
           state.connection === 'reconnecting'
-            ? state.knownMessageIdsBeforeDrop
+            ? state.heldMessageIds
             : state.messages.map((m) => m.id),
       };
     }
@@ -525,12 +548,18 @@ export function roomReducer(state: RoomState, action: RoomAction): RoomState {
         : ROOM_MESSAGES.CONNECTED_LIVE;
 
       const incomingMessages = normalizeSnapshotMessages(snapshot.messages);
-      const mergedMessages = mergeMessages(state.messages, incomingMessages, wasReconnecting);
+      const reconnectMerge = wasReconnecting
+        ? mergeSnapshotOnReconnect(state.messages, incomingMessages, state.missedSince)
+        : {
+            messages: mergeInitialMessages(state.messages, incomingMessages),
+            hasOlder: incomingMessages.length >= 50,
+            missedSince: null,
+          };
       const nextOutbox = wasReconnecting
-        ? reconcileOutboxOnSnapshot(
+        ? hideMatchedSendingOutboxOnSnapshot(
             state.outbox,
             snapshot.messages,
-            state.knownMessageIdsBeforeDrop,
+            state.heldMessageIds,
             state.myUserId,
           )
         : state.outbox;
@@ -562,9 +591,14 @@ export function roomReducer(state: RoomState, action: RoomAction): RoomState {
         questions: snapshot.questions,
         askedIds: snapshot.myQuestions.askedIds,
         votedIds: snapshot.myQuestions.votedIds,
-        messages: mergedMessages,
+        messages: reconnectMerge.messages,
         outbox: nextOutbox,
-        knownMessageIdsBeforeDrop: [],
+        heldMessageIds: [],
+        hasOlder: reconnectMerge.hasOlder,
+        reachedStart: false,
+        older: { status: 'idle', before: null },
+        missedSince: reconnectMerge.missedSince,
+        lastOlderAddedCount: null,
         controllerUserId: snapshot.controllerUserId,
         statusText,
         eventQueue: [],
@@ -631,7 +665,7 @@ export function roomReducer(state: RoomState, action: RoomAction): RoomState {
     case 'OUTBOX_ENQUEUE': {
       if (!state.room) return state;
       const entry: OutboxMessage = {
-        localId: action.localId,
+        clientMessageId: action.clientMessageId,
         body: action.body,
         state: 'sending',
       };
@@ -646,33 +680,32 @@ export function roomReducer(state: RoomState, action: RoomAction): RoomState {
 
     case 'OUTBOX_ACK_OK': {
       if (!state.room) return state;
-      const outbox = state.outbox.filter((item) => item.localId !== action.localId);
-      if (
-        action.message &&
-        !state.messages.some((m) => m.id === action.message?.id)
-      ) {
-        return {
-          ...state,
-          outbox,
-          messages: [...state.messages, { ...action.message, reactions: [] }],
-        };
-      }
-      return { ...state, outbox };
+      const outbox = state.outbox.filter(
+        (item) => item.clientMessageId !== action.clientMessageId,
+      );
+      const messages = action.message
+        ? insertSent(state.messages, { ...action.message, reactions: [] }, state.hasOlder)
+        : state.messages;
+      return { ...state, outbox, messages };
     }
 
     case 'OUTBOX_ACK_FAIL': {
       if (!state.room) return state;
       let changed = false;
       const outbox = state.outbox.map((item) => {
-        if (item.localId === action.localId && item.state === 'sending') {
+        if (item.clientMessageId === action.clientMessageId && item.state === 'sending') {
           changed = true;
           const failed: OutboxMessage = {
-            ...item,
+            clientMessageId: item.clientMessageId,
+            body: item.body,
             state: 'failed',
             reason: action.reason,
           };
-          if (action.unconfirmed) {
-            failed.unconfirmed = true;
+          if (item.questionId !== undefined) {
+            failed.questionId = item.questionId;
+          }
+          if (action.code !== undefined) {
+            failed.code = action.code;
           }
           return failed;
         }
@@ -685,13 +718,15 @@ export function roomReducer(state: RoomState, action: RoomAction): RoomState {
     case 'OUTBOX_RETRY': {
       if (!state.room) return state;
       const idx = state.outbox.findIndex(
-        (item) => item.localId === action.oldLocalId && item.state === 'failed',
+        (item) =>
+          item.clientMessageId === action.clientMessageId &&
+          item.state === 'failed' &&
+          item.code !== 'MESSAGE_NOT_FOUND',
       );
       if (idx < 0) return state;
       const item = state.outbox[idx];
-      const rest = [...state.outbox.slice(0, idx), ...state.outbox.slice(idx + 1)];
       const retried: OutboxMessage = {
-        localId: action.newLocalId,
+        clientMessageId: item.clientMessageId,
         body: item.body,
         state: 'sending',
       };
@@ -700,17 +735,89 @@ export function roomReducer(state: RoomState, action: RoomAction): RoomState {
       }
       return {
         ...state,
-        outbox: [...rest, retried],
+        outbox: state.outbox.map((entry, i) => (i === idx ? retried : entry)),
       };
     }
 
     case 'OUTBOX_DELETE': {
       if (!state.room) return state;
-      const outbox = state.outbox.filter((item) => item.localId !== action.localId);
+      const outbox = state.outbox.filter(
+        (item) => item.clientMessageId !== action.clientMessageId,
+      );
       if (outbox.length === state.outbox.length) return state;
       return {
         ...state,
         outbox,
+      };
+    }
+
+    case 'OLDER_LOAD_START': {
+      if (!state.room) return state;
+      return {
+        ...state,
+        older: { status: 'loading', before: action.before },
+      };
+    }
+
+    case 'OLDER_LOAD_OK': {
+      if (!state.room) return state;
+      if (state.older.status !== 'loading' || state.older.before !== action.before) {
+        return state;
+      }
+      const incoming = normalizeSnapshotMessages(action.messages);
+      const merged = mergeOlder(state.messages, incoming);
+      const addedCount = merged.length - state.messages.length;
+      const clearMissed =
+        !action.hasMore ||
+        (merged.length > 0 && state.missedSince !== null && merged[0].createdAt <= state.missedSince);
+      return {
+        ...state,
+        messages: merged,
+        hasOlder: action.hasMore,
+        reachedStart: !action.hasMore,
+        older: { status: 'idle', before: null },
+        missedSince: clearMissed ? null : state.missedSince,
+        lastOlderAddedCount: addedCount,
+      };
+    }
+
+    case 'OLDER_LOAD_FAIL': {
+      if (!state.room) return state;
+      if (state.older.status !== 'loading' || state.older.before !== action.before) {
+        return state;
+      }
+      return {
+        ...state,
+        older: { status: 'failed', before: action.before },
+      };
+    }
+
+    case 'RETURN_WALK_START': {
+      // No `before`: no page of the button or the scroll is accepted while the walk runs.
+      if (!state.room) return state;
+      return { ...state, older: { status: 'loading', before: null } };
+    }
+
+    case 'RETURN_WALK_DONE': {
+      if (!state.room) return state;
+      const normalizedPages = normalizeSnapshotMessages(action.pages);
+      const nextMessages = replaceBefore(state.messages, action.snapshotFirstId, normalizedPages);
+      const nextHasOlder = action.failed ? true : action.hasMore;
+      const nextReachedStart = !action.failed && !action.hasMore;
+      const clearMissed =
+        !nextHasOlder ||
+        (nextMessages.length > 0 &&
+          state.missedSince !== null &&
+          nextMessages[0].createdAt <= state.missedSince);
+      return {
+        ...state,
+        messages: nextMessages,
+        hasOlder: nextHasOlder,
+        reachedStart: nextReachedStart,
+        missedSince: clearMissed ? null : state.missedSince,
+        older: action.failed
+          ? { status: 'failed', before: nextMessages[0]?.id ?? null }
+          : { status: 'idle', before: null },
       };
     }
 

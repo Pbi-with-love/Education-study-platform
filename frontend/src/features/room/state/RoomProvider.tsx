@@ -12,7 +12,6 @@ import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import type {
   AuthUser,
-  ChatMessage,
   ErrorCode,
   Goal,
   GoalInput,
@@ -26,14 +25,19 @@ import type {
 } from '@nexus/contracts';
 import { getAccessToken, refreshSession } from '../../../lib/http';
 import { disconnectSocket, getSocket, type TypedSocket } from '../../../lib/socket';
-import { joinRoom, leaveRoom } from '../../../services/roomService';
+import { getMessages, joinRoom, leaveRoom } from '../../../services/roomService';
 import { AchievementToast } from '../components/AchievementToast';
 import { useLocalMedia } from '../media/useLocalMedia';
 import { useWebRtc } from '../media/useWebRtc';
 import type { RoomParticipant } from '../types';
 import type { StayEndCause } from './afterStay';
 import { getGoalErrorMessage, getQuestionErrorMessage, ROOM_MESSAGES } from './messages';
-import { createRoomConnection, type RoomConnection } from './roomConnection';
+import {
+  createRoomConnection,
+  extractChatMessage,
+  mapChatSendFailure,
+  type RoomConnection,
+} from './roomConnection';
 import {
   formatCountdown,
   initialRoomState,
@@ -46,6 +50,7 @@ import {
   selectOthers,
   selectVisibleCount,
   type ConnectionState,
+  type OlderState,
   type OutboxMessage,
   type RoomMessage,
 } from './roomReducer';
@@ -70,6 +75,11 @@ interface RoomContextValue {
   votedIds: string[];
   messages: RoomMessage[];
   outbox: OutboxMessage[];
+  hasOlder: boolean;
+  reachedStart: boolean;
+  older: OlderState;
+  missedSince: string | null;
+  lastOlderAddedCount: number | null;
   chatLocked: boolean;
   myStatus: ParticipantStatus;
   isHost: boolean;
@@ -90,8 +100,9 @@ interface RoomContextValue {
   cancelPendingJoin: () => void;
   leaveCurrentRoom: () => Promise<void>;
   sendMessage: (body: string, questionId?: string | null) => boolean;
-  retryMessage: (localId: string) => void;
-  deleteOutboxMessage: (localId: string) => void;
+  retryMessage: (clientMessageId: string) => void;
+  deleteOutboxMessage: (clientMessageId: string) => void;
+  loadOlderMessages: () => Promise<void>;
   toggleReaction: (messageId: string, reaction: ReactionType) => Promise<void>;
   setGoals: (goals: GoalInput[]) => Promise<CommandResult>;
   toggleGoal: (goalId: string, done: boolean) => Promise<void>;
@@ -126,17 +137,7 @@ function isOnRoomsPath(): boolean {
   return p === '/rooms' || p.startsWith('/rooms/');
 }
 
-function extractChatMessage(data: unknown): ChatMessage | undefined {
-  if (
-    typeof data === 'object' &&
-    data !== null &&
-    'id' in data &&
-    typeof (data as { id: unknown }).id === 'string'
-  ) {
-    return data as ChatMessage;
-  }
-  return undefined;
-}
+const OLDER_TIMEOUT_MS = 10_000;
 
 export const RoomProvider: React.FC<RoomProviderProps> = ({
   currentUser,
@@ -173,8 +174,11 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
   const prevUserIdRef = useRef<string | null>(currentUser?.id ?? null);
   const snapshotRebuildSeqRef = useRef(0);
   const lastRebuiltSeqRef = useRef(0);
-  const outboxSeqRef = useRef(0);
-  const retriedIdsRef = useRef<Set<string>>(new Set());
+  const retryingIdsRef = useRef<Set<string>>(new Set());
+  const olderFetchRef = useRef<{ abort: AbortController; timer: ReturnType<typeof setTimeout> } | null>(
+    null,
+  );
+  const stayGenRef = useRef(0);
   const shownAchievementsRef = useRef<Set<string>>(new Set());
 
   const localMedia = useLocalMedia({
@@ -234,7 +238,19 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
     return () => clearInterval(interval);
   }, [state.timer]);
 
+  const abortOlderFetch = useCallback((bumpStayGen = false) => {
+    if (bumpStayGen) {
+      stayGenRef.current += 1;
+    }
+    if (olderFetchRef.current) {
+      clearTimeout(olderFetchRef.current.timer);
+      olderFetchRef.current.abort.abort();
+      olderFetchRef.current = null;
+    }
+  }, []);
+
   const cleanupStay = useCallback(() => {
+    abortOlderFetch(true);
     if (connectionRef.current) {
       connectionRef.current.stop();
       connectionRef.current = null;
@@ -242,12 +258,12 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
     setActiveSocket(null);
     setSnapshotRebuild(null);
     lastRebuiltSeqRef.current = 0;
-    retriedIdsRef.current.clear();
+    retryingIdsRef.current.clear();
     webRtcRef.current.teardownPeers();
     localMediaRef.current.stopLocalStream();
     setStreamsBySocketId({});
     setIsClosingRoom(false);
-  }, []);
+  }, [abortOlderFetch]);
 
   // End stay when currentUser changes or logs out
   useEffect(() => {
@@ -354,17 +370,21 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
           refreshSession,
           getAccessToken,
           onDispatch: (action) => {
+            if (action.type === 'CONNECTION_DROPPED' || action.type === 'SNAPSHOT_APPLIED') {
+              abortOlderFetch(true);
+            }
             if (action.type === 'SNAPSHOT_APPLIED' && action.snapshot.sessionId) {
               staySessionId = action.snapshot.sessionId;
             }
             dispatch(action);
           },
           onEnded: (reason) => {
+            abortOlderFetch(true);
             connectionRef.current = null;
             setActiveSocket(null);
             setSnapshotRebuild(null);
             lastRebuiltSeqRef.current = 0;
-            retriedIdsRef.current.clear();
+            retryingIdsRef.current.clear();
             webRtcRef.current.teardownPeers();
             localMediaRef.current.stopLocalStream();
             disconnectSocket();
@@ -423,6 +443,9 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
               status: selfEntry?.status ?? 'reading',
             };
           },
+          getOutbox: () => stateRef.current.outbox,
+          getHeldMessages: () => stateRef.current.messages,
+          getMessagesPage: getMessages,
         });
 
         connectionRef.current = conn;
@@ -442,7 +465,7 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
         }
       }
     },
-    [cleanupStay, queryClient],
+    [abortOlderFetch, cleanupStay, queryClient],
   );
 
   const leaveCurrentRoom = useCallback(async (): Promise<void> => {
@@ -504,27 +527,32 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
       roomId: string,
       sessionId: string,
       body: string,
-      localId: string,
+      clientMessageId: string,
       questionId: string | null = null,
     ) => {
       const payload = questionId
-        ? { roomId, sessionId, body, questionId }
-        : { roomId, sessionId, body };
+        ? { roomId, sessionId, body, questionId, clientMessageId }
+        : { roomId, sessionId, body, clientMessageId };
       void conn.send('chat:send', payload, { silent: true }).then((res) => {
+        retryingIdsRef.current.delete(clientMessageId);
         if (res.ok) {
           dispatch({
             type: 'OUTBOX_ACK_OK',
-            localId,
+            clientMessageId,
             message: extractChatMessage(res.data),
           });
-        } else if (res.message !== ROOM_MESSAGES.ACK_DROPPED) {
-          dispatch({
-            type: 'OUTBOX_ACK_FAIL',
-            localId,
-            reason: res.message || 'Could not send message.',
-            unconfirmed: res.message === ROOM_MESSAGES.ACK_TIMEOUT,
-          });
+          return;
         }
+        if ('local' in res && res.local === 'dropped') {
+          return;
+        }
+        const failure = mapChatSendFailure(res);
+        dispatch({
+          type: 'OUTBOX_ACK_FAIL',
+          clientMessageId,
+          reason: failure.reason,
+          code: failure.code,
+        });
       });
     },
     [],
@@ -544,34 +572,85 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
         void conn.send('chat:send', payload);
         return false;
       }
-      const localId = `outbox-${++outboxSeqRef.current}`;
-      dispatch({ type: 'OUTBOX_ENQUEUE', localId, body: trimmed, questionId: normalizedQId });
-      emitChatAck(conn, s.room.id, s.sessionId, trimmed, localId, normalizedQId);
+      const clientMessageId = crypto.randomUUID();
+      dispatch({ type: 'OUTBOX_ENQUEUE', clientMessageId, body: trimmed, questionId: normalizedQId });
+      emitChatAck(conn, s.room.id, s.sessionId, trimmed, clientMessageId, normalizedQId);
       return true;
     },
     [emitChatAck],
   );
 
   const retryMessage = useCallback(
-    (localId: string): void => {
+    (clientMessageId: string): void => {
       const s = stateRef.current;
       const conn = connectionRef.current;
       if (!conn?.isLive() || !s.room || !s.sessionId) return;
-      if (retriedIdsRef.current.has(localId)) return;
+      if (retryingIdsRef.current.has(clientMessageId)) return;
       const item = s.outbox.find(
-        (entry) => entry.localId === localId && entry.state === 'failed',
+        (entry) =>
+          entry.clientMessageId === clientMessageId &&
+          entry.state === 'failed' &&
+          entry.code !== 'MESSAGE_NOT_FOUND',
       );
       if (!item) return;
-      retriedIdsRef.current.add(localId);
-      const newLocalId = `outbox-${++outboxSeqRef.current}`;
-      dispatch({ type: 'OUTBOX_RETRY', oldLocalId: localId, newLocalId });
-      emitChatAck(conn, s.room.id, s.sessionId, item.body, newLocalId, item.questionId ?? null);
+      retryingIdsRef.current.add(clientMessageId);
+      dispatch({ type: 'OUTBOX_RETRY', clientMessageId });
+      emitChatAck(
+        conn,
+        s.room.id,
+        s.sessionId,
+        item.body,
+        clientMessageId,
+        item.questionId ?? null,
+      );
     },
     [emitChatAck],
   );
 
-  const deleteOutboxMessage = useCallback((localId: string): void => {
-    dispatch({ type: 'OUTBOX_DELETE', localId });
+  const deleteOutboxMessage = useCallback((clientMessageId: string): void => {
+    dispatch({ type: 'OUTBOX_DELETE', clientMessageId });
+  }, []);
+
+  const loadOlderMessages = useCallback(async (): Promise<void> => {
+    const s = stateRef.current;
+    const conn = connectionRef.current;
+    if (!s.room || !conn?.isLive() || !s.hasOlder) return;
+    if (olderFetchRef.current || s.older.status === 'loading') return;
+    const before = s.messages[0]?.id;
+    if (!before) return;
+
+    const myStayGen = stayGenRef.current;
+    const roomId = s.room.id;
+    const abort = new AbortController();
+    const timer = setTimeout(() => abort.abort(), OLDER_TIMEOUT_MS);
+    olderFetchRef.current = { abort, timer };
+
+    dispatch({ type: 'OLDER_LOAD_START', before });
+    try {
+      const res = await getMessages(roomId, before, abort.signal);
+      clearTimeout(timer);
+      if (olderFetchRef.current?.abort === abort) {
+        olderFetchRef.current = null;
+      }
+      if (myStayGen !== stayGenRef.current || !connectionRef.current?.isLive()) {
+        return;
+      }
+      dispatch({
+        type: 'OLDER_LOAD_OK',
+        before,
+        messages: res.messages,
+        hasMore: res.hasMore,
+      });
+    } catch {
+      clearTimeout(timer);
+      if (olderFetchRef.current?.abort === abort) {
+        olderFetchRef.current = null;
+      }
+      if (myStayGen !== stayGenRef.current) {
+        return;
+      }
+      dispatch({ type: 'OLDER_LOAD_FAIL', before });
+    }
   }, []);
 
   const setGoals = useCallback(async (goals: GoalInput[]): Promise<CommandResult> => {
@@ -756,6 +835,11 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
     votedIds: state.votedIds,
     messages: state.messages,
     outbox: state.outbox,
+    hasOlder: state.hasOlder,
+    reachedStart: state.reachedStart,
+    older: state.older,
+    missedSince: state.missedSince,
+    lastOlderAddedCount: state.lastOlderAddedCount,
     chatLocked,
     myStatus,
     isHost,
@@ -778,6 +862,7 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
     sendMessage,
     retryMessage,
     deleteOutboxMessage,
+    loadOlderMessages,
     toggleReaction,
     setGoals,
     toggleGoal,

@@ -7,7 +7,9 @@ import { Input } from '../../../components/ui/input';
 import { Label } from '../../../components/ui/label';
 import { CHAT_CONTEXTS, CHAT_REACTION_OPTIONS } from '../constants';
 import { formatTime } from '../format';
-import type { OutboxMessage, RoomMessage } from '../state/roomReducer';
+import { useChatScroll } from '../hooks/useChatScroll';
+import { ROOM_MESSAGES } from '../state/messages';
+import type { OlderState, OutboxMessage, RoomMessage } from '../state/roomReducer';
 import type { MobileTab } from '../types';
 
 function formatQuestionSnippet(body: string): string {
@@ -26,12 +28,18 @@ interface ChatPanelProps {
   chatContext: string;
   chatInput: string;
   questions?: Question[];
+  hasOlder?: boolean;
+  reachedStart?: boolean;
+  older?: OlderState;
+  missedSince?: string | null;
+  lastOlderAddedCount?: number | null;
+  onLoadOlderMessages?: () => void;
   onChatContextChange: (emoji: string) => void;
   onChatInputChange: (value: string) => void;
   onSendMessage: (event: FormEvent) => void;
   onReaction: (messageId: string, reaction: ReactionType) => void;
-  onRetryMessage: (localId: string) => void;
-  onDeleteMessage: (localId: string) => void;
+  onRetryMessage: (clientMessageId: string) => void;
+  onDeleteMessage: (clientMessageId: string) => void;
   onOpenQuestion?: (questionId: string) => void;
 }
 
@@ -47,6 +55,12 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
   chatContext,
   chatInput,
   questions = [],
+  hasOlder = false,
+  reachedStart = false,
+  older = { status: 'idle', before: null },
+  missedSince = null,
+  lastOlderAddedCount = null,
+  onLoadOlderMessages,
   onChatContextChange,
   onChatInputChange,
   onSendMessage,
@@ -60,100 +74,94 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
     () => new Map(questions.map((q) => [q.id, q])),
     [questions],
   );
-  const listRef = useRef<HTMLDivElement | null>(null);
-  const isAtBottomRef = useRef(true);
-  const savedScrollTopRef = useRef<number | null>(null);
-  const prevLastMessageIdRef = useRef<string | null>(null);
-  const prevOutboxLenRef = useRef(outbox.length);
-  const [hasUnread, setHasUnread] = useState(false);
+  const visibleOutbox = useMemo(() => outbox.filter((item) => !item.hidden), [outbox]);
+  const { listRef, isAtBottom, jumpToBottom } = useChatScroll({
+    messages,
+    outboxLength: visibleOutbox.length,
+    currentUserId,
+    isActive,
+    isVisible,
+    activeTab,
+    chatLocked,
+    isLive,
+    hasOlder,
+    olderStatus: older.status,
+    onLoadOlderMessages,
+  });
 
-  useLayoutEffect(() => {
-    const list = listRef.current;
-    if (!list || list.clientHeight === 0) return;
-    const lastMessage = messages[messages.length - 1];
-    const lastId = lastMessage?.id ?? null;
-    const prevLastId = prevLastMessageIdRef.current;
-    const isNewMessage = lastId !== null && lastId !== prevLastId;
-    prevLastMessageIdRef.current = lastId;
-
-    const outboxGrew = outbox.length > prevOutboxLenRef.current;
-    prevOutboxLenRef.current = outbox.length;
-
-    if (outboxGrew) {
-      list.scrollTop = list.scrollHeight;
-      isAtBottomRef.current = true;
-      savedScrollTopRef.current = list.scrollTop;
-      setHasUnread(false);
-      return;
-    }
-
-    if (prevLastId === null) {
-      if (isAtBottomRef.current) {
-        list.scrollTop = list.scrollHeight;
-      } else if (savedScrollTopRef.current !== null) {
-        list.scrollTop = savedScrollTopRef.current;
-      }
-      return;
-    }
-
-    if (isNewMessage) {
-      if (isAtBottomRef.current || lastMessage?.senderUserId === currentUserId) {
-        list.scrollTop = list.scrollHeight;
-        isAtBottomRef.current = true;
-        savedScrollTopRef.current = list.scrollTop;
-        setHasUnread(false);
-      } else {
-        setHasUnread(true);
-      }
-      return;
-    }
-
-    if (isAtBottomRef.current) {
-      list.scrollTop = list.scrollHeight;
-    } else if (savedScrollTopRef.current !== null) {
-      list.scrollTop = savedScrollTopRef.current;
-    }
-  }, [activeTab, chatLocked, currentUserId, isActive, isVisible, messages, outbox.length]);
+  const loadBtnRef = useRef<HTMLButtonElement | null>(null);
+  const startTextRef = useRef<HTMLParagraphElement | null>(null);
+  const loadBtnHadFocusRef = useRef(false);
+  const [historyAnnouncement, setHistoryAnnouncement] = useState('');
+  const prevOlderStatusRef = useRef<OlderState['status']>(older.status);
+  const prevReachedStartRef = useRef(reachedStart);
+  const prevMissedActiveRef = useRef(Boolean(missedSince && hasOlder));
+  const isWalking = older.status === 'loading' && older.before === null;
 
   useEffect(() => {
-    const list = listRef.current;
-    if (!list || typeof ResizeObserver === 'undefined') return;
-    let prevHeight = list.clientHeight;
-    const handleScroll = () => {
-      if (list.clientHeight === 0 || list.clientHeight !== prevHeight) return;
-      savedScrollTopRef.current = list.scrollTop;
-      const atBottom = list.scrollHeight - list.scrollTop - list.clientHeight <= 24;
-      isAtBottomRef.current = atBottom;
-      if (atBottom) {
-        setHasUnread(false);
-      }
+    const onFocusIn = () => {
+      loadBtnHadFocusRef.current =
+        loadBtnRef.current !== null && document.activeElement === loadBtnRef.current;
     };
-    list.addEventListener('scroll', handleScroll, { passive: true });
-    const observer = new ResizeObserver(() => {
-      const nextHeight = list.clientHeight;
-      if (nextHeight > 0 && isAtBottomRef.current) {
-        list.scrollTop = list.scrollHeight;
-      } else if (nextHeight > 0 && prevHeight === 0 && savedScrollTopRef.current !== null) {
-        list.scrollTop = savedScrollTopRef.current;
-      }
-      prevHeight = nextHeight;
-    });
-    observer.observe(list);
+    // A click on plain text drops focus to <body> without a focusin.
+    const onPointerDown = (event: Event) => {
+      if (!loadBtnRef.current?.contains(event.target as Node)) loadBtnHadFocusRef.current = false;
+    };
+    document.addEventListener('focusin', onFocusIn);
+    document.addEventListener('pointerdown', onPointerDown);
     return () => {
-      list.removeEventListener('scroll', handleScroll);
-      observer.disconnect();
+      document.removeEventListener('focusin', onFocusIn);
+      document.removeEventListener('pointerdown', onPointerDown);
     };
   }, []);
 
-  const handleJumpToBottom = () => {
-    const list = listRef.current;
-    if (list) {
-      list.scrollTop = list.scrollHeight;
-      savedScrollTopRef.current = list.scrollTop;
+  useLayoutEffect(() => {
+    if (!hasOlder && reachedStart && loadBtnHadFocusRef.current) {
+      loadBtnHadFocusRef.current = false;
+      startTextRef.current?.focus();
     }
-    isAtBottomRef.current = true;
-    setHasUnread(false);
-  };
+  }, [hasOlder, reachedStart]);
+
+  useEffect(() => {
+    const prevStatus = prevOlderStatusRef.current;
+    const prevReached = prevReachedStartRef.current;
+    const missedActive = Boolean(missedSince && hasOlder) && !isWalking;
+    const prevMissed = prevMissedActiveRef.current;
+
+    prevOlderStatusRef.current = older.status;
+    prevReachedStartRef.current = reachedStart;
+    prevMissedActiveRef.current = missedActive;
+
+    if (older.status === 'loading' && prevStatus !== 'loading') {
+      setHistoryAnnouncement('');
+      return;
+    }
+
+    const parts: string[] = [];
+    if (older.status === 'failed' && prevStatus !== 'failed') {
+      parts.push(ROOM_MESSAGES.OLDER_LOAD_FAILED);
+    } else if (prevStatus === 'loading' && older.status === 'idle') {
+      if (lastOlderAddedCount && lastOlderAddedCount > 0) {
+        parts.push(`${lastOlderAddedCount} older messages loaded.`);
+      }
+      if (reachedStart && !prevReached) {
+        parts.push(ROOM_MESSAGES.CHAT_START);
+      }
+    } else if (reachedStart && !prevReached) {
+      parts.push(ROOM_MESSAGES.CHAT_START);
+    }
+
+    if (missedActive && !prevMissed) {
+      parts.push(ROOM_MESSAGES.MISSED_MESSAGES);
+    }
+
+    if (parts.length > 0) {
+      setHistoryAnnouncement(parts.join(' '));
+    }
+  }, [hasOlder, isWalking, lastOlderAddedCount, missedSince, older.status, reachedStart]);
+
+  const isLoadingOlder = older.status === 'loading';
+  const showMissedBanner = Boolean(missedSince && hasOlder) && !isWalking;
 
   return (
     <aside className="flex-1 min-h-0 flex flex-col overflow-hidden bg-surface-1">
@@ -167,7 +175,53 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
         </p>
       </div>
 
-      <div ref={listRef} className="flex-1 min-h-0 overflow-y-auto p-4 space-y-4">
+      <div
+        ref={listRef}
+        style={{ overflowAnchor: 'none' }}
+        className="flex-1 min-h-0 overflow-y-auto p-4 space-y-4"
+      >
+        {showMissedBanner && (
+          <p className="bg-warning-tint text-warning rounded-xl px-3 py-2 text-xs text-center">
+            {ROOM_MESSAGES.MISSED_MESSAGES}
+          </p>
+        )}
+
+        {hasOlder && (
+          <div className="space-y-2">
+            {older.status === 'failed' && (
+              <p className="bg-danger-tint text-danger rounded-xl px-3 py-2 text-xs text-center">
+                {ROOM_MESSAGES.OLDER_LOAD_FAILED}
+              </p>
+            )}
+            {/* One button for all states, so that focus survives a failure. */}
+            <Button
+              ref={loadBtnRef}
+              type="button"
+              variant="secondary"
+              className="w-full"
+              aria-busy={isLoadingOlder}
+              aria-disabled={isLoadingOlder}
+              onClick={() => {
+                if (!isLoadingOlder) {
+                  onLoadOlderMessages?.();
+                }
+              }}
+            >
+              {isLoadingOlder ? 'Loading...' : older.status === 'failed' ? 'Try again' : 'Load older messages'}
+            </Button>
+          </div>
+        )}
+
+        {!hasOlder && reachedStart && (
+          <p
+            ref={startTextRef}
+            tabIndex={-1}
+            className="text-xs text-fg-muted text-center py-2 focus:outline-none"
+          >
+            {ROOM_MESSAGES.CHAT_START}
+          </p>
+        )}
+
         {messages.map((message) => {
           const isOwn = message.senderUserId === currentUserId;
           const linkedQuestion = message.questionId
@@ -175,7 +229,7 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
             : undefined;
 
           return (
-            <div key={message.id}>
+            <div key={message.id} data-message-id={message.id}>
               <div className={`flex gap-2 min-w-0 ${isOwn ? 'flex-row-reverse' : ''}`}>
                 <div className="size-8 shrink-0 rounded-full overflow-hidden bg-surface-3 border border-line">
                   <img
@@ -245,17 +299,18 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
           );
         })}
 
-        {outbox.length > 0 && (
+        {visibleOutbox.length > 0 && (
           <div className="space-y-4">
-            {outbox.map((item) => {
+            {visibleOutbox.map((item) => {
             const isFailed = item.state === 'failed';
+            const canRetry = isFailed && item.code !== 'MESSAGE_NOT_FOUND';
             const senderName = currentUser.displayName || currentUser.username || '';
             const linkedQuestion = item.questionId
               ? questionById.get(item.questionId)
               : undefined;
 
             return (
-              <div key={item.localId}>
+              <div key={item.clientMessageId}>
                 <div className="flex gap-2 min-w-0 flex-row-reverse">
                   <div className="size-8 shrink-0 rounded-full overflow-hidden bg-surface-3 border border-line">
                     <img
@@ -299,18 +354,20 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
                     </div>
                     {isFailed ? (
                       <div className="flex items-center justify-end gap-2 mt-2 flex-wrap">
-                        <Button
-                          type="button"
-                          variant="secondary"
-                          disabled={!isLive}
-                          onClick={() => onRetryMessage(item.localId)}
-                        >
-                          Retry
-                        </Button>
+                        {canRetry && (
+                          <Button
+                            type="button"
+                            variant="secondary"
+                            disabled={!isLive}
+                            onClick={() => onRetryMessage(item.clientMessageId)}
+                          >
+                            Retry
+                          </Button>
+                        )}
                         <Button
                           type="button"
                           variant="ghost"
-                          onClick={() => onDeleteMessage(item.localId)}
+                          onClick={() => onDeleteMessage(item.clientMessageId)}
                         >
                           Delete
                         </Button>
@@ -329,10 +386,14 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
         )}
       </div>
 
-      {hasUnread && (
+      <div aria-live="polite" className="sr-only">
+        {historyAnnouncement}
+      </div>
+
+      {!isAtBottom && (
         <div className="shrink-0 px-4 pt-2 flex justify-center border-t border-line">
-          <Button type="button" variant="soft" onClick={handleJumpToBottom} className="w-full">
-            New messages
+          <Button type="button" variant="soft" onClick={jumpToBottom} className="w-full">
+            Go to newest
           </Button>
         </div>
       )}
