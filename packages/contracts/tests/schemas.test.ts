@@ -3,7 +3,7 @@ import {
   clientEventSchemas, deleteAccountSchema, createRoomSchema, leaveRoomSchema, loginSchema,
   registerSchema, updateProfileSchema, joinRoomSchema, memberCommandSchema,
   onboardingSchema, reportSchema, refreshSchema, messagesQuerySchema, roomsQuerySchema, previewQuerySchema,
-  createGroupSchema, updateGroupSchema, groupRoleSchema, groupOwnerSchema, groupInviteSchema, groupMemberParamsSchema,
+  createGroupSchema, updateGroupSchema, weeklyGoalSchema, challengeCodeSchema, groupRoleSchema, groupOwnerSchema, groupInviteSchema, groupMemberParamsSchema,
 } from '../src/index.ts';
 
 const credentials = { email: 'a', password: '12345678' };
@@ -14,6 +14,10 @@ const http = [
   ['group owner', groupOwnerSchema, { userId: crypto.randomUUID() }, { userId: 'x' }],
   ['group invitation', groupInviteSchema, { username: 'a' }, { username: 'x'.repeat(51) }],
   ['group member path', groupMemberParamsSchema, { groupId: crypto.randomUUID(), userId: crypto.randomUUID() }, { groupId: 'x' }],
+  ['weekly goal', weeklyGoalSchema, { minutes: 30 }, { minutes: 29 }],
+  ['weekly goal off', weeklyGoalSchema, { minutes: null }, {}],
+  ['weekly goal limit', weeklyGoalSchema, { minutes: 2400 }, { minutes: 2401 }],
+  ['challenge code', challengeCodeSchema, { code: 'a' }, { code: '' }],
   ['delete account', deleteAccountSchema, { password: 'a' }, { password: '' }],
   ['onboarding', onboardingSchema, { topicIds: [crypto.randomUUID()], level: 'advanced' }, { topicIds: [] }],
   ['skip', onboardingSchema, { skip: true, timeZone: 'UTC' }, { skip: false }],
