@@ -119,6 +119,9 @@ lib/errors.ts                             errorText
 - Dialogs and menus live inside the room view, so they close with it (021: only while `isActive`).
 - Commit in this order: error texts, create, invites, people, delete, reports.
 
+**Deleted items stay deleted (added after spec 027b)**
+- [ ] The reducer keeps the ids from `message:deleted` and `question:deleted` for the whole stay in the room. Older pages, a gap fill and a snapshot that was already on its way never bring such a message or question back, and a `questionId` that points to a deleted question is dropped. Table-driven reducer tests cover a page that arrives after the delete event.
+
 ## Decisions (Opus's call, override if wrong)
 - **The invite code is in the query, not in the hash.** The login redirect of 020 keeps path and query. The backend never logs queries (026b), and browsers send other sites only the origin as `Referer` by default.
 - **"Invite" for a public room is just its link.** It needs no code, and everyone inside may share it.
