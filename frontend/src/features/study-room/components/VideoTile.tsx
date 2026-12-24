@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from 'react';
-import type { ParticipantStatus } from '../../../types/api';
+import type { ParticipantStatus } from '@nexus/contracts';
 import { STATUS_CONFIG } from '../constants';
 
 interface VideoTileProps {

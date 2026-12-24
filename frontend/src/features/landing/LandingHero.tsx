@@ -1,7 +1,7 @@
 import React from 'react';
 import { motion, useReducedMotion } from 'motion/react';
 import { ArrowRight, BrainCircuit, Globe } from 'lucide-react';
-import type { AuthUser } from '../../types/api';
+import type { AuthUser } from '@nexus/contracts';
 
 interface LandingHeroProps {
   currentUser: AuthUser | null;

@@ -1,6 +1,6 @@
 import React from 'react';
 import { Trophy } from 'lucide-react';
-import type { UnlockedAchievement } from '../../../types/api';
+import type { UnlockedAchievement } from '@nexus/contracts';
 
 interface AchievementToastProps {
   achievement: UnlockedAchievement | null;

@@ -1,6 +1,6 @@
 import React from 'react';
 import { Users } from 'lucide-react';
-import type { AuthUser, ParticipantStatus } from '../../../types/api';
+import type { AuthUser, ParticipantStatus } from '@nexus/contracts';
 import { STATUS_CONFIG } from '../constants';
 import type { MobileTab, RoomParticipant } from '../types';
 

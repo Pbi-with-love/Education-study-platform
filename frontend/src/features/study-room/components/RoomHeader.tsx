@@ -12,7 +12,7 @@ import {
   Video,
   VideoOff,
 } from 'lucide-react';
-import type { PomodoroCycleType, PomodoroState, Room, RoomPhase } from '../../../types/api';
+import type { PomodoroCycleType, PomodoroState, Room, RoomPhase } from '@nexus/contracts';
 import { PHASES, PHASE_COLORS, PHASE_DESCRIPTIONS, POMODORO_PRESETS } from '../constants';
 
 interface RoomHeaderProps {

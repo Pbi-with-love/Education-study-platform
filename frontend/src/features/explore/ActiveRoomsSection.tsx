@@ -1,7 +1,7 @@
 import React from 'react';
 import { motion } from 'motion/react';
 import { Activity, Users } from 'lucide-react';
-import type { Room } from '../../types/api';
+import type { Room } from '@nexus/contracts';
 
 interface ActiveRoomsSectionProps {
   query: string;

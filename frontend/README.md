@@ -10,9 +10,9 @@ View your app in AI Studio: https://ai.studio/apps/b8ca5b3c-ef16-4527-8924-9854b
 
 ## Run Locally
 
-**Prerequisites:**  Node.js
+**Prerequisites:**  Node.js 22.18+
 
-1. Install dependencies:
+1. Install dependencies once at the repository root:
    `npm install`
-2. Run the app:
+2. Run the app from `frontend/`:
    `npm run dev`

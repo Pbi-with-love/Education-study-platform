@@ -6,7 +6,8 @@ import { getTrendingTopics } from '../services/topicService';
 import TrendingTopicsSection from '../features/explore/TrendingTopicsSection';
 import ActiveRoomsSection from '../features/explore/ActiveRoomsSection';
 import KnowledgeFeedSection from '../features/explore/KnowledgeFeedSection';
-import type { AuthUser, KnowledgeFeedItem, Room, ScreenId, TrendingTopic } from '../types/api';
+import type { AuthUser, KnowledgeFeedItem, Room, TrendingTopic } from '@nexus/contracts';
+import type { ScreenId } from '../types/ui';
 
 interface ExploreProps {
   setScreen?: (screen: ScreenId) => void;

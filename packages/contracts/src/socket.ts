@@ -1,0 +1,121 @@
+import { z } from 'zod';
+import type { ChatMessage, Participant, PomodoroState } from './http.ts';
+
+const status = z.enum(['coding', 'reading', 'stuck']);
+const phase = z.enum(['PROBLEM', 'DISCUSSION', 'SOLUTION']);
+const cycleType = z.enum(['focus', 'short_break', 'long_break']);
+const reaction = z.enum(['👍', '🤯', '❓', '🔥', '💯']);
+
+export type ParticipantStatus = z.infer<typeof status>;
+export type RoomPhase = z.infer<typeof phase>;
+export type PomodoroCycleType = z.infer<typeof cycleType>;
+export type ReactionType = z.infer<typeof reaction>;
+
+const id = z.string().min(1);
+const room = z.object({ roomId: id });
+const media = { isMicOn: z.boolean(), isCameraOn: z.boolean() };
+const reactionEvent = room.extend({ messageId: id, reaction });
+const signal = room.extend({ targetSocketId: id });
+const description = z.object({
+  type: z.enum(['offer', 'answer', 'pranswer', 'rollback']),
+  sdp: z.string().optional(),
+});
+const candidate = z.object({
+  candidate: z.string().optional(),
+  sdpMid: z.string().nullish(),
+  sdpMLineIndex: z.number().nullish(),
+  usernameFragment: z.string().nullish(),
+});
+const descriptionEvent = signal.extend({ description });
+const candidateEvent = signal.extend({ candidate });
+
+export const clientEventSchemas = {
+  'room:join': room.extend({
+    sessionId: id,
+    mediaState: z.object({ ...media, isScreenSharing: z.boolean() }).optional(),
+    lurk: z.boolean().optional(),
+  }),
+  'room:leave': room.extend({ sessionId: z.string().nullish() }),
+  'room:close': room,
+  'room:phase:set': room.extend({ phase }),
+  'participant:status': room.extend({ status }),
+  'participant:media': room.extend(media),
+  'participant:screen-share': room.extend({ isScreenSharing: z.boolean() }),
+  'chat:send': room.extend({ sessionId: id, body: z.string().trim().min(1) }),
+  'reaction:send': reactionEvent,
+  'reaction:remove': reactionEvent,
+  'pomodoro:start': room.extend({
+    sessionId: z.string().nullish(),
+    cycleType: cycleType.optional(),
+    durationMinutes: z.number().positive().optional(),
+  }),
+  'pomodoro:pause': room,
+  'pomodoro:resume': room,
+  'pomodoro:cancel': room,
+  'webrtc:offer': descriptionEvent,
+  'webrtc:answer': descriptionEvent,
+  'webrtc:ice-candidate': candidateEvent,
+  'screen-share:offer': descriptionEvent,
+  'screen-share:answer': descriptionEvent,
+  'screen-share:ice-candidate': candidateEvent,
+};
+
+export type ClientToServerEvents = {
+  [K in keyof typeof clientEventSchemas]: (payload: z.input<typeof clientEventSchemas[K]>) => void;
+};
+
+type Source = { roomId: string; sourceSocketId: string };
+type DescriptionEvent = (payload: Source & { description: z.infer<typeof description> }) => void;
+type CandidateEvent = (payload: Source & { candidate: z.infer<typeof candidate> }) => void;
+
+export interface ServerToClientEvents {
+  'room:joined': (payload: {
+    roomId: string;
+    sessionId: string;
+    participants: Participant[];
+    selfSocketId: string;
+    phase: RoomPhase;
+    pomodoroState: PomodoroState | null;
+    isLurker: boolean;
+  }) => void;
+  'room:user-joined': (payload: { roomId: string; participant: Participant }) => void;
+  'room:presence': (payload: { roomId: string; participants: Participant[] }) => void;
+  'room:user-left': (payload: { roomId: string; socketId: string }) => void;
+  'room:phase:changed': (payload: { roomId: string; phase: RoomPhase }) => void;
+  'participant:status': (payload: {
+    roomId: string;
+    socketId: string;
+    userId: string;
+    status: ParticipantStatus;
+  }) => void;
+  'participant:media': (payload: { roomId: string; participant: Participant }) => void;
+  'participant:screen-share': (payload: { roomId: string; participant: Participant }) => void;
+  'chat:new': (payload: ChatMessage & { roomId: string; sessionId: string; messageType: 'text' }) => void;
+  'reaction:new': (payload: {
+    roomId: string;
+    messageId: string;
+    reaction: ReactionType;
+    userId: string;
+    username: string;
+  }) => void;
+  'reaction:removed': (payload: {
+    roomId: string;
+    messageId: string;
+    reaction: ReactionType;
+    userId: string;
+  }) => void;
+  'pomodoro:sync': (payload: PomodoroState) => void;
+  'pomodoro:ended': (payload: { roomId: string; cycleType?: PomodoroCycleType }) => void;
+  'room:closed': (payload: {
+    roomId: string;
+    closedByUserId: string;
+    message: string;
+  }) => void;
+  'room:close:error': (payload: { roomId: string; message: string }) => void;
+  'webrtc:offer': DescriptionEvent;
+  'webrtc:answer': DescriptionEvent;
+  'webrtc:ice-candidate': CandidateEvent;
+  'screen-share:offer': DescriptionEvent;
+  'screen-share:answer': DescriptionEvent;
+  'screen-share:ice-candidate': CandidateEvent;
+}

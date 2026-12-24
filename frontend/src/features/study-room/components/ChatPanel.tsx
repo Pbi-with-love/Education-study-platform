@@ -1,7 +1,7 @@
 import React from 'react';
 import type { FormEvent, RefObject } from 'react';
 import { MessageSquare, Send } from 'lucide-react';
-import type { ChatMessage, ReactionType } from '../../../types/api';
+import type { ChatMessage, ReactionType } from '@nexus/contracts';
 import { CHAT_CONTEXTS, CHAT_REACTION_OPTIONS } from '../constants';
 import { formatTime } from '../format';
 import type { MobileTab, ReactionsMap } from '../types';

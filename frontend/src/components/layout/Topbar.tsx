@@ -1,6 +1,7 @@
 import React from 'react';
 import { Search, Bell, Zap, LogOut } from 'lucide-react';
-import type { AuthUser, ScreenId } from '../../types/api';
+import type { AuthUser } from '@nexus/contracts';
+import type { ScreenId } from '../../types/ui';
 
 interface TopbarProps {
   title: string;

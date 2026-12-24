@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { ArrowLeft, ArrowRight, Lock, Mail, User, Sparkles } from 'lucide-react';
-import type { AuthMode, RegisterPayload } from '../types/api';
+import type { RegisterPayload } from '@nexus/contracts';
+import type { AuthMode } from '../types/ui';
 
 interface LoginFormState {
   email: string;

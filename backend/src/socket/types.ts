@@ -1,36 +1,13 @@
+import type { ClientToServerEvents, ServerToClientEvents } from '@nexus/contracts';
 import type { Server, Socket } from 'socket.io';
 import type { AuthRow } from '../repositories/authRepository.ts';
 import type { RoomStore } from './roomStore.ts';
 import type { RealtimeService } from '../services/realtimeService.ts';
-type Room = { roomId: string };
-type Session = Room & { sessionId: string };
-type Media = { isMicOn: boolean; isCameraOn: boolean };
-type Screen = { isScreenSharing: boolean };
-type Reaction = Room & { messageId: string; reaction: string };
-type Signal = Room & { targetSocketId: string };
-export type Cycle = Room & { sessionId?: string; cycleType?: string; durationMinutes?: number };
-type Events = {
-  'room:join': Session & { mediaState?: Media & Screen; lurk?: boolean };
-  'room:leave': Room;
-  'room:close': Room;
-  'room:phase:set': Room & { phase: string };
-  'participant:status': Room & { status: string };
-  'participant:media': Room & Media;
-  'participant:screen-share': Room & Screen;
-  'chat:send': Session & { body: string };
-  'reaction:send': Reaction;
-  'reaction:remove': Reaction;
-  'pomodoro:start': Cycle;
-  'pomodoro:pause': Room;
-  'pomodoro:resume': Room;
-  'pomodoro:cancel': Room;
-} & Record<`${'webrtc' | 'screen-share'}:${'offer' | 'answer'}`, Signal & { description: unknown }> &
-  Record<`${'webrtc' | 'screen-share'}:ice-candidate`, Signal & { candidate: unknown }>;
-export type Incoming = { [K in keyof Events]: (data: Events[K]) => void };
-export type Outgoing = Record<string, (data: object) => void>;
+
+export type Cycle = Parameters<ClientToServerEvents['pomodoro:start']>[0];
 export type Data = { user: AuthRow; roomId?: string | null; sessionId?: string | null; isLurker?: boolean };
-export type RoomSocket = Socket<Incoming, Outgoing, Outgoing, Data>;
-export type RoomServer = Server<Incoming, Outgoing, Outgoing, Data>;
+export type RoomSocket = Socket<ClientToServerEvents, ServerToClientEvents, ServerToClientEvents, Data>;
+export type RoomServer = Server<ClientToServerEvents, ServerToClientEvents, ServerToClientEvents, Data>;
 import type { createPomodoroService } from '../services/pomodoroService.ts';
 export type HandlerDeps = {
   pomodoro: ReturnType<typeof createPomodoroService>;

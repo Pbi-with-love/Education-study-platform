@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { getLastSession, getRoomLobby } from '../../../services/roomService';
-import type { AuthUser, LastSessionRoom, Room } from '../../../types/api';
+import type { AuthUser, LastSessionRoom, Room } from '@nexus/contracts';
 import { initialCreateForm } from '../constants';
 import type { CreateRoomFormState } from '../types';
 

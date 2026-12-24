@@ -1,6 +1,6 @@
 import React from 'react';
 import { Zap, Globe } from 'lucide-react';
-import type { AuthUser } from '../../types/api';
+import type { AuthUser } from '@nexus/contracts';
 
 interface LandingNavProps {
   currentUser: AuthUser | null;

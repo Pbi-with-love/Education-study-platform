@@ -14,15 +14,19 @@
     "db:drop-unused": "node scripts/apply-schema.ts scripts/drop-unused-tables.sql"
   },
   "dependencies": {
+    "@nexus/contracts": "*",
     "bcryptjs": "^2.4.3",
     "cookie-parser": "^1.4.7",
     "cors": "^2.8.5",
     "dotenv": "^17.2.3",
     "express": "^4.21.2",
     "jsonwebtoken": "^9.0.2",
+    "node-pg-migrate": "^9.0.1",
     "pg": "^8.13.1",
+    "pino": "^10.4.0",
     "redis": "^4.7.0",
-    "socket.io": "^4.8.1"
+    "socket.io": "^4.8.1",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/bcryptjs": "^2.4.6",

@@ -4,7 +4,7 @@ import LandingHero from '../features/landing/LandingHero';
 import LandingFeatures from '../features/landing/LandingFeatures';
 import LandingStats from '../features/landing/LandingStats';
 import LandingFooter from '../features/landing/LandingFooter';
-import type { AuthUser } from '../types/api';
+import type { AuthUser } from '@nexus/contracts';
 
 interface LandingProps {
   onStart: () => void;

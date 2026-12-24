@@ -25,7 +25,7 @@ import type {
   UserMetricsResponse,
   UserProfile,
   WeeklyMinutesItem,
-} from '../types/api';
+} from '@nexus/contracts';
 
 interface DashboardProps {
   currentUser: AuthUser | null;

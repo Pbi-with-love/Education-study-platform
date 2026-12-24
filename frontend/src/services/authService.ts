@@ -5,7 +5,7 @@ import type {
   LogoutResponse,
   MeResponse,
   RegisterPayload,
-} from '../types/api';
+} from '@nexus/contracts';
 
 export async function register(payload: RegisterPayload): Promise<AuthResponse> {
   const data = await http<AuthResponse>('/api/auth/register', {

@@ -1,6 +1,6 @@
 import React from 'react';
 import { Sparkles } from 'lucide-react';
-import type { AuthUser, PomodoroState, RoomPhase } from '../../../types/api';
+import type { AuthUser, PomodoroState, RoomPhase } from '@nexus/contracts';
 import type { RoomParticipant } from '../types';
 import { VideoTile } from './VideoTile';
 

@@ -244,15 +244,16 @@ PostgreSQL database hosted on Supabase. Full design: [`docs/database-design.md`]
 ## Setup & Running
 
 ### Prerequisites
-- Node.js 18+
+- Node.js 22.18+
 - PostgreSQL (or Supabase account)
 - Redis instance
+
+Run `npm install` once at the repository root for all workspaces.
 
 ### Backend
 
 ```bash
 cd backend
-npm install
 ```
 
 Create `backend/.env`:
@@ -277,7 +278,6 @@ npm run start       # start server
 
 ```bash
 cd frontend
-npm install
 ```
 
 Create `frontend/.env`:

@@ -1,5 +1,5 @@
 import React from 'react';
-import type { ActivityFeedItem } from '../../types/api';
+import type { ActivityFeedItem } from '@nexus/contracts';
 import { ACTIVITY_ICONS, formatRelativeTime } from './constants';
 
 interface ActivityFeedSectionProps {

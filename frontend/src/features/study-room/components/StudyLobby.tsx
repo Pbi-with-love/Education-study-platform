@@ -13,7 +13,7 @@ import {
   Sparkles,
   Users,
 } from 'lucide-react';
-import type { LastSessionRoom, Room } from '../../../types/api';
+import type { LastSessionRoom, Room } from '@nexus/contracts';
 import { formatTime } from '../format';
 import type { CreateRoomFormState } from '../types';
 

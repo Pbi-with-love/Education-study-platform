@@ -1,5 +1,5 @@
 import React from 'react';
-import type { AuthUser } from '../../types/api';
+import type { AuthUser } from '@nexus/contracts';
 
 interface LandingStatsProps {
   currentUser: AuthUser | null;
