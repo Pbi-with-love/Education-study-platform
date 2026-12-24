@@ -15,7 +15,7 @@ interface VideoGridProps {
   roomStatusMessage: string;
   participants: RoomParticipant[];
   connectedCount: number;
-  roomPhase: RoomPhase;
+  roomPhase: RoomPhase | null;
   pomodoroState: PomodoroState | null;
   formattedPomodoroTime: string;
 }

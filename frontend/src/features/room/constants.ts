@@ -21,12 +21,14 @@ export const PHASES: RoomPhase[] = ['PROBLEM', 'DISCUSSION', 'SOLUTION'];
 export const PHASE_COLORS: Record<RoomPhase, string> = {
   PROBLEM: 'bg-warning-tint text-phase-problem',
   DISCUSSION: 'bg-info-tint text-phase-discussion',
+  SUMMARY: 'bg-info-tint text-phase-discussion',
   SOLUTION: 'bg-success-tint text-phase-solution',
 };
 
 export const PHASE_DESCRIPTIONS: Record<RoomPhase, string> = {
   PROBLEM: 'Read the problem carefully before discussing.',
   DISCUSSION: 'Chat and reactions are now open.',
+  SUMMARY: 'Review what you learned together.',
   SOLUTION: 'Submit your answers and vote on approaches.',
 };
 

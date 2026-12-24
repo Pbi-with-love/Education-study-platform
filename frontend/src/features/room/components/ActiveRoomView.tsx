@@ -30,7 +30,7 @@ interface ActiveRoomViewProps {
   onSelectMobileTab: (tab: MobileTab) => void;
   roomStatusMessage: string;
   isActive: boolean;
-  roomPhase: RoomPhase;
+  roomPhase: RoomPhase | null;
   pomodoroState: PomodoroState | null;
   formattedPomodoroTime: string;
   showPomodoroMenu: boolean;
