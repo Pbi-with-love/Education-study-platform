@@ -19,7 +19,7 @@ test('room lifecycle, history and knowledge feed', async () => {
     hostUserId: host.user.id,
     hostName: 'Ada',
     topic: 'Trees',
-    participantCount: 1,
+    participantCount: 1, state: 'open',
     coverImageUrl: null,
     maxCapacity: 10,
     activeSessionId: str,
@@ -28,8 +28,8 @@ test('room lifecycle, history and knowledge feed', async () => {
   const lobby = async () => (await api.get(path).set(host.auth).expect(200)).body;
   const { publicRooms, history, ok } = await lobby();
   expect(ok).toBe(true);
-  expect(publicRooms).toContainEqual(room);
-  expect(history).toEqual([{ ...room, joinedAt: iso, lastJoinedAt: iso }]);
+  expect(publicRooms).toContainEqual({ ...room, participantCount: 0 });
+  expect(history).toEqual([{ ...room, participantCount: 0, joinedAt: iso, lastJoinedAt: iso }]);
   const messageId = await message(id, sessionId);
   await db.query("INSERT INTO message_reactions(message_id,user_id,reaction_code) VALUES($1,$2,'🔥')", [
     messageId, host.user.id,

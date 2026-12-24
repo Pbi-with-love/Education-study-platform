@@ -52,6 +52,7 @@ test('profile, updates, skill progress, activity, last session and achievements'
       hostName: 'Ada',
       topic: 'Recursion',
       activeSessionId: room.activeSessionId,
+      state: 'open', participantCount: 0, join: { allowed: true, code: null },
     },
   });
   expect(join.body.unlockedAchievement).toBeNull();

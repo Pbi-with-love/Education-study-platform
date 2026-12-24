@@ -11,7 +11,7 @@ const cases: [string, unknown[]][] = [
     { ...credentials, username: long }, { ...credentials, displayName: long }]],
   ['/auth/login', [{}, { email: 1, password: 'a' }, { email: 'a', password: false }]],
   ['/rooms', [{}, { title: 1 }, { title: long }, { title: 'a', topic: long },
-    { title: 'a', description: 1 }, { title: 'a', roomType: 'chill' },
+    { title: 'a', description: 1 }, { title: 'a', roomType: 'party' },
     { title: 'a', difficultyLevel: 'expert' }]],
   ['/users/profile', [{ username: long }, { displayName: long }, { bio: 1 }, { headline: long }]],
   [room + '/leave', [{}, { sessionId: 1 }, { sessionId: 'bad' }]],

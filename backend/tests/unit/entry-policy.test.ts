@@ -15,6 +15,10 @@ const full = { insideCount: 3 };
 
 describe('entry policy', () => {
   test.each<[string, object | undefined, object, string | null]>([
+    ['silent in full room', open, { ...outsider, ...full, silent: true }, null],
+    ['silent banned', open, { ...banned, silent: true }, 'BANNED'],
+    ['silent private', hidden, { ...outsider, silent: true }, 'INVITE_REQUIRED'],
+    ['silent invalid', hidden, { ...outsider, silent: true, invite: 'invalid' }, 'INVITE_INVALID'],
     ['missing room', undefined, { ...banned, ...full }, 'ROOM_NOT_FOUND'],
     ['closed room beats ban', { ...hidden, status: 'archived' }, { ...banned, ...full }, 'ROOM_CLOSED'],
     ['paused room, even for the host', { ...open, status: 'paused' }, host, 'ROOM_CLOSED'],

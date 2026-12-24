@@ -124,23 +124,22 @@ test('before must be a message of this room, ids must be UUIDs', async () => {
     expect((await response.expect(400)).body.code).toBe('INVALID_INPUT');
 });
 
-test('only an active member of a live room they may enter can read', async () => {
+test('anyone allowed silent entry can read', async () => {
   const open = await fixture();
   const hidden = await fixture({ visibility: 'private' });
   const guest = await register();
   const member = (roomId: string, status: string) => db.query(
     `INSERT INTO room_members(room_id,user_id,member_status) VALUES($1,$2,$3)
      ON CONFLICT (room_id,user_id) DO UPDATE SET member_status=$3`, [roomId, guest.user.id, status]);
-  const notMember = error('You are not a member of this room.', 'NOT_A_MEMBER');
   const invite = error('You need an invite to join this room.', 'INVITE_REQUIRED');
   const banned = error('You are banned from this room.', 'BANNED');
   const closed = error('This room is closed.', 'ROOM_CLOSED');
 
   await open.read(undefined, guest, crypto.randomUUID()).expect(404, error('Room not found.'));
-  await open.read(undefined, guest).expect(403, notMember);
+  await open.read(undefined, guest).expect(200);
   await hidden.read(undefined, guest).expect(403, invite);
   await member(open.roomId, 'left');
-  await open.read(undefined, guest).expect(403, notMember);
+  await open.read(undefined, guest).expect(200);
   await member(hidden.roomId, 'left');
   await hidden.read(undefined, guest).expect(403, invite);
   await member(hidden.roomId, 'active');
