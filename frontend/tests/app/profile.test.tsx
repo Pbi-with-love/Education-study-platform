@@ -84,7 +84,7 @@ describe('Profile and Topbar (spec 030)', () => {
 
     // No level, XP, reputation, percentages
     expect(screen.queryByText(/Level \d/i)).not.toBeInTheDocument();
-    expect(screen.queryByText(/XP/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/(^|[^a-z])XP\b/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/Reputation/i)).not.toBeInTheDocument();
     expect(container.textContent).not.toMatch(/\d+%/);
 

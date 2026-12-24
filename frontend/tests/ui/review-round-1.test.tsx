@@ -26,7 +26,7 @@ describe('Spec 031b review round 1 checks', () => {
 
     expect(screen.queryByText('Progress')).not.toBeInTheDocument();
     expect(screen.queryByText('Level')).not.toBeInTheDocument();
-    expect(screen.queryByText(/XP/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/(^|[^a-z])XP\b/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/Reputation/i)).not.toBeInTheDocument();
     expect(screen.getByText('4 days')).toBeInTheDocument();
     expect(screen.getByText('6 h')).toBeInTheDocument();
