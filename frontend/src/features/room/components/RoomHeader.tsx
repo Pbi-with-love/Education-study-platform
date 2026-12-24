@@ -238,12 +238,12 @@ export const RoomHeader: React.FC<RoomHeaderProps> = ({
               </button>
             ))}
           </div>
-        ) : (
+        ) : roomPhase ? (
           <Badge
             variant={
               roomPhase === 'PROBLEM'
                 ? 'warning'
-                : roomPhase === 'DISCUSSION'
+                : roomPhase === 'DISCUSSION' || roomPhase === 'SUMMARY'
                   ? 'info'
                   : 'success'
             }
@@ -251,7 +251,7 @@ export const RoomHeader: React.FC<RoomHeaderProps> = ({
           >
             <span className="inline-block lowercase first-letter:uppercase">{roomPhase}</span>
           </Badge>
-        )}
+        ) : null}
         <p className="min-w-0 text-xs lg:text-sm text-fg-muted truncate">
           {roomPhase && PHASE_DESCRIPTIONS[roomPhase]}
         </p>
