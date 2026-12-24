@@ -1,21 +1,13 @@
+import { createIdentityModule } from '../modules/identity/index.ts';
 import { createRoomsModule } from '../modules/rooms/index.ts';
 import { createSessionsModule } from '../modules/sessions/index.ts';
 import { createDiscussionModule } from '../modules/discussion/index.ts';
-import { createIdentityModule } from '../modules/identity/index.ts';
-
-import { createRoomService } from '../services/roomService.ts';
-import { createRoomRepository } from '../repositories/roomRepository.ts';
-import { createUserRoutes } from '../routes/users.ts';
-import { createUserController } from '../controllers/userController.ts';
-import { createUserService } from '../services/userService.ts';
-import { createUserRepository } from '../repositories/userRepository.ts';
-
+import { createProgressModule } from '../modules/progress/index.ts';
 import type { config as settings } from '../platform/config.ts';
 import { createPool, probe } from '../platform/db.ts';
 import { createRedis } from '../platform/redis.ts';
-import { createApp } from './app.ts';
-
 import { createSocketServer } from '../platform/socket.ts';
+import { createApp } from './app.ts';
 
 export function createContainer(config: typeof settings) {
   const { corsOrigin } = config;
@@ -38,12 +30,10 @@ export function createContainer(config: typeof settings) {
     io,
     rooms,
     recentMessages: (id, tx) => discussion.recentMessages(id, tx),
-    unlockRoomMilestone: (id, tx) => legacy.unlockRoomMilestone(id, tx),
+    unlockRoomMilestone: (id, tx) => progress.unlockRoomMilestone(id, tx),
   });
   const discussion = createDiscussionModule({ pool, io, identity, rooms });
-  const legacy = createRoomService(createRoomRepository(pool));
-  const userRepo = createUserRepository(pool);
-  const user = createUserService({ repo: userRepo });
+  const progress = createProgressModule({ pool, identity, rooms, sessions, discussion });
   io.on('connection', (socket) => {
     rooms.registerSocket(socket);
     sessions.registerSocket(socket);
@@ -55,11 +45,7 @@ export function createContainer(config: typeof settings) {
     authenticate: identity.authenticate,
     authRoutes: identity.authRoutes,
     roomRoutes: [rooms.roomRoutes, sessions.roomRoutes, discussion.roomRoutes],
-    userRoutes: [
-      identity.userRoutes,
-      rooms.userRoutes,
-      createUserRoutes(identity, userRepo, createUserController(user)),
-    ],
+    userRoutes: [identity.userRoutes, rooms.userRoutes, progress.userRoutes],
     topicRoutes: rooms.topicRoutes,
   });
   return { app, io };
