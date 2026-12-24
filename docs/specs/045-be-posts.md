@@ -107,6 +107,7 @@ A public note is one message by one person, without a title, a text around it or
 ## Scope
 Files are named by module and kind, because 014b defines the exact paths.
 - May edit: the new migration, `packages/contracts/src/**`, `packages/contracts/tests/schemas.test.ts`, `backend/src/modules/{discussion,notifications}/**`, reports in `backend/src/modules/rooms/**`, the 7-day function in `backend/src/modules/identity/**`, the `notes` source in `backend/src/modules/social/**`, `backend/src/main/**`, `backend/tests/**` as listed
+- Also allowed, only if 041 is merged first: add the new `post` field to typed `Note` fixtures under `frontend/tests/**` and `frontend/e2e/**` so the frontend typecheck passes. Nothing else in `frontend/`.
 - Must not touch: any `package.json` or lockfile, merged migrations, `backend/src/platform/**`, `backend/src/modules/{groups,sessions,progress}/**`, `frontend/**`, `docs/**`
 
 ## Tests (written test-first by the area worker)
