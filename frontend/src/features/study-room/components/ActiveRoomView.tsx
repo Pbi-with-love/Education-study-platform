@@ -1,5 +1,5 @@
 import React from 'react';
-import type { AuthUser, Room, UnlockedAchievement } from '../../../types/api';
+import type { AuthUser, Room, UnlockedAchievement } from '@nexus/contracts';
 import type { useChat } from '../hooks/useChat';
 import type { useLocalMedia } from '../hooks/useLocalMedia';
 import type { usePomodoro } from '../hooks/usePomodoro';

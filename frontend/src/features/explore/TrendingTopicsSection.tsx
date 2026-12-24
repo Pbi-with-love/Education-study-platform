@@ -1,7 +1,7 @@
 import React from 'react';
 import { motion } from 'motion/react';
 import { Flame, Users, Play } from 'lucide-react';
-import type { TrendingTopic } from '../../types/api';
+import type { TrendingTopic } from '@nexus/contracts';
 import { CATEGORY_COLORS, TOPIC_GRADIENTS } from './constants';
 
 interface TrendingTopicsSectionProps {

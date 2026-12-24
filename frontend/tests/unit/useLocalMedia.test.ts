@@ -1,6 +1,6 @@
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { TypedSocket } from '../../src/types/socket';
+import type { TypedSocket } from '../../src/lib/socket';
 import { useLocalMedia } from '../../src/features/study-room/hooks/useLocalMedia';
 import { createFakeSocket } from '../helpers/fake-socket';
 

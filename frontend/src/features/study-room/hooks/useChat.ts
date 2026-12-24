@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
-import type { ChatMessage, ReactionType } from '../../../types/api';
-import type { TypedSocket } from '../../../types/socket';
+import type { ChatMessage, ReactionType } from '@nexus/contracts';
+import type { TypedSocket } from '../../../lib/socket';
 import type { ReactionsMap } from '../types';
 
 export interface UseChatOptions {

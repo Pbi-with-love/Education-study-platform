@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { Participant, ParticipantStatus, RoomPhase } from '../../../types/api';
-import type { TypedSocket } from '../../../types/socket';
+import type { Participant, ParticipantStatus, RoomPhase } from '@nexus/contracts';
+import type { TypedSocket } from '../../../lib/socket';
 import type { RoomJoinedInitData, RoomParticipant } from '../types';
 
 export interface UseRoomSocketOptions {

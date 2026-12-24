@@ -1,10 +1,41 @@
-export type ScreenId = 'landing' | 'login' | 'explore' | 'dashboard' | 'profile' | 'study';
-export type AuthMode = 'login' | 'register';
-export type ParticipantStatus = 'coding' | 'reading' | 'stuck';
-export type RoomPhase = 'PROBLEM' | 'DISCUSSION' | 'SOLUTION';
-export type PomodoroCycleType = 'focus' | 'short_break' | 'long_break';
+import { z } from 'zod';
+import type { ParticipantStatus, PomodoroCycleType } from './socket.ts';
+
+export const registerSchema = z.object({
+  email: z.string().min(1),
+  password: z.string().min(8),
+  username: z.string().optional(),
+  displayName: z.string().optional(),
+});
+export type RegisterPayload = z.infer<typeof registerSchema>;
+
+export const loginSchema = z.object({
+  email: z.string().min(1),
+  password: z.string().min(1),
+});
+export type LoginPayload = z.infer<typeof loginSchema>;
+
+export const createRoomSchema = z.object({
+  title: z.string().trim().min(1),
+  description: z.string().optional(),
+  topic: z.string().optional(),
+  roomType: z.string().optional(),
+  difficultyLevel: z.string().optional(),
+});
+export type CreateRoomPayload = z.infer<typeof createRoomSchema>;
+
+export const leaveRoomSchema = z.object({ sessionId: z.string().min(1) });
+export type LeaveRoomPayload = z.infer<typeof leaveRoomSchema>;
+
+export const updateProfileSchema = z.object({
+  displayName: z.string().optional(),
+  bio: z.string().optional(),
+  headline: z.string().optional(),
+  username: z.string().optional(),
+});
+export type UpdateProfilePayload = z.infer<typeof updateProfileSchema>;
+
 export type PomodoroStatus = 'running' | 'paused';
-export type ReactionType = '👍' | '🤯' | '❓' | '🔥' | '💯';
 
 export interface AuthUser {
   id: string;
@@ -174,32 +205,13 @@ export interface LastSessionRoom {
   activeSessionId: string | null;
 }
 
-export interface RegisterPayload {
-  email: string;
-  password: string;
-  username?: string;
-  displayName?: string;
-}
-
-export interface LoginPayload {
-  email: string;
-  password: string;
-}
-
 export interface AuthResponse { ok: boolean; accessToken: string; user: AuthUser; }
 export interface MeResponse { ok: boolean; user: AuthUser; }
 export interface LogoutResponse { ok: boolean; message: string; }
 export interface RoomLobbyResponse { ok: boolean; publicRooms: Room[]; history: Room[]; }
 
-export interface CreateRoomPayload {
-  title: string;
-  description?: string;
-  topic?: string;
-  roomType?: string;
-  difficultyLevel?: string;
-}
-
 export interface CreateRoomResponse { ok: boolean; room: Room; }
+export interface CloseRoomResponse { ok: boolean; roomId: string; message: string; }
 export interface LeaveRoomResponse { ok: boolean; message: string; }
 export interface KnowledgeFeedResponse { ok: boolean; feed: KnowledgeFeedItem[]; }
 export interface LastSessionResponse { ok: boolean; room: LastSessionRoom | null; }
@@ -221,13 +233,6 @@ export interface UserProfileResponse {
   user: UserProfile;
   stats: UserStats;
   achievements: UserAchievement[];
-}
-
-export interface UpdateProfilePayload {
-  displayName?: string;
-  bio?: string;
-  headline?: string;
-  username?: string;
 }
 
 export interface UpdateProfileResponse {

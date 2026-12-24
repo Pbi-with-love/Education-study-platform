@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef } from 'react';
 import type { RefObject } from 'react';
-import type { TypedSocket } from '../../../types/socket';
+import type { TypedSocket } from '../../../lib/socket';
 import { rtcConfig } from '../constants';
 
 export interface UseWebRtcOptions {

@@ -75,7 +75,7 @@ export function registerRoom(
       isMicOn: Boolean(mediaState?.isMicOn),
       isCameraOn: Boolean(mediaState?.isCameraOn),
       isScreenSharing: Boolean(mediaState?.isScreenSharing),
-      status: 'reading',
+      status: 'reading' as const,
     };
 
     const existingParticipants = Array.from(state.values()).map(mapParticipant);

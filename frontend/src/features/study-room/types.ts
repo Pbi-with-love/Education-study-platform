@@ -7,7 +7,7 @@ import type {
   ReactionType,
   Room,
   RoomPhase,
-} from '../../types/api';
+} from '@nexus/contracts';
 
 export interface StudyRoomProps {
   currentUser: AuthUser | null;

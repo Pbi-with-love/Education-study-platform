@@ -1,6 +1,6 @@
 import React from 'react';
 import { Trophy } from 'lucide-react';
-import type { UserAchievement } from '../../types/api';
+import type { UserAchievement } from '@nexus/contracts';
 import { RARITY_BADGE, RARITY_COLORS } from './constants';
 
 interface AchievementsSectionProps {

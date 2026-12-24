@@ -7,7 +7,7 @@ import type {
   LastSessionResponse,
   LeaveRoomResponse,
   RoomLobbyResponse,
-} from '../types/api';
+} from '@nexus/contracts';
 
 export function getRoomLobby(): Promise<RoomLobbyResponse> {
   return http<RoomLobbyResponse>('/api/rooms');

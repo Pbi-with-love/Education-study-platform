@@ -13,7 +13,8 @@ import Profile from './pages/Profile';
 import StudyRoom from './pages/StudyRoom';
 import Login from './pages/Login';
 import { getMe, login, logout, register, restoreSession } from './services/authService';
-import type { AuthMode, AuthUser, RegisterPayload, ScreenId } from './types/api';
+import type { AuthUser, RegisterPayload } from '@nexus/contracts';
+import type { AuthMode, ScreenId } from './types/ui';
 
 const App: React.FC = () => {
   const [screen, setScreen] = useState<ScreenId>('landing');

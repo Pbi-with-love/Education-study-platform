@@ -1,3 +1,4 @@
+import type { ClientToServerEvents, ServerToClientEvents } from '@nexus/contracts';
 import { registerRoom } from './handlers/room.ts';
 import { registerPresence } from './handlers/presence.ts';
 import { registerChat } from './handlers/chat.ts';
@@ -6,7 +7,7 @@ import { registerPomodoro } from './handlers/pomodoro.ts';
 import { registerSignaling } from './handlers/signaling.ts';
 import { Server } from 'socket.io';
 import type { Server as HttpServer } from 'node:http';
-import type { Incoming, Outgoing, Data, HandlerDeps } from './types.ts';
+import type { Data, HandlerDeps } from './types.ts';
 import { createRoomStore } from './roomStore.ts';
 import type { RealtimeService } from '../services/realtimeService.ts';
 import type { Tokens } from '../lib/auth.ts';
@@ -25,7 +26,7 @@ export function createSocketServer(
   },
 ) {
   const store = createRoomStore();
-  const io = new Server<Incoming, Outgoing, Outgoing, Data>(httpServer, {
+  const io = new Server<ClientToServerEvents, ServerToClientEvents, ServerToClientEvents, Data>(httpServer, {
     cors: { origin: corsOrigin, credentials: true },
   });
 

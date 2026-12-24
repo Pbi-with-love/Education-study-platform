@@ -6,7 +6,7 @@ import {
   Users,
   type LucideIcon,
 } from 'lucide-react';
-import type { SkillNode } from '../../types/api';
+import type { SkillNode } from '@nexus/contracts';
 
 export interface VirtualDeskItem {
   emoji: string;

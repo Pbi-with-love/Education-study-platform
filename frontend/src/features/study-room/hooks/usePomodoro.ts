@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { PomodoroCycleType, PomodoroState } from '../../../types/api';
-import type { TypedSocket } from '../../../types/socket';
+import type { PomodoroCycleType, PomodoroState } from '@nexus/contracts';
+import type { TypedSocket } from '../../../lib/socket';
 import { formatPomodoroTime } from '../format';
 
 export interface UsePomodoroOptions {

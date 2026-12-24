@@ -21,7 +21,7 @@ import type {
   SkillNode,
   UserAchievement,
   UserProfile,
-} from '../types/api';
+} from '@nexus/contracts';
 
 interface ProfileProps {
   currentUser: AuthUser | null;

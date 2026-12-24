@@ -1,4 +1,4 @@
-import type { PomodoroState } from '../../types/api';
+import type { PomodoroState } from '@nexus/contracts';
 
 export function formatTime(value?: string | number | Date | null): string {
   if (!value) return '';

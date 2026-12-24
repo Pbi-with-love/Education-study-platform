@@ -1,7 +1,7 @@
 import React from 'react';
 import { motion } from 'motion/react';
 import { BrainCircuit } from 'lucide-react';
-import type { SkillNode } from '../../types/api';
+import type { SkillNode } from '@nexus/contracts';
 import { CATEGORY_COLORS } from './constants';
 
 interface SkillTreeSectionProps {

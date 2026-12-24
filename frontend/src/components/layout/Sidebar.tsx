@@ -9,7 +9,7 @@ import {
   Zap,
   type LucideIcon,
 } from 'lucide-react';
-import type { ScreenId } from '../../types/api';
+import type { ScreenId } from '../../types/ui';
 
 interface SidebarProps {
   currentScreen: ScreenId;

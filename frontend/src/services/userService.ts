@@ -7,7 +7,7 @@ import type {
   UserFeedResponse,
   UserMetricsResponse,
   UserProfileResponse,
-} from '../types/api';
+} from '@nexus/contracts';
 
 export function getUserProfile(): Promise<UserProfileResponse> {
   return http<UserProfileResponse>('/api/users/profile');

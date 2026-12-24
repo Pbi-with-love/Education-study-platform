@@ -3,7 +3,7 @@ import type {
   PomodoroCycleType,
   ReactionType,
   RoomPhase,
-} from '../../types/api';
+} from '@nexus/contracts';
 import type { CreateRoomFormState, QuizQuestion } from './types';
 
 export const initialCreateForm: CreateRoomFormState = {

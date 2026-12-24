@@ -1,6 +1,6 @@
 import React from 'react';
 import { Sparkles, BookOpen, MessageSquare } from 'lucide-react';
-import type { KnowledgeFeedItem } from '../../types/api';
+import type { KnowledgeFeedItem } from '@nexus/contracts';
 
 interface KnowledgeFeedSectionProps {
   knowledgeFeed: KnowledgeFeedItem[];

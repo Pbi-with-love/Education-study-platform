@@ -1,6 +1,8 @@
-import { io } from 'socket.io-client';
-import type { TypedSocket } from '../types/socket';
+import { io, type Socket } from 'socket.io-client';
+import type { ClientToServerEvents, ServerToClientEvents } from '@nexus/contracts';
 import { getAccessToken } from './http';
+
+export type TypedSocket = Socket<ServerToClientEvents, ClientToServerEvents>;
 
 const SOCKET_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:4000';
 

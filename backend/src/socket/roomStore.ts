@@ -1,26 +1,11 @@
-export interface Participant {
-  socketId: string;
-  userId: string;
-  username: string;
-  displayName: string;
-  avatarUrl: string;
-  headline: string | null;
-  level: number;
-  isMicOn: boolean;
-  isCameraOn: boolean;
-  isScreenSharing: boolean;
-  status: string;
-}
+import type { Participant, PomodoroState, RoomPhase } from '@nexus/contracts';
+
 interface Meta {
-  phase: string;
-  pomodoro: null | {
+  phase: RoomPhase;
+  pomodoro: null | (Omit<PomodoroState, 'roomId'> & {
     cycleId: string | null;
-    cycleType: string;
-    endsAt: number | null;
-    status: 'running' | 'paused';
-    remainingMs: number | null;
     timeoutId: NodeJS.Timeout | null;
-  };
+  });
 }
 export function createRoomStore() {
   // In-memory room state

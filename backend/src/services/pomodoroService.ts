@@ -1,6 +1,13 @@
+import type { ServerToClientEvents } from '@nexus/contracts';
 import type { RealtimeRepository } from '../repositories/realtimeRepository.ts';
 import type { RoomStore } from '../socket/roomStore.ts';
 import type { Cycle } from '../socket/types.ts';
+
+type Emit = (...args:
+  | ['pomodoro:sync', ...Parameters<ServerToClientEvents['pomodoro:sync']>]
+  | ['pomodoro:ended', ...Parameters<ServerToClientEvents['pomodoro:ended']>]
+) => void;
+
 export function createPomodoroService({
   repo,
   isHost,
@@ -12,7 +19,7 @@ export function createPomodoroService({
     store: RoomStore,
     userId: string,
     { roomId, sessionId, cycleType, durationMinutes }: Cycle,
-    emit: (event: string, payload: object) => void,
+    emit: Emit,
   ) {
     const { roomMeta, getOrCreateMeta } = store;
     if (!roomId) return;
@@ -69,7 +76,7 @@ export function createPomodoroService({
     store: RoomStore,
     userId: string,
     { roomId }: Cycle,
-    emit: (event: string, payload: object) => void,
+    emit: Emit,
   ) {
     const { roomMeta } = store;
     if (!roomId) return;
@@ -99,7 +106,7 @@ export function createPomodoroService({
     store: RoomStore,
     userId: string,
     { roomId }: Cycle,
-    emit: (event: string, payload: object) => void,
+    emit: Emit,
   ) {
     const { roomMeta } = store;
     if (!roomId) return;
@@ -147,7 +154,7 @@ export function createPomodoroService({
     store: RoomStore,
     userId: string,
     { roomId }: Cycle,
-    emit: (event: string, payload: object) => void,
+    emit: Emit,
   ) {
     const { roomMeta } = store;
     if (!roomId) return;

@@ -1,5 +1,5 @@
 import { useCallback, useRef, useState } from 'react';
-import type { TypedSocket } from '../../../types/socket';
+import type { TypedSocket } from '../../../lib/socket';
 
 export interface UseLocalMediaOptions {
   socket: TypedSocket | null;
