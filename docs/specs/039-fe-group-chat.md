@@ -113,8 +113,8 @@ The worker's proof is `e2e/group-chat.spec.ts`. With the live backend, the **shi
 - Per-subtask evidence (each implementer, tester)
 - Test-commit SHA; test output re-run by the worker lead (command + pass/fail counts), lint included
 - The diff of existing test files, showing only the allowed edits
-- Screenshot paths; before and after of regenerated baselines, if any
+- Screenshot paths
 - Contract needs, open issues, assumptions
 
 ## Failure semantics
-Non-zero test exit or a test changed after the red commit (other than the listed baselines) = Task failed (not a deliverable).
+Non-zero test exit or a test changed after the red commit = Task failed (not a deliverable).
