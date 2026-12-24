@@ -4,7 +4,6 @@ import {
   memberActions,
   myRole,
   reportReason,
-  type Role,
 } from '../../src/features/room/state/moderation';
 
 describe('room moderation rights', () => {
