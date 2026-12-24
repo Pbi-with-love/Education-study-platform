@@ -1,4 +1,5 @@
 import { transactional, type Pool, type Database } from '../../platform/db.ts';
+type Invite = { id: string; code: string; expiresAt: Date };
 type Id = { id: string };
 export interface RoomRow extends Id {
   title: string;
@@ -184,9 +185,61 @@ function methods(db: Database) {
         [roomId, userId],
       );
     },
+    socketAccess(roomId: string, userId: string) {
+      return db.query<{ status: string; member_status: string | null }>(
+        `SELECT r.status, m.member_status FROM study_rooms r
+         LEFT JOIN room_members m ON m.room_id=r.id AND m.user_id=$2 WHERE r.id=$1`,
+        [roomId, userId],
+      );
+    },
+    insertInvite(roomId: string, userId: string, code: string) {
+      return db.query<Invite>(
+        `INSERT INTO room_invites (room_id, created_by, code, expires_at)
+         VALUES ($1, $2, $3, statement_timestamp() + interval '168 hours')
+         ON CONFLICT (code) DO NOTHING RETURNING id, code, expires_at AS "expiresAt"`,
+        [roomId, userId, code],
+      );
+    },
+    inviteRoom(inviteId: string) {
+      return db.query<{ room_id: string }>('SELECT room_id FROM room_invites WHERE id=$1', [inviteId]);
+    },
+    revokeInvite(inviteId: string) {
+      return db.query(
+        'UPDATE room_invites SET revoked_at=clock_timestamp() WHERE id=$1 AND revoked_at IS NULL',
+        [inviteId],
+      );
+    },
+    validInvite(roomId: string, code: string) {
+      return db.query<Id>(
+        `SELECT id FROM room_invites WHERE room_id=$1 AND code=$2
+         AND revoked_at IS NULL AND expires_at > clock_timestamp()`,
+        [roomId, code],
+      );
+    },
+    liveInvites(roomId: string) {
+      return db.query<Invite>(
+        `SELECT id, code, expires_at AS "expiresAt" FROM room_invites
+         WHERE room_id=$1 AND revoked_at IS NULL AND expires_at > clock_timestamp()
+         ORDER BY created_at DESC`,
+        [roomId],
+      );
+    },
+    managedMembers(roomId: string) {
+      return db.query<{ user_id: string; member_status: string }>(
+        `SELECT user_id, member_status FROM room_members WHERE room_id=$1 AND
+         (member_status='banned' OR (member_status='active' AND role='moderator'))`,
+        [roomId],
+      );
+    },
+    updateMember(roomId: string, userId: string, role: string, status: string) {
+      return db.query(
+        'UPDATE room_members SET role=$3, member_status=$4 WHERE room_id=$1 AND user_id=$2',
+        [roomId, userId, role, status],
+      );
+    },
     membership(roomId: string, userId: string) {
-      return db.query<{ member_status: string }>(
-        'SELECT member_status FROM room_members WHERE room_id = $1 AND user_id = $2',
+      return db.query<{ member_status: string; role: string }>(
+        'SELECT member_status, role FROM room_members WHERE room_id = $1 AND user_id = $2',
         [roomId, userId],
       );
     },

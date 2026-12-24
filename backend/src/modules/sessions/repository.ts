@@ -75,7 +75,7 @@ function methods(db: Database) {
         [roomId],
       );
     },
-    leaveAll(roomId: string) {
+    leaveAll(roomId: string, userId?: string) {
       return db.query<Record<string, never>>(
         `
         UPDATE session_participants
@@ -83,9 +83,9 @@ function methods(db: Database) {
         WHERE session_id IN (
           SELECT id FROM room_sessions WHERE room_id = $1
         )
-          AND left_at IS NULL
+          AND left_at IS NULL AND ($2::uuid IS NULL OR user_id = $2)
       `,
-        [roomId],
+        [roomId, userId],
       );
     },
     startCycle(

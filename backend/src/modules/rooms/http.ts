@@ -1,10 +1,14 @@
 import { Router } from 'express';
-import { createRoomSchema, emptyBodySchema, roomParamsSchema } from '@nexus/contracts';
+import {
+  createRoomSchema, emptyBodySchema, roomParamsSchema,
+  inviteParamsSchema, memberParamsSchema, memberCommandSchema,
+} from '@nexus/contracts';
 import { route, validate } from '../../platform/http.ts';
 import type { RoomService } from './service.ts';
 import type { TopicService } from './topics.ts';
 export function createHttp(service: RoomService, topics: TopicService) {
   const roomRoutes = Router(),
+    inviteRoutes = Router(),
     userRoutes = Router(),
     topicRoutes = Router();
   roomRoutes.get(
@@ -31,6 +35,28 @@ export function createHttp(service: RoomService, topics: TopicService) {
     validate(emptyBodySchema, roomParamsSchema),
     route(async (req, res) => res.json(await service.closeRoom(req.user.id, req.params.roomId))),
   );
+  roomRoutes.post(
+    '/:roomId/invites',
+    validate(emptyBodySchema, roomParamsSchema),
+    route(async (req, res) => res.status(201).json(await service.createInvite(req.user.id, req.params.roomId))),
+  );
+  inviteRoutes.delete(
+    '/:inviteId',
+    validate(emptyBodySchema, inviteParamsSchema),
+    route(async (req, res) => res.json(await service.revokeInvite(req.user.id, req.params.inviteId))),
+  );
+  roomRoutes.get(
+    '/:roomId/access',
+    validate(emptyBodySchema, roomParamsSchema),
+    route(async (req, res) => res.json(await service.getAccess(req.user.id, req.params.roomId))),
+  );
+  roomRoutes.patch(
+    '/:roomId/members/:userId',
+    validate(memberCommandSchema, memberParamsSchema),
+    route(async (req, res) => res.json(
+      await service.changeMember(req.user.id, req.params.roomId, req.params.userId, req.body),
+    )),
+  );
   userRoutes.get(
     '/last-session',
     route(async (req, res) => res.json(await service.getLastSession(req.user.id))),
@@ -39,5 +65,5 @@ export function createHttp(service: RoomService, topics: TopicService) {
     '/trending',
     route(async (_req, res) => res.json(await topics.trending())),
   );
-  return { roomRoutes, userRoutes, topicRoutes };
+  return { inviteRoutes, roomRoutes, userRoutes, topicRoutes };
 }

@@ -13,7 +13,7 @@ export type PomodoroCycleType = z.infer<typeof cycleType>;
 export type ReactionType = z.infer<typeof reaction>;
 
 const id = z.guid();
-const room = z.object({ roomId: id });
+const room = z.object({ roomId: id.toLowerCase() });
 const media = { isMicOn: z.boolean(), isCameraOn: z.boolean() };
 const reactionEvent = room.extend({ messageId: id, reaction });
 const signal = room.extend({ targetSocketId: z.string().min(1).max(64) });
@@ -73,6 +73,7 @@ type DescriptionEvent = (payload: Source & { description: z.infer<typeof descrip
 type CandidateEvent = (payload: Source & { candidate: z.infer<typeof candidate> }) => void;
 
 export interface ServerToClientEvents {
+  'member:removed': (payload: { roomId: string; userId: string; reason: 'kicked' | 'banned' }) => void;
   'room:joined': (payload: {
     roomId: string;
     sessionId: string;

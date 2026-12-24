@@ -11,9 +11,10 @@ export type Access = 'viewer' | 'member' | 'host';
 
 export function canEnter(
   room: { status: string; visibility: string; host_user_id: string; max_capacity: number } | undefined,
-  { userId, memberStatus, inside, insideCount }: {
+  { userId, memberStatus, invite, inside, insideCount }: {
     userId: string;
     memberStatus: string | null | undefined;
+    invite: 'none' | 'valid' | 'invalid';
     inside: boolean;
     insideCount: number;
   },
@@ -22,8 +23,27 @@ export function canEnter(
   if (!isOpen(room)) return 'ROOM_CLOSED';
   if (memberStatus === 'banned') return 'BANNED';
   if (isHost(room, userId)) return null;
-  if (room.visibility !== 'public' && memberStatus !== 'active') return 'INVITE_REQUIRED';
+  if (room.visibility !== 'public' && memberStatus !== 'active') {
+    if (invite === 'none') return 'INVITE_REQUIRED';
+    if (invite === 'invalid') return 'INVITE_INVALID';
+  }
   if (!inside && insideCount >= room.max_capacity) return 'ROOM_FULL';
+  return null;
+}
+
+export function canManage(
+  room: { status: string; host_user_id: string } | undefined,
+  caller: { userId: string; role?: string; memberStatus?: string },
+  command: 'role' | 'kick' | 'ban' | 'unban' | 'access',
+  target?: string,
+) {
+  if (!room) return 'ROOM_NOT_FOUND';
+  if (!isOpen(room)) return 'ROOM_CLOSED';
+  if (!isHost(room, caller.userId)) {
+    if (command === 'role') return 'NOT_HOST';
+    if (caller.role !== 'moderator' || caller.memberStatus !== 'active') return 'NOT_MODERATOR';
+  }
+  if (target === room.host_user_id || target === caller.userId) return 'INVALID_TARGET';
   return null;
 }
 

@@ -8,6 +8,7 @@ export function createApp({
   probe,
   authRoutes,
   authenticate,
+  inviteRoutes,
   roomRoutes,
   userRoutes,
   topicRoutes,
@@ -16,6 +17,7 @@ export function createApp({
   probe: () => Promise<{ database: string; time: Date }>;
   authRoutes: Router;
   authenticate: RequestHandler;
+  inviteRoutes: Router;
   roomRoutes: Router[];
   userRoutes: Router[];
   topicRoutes: Router;
@@ -52,6 +54,7 @@ export function createApp({
   });
 
   app.use('/api/auth', json, authRoutes);
+  app.use('/api/invites', authenticate, json, inviteRoutes);
   app.use('/api/rooms', authenticate, json, ...roomRoutes);
   app.use('/api/users', authenticate, json, ...userRoutes);
   app.use('/api/topics', authenticate, json, topicRoutes);
