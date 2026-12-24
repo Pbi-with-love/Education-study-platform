@@ -1,6 +1,8 @@
 import type { ErrorCode, LiveParticipant } from '@nexus/contracts';
 
-// Stub for spec 028; the tests in tests/room/rhythm.test.ts describe it.
+export const CAMERA_LIMIT_TEXT =
+  '4 cameras are already on. Try again when someone turns theirs off.';
+
 export function refusalText(code: ErrorCode): string {
   const text: Partial<Record<ErrorCode, string>> = {
     ROOM_FULL: 'This room is full. You can still watch silently.',
@@ -13,6 +15,7 @@ export function refusalText(code: ErrorCode): string {
   return text[code] ?? '';
 }
 
+// shortcut: client-side limit, move to the server with LiveKit
 export function canTurnCameraOn(participants: LiveParticipant[], myUserId: string): boolean {
   const camerasOn = participants.filter(
     (participant) =>

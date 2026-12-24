@@ -1,14 +1,20 @@
 import type { PomodoroState, RoomPhase } from '@nexus/contracts';
 
-// Stub for spec 028; the tests in tests/room/rhythm.test.ts describe it.
+export function isBreakLive(timer: PomodoroState | null): boolean {
+  return timer !== null && timer.cycleType !== 'focus';
+}
+
 export function isChatLocked(room: { phase: RoomPhase | null; timer: PomodoroState | null }): boolean {
-  if (room.phase !== 'PROBLEM') return false;
-  if (room.timer && ['short_break', 'long_break'].includes(room.timer.cycleType)) return false;
-  return true;
+  return room.phase === 'PROBLEM' && !isBreakLive(room.timer);
 }
 
 export function isFocusRunning(timer: PomodoroState | null): boolean {
-  return Boolean(timer && timer.status === 'running' && timer.cycleType === 'focus');
+  return timer?.status === 'running' && timer.cycleType === 'focus';
+}
+
+// The server keeps endsAt, so a reconnect in the same focus gives the same number.
+function isSameFocus(prev: PomodoroState | null, next: PomodoroState | null): boolean {
+  return isFocusRunning(prev) && isFocusRunning(next) && prev?.endsAt === next?.endsAt;
 }
 
 export function onTimerChange(
@@ -16,27 +22,47 @@ export function onTimerChange(
   next: PomodoroState | null,
   enabled: boolean,
 ): { fold: boolean; muteMic: boolean; hold: boolean; unfold: boolean } {
-  if (!enabled) return { fold: false, muteMic: false, hold: false, unfold: false };
-  if (isFocusRunning(next)) {
-    if (next && isFocusRunning(prev) && prev?.endsAt === next.endsAt) {
-      return { fold: false, muteMic: false, hold: true, unfold: false };
-    }
-    return { fold: true, muteMic: true, hold: true, unfold: false };
-  }
-  if (isFocusRunning(prev)) {
-    if (next?.status === 'running' && next.cycleType !== 'focus') {
-      return { fold: false, muteMic: false, hold: false, unfold: true };
-    }
-    return { fold: false, muteMic: false, hold: false, unfold: true };
-  }
-  if (prev?.status === 'paused' && next === null) {
-    return { fold: false, muteMic: false, hold: false, unfold: false };
-  }
-  return { fold: false, muteMic: false, hold: false, unfold: false };
+  const hold = enabled && isFocusRunning(next);
+  const start = hold && !isSameFocus(prev, next);
+  const unfold = enabled && isFocusRunning(prev) && !isFocusRunning(next);
+  return { fold: start, muteMic: start, hold, unfold };
 }
 
 export function timerName(cycleType: PomodoroState['cycleType']): string {
   if (cycleType === 'focus') return 'Focus';
   if (cycleType === 'short_break') return 'Short break';
   return 'Long break';
+}
+
+/** What the live region says about a timer change, or null. */
+export function timerAnnouncement(
+  prev: PomodoroState | null,
+  next: PomodoroState | null,
+  { enabled, micWasOn }: { enabled: boolean; micWasOn: boolean },
+): string | null {
+  const said: string[] = [];
+  const sameBreak = isBreakLive(prev) && prev?.cycleType === next?.cycleType;
+
+  if (isFocusRunning(prev) && !isFocusRunning(next)) {
+    said.push(next?.cycleType === 'focus' && !enabled ? 'Focus paused.' : 'Focus is over.');
+  } else if (prev?.cycleType === 'focus' && !next) {
+    said.push('Focus is over.');
+  } else if (prev && isBreakLive(prev) && !sameBreak) {
+    said.push(`${timerName(prev.cycleType)} is over.`);
+  }
+
+  if (isFocusRunning(next) && !isSameFocus(prev, next)) {
+    if (!enabled) said.push('Focus started.');
+    else if (micWasOn) said.push('Focus started. Chat is folded and your mic is off.');
+    else said.push('Focus started. Chat is folded.');
+  } else if (next && isBreakLive(next)) {
+    const name = timerName(next.cycleType);
+    if (sameBreak && prev?.status !== next.status) {
+      said.push(`${name} ${next.status === 'paused' ? 'paused' : 'resumed'}.`);
+    } else if (!sameBreak && next.status === 'running') {
+      said.push(`${name} started. Chat is open.`);
+    }
+  }
+
+  return said.length ? said.join(' ') : null;
 }

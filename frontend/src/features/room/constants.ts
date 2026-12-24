@@ -16,7 +16,20 @@ export const rtcConfig: RTCConfiguration = {
   iceServers: [{ urls: 'stun:stun.l.google.com:19302' }],
 };
 
-export const PHASES: RoomPhase[] = ['PROBLEM', 'DISCUSSION', 'SOLUTION'];
+export const PHASES: RoomPhase[] = ['PROBLEM', 'DISCUSSION', 'SOLUTION', 'SUMMARY'];
+
+export const PHASE_NAMES: Record<RoomPhase, string> = {
+  PROBLEM: 'Problem',
+  DISCUSSION: 'Discussion',
+  SOLUTION: 'Solution',
+  SUMMARY: 'Summary',
+};
+
+export const LOCKED_CHAT_TEXT = 'Chat opens in the next phase or in a break.';
+export const BREAK_OPEN_TEXT = 'Break. Chat is open.';
+
+// A display choice of the client, not a privacy barrier: the server does not enforce it.
+export const VIEWERS_SEE_VIDEO: boolean = true;
 
 export const PHASE_COLORS: Record<RoomPhase, string> = {
   PROBLEM: 'bg-warning-tint text-phase-problem',
@@ -26,10 +39,10 @@ export const PHASE_COLORS: Record<RoomPhase, string> = {
 };
 
 export const PHASE_DESCRIPTIONS: Record<RoomPhase, string> = {
-  PROBLEM: 'Read the problem carefully before discussing.',
-  DISCUSSION: 'Chat and reactions are now open.',
-  SUMMARY: 'Review what you learned together.',
-  SOLUTION: 'Submit your answers and vote on approaches.',
+  PROBLEM: `Read the problem on your own. ${LOCKED_CHAT_TEXT}`,
+  DISCUSSION: 'Chat is open. Share ideas and questions.',
+  SOLUTION: 'Compare your solutions.',
+  SUMMARY: 'Wrap up and tick off your goals.',
 };
 
 export const STATUS_CONFIG: Record<
