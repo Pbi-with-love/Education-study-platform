@@ -45,6 +45,8 @@ One Express + Socket.IO process, Postgres as the truth, Redis only for refresh t
 | `discussion` | chat, reactions, questions, knowledge feed | room_messages, message_reactions, questions, question_votes |
 | `progress` | daily metrics, streak, achievements, skill tree, activity feed | user_daily_metrics, user_topic_progress, achievements, user_achievements, activity_feed |
 
+R2 adds two modules (specs 032, 035): `groups` between identity and rooms (study groups, members, group invites) and `notifications` at the top. Order then: identity < groups < rooms < sessions < discussion < progress < notifications; only `main` imports `progress` or `notifications`. Notes (036) live in `discussion`. Their tables are listed in the specs until the shipper adds them here.
+
 Allowed imports: discussion → sessions → rooms → identity. `progress` is driven by events and may call read functions exported by the others; nobody imports `progress` except `main`. Shared plumbing (db, redis, http errors, socket pipeline, ticker, logger, events table) is `src/platform/`.
 
 ### Module boundaries (modular monolith; user priority 2026-12-24)
