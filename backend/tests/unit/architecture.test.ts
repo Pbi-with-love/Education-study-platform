@@ -27,6 +27,7 @@ const owners: Record<string, string> = {
   achievements: 'progress',
   user_achievements: 'progress',
   activity_feed: 'progress',
+  share_links: 'progress',
   domain_events: 'platform',
 };
 function violations(files: Record<string, string>) {

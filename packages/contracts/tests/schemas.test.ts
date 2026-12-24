@@ -3,10 +3,16 @@ import {
   clientEventSchemas, deleteAccountSchema, createRoomSchema, leaveRoomSchema, loginSchema,
   registerSchema, updateProfileSchema, joinRoomSchema, memberCommandSchema,
   onboardingSchema, reportSchema, refreshSchema, messagesQuerySchema, roomsQuerySchema, previewQuerySchema,
+  createShareSchema, shareSchema,
 } from '../src/index.ts';
 
 const credentials = { email: 'a', password: '12345678' };
+const ticks = { showName: false, badges: ['first_room'], studyMinutes: false, focusMinutes: false, streakDays: false };
+const share = { name: null, badges: [{ name: 'a', description: 'b', rarity: 'common' }],
+  studyMinutes: 1, focusMinutes: null, streakDays: null, asOf: '2026-12-25' };
 const http = [
+  ['create share', createShareSchema, ticks, { ...ticks, badges: [] }],
+  ['share', shareSchema, share, { ...share, userId: 'x' }],
   ['delete account', deleteAccountSchema, { password: 'a' }, { password: '' }],
   ['onboarding', onboardingSchema, { topicIds: [crypto.randomUUID()], level: 'advanced' }, { topicIds: [] }],
   ['skip', onboardingSchema, { skip: true, timeZone: 'UTC' }, { skip: false }],
