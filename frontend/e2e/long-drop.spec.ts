@@ -76,15 +76,15 @@ test.describe('Spec 027b: Long drop, reliable repeat, and history pagination', (
     await expect(page.getByRole('status')).toHaveText('', { timeout: 5_000 });
 
     // Wait for missed banner & settled repeat
+    const chatList = page.locator('aside:has-text("Live Chat") .overflow-y-auto');
     await expect(
-      page.getByText('You missed more messages. Load older messages to see them.'),
+      chatList.getByText('You missed more messages. Load older messages to see them.'),
     ).toBeVisible({ timeout: 5_000 });
     await expect(page.getByText('Sending...')).toHaveCount(0);
     await expect(page.getByText('Not sent')).toHaveCount(0);
 
     // At most 5 page requests, 300 messages rendered, same clientMessageId sent twice on wire
     expect(pageRequestCount).toBeLessThanOrEqual(5);
-    const chatList = page.locator('aside:has-text("Live Chat") .overflow-y-auto');
     await expect(chatList.locator('[data-message-id]')).toHaveCount(300);
 
     const sentPayloads = socket.getSentChatPayloads();
@@ -131,7 +131,7 @@ test.describe('Spec 027b: Long drop, reliable repeat, and history pagination', (
 
     // Load the rest by scrolling to top until start text appears
     for (let i = 0; i < 6; i++) {
-      const hasStart = await page.getByText('This is the start of the chat.').isVisible();
+      const hasStart = await chatList.getByText('This is the start of the chat.').isVisible();
       if (hasStart) break;
       await chatList.evaluate((el) => {
         el.scrollTop = 10;
@@ -140,9 +140,9 @@ test.describe('Spec 027b: Long drop, reliable repeat, and history pagination', (
       await page.waitForTimeout(150);
     }
 
-    await expect(page.getByText('This is the start of the chat.')).toBeVisible();
+    await expect(chatList.getByText('This is the start of the chat.')).toBeVisible();
     await expect(
-      page.getByText('You missed more messages. Load older messages to see them.'),
+      chatList.getByText('You missed more messages. Load older messages to see them.'),
     ).toHaveCount(0);
 
     // Total messages: 20 initial + 1 reliable + 400 away = 421, every message once, in order

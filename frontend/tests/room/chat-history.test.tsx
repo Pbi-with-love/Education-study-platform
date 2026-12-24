@@ -159,7 +159,7 @@ describe('Spec 027b: Chat history UI', () => {
       resolveFail({ status: 500, body: { ok: false, code: 'INTERNAL', message: 'Boom' } });
     });
 
-    expect(await screen.findByText('We could not load older messages.')).toBeInTheDocument();
+    expect(await within(list).findByText('We could not load older messages.')).toBeInTheDocument();
     const tryAgainBtn = screen.getByRole('button', { name: 'Try again' });
     expect(tryAgainBtn).toBeInTheDocument();
 
