@@ -1,0 +1,363 @@
+import { act, cleanup, screen, waitFor, within } from '@testing-library/react';
+import userEvent, { type UserEvent } from '@testing-library/user-event';
+import type { RoomSnapshot } from '@nexus/contracts';
+import { toast } from 'sonner';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createFakeSocket } from '../helpers/fake-socket';
+
+const fakeSocket = createFakeSocket();
+vi.mock('socket.io-client', () => ({ io: () => fakeSocket }));
+
+import { setAccessToken } from '../../src/lib/http';
+import {
+  answerJoin,
+  dropAndReturn,
+  emit,
+  endTimer,
+  enterRoom,
+  installAppStub,
+  makeQuestion,
+  renderAt,
+  ROOM_PATH,
+  runningTimer,
+  sendTimer,
+  sent,
+} from '../helpers/app';
+import { enterThroughPreview, joinFromLobby } from '../helpers/entry';
+import { mockMedia } from '../helpers/media';
+
+const SAID_WITH_MIC = 'Focus started. Chat is folded and your mic is off.';
+const SAID_WITHOUT_MIC = 'Focus started. Chat is folded.';
+
+const rail = () => screen.queryByRole('group', { name: 'Chat and questions' });
+const focusSwitch = () => screen.getByRole('switch', { name: 'Focus Mode' });
+const region = () => screen.getByRole('status');
+const chatInput = () => screen.getByPlaceholderText('Send a message...');
+const mobileTab = (name: string, pressed: boolean) =>
+  screen.getByRole('button', { name, pressed });
+
+function award(code: string, name: string) {
+  return { code, name, description: `${name} description.`, rarity: 'common' as const };
+}
+
+describe('spec 028: Focus Mode', () => {
+  let stub: ReturnType<typeof installAppStub>;
+  let media: ReturnType<typeof mockMedia>;
+  let user: UserEvent;
+
+  beforeEach(() => {
+    fakeSocket.reset();
+    window.localStorage.clear();
+    stub = installAppStub();
+    media = mockMedia();
+    user = userEvent.setup();
+  });
+
+  afterEach(() => {
+    toast.dismiss();
+    media.restore();
+    setAccessToken(null);
+    stub.restore();
+  });
+
+  const enter = (snapshot: Partial<RoomSnapshot> = {}, silent = false) =>
+    enterRoom(user, fakeSocket, { snapshot, silent });
+
+  async function micOn() {
+    await user.click(screen.getByRole('button', { name: /^Unmute microphone/i }));
+    await screen.findByRole('button', { name: /^Mute microphone/i });
+    fakeSocket.emitted.length = 0;
+  }
+
+  it('folds chat and switches the mic off once when a focus starts', async () => {
+    await enter();
+    await micOn();
+    expect(rail()).not.toBeInTheDocument();
+
+    await sendTimer(fakeSocket, runningTimer('focus'));
+
+    const bar = rail()!;
+    expect(bar).toBeInTheDocument();
+    expect(within(bar).getByRole('button', { name: 'Chat' })).toHaveAttribute('aria-expanded', 'false');
+    expect(within(bar).getByRole('button', { name: 'Questions' })).toHaveAttribute('aria-expanded', 'false');
+    expect(focusSwitch()).toBeChecked();
+    expect(screen.getByRole('button', { name: /^Unmute microphone/i })).toBeInTheDocument();
+    expect(sent(fakeSocket, 'participant:media')).toEqual([
+      expect.objectContaining({ isMicOn: false }),
+    ]);
+    expect(region()).toHaveTextContent(SAID_WITH_MIC);
+  });
+
+  it('folds on entering during a focus and says nothing about a mic that was off', async () => {
+    await enter({ timer: runningTimer('focus') });
+
+    expect(rail()).toBeInTheDocument();
+    expect(region()).toHaveTextContent(SAID_WITHOUT_MIC);
+    expect(region()).not.toHaveTextContent('mic');
+    expect(sent(fakeSocket, 'participant:media')).toHaveLength(0);
+  });
+
+  it('shows no switch without a timer and does not fold on a break', async () => {
+    await enter();
+    expect(screen.queryByRole('switch', { name: 'Focus Mode' })).not.toBeInTheDocument();
+
+    await sendTimer(fakeSocket, runningTimer('short_break'));
+    expect(focusSwitch()).toBeInTheDocument();
+    expect(rail()).not.toBeInTheDocument();
+  });
+
+  it('moves a phone from the Chat or Questions tab to Video, keeping the draft', async () => {
+    await enter();
+    await user.click(mobileTab('Chat', false));
+    await user.type(chatInput(), 'half a thought');
+
+    await sendTimer(fakeSocket, runningTimer('focus'));
+
+    expect(mobileTab('Video', true)).toBeInTheDocument();
+    expect(chatInput()).toHaveValue('half a thought');
+
+    // tapping the tab opens it again
+    await user.click(mobileTab('Chat', false));
+    expect(mobileTab('Chat', true)).toBeInTheDocument();
+    expect(rail()).not.toBeInTheDocument();
+  });
+
+  it('keeps the chat, ask and answer drafts while folded', async () => {
+    await enter({ questions: [makeQuestion('q-1')] });
+    await user.type(chatInput(), 'chat draft');
+    await user.click(screen.getByRole('tab', { name: /Questions/i }));
+    const questions = screen.getByRole('region', { name: 'Questions' });
+    await user.type(within(questions).getByLabelText(/Ask a question/i), 'ask draft');
+    await user.click(within(questions).getByRole('button', { name: /0 answers/i }));
+    await user.type(within(questions).getByLabelText(/Write an answer/i), 'answer draft');
+
+    await sendTimer(fakeSocket, runningTimer('focus'));
+    await endTimer(fakeSocket);
+
+    expect(chatInput()).toHaveValue('chat draft');
+    expect(within(questions).getByLabelText(/Ask a question/i)).toHaveValue('ask draft');
+    expect(within(questions).getByLabelText(/Write an answer/i)).toHaveValue('answer draft');
+  });
+
+  it('moves keyboard focus to the bar button when the focused chat folds', async () => {
+    await enter();
+    await user.click(chatInput());
+
+    await sendTimer(fakeSocket, runningTimer('focus'));
+
+    expect(within(rail()!).getByRole('button', { name: 'Chat' })).toHaveFocus();
+  });
+
+  it('hides the question count while it holds and shows it after', async () => {
+    await enter({ questions: [makeQuestion('q-1')] });
+    expect(screen.getByRole('tab', { name: /Questions.*1/i })).toBeInTheDocument();
+
+    await sendTimer(fakeSocket, runningTimer('focus'));
+    expect(screen.queryByRole('tab', { name: /Questions.*1/i })).not.toBeInTheDocument();
+    expect(within(rail()!).getByRole('button', { name: 'Questions' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Questions.*1/i })).not.toBeInTheDocument();
+
+    await endTimer(fakeSocket);
+    expect(screen.getByRole('tab', { name: /Questions.*1/i })).toBeInTheDocument();
+  });
+
+  it('holds achievement toasts and shows each once when the focus ends', async () => {
+    await enter({ timer: runningTimer('focus') });
+
+    await emit(fakeSocket, 'achievement:unlocked', award('HELD_ONE', 'Held One'));
+    await emit(fakeSocket, 'achievement:unlocked', award('HELD_TWO', 'Held Two'));
+    expect(screen.queryByText('Held One')).not.toBeInTheDocument();
+    expect(screen.queryByText('Held Two')).not.toBeInTheDocument();
+
+    await endTimer(fakeSocket);
+    expect(await screen.findByText('Held One')).toBeInTheDocument();
+    expect(screen.getAllByText('Held One')).toHaveLength(1);
+    expect(screen.getAllByText('Held Two')).toHaveLength(1);
+  });
+
+  it('shows held toasts when the stay ends during the focus', async () => {
+    await enter({ timer: runningTimer('focus') });
+    await emit(fakeSocket, 'achievement:unlocked', award('HELD_LEAVE', 'Held Leave'));
+    expect(screen.queryByText('Held Leave')).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /^Leave$/i }));
+
+    expect(await screen.findByText('Held Leave')).toBeInTheDocument();
+  });
+
+  it('does not hold the error of an own command', async () => {
+    await enter({ questions: [makeQuestion('q-1')] });
+    await user.click(screen.getByRole('tab', { name: /Questions/i }));
+    await user.click(screen.getByRole('button', { name: /Vote.*Question q-1/i }));
+    await sendTimer(fakeSocket, runningTimer('focus'));
+
+    await act(async () => {
+      fakeSocket.answerLastAck('question:vote', {
+        ok: false,
+        code: 'QUESTION_NOT_FOUND',
+        message: 'Question not found.',
+      });
+    });
+
+    expect(await screen.findByText(/no longer available/i)).toBeInTheDocument();
+  });
+
+  it('shows the connection strip during a focus', async () => {
+    await enter({ timer: runningTimer('focus') });
+    fakeSocket.connectMode = 'manual';
+    await act(async () => {
+      fakeSocket.connected = false;
+      fakeSocket.trigger('disconnect', 'transport close');
+    });
+    expect(await screen.findByText('Connection lost. Reconnecting...')).toBeInTheDocument();
+  });
+
+  it.each([
+    ['pauses', () => sendTimer(fakeSocket, runningTimer('focus', { status: 'paused', endsAt: null }))],
+    ['ends or is cancelled', () => endTimer(fakeSocket)],
+  ])('unfolds when the focus %s and leaves the mic off', async (_name, stop) => {
+    await enter();
+    await micOn();
+    await sendTimer(fakeSocket, runningTimer('focus'));
+    fakeSocket.emitted.length = 0;
+
+    await stop();
+
+    expect(rail()).not.toBeInTheDocument();
+    expect(region()).toHaveTextContent('Focus is over.');
+    expect(screen.getByRole('button', { name: /^Unmute microphone/i })).toBeInTheDocument();
+    expect(sent(fakeSocket, 'participant:media')).toHaveLength(0);
+  });
+
+  it('says that chat is open when the focus runs into a break', async () => {
+    await enter({ phase: 'PROBLEM', timer: runningTimer('focus') });
+
+    await sendTimer(fakeSocket, runningTimer('short_break'));
+
+    expect(rail()).not.toBeInTheDocument();
+    expect(region()).toHaveTextContent('Focus is over. Short break started. Chat is open.');
+    expect(chatInput()).toBeEnabled();
+  });
+
+  it('leaves an opened panel open and a switched-on mic on until the next focus', async () => {
+    const timer = runningTimer('focus');
+    await enter({ timer });
+
+    await user.click(within(rail()!).getByRole('button', { name: 'Chat' }));
+    expect(rail()).not.toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: /^Chat$/i })).toHaveFocus();
+    await micOn();
+
+    await sendTimer(fakeSocket, { ...timer, remainingMs: 60_000 });
+    await emit(fakeSocket, 'room:phase:changed', { roomId: 'room-1', phase: 'SOLUTION' });
+    expect(rail()).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Mute microphone/i })).toBeInTheDocument();
+
+    await endTimer(fakeSocket);
+    await sendTimer(fakeSocket, runningTimer('focus', { endsAt: Date.now() + 50 * 60_000 }));
+    expect(rail()).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Unmute microphone/i })).toBeInTheDocument();
+  });
+
+  it('does nothing again after a reconnect in the same focus, and folds for another one', async () => {
+    const timer = runningTimer('focus');
+    await enter({ timer });
+    await user.click(within(rail()!).getByRole('button', { name: 'Chat' }));
+    await micOn();
+
+    await dropAndReturn(fakeSocket, { timer });
+    expect(rail()).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Mute microphone/i })).toBeInTheDocument();
+
+    await dropAndReturn(fakeSocket, {
+      timer: runningTimer('focus', { endsAt: Date.now() + 50 * 60_000 }),
+    });
+    expect(rail()).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Unmute microphone/i })).toBeInTheDocument();
+  });
+
+  it('switched off: unfolds at once, sends nothing, ignores the next focus and is remembered', async () => {
+    await enter({ timer: runningTimer('focus') });
+    fakeSocket.emitted.length = 0;
+
+    await user.click(focusSwitch());
+    expect(focusSwitch()).not.toBeChecked();
+    expect(rail()).not.toBeInTheDocument();
+    expect(fakeSocket.emitted).toHaveLength(0);
+
+    await endTimer(fakeSocket);
+    await sendTimer(fakeSocket, runningTimer('focus', { endsAt: Date.now() + 50 * 60_000 }));
+    expect(rail()).not.toBeInTheDocument();
+    expect(region()).toHaveTextContent('Focus started.');
+
+    // next stay: still off
+    cleanup();
+    fakeSocket.reset();
+    window.history.pushState(null, '', '/rooms');
+    await enter({ timer: runningTimer('focus') });
+    expect(focusSwitch()).not.toBeChecked();
+    expect(rail()).not.toBeInTheDocument();
+
+    // on again in the middle of a focus is like entering now (and resets the memory)
+    await user.click(focusSwitch());
+    expect(rail()).toBeInTheDocument();
+  });
+
+  it('keeps the switch off until reload when storage is blocked', async () => {
+    const set = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('blocked');
+    });
+    const get = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+      throw new Error('blocked');
+    });
+    try {
+      await enter({ timer: runningTimer('focus') });
+      await user.click(focusSwitch());
+      await user.click(screen.getByRole('button', { name: /^Leave$/i }));
+      await user.click(await screen.findByRole('button', { name: /Back to rooms/i }));
+
+      await joinFromLobby(user);
+      await answerJoin(fakeSocket, { timer: runningTimer('focus') });
+
+      expect(await screen.findByRole('switch', { name: 'Focus Mode' })).not.toBeChecked();
+      expect(rail()).not.toBeInTheDocument();
+      await user.click(focusSwitch());
+    } finally {
+      set.mockRestore();
+      get.mockRestore();
+    }
+  });
+
+  it('only folds for a viewer', async () => {
+    await enter({ timer: runningTimer('focus') }, true);
+
+    expect(rail()).toBeInTheDocument();
+    expect(sent(fakeSocket, 'participant:media')).toHaveLength(0);
+    expect(screen.queryByRole('button', { name: /microphone/i })).not.toBeInTheDocument();
+    await endTimer(fakeSocket);
+    await waitFor(() => expect(rail()).not.toBeInTheDocument());
+  });
+
+  it('switches off a mic chosen on the preview when permission arrives during the focus', async () => {
+    media.restore();
+    media = mockMedia({ hold: true });
+    renderAt(ROOM_PATH);
+    await user.click(await screen.findByRole('switch', { name: 'Microphone' }));
+    await enterThroughPreview(user);
+    await answerJoin(fakeSocket, { timer: runningTimer('focus') });
+    await waitFor(() => expect(media.pending).toHaveLength(1));
+
+    await act(async () => {
+      media.pending[0].grant();
+    });
+
+    await waitFor(() => expect(media.tracks[0].stop).toHaveBeenCalled());
+    expect(screen.getByRole('button', { name: /^Unmute microphone/i })).toBeInTheDocument();
+    expect(sent(fakeSocket, 'participant:media')).not.toContainEqual(
+      expect.objectContaining({ isMicOn: true }),
+    );
+
+    // put the remembered choice back
+    window.localStorage.clear();
+  });
+});

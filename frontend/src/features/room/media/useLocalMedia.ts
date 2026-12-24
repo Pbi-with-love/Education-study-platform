@@ -69,6 +69,12 @@ export function useLocalMedia({ onMediaChange, onError }: UseLocalMediaOptions =
     [],
   );
 
+  // Stub for spec 028 (media off at first, asked late); see tests/unit/useLocalMedia.test.ts.
+  const requestMedia = useCallback(async (wanted: { mic: boolean; camera: boolean }) => {
+    void wanted;
+    throw new Error('not implemented');
+  }, []);
+
   const toggleMic = useCallback(() => {
     const nextMic = !mediaStateRef.current.isMicOn;
     const nextState: LocalMediaState = {
@@ -111,6 +117,7 @@ export function useLocalMedia({ onMediaChange, onError }: UseLocalMediaOptions =
     localVideoRef,
     localStreamRef,
     prepareLocalMedia,
+    requestMedia,
     stopLocalStream,
     toggleMic,
     toggleCamera,
