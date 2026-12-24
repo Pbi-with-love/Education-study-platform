@@ -20,7 +20,7 @@ Users can download their data and delete their account (NFR-11). Every request a
 | `identity` | account (id, email, created), profile, settings, onboarding, time zone |
 | `rooms` | rooms they host, memberships with role and dates, reports they sent (target type, reason, date) |
 | `sessions` | their stays, their goals |
-| `discussion` | their messages (deleted ones too, with the date), reactions, questions (anonymous ones too), votes |
+| `discussion` | their messages and questions (deleted ones too, with the date; anonymous ones too), reactions, votes |
 | `progress` | daily metrics, topic progress, achievements, activity feed |
 
 - [ ] Never in it: the password hash, tokens, other people's names, ids or texts, invite codes, and reports about the caller (they would expose that someone reported them).
@@ -33,7 +33,7 @@ Users can download their data and delete their account (NFR-11). Every request a
 | Data | What happens |
 |---|---|
 | account, profile, settings, onboarding, memberships, stays, goals, reactions, votes, metrics, topic progress, achievements, feed | erased |
-| messages the user had deleted | erased with their text |
+| their messages and questions that were already deleted | erased with their text |
 | other messages, questions | stay, without any author |
 | reports about their messages and questions, reports they sent | stay, without their id |
 | reports about them as a person | erased |
@@ -68,7 +68,7 @@ releasers: ((userId: string, tx: Database) => Promise<() => void>)[]   // the re
 - **Deletion, in one transaction:** `releasers` in the order `rooms`, `sessions`, `discussion`; then `forgetUser(tx, userId)` in `platform/events.ts`, which deletes the user's events (also those just written by closing the stay); last `DELETE FROM users`. The foreign keys do the rest: `CASCADE` for what is erased, `SET NULL` for what stays.
   - `rooms`: lock all hosted active rooms at once, `ORDER BY id FOR NO KEY UPDATE`, then pass on or close with the existing `closeRoom` steps; delete reports about the person.
   - `sessions`: `closeStays` (017) for each room the user is in. A small port tells `rooms` who is present longest.
-  - `discussion`: delete the user's messages that have `deleted_at`.
+  - `discussion`: delete the user's messages and questions that have `deleted_at`.
 - After the commit run the returned functions in order, then disconnect the user's sockets. Do it even if one of them throws (log it): the account is already gone.
 - Check the password before the transaction, with the same compare as login.
 - **"Deleted user"** is set in one function of `discussion` that names a sender, and one in `rooms` that names a host.

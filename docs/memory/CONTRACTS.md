@@ -55,7 +55,7 @@ Clients branch on `code`, never on `message`. `packages/contracts` exports the u
 | `NOT_ASKER` | `question:accept` from someone who neither asked nor controls the room now (agreed, spec 024) |
 | `NOT_CONTROLLER` | a phase or pomodoro event from someone who does not control the room now; message `'Someone else controls the room right now.'` (agreed, spec 018; until then `NOT_HOST`) |
 | `RATE_LIMITED` | over 5 chat messages per 5 s per user, or 500 events per 10 s per socket; spec 024: over 5 questions per 60 s per user |
-| `NOT_YOUR_MESSAGE` | `message:delete` from someone who is not the sender, host, a moderator or the controller (agreed, spec 026) |
+| `NOT_YOUR_MESSAGE` / `NOT_YOUR_QUESTION` | `message:delete` / `question:delete` from someone who is not its author, the host or a moderator, also when they control the room for now (agreed, spec 026) |
 | `INTERNAL` | unexpected error (logged on the server, details never sent) |
 - Status: agreed (spec 015)
 
@@ -412,9 +412,11 @@ Status of every event: implemented (spec 001 baseline); the spec 006 notes below
 - Questions belong to one session; drop them on `session:ended`.
 - Status: agreed (spec 024)
 
-### Deleting messages
-- Client → server `message:delete` `{ roomId, messageId }`: the sender, the host, a moderator or the controller. Lurkers `READ_ONLY`, others `NOT_YOUR_MESSAGE`, not in this room `MESSAGE_NOT_FOUND`. Repeating it acks ok.
+### Deleting messages and questions
+- Client → server `message:delete` `{ roomId, messageId }`: the sender, the host or a moderator; controlling the room is not enough. Lurkers `READ_ONLY`, others `NOT_YOUR_MESSAGE`, not in this room `MESSAGE_NOT_FOUND`. Repeating it acks ok.
 - Server → client `message:deleted` `{ roomId, messageId }`, to the whole room: remove it by `id`. If it was an answer, `question:updated` follows.
+- Client → server `question:delete` `{ roomId, questionId }`: the asker, the host or a moderator. Lurkers `READ_ONLY`, others `NOT_YOUR_QUESTION`, not in the current session `QUESTION_NOT_FOUND`. Repeating it acks ok.
+- Server → client `question:deleted` `{ roomId, questionId }`, to the whole room: remove the question with its votes and accepted answer, also from your own `askedIds` and `votedIds`. Its answers stay as ordinary messages (`questionId` becomes `null`). It never says who removed it.
 - Status: agreed (spec 026)
 
 ### Achievements
