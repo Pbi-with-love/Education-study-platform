@@ -1,5 +1,7 @@
 import { expect, test } from 'vitest';
 import {
+  adminReportsQuerySchema, adminUsersQuerySchema, adminActionsQuerySchema, adminRoomsQuerySchema,
+  adminHandleSchema, adminContentSchema, adminRoleSchema, adminReasonSchema,
   clientEventSchemas, deleteAccountSchema, createRoomSchema, leaveRoomSchema, loginSchema,
   registerSchema, updateProfileSchema, joinRoomSchema, memberCommandSchema,
   onboardingSchema, reportSchema, refreshSchema, messagesQuerySchema, roomsQuerySchema, previewQuerySchema,
@@ -7,6 +9,14 @@ import {
 
 const credentials = { email: 'a', password: '12345678' };
 const http = [
+  ['admin reports', adminReportsQuerySchema, { status: 'dismissed' }, { status: 'closed' }],
+  ['admin users', adminUsersQuerySchema, { role: 'admin' }, { role: 'admin', q: 'a' }],
+  ['admin actions', adminActionsQuerySchema, {}, { before: 'bad' }],
+  ['admin rooms', adminRoomsQuerySchema, { status: 'closed', page: 100 }, { page: 101 }],
+  ['admin handle', adminHandleSchema, { status: 'resolved', note: 'a' }, { status: 'open', note: 'a' }],
+  ['admin content', adminContentSchema, { hidden: true, reason: 'b' }, { hidden: true, reason: ' ' }],
+  ['admin role', adminRoleSchema, { role: 'user', reason: 'c' }, { role: 'host', reason: 'c' }],
+  ['admin close', adminReasonSchema, { reason: 'd'.repeat(500) }, { reason: 'd'.repeat(501) }],
   ['delete account', deleteAccountSchema, { password: 'a' }, { password: '' }],
   ['onboarding', onboardingSchema, { topicIds: [crypto.randomUUID()], level: 'advanced' }, { topicIds: [] }],
   ['skip', onboardingSchema, { skip: true, timeZone: 'UTC' }, { skip: false }],
