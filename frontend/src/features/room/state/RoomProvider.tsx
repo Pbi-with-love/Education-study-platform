@@ -33,6 +33,7 @@ import { useWebRtc } from '../media/useWebRtc';
 import type { RoomParticipant } from '../types';
 import type { StayEndCause } from './afterStay';
 import { CAMERA_LIMIT_TEXT, canTurnCameraOn } from './entry';
+import { useFocusMode } from './useFocusMode';
 import { getGoalErrorMessage, getQuestionErrorMessage, ROOM_MESSAGES } from './messages';
 import {
   createRoomConnection,
@@ -92,6 +93,11 @@ interface RoomContextValue {
   statusLog: { id: number; text: string }[];
   viewerCount: number;
   isOlderTab: boolean;
+  focusEnabled: boolean;
+  setFocusEnabled: (enabled: boolean) => void;
+  focusFolded: boolean;
+  focusHolding: boolean;
+  openPanel: () => void;
   errorMessage: string;
   setErrorMessage: (message: string) => void;
   isJoiningRoom: string | null;
@@ -264,6 +270,18 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
   const localMediaRef = useRef(localMedia);
   localMediaRef.current = localMedia;
 
+  const announce = useCallback((text: string) => dispatch({ type: 'ANNOUNCE', text }), []);
+  const focus = useFocusMode({
+    roomId: state.room?.id ?? null,
+    isLive: state.connection === 'live',
+    timer: state.timer,
+    isLurking: state.isLurking,
+    isMicOn: localMedia.isMicOn,
+    muteMic: localMedia.muteMic,
+    announce,
+  });
+  const { deliverToast, dropHeld } = focus;
+
   // A newer tab took over: stop the devices here and say so to the others.
   useEffect(() => {
     if (!isOlderTab) return;
@@ -323,6 +341,7 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
     if (prevUserIdRef.current !== nextId) {
       prevUserIdRef.current = nextId;
       shownAchievementsRef.current.clear();
+      dropHeld();
       joinAttemptIdRef.current += 1;
       leavePromiseRef.current = null;
       setIsLeaving(false);
@@ -330,7 +349,7 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
       cleanupStay();
       dispatch({ type: 'STAY_ENDED' });
     }
-  }, [cleanupStay, currentUser?.id]);
+  }, [cleanupStay, currentUser?.id, dropHeld]);
 
   // Rebuild WebRTC peers after activeSocket and room.id are committed
   useEffect(() => {
@@ -501,9 +520,11 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
           onAchievementUnlocked: (payload) => {
             if (shownAchievementsRef.current.has(payload.code)) return;
             shownAchievementsRef.current.add(payload.code);
-            toast.custom(() => <AchievementToast achievement={payload} />, {
-              duration: 6000,
-              dismissible: false,
+            deliverToast(() => {
+              toast.custom(() => <AchievementToast achievement={payload} />, {
+                duration: 6000,
+                dismissible: false,
+              });
             });
           },
           getJoinParams: () => {
@@ -540,7 +561,7 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
         }
       }
     },
-    [abortOlderFetch, cleanupStay, queryClient],
+    [abortOlderFetch, cleanupStay, deliverToast, queryClient],
   );
 
   const leaveCurrentRoom = useCallback(async (): Promise<void> => {
@@ -924,6 +945,11 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
     statusLog: state.statusLog,
     viewerCount: state.viewerCount,
     isOlderTab,
+    focusEnabled: focus.enabled,
+    setFocusEnabled: focus.setEnabled,
+    focusFolded: focus.folded,
+    focusHolding: focus.holding,
+    openPanel: focus.openPanel,
     errorMessage,
     setErrorMessage,
     isJoiningRoom,

@@ -1,5 +1,6 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
+import { flushSync } from 'react-dom';
 import { MonitorSmartphone, WifiOff } from 'lucide-react';
 import type {
   AuthUser,
@@ -24,6 +25,7 @@ import { ParticipantsSidebar } from './ParticipantsSidebar';
 import { VideoGrid } from './VideoGrid';
 import { ChatPanel } from './ChatPanel';
 import { MobileNav } from './MobileNav';
+import { SideRail } from './focus/SideRail';
 import { GoalStrip } from './goals/GoalStrip';
 import { QuestionsPanel } from './questions/QuestionsPanel';
 
@@ -152,6 +154,9 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
     loadOlderMessages,
     statusLog,
     isOlderTab,
+    focusFolded,
+    focusHolding,
+    openPanel,
   } = useRoom();
   const isReconnecting = connection === 'reconnecting';
   const [dismissedSessionId, setDismissedSessionId] = useState<string | null>(null);
@@ -174,7 +179,44 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
   const myGoals = goalsByUserId[currentUser.id] ?? [];
   const stripDismissed = dismissedSessionId !== null && dismissedSessionId === sessionId;
   const showGoalStrip = !isLurking && myGoals.length === 0 && !stripDismissed && !isGoalFormOpen;
-  const openQuestionCount = openCount(questions);
+  // The question count waits while Focus Mode holds.
+  const openQuestionCount = focusHolding ? 0 : openCount(questions);
+
+  const panelRef = useRef<HTMLDivElement>(null);
+  const railRefs = useRef<Partial<Record<'chat' | 'questions', HTMLButtonElement | null>>>({});
+  const viewRef = useRef({ activeTab, rightTab, onSelectMobileTab });
+  viewRef.current = { activeTab, rightTab, onSelectMobileTab };
+
+  useLayoutEffect(() => {
+    if (!focusFolded) return;
+    const view = viewRef.current;
+    const panel = panelRef.current;
+    if (panel?.contains(document.activeElement)) {
+      railRefs.current[view.rightTab]?.focus();
+      // Below lg the rail is hidden and takes no focus: the Video button is the bar there.
+      if (panel.contains(document.activeElement)) {
+        document
+          .querySelector<HTMLElement>('nav[aria-label="Study room views"] [data-view="video"]')
+          ?.focus();
+      }
+    }
+    if (view.activeTab === 'chat' || view.activeTab === 'questions') {
+      view.onSelectMobileTab('video');
+    }
+  }, [focusFolded]);
+
+  function handleSelectMobileTab(tab: MobileTab): void {
+    if (tab === 'chat' || tab === 'questions') openPanel();
+    onSelectMobileTab(tab);
+  }
+
+  function handleOpenFromRail(tab: 'chat' | 'questions'): void {
+    flushSync(() => {
+      openPanel();
+      setRightTab(tab);
+    });
+    panelRef.current?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')?.focus();
+  }
 
   function handleOpenGoalForm(): void {
     setIsGoalFormOpen(true);
@@ -184,7 +226,7 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
 
   function handleOpenQuestion(questionId: string): void {
     setRightTab('questions');
-    onSelectMobileTab('questions');
+    handleSelectMobileTab('questions');
     setExpandedQuestionIds((prev) =>
       prev.includes(questionId) ? prev : [...prev, questionId],
     );
@@ -250,11 +292,17 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
 
       <MobileNav
         activeTab={activeTab}
-        onSelectMobileTab={onSelectMobileTab}
+        onSelectMobileTab={handleSelectMobileTab}
         questionOpenCount={openQuestionCount}
       />
 
-      <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-[216px_minmax(0,1fr)_320px] xl:grid-cols-[240px_minmax(0,1fr)_344px] grid-rows-[minmax(0,1fr)] overflow-hidden">
+      <div
+        className={`flex-1 min-h-0 grid grid-cols-1 grid-rows-[minmax(0,1fr)] overflow-hidden ${
+          focusFolded
+            ? 'lg:grid-cols-[216px_minmax(0,1fr)_72px] xl:grid-cols-[240px_minmax(0,1fr)_88px]'
+            : 'lg:grid-cols-[216px_minmax(0,1fr)_320px] xl:grid-cols-[240px_minmax(0,1fr)_344px]'
+        }`}
+      >
         <ParticipantsSidebar
           currentUser={currentUser}
           participants={participants}
@@ -313,10 +361,13 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
           />
         </section>
 
+        {/* Folded with classes only: unmounting would lose the drafts. */}
         <div
+          ref={panelRef}
+          id="room-side-panel"
           className={`bg-surface-1 lg:border-l border-line flex-col min-h-0 min-w-0 overflow-hidden ${
-            activeTab === 'chat' || activeTab === 'questions' ? 'flex' : 'hidden lg:flex'
-          }`}
+            activeTab === 'chat' || activeTab === 'questions' ? 'flex' : 'hidden'
+          } ${focusFolded ? 'lg:hidden' : 'lg:flex'}`}
         >
           <Tabs
             value={rightTab}
@@ -416,6 +467,17 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
             </TabsContent>
           </Tabs>
         </div>
+
+        {focusFolded && (
+          <SideRail
+            openQuestionCount={openQuestionCount}
+            panelId="room-side-panel"
+            onOpen={handleOpenFromRail}
+            buttonRef={(tab, element) => {
+              railRefs.current[tab] = element;
+            }}
+          />
+        )}
       </div>
     </div>
   );

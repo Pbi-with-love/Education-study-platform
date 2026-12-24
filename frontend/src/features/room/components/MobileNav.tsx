@@ -37,6 +37,7 @@ export const MobileNav: React.FC<MobileNavProps> = ({
       <button
         type="button"
         aria-pressed={activeTab === 'video'}
+        data-view="video"
         onClick={() => onSelectMobileTab('video')}
         className={tabClass('video')}
       >
