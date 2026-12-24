@@ -46,6 +46,7 @@ Validate every HTTP body and param with the shared schemas, give every error a s
 ## Scope
 Files are named by module and kind, because 014b defines the exact paths.
 - Also allowed (04:15): `backend/src/modules/identity/{profile,index}.ts` and the same narrow change in other modules' service or index files (coded errors, wiring); `backend/tests/integration/http/users.test.ts`, one explicit `USER_NOT_FOUND` argument, in the `test(015b)` commit only
+- Also allowed (04:16), in the `test(015b)` commit only: the malformed JSON assertion in `module-parity.test.ts` (500 to 400 `INVALID_INPUT`), the leave fixture in `schemas.test.ts` (a UUID), and any other single assertion that only pins the old 500 or missing code for an input this spec makes 400
 - May edit: `packages/contracts/src/**`, `packages/contracts/tests/schemas.test.ts`, `backend/src/platform/**` (validation helper, error class and handler, Redis client), `backend/src/main/**`, the app setup file, `http.ts`, `service.ts` and authentication middleware of the modules (errors and validation only), the new limiter in `backend/src/modules/identity/`, `backend/tests/**` as listed
 - Must not touch: any `package.json` or lockfile, `backend/migrations/**`, repositories, the socket pipeline, `backend/tests/unit/architecture.test.ts`, `frontend/**`, `docs/**`, room entry policy (016)
 
