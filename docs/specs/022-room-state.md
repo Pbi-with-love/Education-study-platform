@@ -102,6 +102,12 @@ features/room/
 - [ ] Logging out, leaving or closing the join screen while a join is pending never turns the camera or mic on afterwards; any stream that still arrives is stopped at once.
 - [ ] Starting a join of room B while room A's join is pending ends in room B only: A's result is dropped and A is left.
 
+**Left over from 031c (first commit after the move, `fix(022): leftovers of 031c`)**
+- [ ] One place scrolls the chat: remove the second scroll on a new message (`useChat.ts` and `ChatPanel.tsx` both do it).
+- [ ] A new message moves the list to the end only if the reader was at the end, or if the message is their own. Otherwise the list stays where it is and a button "New messages" appears above the composer; it goes to the end and disappears there. Coming back from another page keeps the reading position in the same way.
+- [ ] Remove the resize listener in `RoomHeader.tsx`: it exists only for the shot script. `e2e/shots.spec.ts` closes the menu before it resizes (allowed edit).
+- [ ] At 375x812 with a two-line title and a running timer the open pane is at least 420 px high. Measure first; change nothing if it already is.
+
 ## Decisions (Opus's call, override if wrong)
 - **Split in two.** State and reconnect are one worker's job; lint, boundaries, pending chat, the achievement event and the quiz are 022b.
 - **Fixed 1 s between attempts,** no growing delay, because of the 3 s promise. Mark it `shortcut: fixed delay, add backoff when many users reconnect at once`.

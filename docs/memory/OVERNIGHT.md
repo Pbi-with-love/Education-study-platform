@@ -62,3 +62,4 @@ Stretch target 25 of 34 insights by morning, run on the normal cycle without ask
 - Next: 016 implementer in the same worktree, then verifier, reviewer, shipper; Astra again from 08:11. Review 031b when it reports, then 031c, then 022.
 - Run backend tests alone: one login test is slow under parallel load.
 - 08:23: resumed after the limit reset. 045 is written. 016: red tests d1e5d2b by Sonnet, Astra implements (Codex quota is back). 031b: review round 1 failed on 11 small points, Neon fixes them.
+- 09:30: merged 016, 016b, 031b, 031c (13 specs). 017 with Astra since 09:20. Neon waits: 022 needs 018. Leftovers of 031c are in spec 022.
