@@ -1,33 +1,40 @@
 import React from 'react';
-import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
 import { Card } from '../../components/ui/card';
+
+export interface ProfileStat {
+  state: 'loading' | 'failed' | 'ready';
+  value?: string;
+}
 
 interface ProfileCardProps {
   displayName: string;
   avatarUrl: string;
-  level: number;
-  repScoreNum: number;
-  xpForNextLevel: number;
-  xpProgress: number;
-  headline: string | null | undefined;
-  achievementCount: number;
-  onEditClick: () => void;
+  headline?: string | null;
+  bio?: string | null;
+  streak: ProfileStat;
+  studyTime: ProfileStat;
+  achievements: ProfileStat;
+  onEditClick?: () => void;
+  onSettingsClick?: () => void;
 }
 
 const ProfileCard: React.FC<ProfileCardProps> = ({
   displayName,
   avatarUrl,
-  level,
-  repScoreNum,
-  xpForNextLevel,
-  xpProgress,
   headline,
-  achievementCount,
+  bio,
+  streak,
+  studyTime,
+  achievements,
   onEditClick,
+  onSettingsClick,
 }) => {
-  const wholeRep = Math.round(repScoreNum);
-  const xpInLevel = Math.floor(repScoreNum % xpForNextLevel);
+  const stats = [
+    { label: 'Streak', stat: streak },
+    { label: 'Study time', stat: studyTime },
+    { label: 'Achievements', stat: achievements },
+  ];
 
   return (
     <Card className="space-y-6">
@@ -38,42 +45,43 @@ const ProfileCard: React.FC<ProfileCardProps> = ({
       <div className="text-center space-y-2">
         <h3 className="text-2xl font-display font-bold text-fg break-words">{displayName}</h3>
         {headline && <p className="text-sm text-fg-muted break-words">{headline}</p>}
-        <div className="flex flex-wrap items-center justify-center gap-2">
-          <Badge variant="primary">Level {level}</Badge>
-          {wholeRep > 0 && <Badge variant="accent">{wholeRep} XP</Badge>}
-        </div>
-      </div>
-
-      <div className="space-y-2">
-        <div className="flex items-center justify-between gap-2 text-xs text-fg-muted tabular-nums">
-          <span>Next level</span>
-          <span>
-            {xpInLevel} / {xpForNextLevel} XP to Level {level + 1}
-          </span>
-        </div>
-        <div className="w-full h-2 bg-surface-3 rounded-full overflow-hidden">
-          <div className="h-full bg-primary rounded-full" style={{ width: `${xpProgress}%` }} />
-        </div>
+        {bio && <p className="text-sm text-fg-muted break-words whitespace-pre-line">{bio}</p>}
       </div>
 
       <div className="grid grid-cols-3 gap-2 text-center border-t border-line pt-4">
-        <div>
-          <p className="text-xl font-bold tabular-nums text-fg">{achievementCount}</p>
-          <p className="text-xs text-fg-muted">Badges</p>
-        </div>
-        <div>
-          <p className="text-xl font-bold tabular-nums text-fg">{wholeRep}</p>
-          <p className="text-xs text-fg-muted">Reputation</p>
-        </div>
-        <div>
-          <p className="text-xl font-bold tabular-nums text-fg">{level}</p>
-          <p className="text-xs text-fg-muted">Level</p>
-        </div>
+        {stats.map(({ label, stat }) => (
+          <div key={label} className="space-y-1">
+            {stat.state === 'loading' && (
+              <div aria-hidden="true" className="h-6 w-12 mx-auto rounded-full bg-surface-3" />
+            )}
+            {stat.state === 'failed' && <p className="text-xs text-fg-muted">Not loaded</p>}
+            {stat.state === 'ready' && (
+              <p className="text-base font-bold tabular-nums text-fg">{stat.value}</p>
+            )}
+            <p className="text-xs text-fg-muted">{label}</p>
+          </div>
+        ))}
       </div>
 
-      <Button type="button" variant="default" onClick={onEditClick} className="w-full">
-        Edit Neural Profile
-      </Button>
+      {(onEditClick || onSettingsClick) && (
+        <div className="space-y-2">
+          {onEditClick && (
+            <Button type="button" variant="default" onClick={onEditClick} className="w-full">
+              Edit Neural Profile
+            </Button>
+          )}
+          {onSettingsClick && (
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={onSettingsClick}
+              className="w-full md:hidden"
+            >
+              Settings
+            </Button>
+          )}
+        </div>
+      )}
     </Card>
   );
 };

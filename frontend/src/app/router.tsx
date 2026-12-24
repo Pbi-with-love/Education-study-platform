@@ -138,6 +138,7 @@ const ProfileRoute: React.FC = () => {
     <Profile
       currentUser={currentUser}
       onOpenSummary={(sessionId) => navigate(`/sessions/${encodeURIComponent(sessionId)}/summary`)}
+      onOpenSettings={() => navigate('/settings')}
     />
   );
 };

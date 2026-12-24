@@ -3,5 +3,5 @@ export { default as ActivityFeedSection } from './ActivityFeedSection';
 export type { EditProfileForm } from './constants';
 export { default as EditProfileModal } from './EditProfileModal';
 export { default as ProfileCard } from './ProfileCard';
-export { default as SkillTreeSection } from './SkillTreeSection';
+export type { ProfileStat } from './ProfileCard';
 export { default as VirtualDesk } from './VirtualDesk';
