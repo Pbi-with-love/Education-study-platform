@@ -1,6 +1,6 @@
 import React, { useEffect } from 'react';
 import { Zap } from 'lucide-react';
-import { Navigate, Outlet, Route, Routes, matchPath, useLocation, useNavigate } from 'react-router';
+import { Navigate, Outlet, Route, Routes, matchPath, useLocation, useNavigate, useParams } from 'react-router';
 import { Button } from '../components/ui/button';
 import { Card } from '../components/ui/card';
 import Dashboard from '../pages/Dashboard';
@@ -8,6 +8,7 @@ import Explore from '../pages/Explore';
 import Landing from '../pages/Landing';
 import Login from '../pages/Login';
 import Profile from '../pages/Profile';
+import SessionSummary from '../pages/SessionSummary';
 import { AppShell, useAppShell } from './layout';
 import { useSession } from './session';
 import type { AuthMode } from '../types/ui';
@@ -115,7 +116,31 @@ const DashboardRoute: React.FC = () => {
 
 const ProfileRoute: React.FC = () => {
   const { currentUser } = useSession();
-  return <Profile currentUser={currentUser} />;
+  const navigate = useNavigate();
+
+  return (
+    <Profile
+      currentUser={currentUser}
+      onOpenSummary={(sessionId) => navigate(`/sessions/${encodeURIComponent(sessionId)}/summary`)}
+    />
+  );
+};
+
+const SessionSummaryRoute: React.FC = () => {
+  const { sessionId = '' } = useParams();
+  const location = useLocation();
+  const navigate = useNavigate();
+  const rawHostMessage = (location.state as { hostMessage?: unknown } | null)?.hostMessage;
+  const hostMessage = typeof rawHostMessage === 'string' ? rawHostMessage : '';
+
+  return (
+    <SessionSummary
+      sessionId={sessionId}
+      hostMessage={hostMessage}
+      onBackToRooms={() => navigate('/rooms')}
+      onGoToProfile={() => navigate('/profile')}
+    />
+  );
 };
 
 const NotFound: React.FC = () => {
@@ -154,6 +179,7 @@ export const AppRouter: React.FC = () => (
         <Route path="/explore" element={<ExploreRoute />} />
         <Route path="/dashboard" element={<DashboardRoute />} />
         <Route path="/profile" element={<ProfileRoute />} />
+        <Route path="/sessions/:sessionId/summary" element={<SessionSummaryRoute />} />
         <Route path="/rooms" element={null} />
         <Route path="/rooms/:roomId" element={null} />
       </Route>

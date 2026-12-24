@@ -1,0 +1,197 @@
+import React, { useState } from 'react';
+import type { FormEvent } from 'react';
+import { AlertCircle, CheckCircle2, Send } from 'lucide-react';
+import type { Question } from '@nexus/contracts';
+import { Button } from '../../../../components/ui/button';
+import { Input } from '../../../../components/ui/input';
+import { Label } from '../../../../components/ui/label';
+import { formatTime } from '../../format';
+import type { OutboxMessage, RoomMessage } from '../../state/roomReducer';
+
+interface AnswerListProps {
+  question: Question;
+  answers: RoomMessage[];
+  loadedCount: number;
+  pendingAnswers: OutboxMessage[];
+  isOwnAnonymous: boolean;
+  canAcceptAnswer: boolean;
+  isLurking: boolean;
+  isLive: boolean;
+  chatLocked: boolean;
+  onAcceptAnswer: (questionId: string, messageId: string) => void;
+  onSendAnswer: (questionId: string, body: string) => boolean;
+  onRetryMessage: (localId: string) => void;
+  onDeleteMessage: (localId: string) => void;
+}
+
+export const AnswerList: React.FC<AnswerListProps> = ({
+  question,
+  answers,
+  loadedCount,
+  pendingAnswers,
+  isOwnAnonymous,
+  canAcceptAnswer,
+  isLurking,
+  isLive,
+  chatLocked,
+  onAcceptAnswer,
+  onSendAnswer,
+  onRetryMessage,
+  onDeleteMessage,
+}) => {
+  const [draft, setDraft] = useState('');
+
+  function handleSubmit(event: FormEvent): void {
+    event.preventDefault();
+    const trimmed = draft.trim();
+    if (!trimmed) return;
+    if (onSendAnswer(question.id, trimmed)) {
+      setDraft('');
+    }
+  }
+
+  return (
+    <div className="space-y-3 pl-3 border-l border-line">
+      {question.acceptedAnswer && (
+        <div className="bg-success-tint rounded-xl p-3 space-y-1">
+          <p className="inline-flex items-center gap-1 text-xs font-bold text-success">
+            <CheckCircle2 size={14} aria-hidden="true" />
+            <span>Accepted answer</span>
+          </p>
+          <div className="flex items-center gap-2 text-xs text-fg-muted">
+            <span className="font-bold text-fg">
+              {question.acceptedAnswer.senderName || 'Deleted user'}
+            </span>
+            <span aria-hidden="true">·</span>
+            <span className="tabular-nums">{formatTime(question.acceptedAnswer.createdAt)}</span>
+          </div>
+          <p className="text-sm text-fg whitespace-pre-wrap break-words [overflow-wrap:anywhere]">
+            {question.acceptedAnswer.body}
+          </p>
+        </div>
+      )}
+
+      {loadedCount < question.answerCount && (
+        <p className="text-xs text-fg-muted">
+          Showing {loadedCount} of {question.answerCount} answers. Older ones are no longer loaded.
+        </p>
+      )}
+
+      {answers.length > 0 && (
+        <div className="space-y-2">
+          {answers.map((answer) => (
+            <div key={answer.id} className="bg-surface-2 rounded-xl p-3 space-y-2">
+              <div className="flex items-center gap-2 text-xs text-fg-muted">
+                <span className="font-bold text-fg">{answer.senderName || 'Deleted user'}</span>
+                <span aria-hidden="true">·</span>
+                <span className="tabular-nums">{formatTime(answer.createdAt)}</span>
+              </div>
+              <p className="text-sm text-fg whitespace-pre-wrap break-words [overflow-wrap:anywhere]">
+                {answer.body}
+              </p>
+              {canAcceptAnswer && (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  onClick={() => onAcceptAnswer(question.id, answer.id)}
+                >
+                  Accept answer
+                </Button>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+
+      {pendingAnswers.length > 0 && (
+        <div className="space-y-2">
+          {pendingAnswers.map((item) => {
+            const isFailed = item.state === 'failed';
+            return (
+              <div
+                key={item.localId}
+                className={
+                  isFailed
+                    ? 'bg-danger-tint rounded-xl p-3 space-y-2'
+                    : 'bg-surface-2 rounded-xl p-3 space-y-1 opacity-80'
+                }
+              >
+                <p className="text-sm text-fg whitespace-pre-wrap break-words [overflow-wrap:anywhere]">
+                  {item.body}
+                </p>
+                {isFailed ? (
+                  <>
+                    <p className="text-xs text-danger flex items-center gap-1 flex-wrap">
+                      <AlertCircle size={14} className="shrink-0" aria-hidden="true" />
+                      <span>Not sent</span>
+                      {item.reason ? (
+                        <>
+                          <span aria-hidden="true">·</span>
+                          <span>{item.reason}</span>
+                        </>
+                      ) : null}
+                    </p>
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        disabled={!isLive}
+                        onClick={() => onRetryMessage(item.localId)}
+                      >
+                        Retry
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        onClick={() => onDeleteMessage(item.localId)}
+                      >
+                        Delete
+                      </Button>
+                    </div>
+                  </>
+                ) : (
+                  <p className="text-xs text-fg-muted">Sending...</p>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {!isLurking && (
+        chatLocked ? (
+          <div className="rounded-xl bg-surface-2 px-3 py-2 text-xs text-fg-muted text-center">
+            🔒 Chat unlocked in DISCUSSION phase
+          </div>
+        ) : (
+          <form onSubmit={handleSubmit} className="space-y-2">
+            {isOwnAnonymous && (
+              <p className="text-xs text-warning">This answer shows your name.</p>
+            )}
+            <Label htmlFor={`answer-input-${question.id}`} className="sr-only">
+              Write an answer
+            </Label>
+            <div className="flex items-center gap-2">
+              <Input
+                id={`answer-input-${question.id}`}
+                value={draft}
+                onChange={(e) => setDraft(e.target.value)}
+                placeholder="Write an answer..."
+                className="flex-1 min-w-0"
+              />
+              <Button
+                type="submit"
+                variant="secondary"
+                size="icon"
+                aria-label="Send answer"
+                title="Send answer"
+              >
+                <Send size={18} aria-hidden="true" />
+              </Button>
+            </div>
+          </form>
+        )
+      )}
+    </div>
+  );
+};

@@ -1,16 +1,22 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import { WifiOff } from 'lucide-react';
 import type {
   AuthUser,
+  Goal,
+  GoalInput,
   ParticipantStatus,
   PomodoroCycleType,
   PomodoroState,
+  Question,
   ReactionType,
   Room,
   RoomPhase,
 } from '@nexus/contracts';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '../../../components/ui/tabs';
 import { ROOM_MESSAGES } from '../state/messages';
+import { openCount } from '../state/questions';
+import type { CommandResult } from '../state/RoomProvider';
 import type { ConnectionState, OutboxMessage, RoomMessage } from '../state/roomReducer';
 import type { MobileTab, RoomParticipant } from '../types';
 import { RoomHeader } from './RoomHeader';
@@ -18,10 +24,13 @@ import { ParticipantsSidebar } from './ParticipantsSidebar';
 import { VideoGrid } from './VideoGrid';
 import { ChatPanel } from './ChatPanel';
 import { MobileNav } from './MobileNav';
+import { GoalStrip } from './goals/GoalStrip';
+import { QuestionsPanel } from './questions/QuestionsPanel';
 
 interface ActiveRoomViewProps {
   currentUser: AuthUser;
   room: Room;
+  sessionId: string | null;
   connection: ConnectionState;
   isHost: boolean;
   canControl: boolean;
@@ -53,6 +62,17 @@ interface ActiveRoomViewProps {
   isClosingRoom: boolean;
   onCloseRoom: () => void;
   onLeaveRoom: () => void;
+  goalsByUserId: Record<string, Goal[]>;
+  seenNames: Record<string, string>;
+  onSetGoals: (goals: GoalInput[]) => Promise<CommandResult>;
+  onToggleGoal: (goalId: string, done: boolean) => Promise<void>;
+  questions: Question[];
+  askedIds: string[];
+  votedIds: string[];
+  onAskQuestion: (body: string, isAnonymous: boolean) => Promise<CommandResult>;
+  onVoteQuestion: (questionId: string, vote: boolean) => Promise<void>;
+  onAcceptAnswer: (questionId: string, messageId: string) => Promise<void>;
+  onSendAnswer: (questionId: string, body: string) => boolean;
   messages: RoomMessage[];
   outbox: OutboxMessage[];
   chatLocked: boolean;
@@ -69,6 +89,7 @@ interface ActiveRoomViewProps {
 export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
   currentUser,
   room,
+  sessionId,
   connection,
   isHost,
   canControl,
@@ -100,6 +121,17 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
   isClosingRoom,
   onCloseRoom,
   onLeaveRoom,
+  goalsByUserId,
+  seenNames,
+  onSetGoals,
+  onToggleGoal,
+  questions,
+  askedIds,
+  votedIds,
+  onAskQuestion,
+  onVoteQuestion,
+  onAcceptAnswer,
+  onSendAnswer,
   messages,
   outbox,
   chatLocked,
@@ -113,6 +145,45 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
   onDeleteMessage,
 }) => {
   const isReconnecting = connection === 'reconnecting';
+  const [dismissedSessionId, setDismissedSessionId] = useState<string | null>(null);
+  const [isGoalFormOpen, setIsGoalFormOpen] = useState(false);
+  const [goalFormFocusKey, setGoalFormFocusKey] = useState(0);
+  const [rightTab, setRightTab] = useState<'chat' | 'questions'>('chat');
+  const [askAnonymous, setAskAnonymous] = useState(false);
+  const [expandedQuestionIds, setExpandedQuestionIds] = useState<string[]>([]);
+
+  useEffect(() => {
+    if (activeTab === 'chat' || activeTab === 'questions') {
+      setRightTab(activeTab);
+    }
+  }, [activeTab]);
+
+  const myGoals = goalsByUserId[currentUser.id] ?? [];
+  const stripDismissed = dismissedSessionId !== null && dismissedSessionId === sessionId;
+  const showGoalStrip = !isLurking && myGoals.length === 0 && !stripDismissed && !isGoalFormOpen;
+  const openQuestionCount = openCount(questions);
+
+  function handleOpenGoalForm(): void {
+    setIsGoalFormOpen(true);
+    setGoalFormFocusKey((k) => k + 1);
+    onSelectMobileTab('people');
+  }
+
+  function handleOpenQuestion(questionId: string): void {
+    setRightTab('questions');
+    onSelectMobileTab('questions');
+    setExpandedQuestionIds((prev) =>
+      prev.includes(questionId) ? prev : [...prev, questionId],
+    );
+  }
+
+  function handleToggleExpandQuestion(questionId: string): void {
+    setExpandedQuestionIds((prev) =>
+      prev.includes(questionId)
+        ? prev.filter((id) => id !== questionId)
+        : [...prev, questionId],
+    );
+  }
 
   return (
     <div className="h-[calc(100dvh-var(--topbar-h)-64px)] md:h-[calc(100dvh-var(--topbar-h))] flex flex-col overflow-hidden bg-surface">
@@ -156,7 +227,11 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
         )}
       </div>
 
-      <MobileNav activeTab={activeTab} onSelectMobileTab={onSelectMobileTab} />
+      <MobileNav
+        activeTab={activeTab}
+        onSelectMobileTab={onSelectMobileTab}
+        questionOpenCount={openQuestionCount}
+      />
 
       <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-[216px_minmax(0,1fr)_320px] xl:grid-cols-[240px_minmax(0,1fr)_344px] grid-rows-[minmax(0,1fr)] overflow-hidden">
         <ParticipantsSidebar
@@ -170,6 +245,15 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
           isMicOn={isMicOn}
           isCameraOn={isCameraOn}
           activeTab={activeTab}
+          goalsByUserId={goalsByUserId}
+          seenNames={seenNames}
+          stripDismissed={stripDismissed}
+          isGoalFormOpen={isGoalFormOpen}
+          goalFormFocusKey={goalFormFocusKey}
+          onOpenGoalForm={handleOpenGoalForm}
+          onCloseGoalForm={() => setIsGoalFormOpen(false)}
+          onSetGoals={onSetGoals}
+          onToggleGoal={onToggleGoal}
         />
 
         <section
@@ -177,6 +261,12 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
           aria-label="Room video and insights"
           className={`min-h-0 min-w-0 overflow-y-auto p-4 lg:p-6 space-y-4 ${activeTab === 'video' ? 'block' : 'hidden lg:block'}`}
         >
+          {showGoalStrip && (
+            <GoalStrip
+              onSetGoals={handleOpenGoalForm}
+              onDismiss={() => setDismissedSessionId(sessionId)}
+            />
+          )}
           <VideoGrid
             isLurking={isLurking}
             currentUser={currentUser}
@@ -193,23 +283,99 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
           />
         </section>
 
-        <ChatPanel
-          isActive={isActive}
-          activeTab={activeTab}
-          chatLocked={chatLocked}
-          messages={messages}
-          outbox={outbox}
-          currentUser={currentUser}
-          isLive={connection === 'live'}
-          chatContext={chatContext}
-          chatInput={chatInput}
-          onChatContextChange={onChatContextChange}
-          onChatInputChange={onChatInputChange}
-          onSendMessage={onSendMessage}
-          onReaction={onReaction}
-          onRetryMessage={onRetryMessage}
-          onDeleteMessage={onDeleteMessage}
-        />
+        <div
+          className={`bg-surface-1 lg:border-l border-line flex-col min-h-0 min-w-0 overflow-hidden ${
+            activeTab === 'chat' || activeTab === 'questions' ? 'flex' : 'hidden lg:flex'
+          }`}
+        >
+          <Tabs
+            value={rightTab}
+            onValueChange={(value) => {
+              const next = value === 'questions' ? 'questions' : 'chat';
+              setRightTab(next);
+              if (activeTab === 'chat' || activeTab === 'questions') {
+                onSelectMobileTab(next);
+              }
+            }}
+            className="flex-1 min-h-0 flex flex-col overflow-hidden"
+          >
+            <div className="hidden lg:block shrink-0 p-3 border-b border-line">
+              <TabsList className="w-full">
+                <TabsTrigger value="chat">Chat</TabsTrigger>
+                <TabsTrigger value="questions">
+                  <span>Questions</span>
+                  {openQuestionCount > 0 && (
+                    <span className="inline-flex items-center justify-center rounded-full bg-primary-tint text-primary px-2 h-6 text-xs tabular-nums">
+                      {openQuestionCount}
+                    </span>
+                  )}
+                </TabsTrigger>
+              </TabsList>
+            </div>
+
+            <TabsContent
+              value="chat"
+              forceMount
+              className={
+                rightTab === 'chat' ? 'flex-1 min-h-0 flex flex-col overflow-hidden' : 'hidden'
+              }
+            >
+              <ChatPanel
+                isActive={isActive}
+                isVisible={rightTab === 'chat'}
+                activeTab={activeTab}
+                chatLocked={chatLocked}
+                messages={messages}
+                outbox={outbox}
+                currentUser={currentUser}
+                isLive={connection === 'live'}
+                chatContext={chatContext}
+                chatInput={chatInput}
+                questions={questions}
+                onChatContextChange={onChatContextChange}
+                onChatInputChange={onChatInputChange}
+                onSendMessage={onSendMessage}
+                onReaction={onReaction}
+                onRetryMessage={onRetryMessage}
+                onDeleteMessage={onDeleteMessage}
+                onOpenQuestion={handleOpenQuestion}
+              />
+            </TabsContent>
+
+            <TabsContent
+              value="questions"
+              forceMount
+              className={
+                rightTab === 'questions'
+                  ? 'flex-1 min-h-0 flex flex-col overflow-hidden'
+                  : 'hidden'
+              }
+            >
+              <QuestionsPanel
+                selfName={currentUser.displayName || currentUser.username}
+                isLurking={isLurking}
+                canControl={canControl}
+                isLive={connection === 'live'}
+                chatLocked={chatLocked}
+                questions={questions}
+                askedIds={askedIds}
+                votedIds={votedIds}
+                messages={messages}
+                outbox={outbox}
+                expandedIds={expandedQuestionIds}
+                askAnonymous={askAnonymous}
+                onAskAnonymousChange={setAskAnonymous}
+                onToggleExpand={handleToggleExpandQuestion}
+                onAskQuestion={onAskQuestion}
+                onVoteQuestion={onVoteQuestion}
+                onAcceptAnswer={onAcceptAnswer}
+                onSendAnswer={onSendAnswer}
+                onRetryMessage={onRetryMessage}
+                onDeleteMessage={onDeleteMessage}
+              />
+            </TabsContent>
+          </Tabs>
+        </div>
       </div>
     </div>
   );

@@ -25,4 +25,4 @@ export interface ReactionItem {
   username: string;
 }
 
-export type MobileTab = 'people' | 'video' | 'chat';
+export type MobileTab = 'people' | 'video' | 'chat' | 'questions';

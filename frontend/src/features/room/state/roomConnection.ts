@@ -440,6 +440,26 @@ export function createRoomConnection(options: RoomConnectionOptions): RoomConnec
       onAchievementUnlocked?.(payload);
     };
 
+    const onGoalUpdated: ServerToClientEvents['goal:updated'] = (payload) => {
+      if (!active) return;
+      onDispatch({ type: 'EVENT_GOAL_UPDATED', payload });
+    };
+
+    const onQuestionUpdated: ServerToClientEvents['question:updated'] = (payload) => {
+      if (!active) return;
+      onDispatch({ type: 'EVENT_QUESTION_UPDATED', payload });
+    };
+
+    const onQuestionMine: ServerToClientEvents['question:mine'] = (payload) => {
+      if (!active) return;
+      onDispatch({ type: 'EVENT_QUESTION_MINE', payload });
+    };
+
+    const onSessionEnded: ServerToClientEvents['session:ended'] = (payload) => {
+      if (!active) return;
+      onDispatch({ type: 'EVENT_SESSION_ENDED', payload });
+    };
+
     s.on('connect', onConnect);
     s.on('disconnect', onDisconnect);
     s.on('connect_error', onConnectError);
@@ -456,6 +476,10 @@ export function createRoomConnection(options: RoomConnectionOptions): RoomConnec
     s.on('room:closed', onRoomClosed);
     s.on('member:removed', onMemberRemoved);
     s.on('achievement:unlocked', onAchievementUnlockedEvent);
+    s.on('goal:updated', onGoalUpdated);
+    s.on('question:updated', onQuestionUpdated);
+    s.on('question:mine', onQuestionMine);
+    s.on('session:ended', onSessionEnded);
 
     cleanupListeners = () => {
       s.off('connect', onConnect);
@@ -474,6 +498,10 @@ export function createRoomConnection(options: RoomConnectionOptions): RoomConnec
       s.off('room:closed', onRoomClosed);
       s.off('member:removed', onMemberRemoved);
       s.off('achievement:unlocked', onAchievementUnlockedEvent);
+      s.off('goal:updated', onGoalUpdated);
+      s.off('question:updated', onQuestionUpdated);
+      s.off('question:mine', onQuestionMine);
+      s.off('session:ended', onSessionEnded);
     };
   }
 

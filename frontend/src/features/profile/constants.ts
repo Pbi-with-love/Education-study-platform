@@ -1,6 +1,7 @@
 import {
   Activity,
   BrainCircuit,
+  Clock,
   MessageSquare,
   Trophy,
   Users,
@@ -42,6 +43,7 @@ export const ACTIVITY_ICONS: Record<string, LucideIcon> = {
   message_sent: MessageSquare,
   achievement_earned: Trophy,
   room_created: BrainCircuit,
+  session_studied: Clock,
   default: Activity,
 };
 

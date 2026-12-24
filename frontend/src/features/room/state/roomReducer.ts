@@ -1,8 +1,10 @@
 import type {
   ChatMessage,
+  Goal,
   LiveParticipant,
   PomodoroCycleType,
   PomodoroState,
+  Question,
   ReactionType,
   Room,
   RoomPhase,
@@ -16,6 +18,7 @@ export type ConnectionState = 'idle' | 'joining' | 'live' | 'reconnecting';
 export interface OutboxMessage {
   localId: string;
   body: string;
+  questionId?: string | null;
   state: 'sending' | 'failed';
   reason?: string;
   unconfirmed?: boolean;
@@ -55,7 +58,14 @@ type QueuedRoomEvent =
         reaction: ReactionType;
         userId: string;
       };
-    };
+    }
+  | { type: 'EVENT_GOAL_UPDATED'; payload: { roomId: string; userId: string; goals: Goal[] } }
+  | { type: 'EVENT_QUESTION_UPDATED'; payload: { roomId: string; question: Question } }
+  | {
+      type: 'EVENT_QUESTION_MINE';
+      payload: { roomId: string; askedIds: string[]; votedIds: string[] };
+    }
+  | { type: 'EVENT_SESSION_ENDED'; payload: { roomId: string; sessionId: string } };
 
 export type RoomAction =
   | {
@@ -78,7 +88,7 @@ export type RoomAction =
       payload: { roomId: string; userId: string; reason: 'kicked' | 'banned' };
     }
   | { type: 'STAY_ENDED'; statusText?: string }
-  | { type: 'OUTBOX_ENQUEUE'; localId: string; body: string }
+  | { type: 'OUTBOX_ENQUEUE'; localId: string; body: string; questionId?: string | null }
   | { type: 'OUTBOX_ACK_OK'; localId: string; message?: ChatMessage }
   | { type: 'OUTBOX_ACK_FAIL'; localId: string; reason: string; unconfirmed?: boolean }
   | { type: 'OUTBOX_RETRY'; oldLocalId: string; newLocalId: string }
@@ -95,6 +105,11 @@ export interface RoomState {
   timer: PomodoroState | null;
   clockOffsetMs: number;
   participants: LiveParticipant[];
+  seenNames: Record<string, string>;
+  goalsByUserId: Record<string, Goal[]>;
+  questions: Question[];
+  askedIds: string[];
+  votedIds: string[];
   messages: RoomMessage[];
   outbox: OutboxMessage[];
   knownMessageIdsBeforeDrop: string[];
@@ -114,6 +129,11 @@ export const initialRoomState: RoomState = {
   timer: null,
   clockOffsetMs: 0,
   participants: [],
+  seenNames: {},
+  goalsByUserId: {},
+  questions: [],
+  askedIds: [],
+  votedIds: [],
   messages: [],
   outbox: [],
   knownMessageIdsBeforeDrop: [],
@@ -211,25 +231,44 @@ function mergeMessages(
 
 function consumeMatchingPendingOutbox(
   outbox: OutboxMessage[],
-  incoming: Pick<ChatMessage, 'body' | 'senderUserId'>,
+  incoming: Pick<ChatMessage, 'body' | 'senderUserId' | 'questionId'>,
   myUserId: string | null,
 ): OutboxMessage[] {
   if (!myUserId || incoming.senderUserId !== myUserId) {
     return outbox;
   }
-  let idx = outbox.findIndex((item) => item.state === 'sending' && item.body === incoming.body);
+  const incomingQId = incoming.questionId ?? null;
+  let idx = outbox.findIndex(
+    (item) =>
+      item.state === 'sending' &&
+      item.body === incoming.body &&
+      (item.questionId ?? null) === incomingQId,
+  );
   if (idx < 0) {
     idx = outbox.findIndex(
       (item) =>
         item.state === 'failed' &&
         Boolean(item.unconfirmed) &&
-        item.body === incoming.body,
+        item.body === incoming.body &&
+        (item.questionId ?? null) === incomingQId,
     );
   }
   if (idx < 0) {
     return outbox;
   }
   return [...outbox.slice(0, idx), ...outbox.slice(idx + 1)];
+}
+
+function consumeOutboxKeyCount(
+  counts: Map<string | null, Map<string, number>>,
+  questionId: string | null | undefined,
+  body: string,
+): boolean {
+  const byBody = counts.get(questionId ?? null);
+  const count = byBody?.get(body) ?? 0;
+  if (!byBody || count <= 0) return false;
+  byBody.set(body, count - 1);
+  return true;
 }
 
 function reconcileOutboxOnSnapshot(
@@ -239,11 +278,17 @@ function reconcileOutboxOnSnapshot(
   myUserId: string | null,
 ): OutboxMessage[] {
   const knownIds = new Set(knownIdsBeforeDrop);
-  const newCountsByBody = new Map<string, number>();
+  const newCountsByKey = new Map<string | null, Map<string, number>>();
   if (myUserId) {
     for (const msg of snapshotMessages) {
       if (msg.senderUserId === myUserId && !knownIds.has(msg.id)) {
-        newCountsByBody.set(msg.body, (newCountsByBody.get(msg.body) ?? 0) + 1);
+        const qKey = msg.questionId ?? null;
+        let byBody = newCountsByKey.get(qKey);
+        if (!byBody) {
+          byBody = new Map<string, number>();
+          newCountsByKey.set(qKey, byBody);
+        }
+        byBody.set(msg.body, (byBody.get(msg.body) ?? 0) + 1);
       }
     }
   }
@@ -254,10 +299,7 @@ function reconcileOutboxOnSnapshot(
   for (let i = 0; i < outbox.length; i++) {
     const item = outbox[i];
     if (item.state !== 'sending') continue;
-    const count = newCountsByBody.get(item.body) ?? 0;
-    if (count > 0) {
-      newCountsByBody.set(item.body, count - 1);
-    } else {
+    if (!consumeOutboxKeyCount(newCountsByKey, item.questionId, item.body)) {
       resolved[i] = {
         ...item,
         state: 'failed',
@@ -272,10 +314,7 @@ function reconcileOutboxOnSnapshot(
     const item = outbox[i];
     if (item.state !== 'failed') continue;
     if (item.unconfirmed) {
-      const count = newCountsByBody.get(item.body) ?? 0;
-      if (count > 0) {
-        newCountsByBody.set(item.body, count - 1);
-      } else {
+      if (!consumeOutboxKeyCount(newCountsByKey, item.questionId, item.body)) {
         resolved[i] = item;
       }
     } else {
@@ -299,11 +338,13 @@ function applyLiveEvent(state: RoomState, action: QueuedRoomEvent): RoomState {
         idx >= 0
           ? state.participants.map((c, i) => (i === idx ? p : c))
           : [...state.participants, p];
+      const name = p.displayName || p.username;
+      const seenNames = name ? { ...state.seenNames, [p.userId]: name } : state.seenNames;
       const statusText =
         p.userId !== state.myUserId
           ? `${p.displayName || p.username} joined the room.`
           : state.statusText;
-      return { ...state, participants, statusText };
+      return { ...state, participants, seenNames, statusText };
     }
 
     case 'EVENT_PARTICIPANT_UPDATED': {
@@ -316,7 +357,9 @@ function applyLiveEvent(state: RoomState, action: QueuedRoomEvent): RoomState {
         idx >= 0
           ? state.participants.map((c, i) => (i === idx ? p : c))
           : [...state.participants, p];
-      return { ...state, participants };
+      const name = p.displayName || p.username;
+      const seenNames = name ? { ...state.seenNames, [p.userId]: name } : state.seenNames;
+      return { ...state, participants, seenNames };
     }
 
     case 'EVENT_PARTICIPANT_LEFT': {
@@ -388,6 +431,45 @@ function applyLiveEvent(state: RoomState, action: QueuedRoomEvent): RoomState {
       });
       return changed ? { ...state, messages } : state;
     }
+
+    case 'EVENT_GOAL_UPDATED': {
+      const { userId, goals } = action.payload;
+      return {
+        ...state,
+        goalsByUserId: {
+          ...state.goalsByUserId,
+          [userId]: goals,
+        },
+      };
+    }
+
+    case 'EVENT_QUESTION_UPDATED': {
+      const q = action.payload.question;
+      const idx = state.questions.findIndex((item) => item.id === q.id);
+      const questions =
+        idx >= 0
+          ? state.questions.map((item, i) => (i === idx ? q : item))
+          : [...state.questions, q];
+      return { ...state, questions };
+    }
+
+    case 'EVENT_QUESTION_MINE': {
+      return {
+        ...state,
+        askedIds: action.payload.askedIds,
+        votedIds: action.payload.votedIds,
+      };
+    }
+
+    case 'EVENT_SESSION_ENDED': {
+      return {
+        ...state,
+        goalsByUserId: {},
+        questions: [],
+        askedIds: [],
+        votedIds: [],
+      };
+    }
   }
 }
 
@@ -453,6 +535,19 @@ export function roomReducer(state: RoomState, action: RoomAction): RoomState {
           )
         : state.outbox;
 
+      const goalsByUserId: Record<string, Goal[]> = {};
+      for (const entry of snapshot.goals) {
+        goalsByUserId[entry.userId] = entry.goals;
+      }
+
+      const seenNames: Record<string, string> = sessionChanged ? {} : { ...state.seenNames };
+      for (const p of snapshot.participants) {
+        const name = p.displayName || p.username;
+        if (name) {
+          seenNames[p.userId] = name;
+        }
+      }
+
       let next: RoomState = {
         ...state,
         sessionId: snapshot.sessionId ?? state.sessionId,
@@ -462,6 +557,11 @@ export function roomReducer(state: RoomState, action: RoomAction): RoomState {
         timer: snapshot.timer,
         clockOffsetMs: snapshot.serverTime - receivedAt,
         participants: dedupeParticipants(snapshot.participants),
+        seenNames,
+        goalsByUserId,
+        questions: snapshot.questions,
+        askedIds: snapshot.myQuestions.askedIds,
+        votedIds: snapshot.myQuestions.votedIds,
         messages: mergedMessages,
         outbox: nextOutbox,
         knownMessageIdsBeforeDrop: [],
@@ -470,7 +570,25 @@ export function roomReducer(state: RoomState, action: RoomAction): RoomState {
         eventQueue: [],
       };
 
-      for (const queued of state.eventQueue) {
+      let lastStaleEndIdx = -1;
+      for (let i = 0; i < state.eventQueue.length; i++) {
+        const ev = state.eventQueue[i];
+        if (ev.type === 'EVENT_SESSION_ENDED' && ev.payload.sessionId !== snapshot.sessionId) {
+          lastStaleEndIdx = i;
+        }
+      }
+
+      for (let i = 0; i < state.eventQueue.length; i++) {
+        const queued = state.eventQueue[i];
+        if (
+          i <= lastStaleEndIdx &&
+          (queued.type === 'EVENT_SESSION_ENDED' ||
+            queued.type === 'EVENT_GOAL_UPDATED' ||
+            queued.type === 'EVENT_QUESTION_UPDATED' ||
+            queued.type === 'EVENT_QUESTION_MINE')
+        ) {
+          continue;
+        }
         next = applyLiveEvent(next, queued);
       }
       return next;
@@ -512,12 +630,17 @@ export function roomReducer(state: RoomState, action: RoomAction): RoomState {
 
     case 'OUTBOX_ENQUEUE': {
       if (!state.room) return state;
+      const entry: OutboxMessage = {
+        localId: action.localId,
+        body: action.body,
+        state: 'sending',
+      };
+      if (action.questionId !== undefined) {
+        entry.questionId = action.questionId;
+      }
       return {
         ...state,
-        outbox: [
-          ...state.outbox,
-          { localId: action.localId, body: action.body, state: 'sending' },
-        ],
+        outbox: [...state.outbox, entry],
       };
     }
 
@@ -567,9 +690,17 @@ export function roomReducer(state: RoomState, action: RoomAction): RoomState {
       if (idx < 0) return state;
       const item = state.outbox[idx];
       const rest = [...state.outbox.slice(0, idx), ...state.outbox.slice(idx + 1)];
+      const retried: OutboxMessage = {
+        localId: action.newLocalId,
+        body: item.body,
+        state: 'sending',
+      };
+      if (item.questionId !== undefined) {
+        retried.questionId = item.questionId;
+      }
       return {
         ...state,
-        outbox: [...rest, { localId: action.newLocalId, body: item.body, state: 'sending' }],
+        outbox: [...rest, retried],
       };
     }
 
