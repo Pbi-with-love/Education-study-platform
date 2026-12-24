@@ -60,16 +60,16 @@ People learn inside the app when something concerns them: stored, read or unread
 - [ ] Today's frontend works without a change and `frontend/` typechecks.
 
 ## Design
-- **New module `notifications`, last in the order.** It imports `identity`, `groups`, `rooms` and `sessions` for reads and must not import `progress`. Nobody imports it but `main`. Files `http.ts`, `service.ts`, `handlers.ts`, `policy.ts` (which types exist, their defaults), `repository.ts`, `index.ts`.
+- **New module `notifications`, last in the order.** It imports `identity`, `groups`, `rooms`, `sessions` and `discussion` for reads and must not import `progress`. Nobody imports it but `main`. Files `http.ts`, `service.ts`, `handlers.ts`, `policy.ts` (which types exist, their defaults), `repository.ts`, `index.ts`.
 - `main/container.ts` gives `processEvents` the handlers of `progress` and of `notifications`. No event type has a handler in both today. If the container finds one that has, it must call both; one plain merge function with that rule.
 - Insert with `ON CONFLICT (user_id, source_key) DO NOTHING RETURNING`, for all receivers in one statement; send only for the rows that came back. Source keys: `mention:<message>`, `answered:<message>`, `accepted:<message>`, `session:<session>`, `invited:<group>:<event id>`.
 - Sending uses `emitToUsers` (032) from inside the handler, as `achievement:unlocked` does.
 - `identity` exports `notificationSettings(userIds)` and `saveNotificationSettings(userId, partial)`; it does not know the types.
 - `rooms` exports `placesFor(userId, roomIds)` (`{ id, slug, title }`, only rooms where the user is host, active member or member of its group); `groups` exports the same for groups; `sessions` exports who is visibly in a room now, if it does not yet.
-- The sender of a mention comes from a narrow `discussion` export, `messageSender(messageId)`, so no event payload holds a second person's id (026b deletes events by their user).
+- The sender of a mention comes from a narrow `discussion` export, `messageSender(messageId)`, so no event payload holds a second person's id (026b deletes events by their user). The inviter comes from `groups`; if the invitation is already gone, nothing is made.
 
 ## Decisions (Opus's call, override if wrong)
-- **A module of its own.** It reacts to four modules, has its own table, endpoints and reason to change. Inside `progress` it would mix study numbers with messages between people; at the end of the order it needs no port.
+- **A module of its own.** It reacts to three modules, has its own table, endpoints and reason to change. Inside `progress` it would mix study numbers with messages between people; at the end of the order it needs no port.
 - **No text in a notification.** It says who and where; the text is one click away. So a deleted message is really gone, and someone who was removed cannot read on.
 - **Turned off means not stored.** "Hidden but counted" would need a second meaning of unread.
 - **Everything is stored even if the person is in that room.** Their chat may be folded (Focus Mode). The client marks as read what it shows on screen.
@@ -107,7 +107,7 @@ Edits to existing tests, all in the red commit, nothing beyond this list:
 - Runner setup: none.
 
 ## Contract changes
-In `docs/memory/CONTRACTS.md` (this commit): "Notifications" with its shape, five endpoints and two events; the key `notifications` in the export.
+In `docs/memory/CONTRACTS.md` (this commit): "Notifications" with its shape, four endpoints and two events; the key `notifications` in the export.
 
 ## Boundaries
 - Always: run tests before reporting, follow `docs/memory/CONVENTIONS.md`, smallest diff that passes. Pass `DATABASE_URL` explicitly, pointing at `127.0.0.1`, for every `db:*` command.
