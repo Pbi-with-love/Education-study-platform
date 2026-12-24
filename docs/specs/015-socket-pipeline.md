@@ -63,6 +63,7 @@ Send every client → server event through one pipeline that checks payload, roo
 ## Scope
 014b defines the exact paths, so files are named by module and kind.
 - May edit:
+  - `backend/tests/integration/socket/close-once.test.ts` (first case only, in the `test(015)` commit: an unknown or unjoined room acks `NOT_IN_ROOM` with no event, as `CONTRACTS.md` says)
   - `backend/tests/unit/architecture.test.ts` (in the `test(015)` commit only)
   - `packages/contracts/src/**` (tighten socket schemas; optional `ack` in `ClientToServerEvents`; new `errors.ts` with the types `ErrorCode` and `AckResult`), `packages/contracts/tests/schemas.test.ts`
   - `backend/src/platform/**` (pipeline, limiter, `AppError`), `backend/src/main/container.ts` and the socket server wiring
