@@ -69,6 +69,11 @@ A worker reads only its spec, the spec's `reads:` files and its area rules. Work
 - **Still deep** (races, stress, live checks): specs that delete data, change permissions or handle personal data, and migrations that delete.
 - Put these limits into every Task and reviewer prompt; workers do not read this file.
 
+## Parallel specs (user rule, 2026-12-25)
+- Build independent specs at the same time, each in its own worktree, and merge them into the orchestrator branch as they pass. `depends_on` counts only where a spec needs the other's code; an order that only avoids conflicts does not block.
+- At most 4 workers (8 cores, 8 GB). Heavy commands go through one shared lock, one at a time. Reserve migration numbers in advance and merge in that order.
+- Each worker merges the orchestrator branch into its own before `worker_done`. Ship one branch at a time.
+
 ## Orca commands
 Guide: `orca skills get orchestration` (+ `--reference references/coordinator-loop.md`, `references/recovery-and-cleanup.md`).
 ```
