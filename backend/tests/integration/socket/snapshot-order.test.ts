@@ -175,6 +175,34 @@ test('viewer rejoining across two session ends gets no replay from the ended ses
   expect(replay).toEqual([]);
 });
 
+test('two ends within the last read still tell the client that the snapshot session ended', async () => {
+  const room = await setup();
+  const { host, guest, account, ids } = room;
+  const { api } = await import('../../helpers/fixtures.ts');
+  const path = '/api/rooms/' + ids.roomId;
+  const replay: string[] = [];
+  guest.on('room:snapshot', () => { replay.length = 0; });
+  guest.on('goal:updated', () => replay.push('goal'));
+  guest.on('session:ended', ({ sessionId }) => replay.push(sessionId));
+  const snapshot = await interruptThreeReads(room, async read => {
+    if (read < 3) {
+      const goal = waitFor(guest, 'goal:updated');
+      await host.timeout(5000).emitWithAck('goal:set', { ...ids, goals: [{ text: 'g' + read }] });
+      await goal;
+      return;
+    }
+    const first = waitFor(guest, 'session:ended');
+    await host.timeout(5000).emitWithAck('room:leave', ids);
+    await first;
+    const second = waitFor(guest, 'session:ended');
+    const { body: { sessionId } } = await api.post(path + '/join').set(account.auth).expect(200);
+    await api.post(path + '/leave').set(account.auth).send({ sessionId }).expect(200);
+    await second;
+  });
+  expect(snapshot.sessionId).toBe(ids.sessionId);
+  expect(replay).toEqual([ids.sessionId]);
+});
+
 test('last read retains all 130 questions and the latest vote in last arrival order', async () => {
   const room = await setup();
   const { host, guest, ids } = room;
