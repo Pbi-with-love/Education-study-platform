@@ -72,7 +72,7 @@ describe('Onboarding flow (spec 030)', () => {
     // Visit /dashboard while logged out -> redirected to /login with state.from='/dashboard'
     renderAt('/dashboard');
     await screen.findByRole('button', { name: /Sign in/i });
-    await user.click(screen.getByRole('button', { name: /Register/i }));
+    await user.click(screen.getByRole('tab', { name: /Register/i }));
 
     await user.type(screen.getByPlaceholderText('Alex Rivera'), 'Alex Rivera');
     await user.type(screen.getByPlaceholderText('you@example.com'), 'alex@example.com');
@@ -110,7 +110,7 @@ describe('Onboarding flow (spec 030)', () => {
 
     renderAt('/rooms/dsa-graph-sprint');
     await screen.findByRole('button', { name: /Sign in/i });
-    await user.click(screen.getByRole('button', { name: /Register/i }));
+    await user.click(screen.getByRole('tab', { name: /Register/i }));
 
     await user.type(screen.getByPlaceholderText('Alex Rivera'), 'Alex Rivera');
     await user.type(screen.getByPlaceholderText('you@example.com'), 'alex@example.com');
