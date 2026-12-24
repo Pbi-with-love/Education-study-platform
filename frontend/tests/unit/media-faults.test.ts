@@ -142,7 +142,7 @@ describe('media faults: peers', () => {
       .spyOn(RTCPeerConnection.prototype, 'setRemoteDescription')
       .mockImplementation(async function (this: RTCPeerConnection, description) {
         await new Promise<void>((resolve) => (apply = resolve));
-        await original.call(this, description);
+        await Reflect.apply(original, this, [description]);
         ready = true;
       });
     const added: unknown[] = [];
