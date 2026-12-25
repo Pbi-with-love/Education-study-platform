@@ -120,3 +120,14 @@ test('ordinary disconnect preserves a queued message', async () => {
     expect(await message).toMatchObject({body:'last words'});
   } finally { await lock.query('ROLLBACK'); lock.release(); }
 });
+
+test('a refused handshake of a suspended account is logged, without personal data', async () => {
+  const who = await register();
+  await suspend(who.user.id);
+  const start = logs().length;
+  const refused = client(who.token);
+  await waitFor(refused,'connect_error');
+  const lines = logs().slice(start).filter(line => line.event === 'connect');
+  expect(lines).toMatchObject([{ code: 'SUSPENDED', level: 30 }]);
+  expect(Object.keys(lines[0]).sort()).toEqual(['code','event','eventId','level','ms','socketId','time']);
+});
