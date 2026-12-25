@@ -8,8 +8,9 @@ interface AdminEntryProps {
 
 export const AdminEntry: React.FC<AdminEntryProps> = ({ onEnter }) => {
   const [open, setOpen] = useState(false);
+  // A block of its own: the Back button must not end up beside it.
   return (
-    <>
+    <div>
       <Button type="button" variant="secondary" className="w-full sm:w-auto" onClick={() => setOpen(true)}>
         Look into this room as an admin
       </Button>
@@ -25,6 +26,6 @@ export const AdminEntry: React.FC<AdminEntryProps> = ({ onEnter }) => {
         onSubmit={onEnter}
         onClose={() => setOpen(false)}
       />
-    </>
+    </div>
   );
 };
