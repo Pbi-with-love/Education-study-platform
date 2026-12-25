@@ -14,6 +14,9 @@ type Profile = {
 export async function zoneKnown(tx: Database, zone: string) {
   return !!(await tx.query('SELECT 1 FROM pg_timezone_names WHERE name=$1', [zone])).rowCount;
 }
+export function holdUser(tx: Database, userId: string) {
+  return tx.query('SELECT 1 FROM users WHERE id=$1 FOR KEY SHARE', [userId]);
+}
 export function changeZone(tx: Database, userId: string, zone: string) {
   return tx.query('UPDATE user_profiles SET timezone=$2 WHERE user_id=$1 AND timezone IS DISTINCT FROM $2', [userId, zone]);
 }
