@@ -35,6 +35,7 @@ export const AboutMe: React.FC<AboutMeProps> = ({ myUserId, myDisplayName }) => 
   const mountedRef = useRef(true);
   const agreeTriggerRef = useRef<HTMLButtonElement | null>(null);
   const listRef = useRef<HTMLDivElement | null>(null);
+  const focusDeclinedRef = useRef<string | null>(null);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -42,6 +43,15 @@ export const AboutMe: React.FC<AboutMeProps> = ({ myUserId, myDisplayName }) => 
       mountedRef.current = false;
     };
   }, []);
+
+  // After No or Take back: focus the card's next button once it is on screen.
+  useEffect(() => {
+    const noteId = focusDeclinedRef.current;
+    if (!noteId || busyIds.has(noteId)) return;
+    if (query.data?.notes.find((n) => n.id === noteId)?.publicStatus !== 'declined') return;
+    focusDeclinedRef.current = null;
+    listRef.current?.querySelector<HTMLElement>(`[data-note-id="${noteId}"] button`)?.focus();
+  }, [query.data, busyIds]);
 
   function setBusy(noteId: string, busy: boolean) {
     setBusyIds((prev) => {
@@ -72,16 +82,8 @@ export const AboutMe: React.FC<AboutMeProps> = ({ myUserId, myDisplayName }) => 
       const res = await respondConsent(noteId, agree);
       if (!mountedRef.current) return;
       if (res.ok) {
-        if (agree) {
-          setConsentTarget(null);
-        } else {
-          queueMicrotask(() => {
-            if (!mountedRef.current) return;
-            const card = listRef.current?.querySelector<HTMLElement>(`[data-note-id="${noteId}"]`);
-            const nextFocus = card?.querySelector<HTMLElement>('button') ?? listRef.current;
-            nextFocus?.focus();
-          });
-        }
+        if (agree) setConsentTarget(null);
+        else focusDeclinedRef.current = noteId;
       } else if (res.code === 'NOTE_NOT_FOUND') {
         if (agree) setConsentTarget(null);
         setGoneError({ noteId, message: res.message });
