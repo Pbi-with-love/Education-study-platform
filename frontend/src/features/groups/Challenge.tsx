@@ -1,12 +1,17 @@
-import { useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Handshake } from 'lucide-react';
 import type { Group, GroupChallenge } from '@nexus/contracts';
+import { Button } from '../../components/ui/button';
+import { ConfirmDialog } from '../../components/ui/confirm-dialog';
 import { Card } from '../../components/ui/card';
 import { formatMoment } from '../../lib/date';
 import { formatMinutes } from '../progress';
-import { outcomeText, showTotals } from './challenge';
+import { outcomeText, showTotals } from './challenge.ts';
+import { InviteChallengeDialog, UseChallengeCodeDialog } from './ChallengeDialogs';
 import { GroupLogo } from './GroupLogo';
 import { BlockTitle, GreyLine, PartFailed } from './parts';
+import { challengeErrorText } from './texts';
+import { useGroupCommands } from './useGroupCommands';
 import { useGroupChallenge } from './useWeekAndChallenge';
 
 type GroupIdentity = Pick<Group, 'id' | 'name' | 'icon' | 'color'>;
@@ -46,9 +51,61 @@ function ChallengeDetails({ challenge, group }: { challenge: GroupChallenge; gro
   );
 }
 
+type OwnerDialog = 'invite' | 'code' | 'stop';
+
 export function Challenge({ group, owner }: { group: GroupIdentity; owner: boolean }) {
   const query = useGroupChallenge(group.id);
+  const { busyKey, run, mounted } = useGroupCommands();
+  const [dialog, setDialog] = useState<OwnerDialog | null>(null);
+  const [status, setStatus] = useState('');
+  const activeDialog = useRef<OwnerDialog | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
+  const opener = useRef<HTMLButtonElement | null>(null);
+  const answer = query.isError ? undefined : query.data;
+  const running = answer?.challenge?.state === 'running';
+
+  function close() {
+    activeDialog.current = null;
+    setDialog(null);
+  }
+
+  useEffect(() => {
+    if (!dialog || busyKey) return;
+    let message = '';
+    if (!owner) message = 'Your role in this group has changed.';
+    else if (answer && dialog === 'stop' && !running) message = 'This challenge is over.';
+    else if (dialog !== 'stop' && running) message = 'Your group is in a challenge now.';
+    if (message) {
+      close();
+      setStatus(message);
+    }
+  }, [answer, busyKey, dialog, owner, running]);
+
+  function open(next: OwnerDialog, trigger: HTMLButtonElement) {
+    activeDialog.current = next;
+    opener.current = trigger;
+    setStatus('');
+    setDialog(next);
+  }
+
+  function returnFocus() {
+    if (activeDialog.current) return;
+    const trigger = opener.current;
+    if (trigger?.isConnected && !trigger.disabled) trigger.focus();
+    else heading.current?.focus();
+  }
+
+  async function stop() {
+    const result = await run('stop', query.stop, challengeErrorText);
+    if (result.ok && mounted.current) {
+      opener.current = null;
+      close();
+      setStatus('Challenge stopped.');
+    }
+    return result;
+  }
+
+  const dialogProps = { busyKey, run, onClose: close, onAfterCloseFocus: returnFocus };
 
   return (
     <Card className="space-y-4">
@@ -58,14 +115,58 @@ export function Challenge({ group, owner }: { group: GroupIdentity; owner: boole
       </p>
       {query.isPending && <GreyLine />}
       {query.isError && <PartFailed onRetry={() => void query.refetch()} />}
-      {!query.isError && query.data && (
-        query.data.challenge ? <ChallengeDetails challenge={query.data.challenge} group={group} /> : (
-          <div className="space-y-2 text-sm text-fg-muted">
-            <p>No challenge right now.</p>
-            {!owner && <p>The owner can agree on one with another group.</p>}
-          </div>
-        )
+      {answer && (
+        <>
+          {answer.challenge ? <ChallengeDetails challenge={answer.challenge} group={group} /> : (
+            <div className="space-y-2 text-sm text-fg-muted">
+              <p>No challenge right now.</p>
+              {!owner && <p>The owner can agree on one with another group.</p>}
+            </div>
+          )}
+          {owner && (
+            <div className="flex flex-wrap gap-3">
+              {running ? (
+                <Button type="button" variant="ghost" disabled={Boolean(busyKey)} onClick={(event) => open('stop', event.currentTarget)}>Stop challenge</Button>
+              ) : (
+                <>
+                  <Button type="button" variant="soft" disabled={Boolean(busyKey)} onClick={(event) => open('invite', event.currentTarget)}>Invite a group</Button>
+                  <Button type="button" variant="secondary" disabled={Boolean(busyKey)} onClick={(event) => open('code', event.currentTarget)}>I have a code</Button>
+                </>
+              )}
+            </div>
+          )}
+        </>
       )}
+      <p role="status" className="text-sm text-fg-muted empty:sr-only">{status}</p>
+      {dialog === 'invite' && (
+        <InviteChallengeDialog {...dialogProps} link={owner ? answer?.link ?? null : null}
+          make={query.make} withdraw={query.withdraw} />
+      )}
+      {dialog === 'code' && (
+        <UseChallengeCodeDialog
+          {...dialogProps}
+          groupName={group.name}
+          check={query.preview}
+          accept={query.accept}
+          onStarted={() => {
+            if (activeDialog.current !== 'code') return;
+            opener.current = null;
+            close();
+            setStatus('Challenge started.');
+          }}
+        />
+      )}
+      <ConfirmDialog
+        open={dialog === 'stop'}
+        title="Stop challenge?"
+        text="It ends now for both groups, without a result. This cannot be undone."
+        confirmLabel="Stop challenge"
+        busyLabel="Stopping..."
+        destructive={false}
+        onConfirm={stop}
+        onClose={close}
+        onAfterCloseFocus={returnFocus}
+      />
     </Card>
   );
 }

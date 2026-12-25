@@ -13,6 +13,8 @@ import type {
   GroupStreakResponse,
   GroupWeekResponse,
   GroupChallengeResponse,
+  GroupChallenge,
+  ChallengeLink,
   GroupsResponse,
   RoomReportsResponse,
 } from '@nexus/contracts';
@@ -175,3 +177,20 @@ export const groupChallengeQueryOptions = (groupId: string) =>
       return msUntil(next.toISOString());
     },
   });
+
+export const makeChallengeLink = (groupId: string) =>
+  send<{ ok: true; link: ChallengeLink }>(`${at(groupId)}/challenge/link`, 'POST');
+
+export const withdrawChallengeLink = (groupId: string) =>
+  send<{ ok: true }>(`${at(groupId)}/challenge/link`, 'DELETE');
+
+export const previewChallenge = (groupId: string, code: string) =>
+  http<{ ok: true; from: Pick<Group, 'name' | 'icon' | 'color'> }>(
+    `${at(groupId)}/challenge/preview?${new URLSearchParams({ code })}`,
+  );
+
+export const acceptChallenge = (groupId: string, code: string) =>
+  send<{ ok: true; challenge: GroupChallenge }>(`${at(groupId)}/challenge/accept`, 'POST', { code });
+
+export const stopChallenge = (groupId: string) =>
+  send<{ ok: true; challenge: GroupChallenge }>(`${at(groupId)}/challenge/stop`, 'POST');
