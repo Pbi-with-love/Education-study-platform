@@ -13,7 +13,7 @@ import type { Notification } from '@nexus/contracts';
 import { Badge } from '../../components/ui/badge';
 import { describeNotification, formatRelativeTime, type NotificationIconName } from './texts';
 
-const ICON_MAP: Record<NotificationIconName, LucideIcon> = {
+export const NOTIFICATION_ICON_MAP: Record<NotificationIconName, LucideIcon> = {
   mention: AtSign,
   question_answered: MessageSquare,
   answer_accepted: CheckCircle2,
@@ -35,7 +35,7 @@ export const NotificationRow: React.FC<NotificationRowProps> = ({
 }) => {
   const { text, href, icon } = describeNotification(notification);
   const time = formatRelativeTime(notification.createdAt);
-  const Icon = ICON_MAP[icon];
+  const Icon = NOTIFICATION_ICON_MAP[icon];
 
   const body = (
     <>

@@ -1,6 +1,8 @@
-import React, { useState } from 'react';
-import { Link } from 'react-router';
+import React, { useCallback, useRef, useState } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router';
+import { toast } from 'sonner';
 import { Bell } from 'lucide-react';
+import type { Notification } from '@nexus/contracts';
 import { Button } from '../../components/ui/button';
 import {
   Sheet,
@@ -9,11 +11,66 @@ import {
   SheetTitle,
   SheetTrigger,
 } from '../../components/ui/sheet';
+import { useNotice } from '../live';
 import { NotificationList } from './NotificationList';
+import { NotificationToast } from './NotificationToast';
+import { describeNotification } from './texts';
 import { useNotifications } from './useNotifications';
+
+function normalizePathname(pathname: string): string {
+  return pathname.length > 1 && pathname.endsWith('/') ? pathname.slice(0, -1) : pathname;
+}
 
 export const NotificationBell: React.FC = () => {
   const [open, setOpen] = useState(false);
+  const openRef = useRef(open);
+  openRef.current = open;
+
+  const location = useLocation();
+  const pathnameRef = useRef(location.pathname);
+  pathnameRef.current = location.pathname;
+
+  const navigate = useNavigate();
+  const showNotice = useNotice();
+
+  const handleLiveNotification = useCallback(
+    (notification: Notification) => {
+      const info = describeNotification(notification);
+      if (!info.toast) return;
+      if (openRef.current) return;
+
+      const href = info.href;
+      if (
+        href !== null &&
+        normalizePathname(pathnameRef.current) === normalizePathname(href) &&
+        document.visibilityState === 'visible'
+      ) {
+        return;
+      }
+
+      showNotice(() => {
+        toast.custom(
+          (toastId) => (
+            <NotificationToast
+              icon={info.icon}
+              text={info.text}
+              onOpen={
+                href
+                  ? () => {
+                      toast.dismiss(toastId);
+                      void navigate(href);
+                    }
+                  : undefined
+              }
+            />
+          ),
+          { duration: 6000 },
+        );
+      });
+    },
+    [navigate, showNotice],
+  );
+
   const {
     notifications,
     unread,
@@ -28,7 +85,7 @@ export const NotificationBell: React.FC = () => {
     refetch,
     fetchNextPage,
     markAllAsRead,
-  } = useNotifications({ open });
+  } = useNotifications({ open, onLiveNotification: handleLiveNotification });
 
   const bellLabel =
     typeof unread === 'number' && unread > 0
