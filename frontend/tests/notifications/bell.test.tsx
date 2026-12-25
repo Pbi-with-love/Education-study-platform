@@ -19,7 +19,7 @@ import {
 } from '../helpers/notifications';
 
 const ROOM = { id: 'room-1', slug: 'dsa-graph-sprint', title: 'DSA Graph Sprint' };
-const GROUP = { id: 'group-1', name: 'Graph Crew', icon: 'book' as const, color: 'primary' as const };
+const GROUP = { id: 'group-1', name: 'Graph Crew', icon: 'book' as const, color: 'teal' as const };
 const ACTOR = { userId: 'user-2', username: 'sam', displayName: 'Sam Rivera', avatarUrl: null };
 
 describe('NotificationBell and list panel (Spec 040)', () => {
