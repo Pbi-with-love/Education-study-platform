@@ -1,7 +1,8 @@
 import { setRandomInt } from '../../helpers/boot.ts';
 import { expect, test } from 'vitest';
 import { api, db, register, iso } from '../../helpers/fixtures.ts';
-import { timer, type Account } from '../../helpers/timers.ts';
+import { drain } from '../../helpers/events.ts';
+import { session, timer, type Account } from '../../helpers/timers.ts';
 
 const path = '/api/users/desk';
 const empty = Array(6).fill(null);
@@ -104,7 +105,9 @@ test('open lists the rules not earned, in the order of the table, and earned one
   expect(before.open.map((r: { code: string }) => r.code)).toEqual(codes);
   expect(before.open[0]).toEqual({ code: 'first_room', name: 'First Step',
     description: 'Joined your first study room', rarity: 'common' });
-  await timer([{ who: me }]);
+  const made = await session([{ who: me }]);
+  await db.query('INSERT INTO room_members(room_id,user_id) VALUES($1,$2)', [made.roomId, me.user.id]);
+  await drain();
   const after = await read();
   expect(after.achievements.map((a: { code: string }) => a.code)).toContain('first_room');
   expect(after.open.map((r: { code: string }) => r.code)).toEqual(codes.filter(c => c !== 'first_room'));
