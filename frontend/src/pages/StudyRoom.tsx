@@ -145,10 +145,6 @@ const StudyRoom: React.FC<StudyRoomProps> = ({
       return errorText(error);
     }
     if (adminEntryGenRef.current !== myGen) {
-      if (adminEntryInFlightRef.current) {
-        adminEntryInFlightRef.current = false;
-        setIsAdminEntering(false);
-      }
       return null;
     }
     void handleEnterRoom(roomId, true, undefined, inviteCode, true).finally(() => {
