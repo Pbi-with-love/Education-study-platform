@@ -5,7 +5,7 @@ Owner: Opus. `shipper` updates it at Ship.
 - npm workspaces (spec 013): `packages/*`, `backend`, `frontend`; Node >= 22.18; one root `package-lock.json`, `npm install` at the root. Root `test`, `typecheck`, `build` run in every workspace.
 - `packages/contracts` (`@nexus/contracts`): the one source of HTTP and socket shapes (Zod schemas in `src/http.ts`, `src/socket.ts`), loaded from TypeScript source with no build step. FE imports types only; BE parses every client socket event with them (spec 015); HTTP bodies and `:roomId`/`sessionId` params too (spec 015b). `src/errors.ts` has `ErrorCode` and `AckResult`.
 - BE `backend/` (TypeScript, `npm run typecheck`, vitest): Node ESM + Express 4 + Socket.IO 4, `pg` (`src/platform/db.ts`), Redis 4 (`src/platform/redis.ts`). No AI, no Gemini, no Prisma (removed by spec 004). JWT access + refresh-cookie auth. Port `PORT` (default 4000) on `HOST` (default 127.0.0.1).
-- DB: Postgres 17, migrations up to `0027`. Source of truth is `backend/migrations/` (SQL files run by node-pg-migrate, `npm run db:migrate`; forward only). Unique partial indexes allow one open session per room and one open attendance row per user in a session.
+- DB: Postgres 17, migrations up to `0028`. Source of truth is `backend/migrations/` (SQL files run by node-pg-migrate, `npm run db:migrate`; forward only). Unique partial indexes allow one open session per room and one open attendance row per user in a session.
 - FE `frontend/` (TypeScript since spec 002): React 19 + Vite 6 + Tailwind 4 + `motion` + `lucide-react` + `socket.io-client`. Routing by `react-router`, server data through TanStack Query (spec 020). API base `VITE_API_BASE_URL` (default `http://localhost:4000`). The FE AI UI is removed (spec 005).
 
 - FE looks (spec 031b): `frontend/docs/style-guide.md` is the source for colour, type, spacing, motion and shared components; new screens follow it. Tokens live in `frontend/src/index.css` (surface steps, `line`/`control`, `fg`, `primary`, `accent`, state hues; `--color-focus` is the 2px focus outline). Fonts are self-hosted in `src/assets/fonts/`. Pages use `components/layout/Page.tsx` (`Page`, `PageHeader`). `Button` has a `soft` variant (`primary-tint` with `primary` text) for secondary actions, one `default` button per screen. Guarded by `tests/ui/theme.test.ts` and `style-rules.test.ts`. Accessibility e2e suite: `frontend/e2e/a11y.spec.ts`. Audit: `frontend/docs/ui-audit.md`.
@@ -34,6 +34,14 @@ Modular monolith since spec 014b. `backend/src` holds only:
 ## Follows, buddies, ranking and question board (specs 042, 043, 044, 050)
 - `modules/social`, routes under `/api/social`: follows, per-kind sharing and the study feed (042, computed on read), study buddies (043, `buddies.ts`), ranking among mutual follows (050, `ranking.ts`). Off until its owner switches it on. Other modules' reads come in as ports from `main/container.ts`.
 - Question board (044): `discussion/board.ts`, routes under `/api/board`; reports on it have no room or group and only admins read them. `board.answered` makes a notification. A suspended author keeps the name on the board.
+
+## Posts (spec 045)
+- `discussion/posts.ts`, routes under `/api/posts`: a post holds only its author's text; quotes are notes (`notes.post_id`) and show only while their contributor agrees. Reports on posts have no room or group, only admins read them.
+- A transaction uses its own connection only (a second pool connection inside it can hang the server); the pool has a timeout.
+
+## Following, board and login in the frontend (specs 046, 047, 057)
+- `/people`, `/people/:userId` (`features/social/`); `/board`, `/board/mine`, `/board/:id` (`features/board/`, Sidebar entry "Community").
+- `features/auth/`: brand mark, password field with show/hide and the decorative study room of `/login` and `/register`.
 
 ## Study desk (spec 051)
 - `progress/desk.ts`, `GET`/`PUT /api/users/desk`: six places, badge items and surprise items (drawn after a completed focus timer), off the social profile until shown.
@@ -163,14 +171,14 @@ One Express + Socket.IO process, Postgres as the truth, Redis only for refresh t
 | `identity` | auth, profile, settings, onboarding | users, user_profiles, user_settings |
 | `rooms` | rooms, members, roles, invites, bans, reports, topics, entry policy | study_rooms, room_members, room_topics, topics, room_invites, reports |
 | `sessions` | session, attendance, presence, phase, pomodoro, goals, summary | room_sessions, session_participants, pomodoro_cycles, pomodoro_segments, session_goals |
-| `discussion` | chat, reactions, questions, knowledge feed | room_messages, message_reactions, questions, question_votes, notes, board_questions, board_answers |
+| `discussion` | chat, reactions, questions, notes, board, posts, knowledge feed | room_messages, message_reactions, questions, question_votes, notes, board_questions, board_answers, posts, post_marks |
 | `progress` | daily metrics, streak, achievements, skill tree, activity feed, group weeks and focus, share links | user_daily_metrics, user_topic_progress, achievements, user_achievements, activity_feed, group_weeks, group_focus, share_links |
 | `groups` | study groups, members, invitations, weekly goal, challenges | study_groups, group_members, group_invitations, group_challenges |
 | `admin` | admin commands and their log | admin_actions |
 | `notifications` | stored notifications; the per-type settings stay in `user_settings` (`identity`) | notifications |
 | `social` | follows, activity sharing, study buddies, friends ranking | user_follows, activity_sharing, buddy_lists, buddy_suggestions, friend_ranking |
 
-Order: identity < groups < rooms < sessions < discussion < progress < admin < notifications < social; only `main` imports `progress`, `notifications` or `social`. Notes (036) and the question board (044) live in `discussion`.
+Order: identity < groups < rooms < sessions < discussion < progress < admin < notifications < social; only `main` imports `progress`, `notifications` or `social`. Notes (036), the question board (044) and posts (045) live in `discussion`.
 
 Allowed imports: only from a later module in that order to an earlier one. `progress` is driven by events and may call read functions exported by the others; nobody imports `progress` except `main`. Shared plumbing (db, redis, http errors, socket pipeline, ticker, logger, events table) is `src/platform/`.
 

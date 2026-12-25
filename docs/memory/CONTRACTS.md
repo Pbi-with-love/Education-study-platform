@@ -217,7 +217,7 @@ Used by HTTP with the status shown, and by the `room:join` ack where marked.
 - Spec 044: `{ boardQuestionId, reason }` or `{ boardAnswerId, reason }`, without the other targets, reports something on the question board; else 404 `QUESTION_NOT_FOUND` | `ANSWER_NOT_FOUND`. Only admins read these reports
 - Spec 045: `{ postId, reason }`, without the other targets, reports a post; else 404 `POST_NOT_FOUND`. Only admins read these reports
 - Errors: 400 `INVALID_INPUT`; the entry refusals of the join; 404 `MESSAGE_NOT_FOUND` | `QUESTION_NOT_FOUND` (`'Question not found.'`) | `MEMBER_NOT_FOUND`; 403 `INVALID_TARGET` (myself or my own text); 429 `RATE_LIMITED` `'Too many reports. Try again later.'` (10 per 10 minutes)
-- Status: implemented (specs 026, 034, 044; notes that name a later spec are not covered)
+- Status: implemented (specs 026, 034, 044, 045)
 
 ### PATCH /api/rooms/:roomId/members/:userId
 - Request: Bearer; exactly one of `{ role: 'moderator' | 'member' }` (host only) or `{ action: 'kick' | 'ban' | 'unban' }` (host or moderator)
@@ -1020,50 +1020,50 @@ All need Bearer. A title and the author's own text, with notes as quotes.
 | `NOT_YOUR_POST` | 403 | I am not its author |
 | `POST_CHANGED` | 409 | I agree to a version that is no longer the current one |
 
-- Status: agreed (spec 045)
+- Status: implemented (spec 045)
 
 ### GET /api/posts
 - Request: query `mine?=true`, `before?`
 - Response: 200 `{ ok: true, posts: PostCard[] (20, newest first), nextCursor: string | null }`
 - Errors: 400 `INVALID_INPUT`
-- Status: agreed (spec 045)
+- Status: implemented (spec 045)
 
 ### GET /api/posts/notable
 - Response: 200 `{ ok: true, posts: PostCard[] (≤5) }`: published in the last 7 days, marked helpful by at least 5 people, most marks first, one per author. Empty when nothing qualifies: show no section, or the newest posts under the name "Newest"
-- Status: agreed (spec 045)
+- Status: implemented (spec 045)
 
 ### POST /api/posts
 - Request: `{ title (1-120 characters), body (1-10000), noteIds (1-10 of my notes) }`. Public at once
 - Response: 201 `{ ok: true, post: Post }`
 - Errors: 400; 404 `NOTE_NOT_FOUND`; 409 `INVALID_STATE` (a note whose contributor said no or has no account, or that is in another post); 429 `RATE_LIMITED` (5 a day)
-- Status: agreed (spec 045)
+- Status: implemented (spec 045)
 
 ### GET /api/posts/:id
 - Response: 200 `{ ok: true, post: Post }`
 - Errors: 400; 404 `POST_NOT_FOUND`
-- Status: agreed (spec 045)
+- Status: implemented (spec 045)
 
 ### PATCH /api/posts/:id
 - Request: the author; any of `{ title, body, noteIds (the full new set, 1-10) }`
 - Response: 200 `{ ok: true, post: Post }`
 - Errors: as for making one; 403 `NOT_YOUR_POST`; 404 `POST_NOT_FOUND`; 429 `RATE_LIMITED` (20 a day)
-- Status: agreed (spec 045)
+- Status: implemented (spec 045)
 
 ### DELETE /api/posts/:id
 - Request: the author. The notes stay in my notes and are no longer public
 - Response: 200 `{ ok: true }`
 - Errors: 403 `NOT_YOUR_POST`; 404 `POST_NOT_FOUND`
-- Status: agreed (spec 045)
+- Status: implemented (spec 045)
 
 ### PUT /api/posts/:id/helpful
 - Response: 200 `{ ok: true, isMarked: true, isCounted, helpfulCount }`, also when repeated. `isCounted: false`: my account was younger than 7 days
 - Errors: 403 `INVALID_TARGET` (my own post, or one with my words attached); 404 `POST_NOT_FOUND`; 429 `RATE_LIMITED` (30 a day)
-- Status: agreed (spec 045)
+- Status: implemented (spec 045)
 
 ### DELETE /api/posts/:id/helpful
 - Response: 200 `{ ok: true, isMarked: false, helpfulCount }`, also when repeated
 - Errors: 404 `POST_NOT_FOUND`
-- Status: agreed (spec 045)
+- Status: implemented (spec 045)
 
 # Administration
 All need Bearer. An admin is a user with `role: 'admin'` (`SessionUser`). For everyone else every path under `/api/admin` is 403 `NOT_ADMIN`, unknown ones and bad input too. The role is read anew for each request: after a `NOT_ADMIN`, load `GET /api/auth/me` and leave the admin pages.
@@ -1083,7 +1083,7 @@ All need Bearer. An admin is a user with `role: 'admin'` (`SessionUser`). For ev
 | `SUSPENDED` | 403 | see "Suspended accounts" |
 
 - `INVALID_TARGET` here: 403, not possible for this target (a suspension of an admin or of myself)
-- Status: implemented (specs 055, 055b; parts marked 045: agreed in that spec)
+- Status: implemented (specs 055, 055b, 045)
 
 ### GET /api/admin/reports
 - Request: query `status?='open'`, `before?`: id of the last report I have
