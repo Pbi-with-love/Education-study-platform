@@ -3,12 +3,13 @@
 Topic: Education Online
 
 ## In progress
-- 059 post-merge backend and contracts suites assigned to Sol. 060 frontend assigned to Neon alongside 058 with separate files and port 3160. Resume details in HANDOFF.md. User requests a shared checkpoint by 5% remaining quota.
+- 060 frontend assigned to Neon alongside 058 with separate files and port 3160. Resume details in HANDOFF.md. User requests a shared checkpoint by 5% remaining quota.
 - 058 Neon reports 27 new tests passing before the fixture fix. Typecheck flagged a missing roomId override for the room switch test. Helper fix approved, final gates pending.
 - 058 scope clarified with Neon. Session owns role changes. Mock CORS origins must match Playwright on port 3158 for the full suite.
 - 2026-12-25 — Astra took over at c1a772f. Spec 058 (d43c5f7) assigned to Neon and Hydrogen in task_7c75ff2edaa4. Verification pending. 20 of 34 insights complete.
 
 ## Done
+- 059 post-merge checks passed at 381ae48. Backend 1373/1373 in 198 files and contracts 126/126, zero skips. Lint and typechecks passed for both.
 - 059 backend merged at 381ae48. Sol reported 65 focused and 115 related passes. Independent Astra PASS with 71 tests, lint, typechecks and live two-client deletion on 4159. Text retained and sender cleared on reload. Frontend live handling pending 060.
 - Later (059): batch discussion/index.ts per-room lookups and test concurrent sharing during departure.
 - 2026-12-21: spec 001 BE TypeScript refactor merged (939c4de). API contract unchanged; `/api/users/metrics` 500 fixed.
@@ -91,7 +92,7 @@ Topic: Education Online
 - Later (057): `PasswordField` has both `aria-pressed` and a changing label (use one); the room title of the login picture is cut at 1024 px.
 
 ## In progress
-- 059 post-merge backend and contracts suites assigned to Sol. 060 frontend planned alongside 048 after 058 provides isolated test origins.
+- 060 frontend planned alongside 048 after 058 provides isolated test origins.
 - Final integrate (spec 011 FE).
 
 ## Blockers

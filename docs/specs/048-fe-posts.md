@@ -1,7 +1,7 @@
 ---
 area: fe
-depends_on: [045, 047]
-parallel_with: []
+depends_on: [045, 047, "058"]
+parallel_with: ["060"]
 reads: [docs/memory/CONVENTIONS.md, docs/memory/CONTRACTS.md, docs/memory/ARCHITECTURE.md, frontend/docs/style-guide.md]
 ---
 
@@ -147,12 +147,12 @@ Worker commits `test(048)` red first; tests are read-only after that commit. Fak
 - Should unsaved text also survive closing the tab? Default: no, only a refresh; on a shared computer it would stay behind.
 
 ## Commands
-- Prereq: `npm install` at the repo root, then `cd frontend && npx playwright install chromium`
+- At the repo root run `npm ci`. Export `E2E_ORIGIN=http://127.0.0.1:3148` in each browser test shell. Use the 058 origin helper for mocks. Generate a temporary config with `sed 's/3100/3148/g' frontend/playwright.config.ts > frontend/playwright.048.config.ts`. Remove it after verification. Leave demo ports 3100 and 4100 untouched.
 - Red check: `cd frontend && npx vitest run tests/posts tests/notes`
-- Test, from the repo root: `npm run lint -w frontend && npm test -w frontend && npm run typecheck -w frontend && npm run build -w frontend && npm run test:e2e -w frontend` (first check that port 3100 is free: `lsof -nP -iTCP:3100 -sTCP:LISTEN`)
-- Shots: `cd frontend && SHOTS_DIR=../artifacts/screenshots/048 npx playwright test e2e/shots.spec.ts` (do not commit `html/`)
+- Test from root with `npm run lint -w frontend && npm run typecheck -w frontend && HEAVY_ALONE=1 bash scripts/heavy.sh npm test -w frontend && HEAVY_ALONE=1 bash scripts/heavy.sh npm run build -w frontend && HEAVY_ALONE=1 bash scripts/heavy.sh npm run test:e2e -w frontend -- --config playwright.048.config.ts`
+- Shots from root with `SHOTS_DIR=../artifacts/screenshots/048 HEAVY_ALONE=1 bash scripts/heavy.sh npm run test:e2e -w frontend -- --config playwright.048.config.ts e2e/shots.spec.ts`. Do not commit html/.
 - Run FE: `cd frontend && VITE_API_BASE_URL=http://127.0.0.1:4000 npx vite --host 127.0.0.1 --port 3000 --strictPort`
-- Run BE (local test stores, never `backend/.env`): the `Run` command of spec 045, after its `createdb` and `npm run db:migrate -w backend` with the same `DATABASE_URL` (check port 4000 with `lsof` first)
+- Integration only, in a clean worktree without env files. Check ports 3000 and 4000 first. Use a fresh local education_online_test_048 database and dedicated local Redis DB 9 with all four explicit store URLs per astra-lead.md. Run `npm run db:migrate -w backend` then `HOST=127.0.0.1 PORT=4000 JWT_ACCESS_SECRET=local048a JWT_REFRESH_SECRET=local048b npm start -w backend`.
 
 ## Playwright
 The worker's proof is `e2e/posts.spec.ts`. With the live backend, the **shipper runs these at the Integrate step** with `playwright-cli` on `http://127.0.0.1:3000`, screenshots in `artifacts/screenshots/048/`. Browsers A (author), B (quoted), C (reader), each its own session; A and B were in one room.
