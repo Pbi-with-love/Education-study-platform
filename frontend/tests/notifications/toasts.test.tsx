@@ -10,6 +10,7 @@ vi.mock('socket.io-client', () => ({
   io: () => pool.io(),
 }));
 
+import type { NotificationType } from '@nexus/contracts';
 import { setAccessToken } from '../../src/lib/http';
 import {
   answerJoin,
@@ -281,7 +282,7 @@ describe('Notification toasts and privacy (Spec 040)', () => {
       pool.live,
       makeNotification({
         id: 'priv-unknown',
-        type: 'note_public_asked',
+        type: 'board_question_answered' as NotificationType,
         actor: ACTOR,
         room: ROOM,
       }),
