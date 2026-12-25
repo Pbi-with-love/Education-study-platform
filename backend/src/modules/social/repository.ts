@@ -1,6 +1,6 @@
 import type { ActivityKind, Sharing } from '@nexus/contracts';
 import { transactional, type Database, type Pool } from '../../platform/db.ts';
-import type { Before } from './policy.ts';
+import type { Before, Suggestion } from './policy.ts';
 
 export type List = 'following' | 'followers' | 'removed';
 const utc = `'YYYY-MM-DD"T"HH24:MI:SS.US"Z"'`;
@@ -74,17 +74,64 @@ function methods(db: Database) {
         FROM user_follows f JOIN activity_sharing s ON s.user_id=f.followed_user_id
         WHERE f.follower_user_id=$1 AND f.removed_at IS NULL`, [id])).rows;
     },
-    async exportData(id: string) {
+    async lockList(id: string, create: boolean) {
+      if (create) await db.query(`INSERT INTO buddy_lists(user_id,next_at) VALUES($1,clock_timestamp())
+        ON CONFLICT DO NOTHING`,[id]);
+      await db.query('SELECT user_id FROM buddy_lists WHERE user_id=$1 FOR UPDATE',[id]);
+      return (await db.query<{nextAt: Date | null; due: boolean; stamp: string; date: string}>(`
+        WITH stamp AS (SELECT clock_timestamp() AS t)
+        SELECT next_at AS "nextAt",next_at<=t AS due,t::text AS stamp,
+          (t AT TIME ZONE 'UTC')::date::text AS date
+        FROM stamp LEFT JOIN buddy_lists ON user_id=$1`,[id])).rows[0];
+    },
+    async saved(id: string) {
+      return (await db.query<Suggestion & {madeAt: string}>(`
+        SELECT suggested_user_id AS "userId",topic_ids AS "topicIds",study_level AS level,
+          day_part AS "dayPart",made_at::text AS "madeAt" FROM buddy_suggestions
+        WHERE user_id=$1 AND dismissed_at IS NULL ORDER BY position`,[id])).rows;
+    },
+    async excluded(id: string) {
+      const {rows} = await db.query<{id: string}>(`
+        SELECT followed_user_id AS id FROM user_follows WHERE follower_user_id=$1
+        UNION SELECT follower_user_id FROM user_follows WHERE followed_user_id=$1 AND removed_at IS NOT NULL
+        UNION SELECT suggested_user_id FROM buddy_suggestions WHERE user_id=$1 AND dismissed_at IS NOT NULL`,[id]);
+      return rows.map(row=>row.id);
+    },
+    async sharingAmong(ids: string[]) {
+      const {rows} = await db.query<{id: string}>(
+        'SELECT DISTINCT user_id AS id FROM activity_sharing WHERE user_id=ANY($1)',[ids]);
+      return new Set(rows.map(row=>row.id));
+    },
+    async replace(id: string, items: Suggestion[], madeAt: string) {
+      await db.query('DELETE FROM buddy_suggestions WHERE user_id=$1 AND dismissed_at IS NULL',[id]);
+      if (items.length) await db.query(`
+        INSERT INTO buddy_suggestions(user_id,suggested_user_id,topic_ids,study_level,day_part,made_at,position)
+        SELECT $1,"userId","topicIds",level,"dayPart",$2,position FROM jsonb_to_recordset($3)
+          AS s("userId" uuid,"topicIds" uuid[],level text,"dayPart" text,position smallint)`,
+      [id,madeAt,JSON.stringify(items.map((item,position)=>({...item,position})))]);
+    },
+    async schedule(id: string, stamp: string, days: number) {
+      return (await db.query<{next: Date}>(`UPDATE buddy_lists SET next_at=$2::timestamptz+$3*interval '24 hours'
+        WHERE user_id=$1 RETURNING next_at AS next`,[id,stamp,days])).rows[0].next;
+    },
+    async dismiss(id: string, target: string) {
+      await db.query(`UPDATE buddy_suggestions SET dismissed_at=clock_timestamp(),topic_ids='{}',
+        study_level=NULL,day_part=NULL WHERE user_id=$1 AND suggested_user_id=$2 AND dismissed_at IS NULL`,
+      [id,target]);
+    },
+    async exportData(id: string, since: Date | null) {
       const dates = (await db.query<{following: Date[]; removed: Date[]}>(`
         SELECT ARRAY(SELECT created_at FROM user_follows WHERE follower_user_id=$1 AND removed_at IS NULL
           ORDER BY created_at) AS following,
           ARRAY(SELECT removed_at FROM user_follows WHERE followed_user_id=$1 AND removed_at IS NOT NULL
           ORDER BY removed_at) AS removed`, [id])).rows[0];
-      return { sharing: await sharing(id), ...dates };
+      const {rows} = await db.query<{at: Date}>(`SELECT dismissed_at AS at FROM buddy_suggestions
+        WHERE user_id=$1 AND dismissed_at IS NOT NULL ORDER BY dismissed_at`,[id]);
+      return { sharing: await sharing(id), ...dates, suggestions: {since,dismissed:rows.map(row=>row.at)} };
     },
   };
 }
 
 export const createRepository = (pool: Pool) => transactional(pool, methods);
 export type Repository = ReturnType<typeof createRepository>;
-export const exportSocial = (id: string, tx: Database) => methods(tx).exportData(id);
+export const exportSocial = (id: string, tx: Database, since: Date | null) => methods(tx).exportData(id,since);

@@ -41,7 +41,10 @@ export function createContainer(config: typeof settings, stream?: DestinationStr
         moderation,
         progress: (id, tx) => progress.exportData(id, tx),
         notifications: (id, tx) => notifications.exportData(id, tx),
-        social: exportSocial,
+        social: async (id, tx): Promise<object> => {
+          const since = (await identity.matchProfiles([id],tx)).get(id)?.suggestSince;
+          return exportSocial(id,tx,since ? new Date(since) : null);
+        },
       },
       releasers: [
         (id, tx) => groups.releaseUser(id, tx),

@@ -33,6 +33,8 @@ function methods(db: Database) {
         WHERE user_id=$1 AND (suggest_since IS NOT NULL)<>$2`, [userId,on]);
     },
     async matchProfiles(ids: string[], madeAt?: string) {
+      // Hold candidate accounts through insertion. Read again after any wait for deletion.
+      if (madeAt) await db.query('SELECT id FROM users WHERE id=ANY($1) ORDER BY id FOR KEY SHARE',[ids]);
       // Retain microseconds for comparing stays and list creation against consent.
       const { rows } = await db.query<{userId: string; topicIds: string[]; level: StudyLevel | null;
         timeZone: string | null; suggestSince: string | null}>(`

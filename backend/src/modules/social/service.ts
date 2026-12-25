@@ -12,14 +12,14 @@ type People = {userId: string; since: string}[];
 type StudyRow = {userId: string; id: string; at: string; roomId: string; studyMinutes: number;
   focusMinutes: number; code: string; name: string; rarity: string};
 export type Ports = {
-  identity: Pick<Identity, 'publicProfiles' | 'suspendedIds' | 'checkEntryAccount'>;
-  rooms: Pick<Rooms, 'primaryTopics' | 'topicsByIds' | 'publicRoomIds'>;
-  sessions: Pick<Sessions, 'reachedGoals' | 'liveSessionIds'>;
+  identity: Pick<Identity, 'publicProfiles' | 'suspendedIds' | 'checkEntryAccount' | 'setSuggested' | 'matchProfiles' | 'matchCandidates'>;
+  rooms: Pick<Rooms, 'primaryTopics' | 'topicsByIds' | 'publicRoomIds' | 'reportConnections'>;
+  sessions: Pick<Sessions, 'reachedGoals' | 'liveSessionIds' | 'studyDayParts'>;
   discussion: Pick<Discussion, 'publicNotesBy'>;
   studyActivity: (type: 'session_studied' | 'achievement_earned', people: People, before: Before,
     limit: number, only?: {roomIds: string[]; notSessionIds: string[]}) => Promise<StudyRow[]>;
 };
-function person(userId: string, {username, displayName, avatarUrl}: PublicProfile) {
+export function person(userId: string, {username, displayName, avatarUrl}: PublicProfile) {
   return { userId, username, displayName, avatarUrl };
 }
 
