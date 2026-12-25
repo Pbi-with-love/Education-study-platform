@@ -217,7 +217,7 @@ export const ManageRoomDialog: React.FC<ManageRoomDialogProps> = ({
                     const rowBusy = access.busyKey === `unban:${person.userId}`;
                     return (
                       <li key={person.userId} className="py-3 first:pt-0 last:pb-0 flex flex-wrap items-center justify-between gap-3 min-w-0">
-                        <div className="flex items-center gap-3 min-w-0 flex-1">
+                        <div className="flex items-center gap-3 min-w-[140px] flex-1">
                           <PersonAvatar person={person} />
                           <span className="text-sm font-bold text-fg truncate" title={name}>
                             {name}
@@ -228,7 +228,7 @@ export const ManageRoomDialog: React.FC<ManageRoomDialogProps> = ({
                           variant="secondary"
                           disabled={rowBusy}
                           onClick={() => void handleUnban(person)}
-                          className="shrink-0"
+                          className="shrink-0 ml-auto"
                         >
                           Unban
                         </Button>
@@ -258,7 +258,7 @@ export const ManageRoomDialog: React.FC<ManageRoomDialogProps> = ({
                     const rowBusy = access.busyKey === `demote:${person.userId}`;
                     return (
                       <li key={person.userId} className="py-3 first:pt-0 last:pb-0 flex flex-wrap items-center justify-between gap-3 min-w-0">
-                        <div className="flex items-center gap-3 min-w-0 flex-1">
+                        <div className="flex items-center gap-3 min-w-[140px] flex-1">
                           <PersonAvatar person={person} />
                           <span className="text-sm font-bold text-fg truncate" title={name}>
                             {name}
@@ -270,7 +270,7 @@ export const ManageRoomDialog: React.FC<ManageRoomDialogProps> = ({
                             variant="secondary"
                             disabled={rowBusy}
                             onClick={() => void handleDemote(person)}
-                            className="shrink-0"
+                            className="shrink-0 ml-auto"
                           >
                             Remove as moderator
                           </Button>

@@ -22,9 +22,9 @@ import {
   knowledgeFeedQueryOptions,
   lastSessionQueryOptions,
   roomsQueryOptions,
+  topicsQueryOptions,
   trendingTopicsQueryOptions,
 } from '../services/queries';
-import { getTopics } from '../services/topicService';
 
 interface ExploreProps {
   /** The query string of the address. Without it the filters live in the page. */
@@ -75,7 +75,7 @@ const Explore: React.FC<ExploreProps> = ({
   });
   const topicsQuery = useQuery({ ...trendingTopicsQueryOptions, refetchInterval: 10_000 });
   const feedQuery = useQuery({ ...knowledgeFeedQueryOptions, refetchInterval: 10_000 });
-  const allTopicsQuery = useQuery({ queryKey: ['topics', 'all'], queryFn: getTopics });
+  const allTopicsQuery = useQuery(topicsQueryOptions);
   const lastSessionQuery = useQuery({ ...lastSessionQueryOptions, enabled: Boolean(rejoin) });
   const [rejoinFailed, setRejoinFailed] = useState(false);
   const [isRejoining, setIsRejoining] = useState(false);

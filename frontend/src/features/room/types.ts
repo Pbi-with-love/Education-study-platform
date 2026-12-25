@@ -13,16 +13,6 @@ export interface RoomParticipant extends LiveParticipant {
   stream?: MediaStream | null;
 }
 
-export interface CreateRoomFormState {
-  title: string;
-  topic: string;
-  description: string;
-  difficultyLevel?: 'beginner' | 'intermediate' | 'advanced';
-  roomType?: 'focus' | 'discussion' | 'chill';
-  visibility?: 'public' | 'private';
-  maxCapacity?: number | string;
-}
-
 export interface ReactionItem {
   reaction: ReactionType;
   userId: string;

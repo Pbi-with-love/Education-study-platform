@@ -8,7 +8,6 @@ export {
   canAccept,
   openCount,
 } from './state/questions';
-export { initialCreateForm } from './constants';
 export { initialCreateRoom, validateCreateRoom, toCreatePayload } from './state/createRoom';
 export { roomTypeLabel } from './state/roomTypes';
 export {
