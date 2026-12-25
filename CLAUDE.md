@@ -42,6 +42,7 @@ Topic: Education Online, AI social learning platform (`docs/product-brief.md`, `
 | `docs/memory/CONTRACTS.md` | `spec-writer` (in the spec's commit); `shipper` (status at Ship) | Spec, Worker, Review |
 | `docs/memory/GLOSSARY.md` | `spec-writer` | Spec |
 | `docs/memory/STATUS.md` | `shipper` | Plan |
+| `docs/memory/HANDOFF.md` | the lead (Opus or Astra) | first thing by a new lead |
 | `docs/memory/research/*` | `researcher` | Plan (3-line replies), Spec (paths given) |
 | `docs/specs/NNN-<slug>.md` | `spec-writer` | Worker, Review |
 | `docs/agents/*.md`, `AGENTS.md`, `GEMINI.md` | Opus | Workers |
@@ -77,6 +78,11 @@ A worker reads only its spec, the spec's `reads:` files and its area rules. Work
 ## Quota (user rule, 2026-12-25; wins over the fallback flows above)
 - Codex or Antigravity out (5-hour or weekly limit): Claude takes over at once, without asking, in the same worktree from the last commit. BE: `claude-sonnet-5-6` builds. FE: Opus 5.6 medium designs if there is no design note yet, `claude-sonnet-5-6` builds. Review stays with `reviewer`. New specs go back to Codex or Antigravity when their limit is reset.
 - Claude out too: pause. Everything stays committed (`wip(NNN)`), and work goes on after the reset.
+
+## Codex flow: Astra leads, Sol builds (user rule, 2026-12-25)
+- Backup for all Opus work: `gpt-6.3-astra` medium plans, writes specs and design notes and reviews; `gpt-6.2-sol` medium writes tests and code and runs the tests; a new Astra session reviews. Procedure: `docs/agents/astra-lead.md`.
+- When Claude runs out, or the user says so: bring `docs/memory/HANDOFF.md` up to date, commit, and stop. The user starts Astra with the command in that file. Never two leads at once.
+- `docs/memory/HANDOFF.md` is the one list of what is left. Keep it current after every merge, not only at a handover.
 
 ## Orca commands
 Guide: `orca skills get orchestration` (+ `--reference references/coordinator-loop.md`, `references/recovery-and-cleanup.md`).
