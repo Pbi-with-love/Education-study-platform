@@ -7,7 +7,7 @@ import { Card } from '../../components/ui/card';
 import { Cover } from '../../components/ui/cover';
 import { PersonLink } from '../../components/ui/person-link';
 import { formatRelativeTime } from '../notifications';
-import { answerCountText } from './rules';
+import { answerCountText, getInitials } from './rules';
 
 export interface QuestionItemProps {
   id: string;
@@ -22,13 +22,6 @@ export interface QuestionItemProps {
   folded?: boolean;
   extraMeta?: string;
   menu?: React.ReactNode;
-}
-
-function getInitials(name: string): string {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 0) return '?';
-  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
 }
 
 export const QuestionItem: React.FC<QuestionItemProps> = ({

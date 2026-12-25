@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react';
-import { Loader2 } from 'lucide-react';
+import { AlertCircle, Loader2 } from 'lucide-react';
 import { Button } from '../../components/ui/button';
 import { Card } from '../../components/ui/card';
 import { LoadFailed } from '../progress';
@@ -38,6 +38,8 @@ export const BoardList: React.FC<BoardListProps> = ({
   });
 
   const hasFilters = Boolean(effectiveTopicId || unanswered);
+  const hasBackgroundReloadError =
+    Boolean(query.data) && query.isError && !query.isFetchNextPageError;
 
   return (
     <div className="max-w-3xl space-y-6">
@@ -52,6 +54,26 @@ export const BoardList: React.FC<BoardListProps> = ({
           onFiltersChange({ topicId: effectiveTopicId, unanswered: nextUnanswered })
         }
       />
+
+      {hasBackgroundReloadError && (
+        <div
+          role="alert"
+          className="rounded-xl bg-danger-tint px-4 py-3 text-sm text-danger flex flex-wrap items-center justify-between gap-3"
+        >
+          <span className="flex items-center gap-2">
+            <AlertCircle size={16} className="shrink-0" aria-hidden="true" />
+            <span>Could not load this. Try again.</span>
+          </span>
+          <Button
+            type="button"
+            variant="secondary"
+            disabled={query.isFetching}
+            onClick={() => void query.refetch()}
+          >
+            Try again
+          </Button>
+        </div>
+      )}
 
       {!query.data ? (
         query.isError ? (

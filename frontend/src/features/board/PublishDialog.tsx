@@ -25,6 +25,9 @@ interface PublishDialogProps {
   open: boolean;
   question: PublishableQuestion | null;
   topics: readonly TopicChoice[];
+  topicsError?: boolean;
+  topicsFetching?: boolean;
+  onRetryTopics?: () => void;
   myDisplayName: string;
   draft: PublishDraft;
   onDraftChange: (draft: PublishDraft) => void;
@@ -41,6 +44,9 @@ export const PublishDialog: React.FC<PublishDialogProps> = ({
   open,
   question,
   topics,
+  topicsError = false,
+  topicsFetching = false,
+  onRetryTopics,
   myDisplayName,
   draft,
   onDraftChange,
@@ -177,6 +183,27 @@ export const PublishDialog: React.FC<PublishDialogProps> = ({
             {fieldError === 'topic' && (
               <p className="mt-1 text-xs text-danger">Choose a topic.</p>
             )}
+            {topicsError && (
+              <div
+                role="alert"
+                className="mt-2 rounded-xl bg-danger-tint px-3 py-2 text-xs text-danger flex flex-wrap items-center justify-between gap-2"
+              >
+                <span className="flex items-center gap-2">
+                  <AlertCircle size={14} className="shrink-0" aria-hidden="true" />
+                  <span>Could not load this. Try again.</span>
+                </span>
+                {onRetryTopics && (
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    disabled={topicsFetching}
+                    onClick={onRetryTopics}
+                  >
+                    Try again
+                  </Button>
+                )}
+              </div>
+            )}
           </div>
 
           <div className="space-y-2 rounded-xl bg-surface-2 p-3 text-xs text-fg-muted max-w-prose">
@@ -185,7 +212,7 @@ export const PublishDialog: React.FC<PublishDialogProps> = ({
             </p>
             <p>
               {question.isAnonymous
-                ? 'People from the room may recognise it. and guess that it was you.'
+                ? 'People from the room may recognise it and guess that it was you.'
                 : 'People from the room may recognise it.'}
             </p>
             <p>

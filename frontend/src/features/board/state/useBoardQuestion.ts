@@ -183,11 +183,13 @@ export function useBoardQuestion(id: string) {
       return { ok: true };
     } catch (error) {
       const err = error as HttpError;
+      void queryClient.invalidateQueries({ queryKey: BOARD_QUERY_KEY });
       return {
         ok: false,
         code: err.code,
         message: errorText(err, {
           ANSWER_NOT_FOUND: 'This answer is no longer there.',
+          QUESTION_NOT_FOUND: 'We could not find this question.',
         }),
       };
     }

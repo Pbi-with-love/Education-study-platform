@@ -1,13 +1,16 @@
 import { useCallback } from 'react';
-import { Link, useSearchParams } from 'react-router';
+import { Link, useLocation, useSearchParams } from 'react-router';
 import { CommunityNav } from '../components/layout/CommunityNav';
 import { Page, PageHeader } from '../components/layout/Page';
 import { BoardList } from '../features/board';
 
 export default function Board() {
+  const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
   const topicId = searchParams.get('topicId') ?? undefined;
   const unanswered = searchParams.get('unanswered') === 'true';
+  const rawStatus = (location.state as { statusMessage?: unknown } | null)?.statusMessage;
+  const statusMessage = typeof rawStatus === 'string' ? rawStatus : '';
 
   const handleFiltersChange = useCallback(
     (next: { topicId?: string; unanswered?: boolean }, options?: { replace?: boolean }) => {
@@ -21,6 +24,9 @@ export default function Board() {
 
   return (
     <Page>
+      <div role="status" aria-live="polite" className="sr-only">
+        {statusMessage}
+      </div>
       <CommunityNav />
       <PageHeader
         title="Question board"

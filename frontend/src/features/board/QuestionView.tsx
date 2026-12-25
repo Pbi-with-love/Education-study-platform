@@ -63,8 +63,12 @@ export const QuestionView: React.FC<QuestionViewProps> = ({ id, onWithdrawn }) =
   const answerInFlightRef = useRef(false);
   const actionInFlightRef = useRef(false);
   const dialogTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const acceptedSectionRef = useRef<HTMLElement | null>(null);
 
-  const rows = useLeavingRows(otherAnswers.map((a) => a.id));
+  const rows = useLeavingRows(
+    allLoadedAnswers.map((a) => a.id),
+    setLiveStatus,
+  );
 
   const queryErrorCode =
     query.error && typeof query.error === 'object' && 'code' in query.error
@@ -143,6 +147,12 @@ export const QuestionView: React.FC<QuestionViewProps> = ({ id, onWithdrawn }) =
       const res = await acceptAnswer(answerId);
       if (res.ok) {
         setLiveStatus('Accepted answer updated.');
+        requestAnimationFrame(() => {
+          const target =
+            acceptedSectionRef.current?.querySelector<HTMLElement>('button:not(:disabled)') ??
+            acceptedSectionRef.current;
+          target?.focus();
+        });
       } else {
         setActionError(res.message);
       }
@@ -209,7 +219,7 @@ export const QuestionView: React.FC<QuestionViewProps> = ({ id, onWithdrawn }) =
             targetType: 'question',
             targetId: question.id,
             title: 'Report question',
-            previewText: question.body,
+            previewText: question.isCovered ? 'Reported by several people.' : question.body,
           },
         });
       }
@@ -241,7 +251,7 @@ export const QuestionView: React.FC<QuestionViewProps> = ({ id, onWithdrawn }) =
               targetType: 'message',
               targetId: answer.id,
               title: 'Report answer',
-              previewText: answer.body,
+              previewText: answer.isCovered ? 'Reported by several people.' : answer.body,
             },
           });
         }
@@ -281,11 +291,33 @@ export const QuestionView: React.FC<QuestionViewProps> = ({ id, onWithdrawn }) =
             }
           : null;
 
+  const hasBackgroundReloadError = query.isError && !query.isFetchNextPageError;
+
   return (
     <div className="max-w-3xl space-y-8">
       <div role="status" aria-live="polite" className="sr-only">
-        {rows.status || liveStatus}
+        {liveStatus}
       </div>
+
+      {hasBackgroundReloadError && (
+        <div
+          role="alert"
+          className="rounded-xl bg-danger-tint px-4 py-3 text-sm text-danger flex flex-wrap items-center justify-between gap-3"
+        >
+          <span className="flex items-center gap-2">
+            <AlertCircle size={16} className="shrink-0" aria-hidden="true" />
+            <span>Could not load this. Try again.</span>
+          </span>
+          <Button
+            type="button"
+            variant="secondary"
+            disabled={query.isFetching}
+            onClick={() => void query.refetch()}
+          >
+            Try again
+          </Button>
+        </div>
+      )}
 
       <div>
         <Link
@@ -328,58 +360,67 @@ export const QuestionView: React.FC<QuestionViewProps> = ({ id, onWithdrawn }) =
         </div>
       )}
 
-      {acceptedAnswer && (
-        <section aria-label="Accepted answer" className="space-y-4">
-          <AnswerItem
-            answer={acceptedAnswer}
-            isAcceptedSection
-            menu={buildAnswerMenu(acceptedAnswer)}
-          />
-        </section>
-      )}
-
-      <section ref={rows.panelRef} tabIndex={-1} className="space-y-4">
-        <h3 className="text-xl font-display font-bold text-fg">
-          {acceptedAnswer ? 'Other answers' : 'Answers'}
-        </h3>
-
-        {otherAnswers.length === 0 ? (
-          !acceptedAnswer && (
-            <Card>
-              <p className="text-sm text-fg-muted max-w-prose">No answers yet.</p>
-            </Card>
-          )
-        ) : (
-          <div className="space-y-4">
-            {otherAnswers.map((answer) => (
-              <div key={answer.id} data-row>
-                <AnswerItem answer={answer} menu={buildAnswerMenu(answer)} />
-              </div>
-            ))}
-          </div>
-        )}
-
-        {query.isFetchNextPageError ? (
-          <LoadFailed
-            message="Could not load this. Try again."
-            onRetry={() => void query.fetchNextPage()}
-            isRetrying={query.isFetchingNextPage}
-          />
-        ) : (
-          query.hasNextPage && (
-            <div>
-              <Button
-                type="button"
-                variant="secondary"
-                disabled={query.isFetchingNextPage}
-                onClick={() => void query.fetchNextPage()}
-              >
-                {query.isFetchingNextPage ? 'Loading...' : 'Load more'}
-              </Button>
+      <div ref={rows.panelRef} tabIndex={-1} className="space-y-8">
+        {acceptedAnswer && (
+          <section
+            ref={acceptedSectionRef}
+            tabIndex={-1}
+            aria-label="Accepted answer"
+            className="space-y-4"
+          >
+            <div data-row>
+              <AnswerItem
+                answer={acceptedAnswer}
+                isAcceptedSection
+                menu={buildAnswerMenu(acceptedAnswer)}
+              />
             </div>
-          )
+          </section>
         )}
-      </section>
+
+        <section className="space-y-4">
+          <h3 className="text-xl font-display font-bold text-fg">
+            {acceptedAnswer ? 'Other answers' : 'Answers'}
+          </h3>
+
+          {otherAnswers.length === 0 ? (
+            !acceptedAnswer && (
+              <Card>
+                <p className="text-sm text-fg-muted max-w-prose">No answers yet.</p>
+              </Card>
+            )
+          ) : (
+            <div className="space-y-4">
+              {otherAnswers.map((answer) => (
+                <div key={answer.id} data-row>
+                  <AnswerItem answer={answer} menu={buildAnswerMenu(answer)} />
+                </div>
+              ))}
+            </div>
+          )}
+
+          {query.isFetchNextPageError ? (
+            <LoadFailed
+              message="Could not load this. Try again."
+              onRetry={() => void query.fetchNextPage()}
+              isRetrying={query.isFetchingNextPage}
+            />
+          ) : (
+            query.hasNextPage && (
+              <div>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  disabled={query.isFetchingNextPage}
+                  onClick={() => void query.fetchNextPage()}
+                >
+                  {query.isFetchingNextPage ? 'Loading...' : 'Load more'}
+                </Button>
+              </div>
+            )
+          )}
+        </section>
+      </div>
 
       <section className="space-y-4">
         <AnswerForm

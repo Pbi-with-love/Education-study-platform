@@ -112,6 +112,9 @@ export function useMyQuestions() {
     publishable,
     published,
     topics,
+    topicsError: topicsQuery.isError,
+    topicsFetching: topicsQuery.isFetching,
+    refetchTopics: () => void topicsQuery.refetch(),
     publish,
   };
 }

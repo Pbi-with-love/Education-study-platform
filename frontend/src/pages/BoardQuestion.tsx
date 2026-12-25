@@ -7,7 +7,7 @@ export default function BoardQuestion() {
   const { id = '' } = useParams();
   const navigate = useNavigate();
   const handleWithdrawn = useCallback(() => {
-    void navigate('/board', { replace: true });
+    void navigate('/board', { replace: true, state: { statusMessage: 'Question withdrawn.' } });
   }, [navigate]);
 
   return (

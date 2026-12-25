@@ -1,6 +1,6 @@
 import React, { useRef, useState } from 'react';
 import { Link } from 'react-router';
-import { CheckCircle2, Loader2 } from 'lucide-react';
+import { AlertCircle, CheckCircle2, Loader2 } from 'lucide-react';
 import type { PublishableQuestion } from '@nexus/contracts';
 import { Button } from '../../components/ui/button';
 import { Card } from '../../components/ui/card';
@@ -25,15 +25,28 @@ function formatAskedDate(iso: string): string {
 }
 
 export const MyQuestions: React.FC<MyQuestionsProps> = ({ myDisplayName }) => {
-  const { publishableQuery, mineQuery, publishable, published, topics, publish } =
-    useMyQuestions();
+  const {
+    publishableQuery,
+    mineQuery,
+    publishable,
+    published,
+    topics,
+    topicsError,
+    topicsFetching,
+    refetchTopics,
+    publish,
+  } = useMyQuestions();
 
   const [activeQuestion, setActiveQuestion] = useState<PublishableQuestion | null>(null);
   const [drafts, setDrafts] = useState<Record<string, PublishDraft>>({});
   const [publishNotice, setPublishNotice] = useState('');
+  const [liveStatus, setLiveStatus] = useState('');
   const triggerRef = useRef<HTMLButtonElement | null>(null);
 
-  const rows = useLeavingRows(publishable.map((q) => q.questionId));
+  const rows = useLeavingRows(
+    publishable.map((q) => q.questionId),
+    setLiveStatus,
+  );
 
   function openPublish(question: PublishableQuestion, opener: HTMLButtonElement) {
     triggerRef.current = opener;
@@ -70,32 +83,55 @@ export const MyQuestions: React.FC<MyQuestionsProps> = ({ myDisplayName }) => {
         delete next[payload.questionId];
         return next;
       });
-      setPublishNotice(
-        res.differentText
-          ? 'It was on the board already, with this text. To change it, withdraw it and publish again.'
-          : 'It is on the board.',
-      );
+      const notice = res.differentText
+        ? 'It was on the board already, with this text. To change it, withdraw it and publish again.'
+        : 'It is on the board.';
+      setPublishNotice(notice);
+      setLiveStatus(notice);
       return { ok: true as const };
     }
     rows.keep(payload.questionId);
     return { ok: false as const, message: res.message };
   }
 
+  const publishableReloadFailed = Boolean(publishableQuery.data) && publishableQuery.isError;
+  const mineReloadFailed =
+    Boolean(mineQuery.data) && mineQuery.isError && !mineQuery.isFetchNextPageError;
+
   return (
     <div className="max-w-3xl space-y-8 md:space-y-12">
-      {publishNotice && (
-        <div
-          role="status"
-          aria-live="polite"
-          className="rounded-2xl bg-success-tint px-4 py-3 text-sm text-fg flex items-start gap-2"
-        >
-          <CheckCircle2 size={18} className="text-success shrink-0 mt-1" aria-hidden="true" />
-          <span>{publishNotice}</span>
-        </div>
-      )}
+      <div role="status" aria-live="polite">
+        {publishNotice && (
+          <div className="rounded-2xl bg-success-tint px-4 py-3 text-sm text-fg flex items-start gap-2">
+            <CheckCircle2 size={18} className="text-success shrink-0 mt-1" aria-hidden="true" />
+            <span>{publishNotice}</span>
+          </div>
+        )}
+        {!publishNotice && liveStatus && <span className="sr-only">{liveStatus}</span>}
+      </div>
 
       <section ref={rows.panelRef} tabIndex={-1} className="space-y-4">
         <h3 className="text-xl font-display font-bold text-fg">Not on the board</h3>
+
+        {publishableReloadFailed && (
+          <div
+            role="alert"
+            className="rounded-xl bg-danger-tint px-4 py-3 text-sm text-danger flex flex-wrap items-center justify-between gap-3"
+          >
+            <span className="flex items-center gap-2">
+              <AlertCircle size={16} className="shrink-0" aria-hidden="true" />
+              <span>Could not load this. Try again.</span>
+            </span>
+            <Button
+              type="button"
+              variant="secondary"
+              disabled={publishableQuery.isFetching}
+              onClick={() => void publishableQuery.refetch()}
+            >
+              Try again
+            </Button>
+          </div>
+        )}
 
         {!publishableQuery.data ? (
           publishableQuery.isError ? (
@@ -162,6 +198,26 @@ export const MyQuestions: React.FC<MyQuestionsProps> = ({ myDisplayName }) => {
 
       <section className="space-y-4">
         <h3 className="text-xl font-display font-bold text-fg">On the board</h3>
+
+        {mineReloadFailed && (
+          <div
+            role="alert"
+            className="rounded-xl bg-danger-tint px-4 py-3 text-sm text-danger flex flex-wrap items-center justify-between gap-3"
+          >
+            <span className="flex items-center gap-2">
+              <AlertCircle size={16} className="shrink-0" aria-hidden="true" />
+              <span>Could not load this. Try again.</span>
+            </span>
+            <Button
+              type="button"
+              variant="secondary"
+              disabled={mineQuery.isFetching}
+              onClick={() => void mineQuery.refetch()}
+            >
+              Try again
+            </Button>
+          </div>
+        )}
 
         {!mineQuery.data ? (
           mineQuery.isError ? (
@@ -232,6 +288,9 @@ export const MyQuestions: React.FC<MyQuestionsProps> = ({ myDisplayName }) => {
         open={activeQuestion !== null}
         question={activeQuestion}
         topics={topics}
+        topicsError={topicsError}
+        topicsFetching={topicsFetching}
+        onRetryTopics={refetchTopics}
         myDisplayName={myDisplayName}
         draft={currentDraft}
         onDraftChange={(next) => {
