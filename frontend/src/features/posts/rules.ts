@@ -1,4 +1,4 @@
-import type { Note } from '@nexus/contracts';
+import type { CreatePostPayload, Note, UpdatePostPayload } from '@nexus/contracts';
 import { contributorName } from '../notes';
 import { errorText } from '../../lib/errors';
 
@@ -34,4 +34,16 @@ export function postFormError(error: unknown, editing = false): string {
 
 export function helpfulText(count: number): string {
   return count ? `Marked helpful by ${count} ${count === 1 ? 'person' : 'people'}` : '';
+}
+
+export function postChanges(base: CreatePostPayload, current: CreatePostPayload): UpdatePostPayload {
+  const title = current.title.trim();
+  const body = current.body.trim();
+  const changed: UpdatePostPayload = {};
+  if (title !== base.title.trim()) changed.title = title;
+  if (body !== base.body.trim()) changed.body = body;
+  if (base.noteIds.length !== current.noteIds.length || base.noteIds.some((id) => !current.noteIds.includes(id))) {
+    changed.noteIds = current.noteIds;
+  }
+  return changed;
 }

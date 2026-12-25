@@ -1,13 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router';
+import { Link, useNavigate } from 'react-router';
+import { toast } from 'sonner';
 import { ArrowLeft, Loader2 } from 'lucide-react';
 import { Button } from '../../components/ui/button';
 import { Card } from '../../components/ui/card';
+import { ConfirmDialog } from '../../components/ui/confirm-dialog';
 import { Cover } from '../../components/ui/cover';
 import { PersonLink } from '../../components/ui/person-link';
 import { errorText } from '../../lib/errors';
 import { formatDateLabel } from '../../lib/date';
-import { uniqueById } from '../board';
+import { BOARD_REPORT_PRIVACY_TEXT, uniqueById } from '../board';
+import { ActionsMenu, ReportDialog } from '../chat';
 import { PersonAvatar } from '../groups';
 import { NoteCard, PublicNoteCard, quoteStateText, type TakeBackResult } from '../notes';
 import { LoadFailed } from '../progress';
@@ -33,7 +36,11 @@ export function MissingPost() {
 }
 
 export function PostView({ id, userId, focus }: { id: string; userId: string; focus: boolean }) {
-  const { query, gone, post, takeBackQuote, markHelpful } = usePost(id);
+  const { query, gone, post, takeBackQuote, markHelpful, remove, report } = usePost(id);
+  const navigate = useNavigate();
+  const [dialog, setDialog] = useState<'delete' | 'report' | null>(null);
+  const trigger = useRef<HTMLButtonElement | null>(null);
+  const deleted = useRef(false);
   const article = useRef<HTMLElement>(null);
   const [status, setStatus] = useState('');
   const [helpfulError, setHelpfulError] = useState('');
@@ -84,6 +91,20 @@ export function PostView({ id, userId, focus }: { id: string; userId: string; fo
       setStatus(result.message);
       article.current?.focus();
     }
+  }
+
+  async function deleteCurrentPost() {
+    const result = await remove();
+    if (result.ok) {
+      deleted.current = true;
+      toast.success('Post deleted.');
+      void navigate('/posts?mine=true', { replace: true, state: { focus: true } });
+    }
+    return result;
+  }
+
+  function restoreMenuFocus() {
+    if (!deleted.current) trigger.current?.focus();
   }
 
   if (gone) return <MissingPost />;
@@ -138,13 +159,25 @@ export function PostView({ id, userId, focus }: { id: string; userId: string; fo
           <Card className="space-y-4">
             <div className="flex items-center gap-3">
               <PersonAvatar person={post.author} />
-              <div className="min-w-0">
+              <div className="min-w-0 flex-1">
                 <PersonLink userId={post.author.userId} name={post.author.displayName} className="my-0 py-0" />
                 <p className="text-xs text-fg-subtle">
                   {formatDateLabel(post.publishedAt)}
                   {post.editedAt && ` · Edited on ${formatDateLabel(post.editedAt)}`}
                 </p>
               </div>
+              <ActionsMenu label="Options for this post" items={post.notes !== null ? [
+                { id: 'edit', label: 'Edit', onSelect: () => void navigate(`/posts/${id}/edit`) },
+                { id: 'delete', label: 'Delete post', destructive: true, opensDialog: true, onSelect: (button) => {
+                  trigger.current = button;
+                  setDialog('delete');
+                } },
+              ] : [
+                { id: 'report', label: 'Report', opensDialog: true, onSelect: (button) => {
+                  trigger.current = button;
+                  setDialog('report');
+                } },
+              ]} />
             </div>
             {post.isCovered ? (
               <Cover text="Reported by several people." buttonLabel="Show anyway" onShow={() => setShown(true)}>{body}</Cover>
@@ -159,6 +192,13 @@ export function PostView({ id, userId, focus }: { id: string; userId: string; fo
             {helpfulError && <p role="alert" className="rounded-xl bg-danger-tint p-3 text-sm text-danger">{helpfulError}</p>}
           </Card>
           {notes}
+          <ConfirmDialog open={dialog === 'delete'} title="Delete post?"
+            text="This erases the post and its helpful marks. Your notes stay in My notes, but the quotes are no longer public."
+            confirmLabel="Delete post" busyLabel="Deleting..." onConfirm={deleteCurrentPost}
+            onClose={() => setDialog(null)} onAfterCloseFocus={restoreMenuFocus} />
+          <ReportDialog open={dialog === 'report'} postId={id} privacyText={BOARD_REPORT_PRIVACY_TEXT}
+            target={{ targetType: 'message', targetId: id, title: 'Report this post', previewText: post.isCovered ? 'Reported by several people.' : post.body }}
+            onSubmitPost={report} onClose={() => setDialog(null)} onAfterCloseFocus={restoreMenuFocus} />
         </article>
       )}
     </div>

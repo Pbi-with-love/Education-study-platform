@@ -105,6 +105,7 @@ export function DeleteAccountDialog({
         <div className="space-y-3 text-sm text-fg-muted max-w-prose">
           <p>Your profile, study history, goals, achievements and settings are erased.</p>
           <p>Your messages and questions stay, without your name.</p>
+          <p>Your posts are erased. Your words quoted in other people's posts are gone from them.</p>
           <p>
             Questions and answers on the board stay too, without your name. Withdraw or delete them
             first if you want them gone.

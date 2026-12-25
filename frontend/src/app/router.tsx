@@ -426,6 +426,7 @@ export const AppRouter: React.FC = () => (
         <Route path="/notes" element={<NotesRoute />} />
         <Route path="/posts" element={<Posts />} />
         <Route path="/posts/new" element={<PostEditorRoute />} />
+        <Route path="/posts/:id/edit" element={<PostEditorRoute />} />
         <Route path="/posts/:id" element={<PostRoute />} />
         <Route path="/people" element={<PeopleRoute />} />
         <Route path="/people/:userId" element={<PersonRoute />} />

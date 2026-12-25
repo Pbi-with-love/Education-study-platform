@@ -3,11 +3,11 @@ import { useInfiniteQuery } from '@tanstack/react-query';
 import { myNotesInfiniteQueryOptions } from '../../../services/noteService';
 import { uniqueById, useFocusRefetch } from '../../board';
 
-export function useNoteChoice(initialIds: string[]) {
+export function useNoteChoice(initialIds: string[], lookup = true) {
   const query = useInfiniteQuery(myNotesInfiniteQueryOptions);
   useFocusRefetch(query.refetch, query.isFetchingNextPage);
   const [ids, setIds] = useState(initialIds);
-  const [pending, setPending] = useState(initialIds);
+  const [pending, setPending] = useState(lookup ? initialIds : []);
   const [missingCount, setMissingCount] = useState(0);
   const notes = uniqueById(query.data?.pages.flatMap((page) => page.notes) ?? []);
 

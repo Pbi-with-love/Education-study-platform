@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
+import type { Post } from '@nexus/contracts';
 import { toast } from 'sonner';
 import { useNavigate } from 'react-router';
 import { Button } from '../../components/ui/button';
@@ -6,17 +7,22 @@ import { Card } from '../../components/ui/card';
 import { Input } from '../../components/ui/input';
 import { Label } from '../../components/ui/label';
 import { Textarea } from '../../components/ui/textarea';
+import type { HttpError } from '../../lib/http';
+import { uniqueById } from '../board';
+import { MissingPost } from './PostView';
 import { NotePicker } from './NotePicker';
-import { joinNames, noteChoiceReason, postFormError, postTextLength, quotedNames } from './rules';
+import { joinNames, noteChoiceReason, postChanges, postFormError, postTextLength, quotedNames } from './rules';
 import { useNoteChoice } from './state/useNoteChoice';
-import { usePublishPost } from './state/usePost';
+import { useWritePost } from './state/usePost';
 
-export function PostForm({ userId, initialIds }: { userId: string; initialIds: string[] }) {
+export function PostForm({ userId, initialIds, post }: { userId: string; initialIds: string[]; post?: Post }) {
   const navigate = useNavigate();
-  const publish = usePublishPost();
-  const choice = useNoteChoice(initialIds);
-  const [title, setTitle] = useState('');
-  const [body, setBody] = useState('');
+  const { publish, edit } = useWritePost();
+  const [base] = useState(() => ({ title: post?.title ?? '', body: post?.body ?? '', noteIds: post?.notes?.map((note) => note.id) ?? [] }));
+  const choice = useNoteChoice(post ? base.noteIds : initialIds, !post);
+  const [title, setTitle] = useState(base.title);
+  const [body, setBody] = useState(base.body);
+  const [gone, setGone] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const inFlight = useRef(false);
@@ -33,11 +39,22 @@ export function PostForm({ userId, initialIds }: { userId: string; initialIds: s
 
   const titleLength = postTextLength(title);
   const bodyLength = postTextLength(body);
-  const selected = choice.notes.filter((note) => choice.ids.includes(note.id));
-  const names = quotedNames(selected, userId);
+  const attached = post?.notes ?? [];
+  const attachedIds = attached.map((note) => note.id);
+  const notes = uniqueById([...attached, ...choice.notes]);
+  const ids = choice.ids.filter((id) => !base.noteIds.includes(id) || attachedIds.includes(id));
+  const selected = notes.filter((note) => ids.includes(note.id));
+  const added = selected.filter((note) => !attachedIds.includes(note.id));
+  const names = quotedNames(added, userId);
+  const changes = postChanges({ ...base, noteIds: attachedIds }, { title, body, noteIds: ids });
+  const reask = post && (changes.title !== undefined || changes.body !== undefined)
+    ? quotedNames(attached.filter((note) => ids.includes(note.id) && note.publicStatus === 'agreed'), userId)
+    : [];
+  const removed = attachedIds.some((id) => !ids.includes(id));
   const invalid = !titleLength || titleLength > 120 || !bodyLength || bodyLength > 10000
-    || choice.looking || choice.query.isPending || !choice.ids.length
-    || selected.some((note) => Boolean(noteChoiceReason(note)));
+    || choice.looking || (!post && (choice.query.isPending || !ids.length))
+    || added.some((note) => Boolean(noteChoiceReason(note, post?.id)))
+    || Boolean(post && (Object.keys(changes).length === 0 || changes.noteIds?.length === 0));
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -46,17 +63,24 @@ export function PostForm({ userId, initialIds }: { userId: string; initialIds: s
     setBusy(true);
     setError('');
     try {
-      const post = await publish({ title: title.trim(), body: body.trim(), noteIds: choice.ids });
-      const asked = quotedNames(post.notes?.filter((note) => note.publicStatus === 'asked') ?? [], userId).length;
-      toast.success(asked ? `Published. ${asked} ${asked === 1 ? 'person was' : 'people were'} asked.` : 'Published.');
-      if (mounted.current) void navigate(`/posts/${post.id}`, { replace: true, state: { focus: true } });
+      const saved = post
+        ? await edit(post.id, changes)
+        : await publish({ title: title.trim(), body: body.trim(), noteIds: ids });
+      const asked = quotedNames(saved.notes?.filter((note) => note.publicStatus === 'asked') ?? [], userId).length;
+      const published = asked ? `Published. ${asked} ${asked === 1 ? 'person was' : 'people were'} asked.` : 'Published.';
+      toast.success(post ? 'Saved.' : published);
+      if (mounted.current) void navigate(`/posts/${saved.id}`, { replace: true, state: { focus: true } });
     } catch (failure) {
-      if (mounted.current) setError(postFormError(failure));
+      if (!mounted.current) return;
+      if (post && (failure as HttpError).code === 'POST_NOT_FOUND') setGone(true);
+      else setError(postFormError(failure, Boolean(post)));
     } finally {
       inFlight.current = false;
       if (mounted.current) setBusy(false);
     }
   }
+
+  if (gone) return <MissingPost />;
 
   return (
     <Card>
@@ -81,8 +105,13 @@ export function PostForm({ userId, initialIds }: { userId: string; initialIds: s
             <p>Plain text: it shows exactly as you type it.</p>
           </div>
         </div>
-        <NotePicker choice={choice} disabled={busy} />
-        <p className="text-sm text-fg-muted">Everyone signed in to Nexus can read this at once, with your name.</p>
+        <NotePicker choice={{ ...choice, ids }} notes={notes} postId={post?.id} disabled={busy} />
+        {!post && <p className="text-sm text-fg-muted">Everyone signed in to Nexus can read this at once, with your name.</p>}
+        {removed && <p className="text-sm text-fg-muted">Quotes you take out leave the post.</p>}
+        {post && changes.noteIds?.length === 0 && <p className="text-sm text-fg-muted">Keep at least one note in the post.</p>}
+        {reask.length > 0 && <p className="text-sm text-fg-muted [overflow-wrap:anywhere]">
+          {joinNames(reask)} will be asked again. Their words are hidden from the post until they agree.
+        </p>}
         {names.length > 0 && (
           <p className="text-sm text-fg-muted [overflow-wrap:anywhere]">
             {joinNames(names)} {names.length === 1 ? 'is' : 'are'} asked first. Their words show up when they agree.
@@ -90,7 +119,7 @@ export function PostForm({ userId, initialIds }: { userId: string; initialIds: s
         )}
         {error && <p role="alert" ref={alert} tabIndex={-1} className="rounded-xl bg-danger-tint p-3 text-sm text-danger">{error}</p>}
         <Button type="submit" disabled={busy || invalid} className="w-full sm:w-auto">
-          {busy ? 'Publishing...' : 'Publish'}
+          {post ? (busy ? 'Saving...' : reask.length ? 'Save and ask again' : 'Save') : busy ? 'Publishing...' : 'Publish'}
         </Button>
       </form>
     </Card>

@@ -1,15 +1,18 @@
-import { useSearchParams } from 'react-router';
+import { useParams, useSearchParams } from 'react-router';
 import { Page, PageHeader } from '../components/layout/Page';
-import { PostForm } from '../features/posts';
+import { PostEdit, PostForm } from '../features/posts';
 
 export default function PostEditor({ userId }: { userId: string }) {
+  const { id } = useParams();
   const [search] = useSearchParams();
   const note = search.get('note');
   return (
     <Page>
       <div className="max-w-3xl">
-        <PageHeader title="Write a post" />
-        <PostForm key={userId} userId={userId} initialIds={note ? [note] : []} />
+        <PageHeader title={id ? 'Edit post' : 'Write a post'} />
+        {id ? <PostEdit key={id} id={id} userId={userId} /> : (
+          <PostForm key={userId} userId={userId} initialIds={note ? [note] : []} />
+        )}
       </div>
     </Page>
   );

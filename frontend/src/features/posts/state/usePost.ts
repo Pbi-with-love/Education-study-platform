@@ -1,10 +1,11 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import type { CreatePostPayload, PostResponse } from '@nexus/contracts';
+import type { CreatePostPayload, PostReportPayload, PostResponse, UpdatePostPayload } from '@nexus/contracts';
 import {
-  createPost, getPost, postQueryKey, POSTS_QUERY_KEY, setPostHelpful,
+  createPost, deletePost, getPost, postQueryKey, POSTS_QUERY_KEY, reportPost, setPostHelpful, updatePost,
 } from '../../../services/postService';
 import { MY_NOTES_QUERY_KEY, invalidateNoteLists } from '../../../services/noteService';
 import { isValidUuid, useFocusRefetch } from '../../board';
+import { errorText } from '../../../lib/errors';
 import type { HttpError } from '../../../lib/http';
 
 export function usePost(id: string) {
@@ -41,15 +42,40 @@ export function usePost(id: string) {
     }
   }
 
-  return { query, gone, takeBackQuote, markHelpful, post: gone ? undefined : query.data?.post };
+  async function remove() {
+    try {
+      await deletePost(id);
+      await client.cancelQueries({ queryKey: POSTS_QUERY_KEY });
+      client.removeQueries({ queryKey: postQueryKey(id), exact: true });
+      invalidateNoteLists(client);
+      return { ok: true } as const;
+    } catch (error) {
+      void client.invalidateQueries({ queryKey: POSTS_QUERY_KEY });
+      return { ok: false, message: errorText(error) } as const;
+    }
+  }
+
+  async function report(payload: PostReportPayload) {
+    try {
+      await reportPost(payload);
+      await client.cancelQueries({ queryKey: POSTS_QUERY_KEY });
+      return { ok: true } as const;
+    } catch (error) {
+      return { ok: false, message: errorText(error) } as const;
+    } finally {
+      void client.invalidateQueries({ queryKey: POSTS_QUERY_KEY });
+    }
+  }
+
+  return { query, gone, takeBackQuote, markHelpful, remove, report, post: gone ? undefined : query.data?.post };
 }
 
-export function usePublishPost() {
+export function useWritePost() {
   const client = useQueryClient();
 
-  return async (payload: CreatePostPayload) => {
+  async function write(request: Promise<PostResponse>) {
     try {
-      const response = await createPost(payload);
+      const response = await request;
       await client.cancelQueries({ queryKey: POSTS_QUERY_KEY });
       client.setQueryData(postQueryKey(response.post.id), response);
       invalidateNoteLists(client);
@@ -59,5 +85,10 @@ export function usePublishPost() {
       void client.invalidateQueries({ queryKey: MY_NOTES_QUERY_KEY });
       throw error;
     }
+  }
+
+  return {
+    publish: (payload: CreatePostPayload) => write(createPost(payload)),
+    edit: (id: string, payload: UpdatePostPayload) => write(updatePost(id, payload)),
   };
 }

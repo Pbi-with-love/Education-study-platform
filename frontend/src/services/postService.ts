@@ -1,4 +1,4 @@
-import type { CreatePostPayload, NotablePostsResponse, PostMarkResponse, PostResponse, PostsResponse } from '@nexus/contracts';
+import type { CreatePostPayload, NotablePostsResponse, PostMarkResponse, PostResponse, PostsResponse, PostReportPayload, ReportResponse, UpdatePostPayload } from '@nexus/contracts';
 import { http } from '../lib/http';
 
 export function getPost(id: string, signal?: AbortSignal): Promise<PostResponse> {
@@ -30,4 +30,16 @@ export function setPostHelpful(id: string, mark: boolean): Promise<PostMarkRespo
   return http<PostMarkResponse>(`/api/posts/${encodeURIComponent(id)}/helpful`, {
     method: mark ? 'PUT' : 'DELETE',
   });
+}
+
+export function updatePost(id: string, payload: UpdatePostPayload): Promise<PostResponse> {
+  return http<PostResponse>(`/api/posts/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(payload) });
+}
+
+export function deletePost(id: string): Promise<{ ok: true }> {
+  return http<{ ok: true }>(`/api/posts/${encodeURIComponent(id)}`, { method: 'DELETE' });
+}
+
+export function reportPost(payload: PostReportPayload): Promise<ReportResponse> {
+  return http<ReportResponse>('/api/reports', { method: 'POST', body: JSON.stringify(payload) });
 }
