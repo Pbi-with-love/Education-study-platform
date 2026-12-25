@@ -1,6 +1,6 @@
 import { CommandFailure } from '../../platform/logger.ts';
-import type { NoteReportPayload, ReportPayload, RoomReportsResponse } from '@nexus/contracts';
-import type { Identity } from '../identity/index.ts';
+import type { BoardReportPayload, BoardTarget, NoteReportPayload, ReportPayload, RoomReportsResponse } from '@nexus/contracts';
+import { accountCreatedAt, type Identity } from '../identity/index.ts';
 import type { Groups } from '../groups/index.ts';
 import { AppError } from '../../platform/appError.ts';
 import type { Database } from '../../platform/db.ts';
@@ -10,7 +10,7 @@ import type { RoomRepository } from './repository.ts';
 import { checkManagement, entryError } from './service.ts';
 
 // `messageId` is set for type `note`: the report is stored about that message.
-export type ReportedContent = (type: 'message' | 'question' | 'note', id: string, tx?: Database) =>
+export type ReportedContent = (type: 'message' | 'question' | 'note' | BoardTarget, id: string, tx?: Database) =>
   Promise<{ roomId: string | null; groupId: string | null; authorUserId: string | null; text: string; isAnonymous: boolean;
     messageId?: string } | null>;
 
@@ -42,8 +42,23 @@ export function createReportService(repo: RoomRepository, identity: Pick<Identit
     }).catch(failure);
   }
 
-  function create(userId: string, input: ReportPayload | NoteReportPayload) {
+  function createForBoard(userId: string, input: BoardReportPayload) {
+    const question = 'boardQuestionId' in input;
+    const type = question ? 'board_question' : 'board_answer';
+    const id = question ? input.boardQuestionId : input.boardAnswerId;
+    return repo.transaction(async (client, tx) => {
+      const target = await reportedContent(type, id, tx);
+      if (!target) throw question ? new AppError('QUESTION_NOT_FOUND','Question not found.',404)
+        : new AppError('ANSWER_NOT_FOUND','Answer not found.',404);
+      if (target.authorUserId === userId) throw new AppError('INVALID_TARGET','You cannot report yourself.',403);
+      await identity.requireAccount(userId, tx);
+      return !!(await client.insertBoardReport(userId, await accountCreatedAt(userId, tx), type, id, input.reason, target)).rowCount;
+    }).catch(failure);
+  }
+
+  function create(userId: string, input: ReportPayload | NoteReportPayload | BoardReportPayload) {
     if (!allow(userId)) throw new AppError('RATE_LIMITED', 'Too many reports. Try again later.', 429);
+    if (!('noteId' in input) && !('targetType' in input)) return createForBoard(userId, input);
     if (input.noteId !== undefined) return createForNote(userId, input);
     const { roomId, groupId, targetType, targetId } = input;
     return repo.transaction(async (client, tx) => {

@@ -373,7 +373,9 @@ export interface OnboardingResponse {
 }
 
 export const deleteAccountSchema = z.object({ password: z.string().min(1) });
+const noBoardTarget = { boardQuestionId: z.never().optional(), boardAnswerId: z.never().optional() };
 const roomReport = roomParamsSchema.extend({
+  ...noBoardTarget,
   groupId: z.never().optional(),
   targetType: z.enum(['message', 'question', 'user']), targetId: z.guid().toLowerCase(),
   reason: inputText().trim().min(1).refine(value => [...value].length <= 500),
@@ -384,16 +386,22 @@ const targetReportSchema = z.union([roomReport.extend({ noteId: z.never().option
 })]);
 /** A public note is reported as it is shown: without its room, group or message. */
 const noteReportSchema = z.object({
+  ...noBoardTarget,
   noteId: z.guid().toLowerCase(), reason: roomReport.shape.reason, roomId: z.never().optional(),
   groupId: z.never().optional(), targetType: z.never().optional(), targetId: z.never().optional(),
 });
-export const reportSchema = z.union([targetReportSchema, noteReportSchema]);
+const boardReportSchema = z.union([
+  z.strictObject({ boardQuestionId: z.guid().toLowerCase(), reason: roomReport.shape.reason }),
+  z.strictObject({ boardAnswerId: z.guid().toLowerCase(), reason: roomReport.shape.reason }),
+]);
+export type BoardReportPayload = z.infer<typeof boardReportSchema>;
+export const reportSchema = z.union([targetReportSchema, noteReportSchema, boardReportSchema]);
 export type ReportPayload = z.infer<typeof targetReportSchema>;
 export type NoteReportPayload = z.infer<typeof noteReportSchema>;
 export interface ReportResponse { ok: true }
 export interface RoomReportsResponse {
   ok: true;
-  reports: (Omit<ReportPayload, 'roomId'|'groupId'|'noteId'> & {
+  reports: (Omit<ReportPayload, 'roomId'|'groupId'|'noteId'|keyof typeof noBoardTarget> & {
     id: string; content: string | null; isAnonymous: boolean; reportedUser: Person | null; createdAt: string;
   })[];
 }
@@ -484,7 +492,9 @@ export type AdminReportsQuery = z.infer<typeof adminReportsQuerySchema>;
 export type AdminRoomsQuery = z.infer<typeof adminRoomsQuerySchema>;
 export type AdminUsersQuery = z.infer<typeof adminUsersQuerySchema>;
 export type AdminHandle = z.infer<typeof adminHandleSchema>;
-export type AdminReport = RoomReportsResponse['reports'][number] & {
+export type BoardTarget = 'board_question' | 'board_answer';
+export type AdminReport = Omit<RoomReportsResponse['reports'][number], 'targetType'> & {
+  targetType: ReportPayload['targetType'] | BoardTarget;
   status: AdminReportsQuery['status'];
   contentState: 'visible' | 'hidden' | 'gone' | null;
   group: { id: string; name: string } | null;
@@ -496,11 +506,11 @@ export type AdminReport = RoomReportsResponse['reports'][number] & {
 export interface AdminUser { person: Person; role: SystemRole; createdAt: string; suspension: { until: string | null } | null }
 export interface AdminAction {
   id: string; action: 'role.grant'|'role.revoke'|'report.resolve'|'report.dismiss'|'content.hide'|'content.restore'|'room.close'|'user.suspend'|'user.lift'|'room.enter';
-  actor: Person | null; targetType: 'user'|'room'|'report'|'message'|'question'; targetId: string | null;
+  actor: Person | null; targetType: 'user'|'room'|'report'|'message'|'question'|BoardTarget; targetId: string | null;
   targetUser: Person | null; reportId: string | null; reason: string; createdAt: string; expiresAt: string | null;
 }
 export type NotificationType = 'mention' | 'question_answered' | 'answer_accepted' | 'group_session_started' | 'group_invited'
-  | 'note_public_asked';
+  | 'note_public_asked' | 'board_question_answered';
 export const notificationsQuerySchema = z.object({ before: z.guid().toLowerCase().optional() });
 export const readNotificationsSchema = z.union([
   z.strictObject({ ids: z.array(z.guid().toLowerCase()).min(1).max(100) }),
@@ -508,7 +518,7 @@ export const readNotificationsSchema = z.union([
 ]);
 export const notificationSettingsSchema = z.strictObject({
   mention: z.boolean(), question_answered: z.boolean(), answer_accepted: z.boolean(),
-  group_session_started: z.boolean(), group_invited: z.boolean(), note_public_asked: z.boolean(),
+  group_session_started: z.boolean(), group_invited: z.boolean(), note_public_asked: z.boolean(), board_question_answered: z.boolean(),
 }).partial();
 /** It never holds text of a message. */
 export interface Notification {
@@ -643,3 +653,29 @@ export interface Buddies {
 export const buddySwitchSchema = z.strictObject({ on: z.boolean() });
 export interface BuddiesResponse { ok: true; buddies: Buddies }
 export interface BuddySwitchResponse { ok: true; on: boolean }
+
+export const boardParamsSchema = z.object({ id: z.guid().toLowerCase() });
+const boardText = (max: number) => inputText().trim().min(1).refine(value => [...value].length <= max);
+export const boardPublishSchema = z.strictObject({
+  questionId: z.guid().toLowerCase(), topicId: z.guid().toLowerCase(), body: boardText(1000),
+});
+export const boardAnswerSchema = z.strictObject({ body: boardText(4000) });
+export const boardAcceptSchema = z.strictObject({ answerId: z.guid().toLowerCase() });
+export const boardQuerySchema = socialQuerySchema.extend({
+  topicId: z.guid().toLowerCase().optional(), unanswered: z.literal('true').optional(), mine: z.literal('true').optional(),
+});
+export type BoardQuery = z.infer<typeof boardQuerySchema>;
+export type BoardPublish = z.infer<typeof boardPublishSchema>;
+export interface BoardAnswer {
+  id: string; body: string; author: Contributor; createdAt: string; isAccepted: boolean; isMine: boolean; isCovered: boolean;
+}
+export interface BoardQuestion {
+  id: string; body: string; topic: { id: string; name: string }; isAnonymous: boolean; author: Contributor | null;
+  publishedAt: string; answerCount: number; acceptedAnswer: BoardAnswer | null; isMine: boolean; isCovered: boolean;
+}
+export interface PublishableQuestion {
+  questionId: string; body: string; isAnonymous: boolean; askedAt: string; answerCount: number;
+  topic: BoardQuestion['topic'] | null; room: Pick<Room,'id'|'slug'|'title'> | null;
+}
+export interface BoardQuestionsResponse { ok: true; questions: BoardQuestion[]; nextCursor: string | null }
+export interface BoardDetailResponse { ok: true; question: BoardQuestion; answers: BoardAnswer[]; nextCursor: string | null }

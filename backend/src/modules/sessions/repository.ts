@@ -52,6 +52,10 @@ const togetherPairs = (end: string, where: string) => `person AS (
 
 function methods(db: Database) {
   return {
+    async openSessionIds(ids: string[]) {
+      const { rows } = await db.query<{ id: string }>('SELECT id FROM room_sessions WHERE id=ANY($1) AND ended_at IS NULL', [ids]);
+      return new Set(rows.map(row => row.id));
+    },
     async studyDayParts(people: {userId: string; since: string}[], zone: string, rooms: string[]) {
       const {rows} = await db.query<{id: string; part: DayPart; days: number}>(`
         WITH eligible AS (
