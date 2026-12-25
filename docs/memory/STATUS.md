@@ -3,7 +3,7 @@
 Topic: Education Online
 
 ## In progress
-- 059 Sol reports 65 focused passes and clean typecheck and lint. Related tests gave 114 passes and one outdated suspension expectation. Approved a separate correction outside the red commit, rerun pending.
+- 059 Sol completed at 2cd1b6e. Focused 65/65, social-account 6/6, related 115/115 after approved correction, backend and contracts lint and typecheck passed. Frozen paths unchanged. Independent Astra review pending.
 - 058 Neon reports 27 new tests passing before the fixture fix. Typecheck flagged a missing roomId override for the room switch test. Helper fix approved, final gates pending.
 - 059 backend (456701d, task_0a597716ad10) assigned to Sol alongside 058. Review and frontend handling of room:authors-cleared pending. User limit is three concurrent specs.
 - 058 scope clarified with Neon. Session owns role changes. Mock CORS origins must match Playwright on port 3158 for the full suite.

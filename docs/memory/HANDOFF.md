@@ -24,7 +24,7 @@ User allows up to three concurrent specs. Run 058 and 059 together, review each 
 3. **053 weekly goal, challenge, ranking (fe):** `docs/specs/053-fe-challenge-and-ranking.md`. Insights E7, S8. After 048.
 4. **054 study profile, desk, share links (fe):** `docs/specs/054-fe-study-profile.md`. Insights S5, S9, E8, E20. After 053. The text "This is your page" (046) must name the desk.
 5. **059 small backend round.** Spec `docs/specs/059-be-privacy.md` at 456701d, task `task_0a597716ad10` in the same Orca run as 058. Use a fresh Astra reviewer after Sol. Reserve local Redis 6459/9 and education_online_test_059 through review. After merge assign the room:authors-cleared client change to Neon with a separate spec and check live.
-   - Red ee12968, feature 96a6692. A separate correction to the legacy suspension case in social-account.test.ts is approved. Verify it and the frozen test paths in review.
+   - Red ee12968, feature 96a6692, approved legacy correction 2cd1b6e. Independent Astra review task task_12ec1f73664c in 059-be-privacy. Await verdict before merge. Send any required fixes to ctx_c87bf4c1338d.
    - `discussion/notes.ts`: someone who leaves a group and comes back shares the note again without being asked: clear the share flag on leaving.
    - `social`: a suspended person I removed is missing from `GET /removed` until reinstated, so the suspension can be guessed.
    - Account deleted while others are in the room: they see the old name until a reload (live event, then a small frontend change).
