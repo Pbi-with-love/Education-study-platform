@@ -122,3 +122,25 @@ test('constant queries with 2 and 20 people',async()=>{
   expect(small).toBeGreaterThan(0);
   expect(await measure(18)).toBe(small);
 });
+
+test('a post is an item of kind notes; its quotes are no items', async () => {
+  const a=await register(),b=await register();
+  await share(b,{notes:true}).expect(200);
+  await follow(a,b).expect(200);
+  const {id:roomId}=await room(b);
+  const loose=await pinned(b,await say(roomId,b,'loose'));
+  const quote=await pinned(b,await say(roomId,b,'quoted'));
+  for(const note of [loose,quote]) await patch(b,note,{public:true}).expect(200);
+  const post=(await api.post('/api/posts').set(b.auth).send({title:'T',body:'x'.repeat(301),noteIds:[quote]}).expect(201)).body.post;
+  const card={id:post.id,title:'T',excerpt:'x'.repeat(300),author:expect.objectContaining({userId:b.user.id}),
+    publishedAt:post.publishedAt,editedAt:null,helpfulCount:0,isCovered:false};
+  const items=async()=>(await get(a,'feed')).items;
+  const common={id:expect.stringMatching(/^[a-f0-9]{32}$/),at:iso,person:expect.objectContaining({userId:b.user.id}),kind:'notes'};
+  const expected=[{...common,note:null,post:card},{...common,note:expect.objectContaining({id:loose}),post:null}];
+  expect(await items()).toEqual(expected);
+  const at=(await items())[0].at;
+  await api.patch('/api/posts/'+post.id).set(b.auth).send({title:'T2'}).expect(200);
+  expect((await items())[0]).toMatchObject({at,post:{title:'T2',editedAt:iso}});
+  await db.query("UPDATE posts SET published_at=published_at-interval '1 day' WHERE id=$1",[post.id]);
+  expect(await items()).toEqual([expected[1]]);
+});

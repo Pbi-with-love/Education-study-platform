@@ -29,6 +29,7 @@ const owners: Record<string, string> = {
   room_messages: 'discussion',
   message_reactions: 'discussion',
   notes: 'discussion',
+  posts: 'discussion', post_marks: 'discussion',
   user_daily_metrics: 'progress',
   user_topic_progress: 'progress',
   achievements: 'progress',

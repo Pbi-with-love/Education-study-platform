@@ -11,6 +11,7 @@ import {
   groupMessageSchema, createGroupSchema, updateGroupSchema, weeklyGoalSchema, challengeCodeSchema, groupRoleSchema, groupOwnerSchema, groupInviteSchema, groupMemberParamsSchema,
   createShareSchema, shareSchema,
   pinNoteSchema, updateNoteSchema, noteConsentSchema,
+  createPostSchema, updatePostSchema, postsQuerySchema,
 } from '../src/index.ts';
 
 const credentials = { email: 'a', password: '12345678' };
@@ -26,6 +27,13 @@ const http = [
   ['board question report', reportSchema, { boardQuestionId: crypto.randomUUID(), reason: 'x' }, { reason: 'x' }],
   ['board answer report', reportSchema, { boardAnswerId: crypto.randomUUID(), reason: 'x' },
     { boardAnswerId: crypto.randomUUID(), boardQuestionId: crypto.randomUUID(), reason: 'x' }],
+  ['post', createPostSchema, { title: 'x'.repeat(120), body: 'b', noteIds: [crypto.randomUUID()] },
+    { title: 'x'.repeat(121), body: 'b', noteIds: [crypto.randomUUID()] }],
+  ['post change', updatePostSchema, { body: 'x'.repeat(10000) }, {}],
+  ['post list', postsQuerySchema, { mine: 'true' }, { mine: 'no' }],
+  ['post report', reportSchema, { postId: crypto.randomUUID(), reason: 'x' },
+    { postId: crypto.randomUUID(), boardAnswerId: crypto.randomUUID(), reason: 'x' }],
+  ['post consent', noteConsentSchema, { agree: true, postVersion: 2 }, { agree: true, postVersion: '2' }],
   ['buddy switch', buddySwitchSchema, { on: true }, { on: 1 }],
   ['buddy strict', buddySwitchSchema, { on: false }, { on: true, extra: true }],
   ['buddy required', buddySwitchSchema, { on: false }, {}],
