@@ -7,6 +7,7 @@ import {
   Settings,
   LogOut,
   Zap,
+  Users,
   type LucideIcon,
 } from 'lucide-react';
 import type { ScreenId } from '../../types/ui';
@@ -34,6 +35,7 @@ const items: NavItem[] = [
   { id: 'dashboard', icon: LayoutDashboard, label: 'Dashboard' },
   { id: 'profile', icon: User, label: 'Profile' },
   { id: 'study', icon: BookOpen, label: 'Study Room' },
+  { id: 'groups', icon: Users, label: 'Groups' },
 ];
 
 const Sidebar: React.FC<SidebarProps> = ({ currentScreen, setScreen, onLogout }) => {
@@ -123,7 +125,7 @@ const Sidebar: React.FC<SidebarProps> = ({ currentScreen, setScreen, onLogout })
               aria-label={item.label}
               aria-current={isCurrent ? 'page' : undefined}
               onClick={() => setScreen(item.id)}
-              className={`min-w-16 min-h-12 px-2 py-1 rounded-xl flex flex-col items-center justify-center gap-1 ${
+              className={`min-w-16 min-h-12 px-1 py-1 rounded-xl flex flex-col items-center justify-center gap-1 ${
                 isCurrent
                   ? 'bg-surface-3 text-primary hover:bg-surface-3-hover active:bg-surface-3-active'
                   : 'text-fg-muted hover:bg-surface-2 hover:text-fg active:bg-surface-1 active:text-fg'

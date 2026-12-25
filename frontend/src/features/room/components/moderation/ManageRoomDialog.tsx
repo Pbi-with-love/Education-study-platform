@@ -10,7 +10,7 @@ import { canDelete, memberActions, type Role } from '../../state/moderation';
 import type { CommandResult } from '../../state/RoomProvider';
 import type { RoomMessage } from '../../state/roomReducer';
 import type { RoomParticipant } from '../../types';
-import { ConfirmDialog } from './ConfirmDialog';
+import { ConfirmDialog } from '../../../../components/ui/confirm-dialog';
 
 interface ManageRoomDialogProps {
   open: boolean;
