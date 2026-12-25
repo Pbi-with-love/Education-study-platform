@@ -92,6 +92,7 @@ async function checkMessageGuards(db: pg.Client) {
     `SELECT conrelid::regclass::text AS source,confdeltype FROM pg_constraint
      WHERE contype='f' AND confrelid='room_messages'::regclass ORDER BY 1`,
   )).rows).toEqual([
+    { source: 'message_mentions', confdeltype: 'c' },
     { source: 'message_reactions', confdeltype: 'c' },
     { source: 'questions', confdeltype: 'n' },
     { source: 'room_messages', confdeltype: 'n' },
