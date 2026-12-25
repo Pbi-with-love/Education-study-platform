@@ -37,6 +37,7 @@ function getScreenFromPath(pathname: string): ScreenId {
   if (matchPath('/settings', pathname)) return 'settings';
   if (matchPath('/sessions/:sessionId/summary', pathname)) return 'summary';
   if (isRoomsPath(pathname)) return 'study';
+  if (matchPath('/groups', pathname) || matchPath('/groups/:groupId', pathname)) return 'groups';
   if (matchPath('/login', pathname) || matchPath('/register', pathname)) return 'login';
   return 'landing';
 }
@@ -53,6 +54,8 @@ function getPageTitle(screen: ScreenId): string {
       return 'Neural Profile';
     case 'study':
       return 'Active Study Room';
+    case 'groups':
+      return 'Groups';
     case 'summary':
       return 'Session Summary';
     case 'onboarding':
@@ -101,6 +104,7 @@ const AppShellContent: React.FC<{ skipLobbyRedirectRef: React.MutableRefObject<b
       currentScreen === 'dashboard' ||
       currentScreen === 'profile' ||
       currentScreen === 'study' ||
+      currentScreen === 'groups' ||
       currentScreen === 'summary' ||
       currentScreen === 'onboarding' ||
       currentScreen === 'settings');
@@ -118,6 +122,9 @@ const AppShellContent: React.FC<{ skipLobbyRedirectRef: React.MutableRefObject<b
           break;
         case 'explore':
           void navigate('/explore');
+          break;
+        case 'groups':
+          void navigate('/groups');
           break;
         case 'dashboard':
           void navigate('/dashboard');

@@ -5,6 +5,7 @@ export type ScreenId =
   | 'dashboard'
   | 'profile'
   | 'study'
+  | 'groups'
   | 'summary'
   | 'settings'
   | 'onboarding';

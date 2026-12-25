@@ -11,6 +11,8 @@ import { clearPreferences, getPreference } from '../lib/preferences';
 import { deleteAccount } from '../services/accountService';
 import Dashboard from '../pages/Dashboard';
 import Explore from '../pages/Explore';
+import Group from '../pages/Group';
+import Groups from '../pages/Groups';
 import Landing from '../pages/Landing';
 import Login from '../pages/Login';
 import Onboarding from '../pages/Onboarding';
@@ -127,6 +129,39 @@ const ExploreRoute: React.FC = () => {
           return entered;
         },
       }}
+    />
+  );
+};
+
+const GroupsRoute: React.FC = () => {
+  const { currentUser } = useSession();
+  const navigate = useNavigate();
+  return (
+    <Groups
+      myUserId={currentUser?.id ?? ''}
+      onOpenGroup={(groupId) => void navigate(`/groups/${encodeURIComponent(groupId)}`)}
+    />
+  );
+};
+
+const GroupRoute: React.FC = () => {
+  const { groupId = '' } = useParams();
+  const [searchParams] = useSearchParams();
+  const { currentUser } = useSession();
+  const { room } = useRoom();
+  const location = useLocation();
+  const navigate = useNavigate();
+
+  return (
+    <Group
+      key={groupId}
+      groupId={groupId}
+      inviteCode={searchParams.get('invite') ?? undefined}
+      myUserId={currentUser?.id ?? ''}
+      currentRoomId={room?.id}
+      onOpenRoom={(slug) => void navigate(`/rooms/${encodeURIComponent(slug)}`)}
+      onGone={() => void navigate('/groups')}
+      onCodeUsed={() => void navigate(location.pathname, { replace: true })}
     />
   );
 };
@@ -292,6 +327,8 @@ export const AppRouter: React.FC = () => (
         <Route path="/onboarding" element={<OnboardingRoute />} />
         <Route path="/settings" element={<SettingsRoute />} />
         <Route path="/sessions/:sessionId/summary" element={<SessionSummaryRoute />} />
+        <Route path="/groups" element={<GroupsRoute />} />
+        <Route path="/groups/:groupId" element={<GroupRoute />} />
         <Route path="/rooms" element={null} />
         <Route path="/rooms/:roomId" element={null} />
       </Route>
