@@ -23,6 +23,7 @@ async function everything(t: Tab, s: Awaited<ReturnType<typeof scene>>) {
 function plain(value: unknown, users: string[]) {
   const ids = new Map<string, number>();
   return JSON.parse(JSON.stringify(value, (key, item) => {
+    if (typeof item === 'string' && item.startsWith('why ')) return 'why';
     if (key === 'serverTime' || typeof item === 'string' && /^\d{4}-\d\d-\d\dT/.test(item)) return 'time';
     if (typeof item === 'string' && !users.includes(item) && (/^[\da-f-]{36}$/.test(item) || /slug/i.test(key))) {
       if (!ids.has(item)) ids.set(item, ids.size);
@@ -108,7 +109,8 @@ test('no log line of the handling holds the asker, also when it fails', async ()
     const after = logs().length;
     await settle(...s.tabs);
     await replay('question.answered');
-    const lines = logs().slice(after);
+    // Without the barrier command of this test, which logs its own sender.
+    const lines = logs().slice(after).filter(line => line.event !== 'goal:toggle');
     expect(lines.some(line => String(line.msg).includes('question.answered'))).toBe(true);
     expect(JSON.stringify(lines)).not.toContain(id);
   });

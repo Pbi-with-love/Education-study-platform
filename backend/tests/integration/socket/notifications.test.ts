@@ -152,6 +152,7 @@ test('group_session_started: members but the starter and those inside, once in 6
   expect(await types(g.member)).toEqual(['group_session_started', 'group_session_started']);
 
   // Whoever is visibly in the room when it is handled gets nothing.
+  await join(g.roomId, g.member);
   expect((await member.send('room:join', { roomId: g.roomId })).ok).toBe(true);
   await forget(g.member, g.other);
   member.got.length = other.got.length = 0;

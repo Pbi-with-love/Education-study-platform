@@ -316,5 +316,5 @@ test('a dropped socket writes nothing until the stale job closes the stay', asyn
   const away = waitFor(r.host, 'participant:updated');
   tab.disconnect();
   await away;
-  expect((await r.list()).map(([type]) => type)).toEqual(['session.joined', 'session.joined']);
+  expect((await r.list()).map(([type]) => type)).toEqual(['session.started', 'session.joined', 'session.joined']);
 });

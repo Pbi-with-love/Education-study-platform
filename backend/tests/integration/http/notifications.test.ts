@@ -127,15 +127,17 @@ test('a deleted actor is null, a deleted message keeps only its id, a deleted ac
   const [host, member, actor] = s.tabs;
   await settle(...s.tabs);
   const messageId = await s.mention(actor, member.who);
+  const kept = await s.mention(actor, member.who);
   await s.mention(member, actor.who);
   await settle(...s.tabs);
   await host.send('message:delete', { roomId: s.roomId, sessionId: s.sessionId, messageId });
   const before = (await list(member.who)).notifications;
-  expect(before).toMatchObject([{ messageId, actor: { userId: actor.who.user.id } }]);
+  expect(before).toMatchObject([{ messageId: kept }, { messageId, actor: { userId: actor.who.user.id } }]);
   expect(Object.keys(before[0]).sort()).toEqual(['actor', 'boardQuestionId', 'createdAt', 'group', 'id', 'isRead',
     'messageId', 'noteId', 'questionId', 'room', 'type']);
   await api.delete('/api/users/me').set(actor.who.auth).send({ password: 'password' }).expect(200);
-  expect((await list(member.who)).notifications).toMatchObject([{ type: 'mention', actor: null }]);
+  // The account takes its already deleted message with it; the other stays, without an actor.
+  expect((await list(member.who)).notifications).toMatchObject([{ type: 'mention', actor: null, messageId: kept }]);
   const left = (await db.query('SELECT n::text AS line FROM notifications n')).rows.map(r => r.line).join('\n');
   expect(left).not.toContain(actor.who.user.id);
 });
