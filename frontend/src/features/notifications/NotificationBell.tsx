@@ -1,4 +1,4 @@
-import React, { useCallback, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { toast } from 'sonner';
 import { Bell } from 'lucide-react';
@@ -32,24 +32,45 @@ export const NotificationBell: React.FC = () => {
 
   const navigate = useNavigate();
   const showNotice = useNotice();
+  const activeToastIdsRef = useRef<Set<string | number>>(new Set());
+  const isNotificationReadRef = useRef<(id: string) => boolean>(() => false);
+
+  const dismissNotificationToasts = useCallback(() => {
+    for (const id of activeToastIdsRef.current) {
+      toast.dismiss(id);
+    }
+    activeToastIdsRef.current.clear();
+  }, []);
+
+  useEffect(() => {
+    if (open) {
+      dismissNotificationToasts();
+    }
+  }, [dismissNotificationToasts, open]);
+
+  useEffect(() => dismissNotificationToasts, [dismissNotificationToasts]);
+
+  const shouldSuppressToast = useCallback((href: string | null): boolean => {
+    if (openRef.current) return true;
+    return (
+      href !== null &&
+      normalizePathname(pathnameRef.current) === normalizePathname(href) &&
+      document.visibilityState === 'visible'
+    );
+  }, []);
 
   const handleLiveNotification = useCallback(
     (notification: Notification) => {
       const info = describeNotification(notification);
       if (!info.toast) return;
-      if (openRef.current) return;
-
       const href = info.href;
-      if (
-        href !== null &&
-        normalizePathname(pathnameRef.current) === normalizePathname(href) &&
-        document.visibilityState === 'visible'
-      ) {
-        return;
-      }
+      if (shouldSuppressToast(href)) return;
 
       showNotice(() => {
-        toast.custom(
+        if (shouldSuppressToast(href) || isNotificationReadRef.current(notification.id)) {
+          return;
+        }
+        const id = toast.custom(
           (toastId) => (
             <NotificationToast
               icon={info.icon}
@@ -57,6 +78,7 @@ export const NotificationBell: React.FC = () => {
               onOpen={
                 href
                   ? () => {
+                      activeToastIdsRef.current.delete(toastId);
                       toast.dismiss(toastId);
                       void navigate(href);
                     }
@@ -64,11 +86,20 @@ export const NotificationBell: React.FC = () => {
               }
             />
           ),
-          { duration: 6000 },
+          {
+            duration: 6000,
+            onDismiss: () => {
+              activeToastIdsRef.current.delete(id);
+            },
+            onAutoClose: () => {
+              activeToastIdsRef.current.delete(id);
+            },
+          },
         );
+        activeToastIdsRef.current.add(id);
       });
     },
-    [navigate, showNotice],
+    [navigate, shouldSuppressToast, showNotice],
   );
 
   const {
@@ -82,10 +113,12 @@ export const NotificationBell: React.FC = () => {
     isFetchingNextPage,
     hasNextPage,
     isMarkingAll,
+    isNotificationRead,
     refetch,
     fetchNextPage,
     markAllAsRead,
   } = useNotifications({ open, onLiveNotification: handleLiveNotification });
+  isNotificationReadRef.current = isNotificationRead;
 
   const bellLabel =
     typeof unread === 'number' && unread > 0
@@ -114,7 +147,7 @@ export const NotificationBell: React.FC = () => {
           )}
         </Button>
       </SheetTrigger>
-      <SheetContent side="right" className="w-full sm:max-w-md p-0 gap-0 overflow-hidden">
+      <SheetContent side="right" className="w-full sm:max-w-md p-0 sm:p-0 gap-0 overflow-hidden">
         <div className="min-h-20 px-4 sm:px-6 py-4 pr-16 border-b border-line flex items-center">
           <SheetTitle>Notifications</SheetTitle>
           <SheetDescription className="sr-only">Your recent notifications</SheetDescription>
