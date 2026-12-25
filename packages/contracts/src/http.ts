@@ -141,7 +141,18 @@ export interface PomodoroState {
   remainingMs: number | null;
 }
 
+export interface Mention { userId: string; username: string }
+export const mentionIdsSchema = z.array(z.guid().toLowerCase()).max(10)
+  .refine(ids => new Set(ids).size === ids.length).optional();
+export const groupMessageSchema = z.strictObject({
+  body: inputText().trim().min(1).max(4000), clientMessageId: z.guid().toLowerCase(), mentionIds: mentionIdsSchema,
+});
+export type GroupMessageInput = z.infer<typeof groupMessageSchema>;
+export type GroupMessage = Pick<ChatMessage, 'id'|'body'|'createdAt'|'senderUserId'|'senderName'|'senderAvatarUrl'> & { groupId: string; mentions: Mention[] };
+export interface GroupMessageResponse { ok: true; message: GroupMessage }
+export interface GroupMessagesResponse { ok: true; messages: GroupMessage[]; hasMore: boolean }
 export interface ChatMessage {
+  mentions?: Mention[];
   questionId: string | null;
   id: string;
   body: string;
@@ -362,15 +373,19 @@ export interface OnboardingResponse {
 }
 
 export const deleteAccountSchema = z.object({ password: z.string().min(1) });
-export const reportSchema = roomParamsSchema.extend({
+const roomReport = roomParamsSchema.extend({
+  groupId: z.never().optional(),
   targetType: z.enum(['message', 'question', 'user']), targetId: z.guid().toLowerCase(),
   reason: inputText().trim().min(1).refine(value => [...value].length <= 500),
 });
+export const reportSchema = z.union([roomReport, roomReport.extend({
+  roomId: z.never().optional(), groupId: z.guid().toLowerCase(), targetType: z.enum(['message','user']),
+})]);
 export type ReportPayload = z.infer<typeof reportSchema>;
 export interface ReportResponse { ok: true }
 export interface RoomReportsResponse {
   ok: true;
-  reports: (Omit<ReportPayload, 'roomId'> & {
+  reports: (Omit<ReportPayload, 'roomId'|'groupId'> & {
     id: string; content: string | null; isAnonymous: boolean; reportedUser: Person | null; createdAt: string;
   })[];
 }
@@ -388,6 +403,7 @@ export const createGroupSchema = z.object({
 export type CreateGroupPayload = z.infer<typeof createGroupSchema>;
 export const updateGroupSchema = createGroupSchema.partial();
 export const groupParamsSchema = z.object({ groupId: z.guid('Invalid groupId.').toLowerCase() });
+export const groupMessageParamsSchema = groupParamsSchema.extend({ messageId: z.guid().toLowerCase() });
 export const groupMemberParamsSchema = groupParamsSchema.extend({ userId: z.guid('Invalid userId.').toLowerCase() });
 export const groupRoleSchema = z.object({ role: z.enum(['moderator', 'member']) });
 export const groupOwnerSchema = z.object({ userId: z.guid('Invalid userId.').toLowerCase() });
@@ -445,8 +461,8 @@ export const adminRoomsQuerySchema = z.strictObject({
   status: z.enum(['active','closed']).default('active'),
   page: z.union([z.number(),inputText().regex(/^\d+$/).transform(Number)]).pipe(z.number().int().min(1).max(100)).default(1),
 });
-export const adminHandleSchema = z.strictObject({ status: reportStatus.exclude(['open']), note: reportSchema.shape.reason });
-export const adminReasonSchema = z.strictObject({ reason: reportSchema.shape.reason });
+export const adminHandleSchema = z.strictObject({ status: reportStatus.exclude(['open']), note: roomReport.shape.reason });
+export const adminReasonSchema = z.strictObject({ reason: roomReport.shape.reason });
 export const adminSuspensionSchema = adminReasonSchema.extend({
   until: z.iso.datetime({ offset: true }).nullable(),
   reportId: z.guid().toLowerCase().optional(),
@@ -463,6 +479,7 @@ export type AdminHandle = z.infer<typeof adminHandleSchema>;
 export type AdminReport = RoomReportsResponse['reports'][number] & {
   status: AdminReportsQuery['status'];
   contentState: 'visible' | 'hidden' | 'gone' | null;
+  group: { id: string; name: string } | null;
   room: Pick<Room,'id'|'slug'|'title'|'visibility'|'status'> | null;
   handledBy: Person | null;
   handledAt: string | null;

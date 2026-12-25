@@ -19,7 +19,7 @@ export function createHttp(service: RoomService, topics: TopicService, reports: 
     res.status(created ? 201 : 200).json({ ok: true });
   }));
   roomRoutes.get('/:roomId/reports', validate(emptyBodySchema, roomParamsSchema),
-    route(async (req, res) => res.json(await reports.list(req.user.id, req.params.roomId))));
+    route(async (req, res) => res.json(await reports.list(req.user.id, {roomId:req.params.roomId}))));
   roomRoutes.get(
     '/',
     route(async (req, res) => {
@@ -86,6 +86,8 @@ export function createHttp(service: RoomService, topics: TopicService, reports: 
     route(async (_req, res) => res.json(await topics.trending())),
   );
   const groupRoutes = Router();
+  groupRoutes.get('/:groupId/reports', validate(emptyBodySchema, groupParamsSchema),
+    route(async (req,res) => res.json(await reports.list(req.user.id,{groupId:req.params.groupId}))));
   groupRoutes.get('/:groupId/room', validate(emptyBodySchema, groupParamsSchema),
     route(async (req, res) => res.json(await service.showGroupRoom(req.user.id, req.params.groupId))));
   groupRoutes.post('/:groupId/room', validate(emptyBodySchema, groupParamsSchema), route(async (req, res) => {

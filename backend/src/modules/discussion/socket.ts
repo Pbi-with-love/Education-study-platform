@@ -26,7 +26,7 @@ export function registerDiscussion(
   }
 
   pipe.on('message:delete', 'member', async ({ roomId, messageId }, sender) => {
-    const change = await questions.deleteMessage(sender, messageId);
+    const change = await service.deleteMessage(sender, messageId);
     if (!change) return;
     io.to(roomId).emit('message:deleted', { roomId, messageId });
     if (change.question) io.to(roomId).emit('question:updated', { roomId, question: change.question });

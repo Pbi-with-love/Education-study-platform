@@ -33,6 +33,7 @@ export function createRoomsModule({
     groupRoom, groupIdOf, groupRoomIds,
   } = service;
   return {
+    mentionable: service.mentionable,
     entrySlug: service.entrySlug, allRooms: service.allRooms, closeByAdmin: service.closeByAdmin,
     account: createRoomAccount(repo, deps.sessions, deps.announceClosed),
     ...createHttp(service, createTopicService({ repo }), createReportService(repo, deps.identity, reportedContent, deps.groups)),

@@ -102,7 +102,7 @@ export function createRoomService({
   groups,
 }: {
   repo: RoomRepository;
-  groups: Pick<Groups, 'isMember' | 'lock' | 'group' | 'requireMember'>;
+  groups: Pick<Groups, 'members' | 'isMember' | 'lock' | 'group' | 'requireMember'>;
   hasPass?: (userId: string, roomId: string, tx?: Database) => Promise<boolean>;
   identity: Pick<Identity, 'checkEntryAccount' | 'requireAccount' | 'publicProfiles' | 'topicIds'>;
   sessions: RoomSessions;
@@ -485,6 +485,16 @@ export function createRoomService({
     closeRoom, allRooms, closeByAdmin: (id: string, tx: Database) => close(null, id, tx),
     preview, getLastSession,
     showGroupRoom, openGroupRoom, groupRoom,
+    async mentionable(roomId: string, ids: string[], tx: Database) {
+      const client = repo.within(tx);
+      const groupId = (await client.groupOfRoom(roomId)).rows[0]?.group_id;
+      const allowed = new Set(groupId ? (await groups.members(groupId,tx)).map(m => m.userId) : []);
+      for (const row of (await client.mentionCandidates(roomId,ids)).rows) {
+        if (row.member_status === 'banned') allowed.delete(row.user_id);
+        if (row.member_status === 'active') allowed.add(row.user_id);
+      }
+      return ids.filter(id => allowed.has(id));
+    },
     async groupIdOf(roomId: string, tx?: Database) {
       return (await (tx ? repo.within(tx) : repo).groupOfRoom(roomId)).rows[0]?.group_id ?? null;
     },
