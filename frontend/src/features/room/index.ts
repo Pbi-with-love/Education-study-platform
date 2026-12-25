@@ -24,6 +24,6 @@ export { useLobby } from './hooks/useLobby';
 export { UnauthenticatedView } from './components/UnauthenticatedView';
 export { StudyLobby } from './components/StudyLobby';
 export { RoomPreview } from './components/RoomPreview';
-export { ActionsMenu } from './components/moderation/ActionsMenu';
+export { ActionsMenu } from '../chat';
 export { ActiveRoomView } from './components/ActiveRoomView';
 export type { MobileTab, StudyRoomProps } from './types';

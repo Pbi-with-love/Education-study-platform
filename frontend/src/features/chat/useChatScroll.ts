@@ -1,6 +1,4 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import type { OlderState, OutboxMessage, RoomMessage } from '../state/roomReducer';
-import type { MobileTab } from '../types';
 
 const AT_BOTTOM_THRESHOLD_PX = 80;
 const TOP_LOAD_THRESHOLD_PX = 100;
@@ -10,16 +8,23 @@ interface ScrollAnchor {
   offset: number;
 }
 
+export interface ChatScrollOutboxItem {
+  clientMessageId: string;
+  state: 'sending' | 'failed';
+  reason?: string;
+  code?: string;
+}
+
 interface UseChatScrollOptions {
-  messages: RoomMessage[];
-  outbox: OutboxMessage[];
+  messages: readonly { id: string }[];
+  outbox: readonly ChatScrollOutboxItem[];
   isActive: boolean;
   isVisible: boolean;
-  activeTab: MobileTab;
+  activeTab: string;
   chatLocked: boolean;
   isLive: boolean;
   hasOlder: boolean;
-  olderStatus: OlderState['status'];
+  olderStatus: 'idle' | 'loading' | 'failed';
   onLoadOlderMessages?: () => void;
 }
 
@@ -68,7 +73,7 @@ export function useChatScroll({
     .join('|');
   const prevOutboxSignatureRef = useRef(outboxSignature);
   const prevOutboxIdsRef = useRef(new Set(outbox.map((item) => item.clientMessageId)));
-  const prevOlderStatusRef = useRef<OlderState['status']>(olderStatus);
+  const prevOlderStatusRef = useRef<'idle' | 'loading' | 'failed'>(olderStatus);
   const anchorRef = useRef<ScrollAnchor | null>(null);
   const programmaticTargetRef = useRef<number | null>(null);
   const rafIdRef = useRef<number | null>(null);

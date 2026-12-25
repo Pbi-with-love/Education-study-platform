@@ -1,12 +1,12 @@
 import React from 'react';
-import { contentActions, type ContentAction, type Role } from '../../state/moderation';
+import { contentActions, type ContentAction, type ContentRole } from './contentRules';
 import { ActionsMenu, type ActionMenuItem } from './ActionsMenu';
 
 interface ContentMenuProps {
   label: string;
   isAuthor: boolean;
-  role: Role;
-  isWatching: boolean;
+  role: ContentRole;
+  isWatching?: boolean;
   compactOnDesktop?: boolean;
   className?: string;
   onAction: (action: ContentAction, triggerEl: HTMLButtonElement | null) => void;

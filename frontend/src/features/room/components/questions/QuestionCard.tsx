@@ -5,7 +5,7 @@ import { Button } from '../../../../components/ui/button';
 import { formatTime } from '../../format';
 import type { ContentAction, Role } from '../../state/moderation';
 import type { OlderState, OutboxMessage, RoomMessage } from '../../state/roomReducer';
-import { ContentMenu } from '../moderation/ContentMenu';
+import { ContentMenu } from '../../../chat';
 import { AnswerList } from './AnswerList';
 
 interface QuestionCardProps {

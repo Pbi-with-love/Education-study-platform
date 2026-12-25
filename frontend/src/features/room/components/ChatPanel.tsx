@@ -7,12 +7,11 @@ import { Input } from '../../../components/ui/input';
 import { Label } from '../../../components/ui/label';
 import { CHAT_CONTEXTS, CHAT_REACTION_OPTIONS, LOCKED_CHAT_TEXT } from '../constants';
 import { formatTime } from '../format';
-import { useChatScroll } from '../hooks/useChatScroll';
+import { ContentMenu, useChatScroll } from '../../chat';
 import { ROOM_MESSAGES } from '../state/messages';
 import type { ContentAction, Role } from '../state/moderation';
 import type { OlderState, OutboxMessage, RoomMessage } from '../state/roomReducer';
 import type { MobileTab } from '../types';
-import { ContentMenu } from './moderation/ContentMenu';
 
 function formatQuestionSnippet(body: string): string {
   return body.length > 80 ? `${body.slice(0, 77)}...` : body;

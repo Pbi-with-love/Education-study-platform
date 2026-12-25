@@ -3,13 +3,12 @@ import type { FormEvent } from 'react';
 import { AlertCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import type { ReportPayload } from '@nexus/contracts';
-import { Button } from '../../../../components/ui/button';
-import { Dialog, DialogContent, DialogTitle } from '../../../../components/ui/dialog';
-import { Label } from '../../../../components/ui/label';
-import { Textarea } from '../../../../components/ui/textarea';
-import { reportReason } from '../../state/moderation';
-import type { CommandResult } from '../../state/RoomProvider';
-import { RadioRows } from '../create/RadioRows';
+import { Button } from '../../components/ui/button';
+import { Dialog, DialogContent, DialogTitle } from '../../components/ui/dialog';
+import { Label } from '../../components/ui/label';
+import { Textarea } from '../../components/ui/textarea';
+import { reportReason } from './contentRules';
+import { RadioRows } from './RadioRows';
 
 const REPORT_REASONS = [
   'Harassment or hate',
@@ -18,8 +17,10 @@ const REPORT_REASONS = [
   'Something else',
 ] as const;
 
-const REPORT_PRIVACY_TEXT =
+const ROOM_PRIVACY_TEXT =
   'The host and moderators of this room and the admins of Nexus can read your report. They do not see who sent it, and nobody sees reports about themselves.';
+
+export type ReportSubmitResult = { ok: true } | { ok: false; message: string };
 
 export interface ReportTarget {
   targetType: 'message' | 'question' | 'user';
@@ -30,9 +31,11 @@ export interface ReportTarget {
 
 interface ReportDialogProps {
   open: boolean;
-  roomId: string;
+  roomId?: string;
+  groupId?: string;
+  privacyText?: string;
   target: ReportTarget | null;
-  onSubmit: (payload: ReportPayload) => Promise<CommandResult>;
+  onSubmit: (payload: ReportPayload) => Promise<ReportSubmitResult>;
   onClose: () => void;
   onAfterCloseFocus?: () => void;
 }
@@ -40,6 +43,8 @@ interface ReportDialogProps {
 export const ReportDialog: React.FC<ReportDialogProps> = ({
   open,
   roomId,
+  groupId,
+  privacyText = ROOM_PRIVACY_TEXT,
   target,
   onSubmit,
   onClose,
@@ -91,12 +96,20 @@ export const ReportDialog: React.FC<ReportDialogProps> = ({
     setFieldError(null);
     setServerError('');
     try {
-      const res = await onSubmit({
-        roomId,
-        targetType: target.targetType,
-        targetId: target.targetId,
-        reason: reportReason(choice, details),
-      });
+      const payload: ReportPayload = groupId
+        ? {
+            groupId,
+            targetType: target.targetType === 'user' ? 'user' : 'message',
+            targetId: target.targetId,
+            reason: reportReason(choice, details),
+          }
+        : {
+            roomId: roomId ?? '',
+            targetType: target.targetType,
+            targetId: target.targetId,
+            reason: reportReason(choice, details),
+          };
+      const res = await onSubmit(payload);
       if (res.ok) {
         onClose();
         toast('Thanks. Your report was sent.');
@@ -173,7 +186,7 @@ export const ReportDialog: React.FC<ReportDialogProps> = ({
             )}
           </div>
 
-          <p className="text-xs text-fg-muted max-w-prose">{REPORT_PRIVACY_TEXT}</p>
+          <p className="text-xs text-fg-muted max-w-prose">{privacyText}</p>
 
           {serverError && (
             <div

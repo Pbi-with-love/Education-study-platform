@@ -13,7 +13,7 @@ import {
   type CreateRoomErrors,
   type CreateRoomValues,
 } from '../../state/createRoom';
-import { RadioRows } from './RadioRows';
+import { RadioRows } from '../../../chat';
 
 interface CreateRoomFormProps {
   values: CreateRoomValues;

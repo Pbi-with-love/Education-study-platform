@@ -1,5 +1,5 @@
 import type { AckResult, ChatMessage, ErrorCode, RoomMessagesResponse, RoomSnapshot } from '@nexus/contracts';
-import { mergeOlder, reaches } from './history';
+import { mergeOlder, reaches } from '../../chat';
 import type { OutboxMessage, RoomAction, RoomMessage } from './roomReducer';
 
 export type SendResult =

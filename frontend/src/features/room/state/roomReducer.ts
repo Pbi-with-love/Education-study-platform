@@ -14,7 +14,7 @@ import type {
 } from '@nexus/contracts';
 import { PHASE_DESCRIPTIONS, PHASE_NAMES } from '../constants';
 import type { ReactionItem } from '../types';
-import { insertSent, mergeOlder, replaceBefore } from './history';
+import { insertSent, mergeOlder, replaceBefore } from '../../chat';
 import { getMemberRemovedMessage, ROOM_MESSAGES } from './messages';
 import { myRole as computeMyRole, type Role } from './moderation';
 import { isChatLocked } from './rhythm';

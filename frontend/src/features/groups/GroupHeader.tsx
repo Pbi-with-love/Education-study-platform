@@ -1,6 +1,6 @@
 import React from 'react';
 import type { Group, GroupRole, GroupStreakResponse } from '@nexus/contracts';
-import { ActionsMenu } from '../room';
+import { ActionsMenu } from '../chat';
 import { GroupLogo } from './GroupLogo';
 import { groupTools } from './rules';
 import { StreakLine } from './StreakLine';

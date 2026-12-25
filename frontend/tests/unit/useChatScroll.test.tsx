@@ -1,7 +1,7 @@
 import React from 'react';
 import { fireEvent, render } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { useChatScroll } from '../../src/features/room/hooks/useChatScroll';
+import { useChatScroll } from '../../src/features/chat/useChatScroll';
 import type { OutboxMessage, RoomMessage } from '../../src/features/room/state/roomReducer';
 
 const message = (id: string, senderUserId: string) => ({ id, senderUserId }) as RoomMessage;

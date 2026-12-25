@@ -1,6 +1,6 @@
 import React from 'react';
 import { memberActions, type MemberAction, type Role } from '../../state/moderation';
-import { ActionsMenu, type ActionMenuItem } from './ActionsMenu';
+import { ActionsMenu, type ActionMenuItem } from '../../../chat';
 
 interface MemberMenuProps {
   myUserId: string;

@@ -3,7 +3,7 @@ import { UserPlus, Users } from 'lucide-react';
 import type { Group, GroupRole } from '@nexus/contracts';
 import { Button } from '../../components/ui/button';
 import { Card } from '../../components/ui/card';
-import { ActionsMenu } from '../room';
+import { ActionsMenu } from '../chat';
 import { BlockTitle } from './parts';
 import { PersonAvatar } from './PersonAvatar';
 import { groupTools, memberActions, type MemberAction } from './rules';

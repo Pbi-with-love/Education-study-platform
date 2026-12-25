@@ -8,7 +8,7 @@ import type { RoomParticipant } from '../types';
 import { InviteDialog } from './access/InviteDialog';
 import { ConfirmDialog } from '../../../components/ui/confirm-dialog';
 import { ManageRoomDialog } from './moderation/ManageRoomDialog';
-import { ReportDialog, type ReportTarget } from './moderation/ReportDialog';
+import { ReportDialog, type ReportTarget } from '../../chat';
 
 export type RoomDialogState =
   | { kind: 'invite' }
