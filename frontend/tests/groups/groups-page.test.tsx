@@ -34,13 +34,16 @@ describe('navigation', () => {
     const user = userEvent.setup();
     app = installGroupsApp();
     await renderPath('/explore');
-    for (const name of ['Primary navigation', 'Mobile navigation']) {
+    for (const [name, last] of [
+      ['Primary navigation', 'Notes'],
+      ['Mobile navigation', 'Groups'],
+    ] as const) {
       const nav = await screen.findByRole('navigation', { name });
       const labels = within(nav)
         .getAllByRole('button')
         .map((b) => b.getAttribute('aria-label') ?? b.textContent);
       const own = labels.filter((l) => !['Go to Landing', 'Settings', 'Log out'].includes(l ?? ''));
-      expect(own.at(-1)).toBe('Groups');
+      expect(own.at(-1)).toBe(last);
     }
     const mobile = screen.getByRole('navigation', { name: 'Mobile navigation' });
     await user.click(within(mobile).getByRole('button', { name: 'Groups' }));
