@@ -5,6 +5,8 @@ export { QuestionItem, type QuestionItemProps } from './QuestionItem';
 export { AnswerItem } from './AnswerItem';
 export { AnswerForm } from './AnswerForm';
 export { QuestionView } from './QuestionView';
+export { MyQuestions } from './MyQuestions';
+export { PublishDialog, type PublishDraft } from './PublishDialog';
 export {
   BOARD_REPORT_PRIVACY_TEXT,
   answerCountText,

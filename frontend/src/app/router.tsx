@@ -220,6 +220,15 @@ const PersonRoute: React.FC = () => {
   return <Person userId={userId} />;
 };
 
+const MyQuestionsRoute: React.FC = () => {
+  const { currentUser } = useSession();
+  return (
+    <MyQuestions
+      myDisplayName={currentUser?.displayName || currentUser?.username || 'Deleted user'}
+    />
+  );
+};
+
 const SessionSummaryRoute: React.FC = () => {
   const { sessionId = '' } = useParams();
   const location = useLocation();
@@ -405,7 +414,7 @@ export const AppRouter: React.FC = () => (
         <Route path="/people" element={<PeopleRoute />} />
         <Route path="/people/:userId" element={<PersonRoute />} />
         <Route path="/board" element={<Board />} />
-        <Route path="/board/mine" element={<MyQuestions />} />
+        <Route path="/board/mine" element={<MyQuestionsRoute />} />
         <Route path="/board/:id" element={<BoardQuestion />} />
         <Route path="/rooms" element={null} />
         <Route path="/rooms/:roomId" element={null} />
