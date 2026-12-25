@@ -51,9 +51,11 @@ test.describe('Spec 029 leftovers: keyboard flow, 375 dialog overflow, second pe
     await memberBtn.focus();
     await page.keyboard.press('Enter');
     await expect(page.getByRole('menuitem', { name: 'Make moderator' })).toBeVisible();
-    // Move down to Ban (Make moderator -> Remove from room -> Ban)
+    // Move down to Ban (focus starts on menu container -> Make moderator -> Remove from room -> Ban)
     await page.keyboard.press('ArrowDown');
     await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('ArrowDown');
+    await expect(page.getByRole('menuitem', { name: 'Ban' })).toBeFocused();
     await page.keyboard.press('Enter');
 
     const banConfirm = page.getByRole('dialog', { name: 'Ban Maya Chen?' });
