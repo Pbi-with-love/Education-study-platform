@@ -1,4 +1,4 @@
-import type { ErrorCode, LiveParticipant } from '@nexus/contracts';
+import type { ErrorCode, LiveParticipant, RoomPreviewResponse, SystemRole } from '@nexus/contracts';
 import { errorText } from '../../../lib/errors';
 
 export const CAMERA_LIMIT_TEXT =
@@ -20,4 +20,20 @@ export function canTurnCameraOn(participants: LiveParticipant[], myUserId: strin
       participant.isCameraOn,
   ).length;
   return camerasOn < 4;
+}
+
+/** The refusals only an admin's logged entry can lift. */
+export const NEEDS_PASS: ReadonlySet<ErrorCode | null> = new Set<ErrorCode | null>([
+  'BANNED',
+  'INVITE_REQUIRED',
+  'INVITE_INVALID',
+]);
+
+/** Watching that only an admin pass allows: watching is allowed, joining is refused for a pass reason. */
+export function isLoggedVisit(role: SystemRole | undefined, data: RoomPreviewResponse | undefined): boolean {
+  return role === 'admin' && !!data?.silent.allowed && NEEDS_PASS.has(data.join.code);
+}
+
+export function mayAskForEntry(role: SystemRole | undefined, data: RoomPreviewResponse | undefined): boolean {
+  return role === 'admin' && !!data && !data.silent.allowed && NEEDS_PASS.has(data.silent.code);
 }
