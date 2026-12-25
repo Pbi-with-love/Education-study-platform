@@ -12,3 +12,4 @@ export type {
   PersonActionResult,
   SocialFeedItem,
 } from './rules';
+export { Ranking } from './Ranking';
