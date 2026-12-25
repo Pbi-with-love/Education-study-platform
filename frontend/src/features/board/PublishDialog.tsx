@@ -205,11 +205,11 @@ export const PublishDialog: React.FC<PublishDialogProps> = ({
             </div>
           )}
 
-          <div className="grid grid-cols-2 sm:flex sm:justify-end gap-3 pt-2">
+          <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-3 pt-2">
             <Button type="button" variant="secondary" disabled={isBusy} onClick={onClose}>
               Cancel
             </Button>
-            <Button type="submit" variant="default" disabled={isBusy}>
+            <Button type="submit" variant="default" disabled={isBusy} className="max-w-full truncate">
               {isBusy ? 'Publishing...' : submitLabel}
             </Button>
           </div>

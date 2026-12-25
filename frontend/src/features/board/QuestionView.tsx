@@ -290,7 +290,7 @@ export const QuestionView: React.FC<QuestionViewProps> = ({ id, onWithdrawn }) =
       <div>
         <Link
           to="/board"
-          className="inline-flex min-h-11 items-center gap-2 rounded-xl px-3 text-sm font-bold text-fg-muted hover:bg-surface-2 hover:text-fg active:bg-surface-1"
+          className="-ml-3 inline-flex min-h-11 items-center gap-2 rounded-xl px-3 text-sm font-bold text-fg-muted hover:bg-surface-2 hover:text-fg active:bg-surface-1"
         >
           <ArrowLeft size={16} aria-hidden="true" />
           <span>Back to board</span>

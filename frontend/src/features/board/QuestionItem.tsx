@@ -52,7 +52,7 @@ export const QuestionItem: React.FC<QuestionItemProps> = ({
   const bodyContent = folded ? (
     <Link
       to={href}
-      className="block rounded-xl text-base text-fg hover:text-primary active:text-fg-muted whitespace-pre-wrap [overflow-wrap:anywhere] line-clamp-4 max-w-prose"
+      className="rounded-xl text-base text-fg hover:text-primary active:text-fg-muted whitespace-pre-wrap [overflow-wrap:anywhere] line-clamp-4 max-w-prose"
     >
       {body}
     </Link>
@@ -111,7 +111,7 @@ export const QuestionItem: React.FC<QuestionItemProps> = ({
             <div>
               <Link
                 to={href}
-                className="inline-flex min-h-11 items-center rounded-xl px-3 text-sm font-bold text-primary hover:bg-primary-tint active:bg-primary-tint-active"
+                className="-ml-3 inline-flex min-h-11 items-center rounded-xl px-3 text-sm font-bold text-primary hover:bg-primary-tint active:bg-primary-tint-active"
               >
                 Open question
               </Link>
