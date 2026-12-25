@@ -29,39 +29,31 @@ export interface ReportTarget {
   title: string;
 }
 
-interface BaseReportDialogProps {
+interface ReportDialogProps {
   open: boolean;
+  roomId?: string;
+  groupId?: string;
+  noteId?: string;
   privacyText?: string;
   target: ReportTarget | null;
+  onSubmit?: (payload: ReportPayload) => Promise<ReportSubmitResult>;
+  onSubmitNote?: (payload: NoteReportPayload) => Promise<ReportSubmitResult>;
   onClose: () => void;
   onAfterCloseFocus?: () => void;
 }
 
-type ReportDialogProps =
-  | (BaseReportDialogProps & {
-      noteId: string;
-      roomId?: undefined;
-      groupId?: undefined;
-      onSubmit: (payload: NoteReportPayload) => Promise<ReportSubmitResult>;
-    })
-  | (BaseReportDialogProps & {
-      noteId?: undefined;
-      roomId?: string;
-      groupId?: string;
-      onSubmit: (payload: ReportPayload) => Promise<ReportSubmitResult>;
-    });
-
-export const ReportDialog: React.FC<ReportDialogProps> = (props) => {
-  const {
-    open,
-    roomId,
-    groupId,
-    noteId,
-    privacyText = ROOM_PRIVACY_TEXT,
-    target,
-    onClose,
-    onAfterCloseFocus,
-  } = props;
+export const ReportDialog: React.FC<ReportDialogProps> = ({
+  open,
+  roomId,
+  groupId,
+  noteId,
+  privacyText = ROOM_PRIVACY_TEXT,
+  target,
+  onSubmit,
+  onSubmitNote,
+  onClose,
+  onAfterCloseFocus,
+}) => {
   const [choice, setChoice] = useState('');
   const [details, setDetails] = useState('');
   const [fieldError, setFieldError] = useState<'choice' | 'details' | null>(null);
@@ -109,12 +101,12 @@ export const ReportDialog: React.FC<ReportDialogProps> = (props) => {
     setServerError('');
     try {
       let res: ReportSubmitResult;
-      if (props.noteId) {
-        res = await props.onSubmit({
-          noteId: props.noteId,
+      if (noteId && onSubmitNote) {
+        res = await onSubmitNote({
+          noteId,
           reason: reportReason(choice, details),
         });
-      } else {
+      } else if (onSubmit) {
         const payload: ReportPayload = groupId
           ? {
               groupId,
@@ -128,7 +120,9 @@ export const ReportDialog: React.FC<ReportDialogProps> = (props) => {
               targetId: target.targetId,
               reason: reportReason(choice, details),
             };
-        res = await props.onSubmit(payload);
+        res = await onSubmit(payload);
+      } else {
+        return;
       }
       if (res.ok) {
         onClose();

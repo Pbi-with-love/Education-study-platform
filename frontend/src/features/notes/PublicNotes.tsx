@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { AlertCircle, Loader2 } from 'lucide-react';
-import type { NoteReportPayload, PublicNote } from '@nexus/contracts';
+import type { PublicNote } from '@nexus/contracts';
 import { Button } from '../../components/ui/button';
 import { Card } from '../../components/ui/card';
 import { errorText } from '../../lib/errors';
@@ -202,7 +202,7 @@ export const PublicNotes: React.FC<PublicNotesProps> = ({ myUserId }) => {
               }
             : null
         }
-        onSubmit={(payload) => submitReport(payload as NoteReportPayload)}
+        onSubmitNote={submitReport}
         onClose={() => setReportTarget(null)}
         onAfterCloseFocus={() => {
           if (reportTriggerRef.current?.isConnected) reportTriggerRef.current.focus();
