@@ -11,14 +11,13 @@ Writer: the lead of the moment (Claude Opus or Astra). A new lead starts here. H
 - `node_modules` of the merged worktrees up to 057 were removed to free the disk (`npm ci` brings them back).
 
 ## Tasks (none may start without the user's yes)
-1. Backend folders: see "Waiting for the user".
+1. **Running: spec 061** (`docs/specs/061-be-module-folders.md`), backend folders, approved by the user 2026-12-25. No other backend spec beside it. After the merge: full backend suite, whole e2e suite, `ARCHITECTURE.md` and `CONVENTIONS.md` for the new tree.
 2. Consent for a quote carries `postVersion` but no post id: a note that moves to another post with the same version while the dialog is open gets an "Agree" for a post nobody read. An optional `postId` closes it (contract: requested).
 3. Long files: `features/room/state/{RoomProvider.tsx,roomReducer.ts,roomConnection.ts}`, `ActiveRoomView.tsx`, `discussion/repository.ts`, `rooms/service.ts`.
 4. The other small points: `STATUS.md` and `OVERNIGHT.md`, "Later".
 5. Not possible now, they need material, keys or decisions: E4, E10, E13, E14, E15, E16, E18.
 
 ## Waiting for the user (do not start)
-- Backend folders into `routes/ services/ repositories/ policies/ cache/` per module: the user must approve the tree first.
 - Push to `main`; migrations 0003 to 0028 on Supabase (`backend/migrations/README.md`, backup first); the new database password; the README rewrite (it does not name `npm run admin:grant -w backend -- <email>`).
 - Defaults in use until the user says otherwise: silent viewers see video; old messages stay without a name after an account is deleted; deleting a group deletes its open reports; 041's text "nobody else sees it" is not true for a note shared with the group.
 
