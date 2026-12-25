@@ -49,12 +49,12 @@ function methods(db: Database) {
       return db.query(`DELETE FROM user_follows WHERE follower_user_id=$1 AND followed_user_id=$2
         AND (removed_at IS NOT NULL)=$3`, [a,b,removed]);
     },
-    async edges(id: string, removed = false) {
+    async edges(id: string) {
       return (await db.query<{id: string; outgoing: boolean}>(`
         SELECT followed_user_id AS id,true AS outgoing FROM user_follows
-          WHERE follower_user_id=$1 AND removed_at IS NULL AND NOT $2
+          WHERE follower_user_id=$1 AND removed_at IS NULL
         UNION ALL SELECT follower_user_id,false FROM user_follows
-          WHERE followed_user_id=$1 AND (removed_at IS NOT NULL)=$2`, [id,removed])).rows;
+          WHERE followed_user_id=$1 AND removed_at IS NULL`, [id])).rows;
     },
     async list(id: string, list: List, before: Before, hidden: string[]) {
       const [owner,other] = list === 'following' ? ['follower_user_id','followed_user_id'] :

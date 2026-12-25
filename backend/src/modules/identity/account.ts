@@ -10,13 +10,15 @@ export type AccountPorts = {
   exporters?: Record<string, (userId: string, tx: Database) => Promise<object>>;
   // In lock order. The returned function runs after the commit.
   releasers?: ((userId: string, tx: Database) => Promise<() => void | Promise<void>>)[];
+  // Capture retained data once in-flight writes referencing this account have settled.
+  releaseLocked?: (userId: string, tx: Database) => Promise<() => void>;
   // Whether something still needs releasing, such as a room created while we worked.
   remains?: (userId: string, tx: Database) => Promise<boolean>;
   disconnect?: (userId: string) => void;
 };
 const ATTEMPTS = 5;
 
-export function createAccountService({ repo, passwords, logger, exporters = {}, releasers = [],
+export function createAccountService({ repo, passwords, logger, exporters = {}, releasers = [], releaseLocked,
   remains = async () => false, disconnect = () => {},
 }: AccountPorts & { repo: AuthRepository; passwords: Passwords; logger?: Logger }) {
   // shortcut: built in memory, stream it when someone has more than about 100,000 messages.
@@ -42,6 +44,8 @@ export function createAccountService({ repo, passwords, logger, exporters = {}, 
       if (await remains(userId, tx)) throw new Conflict();
       // Events written by those we just waited for.
       await forgetUser(tx, userId);
+      // Notify room subscribers before a post-commit room closure detaches them.
+      if (releaseLocked) after.unshift(await releaseLocked(userId, tx));
       await client.deleteUser(userId);
       return after;
     });

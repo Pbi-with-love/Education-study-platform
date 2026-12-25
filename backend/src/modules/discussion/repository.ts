@@ -84,6 +84,17 @@ function noteMethods(db: Database) {
     shareNote(id: string, shared: boolean) {
       return db.query('UPDATE notes SET is_shared=$2 WHERE id=$1', [id, shared]);
     },
+    async sharedNoteRoomIds(userId: string) {
+      const { rows } = await db.query<{ roomId: string }>(`
+        SELECT DISTINCT m.room_id AS "roomId" FROM notes n JOIN room_messages m ON m.id=n.message_id
+        WHERE n.owner_user_id=$1 AND n.is_shared AND m.room_id IS NOT NULL`, [userId]);
+      return rows.map(row => row.roomId);
+    },
+    clearGroupShares(userId: string, groupId: string, roomIds: string[]) {
+      return db.query(`UPDATE notes n SET is_shared=false FROM room_messages m
+        WHERE n.message_id=m.id AND n.owner_user_id=$1 AND n.is_shared
+          AND (m.group_id=$2 OR m.room_id=ANY($3))`, [userId, groupId, roomIds]);
+    },
     // public_at is kept after "no", so that a page of the public list can still be continued.
     setNoteStatus(id: string, status: NoteStatus) {
       return db.query(`UPDATE notes SET public_status=$2::varchar,
@@ -146,6 +157,13 @@ function methods(db: Database) {
       await db.query('SELECT id FROM board_questions WHERE author_user_id=$1 ORDER BY id FOR UPDATE', [userId]);
       await db.query('SELECT id FROM board_answers WHERE author_user_id=$1 ORDER BY id FOR NO KEY UPDATE', [userId]);
       await db.query('DELETE FROM board_answers WHERE author_user_id=$1 AND removed_at IS NOT NULL', [userId]);
+    },
+    async visibleRoomMessagesBy(userId: string) {
+      const { rows } = await db.query<{ roomId: string; messageIds: string[] }>(`
+        SELECT room_id AS "roomId",array_agg(id ORDER BY id) AS "messageIds"
+        FROM room_messages WHERE sender_user_id=$1 AND room_id IS NOT NULL AND deleted_at IS NULL AND hidden_at IS NULL
+        GROUP BY room_id`, [userId]);
+      return rows;
     },
     async ownData(userId: string) {
       const rows = async (sql: string) => (await db.query(sql, [userId])).rows;

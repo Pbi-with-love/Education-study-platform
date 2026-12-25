@@ -99,8 +99,8 @@ export function createService(repo: Repository, { identity, rooms, sessions, dis
   }
 
   async function list(me: string, name: List, before: Before) {
-    const edges = await repo.edges(me,name === 'removed');
-    const hidden = await identity.suspendedIds(edges.map(row => row.id));
+    const hidden = name === 'removed' ? [] :
+      await identity.suspendedIds((await repo.edges(me)).map(row => row.id));
     const {items,nextCursor} = mergePage([await repo.list(me,name,before,[...hidden])],20);
     const profiles = await identity.publicProfiles(items.map(row => row.userId));
     return { ok: true, nextCursor, people: items.flatMap(({userId,at}) => {
