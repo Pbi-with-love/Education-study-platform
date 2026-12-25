@@ -25,6 +25,7 @@ Keep privacy choices stable across membership changes and let open room chats cl
 - Must not touch frontend, docs, schema, dependencies, other events or unrelated tests.
 
 ## Tests (test first)
+Legacy exception outside the frozen test paths: in backend/tests/integration/http/social-account.test.ts change only the suspension case name and its last assertion. Require exactly c in b's removed list while c is suspended. Preserve the empty list after account deletion. Commit separately.
 Commit failing test(059) first. Freeze those tests. Use backend/tests/integration/http/{notes,follow,social-privacy}.test.ts and backend/tests/integration/socket/delete-account.test.ts. Include positive controls and a bounded socket acknowledgement barrier for absence checks.
 
 ## Contract changes
