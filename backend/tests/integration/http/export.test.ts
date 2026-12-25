@@ -1,6 +1,15 @@
 import { expect, test } from 'vitest';
 import { api, db, register, createRoom } from '../../helpers/fixtures.ts';
 
+import { createGroup, gurl } from '../../helpers/groups.ts';
+
+test('export and profile count group messages', async () => {
+  const who = await register(), {id} = await createGroup(who);
+  await api.post(gurl(id,'/messages')).set(who.auth).send({body:'hi',clientMessageId:crypto.randomUUID()}).expect(201);
+  expect((await api.get(path).set(who.auth)).body.discussion.messages).toMatchObject([{groupId:id,body:'hi'}]);
+  expect((await api.get('/api/users/profile').set(who.auth)).body.stats.messagesSent).toBe(1);
+});
+
 const path = '/api/users/me/export';
 test('export requires authentication and starts with empty lists', async () => {
   await api.get(path).expect(401);

@@ -33,9 +33,11 @@ export function createRoomsModule({
     groupRoom, groupIdOf, groupRoomIds,
   } = service;
   return {
+    mentionable: service.mentionable,
     entrySlug: service.entrySlug, allRooms: service.allRooms, closeByAdmin: service.closeByAdmin,
     account: createRoomAccount(repo, deps.sessions, deps.announceClosed),
-    ...createHttp(service, createTopicService({ repo }), createReportService(repo, deps.identity, reportedContent, deps.groups)),
+    ...createHttp(service, createTopicService({ repo }), createReportService(repo, deps.identity, reportedContent, deps.groups,
+      (roomId, userId) => deps.sessions.watching(roomId, userId))),
     roleGuard: roleGuard(service),
     registerSocket: (pipe: Pipeline<Access>) => registerClose(pipe, service.closeRoom),
     lockRoom,

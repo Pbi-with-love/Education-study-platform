@@ -1,4 +1,5 @@
 import type { Database, Pool } from '../../platform/db.ts';
+import type { Logger } from '../../platform/logger.ts';
 import type { RoomServer } from '../../platform/socket.ts';
 import type { Identity } from '../identity/index.ts';
 import type { Pipeline } from '../../platform/pipeline.ts';
@@ -9,32 +10,54 @@ import { AppError } from '../../platform/appError.ts';
 import { createQuestionService } from './questions.ts';
 import { createDiscussionService } from './service.ts';
 import { createDiscussionRepository } from './repository.ts';
-import { createRoomRoutes } from './http.ts';
+import { createMessages } from './messages.ts';
+import { groupChat } from './groupChat.ts';
+import type { Groups } from '../groups/index.ts';
+import type { createEmitToUsers } from '../../platform/socket.ts';
+import { createGroupRoutes, createRoomRoutes } from './http.ts';
 import { registerDiscussion } from './socket.ts';
 export function createDiscussionModule({
   pool,
   io,
   identity,
   rooms,
-  sessions,
+  sessions, groups, emitToUsers, logger,
 }: {
   pool: Pool;
+  logger?: Logger;
+  groups: Groups;
+  emitToUsers: ReturnType<typeof createEmitToUsers>;
   io: RoomServer;
   identity: Pick<Identity, 'publicProfiles'>;
-  rooms: Pick<Rooms, 'roomTitles' | 'publicRoomIds' | 'readAccess' | 'memberRoles' | 'lockRoom'>;
+  rooms: Pick<Rooms, 'roomTitles' | 'publicRoomIds' | 'readAccess' | 'memberRoles' | 'lockRoom' | 'mentionable'>;
   sessions: Pick<Sessions, 'lockCurrentSession' | 'lockDiscussion' | 'controller' | 'rhythm'>;
 }) {
   const repo = createDiscussionRepository(pool);
   const questions = createQuestionService(repo, identity, sessions, rooms);
-  const service = createDiscussionService(repo, identity, questions, rooms);
   const allowAsk = slidingWindow(5, 60_000);
   const allowChat = slidingWindow(5, 5000);
-  type Text = { roomId: string; type: 'message'|'question'; id: string };
-  async function moderate({roomId,type,id}: Text, hide: boolean, tx: Database) {
+  const messages = createMessages(repo,identity,questions,rooms,groups,allowChat);
+  const service = createDiscussionService(repo,identity,messages,rooms);
+  const chat = groupChat(service,groups,emitToUsers,logger);
+  type Text = { roomId: string | null; groupId: string | null; type: 'message'|'question'; id: string };
+  async function moderate({roomId,groupId,type,id}: Text, hide: boolean, tx: Database) {
     const client = repo.within(tx);
+    if (groupId && type === 'message') {
+      const place = {groupId};
+      const row = await client.lockContent(place,type,id);
+      if (!row || (row.deleted && !row.hidden)) throw new AppError('MESSAGE_NOT_FOUND',undefined,404);
+      if (row.hidden === hide) return;
+      if (hide) {
+        await client.deleteMessage(place,id,true);
+        return () => chat.deleted(groupId,id);
+      }
+      await client.restoreContent(type,id);
+      return () => {};
+    }
+    if (!roomId) throw new AppError('INVALID_INPUT');
     await rooms.lockRoom(roomId,tx);
     const current = await sessions.lockCurrentSession(roomId,tx);
-    const row = await client.lockContent(roomId,type,id);
+    const row = await client.lockContent({roomId},type,id);
     if (!row || (row.deleted && !row.hidden)) {
       if (type === 'question') throw new AppError('QUESTION_NOT_FOUND','Question not found.',404);
       throw new AppError('MESSAGE_NOT_FOUND',undefined,404);
@@ -48,7 +71,7 @@ export function createDiscussionModule({
       await client.deleteQuestion(id,true);
       return () => { io.to(roomId).emit('question:deleted',{roomId,questionId:id}); };
     }
-    const { question_id } = (await client.deleteMessage(roomId,id,true)).rows[0];
+    const { question_id } = (await client.deleteMessage({roomId},id,true)).rows[0];
     const question = current && question_id ? (await questions.load(current,question_id,tx))[0] : undefined;
     return () => {
       io.to(roomId).emit('message:deleted',{roomId,messageId:id});
@@ -66,6 +89,7 @@ export function createDiscussionModule({
     reportedContent: (type: 'message' | 'question', id: string, tx?: Database) =>
       (tx ? repo.within(tx) : repo).reportedContent(type, id),
     roomQuestions: questions.roomQuestions, questionCounts: questions.questionCounts,
+    groupRoutes: createGroupRoutes(chat),
     roomRoutes: createRoomRoutes(service),
     registerSocket: (pipe: Pipeline<Access>) => registerDiscussion(pipe, io, service, sessions.rhythm, allowChat, questions, allowAsk),
     messagesWithReactions: service.messagesWithReactions,

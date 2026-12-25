@@ -56,7 +56,7 @@ test('five discussion chats keep their shape without AI timers or messages', asy
       expect(message).toEqual({
         ...ids, body, id: expect.stringMatching(/^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/), createdAt: iso,
         senderName: 'Ada', senderUserId: account.user.id,
-        questionId: null, senderAvatarUrl: account.user.avatarUrl, messageType: 'text', clientMessageId: null,
+        questionId: null, mentions: [], senderAvatarUrl: account.user.avatarUrl, messageType: 'text', clientMessageId: null,
       });
     }
   }

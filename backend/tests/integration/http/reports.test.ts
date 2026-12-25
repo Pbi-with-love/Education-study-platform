@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest';
 import { api, createRoom, db, register } from '../../helpers/fixtures.ts';
+import { connect } from '../../helpers/socket.ts';
 
 type Account = Awaited<ReturnType<typeof register>>;
 async function scene() {
@@ -82,4 +83,24 @@ test('eleventh report is limited per reporter and newest hundred are listed', as
   const reports = (await list(host).expect(200)).body.reports;
   expect(reports).toHaveLength(100);
   expect(reports.at(-1).reason).toBe('89');
+});
+
+test('a live viewer by invite link can report while inside, and only then', async () => {
+  const host = await register(), viewer = await register(), stranger = await register(), admin = await register();
+  await db.query("UPDATE users SET role='admin' WHERE id=$1", [admin.user.id]);
+  const { id: roomId } = await createRoom(host, undefined, { visibility: 'private' });
+  const inviteCode = (await api.post('/api/rooms/' + roomId + '/invites').set(host.auth).expect(201)).body.invite.code;
+  await api.post('/api/admin/rooms/' + roomId + '/entry').set(admin.auth).send({ reason: 'review' }).expect(201);
+  const report = (who: Account) => api.post('/api/reports').set(who.auth)
+    .send({ roomId, targetType: 'user', targetId: host.user.id, reason: 'x' });
+  const refused = async (who: Account) => expect((await report(who).expect(403)).body.code).toBe('INVITE_REQUIRED');
+  await refused(viewer);
+  const tab = await connect(viewer.token), passed = await connect(admin.token);
+  expect(await tab.timeout(5000).emitWithAck('room:join', { roomId, lurk: true, inviteCode })).toMatchObject({ ok: true });
+  expect(await passed.timeout(5000).emitWithAck('room:join', { roomId, lurk: true })).toMatchObject({ ok: true });
+  await report(viewer).expect(201);
+  await refused(stranger);
+  await refused(admin);
+  expect(await tab.timeout(5000).emitWithAck('room:leave', { roomId })).toMatchObject({ ok: true });
+  await refused(viewer);
 });

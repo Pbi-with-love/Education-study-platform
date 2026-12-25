@@ -75,6 +75,7 @@ export function createContainer(config: typeof settings, stream?: DestinationStr
       longestPresent: (id, userId, tx) => sessions.longestPresent(id, userId, tx),
       livePreview: (id, userId) => sessions.livePreview(id, userId),
       liveRooms: (tx) => sessions.liveRooms(tx),
+      watching: (id, userId) => sessions.watching(id, userId),
     },
     announceClosed: (id, userId, closed) => sessions.announceClosed(id, userId, closed),
   });
@@ -90,7 +91,7 @@ export function createContainer(config: typeof settings, stream?: DestinationStr
     messagesWithReactions: (id) => discussion.messagesWithReactions(id),
     recentMessages: (id, tx) => discussion.recentMessages(id, tx),
   });
-  const discussion = createDiscussionModule({ pool, io, identity, rooms, sessions });
+  const discussion = createDiscussionModule({ logger, pool, io, identity, rooms, sessions, groups, emitToUsers });
   const progress = createProgressModule({
     pool, identity, rooms, groups, sessions, discussion,
     notifyUser(userId, achievement) {
@@ -122,8 +123,8 @@ export function createContainer(config: typeof settings, stream?: DestinationStr
     probe: () => probe(pool),
     authenticate: identity.authenticate,
     authRoutes: identity.authRoutes,
-    groupRoutes: [groups.groupRoutes, rooms.groupRoutes, sessions.groupRoutes, progress.groupRoutes],
-    adminRoutes: createAdminModule(pool,identity,rooms,discussion,sessions,disconnectUser),
+    groupRoutes: [groups.groupRoutes, rooms.groupRoutes, sessions.groupRoutes, discussion.groupRoutes, progress.groupRoutes],
+    adminRoutes: createAdminModule(pool,identity,rooms,discussion,sessions,disconnectUser,groups),
     inviteRoutes: rooms.inviteRoutes,
     reportRoutes: rooms.reportRoutes,
     sessionRoutes: sessions.sessionRoutes,

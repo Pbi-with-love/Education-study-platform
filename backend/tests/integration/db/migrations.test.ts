@@ -92,6 +92,7 @@ async function checkMessageGuards(db: pg.Client) {
     `SELECT conrelid::regclass::text AS source,confdeltype FROM pg_constraint
      WHERE contype='f' AND confrelid='room_messages'::regclass ORDER BY 1`,
   )).rows).toEqual([
+    { source: 'message_mentions', confdeltype: 'c' },
     { source: 'message_reactions', confdeltype: 'c' },
     { source: 'questions', confdeltype: 'n' },
     { source: 'room_messages', confdeltype: 'n' },
@@ -143,8 +144,15 @@ async function checkGuards(db: pg.Client) {
     RETURNING last_seen_at`);
   await expect(open()).rejects.toMatchObject({ code: '23505', constraint: 'uq_room_sessions_open' });
   await expect(join()).rejects.toMatchObject({ code: '23505', constraint: 'uq_session_participants_open' });
-  await expect(db.query('INSERT INTO room_messages DEFAULT VALUES')).rejects
-    .toMatchObject({ code: '23502', column: 'room_id' });
+  const misplaced = { code: '23514', constraint: 'message_place' };
+  await expect(db.query('INSERT INTO room_messages DEFAULT VALUES')).rejects.toMatchObject(misplaced);
+  await expect(db.query(`WITH g AS (
+      INSERT INTO study_groups(owner_user_id,name,icon,color,time_zone)
+      SELECT id,'Both','book','blue','UTC' FROM users LIMIT 1 RETURNING id
+    ) INSERT INTO room_messages(room_id,group_id,body) SELECT r.id,g.id,'x' FROM study_rooms r,g`)).rejects
+    .toMatchObject(misplaced);
+  await expect(db.query('INSERT INTO room_messages(room_id,message_type) SELECT id,NULL FROM study_rooms')).rejects
+    .toMatchObject({ code: '23502', column: 'message_type' });
   await db.query('UPDATE session_participants SET left_at=now() WHERE left_at IS NULL');
   expect((await join()).rows[0].last_seen_at).toBeInstanceOf(Date);
   await db.query('UPDATE room_sessions SET ended_at=now() WHERE ended_at IS NULL');

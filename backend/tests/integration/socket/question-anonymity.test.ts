@@ -46,7 +46,7 @@ test('scan all peers, private tabs and acceptance of self answer', async () => {
   expect(await asker.send('question:ask', { ...ask, body: ' ' })).toMatchObject({ code: 'INVALID_INPUT' });
   expect(await asker.send('question:vote', { questionId, vote: true })).toMatchObject({ code: 'OWN_QUESTION' });
   const answer = { body: 'a', questionId };
-  const self = (await asker.send('chat:send', answer)).data;
+  const self = (await asker.send('chat:send', { ...answer, body: '@'+accounts[2].credentials.username, mentionIds: [accounts[2].user.id] })).data;
   const other = (await member.send('chat:send', answer)).data;
   for (const [who,messageId] of [[asker,self.id],[asker,other.id],[host,self.id]] as const)
     expect(await who.send('question:accept', { questionId, messageId })).toEqual({ ok: true });

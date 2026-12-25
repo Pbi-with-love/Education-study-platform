@@ -44,8 +44,13 @@ async function seed() {
 
 test('erase all identifiers and deleted texts, retain detached content and reports, preserve metrics and summaries on rebuild', async () => {
   const {me,other,uid,id,sid,display,m,q} = await seed();
-  await db.query(`UPDATE session_participants SET joined_at=clock_timestamp()-interval '10 minutes',
-    left_at=clock_timestamp(),last_seen_at=clock_timestamp() WHERE session_id=$1 AND user_id=$2`,[sid,other.user.id]);
+  // Yesterday noon UTC: inside the week shown, and never across midnight.
+  const joined = new Date((Math.floor(Date.now()/86_400_000)-0.5)*86_400_000);
+  const left = new Date(joined.getTime()+600_000);
+  await db.query(`UPDATE session_participants SET joined_at=$3,left_at=$4,last_seen_at=$4
+    WHERE session_id=$1 AND user_id=$2`,[sid,other.user.id,joined,left]);
+  await db.query("UPDATE domain_events SET payload=jsonb_set(payload,'{joinedAt}',to_jsonb($2::text)) WHERE user_id=$1 AND type='session.joined'",
+    [other.user.id,joined.toISOString()]);
   await drain();
   const topic = crypto.randomUUID();
   await db.query("INSERT INTO topics(id,name,slug) VALUES($1,'Deletion',$1::uuid::text)",[topic]);

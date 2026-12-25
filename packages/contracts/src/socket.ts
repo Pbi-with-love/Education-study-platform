@@ -1,6 +1,7 @@
 import type { AckResult } from './errors.ts';
 import { inputText } from './text.ts';
 import { z } from 'zod';
+import { mentionIdsSchema, type GroupMessage } from './http.ts';
 import type { Goal, ChatMessage, Participant, PomodoroState, UnlockedAchievement } from './http.ts';
 
 const status = z.enum(['coding', 'reading', 'stuck']);
@@ -68,6 +69,7 @@ export const clientEventSchemas = {
     body: inputText().trim().min(1).max(4000),
     questionId: id.toLowerCase().optional(),
     clientMessageId: id.optional(),
+    mentionIds: mentionIdsSchema,
   }),
   'reaction:send': reactionEvent,
   'reaction:remove': reactionEvent,
@@ -154,6 +156,8 @@ export interface ServerToClientEvents {
   'goal:updated': (payload: { roomId: string; userId: string; goals: Goal[] }) => void;
   'session:ended': (payload: { roomId: string; sessionId: string }) => void;
   'achievement:unlocked': (payload: UnlockedAchievement) => void;
+  'group:message': (payload: { groupId: string; message: GroupMessage; clientMessageId: string }) => void;
+  'group:message:deleted': (payload: { groupId: string; messageId: string }) => void;
   'group:changed': (payload: { groupId: string }) => void;
   'room:controller': (payload: { roomId: string; controllerUserId: string | null }) => void;
   'room:snapshot': (payload: RoomSnapshot) => void;

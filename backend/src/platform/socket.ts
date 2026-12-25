@@ -35,10 +35,11 @@ export function createSocketServer({
 
   io.use(async (socket, next) => {
     const start = performance.now();
+    const line = (code: string) =>
+      ({ event: 'connect', eventId: crypto.randomUUID(), socketId: socket.id, ms: performance.now() - start, code });
     function refuse(reason: string, error?: unknown) {
       const expected = error === undefined || error instanceof jwt.JsonWebTokenError;
-      const fields = { event: 'connect', eventId: crypto.randomUUID(), socketId: socket.id, ms: performance.now() - start,
-        code: expected ? 'UNAUTHENTICATED' : 'INTERNAL' };
+      const fields = line(expected ? 'UNAUTHENTICATED' : 'INTERNAL');
       if (expected) logger?.info(fields);
       else logger?.error({ ...fields, err: describeError(error) }, '[socket connect]');
       next(new Error(reason));
@@ -52,8 +53,10 @@ export function createSocketServer({
       socket.data.user = user;
       return next();
     } catch (error) {
-      if (error instanceof AppError && error.code === 'SUSPENDED')
+      if (error instanceof AppError && error.code === 'SUSPENDED') {
+        logger?.info(line(error.code));
         return next(Object.assign(new Error(error.message), { data: { code: error.code, until: error.until } }));
+      }
       return refuse('Socket authentication failed.', error);
     }
   });

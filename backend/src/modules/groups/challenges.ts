@@ -43,7 +43,10 @@ export function createChallengeService({ repo, groups, groupFocus, notify, now =
   }
 
   async function week(groupId: string, client: GroupClient, tx?: Database): Promise<GroupWeek> {
-    const { startsAt, endsAt, timeZone, goalMinutes } = (await client.weekOf(groupId, now())).rows[0];
+    const bounds = (await client.weekOf(groupId, now())).rows[0];
+    // Deleted since the members were read.
+    if (!bounds) throw refuse('GROUP_NOT_FOUND');
+    const { startsAt, endsAt, timeZone, goalMinutes } = bounds;
     // A cycle that ends exactly on the end belongs to the next week.
     const seconds = (await groupFocus(groupId, startsAt, endsAt, tx))
       .reduce((sum, cycle) => cycle.endedAt < endsAt ? sum + cycle.seconds : sum, 0);

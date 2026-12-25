@@ -1,6 +1,11 @@
 import { transactional, type Pool, type Database } from '../../platform/db.ts';
 type Id = { id: string };
 
+export type Place = { roomId: string } | { groupId: string };
+function location(place: Place) {
+  return 'roomId' in place ? { column: 'room_id', value: place.roomId } : { column: 'group_id', value: place.groupId };
+}
+
 function methods(db: Database) {
   return {
     // Erases what the user had already deleted and locks what stays, in lock order.
@@ -14,7 +19,7 @@ function methods(db: Database) {
       const rows = async (sql: string) => (await db.query(sql, [userId])).rows;
       // Reactions and votes name only the room: what they point to is usually somebody else's.
       return {
-        messages: await rows(`SELECT id,room_id AS "roomId",body,created_at AS "createdAt",deleted_at AS "deletedAt"
+        messages: await rows(`SELECT id,group_id AS "groupId",room_id AS "roomId",body,created_at AS "createdAt",deleted_at AS "deletedAt"
           FROM room_messages WHERE sender_user_id=$1 ORDER BY created_at,id`),
         questions: await rows(`SELECT id,room_id AS "roomId",body,is_anonymous AS "isAnonymous",created_at AS "createdAt",
           deleted_at AS "deletedAt" FROM questions WHERE author_user_id=$1 ORDER BY created_at,id`),
@@ -29,27 +34,29 @@ function methods(db: Database) {
         VALUES($1,$2,$3,$4,$5) RETURNING id`, [roomId,sessionId,userId,body,anonymous]);
     },
     async reportedContent(type: 'question' | 'message', id: string) {
-      const result = await db.query<{ roomId: string; authorUserId: string | null; text: string; isAnonymous: boolean }>(
+      const result = await db.query<{ roomId: string | null; groupId: string | null; authorUserId: string | null; text: string; isAnonymous: boolean }>(
         type === 'question'
-          ? `SELECT room_id AS "roomId",author_user_id AS "authorUserId",body AS text,is_anonymous AS "isAnonymous"
+          ? `SELECT room_id AS "roomId",NULL AS "groupId",author_user_id AS "authorUserId",body AS text,is_anonymous AS "isAnonymous"
              FROM questions WHERE id=$1`
-          : `SELECT room_id AS "roomId",sender_user_id AS "authorUserId",body AS text,false AS "isAnonymous"
+          : `SELECT room_id AS "roomId",group_id AS "groupId",sender_user_id AS "authorUserId",body AS text,false AS "isAnonymous"
              FROM room_messages WHERE id=$1`, [id]);
       return result.rows[0] ?? null;
     },
-    messageLink(roomId: string, id: string) {
+    messageLink(place: Place, id: string) {
+      const {column,value} = location(place);
       return db.query<{ question_id: string | null; session_id: string | null }>(
-        'SELECT question_id,session_id FROM room_messages WHERE room_id=$1 AND id=$2', [roomId,id]);
+        `SELECT question_id,session_id FROM room_messages WHERE ${column}=$1 AND id=$2`, [value,id]);
     },
     async isSender(id: string, userId: string) {
       return !!(await db.query('SELECT 1 FROM room_messages WHERE id=$1 AND sender_user_id=$2', [id,userId])).rowCount;
     },
-    async deleteMessage(roomId: string, id: string, hide = false) {
+    async deleteMessage(place: Place, id: string, hide = false) {
+      const {column,value} = location(place);
       const result = await db.query<{ question_id: string | null }>(`UPDATE room_messages SET deleted_at=clock_timestamp(),
         hidden_at=CASE WHEN $3 THEN clock_timestamp() END
-        WHERE room_id=$1 AND id=$2 AND deleted_at IS NULL RETURNING question_id`, [roomId,id,hide]);
+        WHERE ${column}=$1 AND id=$2 AND deleted_at IS NULL RETURNING question_id`, [value,id,hide]);
       if (!hide && !result.rowCount)
-        await db.query('UPDATE room_messages SET hidden_at=NULL WHERE room_id=$1 AND id=$2 AND hidden_at IS NOT NULL',[roomId,id]);
+        await db.query(`UPDATE room_messages SET hidden_at=NULL WHERE ${column}=$1 AND id=$2 AND hidden_at IS NOT NULL`,[value,id]);
       return result;
     },
     async deleteQuestion(id: string, hide = false) {
@@ -63,18 +70,19 @@ function methods(db: Database) {
       await db.query('UPDATE room_messages SET question_id=NULL WHERE question_id=$1', [id]);
       return true;
     },
-    async lockContent(roomId: string, type: 'question'|'message', id: string) {
+    async lockContent(place: Place, type: 'question'|'message', id: string) {
+      const {column,value} = location(place);
       if (type === 'question') {
-        await db.query('SELECT id FROM questions WHERE room_id=$1 AND id=$2 FOR NO KEY UPDATE',[roomId,id]);
+        await db.query('SELECT id FROM questions WHERE room_id=$1 AND id=$2 FOR NO KEY UPDATE',[value,id]);
       } else {
-        const link = (await this.messageLink(roomId,id)).rows[0];
+        const link = (await this.messageLink(place,id)).rows[0];
         if (link?.question_id) await db.query('SELECT id FROM questions WHERE id=$1 FOR NO KEY UPDATE',[link.question_id]);
-        await db.query('SELECT id FROM room_messages WHERE room_id=$1 AND id=$2 FOR NO KEY UPDATE',[roomId,id]);
+        await db.query(`SELECT id FROM room_messages WHERE ${column}=$1 AND id=$2 FOR NO KEY UPDATE`,[value,id]);
       }
       return (await db.query<{ hidden: boolean; deleted: boolean }>(type === 'question'
         ? 'SELECT hidden_at IS NOT NULL AS hidden,deleted_at IS NOT NULL AS deleted FROM questions WHERE room_id=$1 AND id=$2'
-        : 'SELECT hidden_at IS NOT NULL AS hidden,deleted_at IS NOT NULL AS deleted FROM room_messages WHERE room_id=$1 AND id=$2',
-      [roomId,id])).rows[0];
+        : `SELECT hidden_at IS NOT NULL AS hidden,deleted_at IS NOT NULL AS deleted FROM room_messages WHERE ${column}=$1 AND id=$2`,
+      [value,id])).rows[0];
     },
     restoreContent(type: 'question'|'message', id: string) {
       return db.query(type === 'question'
@@ -141,7 +149,8 @@ function methods(db: Database) {
       );
     },
     // Compared in SQL: a Date would cut created_at to milliseconds and skip or repeat messages.
-    messages(roomId: string, limit: number, before?: string) {
+    messages(place: Place, limit: number, before?: string) {
+      const {column,value} = location(place);
       return db.query<
         Id & {
           body: string;
@@ -160,18 +169,22 @@ function methods(db: Database) {
           rm.created_at,
           rm.sender_user_id
         FROM room_messages rm
-        WHERE rm.room_id = $1
+        WHERE rm.${column} = $1
           AND rm.deleted_at IS NULL
           AND ($3::uuid IS NULL
-            OR (rm.created_at, rm.id) < (SELECT created_at, id FROM room_messages WHERE id = $3))
+            OR (rm.created_at, rm.id) < (SELECT created_at, id FROM room_messages WHERE id = $3 AND ${column}=$1))
         ORDER BY rm.created_at DESC, rm.id DESC
         LIMIT $2
       `,
-        [roomId, limit, before],
+        [value, limit, before],
       );
     },
-    inRoom(roomId: string, messageId: string) {
-      return db.query<Id>('SELECT id FROM room_messages WHERE room_id=$1 AND id=$2', [roomId, messageId]);
+    mentions(ids: string[]) {
+      return db.query<{message_id:string; user_id:string}>(
+        'SELECT message_id,user_id FROM message_mentions WHERE message_id=ANY($1) ORDER BY user_id',[ids]);
+    },
+    addMentions(id: string, ids: string[]) {
+      return db.query('INSERT INTO message_mentions(message_id,user_id) SELECT $1,unnest($2::uuid[])',[id,ids]);
     },
     knowledgeFeed(roomIds: string[]) {
       return db.query<
@@ -199,20 +212,21 @@ function methods(db: Database) {
       );
     },
     // No row back means this sender has already used the client id.
-    persistChat(roomId: string, sessionId: string, userId: string, body: string, clientMessageId?: string, questionId?: string) {
+    persistChat(place: Place, sessionId: string | null, userId: string, body: string, clientMessageId?: string, questionId?: string) {
+      const {column,value} = location(place);
       return db.query<{ id: string; created_at: Date }>(
-        `INSERT INTO room_messages (room_id, session_id, sender_user_id, message_type, body, client_message_id, question_id)
+        `INSERT INTO room_messages (${column}, session_id, sender_user_id, message_type, body, client_message_id, question_id)
          VALUES ($1, $2, $3, 'text', $4, $5, $6)
          ON CONFLICT (sender_user_id, client_message_id) WHERE client_message_id IS NOT NULL DO NOTHING
          RETURNING id, created_at`,
-        [roomId, sessionId, userId, body, clientMessageId, questionId],
+        [value, sessionId, userId, body, clientMessageId, questionId],
       );
     },
     byClientId(userId: string, clientMessageId: string) {
       return db.query<
-        Id & { question_id: string | null; room_id: string; session_id: string; body: string; created_at: Date; deleted_at: Date | null }
+        Id & { question_id: string | null; room_id: string | null; group_id: string | null; session_id: string | null; body: string; created_at: Date; deleted_at: Date | null }
       >(
-        `SELECT id, question_id, room_id, session_id, body, created_at, deleted_at FROM room_messages
+        `SELECT id, question_id, room_id, group_id, session_id, body, created_at, deleted_at FROM room_messages
          WHERE sender_user_id=$1 AND client_message_id=$2`,
         [userId, clientMessageId],
       );

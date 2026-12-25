@@ -59,8 +59,8 @@ export function canSend(level: Access, role: { isHost: boolean; isLurker: boolea
 }
 
 export function canReport(room: Parameters<typeof canEnter>[0], userId: string, memberStatus?: string,
-  isGroupMember = false) {
-  if (room && memberStatus) return null;
+  isGroupMember = false, watching = false) {
+  if (room && (memberStatus || (watching && isOpen(room)))) return null;
   return canEnter(room, { userId, memberStatus, isGroupMember, invite: 'none', silent: true, inside: false, insideCount: 0 });
 }
 

@@ -85,6 +85,12 @@ export function createSocketHandlers(
     return [...people.values()];
   }
 
+  // In the room now as a viewer, on their own right: an admin's pass gives no right to write.
+  function watching(roomId: string, userId: string) {
+    return members(roomId).some(({ data }) =>
+      data.ready && data.isLurker && !data.passViewer && data.user.id === userId);
+  }
+
   function viewers(roomId: string) {
     return groupTiles(tabs(roomId), [], new Map()).viewerCount;
   }
@@ -327,7 +333,7 @@ export function createSocketHandlers(
   }
 
   return {
-    registerSocket, visible, announce, removeSockets, announceClosed, controller, refreshAll,
+    registerSocket, watching, visible, announce, removeSockets, announceClosed, controller, refreshAll,
     async memberChanged(roomId: string, userId: string) {
       await memberChanged(roomId, userId);
       await refresh(roomId);

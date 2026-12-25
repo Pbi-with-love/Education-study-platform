@@ -91,9 +91,9 @@ export function createQuestionService(repo: DiscussionRepository, identity: Pick
     });
   }
 
-  function answer(sender: Sender, id: string, insert: (client: Client) => Promise<{id: string; created_at: Date} | undefined>) {
+  function answer<T>(sender: Sender, id: string, insert: (client: Client, tx: Database) => Promise<T | undefined>) {
     return command(sender, id, async (client, tx) => {
-      const row = await insert(client);
+      const row = await insert(client, tx);
       if (row) return { row, question: (await load(sender.sessionId, id, tx))[0] };
     }, 'chat');
   }
@@ -111,23 +111,10 @@ export function createQuestionService(repo: DiscussionRepository, identity: Pick
     }, 'delete');
   }
 
-  function deleteMessage(sender: Sender, id: string) {
-    const { roomId, sessionId } = sender;
-    return command(sender, undefined, async (client, tx, userId) => {
-      const link = (await client.messageLink(roomId, id)).rows[0];
-      if (!link) throw new AppError('MESSAGE_NOT_FOUND', 'Message not found.', 404);
-      if (link.question_id && link.session_id)
-        await client.lockQuestion(roomId, link.session_id, link.question_id, true);
-      if (!await allowed(sender, await client.isSender(id, userId), tx))
-        throw new AppError('NOT_YOUR_MESSAGE', 'You cannot delete this message.', 403);
-      const changed = (await client.deleteMessage(roomId, id)).rows[0];
-      if (!changed) return;
-      const question = changed.question_id && link.session_id === sessionId
-        ? (await load(sessionId, changed.question_id, tx))[0] : undefined;
-      return { question };
-    }, 'message');
+  function messageCommand<T>(sender: Sender, work: (client: Client, tx: Database, userId: string) => Promise<T>) {
+    return command(sender, undefined, work, 'message');
   }
 
-  return { load, deleteQuestion, deleteMessage, ask, vote, accept, answer, roomQuestions, questionCounts: repo.questionCounts };
+  return { load, deleteQuestion, messageCommand, ask, vote, accept, answer, roomQuestions, questionCounts: repo.questionCounts };
 }
 export type QuestionService = ReturnType<typeof createQuestionService>;
