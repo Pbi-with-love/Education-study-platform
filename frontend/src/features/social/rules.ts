@@ -7,6 +7,7 @@ import type {
   PublicNote,
   SocialProfile,
 } from '@nexus/contracts';
+import { formatDateLabel } from '../../lib/date';
 import { formatMinutes } from '../progress';
 
 export interface FeedPostCard {
@@ -181,11 +182,7 @@ export interface EmptySuggestionsResult {
   nextLine: string | null;
 }
 
-export function formatDateLabel(iso: string): string {
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return iso;
-  return date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
-}
+export { formatDateLabel };
 
 export function nextSuggestionsLine(nextAt: string | null): string | null {
   return nextAt ? `New suggestions from ${formatDateLabel(nextAt)}.` : null;

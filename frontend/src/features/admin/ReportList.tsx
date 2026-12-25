@@ -77,7 +77,7 @@ export const ReportList: React.FC<ReportListProps> = ({ reports, onAction }) => 
                   </span>
                 </Fact>
               )}
-              {report.group && <Fact term="Group">{report.group.name}</Fact>}
+              {report.group?.name && <Fact term="Group">{report.group.name}</Fact>}
               {report.status !== 'open' && (
                 <>
                   <Fact term="Handled by">{report.handledBy?.displayName ?? 'Deleted account'}</Fact>

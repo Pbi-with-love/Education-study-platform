@@ -104,6 +104,7 @@ type RoomPreview = NonNullable<RoomPreviewResponse['preview']>;
 
 export function fixturePreview(
   overrides: {
+    roomId?: string;
     join?: EntryDecision;
     silent?: EntryDecision;
     preview?: Partial<RoomPreview> | null;
@@ -111,7 +112,7 @@ export function fixturePreview(
 ): RoomPreviewResponse {
   return {
     ok: true,
-    roomId: fixturePublicRoom.id,
+    roomId: overrides.roomId ?? fixturePublicRoom.id,
     join: overrides.join ?? { allowed: true, code: null },
     silent: overrides.silent ?? { allowed: true, code: null },
     preview:

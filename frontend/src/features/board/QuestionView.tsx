@@ -378,48 +378,53 @@ export const QuestionView: React.FC<QuestionViewProps> = ({ id, onWithdrawn }) =
           </section>
         )}
 
-        <section className="space-y-4">
-          <h3 className="text-xl font-display font-bold text-fg">
-            {acceptedAnswer ? 'Other answers' : 'Answers'}
-          </h3>
+        {(!acceptedAnswer ||
+          otherAnswers.length > 0 ||
+          query.hasNextPage ||
+          query.isFetchNextPageError) && (
+          <section className="space-y-4">
+            <h3 className="text-xl font-display font-bold text-fg">
+              {acceptedAnswer ? 'Other answers' : 'Answers'}
+            </h3>
 
-          {otherAnswers.length === 0 ? (
-            !acceptedAnswer && (
-              <Card>
-                <p className="text-sm text-fg-muted max-w-prose">No answers yet.</p>
-              </Card>
-            )
-          ) : (
-            <div className="space-y-4">
-              {otherAnswers.map((answer) => (
-                <div key={answer.id} data-row>
-                  <AnswerItem answer={answer} menu={buildAnswerMenu(answer)} />
-                </div>
-              ))}
-            </div>
-          )}
-
-          {query.isFetchNextPageError ? (
-            <LoadFailed
-              message="Could not load this. Try again."
-              onRetry={() => void query.fetchNextPage()}
-              isRetrying={query.isFetchingNextPage}
-            />
-          ) : (
-            query.hasNextPage && (
-              <div>
-                <Button
-                  type="button"
-                  variant="secondary"
-                  disabled={query.isFetchingNextPage}
-                  onClick={() => void query.fetchNextPage()}
-                >
-                  {query.isFetchingNextPage ? 'Loading...' : 'Load more'}
-                </Button>
+            {otherAnswers.length === 0 ? (
+              !acceptedAnswer && (
+                <Card>
+                  <p className="text-sm text-fg-muted max-w-prose">No answers yet.</p>
+                </Card>
+              )
+            ) : (
+              <div className="space-y-4">
+                {otherAnswers.map((answer) => (
+                  <div key={answer.id} data-row>
+                    <AnswerItem answer={answer} menu={buildAnswerMenu(answer)} />
+                  </div>
+                ))}
               </div>
-            )
-          )}
-        </section>
+            )}
+
+            {query.isFetchNextPageError ? (
+              <LoadFailed
+                message="Could not load this. Try again."
+                onRetry={() => void query.fetchNextPage()}
+                isRetrying={query.isFetchingNextPage}
+              />
+            ) : (
+              query.hasNextPage && (
+                <div>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    disabled={query.isFetchingNextPage}
+                    onClick={() => void query.fetchNextPage()}
+                  >
+                    {query.isFetchingNextPage ? 'Loading...' : 'Load more'}
+                  </Button>
+                </div>
+              )
+            )}
+          </section>
+        )}
       </div>
 
       <section className="space-y-4">

@@ -13,12 +13,13 @@ import { useSession } from './session';
 const AdminPages: React.FC = () => {
   const { pathname } = useLocation();
   const navigate = useNavigate();
-  const { currentUser, reloadUser } = useSession();
+  const { currentUser, dropAdminRole } = useSession();
 
   const handleRoleGivenUp = useCallback(() => {
+    if (currentUser) dropAdminRole(currentUser.id);
     void navigate('/explore');
-    void reloadUser().then(() => toast('You are no longer an admin.'));
-  }, [navigate, reloadUser]);
+    toast('You are no longer an admin.');
+  }, [currentUser, dropAdminRole, navigate]);
 
   const content = matchPath('/admin/people', pathname) ? (
     <People myUserId={currentUser?.id ?? ''} onRoleGivenUp={handleRoleGivenUp} />

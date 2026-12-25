@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import type { Group, GroupRole, RoomReportsResponse } from '@nexus/contracts';
+import type { Group, GroupMessage, GroupRole, RoomReportsResponse } from '@nexus/contracts';
 import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
 import { ConfirmDialog, type ConfirmResult } from '../../components/ui/confirm-dialog';
@@ -14,6 +14,7 @@ interface GroupReportsDialogProps {
   group: Group;
   myUserId: string;
   role: GroupRole;
+  messages: readonly GroupMessage[];
   reports: readonly ReportItem[];
   isLoading: boolean;
   error: string;
@@ -34,6 +35,7 @@ export const GroupReportsDialog: React.FC<GroupReportsDialogProps> = ({
   group,
   myUserId,
   role,
+  messages,
   reports,
   isLoading,
   error,
@@ -45,6 +47,7 @@ export const GroupReportsDialog: React.FC<GroupReportsDialogProps> = ({
 }) => {
   const [nestedConfirm, setNestedConfirm] = useState<NestedConfirm>(null);
   const listRef = useRef<HTMLUListElement | null>(null);
+  const messageIds = new Set(messages.map((m) => m.id));
 
   useEffect(() => {
     if (!open) {
@@ -88,7 +91,8 @@ export const GroupReportsDialog: React.FC<GroupReportsDialogProps> = ({
                 const targetMember = person
                   ? group.members.find((m) => m.userId === person.userId)
                   : undefined;
-                const canDelete = report.targetType === 'message';
+                const canDelete =
+                  report.targetType === 'message' && messageIds.has(report.targetId);
                 const canRemove = Boolean(
                   person &&
                     targetMember &&

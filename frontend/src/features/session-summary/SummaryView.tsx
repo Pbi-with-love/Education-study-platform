@@ -15,6 +15,7 @@ import {
 import type { SessionSummary } from '@nexus/contracts';
 import { Button } from '../../components/ui/button';
 import { Card } from '../../components/ui/card';
+import { formatDateLabel } from '../../lib/date';
 import { errorText } from '../../lib/errors';
 
 export interface SummaryViewProps {
@@ -31,16 +32,6 @@ function getErrorCode(err: unknown): string | undefined {
     return typeof code === 'string' ? code : undefined;
   }
   return undefined;
-}
-
-function formatSessionDate(iso: string): string {
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return iso;
-  return date.toLocaleDateString(undefined, {
-    year: 'numeric',
-    month: 'short',
-    day: 'numeric',
-  });
 }
 
 function getInitials(name: string): string {
@@ -133,7 +124,7 @@ export const SummaryView: React.FC<SummaryViewProps> = ({
               </h3>
               <p className="text-xs text-fg-muted flex items-center gap-2 shrink-0">
                 <Calendar size={16} aria-hidden="true" />
-                <span>{formatSessionDate(summary.startedAt)}</span>
+                <span>{formatDateLabel(summary.startedAt)}</span>
               </p>
             </div>
 

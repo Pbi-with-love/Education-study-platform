@@ -44,13 +44,32 @@ const StudyRoom: React.FC<StudyRoomProps> = ({
   const [showPomodoroMenu, setShowPomodoroMenu] = useState(false);
   const [autoOpenInvite, setAutoOpenInvite] = useState(false);
   const [createError, setCreateError] = useState('');
+  const [isAdminEntering, setIsAdminEntering] = useState(false);
   const creatingRoomRef = useRef(false);
+  const adminEntryGenRef = useRef(0);
+  const adminEntryInFlightRef = useRef(false);
 
   const setErrorMessage = roomCtx.setErrorMessage;
+  const cancelPendingJoin = roomCtx.cancelPendingJoin;
   useEffect(() => {
     setErrorMessage('');
     setCreateError('');
   }, [setErrorMessage, urlRoomId]);
+
+  useEffect(() => {
+    if (!isActive) {
+      adminEntryGenRef.current += 1;
+      adminEntryInFlightRef.current = false;
+      setIsAdminEntering(false);
+      cancelPendingJoin();
+    }
+    return () => {
+      adminEntryGenRef.current += 1;
+      adminEntryInFlightRef.current = false;
+      setIsAdminEntering(false);
+      cancelPendingJoin();
+    };
+  }, [cancelPendingJoin, isActive, urlRoomId]);
 
   useEffect(() => {
     if (!roomCtx.room) {
@@ -112,12 +131,32 @@ const StudyRoom: React.FC<StudyRoomProps> = ({
 
   // Here and not in the dialog: the 5 s preview may take the button away while this runs.
   async function handleAdminEntry(roomId: string, reason: string): Promise<string | null> {
+    if (adminEntryInFlightRef.current) return null;
+    adminEntryInFlightRef.current = true;
+    setIsAdminEntering(true);
+    const myGen = ++adminEntryGenRef.current;
     try {
       await enterRoomAsAdmin(roomId, reason);
     } catch (error) {
+      if (adminEntryGenRef.current === myGen) {
+        adminEntryInFlightRef.current = false;
+        setIsAdminEntering(false);
+      }
       return errorText(error);
     }
-    void handleEnterRoom(roomId, true, undefined, inviteCode, true);
+    if (adminEntryGenRef.current !== myGen) {
+      if (adminEntryInFlightRef.current) {
+        adminEntryInFlightRef.current = false;
+        setIsAdminEntering(false);
+      }
+      return null;
+    }
+    void handleEnterRoom(roomId, true, undefined, inviteCode, true).finally(() => {
+      if (adminEntryGenRef.current === myGen) {
+        adminEntryInFlightRef.current = false;
+        setIsAdminEntering(false);
+      }
+    });
     return null;
   }
 
@@ -181,7 +220,7 @@ const StudyRoom: React.FC<StudyRoomProps> = ({
                 ? 'not-found'
                 : 'failed'
           }
-          isJoining={roomCtx.isJoiningRoom !== null}
+          isJoining={roomCtx.isJoiningRoom !== null || isAdminEntering}
           errorMessage={roomCtx.errorMessage}
           onRetry={() => void previewQuery.refetch()}
           onJoin={(roomId, camera, microphone) =>
@@ -197,6 +236,9 @@ const StudyRoom: React.FC<StudyRoomProps> = ({
               : undefined
           }
           onBackToRooms={() => {
+            adminEntryGenRef.current += 1;
+            adminEntryInFlightRef.current = false;
+            setIsAdminEntering(false);
             roomCtx.cancelPendingJoin();
             setErrorMessage('');
             onBackToRooms?.();
