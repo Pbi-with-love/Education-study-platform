@@ -98,7 +98,7 @@ describe('LiveProvider (<App />)', () => {
     expect(pool.openSockets()).toHaveLength(0);
 
     await user.type(screen.getByPlaceholderText('you@example.com'), fixtureUser.email);
-    await user.type(screen.getByPlaceholderText('Minimum 8 characters'), 'password123');
+    await user.type(screen.getByLabelText('Password'), 'password123');
     await user.click(screen.getByRole('button', { name: /Sign in/i }));
 
     expect(await screen.findByText('Explore the Network')).toBeInTheDocument();
@@ -117,7 +117,7 @@ describe('LiveProvider (<App />)', () => {
     expect(pool.openSockets()).toHaveLength(0);
 
     await user.type(screen.getByPlaceholderText('you@example.com'), fixtureUser.email);
-    await user.type(screen.getByPlaceholderText('Minimum 8 characters'), 'password123');
+    await user.type(screen.getByLabelText('Password'), 'password123');
     await user.click(screen.getByRole('button', { name: /Create account/i }));
 
     await waitFor(() => expect(pool.openSockets()).toHaveLength(1));
@@ -149,7 +149,7 @@ describe('LiveProvider (<App />)', () => {
     // Log in as a different user -> new socket with new token
     await user.click(screen.getByRole('button', { name: /^Login$/i }));
     await user.type(screen.getByPlaceholderText('you@example.com'), fixtureOtherUser.email);
-    await user.type(screen.getByPlaceholderText('Minimum 8 characters'), 'password123');
+    await user.type(screen.getByLabelText('Password'), 'password123');
     await user.click(screen.getByRole('button', { name: /Sign in/i }));
 
     expect(await screen.findByText('Explore the Network')).toBeInTheDocument();

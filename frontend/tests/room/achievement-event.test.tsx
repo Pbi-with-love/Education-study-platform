@@ -200,7 +200,7 @@ describe('achievement:unlocked socket event (<App />)', () => {
     // Log in user 2 on the same tab
     await user.click(screen.getByRole('button', { name: /^Login$/i }));
     await user.type(screen.getByPlaceholderText('you@example.com'), fixtureOtherUser.email);
-    await user.type(screen.getByPlaceholderText('Minimum 8 characters'), 'password123');
+    await user.type(screen.getByLabelText('Password'), 'password123');
     await user.click(screen.getByRole('button', { name: /Sign in/i }));
     expect(await screen.findByText('Explore the Network')).toBeInTheDocument();
 

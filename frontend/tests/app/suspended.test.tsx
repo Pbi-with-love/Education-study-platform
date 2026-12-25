@@ -47,7 +47,7 @@ const roomsAsked = () => stub.calls.filter((call) => call.method === 'GET' && ca
 
 async function signIn(user: ReturnType<typeof userEvent.setup>) {
   await user.type(screen.getByPlaceholderText('you@example.com'), 'alex@example.com');
-  await user.type(screen.getByPlaceholderText('Minimum 8 characters'), 'password123');
+  await user.type(screen.getByLabelText('Password'), 'password123');
   await user.click(screen.getByRole('button', { name: /Sign in/i }));
 }
 

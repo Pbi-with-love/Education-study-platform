@@ -75,7 +75,7 @@ describe('Onboarding flow (spec 030)', () => {
 
     await user.type(screen.getByPlaceholderText('Alex Rivera'), 'Alex Rivera');
     await user.type(screen.getByPlaceholderText('you@example.com'), 'alex@example.com');
-    await user.type(screen.getByPlaceholderText('Minimum 8 characters'), 'password123');
+    await user.type(screen.getByLabelText('Password'), 'password123');
     await user.click(screen.getByRole('button', { name: /Create Account/i }));
 
     expect(await screen.findByText('What do you study?')).toBeInTheDocument();
@@ -113,7 +113,7 @@ describe('Onboarding flow (spec 030)', () => {
 
     await user.type(screen.getByPlaceholderText('Alex Rivera'), 'Alex Rivera');
     await user.type(screen.getByPlaceholderText('you@example.com'), 'alex@example.com');
-    await user.type(screen.getByPlaceholderText('Minimum 8 characters'), 'password123');
+    await user.type(screen.getByLabelText('Password'), 'password123');
     await user.click(screen.getByRole('button', { name: /Create Account/i }));
 
     await waitFor(() => {
@@ -129,7 +129,7 @@ describe('Onboarding flow (spec 030)', () => {
     renderAt('/login');
     await screen.findByRole('button', { name: /Sign in/i });
     await user.type(screen.getByPlaceholderText('you@example.com'), 'alex@example.com');
-    await user.type(screen.getByPlaceholderText('Minimum 8 characters'), 'password123');
+    await user.type(screen.getByLabelText('Password'), 'password123');
     await user.click(screen.getByRole('button', { name: /Sign in/i }));
 
     expect(await screen.findByText('Explore the Network')).toBeInTheDocument();

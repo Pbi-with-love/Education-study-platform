@@ -189,7 +189,7 @@ test.describe('Screenshots capture (Spec 031b)', () => {
     });
     await page.goto('/login');
     await page.getByPlaceholder('you@example.com').fill('alex@example.com');
-    await page.getByPlaceholder('Minimum 8 characters').fill('wrongpass123');
+    await page.getByLabel('Password').fill('wrongpass123');
     await page.getByRole('button', { name: /Sign in/i }).click();
     await expect(page.getByRole('alert')).toBeVisible();
     await captureSizes(page, 'login-error', true);
@@ -198,7 +198,7 @@ test.describe('Screenshots capture (Spec 031b)', () => {
   test('register', async ({ page }) => {
     test.skip(!shouldRun('register'));
     await page.goto('/register');
-    await expect(page.getByText('Create your identity')).toBeVisible();
+    await expect(page.getByText('Create your account')).toBeVisible();
     await captureSizes(page, 'register', true);
   });
 

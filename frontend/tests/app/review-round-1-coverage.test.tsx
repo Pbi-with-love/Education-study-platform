@@ -210,7 +210,7 @@ describe('Spec 030 review round 1: missing coverage tests', () => {
     // Second user logs in cleanly in the same app instance
     await user.click(screen.getByRole('button', { name: /^Login$/i }));
     await user.type(screen.getByPlaceholderText('you@example.com'), 'maya@example.com');
-    await user.type(screen.getByPlaceholderText('Minimum 8 characters'), 'password123');
+    await user.type(screen.getByLabelText('Password'), 'password123');
     await user.click(screen.getByRole('button', { name: /Sign in/i }));
 
     expect(await screen.findByText('Maya Chen')).toBeInTheDocument();

@@ -123,7 +123,7 @@ describe('UI Menu, Tabs, Tooltip, and aria-pressed (Spec 021)', () => {
     expect(screen.getByRole('tabpanel')).toContainElement(screen.getByText('Welcome back'));
 
     await user.type(screen.getByPlaceholderText('you@example.com'), 'alex@example.com');
-    await user.type(screen.getByPlaceholderText('Minimum 8 characters'), 'password123');
+    await user.type(screen.getByLabelText('Password'), 'password123');
 
     loginTab.focus();
     await user.keyboard('{ArrowRight}');
@@ -131,9 +131,9 @@ describe('UI Menu, Tabs, Tooltip, and aria-pressed (Spec 021)', () => {
     expect(registerTab).toHaveAttribute('aria-selected', 'true');
     expect(loginTab).toHaveAttribute('aria-selected', 'false');
     expect(document.activeElement).toBe(registerTab);
-    expect(screen.getByRole('tabpanel')).toContainElement(screen.getByText('Create your identity'));
+    expect(screen.getByRole('tabpanel')).toContainElement(screen.getByText('Create your account'));
     expect(screen.getByPlaceholderText('you@example.com')).toHaveValue('alex@example.com');
-    expect(screen.getByPlaceholderText('Minimum 8 characters')).toHaveValue('password123');
+    expect(screen.getByLabelText('Password')).toHaveValue('password123');
 
     await user.keyboard('{ArrowLeft}');
     expect(loginTab).toHaveAttribute('aria-selected', 'true');

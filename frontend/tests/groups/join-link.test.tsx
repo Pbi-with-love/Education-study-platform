@@ -199,7 +199,7 @@ describe('logged out', () => {
       await user.type(screen.getByPlaceholderText('Alex Rivera'), 'Alex Rivera');
     }
     await user.type(screen.getByPlaceholderText('you@example.com'), 'alex@example.com');
-    await user.type(screen.getByPlaceholderText('Minimum 8 characters'), 'password123');
+    await user.type(screen.getByLabelText('Password'), 'password123');
     await user.click(screen.getByRole('button', { name: register ? /Create Account/i : /Sign in/i }));
   }
 

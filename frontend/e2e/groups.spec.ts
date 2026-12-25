@@ -71,7 +71,7 @@ async function atAllSizes(page: Page, name: string) {
 async function signIn(page: Page, target: string) {
   await page.goto(target);
   await page.getByPlaceholder('you@example.com').fill('alex@example.com');
-  await page.getByPlaceholder('Minimum 8 characters').fill('password123');
+  await page.getByLabel('Password').fill('password123');
   await page.getByRole('button', { name: /Sign in/i }).click();
 }
 
@@ -190,7 +190,7 @@ test('a link works logged out: register, join, no code left', async ({ page }) =
   await page.getByRole('tab', { name: /Register/i }).click();
   await page.getByPlaceholder('Alex Rivera').fill('Alex Rivera');
   await page.getByPlaceholder('you@example.com').fill('alex@example.com');
-  await page.getByPlaceholder('Minimum 8 characters').fill('password123');
+  await page.getByLabel('Password').fill('password123');
   await page.getByRole('button', { name: /Create Account/i }).click();
   await expect(page.getByRole('button', { name: 'Join group' })).toBeVisible();
   await atAllSizes(page, 'join');
@@ -356,7 +356,7 @@ test('F5 keeps the code on the login and on the join page', async ({ page }) => 
   await expect(page.getByPlaceholder('you@example.com')).toBeVisible();
   await page.reload();
   await page.getByPlaceholder('you@example.com').fill('alex@example.com');
-  await page.getByPlaceholder('Minimum 8 characters').fill('password123');
+  await page.getByLabel('Password').fill('password123');
   await page.getByRole('button', { name: /Sign in/i }).click();
   await expect(page.getByRole('button', { name: 'Join group' })).toBeVisible();
   await page.reload();

@@ -11,7 +11,7 @@ async function loginToExplore(page: Page) {
   await page.getByRole('button', { name: /^Login$/i }).click();
   await expect(page.getByText('Welcome back')).toBeVisible();
   await page.getByPlaceholder('you@example.com').fill('alex@example.com');
-  await page.getByPlaceholder('Minimum 8 characters').fill('password123');
+  await page.getByLabel('Password').fill('password123');
   await page.getByRole('button', { name: /Sign in/i }).click();
   await expect(page.getByText('Explore the Network')).toBeVisible();
 }
