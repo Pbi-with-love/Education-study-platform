@@ -1,4 +1,5 @@
 import { act, screen, waitFor } from '@testing-library/react';
+import { MemoryRouter } from 'react-router';
 import userEvent from '@testing-library/user-event';
 import { toast } from 'sonner';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -44,7 +45,7 @@ describe('Spec 030 review round 1: behaviour, look, cleanup', () => {
       body: { ok: false, code: 'INTERNAL', message: 'Metrics down' },
     });
 
-    render(<Profile currentUser={fixtureUser} />);
+    render(<Profile currentUser={fixtureUser} />, { wrapper: MemoryRouter });
 
     expect(await screen.findByText('Alex Rivera')).toBeInTheDocument();
     expect(await screen.findAllByText('Not loaded')).toHaveLength(2);
@@ -91,7 +92,7 @@ describe('Spec 030 review round 1: behaviour, look, cleanup', () => {
       },
     }));
 
-    render(<Profile currentUser={fixtureUser} />);
+    render(<Profile currentUser={fixtureUser} />, { wrapper: MemoryRouter });
     await user.click(await screen.findByRole('button', { name: /Edit Neural Profile/i }));
 
     const headlineInput = screen.getByLabelText('Headline');
@@ -210,7 +211,7 @@ describe('Spec 030 review round 1: behaviour, look, cleanup', () => {
     expect(await screen.findByText('Minutes per day, last seven days')).toBeInTheDocument();
     unmount();
 
-    render(<Profile currentUser={fixtureUser} />);
+    render(<Profile currentUser={fixtureUser} />, { wrapper: MemoryRouter });
     const topicsHeading = await screen.findByRole('heading', { name: 'Topics' });
     expect(topicsHeading.closest('[data-slot="card"]')).not.toBeNull();
     void scrollSpy;

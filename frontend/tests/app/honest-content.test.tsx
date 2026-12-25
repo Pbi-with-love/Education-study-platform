@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import { MemoryRouter } from 'react-router';
 import path from 'node:path';
 import React from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -260,7 +261,7 @@ describe('honest content (spec 031)', () => {
 
         const { container } = render(
           <QueryClientProvider client={queryClient}>
-            <Profile currentUser={fixtureUser} />
+            <MemoryRouter><Profile currentUser={fixtureUser} /></MemoryRouter>
           </QueryClientProvider>,
         );
 

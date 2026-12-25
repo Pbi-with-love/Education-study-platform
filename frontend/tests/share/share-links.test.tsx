@@ -1,4 +1,5 @@
 import React from 'react';
+import { MemoryRouter } from 'react-router';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { focusManager } from '@tanstack/react-query';
 import userEvent from '@testing-library/user-event';
@@ -22,7 +23,7 @@ it('starts blank, previews choices, and uses the server answer after a single PO
   stub.setRoute('GET', path, { body: shareList }, { body: { shares: [madeFixture] } });
   let answer!: (result: StubResponse) => void;
   stub.setRoute('POST', path, () => new Promise(resolve => { answer = resolve; }));
-  render(<Profile currentUser={null} />);
+  render(<Profile currentUser={null} />, { wrapper: MemoryRouter });
   fireEvent.click(await screen.findByRole('button', { name: 'New link' }));
   const dialog = within(screen.getByRole('dialog', { name: 'New link' }));
   const make = dialog.getByRole('button', { name: 'Make link' });
@@ -55,7 +56,7 @@ it('keeps badge choices available if numbers fail and keeps the choice on the li
   stub = installAppStub();
   stub.setRoute('GET', '/api/users/metrics', { body: fixtureUserMetrics }, { status: 500, body: {} });
   stub.setRoute('POST', path, { status: 409, body: { code: 'SHARE_LIMIT' } });
-  render(<Profile currentUser={null} />);
+  render(<Profile currentUser={null} />, { wrapper: MemoryRouter });
   fireEvent.click(await screen.findByRole('button', { name: 'New link' }));
   const dialog = within(screen.getByRole('dialog'));
   expect(await dialog.findByText('Could not load your numbers.')).toBeVisible();
@@ -75,7 +76,7 @@ it('offers a selected fallback when copying fails, confirms revocation, then foc
   const next = { ...madeFixture, code: 'next' };
   stub.setRoute('GET', path, { body: { shares: [madeFixture, next] } }, { body: { shares: [next] } });
   stub.setRoute('DELETE', `${path}/${madeFixture.code}`, { body: { ok: true } });
-  render(<Profile currentUser={null} />);
+  render(<Profile currentUser={null} />, { wrapper: MemoryRouter });
   const [copy] = await screen.findAllByRole('button', { name: 'Copy link' });
   await user.click(copy);
   const field = await screen.findByRole<HTMLInputElement>('textbox', { name: 'Share link address' });
@@ -94,7 +95,7 @@ it('offers a selected fallback when copying fails, confirms revocation, then foc
 
 it('uses the same text in a preview and on the visitor page', async () => {
   stub = installAppStub();
-  const view = render(<Profile currentUser={null} />);
+  const view = render(<Profile currentUser={null} />, { wrapper: MemoryRouter });
   fireEvent.click(await screen.findByRole('button', { name: 'New link' }));
   const dialog = within(screen.getByRole('dialog'));
   const badge = fixtureUserAchievements.achievements[0];
@@ -114,7 +115,7 @@ it('uses the same text in a preview and on the visitor page', async () => {
 it('sends badges in preview order when they are checked in reverse order', async () => {
   stub = installAppStub();
   stub.setRoute('POST', path, { status: 201, body: { link: madeFixture } });
-  render(<Profile currentUser={null} />);
+  render(<Profile currentUser={null} />, { wrapper: MemoryRouter });
   fireEvent.click(await screen.findByRole('button', { name: 'New link' }));
   const dialog = within(screen.getByRole('dialog'));
   const [first, second] = fixtureUserAchievements.achievements;
@@ -135,7 +136,7 @@ it('clears number selections after an error even when metrics recover automatica
     { body: fixtureUserMetrics },
     { status: 500, body: {} },
     { body: fixtureUserMetrics });
-  render(<Profile currentUser={null} />);
+  render(<Profile currentUser={null} />, { wrapper: MemoryRouter });
   await screen.findByText('6 h');
   fireEvent.click(await screen.findByRole('button', { name: 'New link' }));
   const dialog = within(screen.getByRole('dialog'));

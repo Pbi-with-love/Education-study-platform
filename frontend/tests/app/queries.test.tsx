@@ -1,4 +1,5 @@
 import React from 'react';
+import { MemoryRouter } from 'react-router';
 import { act, render as rtlRender, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -251,7 +252,7 @@ describe('app/queries', () => {
       };
     });
 
-    render(<Profile currentUser={fixtureUser} />);
+    render(<Profile currentUser={fixtureUser} />, { wrapper: MemoryRouter });
     expect(await screen.findByText('Distributed Systems Learner')).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: /Edit Neural Profile/i }));

@@ -1,4 +1,5 @@
 import React from 'react';
+import { MemoryRouter } from 'react-router';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, expect, it } from 'vitest';
 import Profile from '../../src/pages/Profile';
@@ -39,7 +40,7 @@ it('explains who can see the desk and writes its visibility', async () => {
   const shown = { ...deskFixture, desk: { ...deskFixture.desk, isVisible: true } };
   stub.setRoute('GET', '/api/users/desk', { body: deskFixture }, { body: shown });
   stub.setRoute('PUT', '/api/users/desk', { body: shown });
-  render(<Profile currentUser={null} />);
+  render(<Profile currentUser={null} />, { wrapper: MemoryRouter });
   const toggle = await screen.findByRole('switch', { name: 'Show my desk on my page' });
   expect(toggle).toHaveAccessibleDescription(/Everyone with an account.*only while you share at least one thing/);
   expect(screen.getByRole('link', { name: 'What I share' })).toHaveAttribute('href', '/settings#sharing');

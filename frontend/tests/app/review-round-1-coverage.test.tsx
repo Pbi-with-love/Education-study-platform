@@ -1,4 +1,5 @@
 import { act, screen, waitFor } from '@testing-library/react';
+import { MemoryRouter } from 'react-router';
 import userEvent from '@testing-library/user-event';
 import { toast } from 'sonner';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -77,7 +78,7 @@ describe('Spec 030 review round 1: missing coverage tests', () => {
       status: 500,
       body: { ok: false, code: 'INTERNAL', message: 'Skills failed' },
     });
-    const first = render(<Profile currentUser={fixtureUser} />);
+    const first = render(<Profile currentUser={fixtureUser} />, { wrapper: MemoryRouter });
     expect(await screen.findByText('Could not load this.')).toBeInTheDocument();
     stub.setRoute('GET', '/api/users/skill-tree', { status: 200, body: fixtureSkillTree });
     await user.click(screen.getByRole('button', { name: 'Try again' }));
@@ -89,7 +90,7 @@ describe('Spec 030 review round 1: missing coverage tests', () => {
       status: 500,
       body: { ok: false, code: 'INTERNAL', message: 'Achievements failed' },
     });
-    const second = render(<Profile currentUser={fixtureUser} />);
+    const second = render(<Profile currentUser={fixtureUser} />, { wrapper: MemoryRouter });
     expect(await screen.findByText('Could not load this.')).toBeInTheDocument();
     stub.setRoute('GET', '/api/users/achievements', { status: 200, body: fixtureUserAchievements });
     await user.click(screen.getByRole('button', { name: 'Try again' }));
@@ -101,7 +102,7 @@ describe('Spec 030 review round 1: missing coverage tests', () => {
       status: 500,
       body: { ok: false, code: 'INTERNAL', message: 'Feed failed' },
     });
-    render(<Profile currentUser={fixtureUser} />);
+    render(<Profile currentUser={fixtureUser} />, { wrapper: MemoryRouter });
     expect(await screen.findByText('Could not load this.')).toBeInTheDocument();
     stub.setRoute('GET', '/api/users/feed', { status: 200, body: fixtureUserFeed });
     await user.click(screen.getByRole('button', { name: 'Try again' }));

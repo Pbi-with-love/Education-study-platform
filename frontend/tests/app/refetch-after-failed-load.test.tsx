@@ -1,4 +1,5 @@
 import React from 'react';
+import { MemoryRouter } from 'react-router';
 import { act, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -74,7 +75,7 @@ describe('app/refetch after a failed first load', () => {
 
   it('Profile keeps the open edit form while a failed query refetches on refocus', async () => {
     const user = userEvent.setup();
-    render(<Profile currentUser={fixtureUser} />);
+    render(<Profile currentUser={fixtureUser} />, { wrapper: MemoryRouter });
     await user.click(await screen.findByRole('button', { name: /Edit Neural Profile/i }));
     await user.type(screen.getByLabelText('Headline'), ' draft');
 

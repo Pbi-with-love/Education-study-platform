@@ -1,4 +1,5 @@
 import React from 'react';
+import { MemoryRouter } from 'react-router';
 import { screen, waitFor } from '@testing-library/react';
 import { render } from '../helpers/render';
 import userEvent from '@testing-library/user-event';
@@ -94,7 +95,7 @@ describe('Explore, Dashboard, and Profile characterization', () => {
 
   it('Profile fetches profile, skills, achievements, feed and saves updates via PUT /api/users/profile', async () => {
     const user = userEvent.setup();
-    render(<Profile currentUser={fixtureUser} />);
+    render(<Profile currentUser={fixtureUser} />, { wrapper: MemoryRouter });
 
     expect(await screen.findByText('Alex Rivera')).toBeInTheDocument();
     expect(screen.getByText('Distributed Systems Learner')).toBeInTheDocument();
