@@ -1,4 +1,4 @@
-import type { DeskResponse } from '@nexus/contracts';
+import type { DeskResponse, ShareLink } from '@nexus/contracts';
 export const mug = { key: 'mug', name: 'Mug', emoji: '☕' };
 export const globe = { key: 'globe', name: 'Globe', emoji: '🌍' };
 export const emptyDesk: DeskResponse = {
@@ -19,4 +19,15 @@ export const deskFixture: DeskResponse = {
     surprises: { on: true, oneIn: 3, found: [{ ...globe, foundAt: '2026-12-24T12:00:00' }], left: 1 },
   },
 };
-export const profileDeskRoutes = { 'GET /api/users/desk': { body: emptyDesk } };
+
+export const shareList = { ok: true, shares: [] };
+export const madeFixture: ShareLink = {
+  code: 'made-link',
+  createdAt: '2026-12-24T12:00:00',
+  share: { name: 'Alex Rivera', badges: [], studyMinutes: 725, focusMinutes: null, streakDays: null, asOf: '2026-12-24' },
+};
+
+export const profileDeskRoutes = {
+  'GET /api/users/desk': { body: emptyDesk },
+  'GET /api/users/shares': { body: shareList },
+};
