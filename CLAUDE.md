@@ -74,6 +74,10 @@ A worker reads only its spec, the spec's `reads:` files and its area rules. Work
 - At least 5 specs at once when they do not touch each other (user rule, 2026-12-25). Heavy commands go through one shared lock, one at a time (8 cores, 8 GB). Reserve migration numbers in advance and merge in that order. A spec may be built on another spec's finished branch before that one is merged.
 - **Test per spec, full run per batch (user rule, 2026-12-25; wins over the gates above):** a worker runs only its spec's tests, the tests of files it changed, typecheck and lint; no whole suite. The review stays per spec. Then the passed branches are merged together in one go, the full suites run once on the result, and all failures are fixed there in one round.
 
+## Quota (user rule, 2026-12-25; wins over the fallback flows above)
+- Codex or Antigravity out (5-hour or weekly limit): Claude takes over at once, without asking, in the same worktree from the last commit. BE: `claude-sonnet-5-6` builds. FE: Opus 5.6 medium designs if there is no design note yet, `claude-sonnet-5-6` builds. Review stays with `reviewer`. New specs go back to Codex or Antigravity when their limit is reset.
+- Claude out too: pause. Everything stays committed (`wip(NNN)`), and work goes on after the reset.
+
 ## Orca commands
 Guide: `orca skills get orchestration` (+ `--reference references/coordinator-loop.md`, `references/recovery-and-cleanup.md`).
 ```
