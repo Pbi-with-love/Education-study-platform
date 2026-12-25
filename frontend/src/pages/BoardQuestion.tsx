@@ -1,7 +1,18 @@
-import { useParams } from 'react-router';
+import { useCallback } from 'react';
+import { useNavigate, useParams } from 'react-router';
 import { Page } from '../components/layout/Page';
+import { QuestionView } from '../features/board';
 
 export default function BoardQuestion() {
   const { id = '' } = useParams();
-  return <Page>{id ? <div /> : null}</Page>;
+  const navigate = useNavigate();
+  const handleWithdrawn = useCallback(() => {
+    void navigate('/board', { replace: true });
+  }, [navigate]);
+
+  return (
+    <Page>
+      <QuestionView key={id} id={id} onWithdrawn={handleWithdrawn} />
+    </Page>
+  );
 }

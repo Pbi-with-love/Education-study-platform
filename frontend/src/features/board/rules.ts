@@ -129,6 +129,13 @@ export function answerMenu(
   ];
 }
 
+export function menuForAnswer(
+  answer: Pick<BoardAnswer, 'isMine' | 'isAccepted'>,
+  question: Pick<BoardQuestion, 'isMine'>,
+): AnswerMenuAction[] {
+  return answerMenu(answer, question.isMine);
+}
+
 export function withdrawText(answerCount: number): string {
   if (answerCount === 0) {
     return 'This erases the question for everyone. The question in the room stays. You can put it on the board again.';

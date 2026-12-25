@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { AlertCircle } from 'lucide-react';
 import { toast } from 'sonner';
-import type { NoteReportPayload, ReportPayload } from '@nexus/contracts';
+import type { BoardReportPayload, NoteReportPayload, ReportPayload } from '@nexus/contracts';
 import { Button } from '../../components/ui/button';
 import { Dialog, DialogContent, DialogTitle } from '../../components/ui/dialog';
 import { Label } from '../../components/ui/label';
@@ -34,10 +34,13 @@ interface ReportDialogProps {
   roomId?: string;
   groupId?: string;
   noteId?: string;
+  boardQuestionId?: string;
+  boardAnswerId?: string;
   privacyText?: string;
   target: ReportTarget | null;
   onSubmit?: (payload: ReportPayload) => Promise<ReportSubmitResult>;
   onSubmitNote?: (payload: NoteReportPayload) => Promise<ReportSubmitResult>;
+  onSubmitBoard?: (payload: BoardReportPayload) => Promise<ReportSubmitResult>;
   onClose: () => void;
   onAfterCloseFocus?: () => void;
 }
@@ -47,10 +50,13 @@ export const ReportDialog: React.FC<ReportDialogProps> = ({
   roomId,
   groupId,
   noteId,
+  boardQuestionId,
+  boardAnswerId,
   privacyText = ROOM_PRIVACY_TEXT,
   target,
   onSubmit,
   onSubmitNote,
+  onSubmitBoard,
   onClose,
   onAfterCloseFocus,
 }) => {
@@ -101,7 +107,17 @@ export const ReportDialog: React.FC<ReportDialogProps> = ({
     setServerError('');
     try {
       let res: ReportSubmitResult;
-      if (noteId && onSubmitNote) {
+      if (boardQuestionId && onSubmitBoard) {
+        res = await onSubmitBoard({
+          boardQuestionId,
+          reason: reportReason(choice, details),
+        });
+      } else if (boardAnswerId && onSubmitBoard) {
+        res = await onSubmitBoard({
+          boardAnswerId,
+          reason: reportReason(choice, details),
+        });
+      } else if (noteId && onSubmitNote) {
         res = await onSubmitNote({
           noteId,
           reason: reportReason(choice, details),
