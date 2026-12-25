@@ -1,7 +1,7 @@
 # Handover: what is left, in order
 Writer: the lead of the moment (Claude Opus or Astra). A new lead starts here. How to work: `docs/agents/astra-lead.md` (Codex flow) or `CLAUDE.md`.
 
-## State (2026-12-25, 16:31 Helsinki) — Codex lead
+## State (2026-12-25, 17:xx Helsinki) — 058 complete, stop
 - Resume on the orchestrator branch with docs/agents/astra-lead.md for BE only and docs/agents/fe.md for FE. Never read a .env file. The user wants automatic continuation with at most three concurrent specs. Refresh this shared handoff and STATUS.md at 5% remaining quota or sooner. Record pending questions, worktrees, SHAs and next steps before yielding to the next Codex lead.
 - Orca local run `run_40eabee71d91`, original coordinator terminal `term_5309d41e-d597-4d0f-a845-3e66b80c230b`. When taking over, inspect `orca orchestration task-list --environment local --run run_40eabee71d91 --brief --json` and worker-list once, then use inbox for prior replies. Reuse existing tasks. Never start a duplicate worker or poll. Check git status and log first. The untracked screenshot directories 031 and integrate-1 through integrate-4 predate this work.
 - Latest merged code 381ae48. 058-fe-live-fixes needs the requested admin entry race fix and re-review. 060-fe-room-authors is built at 9cd069c and independent Neon review task_5214d4af5ec0 is active. User asked to continue work and checkpoint shared memory by 5% quota. Never read .env.
@@ -13,8 +13,9 @@ Writer: the lead of the moment (Claude Opus or Astra). A new lead starts here. H
 - The user's demo runs on ports 3100 and 4100 with the database `education_online_demo`; it serves this worktree. One browser, server or test database per agent: never use another agent's.
 
 ## Tasks
+User requested finish 058, update memory and stop this turn. Do not start 048 or any other spec here.
 Review 058 and 060 separately. Start 048 after 058 merges because both change notes and admin. Then 053 and 054 in dependency order. Keep Neon and Hydrogen for all UI changes.
-1. **058 small faults from the live check and reviews (fe).** Spec `docs/specs/058-fe-live-fixes.md` at `d43c5f7`. Neon and Hydrogen assigned in Orca run `run_40eabee71d91`, task `task_7c75ff2edaa4`. Build complete at 8071165 from base 751bfb4. Independent Neon review task_329a31c8b8e5 pending. Send fixes to ctx_ea1a591d7a58 on FAIL. After PASS merge and dispatch 048 on port 3148. The 19 untracked screenshots are in the worker worktree.
+1. **058 small faults from the live check and reviews (fe).** COMPLETE. Merged at HEAD after independent PASS. Race fix d7a7ad4 and regression test. Follow-up focused tests 26/26, full units 1482/1482, e2e 139 passed / 89 skipped, lint, typecheck and build passed. User asked to stop after recording this. Spec `docs/specs/058-fe-live-fixes.md` at `d43c5f7`. Neon and Hydrogen assigned in Orca run `run_40eabee71d91`, task `task_7c75ff2edaa4`. Build complete at 8071165 from base 751bfb4. Independent Neon review task_329a31c8b8e5 pending. Send fixes to ctx_ea1a591d7a58 on FAIL. After PASS merge and dispatch 048 on port 3148. The 19 untracked screenshots are in the worker worktree.
    - Approved session.tsx for role loss and configurable e2e origins before test freeze. Use E2E_ORIGIN=http://127.0.0.1:3158 with the temporary config when verifying 058.
    - Red commit 9882fca. Approved only the optional roomId override in the existing fixturePreview helper outside the red commit. Verify the second room ID and unchanged red test paths at review.
    - Additional approval outside the red paths for one separate legacy test change. frontend/tests/admin/rules.test.ts:61 now expects Post for post. Verify the toString fallback still expects Text.
