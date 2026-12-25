@@ -11,3 +11,4 @@ export { RoomCard } from './RoomCard';
 export { LastSession } from './LastSession';
 export { MemberList, type GroupMember } from './MemberList';
 export { GreyLine, PartFailed, type PartStatus } from './parts';
+export { GroupSkeleton } from './GroupSkeleton';
