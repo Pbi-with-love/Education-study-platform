@@ -8,6 +8,15 @@ type Achievement = { code: string; name: string; description: string; rarity: st
 
 function methods(db: Database) {
   return {
+    addGroupWeeks(groupId: string, weeks: string[]) {
+      return db.query(
+        'INSERT INTO group_weeks(group_id,week_start) SELECT $1,w FROM unnest($2::date[]) w ON CONFLICT DO NOTHING',
+        [groupId, weeks]);
+    },
+    async groupWeeks(groupId: string) {
+      return (await db.query<{ week: string }>(
+        "SELECT to_char(week_start,'YYYY-MM-DD') AS week FROM group_weeks WHERE group_id=$1", [groupId])).rows.map(row => row.week);
+    },
     profileAchievements(userId: string) {
       return db.query<Achievement>(
         `SELECT a.code, a.name, a.description, a.rarity, ua.earned_at

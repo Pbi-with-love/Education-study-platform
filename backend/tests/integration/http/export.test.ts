@@ -6,8 +6,9 @@ test('export requires authentication and starts with empty lists', async () => {
   await api.get(path).expect(401);
   const me = await register();
   const { body } = await api.get(path).set(me.auth).expect(200);
-  expect(Object.keys(body).sort()).toEqual(['discussion', 'identity', 'progress', 'rooms', 'sessions']);
-  for (const key of ['discussion', 'progress', 'rooms', 'sessions'])
+  expect(body.moderation.suspensions).toEqual([]);
+  expect(Object.keys(body).sort()).toEqual(['discussion', 'groups', 'identity', 'moderation', 'progress', 'rooms', 'sessions']);
+  for (const key of ['discussion', 'groups', 'moderation', 'progress', 'rooms', 'sessions'])
     for (const value of Object.values(body[key])) expect(value).toEqual([]);
 });
 
@@ -36,7 +37,7 @@ test('attachment includes every own collection and excludes others, hashes, repo
   const { body, headers, text } = await api.get(path).set(me.auth).expect(200);
   expect(headers['content-disposition']).toBe('attachment; filename="nexus-data.json"');
   expect(headers['cache-control']).toBe('no-store');
-  expect(body.identity).toMatchObject({ account: { id: uid, email: me.credentials.email }, profile: expect.any(Object),
+  expect(body.identity).toMatchObject({ role: 'user', account: { id: uid, email: me.credentials.email }, profile: expect.any(Object),
     settings: expect.any(Object), onboarding: expect.any(Object), timeZone: 'UTC' });
   for (const [key, names] of Object.entries({ rooms: ['hosted','memberships','reports'], sessions: ['stays','goals'],
     discussion: ['messages','questions','reactions','votes'], progress: ['dailyMetrics','topicProgress','achievements','feed'] }))

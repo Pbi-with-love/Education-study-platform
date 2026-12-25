@@ -128,6 +128,6 @@ export function createQuestionService(repo: DiscussionRepository, identity: Pick
     }, 'message');
   }
 
-  return { deleteQuestion, deleteMessage, ask, vote, accept, answer, roomQuestions, questionCounts: repo.questionCounts };
+  return { load, deleteQuestion, deleteMessage, ask, vote, accept, answer, roomQuestions, questionCounts: repo.questionCounts };
 }
 export type QuestionService = ReturnType<typeof createQuestionService>;

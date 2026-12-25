@@ -1,4 +1,9 @@
 export type ErrorCode =
+  | 'SUSPENDED'
+  | 'NOT_ADMIN'
+  | 'LAST_ADMIN'
+  | 'REPORT_HANDLED'
+  | 'REPORT_NOT_FOUND'
   | 'UNAUTHENTICATED'
   | 'INVALID_CREDENTIALS'
   | 'WRONG_PASSWORD'
@@ -34,8 +39,13 @@ export type ErrorCode =
   | 'PEER_NOT_FOUND'
   | 'INVALID_STATE'
   | 'RATE_LIMITED'
+  | 'GROUP_NOT_FOUND'
+  | 'NOT_OWNER'
+  | 'GROUP_FULL'
+  | 'ALREADY_MEMBER'
+  | 'OWNER_MUST_HAND_OVER'
   | 'INTERNAL';
 
 export type AckResult<T = unknown> =
   | { ok: true; data?: T }
-  | { ok: false; code: ErrorCode; message: string };
+  | { ok: false; code: ErrorCode; message: string; until?: string | null };

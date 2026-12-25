@@ -11,20 +11,23 @@ export type Access = 'controller' | 'viewer' | 'member' | 'host';
 
 export function canEnter(
   room: { status: string; visibility: string; host_user_id: string; max_capacity: number } | undefined,
-  { userId, memberStatus, invite, inside, insideCount, silent }: {
+  { userId, memberStatus, isGroupMember, invite, inside, insideCount, silent, hasPass }: {
     userId: string;
+    isGroupMember: boolean;
     memberStatus: string | null | undefined;
     invite: 'none' | 'valid' | 'invalid';
     silent: boolean;
+    hasPass?: boolean;
     inside: boolean;
     insideCount: number;
   },
 ): ErrorCode | null {
   if (!room) return 'ROOM_NOT_FOUND';
   if (!isOpen(room)) return 'ROOM_CLOSED';
+  if (silent && hasPass) return null;
   if (memberStatus === 'banned') return 'BANNED';
   if (isHost(room, userId)) return null;
-  if (room.visibility !== 'public' && memberStatus !== 'active') {
+  if (room.visibility !== 'public' && memberStatus !== 'active' && !isGroupMember) {
     if (invite === 'none') return 'INVITE_REQUIRED';
     if (invite === 'invalid') return 'INVITE_INVALID';
   }
@@ -55,9 +58,10 @@ export function canSend(level: Access, role: { isHost: boolean; isLurker: boolea
   return null;
 }
 
-export function canReport(room: Parameters<typeof canEnter>[0], userId: string, memberStatus?: string) {
+export function canReport(room: Parameters<typeof canEnter>[0], userId: string, memberStatus?: string,
+  isGroupMember = false) {
   if (room && memberStatus) return null;
-  return canEnter(room, { userId, memberStatus, invite: 'none', silent: true, inside: false, insideCount: 0 });
+  return canEnter(room, { userId, memberStatus, isGroupMember, invite: 'none', silent: true, inside: false, insideCount: 0 });
 }
 
 export function canListReports(room: Parameters<typeof canManage>[0], caller: Parameters<typeof canManage>[1]) {

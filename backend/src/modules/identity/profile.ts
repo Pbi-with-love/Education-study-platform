@@ -95,7 +95,13 @@ export function createProfileService(repo: AuthRepository) {
     const row = (await (tx ? repo.within(tx) : repo).timeZone(userId)).rows[0];
     return row ? validTimeZone(row.timezone) : null;
   }
+  // The exact name, else the only one when case is ignored.
+  async function findByUsername(username: string, tx?: Database) {
+    const { rows } = await (tx ? repo.within(tx) : repo).byUsername(username);
+    const found = rows.find((row) => row.username === username) ?? (rows.length === 1 ? rows[0] : undefined);
+    return found?.user_id ?? null;
+  }
   const userIds = async () => (await repo.userIds()).rows.map((row) => row.id);
 
-  return { publicProfiles, ownProfile, updateUserProfile, timeZone, userIds };
+  return { publicProfiles, ownProfile, updateUserProfile, timeZone, userIds, findByUsername };
 }

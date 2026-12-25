@@ -19,7 +19,9 @@ const fakes = {
     roomTitles: async (ids: string[]) => new Map(ids.map(id => [id, 'Study'])),
     topicsByIds: async () => new Map(),
     countJoinedRooms: async () => 0,
+    groupIdOf: async () => null,
   },
+  groups: { group: vi.fn(), members: vi.fn(), requireMember: vi.fn() },
   discussion: { countMessages: async () => 0 },
   notifyUser: vi.fn(),
 };

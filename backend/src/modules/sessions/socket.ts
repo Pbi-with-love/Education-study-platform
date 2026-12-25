@@ -23,7 +23,7 @@ type HandlerDeps = {
 function detach(socket: RoomSocket) {
   if (socket.data.roomId) void socket.leave(socket.data.roomId);
   Object.assign(socket.data, {
-    roomId: null, sessionId: null, isLurker: false, participant: undefined, ready: false,
+    roomId: null, sessionId: null, isLurker: false, passViewer: false, participant: undefined, ready: false,
   });
 }
 
@@ -101,11 +101,11 @@ export function createSocketHandlers(
     if (closed.resetPhase) io.to(roomId).emit('room:phase:changed', { roomId, phase: 'PROBLEM' });
   }
 
-  function announceClosed(roomId: string, closedByUserId: string, closed: Departure) {
+  function announceClosed(roomId: string, closedByUserId: string | null, closed: Departure) {
     if (closed.timerEnded?.cycleType)
       io.to(roomId).emit('pomodoro:ended', { roomId, cycleType: closed.timerEnded.cycleType });
     io.to(roomId).emit('room:closed', {
-      roomId, closedByUserId, message: 'The room host has closed this room.',
+      roomId, closedByUserId, message: closedByUserId ? 'The room host has closed this room.' : 'An admin has closed this room.',
     });
     for (const socket of members(roomId)) {
       socket.data.closed = true;
@@ -118,12 +118,12 @@ export function createSocketHandlers(
     io.to(roomId).emit('room:user-left', { roomId, socketId });
   }
 
-  function removeSockets(roomId: string, userId: string, reason: 'kicked' | 'banned', closed: Departure) {
+  function removeSockets(roomId: string, userId: string, reason: 'kicked' | 'banned' | 'left_group' | null, closed: Departure) {
     const before = viewers(roomId);
     const removed: string[] = [];
     for (const socket of members(roomId)) {
       if (socket.data.user.id !== userId) continue;
-      socket.emit('member:removed', { roomId, userId, reason });
+      if (reason) socket.emit('member:removed', { roomId, userId, reason });
       if (socket.data.ready && socket.data.participant) removed.push(socket.id);
       detach(socket);
     }
@@ -176,7 +176,7 @@ export function createSocketHandlers(
       try {
         await socket.join(roomId);
         Object.assign(socket.data, { ...entry, isLurker: lurk, closed: false });
-        await sessions.recheckSocketMember(roomId, user.id, lurk, inviteCode);
+        socket.data.passViewer = !!await sessions.recheckSocketMember(roomId, user.id, lurk, inviteCode);
         ensureMember();
         if (!socket.connected) return;
         let seen = false;
@@ -255,7 +255,7 @@ export function createSocketHandlers(
         announceViewers(roomId, before);
         const live = groupTiles(tabs(roomId), roster.stays, roster.roles);
         const snapshot: RoomSnapshot = {
-          roomId, sessionId: roster.sessionId, isLurker: lurk, ...live,
+          roomId, sessionId: roster.sessionId, groupId: roster.groupId, isLurker: lurk, ...live,
           ...state, messages, goals, ...questions, controllerUserId: resolve(roomId, tabs(roomId)),
         };
         const participants = connected(roomId);

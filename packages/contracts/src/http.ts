@@ -291,8 +291,10 @@ export interface LastSessionRoom {
   activeSessionId: string | null;
 }
 
-export interface AuthResponse { ok: boolean; accessToken: string; user: AuthUser; }
-export interface MeResponse { ok: boolean; user: AuthUser; }
+export type SystemRole = 'user' | 'admin';
+export type SessionUser = AuthUser & { role: SystemRole };
+export interface AuthResponse { ok: boolean; accessToken: string; user: SessionUser; }
+export interface MeResponse { ok: boolean; user: SessionUser; }
 export interface LogoutResponse { ok: boolean; message: string; }
 export interface RoomLobbyResponse { ok: boolean; publicRooms: Room[]; hasMore: boolean; history: Room[]; }
 
@@ -371,4 +373,104 @@ export interface RoomReportsResponse {
   reports: (Omit<ReportPayload, 'roomId'> & {
     id: string; content: string | null; isAnonymous: boolean; reportedUser: Person | null; createdAt: string;
   })[];
+}
+
+const groupIcon = z.enum(['book', 'code', 'brain', 'rocket', 'flask', 'calculator', 'globe', 'leaf', 'music', 'puzzle', 'star', 'coffee']);
+const groupColor = z.enum(['lilac', 'blue', 'green', 'amber', 'red', 'pink', 'teal', 'gray']);
+export type GroupIcon = z.infer<typeof groupIcon>;
+export type GroupColor = z.infer<typeof groupColor>;
+export type GroupRole = 'owner' | 'moderator' | 'member';
+export const createGroupSchema = z.object({
+  name: inputText().trim().min(1).refine(value => [...value].length <= 60, 'name must be at most 60 characters.'),
+  icon: groupIcon,
+  color: groupColor,
+});
+export type CreateGroupPayload = z.infer<typeof createGroupSchema>;
+export const updateGroupSchema = createGroupSchema.partial();
+export const groupParamsSchema = z.object({ groupId: z.guid('Invalid groupId.').toLowerCase() });
+export const groupMemberParamsSchema = groupParamsSchema.extend({ userId: z.guid('Invalid userId.').toLowerCase() });
+export const groupRoleSchema = z.object({ role: z.enum(['moderator', 'member']) });
+export const groupOwnerSchema = z.object({ userId: z.guid('Invalid userId.').toLowerCase() });
+export const groupInviteSchema = z.object({ username: inputText().min(1).max(50) });
+export interface GroupBrief { id: string; name: string; icon: GroupIcon; color: GroupColor; memberCount: number }
+export type GroupSummary = GroupBrief & { role: GroupRole };
+export interface Group {
+  id: string;
+  name: string;
+  icon: GroupIcon;
+  color: GroupColor;
+  timeZone: string;
+  ownerUserId: string;
+  maxMembers: number;
+  members: (Person & { joinedAt: string; role: GroupRole })[];
+  inviteLink: { code: string; expiresAt: string } | null;
+  invitations: { person: Person; createdAt: string }[];
+}
+export interface GroupsResponse {
+  ok: true;
+  groups: GroupSummary[];
+  invitations: { group: GroupBrief; invitedBy: Person | null; createdAt: string }[];
+}
+export interface GroupResponse { ok: true; group: Group }
+export interface GroupPreviewResponse {
+  ok: true;
+  group: GroupBrief & { ownerName: string };
+  isMember: boolean;
+  isFull: boolean;
+}
+export interface GroupInviteLinkResponse { ok: true; inviteLink: { code: string; expiresAt: string } }
+
+export interface GroupRoomResponse { ok: true; room: Room | null }
+export interface GroupLastSessionResponse {
+  ok: true;
+  lastSession: {
+    sessionId: string; startedAt: string; endedAt: string; goalsDone: number; goalsTotal: number;
+    questions: { total: number; answered: number };
+    participants: (Person & { focusMinutes: number })[];
+    guestCount: number;
+  } | null;
+}
+export interface GroupStreakResponse { ok: true; streak: { weeks: number; thisWeek: boolean; timeZone: string } }
+const reportStatus = z.enum(['open','resolved','dismissed']);
+const before = z.guid().toLowerCase().optional();
+export const adminReportsQuerySchema = z.strictObject({ status: reportStatus.default('open'), before });
+export const adminActionsQuerySchema = z.strictObject({ before });
+export const adminUsersQuerySchema = z.union([
+  z.strictObject({ q: inputText().trim().min(1).max(50) }),
+  z.strictObject({ role: z.literal('admin') }),
+  z.strictObject({ suspended: z.literal('true') }),
+]);
+export const adminRoomsQuerySchema = z.strictObject({
+  q: inputText().trim().min(1).max(100).optional(),
+  status: z.enum(['active','closed']).default('active'),
+  page: z.union([z.number(),inputText().regex(/^\d+$/).transform(Number)]).pipe(z.number().int().min(1).max(100)).default(1),
+});
+export const adminHandleSchema = z.strictObject({ status: reportStatus.exclude(['open']), note: reportSchema.shape.reason });
+export const adminReasonSchema = z.strictObject({ reason: reportSchema.shape.reason });
+export const adminSuspensionSchema = adminReasonSchema.extend({
+  until: z.iso.datetime({ offset: true }).nullable(),
+  reportId: z.guid().toLowerCase().optional(),
+});
+export type AdminSuspension = z.infer<typeof adminSuspensionSchema>;
+export const adminContentSchema = adminReasonSchema.extend({ hidden: z.boolean() });
+export const adminRoleSchema = adminReasonSchema.extend({ role: z.enum(['user','admin']) });
+export const reportParamsSchema = z.object({ reportId: z.guid().toLowerCase() });
+export const userParamsSchema = z.object({ userId: z.guid().toLowerCase() });
+export type AdminReportsQuery = z.infer<typeof adminReportsQuerySchema>;
+export type AdminRoomsQuery = z.infer<typeof adminRoomsQuerySchema>;
+export type AdminUsersQuery = z.infer<typeof adminUsersQuerySchema>;
+export type AdminHandle = z.infer<typeof adminHandleSchema>;
+export type AdminReport = RoomReportsResponse['reports'][number] & {
+  status: AdminReportsQuery['status'];
+  contentState: 'visible' | 'hidden' | 'gone' | null;
+  room: Pick<Room,'id'|'slug'|'title'|'visibility'|'status'> | null;
+  handledBy: Person | null;
+  handledAt: string | null;
+  note: string | null;
+};
+export interface AdminUser { person: Person; role: SystemRole; createdAt: string; suspension: { until: string | null } | null }
+export interface AdminAction {
+  id: string; action: 'role.grant'|'role.revoke'|'report.resolve'|'report.dismiss'|'content.hide'|'content.restore'|'room.close'|'user.suspend'|'user.lift'|'room.enter';
+  actor: Person | null; targetType: 'user'|'room'|'report'|'message'|'question'; targetId: string | null;
+  targetUser: Person | null; reportId: string | null; reason: string; createdAt: string; expiresAt: string | null;
 }
