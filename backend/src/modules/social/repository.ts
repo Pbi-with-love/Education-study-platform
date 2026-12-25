@@ -67,6 +67,21 @@ function methods(db: Database) {
           AND NOT ${other}=ANY($3) AND ($4::timestamptz IS NULL OR (${time},${other})<($4,$5::uuid))
         ORDER BY ${time} DESC,${other} DESC LIMIT 21`, [id,list==='removed',hidden,before?.at,before?.id])).rows;
     },
+    async setRanking(id: string, on: boolean) {
+      if (on) await db.query('INSERT INTO friend_ranking(user_id) VALUES($1) ON CONFLICT DO NOTHING',[id]);
+      else await db.query('DELETE FROM friend_ranking WHERE user_id=$1',[id]);
+    },
+    async rankingPeople(id: string) {
+      return (await db.query<{userId: string; since: string}>(`
+        WITH me AS (SELECT user_id,since FROM friend_ranking WHERE user_id=$1)
+        SELECT user_id AS "userId",since::text FROM me
+        UNION ALL
+        SELECT r.user_id,r.since::text FROM me
+        JOIN user_follows f ON f.follower_user_id=me.user_id AND f.removed_at IS NULL
+        JOIN user_follows b ON b.follower_user_id=f.followed_user_id AND b.followed_user_id=me.user_id
+          AND b.removed_at IS NULL
+        JOIN friend_ranking r ON r.user_id=f.followed_user_id`,[id])).rows;
+    },
     async sharedBy(id: string) {
       // Preserve the exact microsecond boundary when passing it to the source queries.
       return (await db.query<{userId: string; kind: ActivityKind; since: string}>(`
@@ -123,8 +138,9 @@ function methods(db: Database) {
       [id,target]);
     },
     async exportData(id: string, since: Date | null) {
-      const dates = (await db.query<{following: Date[]; removed: Date[]}>(`
-        SELECT ARRAY(SELECT created_at FROM user_follows WHERE follower_user_id=$1 AND removed_at IS NULL
+      const dates = (await db.query<{following: Date[]; removed: Date[]; ranking: Date | null}>(`
+        SELECT (SELECT since FROM friend_ranking WHERE user_id=$1) AS ranking,
+          ARRAY(SELECT created_at FROM user_follows WHERE follower_user_id=$1 AND removed_at IS NULL
           ORDER BY created_at) AS following,
           ARRAY(SELECT removed_at FROM user_follows WHERE followed_user_id=$1 AND removed_at IS NOT NULL
           ORDER BY removed_at) AS removed`, [id])).rows[0];

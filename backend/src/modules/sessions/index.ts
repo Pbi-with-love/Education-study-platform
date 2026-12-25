@@ -51,6 +51,7 @@ export function createSessionsModule({
     };
   }
   return {
+    completedFocus: repo.completedFocus,
     studyDayParts(people: {userId: string; since: string}[], zone: string, rooms: string[], tx?: Database) {
       return (tx ? repo.within(tx) : repo).studyDayParts(people,zone,rooms);
     },

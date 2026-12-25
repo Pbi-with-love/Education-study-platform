@@ -14,7 +14,7 @@ type StudyRow = {userId: string; id: string; at: string; roomId: string; studyMi
 export type Ports = {
   identity: Pick<Identity, 'publicProfiles' | 'suspendedIds' | 'checkEntryAccount' | 'setSuggested' | 'matchProfiles' | 'matchCandidates'>;
   rooms: Pick<Rooms, 'primaryTopics' | 'topicsByIds' | 'publicRoomIds' | 'reportConnections'>;
-  sessions: Pick<Sessions, 'reachedGoals' | 'liveSessionIds' | 'studyDayParts'>;
+  sessions: Pick<Sessions, 'reachedGoals' | 'liveSessionIds' | 'studyDayParts' | 'completedFocus'>;
   discussion: Pick<Discussion, 'publicNotesBy'>;
   studyActivity: (type: 'session_studied' | 'achievement_earned', people: People, before: Before,
     limit: number, only?: {roomIds: string[]; notSessionIds: string[]}) => Promise<StudyRow[]>;

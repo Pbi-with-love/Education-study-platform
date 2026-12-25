@@ -643,3 +643,13 @@ export interface Buddies {
 export const buddySwitchSchema = z.strictObject({ on: z.boolean() });
 export interface BuddiesResponse { ok: true; buddies: Buddies }
 export interface BuddySwitchResponse { ok: true; on: boolean }
+
+export const rankingSwitchSchema = z.strictObject({ on: z.boolean() });
+export interface Ranking {
+  on: boolean;
+  week: { startsAt: string; endsAt: string };
+  me: { minutes: number; place: 1 | 2 | 3 | null } | null;
+  top: { person: Person; isMe: boolean; minutes: number; place: 1 | 2 | 3 }[];
+}
+export interface RankingResponse { ok: true; ranking: Ranking }
+export interface RankingSwitchResponse { ok: true; on: boolean }
