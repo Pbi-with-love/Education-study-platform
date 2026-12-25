@@ -5,6 +5,7 @@ export { NoteMenu, type NoteMenuProps } from './NoteMenu';
 export { MyNotes } from './MyNotes';
 export { AboutMe } from './AboutMe';
 export { PublicNotes } from './PublicNotes';
+export { PublicNoteCard } from './PublicNoteCard';
 export { GroupNotes } from './GroupNotes';
 export {
   contributorName,

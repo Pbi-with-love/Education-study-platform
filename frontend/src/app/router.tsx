@@ -17,6 +17,8 @@ import Landing from '../pages/Landing';
 import Login from '../pages/Login';
 import Notes from '../pages/Notes';
 import Onboarding from '../pages/Onboarding';
+import People from '../pages/People';
+import Person from '../pages/Person';
 import Profile from '../pages/Profile';
 import SessionSummary from '../pages/SessionSummary';
 import Settings from '../pages/Settings';
@@ -190,6 +192,7 @@ const ProfileRoute: React.FC = () => {
       onOpenSettings={() => navigate('/settings')}
       onOpenNotes={() => navigate('/notes')}
       onOpenAdmin={currentUser?.role === 'admin' ? () => void navigate('/admin') : undefined}
+      onOpenPeople={() => navigate('/people')}
     />
   );
 };
@@ -202,6 +205,16 @@ const NotesRoute: React.FC = () => {
       myDisplayName={currentUser?.displayName || currentUser?.username || 'Deleted user'}
     />
   );
+};
+
+const PeopleRoute: React.FC = () => {
+  const { currentUser } = useSession();
+  return <People myUserId={currentUser?.id ?? ''} />;
+};
+
+const PersonRoute: React.FC = () => {
+  const { userId = '' } = useParams();
+  return <Person userId={userId} />;
 };
 
 const SessionSummaryRoute: React.FC = () => {
@@ -386,6 +399,8 @@ export const AppRouter: React.FC = () => (
         <Route path="/groups" element={<GroupsRoute />} />
         <Route path="/groups/:groupId" element={<GroupRoute />} />
         <Route path="/notes" element={<NotesRoute />} />
+        <Route path="/people" element={<PeopleRoute />} />
+        <Route path="/people/:userId" element={<PersonRoute />} />
         <Route path="/rooms" element={null} />
         <Route path="/rooms/:roomId" element={null} />
       </Route>

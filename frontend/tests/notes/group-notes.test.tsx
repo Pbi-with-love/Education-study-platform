@@ -1,4 +1,4 @@
-import { act, cleanup, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createFakeSocketPool } from '../helpers/fake-socket';
@@ -81,8 +81,14 @@ describe('Group Notes tab (Spec 041)', () => {
     try {
       await renderPath(`/groups/${GROUP_ID}?tab=notes`);
       expect(await screen.findByText('Use two pointers for sorted arrays.')).toBeInTheDocument();
-      expect(screen.getByText(/Sam Lee said this on/i)).toBeInTheDocument();
-      expect(screen.getByText('Pinned by Maya Chen')).toBeInTheDocument();
+      // The member list beside the notes links the same names: look inside the note.
+      const note = within(screen.getByText('Use two pointers for sorted arrays.').closest('article')!);
+      expect(note.getByRole('link', { name: 'Sam Lee' }).closest('p')).toHaveTextContent(
+        /Sam Lee said this on/i,
+      );
+      expect(note.getByRole('link', { name: 'Maya Chen' }).closest('p')).toHaveTextContent(
+        'Pinned by Maya Chen',
+      );
 
       // Deletion event invalidates and removes the note
       notes = [];

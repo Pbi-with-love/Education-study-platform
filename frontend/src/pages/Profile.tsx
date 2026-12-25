@@ -30,6 +30,7 @@ interface ProfileProps {
   onOpenSettings?: () => void;
   onOpenNotes?: () => void;
   onOpenAdmin?: () => void;
+  onOpenPeople?: () => void;
 }
 
 const EMPTY_FORM: EditProfileForm = {
@@ -54,6 +55,7 @@ const Profile: React.FC<ProfileProps> = ({
   onOpenSettings,
   onOpenNotes,
   onOpenAdmin,
+  onOpenPeople,
 }) => {
   const queryClient = useQueryClient();
 
@@ -209,6 +211,16 @@ const Profile: React.FC<ProfileProps> = ({
               className="w-full md:hidden"
             >
               Notes
+            </Button>
+          )}
+          {onOpenPeople && (
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={onOpenPeople}
+              className="w-full md:hidden"
+            >
+              People
             </Button>
           )}
 

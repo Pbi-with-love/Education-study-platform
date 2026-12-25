@@ -13,6 +13,7 @@ import {
 } from '../features/onboarding';
 import { LoadFailed } from '../features/progress';
 import { DataSection, DeleteAccountDialog } from '../features/settings';
+import { SharingSettings } from '../features/social';
 import { errorText } from '../lib/errors';
 import { exportData } from '../services/accountService';
 import { topicsQueryOptions, onboardingQueryOptions } from '../services/queries';
@@ -64,8 +65,8 @@ export default function Settings({ onDeleteAccount }: SettingsProps) {
   }, []);
 
   useEffect(() => {
-    if (location.hash !== '#notifications') return;
-    const section = document.getElementById('notifications');
+    if (location.hash !== '#notifications' && location.hash !== '#sharing') return;
+    const section = document.getElementById(location.hash.slice(1));
     if (section && typeof section.scrollIntoView === 'function') {
       const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
       section.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' });
@@ -221,6 +222,8 @@ export default function Settings({ onDeleteAccount }: SettingsProps) {
         </section>
 
         <NotificationSettings />
+
+        <SharingSettings />
 
         <section className="grid grid-cols-1 lg:grid-cols-[352px_1fr] gap-4 lg:gap-6 items-start">
           <div>

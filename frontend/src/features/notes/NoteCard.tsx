@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { AlertCircle } from 'lucide-react';
 import { Button } from '../../components/ui/button';
+import { PersonLink } from '../../components/ui/person-link';
 import { contributorName } from './rules';
 
 const FOLD_LENGTH = 280;
@@ -14,12 +15,13 @@ function formatSaidAt(iso: string): string {
 
 export interface NoteCardProps {
   noteId: string;
+  header?: React.ReactNode;
   body: string;
   saidAt: string;
   contributor: { userId: string | null; displayName: string; avatarUrl: string | null };
   question?: { body: string } | null;
   group?: { id: string; name: string } | null;
-  pinnedBy?: { displayName: string } | null;
+  pinnedBy?: { userId?: string | null; displayName: string } | null;
   contextLine?: string | null;
   status?: string | null;
   error?: string | null;
@@ -29,6 +31,7 @@ export interface NoteCardProps {
 
 export const NoteCard: React.FC<NoteCardProps> = ({
   noteId,
+  header = null,
   body,
   saidAt,
   contributor,
@@ -51,6 +54,7 @@ export const NoteCard: React.FC<NoteCardProps> = ({
       data-note-id={noteId}
       className="glass rounded-2xl p-4 md:p-6 space-y-3"
     >
+      {header}
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0 flex-1 space-y-2">
           <p className="text-sm text-fg max-w-prose whitespace-pre-wrap break-words">
@@ -75,12 +79,18 @@ export const NoteCard: React.FC<NoteCardProps> = ({
         </p>
       )}
 
-      <div className="space-y-1 text-xs text-fg-muted">
-        <p>
-          {author} said this on {formatSaidAt(saidAt)}
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-fg-muted">
+        <p className="flex flex-wrap items-center gap-x-1">
+          <PersonLink userId={contributor.userId} name={author} className="my-0 py-0" /> said this on{' '}
+          {formatSaidAt(saidAt)}
         </p>
         {group && <p>From {group.name}</p>}
-        {pinnedBy && <p>Pinned by {contributorName(pinnedBy)}</p>}
+        {pinnedBy && (
+          <p className="flex flex-wrap items-center gap-x-1">
+            Pinned by{' '}
+            <PersonLink userId={pinnedBy.userId} name={contributorName(pinnedBy)} className="my-0 py-0" />
+          </p>
+        )}
         {contextLine && <p>{contextLine}</p>}
       </div>
 

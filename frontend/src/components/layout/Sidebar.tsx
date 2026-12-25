@@ -10,6 +10,7 @@ import {
   LogOut,
   Zap,
   Users,
+  Contact,
   type LucideIcon,
 } from 'lucide-react';
 import type { ScreenId } from '../../types/ui';
@@ -44,6 +45,7 @@ const mobileItems: NavItem[] = [
 const desktopItems: NavItem[] = [
   ...mobileItems,
   { id: 'notes', icon: Bookmark, label: 'Notes' },
+  { id: 'people', icon: Contact, label: 'People' },
 ];
 
 const Sidebar: React.FC<SidebarProps> = ({ currentScreen, setScreen, onLogout, isAdmin }) => {
@@ -52,7 +54,7 @@ const Sidebar: React.FC<SidebarProps> = ({ currentScreen, setScreen, onLogout, i
       {/* Desktop Sidebar */}
       <nav
         aria-label="Primary navigation"
-        className="hidden md:flex sticky top-0 h-dvh w-22 shrink-0 flex-col items-center py-6 px-2 bg-surface border-r border-line z-50"
+        className="hidden md:flex sticky top-0 h-dvh w-22 shrink-0 flex-col items-center overflow-y-auto py-6 px-2 bg-surface border-r border-line z-50"
       >
         <button
           type="button"

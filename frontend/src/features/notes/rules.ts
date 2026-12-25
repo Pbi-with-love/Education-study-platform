@@ -70,3 +70,16 @@ export function noteErrorText(error: unknown): string {
     INVALID_STATE: 'This note cannot be made public.',
   });
 }
+
+export const PUBLIC_NOTE_PRIVACY_TEXT =
+  'The people who run the place where this was written and the admins of Nexus can read your report. They do not see who sent it, and nobody sees reports about themselves.';
+
+/** The one menu entry of a public note: my own words I take back, others' I report. */
+export function publicNoteAction(
+  note: { contributor: { userId: string | null } },
+  myUserId: string,
+): { id: 'take_back' | 'report'; label: string; opensDialog?: boolean } {
+  return note.contributor.userId === myUserId
+    ? { id: 'take_back', label: 'Take back' }
+    : { id: 'report', label: 'Report', opensDialog: true };
+}
