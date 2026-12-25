@@ -159,3 +159,4 @@ Stretch target 25 of 34 insights by morning, run on the normal cycle without ask
 - Next BE round: a pinner who leaves a group and comes back shares the note again without being asked (`discussion/notes.ts`: clear the share flag on leaving) (036).
 - Notes (036): the 20-a-day request limit is in process memory. Notifications (035): `notification:new` goes out before the commit, so a failed commit can give a double live notice; one name lookup per receiver (at most 11).
 - Account deleted while others are in the room: they see the old name on its messages until a reload (needs a live event and a frontend update).
+- 25/12 09:33: Codex reached its weekly limit (back 28/12 02:59). Sonnet takes over 044 and 050 and all later backend specs. Claude was out from 06:31 to 09:20.
