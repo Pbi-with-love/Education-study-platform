@@ -23,7 +23,7 @@ import type {
   Room,
   RoomPhase,
 } from '@nexus/contracts';
-import { getAccessToken, refreshSession } from '../../../lib/http';
+import { getAccessToken, refreshSession, reportSuspension } from '../../../lib/http';
 import { disconnectSocket, getSocket, type TypedSocket } from '../../../lib/socket';
 import { getMessages, joinRoom, leaveRoom } from '../../../services/roomService';
 import { VIEWERS_SEE_VIDEO } from '../constants';
@@ -459,6 +459,7 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
           refreshSession,
           getAccessToken,
           isLoggedVisit: isLoggedEntry,
+          onSuspended: reportSuspension,
           isQuiet: () => accountClosingRef.current,
           onDispatch: (action) => {
             if (action.type === 'CONNECTION_DROPPED' || action.type === 'SNAPSHOT_APPLIED') {

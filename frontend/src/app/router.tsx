@@ -217,7 +217,8 @@ const SettingsRoute: React.FC = () => {
       handleAccountDeleted();
     } catch (error) {
       window.clearTimeout(timer);
-      if (isOtherUser(userId)) return;
+      // The suspended screen has taken over.
+      if (isOtherUser(userId) || (error as HttpError).code === 'SUSPENDED') return;
 
       const err: HttpError = timedOut
         ? Object.assign(

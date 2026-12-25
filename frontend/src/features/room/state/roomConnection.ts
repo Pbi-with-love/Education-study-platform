@@ -87,6 +87,8 @@ interface RoomConnectionOptions {
   isQuiet?: () => boolean;
   /** Changes the words when the way back is refused. */
   isLoggedVisit?: boolean;
+  /** The join was refused because the account is suspended. */
+  onSuspended?: (until: string | null) => void;
 }
 
 const ACK_TIMEOUT_MS = 10_000;
@@ -124,6 +126,7 @@ export function createRoomConnection(options: RoomConnectionOptions): RoomConnec
     onDispatch,
     onEnded,
     isLoggedVisit,
+    onSuspended,
     onToast,
     onSnapshotApplied,
     getJoinParams,
@@ -237,6 +240,8 @@ export function createRoomConnection(options: RoomConnectionOptions): RoomConnec
         if (!active || myAttempt !== attemptId) return;
         inFlightAttempt = false;
         const err = rawError as HttpError;
+        // The session has ended already, and the address stays as it is.
+        if (err.code === 'SUSPENDED') return;
         if (err.status === 401) {
           endStay({
             kind: 'auth_lost',
@@ -410,6 +415,12 @@ export function createRoomConnection(options: RoomConnectionOptions): RoomConnec
 
         const failure = result.ok ? {} : result;
         const code = !result.ok ? result.code : undefined;
+
+        if (!result.ok && result.code === 'SUSPENDED') {
+          stop();
+          onSuspended?.(result.until ?? null);
+          return;
+        }
 
         if (!hasBeenLive) {
           endStay({
