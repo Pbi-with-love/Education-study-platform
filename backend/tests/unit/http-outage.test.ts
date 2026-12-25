@@ -35,7 +35,7 @@ test('unexpected errors are logged and hidden', async () => {
 
 const credentials = { email: 'a', password: 'password' };
 const user = {
-  id: 'u', email: 'a', username: 'name', display_name: 'name', avatar_url: null,
+  id: 'u', role: 'user' as const, email: 'a', username: 'name', display_name: 'name', avatar_url: null,
   headline: null, level: 1, password_hash: bcrypt.hashSync(credentials.password, 4),
 };
 function outage() {

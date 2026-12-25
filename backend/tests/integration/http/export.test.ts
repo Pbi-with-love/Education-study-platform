@@ -6,8 +6,9 @@ test('export requires authentication and starts with empty lists', async () => {
   await api.get(path).expect(401);
   const me = await register();
   const { body } = await api.get(path).set(me.auth).expect(200);
-  expect(Object.keys(body).sort()).toEqual(['discussion', 'identity', 'progress', 'rooms', 'sessions']);
-  for (const key of ['discussion', 'progress', 'rooms', 'sessions'])
+  expect(body.moderation.suspensions).toEqual([]);
+  expect(Object.keys(body).sort()).toEqual(['discussion', 'groups', 'identity', 'moderation', 'progress', 'rooms', 'sessions']);
+  for (const key of ['discussion', 'groups', 'moderation', 'progress', 'rooms', 'sessions'])
     for (const value of Object.values(body[key])) expect(value).toEqual([]);
 });
 
@@ -29,6 +30,7 @@ test('attachment includes every own collection and excludes others, hashes, repo
     await db.query('INSERT INTO user_topic_progress(user_id,topic_id) VALUES($1,$2)',[user,topic]);
     await db.query('INSERT INTO user_achievements(user_id,achievement_id) SELECT $1,id FROM achievements LIMIT 1 ON CONFLICT DO NOTHING',[user]);
     await db.query("INSERT INTO activity_feed(user_id,actor_user_id,activity_type,entity_type,summary) VALUES($1,$1,'session_studied','session',$2)",[user,prefix+'feed']);
+    await db.query("INSERT INTO share_links(code,user_id,show_name,badge_codes,study_minutes,created_at) VALUES($1,$2,false,'{}',1,clock_timestamp())",[prefix+'share',user]);
     await db.query("INSERT INTO reports(room_id,reporter_user_id,reported_user_id,target_type,target_id,reason) VALUES($1,$2,$3,'user',$3,$4)",[id,user,user===uid ? foreign : uid,prefix+'reason']);
   }
   await db.query("INSERT INTO message_reactions(message_id,user_id,reaction_code) SELECT id,$1,'like' FROM room_messages WHERE room_id=$2 AND sender_user_id=$3",[uid,id,foreign]);
@@ -36,13 +38,13 @@ test('attachment includes every own collection and excludes others, hashes, repo
   const { body, headers, text } = await api.get(path).set(me.auth).expect(200);
   expect(headers['content-disposition']).toBe('attachment; filename="nexus-data.json"');
   expect(headers['cache-control']).toBe('no-store');
-  expect(body.identity).toMatchObject({ account: { id: uid, email: me.credentials.email }, profile: expect.any(Object),
+  expect(body.identity).toMatchObject({ role: 'user', account: { id: uid, email: me.credentials.email }, profile: expect.any(Object),
     settings: expect.any(Object), onboarding: expect.any(Object), timeZone: 'UTC' });
   for (const [key, names] of Object.entries({ rooms: ['hosted','memberships','reports'], sessions: ['stays','goals'],
-    discussion: ['messages','questions','reactions','votes'], progress: ['dailyMetrics','topicProgress','achievements','feed'] }))
+    discussion: ['messages','questions','reactions','votes'], progress: ['dailyMetrics','topicProgress','achievements','feed','shares'] }))
     for (const name of names) expect(body[key][name].length, name).toBeGreaterThan(0);
   for (const name of ['messages','questions']) expect(body.discussion[name][0].deletedAt).toBeTruthy();
-  for (const suffix of ['message','question','goal','reason','feed']) expect(text).toContain('self'+suffix);
+  for (const suffix of ['message','question','goal','reason','feed','share']) expect(text).toContain('self'+suffix);
   const hash = (await db.query('SELECT password_hash FROM users WHERE id=$1',[uid])).rows[0].password_hash;
   for (const secret of [hash, invite.code, foreign, other.credentials.username, other.credentials.email, 'privateOther', me.token])
     expect(text.includes(secret)).toBe(false);

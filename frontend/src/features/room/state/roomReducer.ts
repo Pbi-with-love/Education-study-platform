@@ -89,11 +89,11 @@ export type RoomAction =
   | { type: 'ANNOUNCE'; text: string }
   | {
       type: 'EVENT_ROOM_CLOSED';
-      payload: { roomId: string; closedByUserId: string; message: string };
+      payload: { roomId: string; closedByUserId: string | null; message: string };
     }
   | {
       type: 'EVENT_MEMBER_REMOVED';
-      payload: { roomId: string; userId: string; reason: 'kicked' | 'banned' };
+      payload: { roomId: string; userId: string; reason: 'kicked' | 'banned' | 'left_group' };
     }
   | { type: 'STAY_ENDED'; statusText?: string }
   | { type: 'OUTBOX_ENQUEUE'; clientMessageId: string; body: string; questionId?: string | null }

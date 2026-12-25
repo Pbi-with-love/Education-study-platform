@@ -1,5 +1,5 @@
 import { describeError, type Logger } from '../../platform/logger.ts';
-import type { AuthRepository } from './repository.ts';
+import type { AuthRepository, Suspension } from './repository.ts';
 import { AppError } from '../../platform/appError.ts';
 import crypto from 'node:crypto';
 import { defaultAvatarUrl } from './profile.ts';
@@ -8,6 +8,10 @@ import type { Passwords } from './passwords.ts';
 import type { CurrentUser } from '../../platform/currentUser.ts';
 import { saveTimeZone } from './onboarding.ts';
 type Credentials = { timeZone?: string; email?: string; password?: string; username?: string; displayName?: string };
+
+export function assertUsable(row: Suspension) {
+  if (row.suspended) throw new AppError('SUSPENDED', undefined, 403, row.suspended_until?.toISOString() ?? null);
+}
 
 export function createAuthService({
   repo,
@@ -43,6 +47,7 @@ export function createAuthService({
     return {
       id: row.id,
       email: row.email,
+      role: row.role,
       username: row.username,
       displayName: row.display_name,
       avatarUrl: row.avatar_url,
@@ -138,6 +143,7 @@ export function createAuthService({
       throw new AppError('INVALID_CREDENTIALS');
     }
 
+    assertUsable(user);
     if (timeZone === undefined) await repo.touch(user.id);
     else await repo.transaction(async (client, tx) => {
       await client.touch(user.id);
@@ -163,6 +169,7 @@ export function createAuthService({
       throw new AppError('UNAUTHENTICATED', 'User not found.');
     }
 
+    assertUsable(user);
     if (timeZone !== undefined && timeZone !== user.timezone)
       await repo.transaction((_, tx) => saveTimeZone(user.id, timeZone, tx));
     const jti = await rotate(payload.jti, payload.sub);
@@ -198,6 +205,7 @@ export function createAuthService({
     const payload = verifyAccessToken(token);
     const result = await repo.activeUser(payload.sub);
 
+    if (result.rows[0]) assertUsable(result.rows[0]);
     return result.rows[0];
   }
   return {
@@ -207,7 +215,7 @@ export function createAuthService({
     logoutUser,
     getMe,
     authenticate,
-    authenticateSocket: (token: string) => getUserWithProfileById(verifyAccessToken(token).sub),
+    authenticateSocket: authenticate,
   };
 }
 export type AuthService = ReturnType<typeof createAuthService>;

@@ -32,11 +32,23 @@ const minutes = (column: 'study' | 'focus') =>
 
 // Postgres chooses the second occurrence of an ambiguous midnight. Try the
 // previous hour's offset too, accepting it only if it maps back to midnight.
-const midnight = (day: string) => {
+const midnight = (day: string, zone = '$2') => {
   const local = '(' + day + ')';
-  const earlier = `((${local} - interval '1 hour') AT TIME ZONE $2) + interval '1 hour'`;
-  return `CASE WHEN (${earlier}) AT TIME ZONE $2 = ${local} THEN ${earlier} ELSE ${local} AT TIME ZONE $2 END`;
+  const earlier = `((${local} - interval '1 hour') AT TIME ZONE ${zone}) + interval '1 hour'`;
+  return `CASE WHEN (${earlier}) AT TIME ZONE ${zone} = ${local} THEN ${earlier} ELSE ${local} AT TIME ZONE ${zone} END`;
 };
+
+/** CTEs ending in "pair": when any two of the people ($2 ids, $3 since) were both there. A stay counts to "end". */
+const togetherPairs = (end: string, where: string) => `person AS (
+  SELECT * FROM unnest($2::uuid[], $3::timestamptz[]) AS v(user_id, since)
+), stay AS (
+  SELECT p.user_id, range_agg(tstzrange(GREATEST(p.joined_at, v.since), ${end})) AS m
+  FROM session_participants p JOIN person v USING (user_id)
+  WHERE ${where} AND p.last_seen_at>p.joined_at AND ${end} > GREATEST(p.joined_at, v.since)
+  GROUP BY p.user_id
+), pair AS (
+  SELECT range_agg(x) AS m FROM stay a JOIN stay b ON a.user_id<b.user_id, unnest(a.m * b.m) x
+)`;
 
 function methods(db: Database) {
   return {
@@ -382,6 +394,50 @@ function methods(db: Database) {
          SELECT ${minutes('study')} AS "studyMinutes", ${minutes('focus')} AS "focusMinutes" FROM total`,
         [userId],
       );
+    },
+    // Seconds of a completed focus cycle, while its timer ran, in which at least two of the people were there.
+    async sharedFocus(cycleId: string, people: { userId: string; since: Date }[]) {
+      // A stay that is still open counts to the end of the cycle.
+      const end = 'COALESCE(p.left_at, (SELECT ended_at FROM cycle))';
+      const { rows } = await db.query<{ seconds: number }>(
+        `WITH cycle AS (
+           SELECT id,session_id,ended_at FROM pomodoro_cycles
+           WHERE id=$1 AND cycle_type='focus' AND sync_status='completed'
+         ), run AS (
+           SELECT range_agg(tstzrange(g.started_at,g.ended_at)) AS m
+           FROM cycle c JOIN pomodoro_segments g ON g.cycle_id=c.id
+         ), ${togetherPairs(end, 'p.session_id=(SELECT session_id FROM cycle)')}
+         SELECT COALESCE(round(sum(extract(epoch FROM upper(r)-lower(r)))),0)::int AS seconds
+         FROM unnest((SELECT range_agg(x) FROM pair, unnest(pair.m) x) * (SELECT m FROM run)) r`,
+        [cycleId, people.map(p => p.userId), people.map(p => p.since)]);
+      return rows[0].seconds;
+    },
+    // Weeks in which at least two of the people had `minutes` together in this session, in one piece or several.
+    async togetherWeeks(sessionId: string, people: { userId: string; since: Date }[], timeZone: string, minutes: number) {
+      const { rows } = await db.query<{ week: string }>(
+        `WITH ${togetherPairs('COALESCE(p.left_at, p.last_seen_at)', 'p.session_id=$1')}, part AS (
+           SELECT w::date AS week, x * tstzrange(${midnight('w', '$4')}, ${midnight("w + interval '7 days'", '$4')}) AS r
+           FROM pair, unnest(pair.m) x CROSS JOIN LATERAL generate_series(
+             date_trunc('week', lower(x) AT TIME ZONE $4), date_trunc('week', upper(x) AT TIME ZONE $4),
+             interval '7 days') AS w
+         )
+         SELECT to_char(week,'YYYY-MM-DD') AS week FROM part WHERE NOT isempty(r)
+         GROUP BY week HAVING sum(upper(r)-lower(r)) >= $5::int * interval '1 minute' ORDER BY week`,
+        [sessionId, people.map(p => p.userId), people.map(p => p.since), timeZone, minutes]);
+      return rows.map(row => row.week);
+    },
+    // The newest ended session of these rooms with at least a minute of study, all people added up.
+    lastStudied(roomIds: string[]) {
+      return db.query<Id>(
+        `SELECT s.id FROM room_sessions s WHERE s.room_id=ANY($1) AND s.ended_at IS NOT NULL AND (
+           SELECT round(sum(extract(epoch FROM upper(r)-lower(r)))/60) FROM (
+             SELECT range_agg(tstzrange(p.joined_at, COALESCE(p.left_at,p.last_seen_at))) AS m
+             FROM session_participants p
+             WHERE p.session_id=s.id AND COALESCE(p.left_at,p.last_seen_at) >= p.joined_at
+             GROUP BY p.user_id HAVING bool_or(p.last_seen_at>p.joined_at)
+           ) person, unnest(person.m) r
+         ) >= 1
+         ORDER BY s.ended_at DESC, s.id LIMIT 1`, [roomIds]);
     },
     openStaySince(userId: string) {
       return db.query<{ since: Date | null }>(

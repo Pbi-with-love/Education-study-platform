@@ -1,7 +1,7 @@
 import { Router } from 'express';
-import { route } from '../../platform/http.ts';
+import { route, validate } from '../../platform/http.ts';
 import { AppError } from '../../platform/appError.ts';
-import { metricsQuerySchema } from '@nexus/contracts';
+import { emptyBodySchema, groupParamsSchema, metricsQuerySchema } from '@nexus/contracts';
 import type { ProgressService } from './service.ts';
 export function createUserRoutes(service: ProgressService) {
   const router = Router();
@@ -29,5 +29,11 @@ export function createUserRoutes(service: ProgressService) {
     '/achievements',
     route(async (req, res) => res.json(await service.getUserAchievements(req.user.id))),
   );
+  return router;
+}
+export function createGroupRoutes(service: ProgressService) {
+  const router = Router();
+  router.get('/:groupId/streak', validate(emptyBodySchema, groupParamsSchema),
+    route(async (req, res) => res.json(await service.getGroupStreak(req.params.groupId, req.user.id))));
   return router;
 }

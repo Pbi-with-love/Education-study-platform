@@ -17,3 +17,18 @@ export function fillDays(rows: { date: string; minutes: number }[], today: strin
     return { date, minutes: minutes.get(date) ?? 0 };
   });
 }
+
+/** Minutes two members need together in one session for their group's week to count. */
+export const WEEK_MINUTES = 10;
+
+// Weeks are named by their Monday. The current one does not break a streak before it ends.
+export function weekStreak(weeks: string[], thisWeek: string) {
+  const hits = new Set(weeks);
+  let week = hits.has(thisWeek) ? thisWeek : addDays(thisWeek, -7);
+  let streak = 0;
+  for (; hits.has(week); week = addDays(week, -7)) streak++;
+  return { weeks: streak, thisWeek: hits.has(thisWeek) };
+}
+export function mondayOf(date: string) {
+  return addDays(date, -((new Date(date + 'T00:00:00Z').getUTCDay() + 6) % 7));
+}

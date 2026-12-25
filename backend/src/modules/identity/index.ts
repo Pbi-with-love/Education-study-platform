@@ -1,10 +1,11 @@
-import type { Pool } from '../../platform/db.ts';
+import { AppError } from '../../platform/appError.ts';
+import type { Database, Pool } from '../../platform/db.ts';
 import type { config as settings } from '../../platform/config.ts';
 import { createOnboardingService, type ActiveTopics } from './onboarding.ts';
 import { createTokens } from './tokens.ts';
 import { createHttp } from './http.ts';
 import { createAuthRepository } from './repository.ts';
-import { createAuthService } from './service.ts';
+import { assertUsable, createAuthService } from './service.ts';
 import { createProfileService } from './profile.ts';
 import { createPasswords } from './passwords.ts';
 import { createAccountService, type AccountPorts } from './account.ts';
@@ -29,6 +30,18 @@ export function createIdentityModule({
   const onboarding = createOnboardingService(repo, activeTopics);
   const accounts = createAccountService({ repo, passwords, logger, ...account });
   return {
+    async checkEntryAccount(userId: string, tx?: Database) {
+      const row = await (tx ? repo.within(tx) : repo).entryAccount(userId, !!tx);
+      if (!row) throw new AppError('UNAUTHENTICATED');
+      assertUsable(row);
+    },
+    async suspendedIds(ids: string[], tx?: Database) {
+      const rows = await (tx ? repo.within(tx) : repo).suspendedIds(ids);
+      return new Set(rows.map(row => row.id));
+    },
+    async requireAccount(userId: string, tx: Database) {
+      if (!(await repo.within(tx).keepAccount(userId)).rowCount) throw new AppError('UNAUTHENTICATED');
+    },
     topicIds: onboarding.topicIds,
     ...createHttp(auth, { ...profile, onboarding }, config.nodeEnv === 'production', ensureRedis, logger, accounts),
     authenticateSocket: auth.authenticateSocket,
@@ -37,7 +50,9 @@ export function createIdentityModule({
     ownProfile: profile.ownProfile,
     timeZone: profile.timeZone,
     userIds: profile.userIds,
+    findByUsername: profile.findByUsername,
   };
 }
 export type Identity = ReturnType<typeof createIdentityModule>;
 export type OwnProfile = Awaited<ReturnType<Identity['ownProfile']>>;
+export { suspensionTarget, setSuspension, lockAdmins, countAdmins, systemRole, setSystemRole, findUsers, accountByEmail } from './repository.ts';

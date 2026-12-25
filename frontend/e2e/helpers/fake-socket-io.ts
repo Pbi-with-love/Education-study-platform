@@ -239,6 +239,7 @@ export async function installFakeSocketIo(
           isLurker: options.isLurker ?? Boolean(payload.lurk),
           phase: currentPhase,
           timer: currentTimer,
+          groupId: null,
           controllerUserId:
             options.controllerUserId !== undefined
               ? options.controllerUserId

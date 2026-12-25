@@ -63,5 +63,5 @@ export const errorHandler = (logger: Logger): ErrorRequestHandler => (error, _re
     failure = new AppError('INTERNAL');
   }
   res.locals.code = failure.code;
-  res.status(failure.status).json({ ok: false, code: failure.code, message: failure.message });
+  res.status(failure.status).json({ ok: false, code: failure.code, message: failure.message, until: failure.until });
 };
