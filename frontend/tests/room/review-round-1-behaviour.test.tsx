@@ -66,7 +66,7 @@ describe('Spec 029 review round 1: Group A behaviour', () => {
     expect(screen.getByLabelText(/Room title/i)).toHaveFocus();
 
     await user.type(screen.getByLabelText(/Room title/i), 'Valid title');
-    const peopleInput = screen.getByLabelText(/People/i);
+    const peopleInput = screen.getByLabelText(/^People$/i);
     await user.clear(peopleInput);
     await user.type(peopleInput, '21');
     await user.click(screen.getByRole('button', { name: /Create room and enter/i }));
@@ -404,8 +404,9 @@ describe('Spec 029 review round 1: Group A behaviour', () => {
       />,
     );
 
-    expect(screen.getByText('Discussion')).toBeInTheDocument();
-    expect(screen.queryByText('discussion')).not.toBeInTheDocument();
-    expect(screen.queryByText('mixed')).not.toBeInTheDocument();
+    const historySection = screen.getByText('Jump back into recent rooms').closest('section')!;
+    expect(within(historySection).getByText('Discussion')).toBeInTheDocument();
+    expect(within(historySection).queryByText('discussion')).not.toBeInTheDocument();
+    expect(within(historySection).queryByText('mixed')).not.toBeInTheDocument();
   });
 });
