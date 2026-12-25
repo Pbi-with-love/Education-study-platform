@@ -8,8 +8,10 @@ test('live equals clean rebuild, repeat preserves timestamps, old awards backfil
   const who = await register();
   const id = who.user.id;
   const room = await createRoom(who, 'Circuits');
-  await db.query("UPDATE session_participants SET left_at=joined_at+interval '42 minutes' WHERE session_id=$1",
-    [room.activeSessionId]);
+  // Fixed times: a stay measured from now spans two UTC days shortly before midnight.
+  await db.query(`UPDATE session_participants SET joined_at='2025-03-10T10:00Z',left_at='2025-03-10T10:42Z',
+    last_seen_at='2025-03-10T10:42Z' WHERE session_id=$1`, [room.activeSessionId]);
+  await db.query(`UPDATE domain_events SET payload='{"joinedAt":"2025-03-10T10:00Z"}' WHERE user_id=$1`, [id]);
   await drain();
   const tables = ['user_daily_metrics','user_topic_progress','activity_feed','user_achievements'];
   async function snapshot(clean: boolean) {
