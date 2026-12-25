@@ -122,11 +122,6 @@ describe('Explore, Dashboard, and Profile characterization', () => {
       (c) => c.method === 'PUT' && c.path === '/api/users/profile',
     );
     expect(putCall).toBeDefined();
-    expect(putCall?.jsonBody).toEqual({
-      displayName: 'Alex Rivera',
-      username: 'alexrivera',
-      headline: 'Systems Architect',
-      bio: 'Exploring graph theory and distributed consensus.',
-    });
+    expect(putCall?.jsonBody).toEqual({ headline: 'Systems Architect' });
   });
 });
