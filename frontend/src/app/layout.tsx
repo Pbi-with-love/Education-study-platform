@@ -4,6 +4,7 @@ import { matchPath, useLocation, useNavigate, useOutlet, useSearchParams } from 
 import Sidebar from '../components/layout/Sidebar';
 import Topbar from '../components/layout/Topbar';
 import { LiveProvider } from '../features/live';
+import { NotificationBell } from '../features/notifications';
 import { afterStay, RoomProvider, useFocusHolding, useRoom, type StayEndCause } from '../features/room';
 import StudyRoom from '../pages/StudyRoom';
 import { useSession } from './session';
@@ -233,6 +234,7 @@ const AppShellContent: React.FC<{ skipLobbyRedirectRef: React.MutableRefObject<b
               onLogout={handleLogout}
               searchQuery={searchQuery}
               onSearch={handleSearch}
+              notificationsSlot={<NotificationBell />}
             />
           )}
 
