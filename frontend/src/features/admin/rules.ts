@@ -111,3 +111,9 @@ export const isLongText = (text: string) => text.length > 400 || text.split('\n'
 export function uniqueBy<T>(items: T[], idOf: (item: T) => string): T[] {
   return [...new Map(items.map((item) => [idOf(item), item])).values()];
 }
+
+export const CLOSE_ROOM = {
+  success: 'The room is closed.',
+  closeOn: { ROOM_CLOSED: 'This room is closed already.', ROOM_NOT_FOUND: 'We could not find this room.' },
+  alsoRooms: true,
+};
