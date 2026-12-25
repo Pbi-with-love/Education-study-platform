@@ -1,4 +1,5 @@
 import type { Database, Pool } from '../../platform/db.ts';
+import type { Logger } from '../../platform/logger.ts';
 import type { RoomServer } from '../../platform/socket.ts';
 import type { Identity } from '../identity/index.ts';
 import type { Pipeline } from '../../platform/pipeline.ts';
@@ -20,9 +21,10 @@ export function createDiscussionModule({
   io,
   identity,
   rooms,
-  sessions, groups, emitToUsers,
+  sessions, groups, emitToUsers, logger,
 }: {
   pool: Pool;
+  logger?: Logger;
   groups: Groups;
   emitToUsers: ReturnType<typeof createEmitToUsers>;
   io: RoomServer;
@@ -36,7 +38,7 @@ export function createDiscussionModule({
   const allowChat = slidingWindow(5, 5000);
   const messages = createMessages(repo,identity,questions,rooms,groups,allowChat);
   const service = createDiscussionService(repo,identity,messages,rooms);
-  const chat = groupChat(service,groups,emitToUsers);
+  const chat = groupChat(service,groups,emitToUsers,logger);
   type Text = { roomId: string | null; groupId: string | null; type: 'message'|'question'; id: string };
   async function moderate({roomId,groupId,type,id}: Text, hide: boolean, tx: Database) {
     const client = repo.within(tx);

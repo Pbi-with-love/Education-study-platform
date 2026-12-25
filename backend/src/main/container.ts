@@ -91,7 +91,7 @@ export function createContainer(config: typeof settings, stream?: DestinationStr
     messagesWithReactions: (id) => discussion.messagesWithReactions(id),
     recentMessages: (id, tx) => discussion.recentMessages(id, tx),
   });
-  const discussion = createDiscussionModule({ pool, io, identity, rooms, sessions, groups, emitToUsers });
+  const discussion = createDiscussionModule({ logger, pool, io, identity, rooms, sessions, groups, emitToUsers });
   const progress = createProgressModule({
     pool, identity, rooms, groups, sessions, discussion,
     notifyUser(userId, achievement) {
