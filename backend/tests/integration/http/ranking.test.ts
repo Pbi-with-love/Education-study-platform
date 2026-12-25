@@ -1,7 +1,8 @@
 import { expect, test, vi } from 'vitest';
 import pg from 'pg';
 import { api, db, register, createRoom, iso } from '../../helpers/fixtures.ts';
-import { logs } from '../../helpers/boot.ts';
+import { logs, runJob } from '../../helpers/boot.ts';
+import { connect } from '../../helpers/socket.ts';
 import { createGroup, type Account } from '../../helpers/groups.ts';
 
 const path='/api/social/ranking';
@@ -201,4 +202,37 @@ test('default off, concurrent on preserves consent, no rewards or events',async(
   const before=await state();
   expect((await ranking(reader)).me.place).toBe(1);
   expect(await state()).toEqual(before);
+});
+
+test('a real timer in a joined room gives both friends their exact minutes once the session ended',async()=>{
+  const {a,b}=await pair();
+  const room=await createRoom(a),ids={roomId:room.id,sessionId:room.activeSessionId};
+  await api.post('/api/rooms/'+room.id+'/join').set(b.auth).expect(200);
+  const [host,guest]=await Promise.all([connect(a.token),connect(b.token)]);
+  for(const socket of [host,guest])
+    expect(await socket.timeout(5000).emitWithAck('room:join',ids)).toMatchObject({ok:true});
+  expect(await host.timeout(5000).emitWithAck('pomodoro:start',{...ids,durationMinutes:1.25})).toEqual({ok:true});
+  // Move the whole flow back until the 75 second timer is 10 seconds overdue.
+  await db.query(`WITH d AS (
+      SELECT ends_at-clock_timestamp()+interval '10 seconds' AS d FROM pomodoro_cycles WHERE session_id=$1
+    ), since AS (
+      UPDATE friend_ranking SET since=since-d FROM d WHERE user_id=ANY($2)
+    ), stays AS (
+      UPDATE session_participants SET joined_at=joined_at-d,last_seen_at=clock_timestamp() FROM d WHERE session_id=$1
+    ), run AS (
+      UPDATE room_sessions SET started_at=started_at-d FROM d WHERE id=$1
+    ), parts AS (
+      UPDATE pomodoro_segments SET started_at=started_at-d FROM d
+      WHERE cycle_id IN (SELECT id FROM pomodoro_cycles WHERE session_id=$1)
+    )
+    UPDATE pomodoro_cycles SET started_at=started_at-d,ends_at=ends_at-d FROM d WHERE session_id=$1`,
+    [ids.sessionId,[a.user.id,b.user.id]]);
+  await runJob('timer');
+  expect((await ranking(a)).me).toEqual({minutes:0,place:null});
+  await api.post('/api/rooms/'+room.id+'/close').set(a.auth).expect(200);
+  for(const who of [a,b]){
+    const body=await ranking(who);
+    expect(body.me).toEqual({minutes:1,place:1});
+    expect(body.top).toMatchObject([{minutes:1,place:1},{minutes:1,place:1}]);
+  }
 });
