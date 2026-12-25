@@ -15,3 +15,4 @@ export { GroupSkeleton } from './GroupSkeleton';
 export { GroupDialogs } from './GroupDialogs';
 export { InviteDialog } from './InviteDialog';
 export { useGroupTools } from './useGroupTools';
+export { JoinGroup } from './JoinGroup';

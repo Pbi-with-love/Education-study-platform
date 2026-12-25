@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useCallback, useEffect, useRef } from 'react';
 import { Zap } from 'lucide-react';
 import { Navigate, Outlet, Route, Routes, matchPath, useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
 import { toast } from 'sonner';
@@ -151,6 +151,10 @@ const GroupRoute: React.FC = () => {
   const { room } = useRoom();
   const location = useLocation();
   const navigate = useNavigate();
+  const onCodeUsed = useCallback(
+    () => void navigate(location.pathname, { replace: true }),
+    [location.pathname, navigate],
+  );
 
   return (
     <Group
@@ -161,7 +165,7 @@ const GroupRoute: React.FC = () => {
       currentRoomId={room?.id}
       onOpenRoom={(slug) => void navigate(`/rooms/${encodeURIComponent(slug)}`)}
       onGone={() => void navigate('/groups')}
-      onCodeUsed={() => void navigate(location.pathname, { replace: true })}
+      onCodeUsed={onCodeUsed}
     />
   );
 };

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Page } from '../components/layout/Page';
 import {
@@ -6,22 +6,27 @@ import {
   GroupForm,
   GroupHeader,
   GroupSkeleton,
+  groupErrorText,
   groupScreen,
   InviteDialog,
+  JoinGroup,
   LastSession,
   MemberList,
   myRole,
   RoomCard,
+  useGroupCommands,
   useGroupTools,
   type PartStatus,
 } from '../features/groups';
 import { LoadFailed } from '../features/progress';
 import { errorText } from '../lib/errors';
+import type { HttpError } from '../lib/http';
 import {
   groupLastSessionQueryOptions,
   groupQueryOptions,
   groupRoomQueryOptions,
   groupStreakQueryOptions,
+  joinGroup,
   openGroupRoom,
   type GroupEntry,
 } from '../services/groupService';
@@ -43,12 +48,47 @@ function partStatus(query: { isError: boolean; data: unknown }): PartStatus {
 }
 
 const Group: React.FC<GroupProps> = (props) => {
-  const { groupId, inviteCode } = props;
+  const { groupId, inviteCode, onGone, onCodeUsed } = props;
   const query = useQuery(groupQueryOptions(groupId, inviteCode));
   const screen = groupScreen({ data: query.data, error: query.error, wasMember: false });
+  const { busyKey, run } = useGroupCommands();
+  const [joinError, setJoinError] = useState('');
+  const isMember = query.data?.kind === 'member';
+
+  // Whoever is in the group needs the code no longer, whether they just joined or were already.
+  useEffect(() => {
+    if (isMember && inviteCode) onCodeUsed();
+  }, [isMember, inviteCode, onCodeUsed]);
+
+  async function handleJoin() {
+    setJoinError('');
+    const result = await run('join', () => joinGroup(groupId, inviteCode));
+    if (result.ok === false) setJoinError(result.message);
+  }
 
   if (screen === 'page' && query.data?.kind === 'member') {
     return <MemberPage {...props} group={query.data.group} />;
+  }
+
+  if (screen === 'refused' || screen === 'join' || (screen === 'loading' && inviteCode)) {
+    // A malformed id reads like a group that does not exist.
+    const code = (query.error as HttpError | null)?.code;
+    return (
+      <Page className="pt-12 md:pt-16">
+        <JoinGroup
+          preview={query.data?.kind === 'guest' ? query.data.preview : undefined}
+          refusal={
+            screen === 'refused'
+              ? groupErrorText(code === 'INVALID_INPUT' ? { code: 'GROUP_NOT_FOUND' } : query.error)
+              : undefined
+          }
+          isJoining={busyKey === 'join'}
+          error={joinError}
+          onJoin={() => void handleJoin()}
+          onBack={onGone}
+        />
+      </Page>
+    );
   }
 
   return (
