@@ -424,6 +424,7 @@ test.describe("Spec 041: Notes from good messages", () => {
     await ownPubCard.getByRole("button", { name: /Actions for note/i }).click();
     await page.getByRole("menuitem", { name: "Take back" }).click();
     await expect(ownPubCard).toHaveCount(0);
+    await expect(page.locator('body')).not.toBeFocused();
 
     // 6. 1024 Notes screenshot
     await page.setViewportSize({ width: 1024, height: 768 });

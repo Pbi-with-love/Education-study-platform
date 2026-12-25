@@ -271,7 +271,10 @@ describe('Spec 039 review round 1 — Group C coverage', () => {
     });
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Reports' })).not.toBeInTheDocument());
     await user.click(screen.getByRole('button', { name: 'Actions for message from Maya Chen' }));
-    expect(screen.getAllByRole('menuitem').map((m) => m.textContent)).toEqual(['Report']);
+    expect(screen.getAllByRole('menuitem').map((m) => m.textContent)).toEqual([
+      'Pin as note',
+      'Report',
+    ]);
   });
 
   it('opens directly on About tab when visited with ?tab=about at 375px', async () => {
