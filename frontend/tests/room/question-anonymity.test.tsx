@@ -1,5 +1,5 @@
 import React from 'react';
-import { act, cleanup, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, screen, within, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AuthUser, LiveParticipant, Question, RoomSnapshot } from '@nexus/contracts';
@@ -103,6 +103,11 @@ function makeAnonQuestion(overrides: Partial<Question> = {}): Question {
   };
 }
 
+// Radix numbers these per mount; only the generated value is replaced.
+function withoutGeneratedIds(html: string): string {
+  return html.replace(/\b(id|aria-controls|aria-labelledby)="radix-_r_[0-9a-z]+_"/g, '$1="radix-ID"');
+}
+
 describe('Spec 027: Question anonymity guarantee', () => {
   let stub: ReturnType<typeof installFetchStub>;
 
@@ -131,6 +136,7 @@ describe('Spec 027: Question anonymity guarantee', () => {
   async function renderQuestionsPanelAs(
     viewer: AuthUser,
     snapshotOverrides: Partial<RoomSnapshot>,
+    withMenu = false,
   ): Promise<string> {
     const user = userEvent.setup();
     render(<StudyRoom currentUser={viewer} onRequireLogin={() => {}} />);
@@ -151,11 +157,18 @@ describe('Spec 027: Question anonymity guarantee', () => {
     const qTab = screen.getByRole('tab', { name: /Questions/i });
     await user.click(qTab);
     const section = screen.getByRole('region', { name: 'Questions' });
-    const expandBtn = section.querySelector<HTMLButtonElement>('button[aria-expanded]');
+    // The answers toggle, not the actions menu trigger (which also has aria-expanded).
+    const expandBtn = section.querySelector<HTMLButtonElement>(
+      'button[aria-expanded]:not([aria-haspopup])',
+    );
     if (expandBtn && expandBtn.getAttribute('aria-expanded') === 'false') {
       await user.click(expandBtn);
     }
-    return section.innerHTML;
+    if (!withMenu) return withoutGeneratedIds(section.innerHTML);
+    // The menu renders outside the section, so it is added to the compared HTML.
+    await user.click(within(section).getAllByRole('button', { name: /^Actions for/ })[0]);
+    const menu = await screen.findByRole('menu');
+    return withoutGeneratedIds(section.innerHTML + menu.outerHTML);
   }
 
   it('produces identical HTML for another member whether A or B asked, across ask, vote, answer, and accept', async () => {
@@ -165,15 +178,25 @@ describe('Spec 027: Question anonymity guarantee', () => {
     const htmlAskA = await renderQuestionsPanelAs(userC, {
       questions: [qBase],
       myQuestions: { askedIds: [], votedIds: [] },
-    });
+    }, true);
     cleanup();
     window.history.replaceState(null, '', '/rooms');
     fakeSocket.reset();
     const htmlAskB = await renderQuestionsPanelAs(userC, {
       questions: [qBase],
       myQuestions: { askedIds: [], votedIds: [] },
-    });
+    }, true);
     expect(htmlAskA).toBe(htmlAskB);
+    // The comparison must still see a changed name, menu entry or user id.
+    expect(htmlAskA).toContain('Carol Viewer');
+    expect(htmlAskA).toContain('Report');
+    for (const changed of [
+      htmlAskA.replace('Carol Viewer', 'Bob Beta'),
+      htmlAskA.replace('Report', 'Delete'),
+      htmlAskA.replace('data-question-id="q-anon-1"', 'data-question-id="q-anon-1" data-user-id="user-a"'),
+    ]) {
+      expect(withoutGeneratedIds(changed)).not.toBe(htmlAskB);
+    }
     expect(htmlAskA).toContain('Anonymous');
     expect(htmlAskA).not.toContain('Alice Alpha');
     expect(htmlAskA).not.toContain('Bob Beta');
@@ -213,7 +236,7 @@ describe('Spec 027: Question anonymity guarantee', () => {
       questions: [qAccepted],
       messages: [answerMsg],
       myQuestions: { askedIds: [], votedIds: ['q-anon-1'] },
-    });
+    }, true);
     cleanup();
     window.history.replaceState(null, '', '/rooms');
     fakeSocket.reset();
@@ -221,7 +244,7 @@ describe('Spec 027: Question anonymity guarantee', () => {
       questions: [qAccepted],
       messages: [answerMsg],
       myQuestions: { askedIds: [], votedIds: ['q-anon-1'] },
-    });
+    }, true);
     expect(htmlAfterA).toBe(htmlAfterB);
     expect(htmlAfterA).not.toContain('Alice Alpha');
     expect(htmlAfterA).not.toContain('Bob Beta');

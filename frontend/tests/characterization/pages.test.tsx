@@ -72,7 +72,7 @@ describe('Explore, Dashboard, and Profile characterization', () => {
     expect(screen.getByText(/Use BFS for unweighted shortest paths/)).toBeInTheDocument();
 
     const paths = stub.calls.map((c) => `${c.method} ${c.path}`);
-    expect(paths).toContain('GET /api/rooms');
+    expect(paths).toContain('GET /api/rooms?sort=for_you');
     expect(paths).toContain('GET /api/topics/trending');
     expect(paths).toContain('GET /api/rooms/knowledge-feed');
   });
@@ -81,9 +81,9 @@ describe('Explore, Dashboard, and Profile characterization', () => {
     render(<Dashboard currentUser={fixtureUser} />);
 
     expect(await screen.findByText('Weekly Wrap')).toBeInTheDocument();
-    expect(screen.getByText(/Welcome back, Alex Rivera/)).toBeInTheDocument();
-    expect(screen.getByText('Algorithms')).toBeInTheDocument();
-    expect(screen.getByText('6.0')).toBeInTheDocument();
+    expect(await screen.findByText(/Welcome back, Alex Rivera/)).toBeInTheDocument();
+    expect(await screen.findByText('Algorithms')).toBeInTheDocument();
+    expect(await screen.findByText('6 h')).toBeInTheDocument();
 
     const paths = stub.calls.map((c) => `${c.method} ${c.path}`);
     expect(paths).toContain('GET /api/users/metrics');
@@ -122,11 +122,6 @@ describe('Explore, Dashboard, and Profile characterization', () => {
       (c) => c.method === 'PUT' && c.path === '/api/users/profile',
     );
     expect(putCall).toBeDefined();
-    expect(putCall?.jsonBody).toEqual({
-      displayName: 'Alex Rivera',
-      username: 'alexrivera',
-      headline: 'Systems Architect',
-      bio: 'Exploring graph theory and distributed consensus.',
-    });
+    expect(putCall?.jsonBody).toEqual({ headline: 'Systems Architect' });
   });
 });

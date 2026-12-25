@@ -23,10 +23,14 @@ export function createRoom(payload: CreateRoomPayload): Promise<CreateRoomRespon
   });
 }
 
-export function joinRoom(roomId: string, silent = false): Promise<JoinRoomResponse> {
+export function joinRoom(
+  roomId: string,
+  silent = false,
+  inviteCode?: string,
+): Promise<JoinRoomResponse> {
   return http<JoinRoomResponse>(`/api/rooms/${encodeURIComponent(roomId)}/join`, {
     method: 'POST',
-    body: JSON.stringify({ silent }),
+    body: JSON.stringify(inviteCode ? { silent, inviteCode } : { silent }),
   });
 }
 
@@ -52,19 +56,21 @@ export function getRooms(filters: Partial<RoomsQuery> = {}): Promise<RoomLobbyRe
   if (filters.level) params.set('level', filters.level);
   if (filters.state) params.set('state', filters.state);
   if (filters.page) params.set('page', String(filters.page));
+  params.set('sort', filters.sort ?? 'for_you');
   const search = params.toString();
   return http<RoomLobbyResponse>(`/api/rooms${search ? `?${search}` : ''}`);
 }
 
-export function getRoomPreview(room: string): Promise<RoomPreviewResponse> {
+export function getRoomPreview(room: string, inviteCode?: string): Promise<RoomPreviewResponse> {
   let decoded = room;
   try {
     decoded = decodeURIComponent(room);
   } catch {
     // Keep malformed slugs intact so the server can reject them.
   }
+  const query = inviteCode ? `?inviteCode=${encodeURIComponent(inviteCode)}` : '';
   return http<RoomPreviewResponse>(
-    `/api/rooms/${encodeURIComponent(decoded)}/preview`,
+    `/api/rooms/${encodeURIComponent(decoded)}/preview${query}`,
   );
 }
 
@@ -72,8 +78,13 @@ export function getMessages(
   roomId: string,
   before?: string,
   signal?: AbortSignal,
+  inviteCode?: string,
 ): Promise<RoomMessagesResponse> {
-  const query = before ? `?before=${encodeURIComponent(before)}` : '';
+  const params = new URLSearchParams();
+  if (before) params.set('before', before);
+  if (inviteCode) params.set('inviteCode', inviteCode);
+  const search = params.toString();
+  const query = search ? `?${search}` : '';
   return http<RoomMessagesResponse>(
     `/api/rooms/${encodeURIComponent(roomId)}/messages${query}`,
     { signal },

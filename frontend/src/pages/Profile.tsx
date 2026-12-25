@@ -1,28 +1,32 @@
 import React, { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { AlertCircle, LoaderCircle } from 'lucide-react';
-import { updateUserProfile } from '../services/userService';
-import {
-  userAchievementsQueryOptions,
-  userFeedQueryOptions,
-  userProfileQueryOptions,
-  userSkillTreeQueryOptions,
-} from '../services/queries';
+import { Activity, BrainCircuit, Trophy } from 'lucide-react';
+import type { AuthUser, UpdateProfilePayload, UserProfileResponse } from '@nexus/contracts';
 import { Page, PageHeader } from '../components/layout/Page';
+import { Card } from '../components/ui/card';
 import {
   AchievementsSection,
   ActivityFeedSection,
   EditProfileModal,
   ProfileCard,
-  SkillTreeSection,
   VirtualDesk,
   type EditProfileForm,
 } from '../features/profile';
-import type { AuthUser, UserProfileResponse } from '@nexus/contracts';
+import { LoadFailed, TopicMinutes, counted, formatMinutes } from '../features/progress';
+import { errorText } from '../lib/errors';
+import {
+  userAchievementsQueryOptions,
+  userFeedQueryOptions,
+  userMetricsQueryOptions,
+  userProfileQueryOptions,
+  userSkillTreeQueryOptions,
+} from '../services/queries';
+import { updateUserProfile } from '../services/userService';
 
 interface ProfileProps {
   currentUser: AuthUser | null;
   onOpenSummary?: (sessionId: string) => void;
+  onOpenSettings?: () => void;
 }
 
 const EMPTY_FORM: EditProfileForm = {
@@ -32,29 +36,48 @@ const EMPTY_FORM: EditProfileForm = {
   bio: '',
 };
 
-const Profile: React.FC<ProfileProps> = ({ currentUser, onOpenSummary }) => {
+const DESK_PLACEHOLDERS = ['first', 'second', 'third', 'fourth'];
+
+type QueryState = 'loading' | 'failed' | 'ready';
+
+function queryState(data: unknown, isFetched: boolean): QueryState {
+  if (data !== undefined) return 'ready';
+  return isFetched ? 'failed' : 'loading';
+}
+
+const Profile: React.FC<ProfileProps> = ({ currentUser, onOpenSummary, onOpenSettings }) => {
   const queryClient = useQueryClient();
 
   const profileQuery = useQuery(userProfileQueryOptions);
+  const metricsQuery = useQuery(userMetricsQueryOptions);
   const skillsQuery = useQuery(userSkillTreeQueryOptions);
   const achievementsQuery = useQuery(userAchievementsQueryOptions);
   const feedQuery = useQuery(userFeedQueryOptions);
 
+  const isAnyPending = [
+    profileQuery,
+    metricsQuery,
+    skillsQuery,
+    achievementsQuery,
+    feedQuery,
+  ].some((q) => !q.isFetched && q.data === undefined);
+
   const profile = profileQuery.data?.user ?? null;
-  const skills = skillsQuery.data?.skills ?? [];
-  const achievements = achievementsQuery.data?.achievements ?? [];
-  const feed = feedQuery.data?.feed ?? [];
-  const isPending =
-    !profileQuery.isFetched ||
-    !skillsQuery.isFetched ||
-    !achievementsQuery.isFetched ||
-    !feedQuery.isFetched;
-  const hasError = [profileQuery, skillsQuery, achievementsQuery, feedQuery].some(
-    (q) => q.isFetched && q.data === undefined,
-  );
+  const metrics = metricsQuery.data ?? null;
+  const skills = skillsQuery.data?.skills ?? null;
+  const achievements = achievementsQuery.data?.achievements ?? null;
+  const feed = feedQuery.data?.feed ?? null;
+
+  const profileFailed = queryState(profileQuery.data, profileQuery.isFetched) === 'failed';
+  const metricsState = queryState(metricsQuery.data, metricsQuery.isFetched);
+  const skillsFailed = queryState(skillsQuery.data, skillsQuery.isFetched) === 'failed';
+  const achievementsState = queryState(achievementsQuery.data, achievementsQuery.isFetched);
+  const achievementsFailed = achievementsState === 'failed';
+  const feedFailed = queryState(feedQuery.data, feedQuery.isFetched) === 'failed';
 
   const [editOpen, setEditOpen] = useState(false);
   const [editForm, setEditForm] = useState<EditProfileForm>(EMPTY_FORM);
+  const [initialEditForm, setInitialEditForm] = useState<EditProfileForm>(EMPTY_FORM);
   const [editError, setEditError] = useState('');
   const [editSaving, setEditSaving] = useState(false);
 
@@ -62,7 +85,12 @@ const Profile: React.FC<ProfileProps> = ({ currentUser, onOpenSummary }) => {
     setEditSaving(true);
     setEditError('');
     try {
-      const result = await updateUserProfile(editForm);
+      const diff: UpdateProfilePayload = {};
+      if (editForm.displayName !== initialEditForm.displayName) diff.displayName = editForm.displayName;
+      if (editForm.username !== initialEditForm.username) diff.username = editForm.username;
+      if (editForm.headline !== initialEditForm.headline) diff.headline = editForm.headline;
+      if (editForm.bio !== initialEditForm.bio) diff.bio = editForm.bio;
+      const result = await updateUserProfile(diff);
       let hadPrev = false;
       queryClient.setQueryData<UserProfileResponse>(userProfileQueryOptions.queryKey, (prev) => {
         if (!prev) return undefined;
@@ -76,8 +104,6 @@ const Profile: React.FC<ProfileProps> = ({ currentUser, onOpenSummary }) => {
             headline: result.user?.headline ?? prev.user.headline,
             bio: result.user?.bio ?? prev.user.bio,
             avatarUrl: result.user?.avatarUrl ?? prev.user.avatarUrl,
-            level: result.user?.level ?? prev.user.level,
-            reputationScore: result.user?.reputationScore ?? prev.user.reputationScore,
           },
         };
       });
@@ -86,22 +112,10 @@ const Profile: React.FC<ProfileProps> = ({ currentUser, onOpenSummary }) => {
       }
       setEditOpen(false);
     } catch (err) {
-      setEditError(
-        err instanceof Error && err.message ? err.message : 'Failed to save profile. Please try again.',
-      );
+      setEditError(errorText(err));
     } finally {
       setEditSaving(false);
     }
-  }
-
-  if (isPending) {
-    return (
-      <Page>
-        <div className="flex items-center justify-center py-24">
-          <LoaderCircle className="animate-spin text-primary" size={24} />
-        </div>
-      </Page>
-    );
   }
 
   const displayName =
@@ -112,61 +126,133 @@ const Profile: React.FC<ProfileProps> = ({ currentUser, onOpenSummary }) => {
     'Nexus User';
   const avatarSeed = profile?.id || currentUser?.id || 'user';
   const avatarUrl =
-    profile?.avatarUrl || `https://api.dicebear.com/7.x/avataaars/svg?seed=${avatarSeed}`;
-  const level = profile?.level || 1;
-  const rawRepScore = profile?.reputationScore || 0;
-  const repScoreNum = Number(rawRepScore) || 0;
-  const xpForNextLevel = level * 100;
-  const xpProgress = Math.min(
-    100,
-    Math.round(((repScoreNum % xpForNextLevel) / xpForNextLevel) * 100),
-  );
-
-  const unlockedDeskCount = achievements.length;
+    profile?.avatarUrl ||
+    currentUser?.avatarUrl ||
+    `https://api.dicebear.com/7.x/avataaars/svg?seed=${avatarSeed}`;
 
   return (
     <Page>
+      <div role="status" className="sr-only">
+        {isAnyPending ? 'Loading your progress.' : ''}
+      </div>
+
       <PageHeader
         title="Profile"
         description="Your learner identity, skills, and recent activity."
       />
 
-      {hasError && (
-        <div className="bg-danger-tint text-danger rounded-2xl p-4 flex items-center gap-3 mb-6">
-          <AlertCircle size={20} className="shrink-0" />
-          <p className="text-sm">Failed to load profile data.</p>
-        </div>
-      )}
-
       <section className="grid grid-cols-1 lg:grid-cols-[352px_1fr] gap-6 items-start">
         <div className="space-y-6">
-          <ProfileCard
-            displayName={displayName}
-            avatarUrl={avatarUrl}
-            level={level}
-            repScoreNum={repScoreNum}
-            xpForNextLevel={xpForNextLevel}
-            xpProgress={xpProgress}
-            headline={profile?.headline}
-            achievementCount={achievements.length}
-            onEditClick={() => {
-              setEditForm({
-                displayName: profile?.displayName || '',
-                username: profile?.username || '',
-                headline: profile?.headline || '',
-                bio: profile?.bio || '',
-              });
-              setEditError('');
-              setEditOpen(true);
-            }}
-          />
-          <VirtualDesk unlockedDeskCount={unlockedDeskCount} />
+          {profileFailed ? (
+            <LoadFailed
+              message={errorText(profileQuery.error)}
+              onRetry={() => void profileQuery.refetch()}
+              isRetrying={profileQuery.isFetching}
+            />
+          ) : (
+            <ProfileCard
+              displayName={displayName}
+              avatarUrl={avatarUrl}
+              headline={profile?.headline ?? currentUser?.headline}
+              bio={profile?.bio}
+              streak={{
+                state: metricsState,
+                value: metrics ? counted(metrics.currentStreak, 'day') : undefined,
+              }}
+              studyTime={{
+                state: metricsState,
+                value: metrics ? formatMinutes(metrics.totalMinutes) : undefined,
+              }}
+              achievements={{
+                state: achievementsState,
+                value: achievements ? String(achievements.length) : undefined,
+              }}
+              onRetryMetrics={
+                metricsState === 'failed' ? () => void metricsQuery.refetch() : undefined
+              }
+              isRetryingMetrics={metricsQuery.isFetching}
+              onEditClick={
+                profile
+                  ? () => {
+                      const nextForm: EditProfileForm = {
+                        displayName: profile.displayName || '',
+                        username: profile.username || '',
+                        headline: profile.headline || '',
+                        bio: profile.bio || '',
+                      };
+                      setEditForm(nextForm);
+                      setInitialEditForm(nextForm);
+                      setEditError('');
+                      setEditOpen(true);
+                    }
+                  : undefined
+              }
+              onSettingsClick={onOpenSettings}
+            />
+          )}
+
+          {achievementsState === 'loading' && (
+            <Card aria-hidden="true" className="space-y-4">
+              <div className="h-6 w-32 rounded-full bg-surface-3" />
+              <div className="h-4 w-48 rounded-full bg-surface-3" />
+              <div className="grid grid-cols-4 gap-2">
+                {DESK_PLACEHOLDERS.map((key) => (
+                  <div key={key} className="h-16 rounded-xl bg-surface-3" />
+                ))}
+              </div>
+            </Card>
+          )}
+          {achievementsState === 'ready' && achievements && (
+            <VirtualDesk unlockedDeskCount={achievements.length} />
+          )}
         </div>
 
         <div className="space-y-6 min-w-0">
-          <SkillTreeSection skills={skills} />
-          <AchievementsSection achievements={achievements} />
-          <ActivityFeedSection feed={feed} onOpenSummary={onOpenSummary} />
+          <section>
+            {skillsFailed ? (
+              <LoadFailed
+                title="Topics"
+                icon={<BrainCircuit className="text-accent shrink-0" size={20} aria-hidden="true" />}
+                message={errorText(skillsQuery.error)}
+                onRetry={() => void skillsQuery.refetch()}
+                isRetrying={skillsQuery.isFetching}
+              />
+            ) : (
+              <TopicMinutes
+                title="Topics"
+                icon={<BrainCircuit className="text-accent shrink-0" size={20} aria-hidden="true" />}
+                skills={skills}
+              />
+            )}
+          </section>
+
+          {achievementsFailed ? (
+            <section>
+              <LoadFailed
+                title="Achievements"
+                icon={<Trophy className="text-accent shrink-0" size={20} aria-hidden="true" />}
+                message={errorText(achievementsQuery.error)}
+                onRetry={() => void achievementsQuery.refetch()}
+                isRetrying={achievementsQuery.isFetching}
+              />
+            </section>
+          ) : (
+            <AchievementsSection achievements={achievements} />
+          )}
+
+          {feedFailed ? (
+            <section>
+              <LoadFailed
+                title="Activity Feed"
+                icon={<Activity className="text-accent shrink-0" size={20} aria-hidden="true" />}
+                message={errorText(feedQuery.error)}
+                onRetry={() => void feedQuery.refetch()}
+                isRetrying={feedQuery.isFetching}
+              />
+            </section>
+          ) : (
+            <ActivityFeedSection feed={feed} onOpenSummary={onOpenSummary} />
+          )}
         </div>
       </section>
 

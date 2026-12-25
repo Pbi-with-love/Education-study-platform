@@ -1,7 +1,8 @@
 import { queryOptions } from '@tanstack/react-query';
+import { getOnboarding } from './accountService';
 import { getKnowledgeFeed, getLastSession, getRoomLobby, getRoomPreview, getRooms } from './roomService';
 import { getSessionSummary } from './sessionService';
-import { getTrendingTopics } from './topicService';
+import { getTopics, getTrendingTopics } from './topicService';
 import {
   getUserAchievements,
   getUserFeed,
@@ -20,6 +21,7 @@ export function roomsQueryOptions(filters: {
   topic?: string;
   level?: 'beginner' | 'intermediate' | 'advanced';
   state?: 'open' | 'focusing' | 'break';
+  sort?: 'popular' | 'for_you';
   page?: number;
 }) {
   return queryOptions({
@@ -28,10 +30,10 @@ export function roomsQueryOptions(filters: {
   });
 }
 
-export function roomPreviewQueryOptions(room: string) {
+export function roomPreviewQueryOptions(room: string, inviteCode?: string) {
   return queryOptions({
-    queryKey: ['rooms', 'preview', room],
-    queryFn: () => getRoomPreview(room),
+    queryKey: ['rooms', 'preview', room, inviteCode ?? null],
+    queryFn: () => getRoomPreview(room, inviteCode),
     retry: false,
     refetchInterval: 5_000,
   });
@@ -50,6 +52,16 @@ export const knowledgeFeedQueryOptions = queryOptions({
 export const trendingTopicsQueryOptions = queryOptions({
   queryKey: ['topics', 'trending'],
   queryFn: getTrendingTopics,
+});
+
+export const topicsQueryOptions = queryOptions({
+  queryKey: ['topics', 'all'],
+  queryFn: getTopics,
+});
+
+export const onboardingQueryOptions = queryOptions({
+  queryKey: ['me', 'onboarding'],
+  queryFn: getOnboarding,
 });
 
 export const userProfileQueryOptions = queryOptions({

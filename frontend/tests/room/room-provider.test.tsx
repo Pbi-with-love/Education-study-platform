@@ -241,7 +241,11 @@ describe('features/room RoomProvider integration (<App />)', () => {
     });
 
     expect(await screen.findByText('Not sent')).toBeInTheDocument();
-    expect(screen.getByText('Chat is locked during PROBLEM phase.')).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        'Chat is closed in the Problem phase. It opens in the next phase or in a break.',
+      ),
+    ).toBeInTheDocument();
 
     // Send another with context prefix and ok ack -> confirmed
     await user.click(screen.getByTitle('Insight'));

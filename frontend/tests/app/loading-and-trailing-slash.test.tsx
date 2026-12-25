@@ -71,15 +71,15 @@ describe('app/loading-and-trailing-slash', () => {
 
     render(<Dashboard currentUser={fixtureUser} />);
 
-    // Let the fast queries (achievements, profile, skill-tree) settle
+    // Let the fast queries (achievements, profile, skill-tree) settle while metrics is pending
     await new Promise((r) => setTimeout(r, 20));
-    expect(screen.queryByText('Weekly Wrap')).not.toBeInTheDocument();
-    expect(screen.queryByText('0.0')).not.toBeInTheDocument();
+    expect(screen.queryByText('0 min')).not.toBeInTheDocument();
+    expect(screen.queryByText('6 h')).not.toBeInTheDocument();
 
     resolveMetrics({ status: 200, body: fixtureUserMetrics });
 
     expect(await screen.findByText('Weekly Wrap')).toBeInTheDocument();
-    expect(screen.getByText('6.0')).toBeInTheDocument();
+    expect(await screen.findByText('6 h')).toBeInTheDocument();
   });
 
   it('Explore keeps showing the loading spinner until all initial queries settle', async () => {

@@ -551,7 +551,7 @@ test.describe('Redesign invariants (Spec 031b)', () => {
     });
 
     // 1. Explore empty -> axe clean
-    await page.route('http://127.0.0.1:4999/api/rooms', (route) =>
+    await page.route('http://127.0.0.1:4999/api/rooms*', (route) =>
       route.fulfill({ status: 200, contentType: 'application/json', headers: CORS_HEADERS, body: JSON.stringify({ ok: true, publicRooms: [], history: [] }) }),
     );
     await page.route('http://127.0.0.1:4999/api/topics/trending', (route) =>
@@ -567,7 +567,7 @@ test.describe('Redesign invariants (Spec 031b)', () => {
 
     // 2. Explore long -> no overflow at 375/768/1024/1440 + axe clean
     const longTitle = 'A'.repeat(160);
-    await page.route('http://127.0.0.1:4999/api/rooms', (route) =>
+    await page.route('http://127.0.0.1:4999/api/rooms*', (route) =>
       route.fulfill({
         status: 200,
         contentType: 'application/json',
@@ -597,7 +597,7 @@ test.describe('Redesign invariants (Spec 031b)', () => {
     await assertNoAxeViolations(page);
 
     // 3. Explore error -> axe clean
-    await page.route('http://127.0.0.1:4999/api/rooms', (route) =>
+    await page.route('http://127.0.0.1:4999/api/rooms*', (route) =>
       route.fulfill({ status: 500, contentType: 'application/json', headers: CORS_HEADERS, body: JSON.stringify({ ok: false, message: 'Server error' }) }),
     );
     await page.setViewportSize({ width: 1440, height: 900 });

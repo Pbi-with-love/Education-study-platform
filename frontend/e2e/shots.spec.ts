@@ -212,7 +212,7 @@ test.describe('Screenshots capture (Spec 031b)', () => {
   test('explore-empty', async ({ page }) => {
     test.skip(!shouldRun('explore-empty'));
     await authenticateMock(page);
-    await jsonRoute(page, 'http://127.0.0.1:4999/api/rooms', 200, { ok: true, publicRooms: [], history: [] });
+    await jsonRoute(page, 'http://127.0.0.1:4999/api/rooms*', 200, { ok: true, publicRooms: [], history: [] });
     await jsonRoute(page, 'http://127.0.0.1:4999/api/topics/trending', 200, { ok: true, topics: [] });
     await jsonRoute(page, 'http://127.0.0.1:4999/api/rooms/knowledge-feed', 200, { ok: true, feed: [] });
     await page.goto('/explore');
@@ -224,7 +224,7 @@ test.describe('Screenshots capture (Spec 031b)', () => {
     test.skip(!shouldRun('explore-long'));
     await authenticateMock(page, { displayName: 'Nguyễn Thị Phương Thảo — Senior CS Learner' });
     const longUnbroken = 'DistributedSystemsConsensusRaftPaxosAlgorithmsAndDataStructuresStudySprint'.repeat(2) + '123456789012';
-    await jsonRoute(page, 'http://127.0.0.1:4999/api/rooms', 200, {
+    await jsonRoute(page, 'http://127.0.0.1:4999/api/rooms*', 200, {
       ...fixtureLobby,
       publicRooms: [
         { ...fixturePublicRoom, id: 'r-vi', title: 'Cấu trúc dữ liệu và giải thuật nâng cao' },
@@ -258,7 +258,7 @@ test.describe('Screenshots capture (Spec 031b)', () => {
       name: `Topic Cluster ${i + 1}`,
       category: i % 3 === 0 ? 'programming' : i % 3 === 1 ? 'engineering' : 'systems',
     }));
-    await jsonRoute(page, 'http://127.0.0.1:4999/api/rooms', 200, { ok: true, publicRooms: rooms, history: [] });
+    await jsonRoute(page, 'http://127.0.0.1:4999/api/rooms*', 200, { ok: true, publicRooms: rooms, history: [] });
     await jsonRoute(page, 'http://127.0.0.1:4999/api/topics/trending', 200, { ok: true, topics });
     await page.goto('/explore');
     await expect(page.getByText('Study Sprint #1 — Algorithms & Backend').first()).toBeVisible();
@@ -280,7 +280,7 @@ test.describe('Screenshots capture (Spec 031b)', () => {
     const gate = new Promise<void>((r) => {
       release = r;
     });
-    await page.route('http://127.0.0.1:4999/api/rooms', async (route) => {
+    await page.route('http://127.0.0.1:4999/api/rooms*', async (route) => {
       await gate;
       await route.abort();
     });
@@ -293,7 +293,7 @@ test.describe('Screenshots capture (Spec 031b)', () => {
   test('explore-error', async ({ page }) => {
     test.skip(!shouldRun('explore-error'));
     await authenticateMock(page);
-    await jsonRoute(page, 'http://127.0.0.1:4999/api/rooms', 500, { ok: false, message: 'Server error' });
+    await jsonRoute(page, 'http://127.0.0.1:4999/api/rooms*', 500, { ok: false, message: 'Server error' });
     await page.goto('/explore');
     await expect(page.getByText(/Failed to load explore data/i)).toBeVisible();
     await captureSizes(page, 'explore-error', true);

@@ -4,6 +4,7 @@ import type { TrendingTopic } from '@nexus/contracts';
 import { Badge, getCategoryBadgeVariant } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
 import { Card } from '../../components/ui/card';
+import { counted } from '../progress';
 
 interface TrendingTopicsSectionProps {
   query: string;
@@ -59,10 +60,8 @@ const TrendingTopicsSection: React.FC<TrendingTopicsSectionProps> = ({
                   <div className="flex items-center gap-2 text-sm text-fg-muted min-w-0">
                     <Users size={16} className="shrink-0" />
                     <span className="truncate">
-                      {topic.learnerCount} learner{topic.learnerCount !== 1 ? 's' : ''}
-                      {topic.roomCount > 0
-                        ? ` · ${topic.roomCount} room${topic.roomCount !== 1 ? 's' : ''}`
-                        : ''}
+                      {counted(topic.learnerCount, 'learner')}
+                      {topic.roomCount > 0 ? ` · ${counted(topic.roomCount, 'room')}` : ''}
                     </span>
                   </div>
                   <Button

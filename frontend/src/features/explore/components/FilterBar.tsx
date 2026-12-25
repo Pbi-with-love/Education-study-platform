@@ -16,8 +16,9 @@ interface FilterBarProps {
   search: string;
   filters: RoomFilters;
   topics: TopicsResponse['topics'];
+  showSort?: boolean;
   onSearchChange: (value: string) => void;
-  onFilterChange: (change: Pick<RoomFilters, 'topic' | 'level' | 'state'>) => void;
+  onFilterChange: (change: Pick<RoomFilters, 'topic' | 'level' | 'state' | 'sort'>) => void;
   onClear?: () => void;
 }
 
@@ -33,6 +34,7 @@ export const FilterBar: React.FC<FilterBarProps> = ({
   search,
   filters,
   topics,
+  showSort = false,
   onSearchChange,
   onFilterChange,
   onClear,
@@ -102,6 +104,22 @@ export const FilterBar: React.FC<FilterBarProps> = ({
           ))}
         </SelectContent>
       </Select>
+      {showSort && (
+        <Select
+          value={filters.sort ?? 'for_you'}
+          onValueChange={(value) =>
+            onFilterChange({ sort: value === 'popular' ? 'popular' : undefined })
+          }
+        >
+          <SelectTrigger aria-label="Sort" className="col-span-2 w-full sm:w-44">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent position="popper">
+            <SelectItem value="for_you">For you</SelectItem>
+            <SelectItem value="popular">Most people</SelectItem>
+          </SelectContent>
+        </Select>
+      )}
       {onClear && (
         <Button type="button" variant="ghost" className="col-span-2 sm:ml-auto" onClick={onClear}>
           Clear filters

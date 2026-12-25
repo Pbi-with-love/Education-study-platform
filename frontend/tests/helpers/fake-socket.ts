@@ -180,3 +180,61 @@ export class FakeSocket {
 export function createFakeSocket() {
   return new FakeSocket();
 }
+
+export class FakeSocketPool {
+  all: FakeSocket[] = [];
+  private roomSocket: FakeSocket | null = null;
+
+  io = (): FakeSocket => {
+    const sock = new FakeSocket();
+    const origEmit = sock.emit.getMockImplementation();
+    sock.emit = vi.fn((event: string, ...args: unknown[]) => {
+      if (event === 'room:join') {
+        this.roomSocket = sock;
+      }
+      return origEmit ? origEmit(event, ...args) : sock;
+    });
+    this.all.push(sock);
+    return sock;
+  };
+
+  get(kind: 'room' | 'live' = 'room'): FakeSocket {
+    if (kind === 'live') {
+      for (let i = this.all.length - 1; i >= 0; i -= 1) {
+        const s = this.all[i];
+        if (s !== this.roomSocket && s.connected) return s;
+      }
+      for (let i = this.all.length - 1; i >= 0; i -= 1) {
+        const s = this.all[i];
+        if (s !== this.roomSocket) return s;
+      }
+      throw new Error('No live socket in FakeSocketPool');
+    }
+    if (this.roomSocket) return this.roomSocket;
+    if (this.all.length >= 2) return this.all[this.all.length - 1];
+    throw new Error('No room socket in FakeSocketPool');
+  }
+
+  get live(): FakeSocket {
+    return this.get('live');
+  }
+
+  get room(): FakeSocket {
+    return this.get('room');
+  }
+
+  openSockets(): FakeSocket[] {
+    return this.all.filter((s) => s.connected);
+  }
+
+  reset() {
+    for (const s of this.all) {
+      s.reset();
+    }
+    this.all = this.roomSocket ? [this.roomSocket] : [];
+  }
+}
+
+export function createFakeSocketPool() {
+  return new FakeSocketPool();
+}

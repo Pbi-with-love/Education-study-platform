@@ -3,7 +3,8 @@ import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { matchPath, useLocation, useNavigate, useOutlet, useSearchParams } from 'react-router';
 import Sidebar from '../components/layout/Sidebar';
 import Topbar from '../components/layout/Topbar';
-import { afterStay, RoomProvider, useRoom, type StayEndCause } from '../features/room';
+import { LiveProvider } from '../features/live';
+import { afterStay, RoomProvider, useFocusHolding, useRoom, type StayEndCause } from '../features/room';
 import StudyRoom from '../pages/StudyRoom';
 import { useSession } from './session';
 import type { ScreenId } from '../types/ui';
@@ -32,6 +33,8 @@ function getScreenFromPath(pathname: string): ScreenId {
   if (matchPath('/explore', pathname)) return 'explore';
   if (matchPath('/dashboard', pathname)) return 'dashboard';
   if (matchPath('/profile', pathname)) return 'profile';
+  if (matchPath('/onboarding', pathname)) return 'onboarding';
+  if (matchPath('/settings', pathname)) return 'settings';
   if (matchPath('/sessions/:sessionId/summary', pathname)) return 'summary';
   if (isRoomsPath(pathname)) return 'study';
   if (matchPath('/login', pathname) || matchPath('/register', pathname)) return 'login';
@@ -52,6 +55,10 @@ function getPageTitle(screen: ScreenId): string {
       return 'Active Study Room';
     case 'summary':
       return 'Session Summary';
+    case 'onboarding':
+      return 'Study preferences';
+    case 'settings':
+      return 'Settings';
     default:
       return '';
   }
@@ -94,7 +101,9 @@ const AppShellContent: React.FC<{ skipLobbyRedirectRef: React.MutableRefObject<b
       currentScreen === 'dashboard' ||
       currentScreen === 'profile' ||
       currentScreen === 'study' ||
-      currentScreen === 'summary');
+      currentScreen === 'summary' ||
+      currentScreen === 'onboarding' ||
+      currentScreen === 'settings');
 
   const searchQuery = isExploreRoute ? (searchParams.get('q') ?? '') : '';
 
@@ -120,6 +129,12 @@ const AppShellContent: React.FC<{ skipLobbyRedirectRef: React.MutableRefObject<b
           void navigate(
             effectiveActiveRoomSlug ? `/rooms/${encodeURIComponent(effectiveActiveRoomSlug)}` : '/rooms',
           );
+          break;
+        case 'onboarding':
+          void navigate('/onboarding');
+          break;
+        case 'settings':
+          void navigate('/settings');
           break;
       }
     },
@@ -168,16 +183,17 @@ const AppShellContent: React.FC<{ skipLobbyRedirectRef: React.MutableRefObject<b
   }, [effectiveActiveRoomId, navigate, skipLobbyRedirectRef]);
 
   // Enforce single room: navigating to /rooms/other while in a room replaces back to active room
+  const hasInviteQuery = new URLSearchParams(location.search).has('invite');
   useEffect(() => {
     if (
       currentUser &&
       effectiveActiveRoomId &&
       isRoomsRoute &&
-      urlRoomId !== effectiveActiveRoomSlug
+      (urlRoomId !== effectiveActiveRoomSlug || hasInviteQuery)
     ) {
       void navigate(`/rooms/${encodeURIComponent(effectiveActiveRoomSlug ?? effectiveActiveRoomId)}`, { replace: true });
     }
-  }, [currentUser, effectiveActiveRoomId, effectiveActiveRoomSlug, isRoomsRoute, navigate, urlRoomId]);
+  }, [currentUser, effectiveActiveRoomId, effectiveActiveRoomSlug, hasInviteQuery, isRoomsRoute, navigate, urlRoomId]);
 
   const contextValue: AppShellContextValue = {
     setScreen,
@@ -257,17 +273,31 @@ const AppShellContent: React.FC<{ skipLobbyRedirectRef: React.MutableRefObject<b
   );
 };
 
+const LiveBridge: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const { currentUser } = useSession();
+  const held = useFocusHolding();
+
+  return (
+    <LiveProvider currentUser={currentUser} held={held}>
+      {children}
+    </LiveProvider>
+  );
+};
+
 export const AppShell: React.FC = () => {
   const { currentUser, handleSessionLost } = useSession();
   const navigate = useNavigate();
   const skipLobbyRedirectRef = useRef(false);
 
   const onSessionLost = useCallback(
-    (roomId: string, message: string) => {
+    (roomId: string, message: string, inviteCode?: string) => {
       handleSessionLost(message);
+      const from = inviteCode
+        ? `/rooms/${encodeURIComponent(roomId)}?invite=${encodeURIComponent(inviteCode)}`
+        : `/rooms/${encodeURIComponent(roomId)}`;
       void navigate('/login', {
         replace: true,
-        state: { from: `/rooms/${encodeURIComponent(roomId)}`, sessionMessage: message },
+        state: { from, sessionMessage: message },
       });
     },
     [handleSessionLost, navigate],
@@ -301,7 +331,9 @@ export const AppShell: React.FC = () => {
       onSessionLost={onSessionLost}
       onStayEnded={onStayEnded}
     >
-      <AppShellContent skipLobbyRedirectRef={skipLobbyRedirectRef} />
+      <LiveBridge>
+        <AppShellContent skipLobbyRedirectRef={skipLobbyRedirectRef} />
+      </LiveBridge>
     </RoomProvider>
   );
 };

@@ -148,7 +148,9 @@ describe('Pending chat messages, Leave without quiz, and WebRTC first offer (Spe
     });
 
     expect(screen.getByText('Not sent')).toBeInTheDocument();
-    expect(screen.getByText(/Chat is locked during PROBLEM phase\./i)).toBeInTheDocument();
+    expect(
+      screen.getByText(/Chat is closed in the Problem phase\. It opens in the next phase or in a break\./i),
+    ).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /^Retry$/i })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /^Delete$/i })).toBeInTheDocument();
     // Second message is still Sending...
@@ -159,7 +161,9 @@ describe('Pending chat messages, Leave without quiz, and WebRTC first offer (Spe
     const politeRegion = chatAside.querySelector('[aria-live="polite"]');
     expect(politeRegion).not.toBeNull();
     expect(politeRegion?.textContent).toContain('Not sent');
-    expect(politeRegion?.textContent).toContain('Chat is locked during PROBLEM phase.');
+    expect(politeRegion?.textContent).toContain(
+      'Chat is closed in the Problem phase. It opens in the next phase or in a break.',
+    );
     expect(politeRegion?.textContent).not.toContain('First msg');
     expect(politeRegion?.textContent).not.toContain('Second msg');
     expect(politeRegion?.textContent).not.toContain('Sending...');
@@ -375,7 +379,9 @@ describe('Pending chat messages, Leave without quiz, and WebRTC first offer (Spe
     });
 
     expect(liveRegionBefore?.contains(screen.getByText('Not sent'))).toBe(true);
-    expect(liveRegionBefore?.textContent).toContain('Chat is locked during PROBLEM phase.');
+    expect(liveRegionBefore?.textContent).toContain(
+      'Chat is closed in the Problem phase. It opens in the next phase or in a break.',
+    );
     expect(liveRegionBefore?.textContent).not.toContain('Will fail');
     expect(liveRegionBefore?.textContent).not.toContain('Sending...');
   });

@@ -3,7 +3,9 @@ import { HelpCircle, MessageSquare, ThumbsUp } from 'lucide-react';
 import type { Question } from '@nexus/contracts';
 import { Button } from '../../../../components/ui/button';
 import { formatTime } from '../../format';
+import type { ContentAction, Role } from '../../state/moderation';
 import type { OlderState, OutboxMessage, RoomMessage } from '../../state/roomReducer';
+import { ContentMenu } from '../moderation/ContentMenu';
 import { AnswerList } from './AnswerList';
 
 interface QuestionCardProps {
@@ -31,6 +33,12 @@ interface QuestionCardProps {
   onDeleteMessage: (clientMessageId: string) => void;
   cardRef?: (el: HTMLElement | null) => void;
   answersButtonRef?: (el: HTMLButtonElement | null) => void;
+  myRole?: Role;
+  onQuestionAction?: (
+    action: ContentAction,
+    question: Question,
+    triggerEl: HTMLButtonElement | null,
+  ) => void;
 }
 
 export const QuestionCard: React.FC<QuestionCardProps> = ({
@@ -58,6 +66,8 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
   onDeleteMessage,
   cardRef,
   answersButtonRef,
+  myRole = 'member',
+  onQuestionAction,
 }) => {
   const localAnswersBtnRef = useRef<HTMLButtonElement | null>(null);
   const [hasExpanded, setHasExpanded] = useState(isExpanded);
@@ -87,7 +97,22 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
             {formatTime(question.createdAt)}
           </span>
         </div>
-        {isOwn && <span className="text-xs text-primary font-bold">Asked by you</span>}
+        <div className="flex items-center gap-2 shrink-0">
+          {isOwn && <span className="text-xs text-primary font-bold">Asked by you</span>}
+          {onQuestionAction && (
+            <ContentMenu
+              label={
+                question.isAnonymous
+                  ? 'Actions for anonymous question'
+                  : `Actions for question from ${question.author?.displayName ?? 'Deleted user'}`
+              }
+              isAuthor={isOwn}
+              role={myRole}
+              isWatching={isLurking}
+              onAction={(action, triggerEl) => onQuestionAction(action, question, triggerEl)}
+            />
+          )}
+        </div>
       </div>
 
       <p className="text-sm text-fg whitespace-pre-wrap break-words [overflow-wrap:anywhere]">

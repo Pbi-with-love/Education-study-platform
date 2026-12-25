@@ -1,5 +1,5 @@
 import { vi } from 'vitest';
-import { fixturePreview, fixtureTopics } from './fixtures';
+import { fixtureOnboarding, fixturePreview, fixtureTopics } from './fixtures';
 
 export interface RecordedFetchCall {
   method: string;
@@ -14,6 +14,7 @@ export interface StubResponse {
   status?: number;
   body?: unknown;
   rawText?: string;
+  headers?: Record<string, string>;
 }
 
 type RouteHandler = StubResponse | ((req: RecordedFetchCall) => StubResponse | Promise<StubResponse>);
@@ -33,6 +34,7 @@ const defaultRoutes: Record<string, RouteHandler> = {
   'GET /api/rooms/dsa-graph-sprint/preview': () => ({ status: 200, body: fixturePreview() }),
   'GET /api/rooms/room-1/preview': () => ({ status: 200, body: fixturePreview() }),
   'GET /api/topics': { status: 200, body: fixtureTopics },
+  'GET /api/users/onboarding': { status: 200, body: fixtureOnboarding },
 };
 
 export function installFetchStub(routes: Record<string, RouteHandler> = {}) {
@@ -77,12 +79,18 @@ export function installFetchStub(routes: Record<string, RouteHandler> = {}) {
     calls.push(recorded);
 
     const key = routeKey(method, path);
+    const roomsBaseKey = routeKey('GET', '/api/rooms');
+    const defaultRoomsFallback =
+      method === 'GET' && path === '/api/rooms?sort=for_you'
+        ? routeMap.get(roomsBaseKey) || routeMap.get(roomsBaseKey.toUpperCase())
+        : undefined;
     // 'GET /path?*' answers any query string that has no route of its own.
     const anyKey = `${routeKey(method, url.pathname)}?*`;
     const anyQuery = url.search
       ? routeMap.get(anyKey) || routeMap.get(anyKey.toUpperCase())
       : undefined;
-    const queue = routeMap.get(key) || routeMap.get(key.toUpperCase()) || anyQuery;
+    const queue =
+      routeMap.get(key) || routeMap.get(key.toUpperCase()) || defaultRoomsFallback || anyQuery;
     if (!queue || queue.length === 0) {
       throw new Error(`Unexpected fetch request: ${method} ${path}`);
     }
@@ -95,7 +103,7 @@ export function installFetchStub(routes: Record<string, RouteHandler> = {}) {
     return {
       ok: status >= 200 && status < 300,
       status,
-      headers: new Headers({ 'content-type': 'application/json' }),
+      headers: new Headers({ 'content-type': 'application/json', ...res.headers }),
       text: async () => textValue,
       json: async () => (textValue ? JSON.parse(textValue) : {}),
     } as unknown as Response;

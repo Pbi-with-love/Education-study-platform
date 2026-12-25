@@ -4,13 +4,6 @@ import type {
   ReactionType,
   RoomPhase,
 } from '@nexus/contracts';
-import type { CreateRoomFormState } from './types';
-
-export const initialCreateForm: CreateRoomFormState = {
-  title: '',
-  topic: '',
-  description: '',
-};
 
 export const rtcConfig: RTCConfiguration = {
   iceServers: [{ urls: 'stun:stun.l.google.com:19302' }],

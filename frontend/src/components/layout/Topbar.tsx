@@ -105,7 +105,9 @@ const Topbar: React.FC<TopbarProps> = ({
               <p className="text-sm font-bold text-fg truncate" title={displayName}>
                 {displayName}
               </p>
-              <p className="text-xs text-fg-muted">Level {currentUser?.level || 1} Explorer</p>
+              <p className="text-xs text-fg-muted truncate">
+                {currentUser?.username ? `@${currentUser.username}` : ''}
+              </p>
             </div>
             <div className="size-10 rounded-full bg-surface-3 border border-line overflow-hidden shrink-0">
               <img

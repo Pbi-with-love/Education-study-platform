@@ -3,12 +3,12 @@ import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { toast } from 'sonner';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createFakeSocket } from '../helpers/fake-socket';
+import { createFakeSocketPool } from '../helpers/fake-socket';
 
-const fakeSocket = createFakeSocket();
+const pool = createFakeSocketPool();
 
 vi.mock('socket.io-client', () => ({
-  io: () => fakeSocket,
+  io: () => pool.io(),
 }));
 
 import App from '../../src/App';
@@ -50,7 +50,7 @@ describe('achievement:unlocked socket event (<App />)', () => {
   let stub: ReturnType<typeof installFetchStub>;
 
   beforeEach(() => {
-    fakeSocket.reset();
+    pool.reset();
     toast.dismiss();
     setAccessToken(null);
     window.history.pushState(null, '', '/rooms');
@@ -97,11 +97,11 @@ describe('achievement:unlocked socket event (<App />)', () => {
     expect(await screen.findByText('DSA - Graph Sprint')).toBeInTheDocument();
     await joinFromLobby(user);
     await waitFor(() => {
-      expect(fakeSocket.emitted.some((e) => e.event === 'room:join')).toBe(true);
+      expect(pool.room.emitted.some((e) => e.event === 'room:join')).toBe(true);
     });
     if (answerSnapshot) {
       await act(async () => {
-        fakeSocket.answerJoin(fixtureSnapshot);
+        pool.room.answerJoin(fixtureSnapshot);
       });
       expect(await screen.findByText('Live Chat')).toBeInTheDocument();
     }
@@ -113,19 +113,19 @@ describe('achievement:unlocked socket event (<App />)', () => {
 
     // 1. Before snapshot (still joining)
     await act(async () => {
-      fakeSocket.trigger('achievement:unlocked', FIRST_ROOM_AWARD);
+      pool.live.trigger('achievement:unlocked', FIRST_ROOM_AWARD);
     });
     expect(await screen.findByText('First Room')).toBeInTheDocument();
 
     // Now finish snapshot -> in the room
     await act(async () => {
-      fakeSocket.answerJoin(fixtureSnapshot);
+      pool.room.answerJoin(fixtureSnapshot);
     });
     expect(await screen.findByText('Live Chat')).toBeInTheDocument();
 
     // 2. In the room (second code)
     await act(async () => {
-      fakeSocket.trigger('achievement:unlocked', FOCUS_MASTER_AWARD);
+      pool.live.trigger('achievement:unlocked', FOCUS_MASTER_AWARD);
     });
     expect(await screen.findByText('Focus Master')).toBeInTheDocument();
 
@@ -134,7 +134,7 @@ describe('achievement:unlocked socket event (<App />)', () => {
     expect(await screen.findByText('Weekly Wrap')).toBeInTheDocument();
 
     await act(async () => {
-      fakeSocket.trigger('achievement:unlocked', {
+      pool.live.trigger('achievement:unlocked', {
         code: 'STREAK_7',
         name: 'Seven Day Streak',
         description: 'Studied 7 days in a row.',
@@ -149,13 +149,13 @@ describe('achievement:unlocked socket event (<App />)', () => {
     await startJoin(user, true);
 
     await act(async () => {
-      fakeSocket.trigger('achievement:unlocked', FIRST_ROOM_AWARD);
-      fakeSocket.trigger('achievement:unlocked', FIRST_ROOM_AWARD);
+      pool.live.trigger('achievement:unlocked', FIRST_ROOM_AWARD);
+      pool.live.trigger('achievement:unlocked', FIRST_ROOM_AWARD);
     });
     expect(await screen.findAllByText('First Room')).toHaveLength(1);
 
     await act(async () => {
-      fakeSocket.trigger('achievement:unlocked', FOCUS_MASTER_AWARD);
+      pool.live.trigger('achievement:unlocked', FOCUS_MASTER_AWARD);
     });
     expect(await screen.findByText('Focus Master')).toBeInTheDocument();
     expect(screen.getAllByText('First Room')).toHaveLength(1);
@@ -173,12 +173,12 @@ describe('achievement:unlocked socket event (<App />)', () => {
 
     await joinFromLobby(user);
     await act(async () => {
-      fakeSocket.answerJoin(fixtureSnapshot);
+      pool.room.answerJoin(fixtureSnapshot);
     });
     expect(await screen.findByText('Live Chat')).toBeInTheDocument();
 
     await act(async () => {
-      fakeSocket.trigger('achievement:unlocked', FIRST_ROOM_AWARD);
+      pool.live.trigger('achievement:unlocked', FIRST_ROOM_AWARD);
     });
     expect(screen.queryByText('First Room')).not.toBeInTheDocument();
   });
@@ -188,7 +188,7 @@ describe('achievement:unlocked socket event (<App />)', () => {
     await startJoin(user, true);
 
     await act(async () => {
-      fakeSocket.trigger('achievement:unlocked', FIRST_ROOM_AWARD);
+      pool.live.trigger('achievement:unlocked', FIRST_ROOM_AWARD);
     });
     expect(await screen.findByText('First Room')).toBeInTheDocument();
 
@@ -208,11 +208,11 @@ describe('achievement:unlocked socket event (<App />)', () => {
     expect(await screen.findByText('DSA - Graph Sprint')).toBeInTheDocument();
     await joinFromLobby(user);
     await act(async () => {
-      fakeSocket.answerJoin(fixtureSnapshot);
+      pool.room.answerJoin(fixtureSnapshot);
     });
 
     await act(async () => {
-      fakeSocket.trigger('achievement:unlocked', FIRST_ROOM_AWARD);
+      pool.live.trigger('achievement:unlocked', FIRST_ROOM_AWARD);
     });
     expect(await screen.findByText('First Room')).toBeInTheDocument();
   });

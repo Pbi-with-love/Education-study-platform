@@ -1,16 +1,22 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { Zap } from 'lucide-react';
 import { Navigate, Outlet, Route, Routes, matchPath, useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
+import { toast } from 'sonner';
 import { Button } from '../components/ui/button';
 import { Card } from '../components/ui/card';
 import { useRoom } from '../features/room';
-import { getPreference } from '../lib/preferences';
+import { errorText } from '../lib/errors';
+import type { HttpError } from '../lib/http';
+import { clearPreferences, getPreference } from '../lib/preferences';
+import { deleteAccount } from '../services/accountService';
 import Dashboard from '../pages/Dashboard';
 import Explore from '../pages/Explore';
 import Landing from '../pages/Landing';
 import Login from '../pages/Login';
+import Onboarding from '../pages/Onboarding';
 import Profile from '../pages/Profile';
 import SessionSummary from '../pages/SessionSummary';
+import Settings from '../pages/Settings';
 import { AppShell } from './layout';
 import { useSession } from './session';
 import type { AuthMode } from '../types/ui';
@@ -108,6 +114,7 @@ const ExploreRoute: React.FC = () => {
       onSearchChange={(search, replace) => setSearchParams(search, { replace })}
       onOpenRoom={(slug) => void navigate(`/rooms/${encodeURIComponent(slug)}`)}
       onCreateRoom={() => void navigate('/rooms')}
+      onChooseTopics={() => void navigate('/onboarding', { state: { from: '/explore' } })}
       rejoin={{
         inRoom: Boolean(room.room),
         errorMessage: room.errorMessage,
@@ -126,7 +133,8 @@ const ExploreRoute: React.FC = () => {
 
 const DashboardRoute: React.FC = () => {
   const { currentUser } = useSession();
-  return <Dashboard currentUser={currentUser} />;
+  const navigate = useNavigate();
+  return <Dashboard currentUser={currentUser} onFindRoom={() => navigate('/explore')} />;
 };
 
 const ProfileRoute: React.FC = () => {
@@ -137,6 +145,7 @@ const ProfileRoute: React.FC = () => {
     <Profile
       currentUser={currentUser}
       onOpenSummary={(sessionId) => navigate(`/sessions/${encodeURIComponent(sessionId)}/summary`)}
+      onOpenSettings={() => navigate('/settings')}
     />
   );
 };
@@ -156,6 +165,85 @@ const SessionSummaryRoute: React.FC = () => {
       onGoToProfile={() => navigate('/profile')}
     />
   );
+};
+
+const OnboardingRoute: React.FC = () => {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const rawTarget = getSafeReturnTarget(location.state);
+  const returnTarget = rawTarget === '/onboarding' ? '/explore' : rawTarget;
+
+  return <Onboarding onDone={() => void navigate(returnTarget, { replace: true })} />;
+};
+
+const DELETE_TIMEOUT_MS = 30_000;
+
+const SettingsRoute: React.FC = () => {
+  const { setAccountClosing } = useRoom();
+  const { handleAccountDeleted, handleSessionLost } = useSession();
+  const navigate = useNavigate();
+  const mountedRef = useRef(true);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
+  const handleDeleteAccount = async (password: string): Promise<void> => {
+    setAccountClosing(true);
+    const controller = new AbortController();
+    let timedOut = false;
+    let timer: number | undefined;
+
+    const timeoutPromise = new Promise<never>((_, reject) => {
+      timer = window.setTimeout(() => {
+        timedOut = true;
+        controller.abort();
+        reject(new Error('timeout'));
+      }, DELETE_TIMEOUT_MS);
+    });
+
+    try {
+      await Promise.race([deleteAccount(password, controller.signal), timeoutPromise]);
+      window.clearTimeout(timer);
+      handleAccountDeleted();
+    } catch (error) {
+      window.clearTimeout(timer);
+
+      const err: HttpError = timedOut
+        ? Object.assign(
+            new Error(
+              'We did not get an answer in time. It is unknown whether your account was deleted. You can try again.',
+            ),
+            { code: 'DELETE_TIMEOUT' },
+          )
+        : (error as HttpError);
+
+      // A retry after a lost answer: the account may be gone, so keep quiet and leave nothing behind.
+      if (err?.status === 401 || err?.code === 'UNAUTHENTICATED') {
+        clearPreferences();
+        handleSessionLost('Your session has ended. Please log in again.');
+        void navigate('/login', { replace: true });
+        return;
+      }
+      setAccountClosing(false);
+
+      if (!mountedRef.current) {
+        toast.error(
+          errorText(err, {
+            RATE_LIMITED: 'Too many tries. Wait 15 minutes and try again.',
+          }),
+        );
+        return;
+      }
+
+      throw err;
+    }
+  };
+
+  return <Settings onDeleteAccount={handleDeleteAccount} />;
 };
 
 const NotFound: React.FC = () => {
@@ -194,6 +282,8 @@ export const AppRouter: React.FC = () => (
         <Route path="/explore" element={<ExploreRoute />} />
         <Route path="/dashboard" element={<DashboardRoute />} />
         <Route path="/profile" element={<ProfileRoute />} />
+        <Route path="/onboarding" element={<OnboardingRoute />} />
+        <Route path="/settings" element={<SettingsRoute />} />
         <Route path="/sessions/:sessionId/summary" element={<SessionSummaryRoute />} />
         <Route path="/rooms" element={null} />
         <Route path="/rooms/:roomId" element={null} />

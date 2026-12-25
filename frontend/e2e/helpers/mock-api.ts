@@ -5,7 +5,10 @@ import {
   fixtureKnowledgeFeed,
   fixtureLastSession,
   fixtureLobby,
+  fixtureOnboarding,
+  fixtureOtherUser,
   fixturePreview,
+  fixturePublicRoom,
   fixtureTopics,
   fixtureSessionSummary,
   fixtureSkillTree,
@@ -30,6 +33,38 @@ const BANNER_SVG =
 
 export async function installMockApi(page: Page, options: MockApiOptions = {}) {
   let loggedIn = false;
+  let onboardingState = structuredClone(fixtureOnboarding.onboarding);
+  let createdRoom = fixturePublicRoom;
+  let inviteCounter = 0;
+  let invites: { id: string; code: string; expiresAt: string }[] = [];
+  let moderators = [
+    {
+      userId: fixtureOtherUser.id,
+      username: fixtureOtherUser.username,
+      displayName: fixtureOtherUser.displayName,
+      avatarUrl: fixtureOtherUser.avatarUrl,
+    },
+  ];
+  let banned = [
+    {
+      userId: 'user-banned-1',
+      username: 'banneduser',
+      displayName: 'Banned Learner',
+      avatarUrl: null,
+    },
+  ];
+  const reports = [
+    {
+      id: 'rep-1',
+      targetType: 'question' as const,
+      targetId: 'q-anon-e2e',
+      reason: 'Spam',
+      content: 'Off-topic anonymous question',
+      isAnonymous: true,
+      reportedUser: null,
+      createdAt: '2026-12-20T10:15:00.000Z',
+    },
+  ];
 
   // Deterministic external assets so screenshots never depend on network/CDN
   await page.route('https://api.dicebear.com/**', (route) =>
@@ -62,7 +97,7 @@ export async function installMockApi(page: Page, options: MockApiOptions = {}) {
         headers: {
           'access-control-allow-origin': 'http://127.0.0.1:3100',
           'access-control-allow-credentials': 'true',
-          'access-control-allow-methods': 'GET,POST,PUT,DELETE,OPTIONS',
+          'access-control-allow-methods': 'GET,POST,PUT,PATCH,DELETE,OPTIONS',
           'access-control-allow-headers': 'Content-Type,Authorization',
         },
       });
@@ -78,6 +113,67 @@ export async function installMockApi(page: Page, options: MockApiOptions = {}) {
     if (method === 'POST' && path === '/api/auth/login') {
       loggedIn = true;
       return json(200, { ok: true, accessToken: 'e2e-access-token', user: fixtureUser });
+    }
+
+    if (method === 'POST' && path === '/api/auth/register') {
+      loggedIn = true;
+      onboardingState = { done: false, topics: [], level: null, goal: null, timeZone: null };
+      return json(201, { ok: true, accessToken: 'e2e-access-token', user: fixtureUser });
+    }
+
+    if (method === 'GET' && path === '/api/users/onboarding') {
+      return json(200, { ok: true, onboarding: onboardingState });
+    }
+
+    if (method === 'PUT' && path === '/api/users/onboarding') {
+      const body = (req.postDataJSON() ?? {}) as {
+        skip?: boolean;
+        topicIds?: string[];
+        level?: 'beginner' | 'intermediate' | 'advanced';
+        goal?: string;
+        timeZone?: string;
+      };
+      if (body.skip) {
+        onboardingState = {
+          ...onboardingState,
+          done: true,
+          timeZone: body.timeZone ?? onboardingState.timeZone,
+        };
+      } else {
+        const chosen = (body.topicIds ?? [])
+          .map((id) => fixtureTopics.topics.find((t) => t.id === id))
+          .filter((t): t is NonNullable<typeof t> => Boolean(t))
+          .map((t) => ({ id: t.id, slug: t.slug, name: t.name }));
+        onboardingState = {
+          done: true,
+          topics: chosen,
+          level: body.level ?? onboardingState.level,
+          goal: body.goal ?? null,
+          timeZone: body.timeZone ?? onboardingState.timeZone,
+        };
+      }
+      return json(200, { ok: true, onboarding: onboardingState });
+    }
+
+    if (method === 'GET' && path === '/api/users/me/export') {
+      return json(200, {
+        identity: { username: fixtureUser.username, displayName: fixtureUser.displayName },
+        rooms: [fixtureLobby.publicRooms[0]],
+        sessions: [],
+      });
+    }
+
+    if (method === 'DELETE' && path === '/api/users/me') {
+      const body = (req.postDataJSON() ?? {}) as { password?: string };
+      if (body.password !== 'password123') {
+        return json(403, {
+          ok: false,
+          code: 'WRONG_PASSWORD',
+          message: 'The password is not correct.',
+        });
+      }
+      loggedIn = false;
+      return json(200, { ok: true });
     }
 
     if (method === 'GET' && path === '/api/auth/me') {
@@ -133,11 +229,66 @@ export async function installMockApi(page: Page, options: MockApiOptions = {}) {
       return json(200, fixtureUserFeed);
     }
 
+    if (method === 'POST' && path === '/api/rooms') {
+      const body = (req.postDataJSON() ?? {}) as Record<string, unknown>;
+      const visibility = body.visibility === 'private' ? 'private' : 'public';
+      createdRoom = {
+        ...fixturePublicRoom,
+        title: typeof body.title === 'string' && body.title ? body.title : fixturePublicRoom.title,
+        visibility,
+      };
+      return json(201, { ok: true, room: createdRoom });
+    }
+
     if (method === 'POST' && path === '/api/rooms/room-1/join') {
       return json(200, {
         ...fixtureJoinResponse,
+        room: createdRoom,
         messages: options.initialJoinMessages ?? fixtureJoinResponse.messages,
       });
+    }
+
+    if (method === 'GET' && /^\/api\/rooms\/[^/]+\/access$/.test(path)) {
+      return json(200, { ok: true, invites, moderators, banned });
+    }
+
+    if (method === 'POST' && /^\/api\/rooms\/[^/]+\/invites$/.test(path)) {
+      inviteCounter += 1;
+      const invite = {
+        id: `inv-${inviteCounter}`,
+        code: `code-${inviteCounter}`,
+        expiresAt: '2027-01-01T00:00:00.000Z',
+      };
+      invites = [invite, ...invites];
+      return json(201, { ok: true, invite });
+    }
+
+    if (method === 'DELETE' && /^\/api\/invites\/[^/]+$/.test(path)) {
+      const id = path.split('/').pop() ?? '';
+      invites = invites.filter((i) => i.id !== id);
+      return json(200, { ok: true });
+    }
+
+    if (method === 'PATCH' && /^\/api\/rooms\/[^/]+\/members\/[^/]+$/.test(path)) {
+      const userId = path.split('/').pop() ?? '';
+      const body = (req.postDataJSON() ?? {}) as { role?: string; action?: string };
+      if (body.action === 'unban') {
+        banned = banned.filter((p) => p.userId !== userId);
+      } else if (body.role === 'member') {
+        moderators = moderators.filter((p) => p.userId !== userId);
+      }
+      return json(200, {
+        ok: true,
+        member: { userId, role: body.role ?? 'member', status: 'active' },
+      });
+    }
+
+    if (method === 'GET' && /^\/api\/rooms\/[^/]+\/reports$/.test(path)) {
+      return json(200, { ok: true, reports });
+    }
+
+    if (method === 'POST' && path === '/api/reports') {
+      return json(201, { ok: true });
     }
 
     if (method === 'GET' && /^\/api\/rooms\/[^/]+\/messages$/.test(path)) {

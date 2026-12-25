@@ -13,12 +13,6 @@ export interface RoomParticipant extends LiveParticipant {
   stream?: MediaStream | null;
 }
 
-export interface CreateRoomFormState {
-  title: string;
-  topic: string;
-  description: string;
-}
-
 export interface ReactionItem {
   reaction: ReactionType;
   userId: string;

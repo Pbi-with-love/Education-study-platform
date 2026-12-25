@@ -6,10 +6,12 @@ import { Button } from '../../../components/ui/button';
 import { Card } from '../../../components/ui/card';
 import { Switch } from '../../../components/ui/switch';
 import { getPreference, setPreference } from '../../../lib/preferences';
+import { adminViewText } from '../../../lib/privacyTexts';
 import { ROOM_STATE_LABELS } from '../../../lib/roomState';
 import { PHASE_NAMES } from '../constants';
 import { refusalText } from '../state/entry';
 import { timerName } from '../state/rhythm';
+import { roomTypeLabel } from '../state/roomTypes';
 import { formatCountdown } from '../state/roomReducer';
 
 interface RoomPreviewProps {
@@ -119,7 +121,7 @@ export const RoomPreview: React.FC<RoomPreviewProps> = ({
         <div className="flex flex-wrap gap-2">
           {preview.topic && <Badge>{preview.topic}</Badge>}
           <Badge>{capitalize(preview.difficultyLevel)}</Badge>
-          <Badge>{preview.roomType === 'chill' ? 'Chill' : 'Mixed'}</Badge>
+          {roomTypeLabel(preview.roomType) && <Badge>{roomTypeLabel(preview.roomType)}</Badge>}
         </div>
         <dl className="grid grid-cols-[96px_1fr] gap-2 text-sm">
           <dt className="text-fg-muted">State</dt>
@@ -139,6 +141,9 @@ export const RoomPreview: React.FC<RoomPreviewProps> = ({
           </dd>
         </dl>
         <p className="text-sm text-fg-muted">You see the chat only after joining.</p>
+        {preview.visibility !== 'public' && (
+          <p className="text-xs text-fg-muted">{adminViewText('this room')}</p>
+        )}
 
         <div className="border-t border-line pt-4 space-y-1">
           <div className="flex min-h-11 items-center justify-between gap-4">

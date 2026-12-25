@@ -9,29 +9,28 @@ import Login from '../../src/pages/Login';
 import { fixturePublicRoom, fixtureUser } from '../helpers/fixtures';
 
 describe('Spec 031b review round 1 checks', () => {
-  it('ProfileCard shows Level as the third figure and whole numbers for XP and reputation', () => {
+  it('ProfileCard shows measured stats and bio without Level, XP, or reputation', () => {
     render(
       <ProfileCard
         displayName="Alex Rivera"
         avatarUrl={fixtureUser.avatarUrl}
-        level={4}
-        repScoreNum={240}
-        xpForNextLevel={400}
-        xpProgress={60}
         headline="Distributed Systems Learner"
-        achievementCount={2}
+        bio="Exploring graph theory."
+        streak={{ state: 'ready', value: '4 days' }}
+        studyTime={{ state: 'ready', value: '6 h' }}
+        achievements={{ state: 'ready', value: '2' }}
         onEditClick={vi.fn()}
+        onSettingsClick={vi.fn()}
       />,
     );
 
     expect(screen.queryByText('Progress')).not.toBeInTheDocument();
-    expect(screen.queryByText('60%')).not.toBeInTheDocument();
-    expect(screen.getByText('Level')).toBeInTheDocument();
-    expect(screen.getByText('4')).toBeInTheDocument();
-
-    expect(screen.queryByText(/240\.00/)).not.toBeInTheDocument();
-    expect(screen.getByText('240 XP')).toBeInTheDocument();
-    expect(screen.getByText('240')).toBeInTheDocument();
+    expect(screen.queryByText('Level')).not.toBeInTheDocument();
+    expect(screen.queryByText(/(^|[^a-z])XP\b/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Reputation/i)).not.toBeInTheDocument();
+    expect(screen.getByText('4 days')).toBeInTheDocument();
+    expect(screen.getByText('6 h')).toBeInTheDocument();
+    expect(screen.getByText('2')).toBeInTheDocument();
   });
 
   it('VirtualDesk uses a 4-column grid at all sizes', () => {

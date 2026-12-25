@@ -9,8 +9,10 @@ import { CHAT_CONTEXTS, CHAT_REACTION_OPTIONS, LOCKED_CHAT_TEXT } from '../const
 import { formatTime } from '../format';
 import { useChatScroll } from '../hooks/useChatScroll';
 import { ROOM_MESSAGES } from '../state/messages';
+import type { ContentAction, Role } from '../state/moderation';
 import type { OlderState, OutboxMessage, RoomMessage } from '../state/roomReducer';
 import type { MobileTab } from '../types';
+import { ContentMenu } from './moderation/ContentMenu';
 
 function formatQuestionSnippet(body: string): string {
   return body.length > 80 ? `${body.slice(0, 77)}...` : body;
@@ -43,6 +45,13 @@ interface ChatPanelProps {
   onRetryMessage: (clientMessageId: string) => void;
   onDeleteMessage: (clientMessageId: string) => void;
   onOpenQuestion?: (questionId: string) => void;
+  myRole?: Role;
+  scrollContainerRef?: React.MutableRefObject<HTMLDivElement | null>;
+  onMessageAction?: (
+    action: ContentAction,
+    message: RoomMessage,
+    triggerEl: HTMLButtonElement | null,
+  ) => void;
 }
 
 export const ChatPanel: React.FC<ChatPanelProps> = ({
@@ -71,6 +80,9 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
   onRetryMessage,
   onDeleteMessage,
   onOpenQuestion,
+  myRole = 'member',
+  scrollContainerRef,
+  onMessageAction,
 }) => {
   const currentUserId = currentUser.id;
   const questionById = useMemo(
@@ -178,10 +190,15 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
       </div>
 
       <div
-        ref={listRef}
+        ref={(el) => {
+          listRef.current = el;
+          if (scrollContainerRef) {
+            scrollContainerRef.current = el;
+          }
+        }}
         tabIndex={-1}
         style={{ overflowAnchor: 'none' }}
-        className="flex-1 min-h-0 overflow-y-auto p-4 space-y-4"
+        className="flex-1 min-h-0 overflow-y-auto p-4 space-y-4 focus:outline-none"
       >
         {showMissedBanner && (
           <p className="bg-warning-tint text-warning rounded-xl px-3 py-2 text-xs text-center">
@@ -304,6 +321,17 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
                     </button>
                   );
                 })}
+                {onMessageAction && (
+                  <ContentMenu
+                    label={`Actions for message from ${message.senderName || 'Deleted user'}`}
+                    isAuthor={isOwn}
+                    role={myRole}
+                    isWatching={isLurking}
+                    compactOnDesktop
+                    className={isOwn ? '' : 'ml-auto'}
+                    onAction={(action, triggerEl) => onMessageAction(action, message, triggerEl)}
+                  />
+                )}
               </div>
             </div>
           );

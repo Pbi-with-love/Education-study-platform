@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { AlertCircle, LoaderCircle } from 'lucide-react';
 import type { LastSessionRoom } from '@nexus/contracts';
 import { Page, PageHeader } from '../components/layout/Page';
@@ -17,14 +17,17 @@ import {
   RoomCard,
   TrendingTopicsSection,
 } from '../features/explore';
+import { OnboardingCard } from '../features/onboarding';
+import { saveOnboarding } from '../services/accountService';
 
 import {
   knowledgeFeedQueryOptions,
   lastSessionQueryOptions,
+  onboardingQueryOptions,
   roomsQueryOptions,
+  topicsQueryOptions,
   trendingTopicsQueryOptions,
 } from '../services/queries';
-import { getTopics } from '../services/topicService';
 
 interface ExploreProps {
   /** The query string of the address. Without it the filters live in the page. */
@@ -32,6 +35,7 @@ interface ExploreProps {
   onSearchChange?: (search: string, replace: boolean) => void;
   onOpenRoom?: (slug: string) => void;
   onCreateRoom?: () => void;
+  onChooseTopics?: () => void;
   rejoin?: {
     inRoom: boolean;
     errorMessage: string;
@@ -46,8 +50,10 @@ const Explore: React.FC<ExploreProps> = ({
   onSearchChange,
   onOpenRoom,
   onCreateRoom,
+  onChooseTopics,
   rejoin,
 }) => {
+  const queryClient = useQueryClient();
   const [localSearch, setLocalSearch] = useState('');
   const search = urlSearch ?? localSearch;
   const changeSearch = (next: string, replace = false) =>
@@ -75,10 +81,13 @@ const Explore: React.FC<ExploreProps> = ({
   });
   const topicsQuery = useQuery({ ...trendingTopicsQueryOptions, refetchInterval: 10_000 });
   const feedQuery = useQuery({ ...knowledgeFeedQueryOptions, refetchInterval: 10_000 });
-  const allTopicsQuery = useQuery({ queryKey: ['topics', 'all'], queryFn: getTopics });
+  const allTopicsQuery = useQuery(topicsQueryOptions);
+  const onboardingQuery = useQuery({ ...onboardingQueryOptions, retry: false });
   const lastSessionQuery = useQuery({ ...lastSessionQueryOptions, enabled: Boolean(rejoin) });
   const [rejoinFailed, setRejoinFailed] = useState(false);
   const [isRejoining, setIsRejoining] = useState(false);
+  const [onboardingDismissed, setOnboardingDismissed] = useState(false);
+  const [isSkippingOnboarding, setIsSkippingOnboarding] = useState(false);
 
   const rooms = roomsQuery.data?.publicRooms ?? [];
   const page = filters.page ?? 1;
@@ -94,6 +103,7 @@ const Explore: React.FC<ExploreProps> = ({
     (!roomsQuery.isFetched && !roomsQuery.isPlaceholderData) ||
     !topicsQuery.isFetched ||
     !feedQuery.isFetched ||
+    !onboardingQuery.isFetched ||
     Boolean(rejoin && !lastSessionQuery.isFetched);
   const hasError = [roomsQuery, topicsQuery, feedQuery].some(
     (query) => query.isFetched && query.data === undefined,
@@ -111,8 +121,24 @@ const Explore: React.FC<ExploreProps> = ({
   }
 
   function clearFilters(): void {
-    changeSearch('');
+    changeSearch(toSearch(filters.sort ? { sort: filters.sort } : {}));
     showList();
+  }
+
+  async function handleSkipOnboarding(): Promise<void> {
+    if (isSkippingOnboarding) return;
+    setIsSkippingOnboarding(true);
+    try {
+      const res = await saveOnboarding({ skip: true });
+      await queryClient.cancelQueries({ queryKey: ['me', 'onboarding'] });
+      queryClient.setQueryData(['me', 'onboarding'], res);
+      void queryClient.invalidateQueries({ queryKey: ['me'] });
+    } catch {
+      // Card still hides locally until next visit
+    } finally {
+      setOnboardingDismissed(true);
+      setIsSkippingOnboarding(false);
+    }
   }
 
   function typeSearch(value: string): void {
@@ -148,6 +174,9 @@ const Explore: React.FC<ExploreProps> = ({
   const lastSession = lastSessionQuery.data?.room;
   const showRejoin =
     lastSession && !rejoin?.inRoom && (lastSession.join.allowed || lastSession.join.code === 'ROOM_FULL');
+  const showOnboardingCard =
+    !onboardingDismissed && onboardingQuery.data?.onboarding.done === false;
+  const hasChosenTopics = (onboardingQuery.data?.onboarding.topics.length ?? 0) > 0;
   const topics = topicsQuery.data?.topics ?? [];
   const q = (filters.q ?? '').toLowerCase();
   const filteredTopics = q
@@ -181,6 +210,14 @@ const Explore: React.FC<ExploreProps> = ({
           />
         )}
 
+        {showOnboardingCard && (
+          <OnboardingCard
+            isSkipping={isSkippingOnboarding}
+            onChoose={() => onChooseTopics?.()}
+            onSkip={() => void handleSkipOnboarding()}
+          />
+        )}
+
         <section>
           <div className="flex items-center gap-2 mb-4">
             <h3
@@ -205,6 +242,7 @@ const Explore: React.FC<ExploreProps> = ({
             search={new URLSearchParams(search).get('q') ?? ''}
             filters={filters}
             topics={allTopicsQuery.data?.topics ?? []}
+            showSort={hasChosenTopics}
             onSearchChange={typeSearch}
             onFilterChange={(change) => setFilters({ ...filters, ...change, page: undefined })}
             onClear={hasFilters(filters) ? clearFilters : undefined}

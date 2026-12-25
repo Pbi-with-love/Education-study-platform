@@ -5,6 +5,7 @@ export interface RoomFilters {
   topic?: string;
   level?: 'beginner' | 'intermediate' | 'advanced';
   state?: RoomState;
+  sort?: 'popular';
   page?: number;
 }
 
@@ -26,6 +27,10 @@ export function parse(params: URLSearchParams): RoomFilters {
     filters.state = state;
   }
 
+  if (params.get('sort') === 'popular') {
+    filters.sort = 'popular';
+  }
+
   const pageText = params.get('page');
   if (pageText) {
     if (/^\d+$/.test(pageText)) {
@@ -42,6 +47,7 @@ export function toSearch(filters: RoomFilters): string {
   if (filters.topic) params.set('topic', filters.topic);
   if (filters.level) params.set('level', filters.level);
   if (filters.state) params.set('state', filters.state);
+  if (filters.sort === 'popular') params.set('sort', 'popular');
   if (filters.page && filters.page !== 1) params.set('page', String(filters.page));
   return params.toString();
 }

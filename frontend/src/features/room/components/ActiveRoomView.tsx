@@ -2,6 +2,7 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { flushSync } from 'react-dom';
 import { MonitorSmartphone, WifiOff } from 'lucide-react';
+import { toast } from 'sonner';
 import type {
   AuthUser,
   Goal,
@@ -15,12 +16,21 @@ import type {
   RoomPhase,
 } from '@nexus/contracts';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../../../components/ui/tabs';
+import { useRoomAccess } from '../hooks/useRoomAccess';
 import { ROOM_MESSAGES } from '../state/messages';
+import {
+  canDelete,
+  memberActions,
+  type ContentAction,
+  type MemberAction,
+  type Role,
+} from '../state/moderation';
 import { openCount } from '../state/questions';
 import { useRoom, type CommandResult } from '../state/RoomProvider';
 import type { ConnectionState, OutboxMessage, RoomMessage } from '../state/roomReducer';
 import type { MobileTab, RoomParticipant } from '../types';
 import { RoomHeader } from './RoomHeader';
+import { RoomDialogs, type RoomDialogState } from './RoomDialogs';
 import { ParticipantsSidebar } from './ParticipantsSidebar';
 import { VideoGrid } from './VideoGrid';
 import { ChatPanel } from './ChatPanel';
@@ -85,6 +95,8 @@ interface ActiveRoomViewProps {
   onReaction: (messageId: string, reaction: ReactionType) => void;
   onRetryMessage: (localId: string) => void;
   onDeleteMessage: (localId: string) => void;
+  autoOpenInvite?: boolean;
+  onConsumeAutoOpenInvite?: () => void;
 }
 
 export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
@@ -143,6 +155,8 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
   onReaction,
   onRetryMessage,
   onDeleteMessage,
+  autoOpenInvite = false,
+  onConsumeAutoOpenInvite,
 }) => {
   const {
     hasOlder,
@@ -156,7 +170,202 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
     focusFolded,
     focusHolding,
     openPanel,
+    myRole,
+    deleteMessage,
+    deleteQuestion,
   } = useRoom();
+  const isStaff = myRole === 'host' || myRole === 'moderator';
+  const [dialog, setDialog] = useState<RoomDialogState>(null);
+  const roomTitleRef = useRef<HTMLHeadingElement | null>(null);
+  const peopleListRef = useRef<HTMLDivElement | null>(null);
+  const chatListRef = useRef<HTMLDivElement | null>(null);
+  const questionsListRef = useRef<HTMLDivElement | null>(null);
+  const dialogOpenerRef = useRef<HTMLElement | null>(null);
+  const dialogFallbackRef = useRef<HTMLElement | null>(null);
+
+  useEffect(() => {
+    if (autoOpenInvite && room.visibility !== 'public' && isStaff) {
+      dialogOpenerRef.current = null;
+      dialogFallbackRef.current = roomTitleRef.current;
+      setDialog({ kind: 'invite' });
+      onConsumeAutoOpenInvite?.();
+    }
+  }, [autoOpenInvite, isStaff, onConsumeAutoOpenInvite, room.visibility]);
+
+  function restoreDialogFocus() {
+    if (dialogOpenerRef.current?.isConnected) {
+      dialogOpenerRef.current.focus();
+    } else if (dialogFallbackRef.current?.isConnected) {
+      dialogFallbackRef.current.focus();
+    } else {
+      roomTitleRef.current?.focus();
+    }
+    dialogOpenerRef.current = null;
+    dialogFallbackRef.current = null;
+  }
+
+  useEffect(() => {
+    if (!dialog) return;
+    let shouldClose = false;
+    if (dialog.kind === 'invite' && room.visibility !== 'public' && !isStaff) {
+      shouldClose = true;
+    } else if (dialog.kind === 'manage' && !isStaff) {
+      shouldClose = true;
+    } else if (dialog.kind === 'confirm') {
+      const liveTarget = participants.find((p) => p.userId === dialog.target.userId);
+      const allowed = memberActions(
+        { userId: currentUser.id, role: myRole },
+        { userId: dialog.target.userId, role: liveTarget?.role ?? dialog.target.role },
+      );
+      if (!allowed.includes(dialog.action)) {
+        shouldClose = true;
+      }
+    } else if (dialog.kind === 'confirm_delete_message') {
+      const msg = messages.find((m) => m.id === dialog.messageId);
+      const allowed =
+        msg &&
+        canDelete({
+          isAuthor: msg.senderUserId === currentUser.id,
+          isHost: myRole === 'host',
+          isModerator: myRole === 'moderator',
+          isWatching: isLurking,
+        });
+      if (!allowed) {
+        shouldClose = true;
+      }
+    } else if (dialog.kind === 'confirm_delete_question') {
+      const q = questions.find((item) => item.id === dialog.questionId);
+      const allowed =
+        q &&
+        canDelete({
+          isAuthor: askedIds.includes(q.id),
+          isHost: myRole === 'host',
+          isModerator: myRole === 'moderator',
+          isWatching: isLurking,
+        });
+      if (!allowed) {
+        shouldClose = true;
+      }
+    } else if (dialog.kind === 'report') {
+      if (
+        dialog.target.targetType === 'message' &&
+        !messages.some((m) => m.id === dialog.target.targetId)
+      ) {
+        shouldClose = true;
+      } else if (
+        dialog.target.targetType === 'question' &&
+        !questions.some((q) => q.id === dialog.target.targetId)
+      ) {
+        shouldClose = true;
+      }
+    }
+    if (shouldClose) {
+      setDialog(null);
+      queueMicrotask(() => {
+        restoreDialogFocus();
+      });
+    }
+  }, [
+    askedIds,
+    currentUser.id,
+    dialog,
+    isLurking,
+    isStaff,
+    messages,
+    myRole,
+    participants,
+    questions,
+    room.visibility,
+  ]);
+
+  const access = useRoomAccess({
+    roomId: room.id,
+    isStaff,
+    accessEnabled:
+      isActive &&
+      isStaff &&
+      ((dialog?.kind === 'invite' && room.visibility !== 'public') || dialog?.kind === 'manage'),
+    reportsEnabled: isActive && isStaff && dialog?.kind === 'manage',
+  });
+
+  async function handleMemberAction(
+    action: MemberAction,
+    target: { userId: string; name: string; role: Role },
+    triggerEl: HTMLButtonElement | null,
+  ) {
+    if (action === 'promote' || action === 'demote') {
+      const res = await access.runMemberCommand(target.userId, {
+        role: action === 'promote' ? 'moderator' : 'member',
+      });
+      if (!res.ok && res.message) {
+        toast(res.message);
+      }
+      return;
+    }
+    if (action === 'kick' || action === 'ban') {
+      dialogOpenerRef.current = triggerEl;
+      dialogFallbackRef.current = peopleListRef.current;
+      setDialog({ kind: 'confirm', action, target });
+      return;
+    }
+    if (action === 'report') {
+      dialogOpenerRef.current = triggerEl;
+      dialogFallbackRef.current = peopleListRef.current;
+      setDialog({
+        kind: 'report',
+        target: {
+          targetType: 'user',
+          targetId: target.userId,
+          previewText: target.name,
+          title: `Report ${target.name}`,
+        },
+      });
+    }
+  }
+
+  function handleMessageAction(
+    action: ContentAction,
+    message: RoomMessage,
+    triggerEl: HTMLButtonElement | null,
+  ) {
+    dialogOpenerRef.current = triggerEl;
+    dialogFallbackRef.current = chatListRef.current;
+    if (action === 'delete') {
+      setDialog({ kind: 'confirm_delete_message', messageId: message.id });
+    } else if (action === 'report') {
+      setDialog({
+        kind: 'report',
+        target: {
+          targetType: 'message',
+          targetId: message.id,
+          previewText: message.body,
+          title: 'Report this message',
+        },
+      });
+    }
+  }
+
+  function handleQuestionAction(
+    action: ContentAction,
+    question: Question,
+    triggerEl: HTMLButtonElement | null,
+  ) {
+    dialogOpenerRef.current = triggerEl;
+    dialogFallbackRef.current = questionsListRef.current;
+    if (action === 'delete') {
+      setDialog({ kind: 'confirm_delete_question', questionId: question.id });
+    } else if (action === 'report') {
+      setDialog({
+        kind: 'report',
+        target: {
+          targetType: 'question',
+          targetId: question.id,
+          previewText: question.body,
+          title: 'Report this question',
+        },
+      });
+    }
+  }
   const isReconnecting = connection === 'reconnecting';
   const [dismissedSessionId, setDismissedSessionId] = useState<string | null>(null);
   const [isGoalFormOpen, setIsGoalFormOpen] = useState(false);
@@ -263,6 +472,20 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
         isClosingRoom={isClosingRoom}
         onCloseRoom={onCloseRoom}
         onLeaveRoom={onLeaveRoom}
+        isStaff={isStaff}
+        titleRef={roomTitleRef}
+        onOpenInvite={(triggerEl) => {
+          access.setActionError('');
+          dialogOpenerRef.current = triggerEl ?? null;
+          dialogFallbackRef.current = roomTitleRef.current;
+          setDialog({ kind: 'invite' });
+        }}
+        onOpenManage={(triggerEl) => {
+          access.setActionError('');
+          dialogOpenerRef.current = triggerEl ?? null;
+          dialogFallbackRef.current = roomTitleRef.current;
+          setDialog({ kind: 'manage' });
+        }}
       />
 
       <div
@@ -308,7 +531,13 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
           visibleCount={visibleCount}
           isLurking={isLurking}
           isHost={isHost}
+          myRole={myRole}
           myStatus={myStatus}
+          busyMemberKey={access.busyKey}
+          listRef={peopleListRef}
+          onMemberAction={(action, target, triggerEl) =>
+            void handleMemberAction(action, target, triggerEl)
+          }
           onSetStatus={onSetStatus}
           isMicOn={isMicOn}
           isCameraOn={isCameraOn}
@@ -425,6 +654,9 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
                 onRetryMessage={onRetryMessage}
                 onDeleteMessage={onDeleteMessage}
                 onOpenQuestion={handleOpenQuestion}
+                myRole={myRole}
+                scrollContainerRef={chatListRef}
+                onMessageAction={handleMessageAction}
               />
             </TabsContent>
 
@@ -462,6 +694,9 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
                 onSendAnswer={onSendAnswer}
                 onRetryMessage={onRetryMessage}
                 onDeleteMessage={onDeleteMessage}
+                myRole={myRole}
+                listRef={questionsListRef}
+                onQuestionAction={handleQuestionAction}
               />
             </TabsContent>
           </Tabs>
@@ -478,6 +713,25 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
           />
         )}
       </div>
+
+      <RoomDialogs
+        isActive={isActive}
+        room={room}
+        myUserId={currentUser.id}
+        myRole={myRole}
+        isLurking={isLurking}
+        isStaff={isStaff}
+        participants={participants}
+        messages={messages}
+        questions={questions}
+        askedIds={askedIds}
+        dialog={dialog}
+        access={access}
+        onDeleteMessage={deleteMessage}
+        onDeleteQuestion={deleteQuestion}
+        onClose={() => setDialog(null)}
+        onRestoreFocus={restoreDialogFocus}
+      />
     </div>
   );
 };
