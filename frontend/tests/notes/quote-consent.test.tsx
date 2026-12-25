@@ -38,7 +38,7 @@ afterEach(() => {
 });
 const payloads = () => stub.calls.filter((call) => call.path === consent).map((call) => call.jsonBody);
 async function read(user: ReturnType<typeof userEvent.setup>, name = 'Read the post') {
-  await user.click(await screen.findByRole('button', { name, exact: true }));
+  await user.click(await screen.findByRole('button', { name }));
   return within(await screen.findByRole('dialog', { name: 'Make your words public?' }));
 }
 
