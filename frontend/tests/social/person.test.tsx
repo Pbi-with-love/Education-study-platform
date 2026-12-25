@@ -97,7 +97,7 @@ describe('Spec 046: the page of one person', () => {
     await open();
     expect(
       await screen.findByText(
-        'This is your page. Everyone with an account can open it. They see your name, username and picture, and the two numbers while you share something.',
+        'This is your page. Everyone with an account can open it. They see your name, username and picture and, while you share something, the two numbers and your desk if you switched it on.',
       ),
     ).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'What I share' })).toHaveAttribute(

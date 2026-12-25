@@ -32,7 +32,7 @@ describe('Spec 046 social pure rules', () => {
       );
       expect(res.kind).toBe('me');
       expect(res.text).toBe(
-        'This is your page. Everyone with an account can open it. They see your name, username and picture, and the two numbers while you share something.',
+        'This is your page. Everyone with an account can open it. They see your name, username and picture and, while you share something, the two numbers and your desk if you switched it on.',
       );
     });
 
