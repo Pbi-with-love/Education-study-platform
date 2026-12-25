@@ -66,7 +66,7 @@ async function loginToExplore(page: Page, viewport = DESKTOP) {
   await page.getByRole('button', { name: /^Login$/i }).click();
   await expect(page.getByText('Welcome back')).toBeVisible();
   await page.getByPlaceholder('you@example.com').fill('alex@example.com');
-  await page.getByPlaceholder('Minimum 8 characters').fill('password123');
+  await page.getByLabel('Password').fill('password123');
   await page.getByRole('button', { name: /Sign in/i }).click();
   await expect(page.getByText('Explore the Network')).toBeVisible();
   await waitForTransition(page);
@@ -488,7 +488,7 @@ async function runFullScreenSweep(page: Page, viewport: { width: number; height:
 
   // Register
   await page.goto('/register');
-  await expect(page.getByText('Create your identity')).toBeVisible();
+  await expect(page.getByText('Create your account')).toBeVisible();
   await auditScreen(page, `register@${tag}`);
 
   // 404
@@ -681,7 +681,7 @@ test.describe('Interaction feedback: cursor, hover, press, states (Spec 031d)', 
     await expect(page.getByText('Welcome back')).toBeVisible();
     const registerTab = page.getByRole('tab', { name: 'Register' });
     await registerTab.tap();
-    await expect(page.getByText('Create your identity')).toBeVisible();
+    await expect(page.getByText('Create your account')).toBeVisible();
     await waitForTransition(page);
 
     // Confirm inactive Login tab has no stuck hover/active movement
@@ -700,7 +700,7 @@ test.describe('Interaction feedback: cursor, hover, press, states (Spec 031d)', 
     // Sign in and tap mobile nav item
     await loginTab.tap();
     await page.getByPlaceholder('you@example.com').fill('alex@example.com');
-    await page.getByPlaceholder('Minimum 8 characters').fill('password123');
+    await page.getByLabel('Password').fill('password123');
     await page.getByRole('button', { name: /Sign in/i }).tap();
     await expect(page.getByText('Explore the Network')).toBeVisible();
 

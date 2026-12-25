@@ -72,7 +72,7 @@ describe('App auth flow characterization', () => {
 
     // Fill invalid credentials
     await user.type(screen.getByPlaceholderText('you@example.com'), 'alex@example.com');
-    await user.type(screen.getByPlaceholderText('Minimum 8 characters'), 'wrongpass');
+    await user.type(screen.getByLabelText('Password'), 'wrongpass');
     await user.click(screen.getByRole('button', { name: /Sign in/i }));
 
     // Server error message shown

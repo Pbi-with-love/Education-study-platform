@@ -14,7 +14,7 @@ async function loginToExplore(page: Page) {
   await page.getByRole('button', { name: /^Login$/i }).click();
   await expect(page.getByText('Welcome back')).toBeVisible();
   await page.getByPlaceholder('you@example.com').fill('alex@example.com');
-  await page.getByPlaceholder('Minimum 8 characters').fill('password123');
+  await page.getByLabel('Password').fill('password123');
   await page.getByRole('button', { name: /Sign in/i }).click();
   await expect(page.getByText('Explore the Network')).toBeVisible();
 }
@@ -239,7 +239,7 @@ test.describe('shadcn/ui interactive & accessibility checks (Spec 021)', () => {
     // Log in and check Sidebar tooltip on keyboard focus is axe clean
     await page.keyboard.press('ArrowLeft');
     await page.getByPlaceholder('you@example.com').fill('alex@example.com');
-    await page.getByPlaceholder('Minimum 8 characters').fill('password123');
+    await page.getByLabel('Password').fill('password123');
     await page.getByRole('button', { name: /Sign in/i }).click();
     await expect(page.getByText('Explore the Network')).toBeVisible();
 

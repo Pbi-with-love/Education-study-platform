@@ -49,7 +49,7 @@ test.describe('Spec 030: Progress, onboarding and settings', () => {
     await page.goto('/register');
     await page.getByPlaceholder('Alex Rivera').fill('Alex Rivera');
     await page.getByPlaceholder('you@example.com').fill('alex@example.com');
-    await page.getByPlaceholder('Minimum 8 characters').fill('password123');
+    await page.getByLabel('Password').fill('password123');
     await page.getByRole('button', { name: /Create Account/i }).click();
 
     await expect(page.getByText('What do you study?')).toBeVisible();

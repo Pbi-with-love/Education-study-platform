@@ -172,12 +172,12 @@ describe('app/loading-and-trailing-slash', () => {
     window.history.pushState(null, '', '/register/');
     const { unmount } = rtlRender(<App />);
 
-    expect(await screen.findByText('Create your identity')).toBeInTheDocument();
+    expect(await screen.findByText('Create your account')).toBeInTheDocument();
     unmount();
 
     window.history.pushState(null, '', '/Register');
     rtlRender(<App />);
 
-    expect(await screen.findByText('Create your identity')).toBeInTheDocument();
+    expect(await screen.findByText('Create your account')).toBeInTheDocument();
   });
 });

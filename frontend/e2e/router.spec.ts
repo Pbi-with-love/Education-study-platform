@@ -14,7 +14,7 @@ test.describe('Frontend E2E router & room link flows', () => {
   test('F5 on /dashboard keeps /dashboard and login', async ({ page }) => {
     await page.goto('/login');
     await page.getByPlaceholder('you@example.com').fill('alex@example.com');
-    await page.getByPlaceholder('Minimum 8 characters').fill('password123');
+    await page.getByLabel('Password').fill('password123');
     await page.getByRole('button', { name: /Sign in/i }).click();
     await expect(page.getByText('Explore the Network')).toBeVisible();
 
@@ -44,7 +44,7 @@ test.describe('Frontend E2E router & room link flows', () => {
 
     // Log in -> lands on /rooms/room-1 join screen
     await page.getByPlaceholder('you@example.com').fill('alex@example.com');
-    await page.getByPlaceholder('Minimum 8 characters').fill('password123');
+    await page.getByLabel('Password').fill('password123');
     await page.getByRole('button', { name: /Sign in/i }).click();
 
     // the id in the URL is replaced by the slug once the preview is read

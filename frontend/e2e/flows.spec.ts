@@ -27,7 +27,7 @@ test.describe('Frontend E2E characterization flows', () => {
 
     // Submit login -> Explore
     await page.getByPlaceholder('you@example.com').fill('alex@example.com');
-    await page.getByPlaceholder('Minimum 8 characters').fill('password123');
+    await page.getByLabel('Password').fill('password123');
     await page.getByRole('button', { name: /Sign in/i }).click();
 
     await expect(page.getByText('Explore the Network')).toBeVisible();
@@ -59,7 +59,7 @@ test.describe('Frontend E2E characterization flows', () => {
     await page.addStyleTag({ content: 'video { height: 280px !important; }' });
     await page.getByRole('button', { name: /^Login$/i }).click();
     await page.getByPlaceholder('you@example.com').fill('alex@example.com');
-    await page.getByPlaceholder('Minimum 8 characters').fill('password123');
+    await page.getByLabel('Password').fill('password123');
     await page.getByRole('button', { name: /Sign in/i }).click();
     await expect(page.getByText('Explore the Network')).toBeVisible();
 

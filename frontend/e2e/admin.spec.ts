@@ -125,7 +125,7 @@ for (const size of SIZES) {
           : reply(route, 403, { ok: false, code: 'SUSPENDED', message: 'This account is suspended.', until: '2027-01-02T12:00:00.000Z' }),
       );
       await page.getByPlaceholder('you@example.com').fill('alex@example.com');
-      await page.getByPlaceholder('Minimum 8 characters').fill('password123');
+      await page.getByLabel('Password').fill('password123');
       await page.getByRole('button', { name: /Sign in/i }).click();
       await expect(page.getByRole('heading', { name: 'This account is suspended' })).toBeFocused();
       await check(page);
@@ -142,7 +142,7 @@ test('a user at /admin sees "Page not found" and loads no admin code', async ({ 
   page.on('request', (request) => asked.push(request.url()));
   await page.goto('/login');
   await page.getByPlaceholder('you@example.com').fill('alex@example.com');
-  await page.getByPlaceholder('Minimum 8 characters').fill('password123');
+  await page.getByLabel('Password').fill('password123');
   await page.getByRole('button', { name: /Sign in/i }).click();
   await expect(page).toHaveURL(/explore/);
   await page.goto('/admin/people');

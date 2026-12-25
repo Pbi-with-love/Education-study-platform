@@ -134,7 +134,7 @@ describe('Spec 030: deletion only of the shown account', () => {
     await user.click((await screen.findAllByRole('button', { name: /log ?out/i }))[0]);
     await user.click(await screen.findByRole('button', { name: /^Login$/i }));
     await user.type(screen.getByPlaceholderText('you@example.com'), 'maya@example.com');
-    await user.type(screen.getByPlaceholderText('Minimum 8 characters'), 'password123');
+    await user.type(screen.getByLabelText('Password'), 'password123');
     await user.click(screen.getByRole('button', { name: /Sign in/i }));
     await screen.findByText('Maya Chen');
     window.localStorage.setItem('nexus.test.key', '1');

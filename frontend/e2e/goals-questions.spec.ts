@@ -28,7 +28,7 @@ async function assertClean(page: Page, label: string) {
 async function loginAndEnterRoom(page: Page) {
   await page.goto('/login');
   await page.getByPlaceholder('you@example.com').fill('alex@example.com');
-  await page.getByPlaceholder('Minimum 8 characters').fill('password123');
+  await page.getByLabel('Password').fill('password123');
   await page.getByRole('button', { name: /Sign in/i }).click();
   await expect(page.getByText('Explore the Network')).toBeVisible();
 

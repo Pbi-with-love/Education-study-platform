@@ -374,7 +374,7 @@ test.describe('Redesign invariants (Spec 031b)', () => {
     const routes: Array<{ path: string; readyText: RegExp | string; checkFeatures?: boolean }> = [
       { path: '/', readyText: /THE NEXUS OF/i, checkFeatures: true },
       { path: '/login', readyText: 'Welcome back' },
-      { path: '/register', readyText: 'Create your identity' },
+      { path: '/register', readyText: 'Create your account' },
       { path: '/nope', readyText: 'Page not found' },
     ];
 

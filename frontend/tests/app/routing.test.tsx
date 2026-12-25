@@ -129,7 +129,7 @@ describe('app/routing', () => {
     expect(window.history.length).toBe(historyLengthBefore);
 
     await user.type(screen.getByPlaceholderText('you@example.com'), 'alex@example.com');
-    await user.type(screen.getByPlaceholderText('Minimum 8 characters'), 'password123');
+    await user.type(screen.getByLabelText('Password'), 'password123');
     await user.click(screen.getByRole('button', { name: /Sign in/i }));
 
     expect(await screen.findByText('Weekly Wrap')).toBeInTheDocument();
@@ -149,7 +149,7 @@ describe('app/routing', () => {
 
     expect(await screen.findByText('Welcome back')).toBeInTheDocument();
     await user.type(screen.getByPlaceholderText('you@example.com'), 'alex@example.com');
-    await user.type(screen.getByPlaceholderText('Minimum 8 characters'), 'password123');
+    await user.type(screen.getByLabelText('Password'), 'password123');
     await user.click(screen.getByRole('button', { name: /Sign in/i }));
 
     expect(await screen.findByText('Explore the Network')).toBeInTheDocument();
@@ -186,15 +186,15 @@ describe('app/routing', () => {
     const historyLengthAtLogin = window.history.length;
 
     await user.type(screen.getByPlaceholderText('you@example.com'), 'alex@example.com');
-    await user.type(screen.getByPlaceholderText('Minimum 8 characters'), 'password123');
+    await user.type(screen.getByLabelText('Password'), 'password123');
 
     await user.click(screen.getByRole('tab', { name: /^Register$/i }));
 
-    expect(await screen.findByText('Create your identity')).toBeInTheDocument();
+    expect(await screen.findByText('Create your account')).toBeInTheDocument();
     expect(window.location.pathname).toBe('/register');
     expect(window.history.length).toBe(historyLengthAtLogin);
     expect(screen.getByPlaceholderText('you@example.com')).toHaveValue('alex@example.com');
-    expect(screen.getByPlaceholderText('Minimum 8 characters')).toHaveValue('password123');
+    expect(screen.getByLabelText('Password')).toHaveValue('password123');
 
     await user.type(screen.getByPlaceholderText('alexrivera'), 'alexrivera');
     await user.type(screen.getByPlaceholderText('Alex Rivera'), 'Alex Rivera');
@@ -252,7 +252,7 @@ describe('app/routing', () => {
       // Log in as user 2
       await user.click(screen.getAllByRole('button', { name: /^Login$/i })[0]);
       await user.type(screen.getByPlaceholderText('you@example.com'), 'maya@example.com');
-      await user.type(screen.getByPlaceholderText('Minimum 8 characters'), 'password123');
+      await user.type(screen.getByLabelText('Password'), 'password123');
       await user.click(screen.getByRole('button', { name: /Sign in/i }));
       expect(await screen.findByText('Explore the Network')).toBeInTheDocument();
 
