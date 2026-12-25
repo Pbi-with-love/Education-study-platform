@@ -6,6 +6,7 @@ import { Card } from '../../components/ui/card';
 import { Dialog, DialogContent, DialogTitle } from '../../components/ui/dialog';
 import { errorText } from '../../lib/errors';
 import { LoadFailed } from '../progress';
+import { QuoteConsentDialog } from './QuoteConsentDialog';
 import { NoteCard } from './NoteCard';
 import { contributorName } from './rules';
 import { useAboutMeNotes } from './state/useNotes';
@@ -72,26 +73,52 @@ export const AboutMe: React.FC<AboutMeProps> = ({ myUserId, myDisplayName }) => 
     });
   }
 
-  async function handleConsent(noteId: string, agree: boolean) {
+  function closeDialog() {
+    setConsentTarget(null);
+    setDialogError('');
+  }
+
+  function restoreFocus(event: Event) {
+    event.preventDefault();
+    if (agreeTriggerRef.current?.isConnected) agreeTriggerRef.current.focus();
+    else listRef.current?.focus();
+  }
+
+  function postGone() {
+    if (!consentTarget) return;
+    setGoneError({ noteId: '', message: 'This post is no longer there.' });
+    closeDialog();
+    void query.refetch({ cancelRefetch: false });
+  }
+
+  async function handleConsent(noteId: string, agree: boolean, postVersion?: number) {
     if (inFlightRef.current.has(noteId)) return;
     inFlightRef.current.add(noteId);
     setBusy(noteId, true);
     clearError(noteId);
     setDialogError('');
     try {
-      const res = await respondConsent(noteId, agree);
+      const res = await respondConsent(noteId, agree, postVersion);
       if (!mountedRef.current) return;
       if (res.ok) {
         if (agree) setConsentTarget(null);
         else focusDeclinedRef.current = noteId;
+      } else if (res.code === 'POST_NOT_FOUND' && agree) {
+        postGone();
+      } else if (res.code === 'POST_CHANGED' && agree) {
+        if (postVersion === undefined) {
+          closeDialog();
+          setNoteErrors((prev) => ({ ...prev, [noteId]: 'This is now meant for a post. Read the post first.' }));
+        }
       } else if (res.code === 'NOTE_NOT_FOUND') {
         if (agree) setConsentTarget(null);
-        setGoneError({ noteId, message: res.message });
+        setGoneError({ noteId: postVersion === undefined ? noteId : '', message: res.message });
       } else if (agree) {
-        setDialogError(res.message);
+        if (postVersion === undefined) setDialogError(res.message);
       } else {
         setNoteErrors((prev) => ({ ...prev, [noteId]: res.message }));
       }
+      return res;
     } finally {
       inFlightRef.current.delete(noteId);
       if (mountedRef.current) setBusy(noteId, false);
@@ -199,7 +226,7 @@ export const AboutMe: React.FC<AboutMeProps> = ({ myUserId, myDisplayName }) => 
                 disabled={isBusy}
                 onClick={(e) => openConsentDialog(item, e.currentTarget)}
               >
-                Agree
+                {item.post ? 'Read the post' : 'Agree'}
               </Button>
               <Button
                 type="button"
@@ -230,7 +257,7 @@ export const AboutMe: React.FC<AboutMeProps> = ({ myUserId, myDisplayName }) => 
               disabled={isBusy}
               onClick={(e) => openConsentDialog(item, e.currentTarget)}
             >
-              Agree after all
+              {item.post ? 'Read the post again' : 'Agree after all'}
             </Button>
           );
         }
@@ -242,8 +269,12 @@ export const AboutMe: React.FC<AboutMeProps> = ({ myUserId, myDisplayName }) => 
             body={item.body}
             saidAt={item.saidAt}
             contributor={{ userId: myUserId, displayName: myDisplayName, avatarUrl: null }}
-            contextLine={`${contributorName(item.pinnedBy)} asks to make your words public.`}
-            status={STATUS_LABELS[item.publicStatus]}
+            contextLine={item.post
+              ? item.publicStatus === 'agreed'
+                ? `Your words may be shown in the post "${item.post.title}".`
+                : `${contributorName(item.pinnedBy)} wants to quote this in the post "${item.post.title}".`
+              : `${contributorName(item.pinnedBy)} asks to make your words public.`}
+            status={item.post ? null : STATUS_LABELS[item.publicStatus]}
             error={goneError?.noteId === item.id ? goneError.message : noteErrors[item.id]}
             footer={footer}
           />
@@ -259,16 +290,17 @@ export const AboutMe: React.FC<AboutMeProps> = ({ myUserId, myDisplayName }) => 
           }
         }}
       >
-        <DialogContent
-          onCloseAutoFocus={(event) => {
-            event.preventDefault();
-            if (agreeTriggerRef.current?.isConnected) {
-              agreeTriggerRef.current.focus();
-            } else {
-              listRef.current?.focus();
-            }
-          }}
-        >
+        {consentTarget?.post ? (
+          <QuoteConsentDialog
+            item={consentTarget}
+            busy={isDialogBusy}
+            onClose={closeDialog}
+            onGone={postGone}
+            onAgree={(version) => handleConsent(consentTarget.id, true, version)}
+            onCloseAutoFocus={restoreFocus}
+          />
+        ) : (
+        <DialogContent onCloseAutoFocus={restoreFocus}>
           <DialogTitle>Make your words public?</DialogTitle>
           {consentTarget && (
             <>
@@ -314,6 +346,7 @@ export const AboutMe: React.FC<AboutMeProps> = ({ myUserId, myDisplayName }) => 
             </>
           )}
         </DialogContent>
+        )}
       </Dialog>
     </div>
   );

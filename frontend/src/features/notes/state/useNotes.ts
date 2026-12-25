@@ -100,9 +100,10 @@ export function useAboutMeNotes() {
   const query = useQuery(aboutMeNotesQueryOptions);
 
   const respondConsent = useCallback(
-    async (noteId: string, agree: boolean): Promise<NoteMutationResult> => {
+    async (noteId: string, agree: boolean, postVersion?: number): Promise<NoteMutationResult> => {
       try {
-        const res = await setNoteConsent(noteId, agree);
+        const res = await setNoteConsent(noteId, agree, postVersion);
+        await queryClient.cancelQueries({ queryKey: ['posts'] });
         await queryClient.cancelQueries({ queryKey: ABOUT_ME_NOTES_QUERY_KEY });
         queryClient.setQueryData<NotesAboutMeResponse>(ABOUT_ME_NOTES_QUERY_KEY, (old) => {
           if (!old) return old;
