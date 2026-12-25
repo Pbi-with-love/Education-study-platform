@@ -1,4 +1,4 @@
-import { act, screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { toast } from 'sonner';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -42,17 +42,18 @@ describe('Settings: Delete account and silent room end (spec 030)', () => {
     renderAt('/settings');
 
     await openDeleteDialog(user);
+    const dialog = within(screen.getByRole('dialog'));
     expect(
-      screen.getByText('Your profile, study history, goals, achievements and settings are erased.'),
+      dialog.getByText('Your profile, study history, goals, achievements and settings are erased.'),
     ).toBeInTheDocument();
     expect(
-      screen.getByText('Your messages and questions stay, without your name.'),
+      dialog.getByText('Your messages and questions stay, without your name.'),
     ).toBeInTheDocument();
     expect(
-      screen.getByText('Rooms you host go to a moderator or someone in the room, or close.'),
+      dialog.getByText('Rooms you host go to a moderator or someone in the room, or close.'),
     ).toBeInTheDocument();
-    expect(screen.getByText('This cannot be undone.')).toBeInTheDocument();
-    expect(screen.getByText('You may want to download your data first.')).toBeInTheDocument();
+    expect(dialog.getByText('This cannot be undone.')).toBeInTheDocument();
+    expect(dialog.getByText('You may want to download your data first.')).toBeInTheDocument();
 
     const submit = screen.getByRole('button', { name: 'Delete my account' });
     expect(submit).toBeDisabled();
@@ -247,6 +248,7 @@ describe('Settings: Delete account and silent room end (spec 030)', () => {
     await act(async () => {
       window.history.back();
     });
+    await waitFor(() => expect(window.location.pathname).toBe('/explore'));
 
     await act(async () => {
       resolveDelete({ status: 200, body: { ok: true } });
