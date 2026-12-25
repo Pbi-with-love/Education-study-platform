@@ -122,7 +122,8 @@ export async function http<T = unknown>(path: string, options: HttpOptions = {})
     nextHeaders.set('Content-Type', 'application/json');
   }
 
-  if (accessToken) {
+  // A caller's own Authorization wins: it is bound to the user it checked.
+  if (accessToken && !nextHeaders.has('Authorization')) {
     nextHeaders.set('Authorization', `Bearer ${accessToken}`);
   }
 
