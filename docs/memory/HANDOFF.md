@@ -11,6 +11,7 @@ Writer: the lead of the moment (Claude Opus or Astra). A new lead starts here. H
 
 ## Tasks
 1. **058 small faults from the live check and reviews (fe).** Spec `docs/specs/058-fe-live-fixes.md` at `d43c5f7`. Neon and Hydrogen assigned in Orca run `run_40eabee71d91`, task `task_7c75ff2edaa4`. Check the worker report before review and merge. Next is 048.
+   - Approved session.tsx for role loss and configurable e2e origins before test freeze. Use E2E_ORIGIN=http://127.0.0.1:3158 with the temporary config when verifying 058.
    - `features/groups/GroupReportsDialog.tsx:91`: "Delete" is still offered after the message is gone, and a click does nothing visible.
    - `features/groups` `GroupChat.tsx:233`, `pages/Group.tsx:337`: at 1440x900 the message field is about 23 px below the fold; from 768 to 1023 px an empty 64 px strip at the bottom.
    - `features/notes/NoteCard.tsx:7`: dates follow the browser language in an English page. One shared helper (`formatDateLabel` in `features/social/rules.ts`).

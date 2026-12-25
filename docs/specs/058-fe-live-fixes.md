@@ -23,6 +23,8 @@ Fix the remaining group, admin, date and board issues from the last two live che
 - Use existing server state and the current route to decide what actions remain valid. Keep existing labels and layout elsewhere.
 
 ## Scope
+- Also allowed for 058: frontend/src/app/session.tsx for confirmed role loss. Clear admin queries for that account even on refresh failure. Test stale reloads and account changes.
+- Before the red commit, replace fixed test origins throughout frontend/e2e/**/*.ts with a shared E2E_ORIGIN setting defaulting to http://127.0.0.1:3100. Include mock CORS headers, invite URLs and secondary browser contexts. Preserve assertions.
 - May edit under frontend/ only: src/features/{groups,admin,room,session-summary,board,notes,social}/, src/pages/{Group,StudyRoom}.tsx, src/app/AdminPages.tsx, shared date helper in src/lib/, tests/, e2e/ specs and helpers for these flows.
 - Must not touch backend, contracts, snapshots, dependencies or tracked runner configuration.
 
@@ -44,6 +46,7 @@ None.
 None.
 
 ## Commands
+- First run `export E2E_ORIGIN=http://127.0.0.1:3158` in each shell running these checks so mocked origins match the temporary config.
 - From root after npm ci, create a temporary config in the worktree once with `sed 's/3100/3158/g' frontend/playwright.config.ts > frontend/playwright.058.config.ts`. Leave it untracked and remove it after verification.
 - Test: `npm run lint -w frontend && npm run typecheck -w frontend && HEAVY_ALONE=1 bash scripts/heavy.sh npm test -w frontend && HEAVY_ALONE=1 bash scripts/heavy.sh npm run build -w frontend && HEAVY_ALONE=1 bash scripts/heavy.sh npm run test:e2e -w frontend -- --config playwright.058.config.ts`
 - Run: `VITE_API_BASE_URL=http://127.0.0.1:4999 npm run dev -w frontend -- --host 127.0.0.1 --port 3158 --strictPort`
