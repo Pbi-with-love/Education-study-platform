@@ -21,6 +21,8 @@ export {
   type ContentAction,
 } from './state/moderation';
 export { useLobby } from './hooks/useLobby';
+export { isLoggedVisit, mayAskForEntry } from './state/entry';
+export { RadioRows } from '../chat';
 export { UnauthenticatedView } from './components/UnauthenticatedView';
 export { StudyLobby } from './components/StudyLobby';
 export { RoomPreview } from './components/RoomPreview';

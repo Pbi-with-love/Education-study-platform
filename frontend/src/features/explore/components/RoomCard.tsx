@@ -3,6 +3,7 @@ import type { Room, RoomState } from '@nexus/contracts';
 import { Badge } from '../../../components/ui/badge';
 import { Button } from '../../../components/ui/button';
 import { ROOM_STATE_LABELS } from '../../../lib/roomState';
+import { roomTypeLabel } from '../../room';
 
 const STATE_VARIANT = {
   focusing: 'primary',
@@ -23,7 +24,8 @@ export const RoomCard: React.FC<{ room: Room; onView: (slug: string) => void }> 
           {room.title}
         </h4>
         <p className="text-sm text-fg-muted break-words">
-          {[room.topic ?? 'General', room.difficultyLevel, room.roomType === 'chill' ? 'chill' : 'mixed']
+          {[room.topic ?? 'General', room.difficultyLevel, roomTypeLabel(room.roomType)]
+            .filter((part): part is string => Boolean(part))
             .map(capitalize)
             .join(' · ')}
         </p>

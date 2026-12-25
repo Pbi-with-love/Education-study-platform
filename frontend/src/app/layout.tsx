@@ -9,6 +9,7 @@ import { NotificationBell } from '../features/notifications';
 import { afterStay, RoomProvider, useFocusHolding, useRoom, type StayEndCause } from '../features/room';
 import StudyRoom from '../pages/StudyRoom';
 import { useSession } from './session';
+import { isAdminPath } from './adminPaths';
 import type { ScreenId } from '../types/ui';
 
 interface AppShellContextValue {
@@ -31,12 +32,14 @@ function isRoomsPath(pathname: string): boolean {
   return Boolean(matchPath('/rooms', pathname) || matchPath('/rooms/:roomId', pathname));
 }
 
-function getScreenFromPath(pathname: string): ScreenId {
+function getScreenFromPath(pathname: string, isAdmin: boolean): ScreenId {
   if (matchPath('/explore', pathname)) return 'explore';
   if (matchPath('/dashboard', pathname)) return 'dashboard';
   if (matchPath('/profile', pathname)) return 'profile';
   if (matchPath('/onboarding', pathname)) return 'onboarding';
   if (matchPath('/settings', pathname)) return 'settings';
+  // For everybody else these addresses are unknown ones, frame and all.
+  if (isAdmin && isAdminPath(pathname)) return 'admin';
   if (matchPath('/sessions/:sessionId/summary', pathname)) return 'summary';
   if (isRoomsPath(pathname)) return 'study';
   if (matchPath('/groups', pathname) || matchPath('/groups/:groupId', pathname)) return 'groups';
@@ -67,6 +70,8 @@ function getPageTitle(screen: ScreenId): string {
       return 'Study preferences';
     case 'settings':
       return 'Settings';
+    case 'admin':
+      return 'Admin';
     default:
       return '';
   }
@@ -92,15 +97,17 @@ const AppShellContent: React.FC<{ skipLobbyRedirectRef: React.MutableRefObject<b
     prevPathnameRef.current = location.pathname;
     pageVisitRef.current += 1;
   }
-  const pageKey = `${location.pathname}:${pageVisitRef.current}`;
-
   const effectiveActiveRoomId = currentUser ? (room?.id ?? null) : null;
   const effectiveActiveRoomSlug = currentUser ? (room?.slug ?? room?.id ?? null) : null;
   const prevActiveRoomIdRef = useRef<string | null>(effectiveActiveRoomId);
 
   const roomMatch = matchPath('/rooms/:roomId', location.pathname);
   const urlRoomId = roomMatch?.params.roomId ?? null;
-  const currentScreen = getScreenFromPath(location.pathname);
+  const isAdmin = currentUser?.role === 'admin';
+  const currentScreen = getScreenFromPath(location.pathname, isAdmin);
+  // One key for all admin pages: their row of links keeps the focus and does not fade.
+  const pageKey =
+    currentScreen === 'admin' ? 'admin' : `${location.pathname}:${pageVisitRef.current}`;
   const isRoomsRoute = currentScreen === 'study';
   const isExploreRoute = currentScreen === 'explore';
   const showChrome =
@@ -113,7 +120,8 @@ const AppShellContent: React.FC<{ skipLobbyRedirectRef: React.MutableRefObject<b
       currentScreen === 'notes' ||
       currentScreen === 'summary' ||
       currentScreen === 'onboarding' ||
-      currentScreen === 'settings');
+      currentScreen === 'settings' ||
+      currentScreen === 'admin');
 
   const searchQuery = isExploreRoute ? (searchParams.get('q') ?? '') : '';
 
@@ -151,6 +159,9 @@ const AppShellContent: React.FC<{ skipLobbyRedirectRef: React.MutableRefObject<b
           break;
         case 'settings':
           void navigate('/settings');
+          break;
+        case 'admin':
+          void navigate('/admin');
           break;
       }
     },
@@ -229,6 +240,7 @@ const AppShellContent: React.FC<{ skipLobbyRedirectRef: React.MutableRefObject<b
             currentScreen={currentScreen}
             setScreen={setScreen}
             onLogout={handleLogout}
+            isAdmin={isAdmin}
           />
         )}
 

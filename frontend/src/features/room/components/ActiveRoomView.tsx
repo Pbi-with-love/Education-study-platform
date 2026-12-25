@@ -29,6 +29,7 @@ import { openCount } from '../state/questions';
 import { useRoom, type CommandResult } from '../state/RoomProvider';
 import type { ConnectionState, OutboxMessage, RoomMessage } from '../state/roomReducer';
 import type { MobileTab, RoomParticipant } from '../types';
+import { useLoggedVisit } from '../state/RoomProvider';
 import { RoomHeader } from './RoomHeader';
 import { RoomDialogs, type RoomDialogState } from './RoomDialogs';
 import { ParticipantsSidebar } from './ParticipantsSidebar';
@@ -394,6 +395,7 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
     }
   }
   const isReconnecting = connection === 'reconnecting';
+  const isLoggedVisit = useLoggedVisit();
   const [dismissedSessionId, setDismissedSessionId] = useState<string | null>(null);
   const [isGoalFormOpen, setIsGoalFormOpen] = useState(false);
   const [goalFormFocusKey, setGoalFormFocusKey] = useState(0);
@@ -514,6 +516,13 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
           setDialog({ kind: 'manage' });
         }}
       />
+
+      {/* No live region: it stands there from the start of the visit. */}
+      {isLoggedVisit && (
+        <p className="shrink-0 bg-surface-2 border-b border-line px-4 lg:px-6 py-2 text-xs text-fg-muted">
+          Admin visit. This entry is logged with your reason.
+        </p>
+      )}
 
       <div
         role="status"

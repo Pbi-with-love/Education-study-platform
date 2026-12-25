@@ -20,6 +20,7 @@ import {
   fixtureUserProfile,
 } from '../tests/helpers/fixtures';
 import { PREVIEW_MARKER, joinFromLobby } from './helpers/entry';
+import { installAdminApi } from './helpers/admin';
 import { installFakeSocketIo } from './helpers/fake-socket-io';
 import { installMockApi } from './helpers/mock-api';
 
@@ -120,9 +121,10 @@ async function captureSizes(
   screenName: string,
   fullPage: boolean,
   onResize?: (width: number) => Promise<void>,
+  sizes: readonly { width: number; height: number }[] = SIZES,
 ) {
   fs.mkdirSync(SHOTS_DIR, { recursive: true });
-  for (const size of SIZES) {
+  for (const size of sizes) {
     await page.setViewportSize(size);
     if (onResize) await onResize(size.width);
     await waitStable(page);
@@ -936,6 +938,77 @@ test.describe('Screenshots capture (Spec 031b)', () => {
     await joinFromLobby(page);
     await expect(page.getByText('Learner 11').first()).toBeVisible();
     await captureSizes(page, 'people', false, (w) => selectPaneUnder1024(page, w, 'People'));
+  });
+});
+
+test.describe('Screenshots of the admin pages (Spec 056)', () => {
+  test.skip(!SHOTS_DIR, 'Set SHOTS_DIR to capture screenshots');
+  const ADMIN_SIZES = [
+    { width: 1440, height: 900 },
+    { width: 1024, height: 768 },
+    { width: 768, height: 1024 },
+    { width: 375, height: 812 },
+  ];
+  const PAGES = [
+    ['admin-reports', '/admin'],
+    ['admin-people', '/admin/people?q=person'],
+    ['admin-rooms', '/admin/rooms'],
+    ['admin-log', '/admin/log'],
+  ] as const;
+
+  test.beforeEach(async ({ page }) => {
+    await disableAnimations(page);
+    await installMockApi(page);
+    await installFakeSocketIo(page);
+  });
+
+  for (const [name, address] of PAGES) {
+    for (const empty of [false, true]) {
+      const shot = empty ? `${name}-empty` : name;
+      test(shot, async ({ page }) => {
+        test.skip(!shouldRun(shot));
+        await installAdminApi(page, { empty });
+        await page.goto(address);
+        await expect(page.getByRole('heading', { level: 2 })).toBeVisible();
+        await expect(empty ? page.getByText(/^(No|Nobody) /) : page.getByRole('listitem').first()).toBeVisible();
+        await captureSizes(page, shot, true, undefined, ADMIN_SIZES);
+      });
+    }
+  }
+
+  test('admin-dialog', async ({ page }) => {
+    test.skip(!shouldRun('admin-dialog'));
+    await installAdminApi(page);
+    await page.goto('/admin');
+    await page.getByRole('button', { name: 'Suspend person: Person 2' }).click();
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await captureSizes(page, 'admin-dialog', false, undefined, ADMIN_SIZES);
+  });
+
+  test('admin-visit', async ({ page }) => {
+    test.skip(!shouldRun('admin-visit'));
+    await installAdminApi(page);
+    await page.goto('/rooms/dsa-graph-sprint');
+    await expect(page.getByRole('button', { name: 'Look into this room as an admin' })).toBeVisible();
+    await captureSizes(page, 'admin-visit-preview', true, undefined, ADMIN_SIZES);
+    await page.getByRole('button', { name: 'Look into this room as an admin' }).click();
+    await page.getByRole('textbox', { name: 'Reason' }).fill('A report says this room is used for spam.');
+    await page.getByRole('button', { name: 'Enter and log' }).click();
+    await expect(page.getByText('Admin visit. This entry is logged with your reason.')).toBeVisible();
+    await captureSizes(page, 'admin-visit', false, undefined, ADMIN_SIZES);
+  });
+
+  test('suspended', async ({ page }) => {
+    test.skip(!shouldRun('suspended'));
+    await jsonRoute(page, 'http://127.0.0.1:4999/api/auth/refresh', 403, {
+      ok: false,
+      code: 'SUSPENDED',
+      message: 'This account is suspended.',
+      until: '2027-01-02T12:00:00.000Z',
+    });
+    await page.goto('/explore');
+    await expect(page.getByRole('heading', { name: 'This account is suspended' })).toBeVisible();
+    await captureSizes(page, 'suspended', true, undefined, ADMIN_SIZES);
   });
 });
 

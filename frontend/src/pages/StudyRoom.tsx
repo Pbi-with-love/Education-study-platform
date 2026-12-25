@@ -8,10 +8,13 @@ import { errorText } from '../lib/errors';
 import type { HttpError } from '../lib/http';
 import { roomPreviewQueryOptions } from '../services/queries';
 import { createRoom } from '../services/roomService';
+import { enterRoomAsAdmin } from '../services/moderationService';
 import { getPreference } from '../lib/preferences';
 import {
   ActiveRoomView,
   initialCreateRoom,
+  isLoggedVisit,
+  mayAskForEntry,
   RoomPreview,
   StudyLobby,
   UnauthenticatedView,
@@ -86,6 +89,7 @@ const StudyRoom: React.FC<StudyRoomProps> = ({
     lurk = false,
     wishes?: { camera: boolean; microphone: boolean },
     code?: string,
+    loggedVisit = false,
   ): Promise<void> {
     if (!currentUser) {
       onRequireLogin?.();
@@ -100,10 +104,21 @@ const StudyRoom: React.FC<StudyRoomProps> = ({
             microphone: getPreference('microphone', false),
           });
     setActiveTab('video');
-    const entered = await roomCtx.enterRoom(targetRoomId, lurk, rememberedWishes, code);
+    const entered = await roomCtx.enterRoom(targetRoomId, lurk, rememberedWishes, code, loggedVisit);
     if (!entered) {
       setAutoOpenInvite(false);
     }
+  }
+
+  // Here and not in the dialog: the 5 s preview may take the button away while this runs.
+  async function handleAdminEntry(roomId: string, reason: string): Promise<string | null> {
+    try {
+      await enterRoomAsAdmin(roomId, reason);
+    } catch (error) {
+      return errorText(error);
+    }
+    void handleEnterRoom(roomId, true, undefined, inviteCode, true);
+    return null;
   }
 
   async function handleCreateRoom(payload: CreateRoomPayload): Promise<void> {
@@ -153,6 +168,7 @@ const StudyRoom: React.FC<StudyRoomProps> = ({
     );
   }
   if (!roomCtx.room && urlRoomId) {
+    const loggedVisit = isLoggedVisit(currentUser.role, previewData);
     return (
       <Page className="pt-12 md:pt-16">
         <RoomPreview
@@ -171,7 +187,15 @@ const StudyRoom: React.FC<StudyRoomProps> = ({
           onJoin={(roomId, camera, microphone) =>
             void handleEnterRoom(roomId, false, { camera, microphone }, inviteCode)
           }
-          onWatch={(roomId) => void handleEnterRoom(roomId, true, undefined, inviteCode)}
+          onWatch={(roomId) =>
+            void handleEnterRoom(roomId, true, undefined, inviteCode, loggedVisit)
+          }
+          isLoggedVisit={loggedVisit}
+          onAdminEnter={
+            previewData && mayAskForEntry(currentUser.role, previewData)
+              ? (reason) => handleAdminEntry(previewData.roomId, reason)
+              : undefined
+          }
           onBackToRooms={() => {
             roomCtx.cancelPendingJoin();
             setErrorMessage('');

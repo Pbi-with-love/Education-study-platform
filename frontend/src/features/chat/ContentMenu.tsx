@@ -7,6 +7,7 @@ interface ContentMenuProps {
   isAuthor: boolean;
   role: ContentRole;
   isWatching?: boolean;
+  canReport?: boolean;
   compactOnDesktop?: boolean;
   className?: string;
   onAction: (action: ContentAction, triggerEl: HTMLButtonElement | null) => void;
@@ -18,12 +19,15 @@ export const ContentMenu: React.FC<ContentMenuProps> = ({
   isAuthor,
   role,
   isWatching,
+  canReport = true,
   compactOnDesktop = false,
   className = '',
   onAction,
   onPin,
 }) => {
-  const actions = contentActions({ isAuthor, role, isWatching });
+  const actions = contentActions({ isAuthor, role, isWatching }).filter(
+    (action) => canReport || action !== 'report',
+  );
   const items: ActionMenuItem[] = [
     ...(onPin
       ? [

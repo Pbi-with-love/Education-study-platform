@@ -6,6 +6,7 @@ import {
   BookOpen,
   Bookmark,
   Settings,
+  ShieldCheck,
   LogOut,
   Zap,
   Users,
@@ -23,6 +24,7 @@ interface SidebarProps {
   currentScreen: ScreenId;
   setScreen: (screen: ScreenId) => void;
   onLogout: () => void | Promise<void>;
+  isAdmin?: boolean;
 }
 
 interface NavItem {
@@ -44,7 +46,7 @@ const desktopItems: NavItem[] = [
   { id: 'notes', icon: Bookmark, label: 'Notes' },
 ];
 
-const Sidebar: React.FC<SidebarProps> = ({ currentScreen, setScreen, onLogout }) => {
+const Sidebar: React.FC<SidebarProps> = ({ currentScreen, setScreen, onLogout, isAdmin }) => {
   return (
     <TooltipProvider delayDuration={0}>
       {/* Desktop Sidebar */}
@@ -91,6 +93,22 @@ const Sidebar: React.FC<SidebarProps> = ({ currentScreen, setScreen, onLogout })
         </div>
 
         <div className="flex flex-col gap-2 mt-auto w-full">
+          {isAdmin && (
+            <button
+              type="button"
+              aria-label="Admin"
+              aria-current={currentScreen === 'admin' ? 'page' : undefined}
+              onClick={() => setScreen('admin')}
+              className={`min-h-14 w-full px-1 py-2 rounded-xl flex flex-col items-center justify-center gap-1 ${
+                currentScreen === 'admin'
+                  ? 'bg-surface-3 text-fg hover:bg-surface-3-hover active:bg-surface-3-active'
+                  : 'text-fg-muted hover:bg-surface-2 hover:text-fg active:bg-surface-1 active:text-fg'
+              }`}
+            >
+              <ShieldCheck size={20} className={currentScreen === 'admin' ? 'text-primary' : undefined} />
+              <span className="text-xs leading-4 text-center">Admin</span>
+            </button>
+          )}
           <button
             type="button"
             aria-label="Settings"

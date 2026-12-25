@@ -29,6 +29,7 @@ interface ProfileProps {
   onOpenSummary?: (sessionId: string) => void;
   onOpenSettings?: () => void;
   onOpenNotes?: () => void;
+  onOpenAdmin?: () => void;
 }
 
 const EMPTY_FORM: EditProfileForm = {
@@ -52,6 +53,7 @@ const Profile: React.FC<ProfileProps> = ({
   onOpenSummary,
   onOpenSettings,
   onOpenNotes,
+  onOpenAdmin,
 }) => {
   const queryClient = useQueryClient();
 
@@ -195,6 +197,7 @@ const Profile: React.FC<ProfileProps> = ({
                   : undefined
               }
               onSettingsClick={onOpenSettings}
+              onAdminClick={onOpenAdmin}
             />
           )}
 

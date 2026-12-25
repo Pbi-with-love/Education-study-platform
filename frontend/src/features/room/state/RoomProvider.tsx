@@ -23,7 +23,7 @@ import type {
   Room,
   RoomPhase,
 } from '@nexus/contracts';
-import { getAccessToken, refreshSession } from '../../../lib/http';
+import { getAccessToken, refreshSession, reportSuspension } from '../../../lib/http';
 import { disconnectSocket, getSocket, type TypedSocket } from '../../../lib/socket';
 import { getGroup, groupsQueryOptions } from '../../../services/groupService';
 import { invalidateNoteLists } from '../../../services/noteService';
@@ -129,8 +129,11 @@ interface RoomContextValue {
     lurk?: boolean,
     wishes?: { camera: boolean; microphone: boolean },
     inviteCode?: string,
+    isLoggedVisit?: boolean,
     options?: { isAdminVisit?: boolean },
   ) => Promise<boolean>;
+  /** Watching that an admin's logged entry allows. */
+  isLoggedVisit: boolean;
   cancelPendingJoin: () => void;
   leaveCurrentRoom: () => Promise<void>;
   setAccountClosing: (closing: boolean) => void;
@@ -339,6 +342,8 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
     }
   }, []);
 
+  const [isLoggedVisit, setIsLoggedVisit] = useState(false);
+
   const cleanupStay = useCallback(() => {
     abortOlderFetch(true);
     if (connectionRef.current) {
@@ -354,6 +359,7 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
     setStreamsBySocketId({});
     setIsClosingRoom(false);
     stayInviteCodeRef.current = undefined;
+    setIsLoggedVisit(false);
   }, [abortOlderFetch]);
 
   // End stay when currentUser changes or logs out
@@ -412,6 +418,7 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
       lurk = false,
       wishes = { camera: false, microphone: false },
       inviteCode?: string,
+      isLoggedEntry = false,
       options?: { isAdminVisit?: boolean },
     ): Promise<boolean> => {
       const user = currentUserRef.current;
@@ -442,6 +449,7 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
 
         cleanupStay();
         stayInviteCodeRef.current = inviteCode;
+        setIsLoggedVisit(isLoggedEntry);
 
         dispatch({
           type: 'STAY_START',
@@ -449,7 +457,7 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
           sessionId: data.sessionId,
           myUserId: user.id,
           isLurking: lurk,
-          isAdminVisit: options?.isAdminVisit,
+          isAdminVisit: isLoggedEntry || options?.isAdminVisit,
           initialMessages: data.messages || [],
         });
 
@@ -460,6 +468,8 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
           getSocket: () => getSocket({ connect: false }),
           refreshSession,
           getAccessToken,
+          isLoggedVisit: isLoggedEntry,
+          onSuspended: reportSuspension,
           isQuiet: () => accountClosingRef.current,
           onDispatch: (action) => {
             if (action.type === 'CONNECTION_DROPPED' || action.type === 'SNAPSHOT_APPLIED') {
@@ -490,6 +500,7 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
             setStreamsBySocketId({});
             setIsClosingRoom(false);
             stayInviteCodeRef.current = undefined;
+            setIsLoggedVisit(false);
 
             void queryClient.invalidateQueries({ queryKey: ['rooms'] });
             void queryClient.invalidateQueries({ queryKey: ['me'] });
@@ -1090,6 +1101,7 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
     toggleMic: isOlderTab ? ignore : localMedia.toggleMic,
     toggleCamera: isOlderTab ? ignore : localMedia.toggleCamera,
     enterRoom,
+    isLoggedVisit,
     cancelPendingJoin,
     leaveCurrentRoom,
     setAccountClosing,
@@ -1119,6 +1131,11 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
 /** False outside a room, so that a tile can be shown on its own. */
 export function useIsOlderTab(): boolean {
   return useContext(RoomContext)?.isOlderTab ?? false;
+}
+
+/** False outside a room, like the hook above. */
+export function useLoggedVisit(): boolean {
+  return useContext(RoomContext)?.isLoggedVisit ?? false;
 }
 
 /** True while Focus Mode is holding notices back. */

@@ -9,5 +9,6 @@ export type ScreenId =
   | 'notes'
   | 'summary'
   | 'settings'
+  | 'admin'
   | 'onboarding';
 export type AuthMode = 'login' | 'register';

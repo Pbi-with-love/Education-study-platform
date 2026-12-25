@@ -9,6 +9,7 @@ export const defaultNotificationSettings: Record<NotificationType, boolean> = {
   group_session_started: true,
   group_invited: true,
   note_public_asked: true,
+  board_question_answered: true,
 };
 
 let seq = 0;

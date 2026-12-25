@@ -242,7 +242,7 @@ test.describe('Spec 022: Room reconnect flows', () => {
     },
     {
       status: 403,
-      body: { ok: false, code: 'SUSPENDED', message: 'Account suspended by admin.' },
+      body: { ok: false, code: 'FORBIDDEN_TEST', message: 'Account suspended by admin.' },
       expectedText: 'Account suspended by admin.',
     },
   ]) {
