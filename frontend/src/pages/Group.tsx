@@ -42,6 +42,7 @@ import {
   groupStreakQueryOptions,
   joinGroup,
   openGroupRoom,
+  reloadGroups,
   removeGroupMember,
   type GroupEntry,
 } from '../services/groupService';
@@ -163,6 +164,7 @@ const MemberPage: React.FC<MemberPageProps> = ({
   const { busyKey, run, mounted, dialog } = tools;
   const inviteOpen = dialog?.kind === 'invite' || dialog?.kind === 'withdrawLink';
   const [roomError, setRoomError] = useState('');
+  const [draft, setDraft] = useState('');
   const [reportsOpen, setReportsOpen] = useState(false);
   const [deleteMsgId, setDeleteMsgId] = useState<string | null>(null);
   const [reportTarget, setReportTarget] = useState<ReportTarget | null>(null);
@@ -237,6 +239,8 @@ const MemberPage: React.FC<MemberPageProps> = ({
     const res = await chat.removeMessage(messageId);
     if (res.ok && reportsOpen) {
       void reportsQuery.refetch();
+    } else if (res.ok === false && res.code === 'NOT_MODERATOR') {
+      void reloadGroups(queryClient);
     }
     return res;
   }
@@ -244,13 +248,18 @@ const MemberPage: React.FC<MemberPageProps> = ({
   async function handleRemoveReportedMember(userId: string): Promise<ConfirmResult> {
     try {
       await removeGroupMember(groupId, userId);
-      void queryClient.invalidateQueries({ queryKey: ['groups'] });
+      void reloadGroups(queryClient);
       void reportsQuery.refetch();
       return { ok: true };
     } catch (error) {
+      if ((error as HttpError | null)?.code === 'NOT_MODERATOR') {
+        void reloadGroups(queryClient);
+      }
       return { ok: false, message: groupErrorText(error) };
     }
   }
+
+  const isMobileChat = !isDesktop && activeTab === 'chat';
 
   const chatNode = (
     <GroupChat
@@ -270,6 +279,9 @@ const MemberPage: React.FC<MemberPageProps> = ({
       lastSessionStatus={partStatus(lastSession)}
       isVisible={isDesktop || activeTab === 'chat'}
       activeTab={activeTab}
+      draft={draft}
+      onDraftChange={setDraft}
+      fillHeight={isMobileChat}
       onRetry={chat.refetch}
       onRetryLastSession={() => void lastSession.refetch()}
       onLoadOlder={() => void chat.loadOlder()}
@@ -319,12 +331,19 @@ const MemberPage: React.FC<MemberPageProps> = ({
   );
 
   return (
-    <Page>
+    <Page
+      className={
+        isMobileChat
+          ? 'pt-3 pb-3 h-[calc(100dvh-var(--topbar-h)-64px)] flex flex-col overflow-hidden'
+          : undefined
+      }
+    >
       <GroupHeader
         group={group}
         role={role}
         streak={streak.data?.streak}
         streakFailed={streak.isError}
+        compact={isMobileChat}
         onRetryStreak={() => void streak.refetch()}
         onEdit={(trigger) => tools.open({ kind: 'edit' }, trigger)}
         onLeave={(trigger) => tools.open({ kind: 'leave' }, trigger)}
@@ -345,12 +364,21 @@ const MemberPage: React.FC<MemberPageProps> = ({
           {aboutNode}
         </div>
       ) : (
-        <Tabs value={activeTab} onValueChange={handleTabChange}>
-          <TabsList className="mb-4 w-full">
+        <Tabs
+          value={activeTab}
+          onValueChange={handleTabChange}
+          className={isMobileChat ? 'flex-1 min-h-0 flex flex-col' : undefined}
+        >
+          <TabsList className={isMobileChat ? 'mb-3 w-full shrink-0' : 'mb-4 w-full'}>
             <TabsTrigger value="chat">Chat</TabsTrigger>
             <TabsTrigger value="about">About</TabsTrigger>
           </TabsList>
-          <TabsContent value="chat">{chatNode}</TabsContent>
+          <TabsContent
+            value="chat"
+            className={isMobileChat ? 'flex-1 min-h-0 flex flex-col' : undefined}
+          >
+            {chatNode}
+          </TabsContent>
           <TabsContent value="about">{aboutNode}</TabsContent>
         </Tabs>
       )}

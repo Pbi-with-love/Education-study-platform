@@ -49,6 +49,9 @@ interface GroupChatProps {
     trigger: HTMLButtonElement | null,
   ) => void;
   scrollContainerRef?: React.MutableRefObject<HTMLDivElement | null>;
+  draft?: string;
+  onDraftChange?: (value: string) => void;
+  fillHeight?: boolean;
 }
 
 function localDateKey(iso: string): string {
@@ -88,8 +91,13 @@ export const GroupChat: React.FC<GroupChatProps> = ({
   onDeleteOutbox,
   onMessageAction,
   scrollContainerRef,
+  draft: controlledDraft,
+  onDraftChange,
+  fillHeight = false,
 }) => {
-  const [draft, setDraft] = useState('');
+  const [localDraft, setLocalDraft] = useState('');
+  const draft = controlledDraft ?? localDraft;
+  const setDraft = onDraftChange ?? setLocalDraft;
   const [historyAnnouncement, setHistoryAnnouncement] = useState('');
   const [outboxAnnouncement, setOutboxAnnouncement] = useState('');
 
@@ -217,7 +225,11 @@ export const GroupChat: React.FC<GroupChatProps> = ({
   return (
     <section
       aria-label="Group chat"
-      className="bg-surface-1 border border-line rounded-2xl flex flex-col overflow-hidden h-[calc(100dvh-340px)] min-h-[340px] lg:h-[calc(100dvh-260px)] lg:min-h-[440px] lg:max-h-[760px]"
+      className={`bg-surface-1 border border-line rounded-2xl flex flex-col overflow-hidden ${
+        fillHeight
+          ? 'flex-1 min-h-0'
+          : 'h-[calc(100dvh-340px)] min-h-[340px] lg:h-[calc(100dvh-260px)] lg:min-h-[440px] lg:max-h-[760px]'
+      }`}
     >
       <PinnedSession
         lastSession={lastSession}

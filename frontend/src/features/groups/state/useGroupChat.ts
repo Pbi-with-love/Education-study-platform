@@ -6,8 +6,9 @@ import {
   groupMessagesQueryOptions,
 } from '../../../services/groupService';
 import { sendReport } from '../../../services/moderationService';
+import type { HttpError } from '../../../lib/http';
 import type { ReportSubmitResult } from '../../chat';
-import { groupChatErrorText } from '../texts';
+import { groupChatErrorText, groupErrorText } from '../texts';
 import { mutateGroupMessagesCache, useGroupOutbox } from './GroupChatProvider';
 
 export function useGroupChat(groupId: string) {
@@ -55,7 +56,9 @@ export function useGroupChat(groupId: string) {
   }, [messages.length, query]);
 
   const removeMessage = useCallback(
-    async (messageId: string): Promise<{ ok: true } | { ok: false; message: string }> => {
+    async (
+      messageId: string,
+    ): Promise<{ ok: true } | { ok: false; code?: string; message: string }> => {
       try {
         await deleteGroupMessage(groupId, messageId);
         void mutateGroupMessagesCache(queryClient, groupId, (prev) => {
@@ -70,7 +73,8 @@ export function useGroupChat(groupId: string) {
         });
         return { ok: true };
       } catch (error) {
-        return { ok: false, message: groupChatErrorText(error) };
+        const code = (error as HttpError | null)?.code;
+        return { ok: false, code, message: groupChatErrorText(error) };
       }
     },
     [groupId, queryClient],
@@ -81,7 +85,7 @@ export function useGroupChat(groupId: string) {
       await sendReport(payload);
       return { ok: true };
     } catch (error) {
-      return { ok: false, message: groupChatErrorText(error) };
+      return { ok: false, message: groupErrorText(error) };
     }
   }, []);
 

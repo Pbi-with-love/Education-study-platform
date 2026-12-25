@@ -8,9 +8,13 @@ import React, {
   useState,
 } from 'react';
 import { useQueryClient, type InfiniteData, type QueryClient } from '@tanstack/react-query';
-import type { ErrorCode, GroupMessage, GroupMessagesResponse } from '@nexus/contracts';
+import type { ErrorCode, GroupMessage } from '@nexus/contracts';
 import type { HttpError } from '../../../lib/http';
-import { groupMessagesQueryKey, sendGroupMessage } from '../../../services/groupService';
+import {
+  groupMessagesQueryKey,
+  sendGroupMessage,
+  type GroupMessagesPage,
+} from '../../../services/groupService';
 import { insertSent } from '../../chat';
 import { useLiveEvent, useLiveReconnect } from '../../live';
 import { groupChatErrorText } from '../texts';
@@ -40,12 +44,12 @@ export async function mutateGroupMessagesCache(
   queryClient: QueryClient,
   groupId: string,
   updater: (
-    prev: InfiniteData<GroupMessagesResponse> | undefined,
-  ) => InfiniteData<GroupMessagesResponse> | undefined,
+    prev: InfiniteData<GroupMessagesPage> | undefined,
+  ) => InfiniteData<GroupMessagesPage> | undefined,
 ): Promise<void> {
   const queryKey = groupMessagesQueryKey(groupId);
   const fetching = queryClient.isFetching({ queryKey }) > 0;
-  queryClient.setQueryData<InfiniteData<GroupMessagesResponse>>(queryKey, updater);
+  queryClient.setQueryData<InfiniteData<GroupMessagesPage>>(queryKey, updater);
   if (fetching) {
     await queryClient.cancelQueries({ queryKey });
     await queryClient.invalidateQueries({ queryKey });
@@ -53,9 +57,9 @@ export async function mutateGroupMessagesCache(
 }
 
 function appendMessageToCache(
-  prev: InfiniteData<GroupMessagesResponse> | undefined,
+  prev: InfiniteData<GroupMessagesPage> | undefined,
   message: GroupMessage,
-): InfiniteData<GroupMessagesResponse> | undefined {
+): InfiniteData<GroupMessagesPage> | undefined {
   if (!prev || prev.pages.length === 0) return prev;
   for (const page of prev.pages) {
     if (page.messages.some((m) => m.id === message.id)) {
@@ -64,7 +68,7 @@ function appendMessageToCache(
   }
   const [newest, ...older] = prev.pages;
   const hasOlder = newest.hasMore || older.length > 0;
-  const updatedNewest: GroupMessagesResponse = {
+  const updatedNewest: GroupMessagesPage = {
     ...newest,
     messages: insertSent(newest.messages, message, hasOlder),
   };
@@ -75,9 +79,9 @@ function appendMessageToCache(
 }
 
 function removeMessageFromCache(
-  prev: InfiniteData<GroupMessagesResponse> | undefined,
+  prev: InfiniteData<GroupMessagesPage> | undefined,
   messageId: string,
-): InfiniteData<GroupMessagesResponse> | undefined {
+): InfiniteData<GroupMessagesPage> | undefined {
   if (!prev) return prev;
   let changed = false;
   const pages = prev.pages.map((page) => {
