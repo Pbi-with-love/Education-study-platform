@@ -76,7 +76,8 @@ type QueuedRoomEvent =
   | { type: 'EVENT_SESSION_ENDED'; payload: { roomId: string; sessionId: string } }
   | { type: 'EVENT_VIEWERS'; payload: { roomId: string; count: number } }
   | { type: 'EVENT_MESSAGE_DELETED'; payload: { roomId: string; messageId: string } }
-  | { type: 'EVENT_QUESTION_DELETED'; payload: { roomId: string; questionId: string } };
+  | { type: 'EVENT_QUESTION_DELETED'; payload: { roomId: string; questionId: string } }
+  | { type: 'EVENT_AUTHORS_CLEARED'; payload: { roomId: string; messageIds: string[] } };
 
 export type RoomAction =
   | {
@@ -167,11 +168,13 @@ export interface RoomState {
   viewerCount: number;
   mySocketId: string | null;
   deletedIds: ReadonlySet<string>;
+  clearedAuthorIds: ReadonlySet<string>;
   eventQueue: QueuedRoomEvent[];
   endedReason: { kind: 'closed' | 'removed'; message: string } | null;
 }
 
 const EMPTY_DELETED_IDS: ReadonlySet<string> = new Set();
+const EMPTY_CLEARED_AUTHOR_IDS: ReadonlySet<string> = new Set();
 
 export const initialRoomState: RoomState = {
   room: null,
@@ -204,6 +207,7 @@ export const initialRoomState: RoomState = {
   viewerCount: 0,
   mySocketId: null,
   deletedIds: EMPTY_DELETED_IDS,
+  clearedAuthorIds: EMPTY_CLEARED_AUTHOR_IDS,
   eventQueue: [],
   endedReason: null,
 };
@@ -555,6 +559,18 @@ function applyLiveEvent(state: RoomState, action: QueuedRoomEvent): RoomState {
       nextDeleted.add(questionId);
       return { ...state, deletedIds: nextDeleted };
     }
+
+    case 'EVENT_AUTHORS_CLEARED': {
+      const { messageIds } = action.payload;
+      let nextCleared: Set<string> | null = null;
+      for (const id of messageIds) {
+        if (!state.clearedAuthorIds.has(id)) {
+          nextCleared ??= new Set(state.clearedAuthorIds);
+          nextCleared.add(id);
+        }
+      }
+      return nextCleared ? { ...state, clearedAuthorIds: nextCleared } : state;
+    }
   }
 }
 
@@ -617,6 +633,70 @@ function dropDeleted(state: RoomState): RoomState {
     questions: questionsChanged ? nextQuestions : state.questions,
     askedIds: askedChanged ? nextAskedIds : state.askedIds,
     votedIds: votedChanged ? nextVotedIds : state.votedIds,
+  };
+}
+
+const DELETED_USER_NAME = 'Deleted user';
+
+function isAuthorCleared(entry: {
+  senderUserId: string | null;
+  senderName: string | null;
+  senderAvatarUrl: string | null;
+}): boolean {
+  return (
+    entry.senderUserId === null &&
+    entry.senderName === DELETED_USER_NAME &&
+    entry.senderAvatarUrl === null
+  );
+}
+
+function clearAuthors(state: RoomState): RoomState {
+  const { clearedAuthorIds } = state;
+  if (clearedAuthorIds.size === 0) return state;
+
+  let messagesChanged = false;
+  const nextMessages = state.messages.map((m) => {
+    if (!clearedAuthorIds.has(m.id) || isAuthorCleared(m)) {
+      return m;
+    }
+    messagesChanged = true;
+    return {
+      ...m,
+      senderUserId: null,
+      senderName: DELETED_USER_NAME,
+      senderAvatarUrl: null,
+    };
+  });
+
+  let questionsChanged = false;
+  const nextQuestions = state.questions.map((q) => {
+    if (
+      !q.acceptedAnswer ||
+      !clearedAuthorIds.has(q.acceptedAnswer.messageId) ||
+      isAuthorCleared(q.acceptedAnswer)
+    ) {
+      return q;
+    }
+    questionsChanged = true;
+    return {
+      ...q,
+      acceptedAnswer: {
+        ...q.acceptedAnswer,
+        senderUserId: null,
+        senderName: DELETED_USER_NAME,
+        senderAvatarUrl: null,
+      },
+    };
+  });
+
+  if (!messagesChanged && !questionsChanged) {
+    return state;
+  }
+
+  return {
+    ...state,
+    messages: messagesChanged ? nextMessages : state.messages,
+    questions: questionsChanged ? nextQuestions : state.questions,
   };
 }
 
@@ -983,7 +1063,7 @@ function reduce(state: RoomState, action: RoomAction): RoomState {
 }
 
 export function roomReducer(state: RoomState, action: RoomAction): RoomState {
-  return dropDeleted(reduce(state, action));
+  return clearAuthors(dropDeleted(reduce(state, action)));
 }
 
 export function selectMe(state: RoomState): LiveParticipant | null {
