@@ -81,8 +81,12 @@ describe('Group Notes tab (Spec 041)', () => {
     try {
       await renderPath(`/groups/${GROUP_ID}?tab=notes`);
       expect(await screen.findByText('Use two pointers for sorted arrays.')).toBeInTheDocument();
-      expect(screen.getByText(/Sam Lee said this on/i)).toBeInTheDocument();
-      expect(screen.getByText('Pinned by Maya Chen')).toBeInTheDocument();
+      expect(screen.getByRole('link', { name: 'Sam Lee' }).closest('p')).toHaveTextContent(
+        /Sam Lee said this on/i,
+      );
+      expect(screen.getByRole('link', { name: 'Maya Chen' }).closest('p')).toHaveTextContent(
+        'Pinned by Maya Chen',
+      );
 
       // Deletion event invalidates and removes the note
       notes = [];
