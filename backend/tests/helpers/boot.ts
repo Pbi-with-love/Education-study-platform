@@ -29,10 +29,13 @@ export function errors() {
   const offset = lines.length;
   return () => lines.slice(offset).filter(line => line.level >= 50);
 }
-let server = await startServer(config, stream);
+let chance: (max: number) => number = () => 1; // never finds
+export function setRandomInt(next: typeof chance) { chance = next; }
+const start = () => startServer(config, stream, (max) => chance(max));
+let server = await start();
 export const runJob = (name: string) => server.ticker.run(name);
 export async function restart() {
   await server.stop();
-  server = await startServer(config, stream);
+  server = await start();
 }
 afterAll(() => server.stop());

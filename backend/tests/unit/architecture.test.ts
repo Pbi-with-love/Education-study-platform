@@ -35,6 +35,7 @@ const owners: Record<string, string> = {
   activity_feed: 'progress',
   group_weeks: 'progress',
   share_links: 'progress',
+  desks: 'progress', surprise_draws: 'progress',
   group_challenges: 'groups',
   group_focus: 'progress',
   notifications: 'notifications',

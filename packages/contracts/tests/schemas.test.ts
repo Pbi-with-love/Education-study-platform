@@ -8,7 +8,7 @@ import {
   onboardingSchema, reportSchema, refreshSchema, messagesQuerySchema, roomsQuerySchema, previewQuerySchema,
   notificationsQuerySchema, readNotificationsSchema, notificationSettingsSchema,
   groupMessageSchema, createGroupSchema, updateGroupSchema, weeklyGoalSchema, challengeCodeSchema, groupRoleSchema, groupOwnerSchema, groupInviteSchema, groupMemberParamsSchema,
-  createShareSchema, shareSchema,
+  createShareSchema, shareSchema, deskSchema,
   pinNoteSchema, updateNoteSchema, noteConsentSchema,
 } from '../src/index.ts';
 
@@ -17,6 +17,10 @@ const ticks = { showName: false, badges: ['first_room'], studyMinutes: false, fo
 const share = { name: null, badges: [{ name: 'a', description: 'b', rarity: 'common' }],
   studyMinutes: 1, focusMinutes: null, streakDays: null, asOf: '2026-12-25' };
 const http = [
+  ['desk slots', deskSchema, { slots: ['plant', null, null, null, null, null] }, { slots: [null] }],
+  ['desk switches', deskSchema, { isVisible: true, surprisesOn: false }, { isVisible: 1 }],
+  ['desk strict', deskSchema, { isVisible: false }, { isVisible: false, extra: true }],
+  ['desk not empty', deskSchema, { surprisesOn: true }, {}],
   ['ranking switch', rankingSwitchSchema, { on: true }, { on: 1 }],
   ['ranking strict', rankingSwitchSchema, { on: false }, { on: true, extra: true }],
   ['ranking required', rankingSwitchSchema, { on: false }, {}],
