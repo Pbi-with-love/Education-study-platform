@@ -78,6 +78,11 @@ const defaultRoutes: Record<string, RouteHandler> = {
       },
     },
   }),
+  'GET /api/notes': { status: 200, body: { ok: true, notes: [], hasMore: false } },
+  'GET /api/notes?*': { status: 200, body: { ok: true, notes: [], hasMore: false } },
+  'GET /api/notes/about-me': { status: 200, body: { ok: true, notes: [] } },
+  'GET /api/notes/public': { status: 200, body: { ok: true, notes: [], hasMore: false } },
+  'GET /api/notes/public?*': { status: 200, body: { ok: true, notes: [], hasMore: false } },
 };
 
 export function installFetchStub(routes: Record<string, RouteHandler> = {}) {
