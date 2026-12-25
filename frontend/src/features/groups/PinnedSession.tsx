@@ -4,7 +4,6 @@ import type { GroupLastSessionResponse } from '@nexus/contracts';
 import { formatMinutes } from '../progress';
 import { PartFailed, type PartStatus } from './parts';
 import { PersonAvatar } from './PersonAvatar';
-import { useMediaQuery } from './useMediaQuery';
 
 type Session = NonNullable<GroupLastSessionResponse['lastSession']>;
 
@@ -25,8 +24,7 @@ export const PinnedSession: React.FC<PinnedSessionProps> = ({
   status,
   onRetry,
 }) => {
-  const isNarrow = useMediaQuery('(max-width: 639px)', false);
-  const [open, setOpen] = useState(!isNarrow);
+  const [open, setOpen] = useState(false);
 
   if (status === 'loading') return null;
 
@@ -69,7 +67,7 @@ export const PinnedSession: React.FC<PinnedSessionProps> = ({
       </button>
 
       {open && (
-        <div className="mt-2 max-h-60 space-y-3 overflow-y-auto border-t border-line pt-3">
+        <div className="mt-2 max-h-40 space-y-3 overflow-y-auto border-t border-line pt-3">
           <dl className="grid grid-cols-2 gap-4 text-sm">
             <div>
               <dt className="text-fg-muted">Goals</dt>

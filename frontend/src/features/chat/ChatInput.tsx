@@ -44,6 +44,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
   const [caret, setCaret] = useState(value.length);
   const [activeIndex, setActiveIndex] = useState(0);
   const [dismissedStart, setDismissedStart] = useState<number | null>(null);
+  const [focused, setFocused] = useState(false);
 
   useEffect(() => {
     if (value !== lastInternalValueRef.current) {
@@ -84,7 +85,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
     return filterCandidates(mentionCandidates, activeQuery.text);
   }, [activeQuery, dismissedStart, mentionCandidates]);
 
-  const isOpen = filtered.length > 0;
+  const isOpen = focused && filtered.length > 0;
   const clampedIndex = isOpen ? Math.min(activeIndex, filtered.length - 1) : 0;
   const getOptionId = (index: number) => `${listboxId}-option-${index}`;
 
@@ -180,6 +181,8 @@ export const ChatInput: React.FC<ChatInputProps> = ({
         value={value}
         onChange={handleChange}
         onKeyDown={handleKeyDown}
+        onFocus={() => setFocused(true)}
+        onBlur={() => setFocused(false)}
         onClick={(e) => syncCaretFromElement(e.currentTarget)}
         onKeyUp={(e) => {
           if (e.key === 'ArrowLeft' || e.key === 'ArrowRight' || e.key === 'Home' || e.key === 'End') {
