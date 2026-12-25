@@ -145,6 +145,7 @@ export function createContainer(config: typeof settings, stream?: DestinationStr
     publicShareRoutes: progress.publicShareRoutes,
     notificationRoutes: notifications.notificationRoutes,
     socialRoutes: social.routes,
+    boardRoutes: discussion.boardRoutes,
     noteRoutes: discussion.noteRoutes,
   });
   return {

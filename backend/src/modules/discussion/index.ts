@@ -1,7 +1,6 @@
 import type { Database, Pool } from '../../platform/db.ts';
 import type { Logger } from '../../platform/logger.ts';
 import type { RoomServer } from '../../platform/socket.ts';
-import type { Identity } from '../identity/index.ts';
 import type { Pipeline } from '../../platform/pipeline.ts';
 import { slidingWindow } from '../../platform/limiter.ts';
 import type { Access, Rooms } from '../rooms/index.ts';
@@ -14,7 +13,10 @@ import { createMessages } from './messages.ts';
 import { groupChat } from './groupChat.ts';
 import type { Groups } from '../groups/index.ts';
 import type { createEmitToUsers } from '../../platform/socket.ts';
-import { createGroupRoutes, createNoteRoutes, createRoomRoutes } from './http.ts';
+import { createBoardService, type BoardPorts } from './board.ts';
+import type { Identity } from '../identity/index.ts';
+import type { BoardTarget } from '@nexus/contracts';
+import { createBoardRoutes, createGroupRoutes, createNoteRoutes, createRoomRoutes } from './http.ts';
 import { createNoteService, type NotePorts } from './notes.ts';
 import { registerDiscussion } from './socket.ts';
 export function createDiscussionModule({
@@ -29,9 +31,9 @@ export function createDiscussionModule({
   groups: Groups;
   emitToUsers: ReturnType<typeof createEmitToUsers>;
   io: RoomServer;
-  identity: Pick<Identity, 'publicProfiles' | 'suspendedIds'>;
-  rooms: NotePorts['rooms'] & Pick<Rooms, 'roomTitles' | 'publicRoomIds' | 'memberRoles' | 'lockRoom' | 'mentionable'>;
-  sessions: Pick<Sessions, 'lockCurrentSession' | 'lockDiscussion' | 'controller' | 'rhythm'>;
+  identity: BoardPorts['identity'];
+  rooms: BoardPorts['rooms'] & NotePorts['rooms'] & Pick<Rooms, 'roomTitles' | 'publicRoomIds' | 'memberRoles' | 'lockRoom' | 'mentionable'>;
+  sessions: BoardPorts['sessions'] & Pick<Sessions, 'lockCurrentSession' | 'lockDiscussion' | 'controller' | 'rhythm'>;
 }) {
   const repo = createDiscussionRepository(pool);
   const questions = createQuestionService(repo, identity, sessions, rooms);
@@ -41,9 +43,11 @@ export function createDiscussionModule({
   const service = createDiscussionService(repo,identity,messages,rooms);
   const chat = groupChat(service,groups,emitToUsers,logger);
   const notes = createNoteService(repo, { identity, rooms, groups });
-  type Text = { roomId: string | null; groupId: string | null; type: 'message'|'question'; id: string };
+  const board = createBoardService(repo,{identity,rooms,sessions});
+  type Text = { roomId: string | null; groupId: string | null; type: 'message'|'question'|BoardTarget; id: string };
   async function moderate({roomId,groupId,type,id}: Text, hide: boolean, tx: Database) {
     const client = repo.within(tx);
+    if (type==='board_question' || type==='board_answer') return board.moderate(type,id,hide,tx);
     if (groupId && type === 'message') {
       const place = {groupId};
       const row = await client.lockContent(place,type,id);
@@ -88,7 +92,10 @@ export function createDiscussionModule({
       await repo.within(tx).forgetAuthor(userId);
       return () => {};
     },
-    reportedContent: (type: 'message' | 'question' | 'note', id: string, tx?: Database) =>
+    boardRoutes: createBoardRoutes(board),
+    boardAnswerAuthor: (id: string, tx: Database) => repo.within(tx).boardAnswerAuthor(id),
+    reportedContent: (type: 'message' | 'question' | 'note' | BoardTarget, id: string, tx?: Database) =>
+      type==='board_question' || type==='board_answer' ? (tx ? repo.within(tx) : repo).boardReport(type,id) :
       type === 'note' ? notes.reported(id, tx) : (tx ? repo.within(tx) : repo).reportedContent(type, id),
     askedNote: notes.asked,
     async publicNotesBy(people: {userId: string; since: string}[], before: {at: string; id: string} | null, limit: number) {

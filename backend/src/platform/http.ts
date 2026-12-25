@@ -24,10 +24,11 @@ export function validate(body: ZodType, params?: ZodType<Request['params']>): Re
   };
 }
 
-export function traceRequests(logger: Logger): RequestHandler {
+export function traceRequests(logger: Logger, privatePrefixes: string[] = []): RequestHandler {
   return (req, res, next) => {
     const reqId = crypto.randomUUID();
     res.setHeader('X-Request-Id', reqId);
+    const privatePath = privatePrefixes.some(prefix => req.path.toLowerCase().startsWith(prefix));
     const start = performance.now();
     let logged = false;
     function finish() {
@@ -36,7 +37,7 @@ export function traceRequests(logger: Logger): RequestHandler {
       const { code, err, label } = res.locals;
       const route = req.route ? (res.locals.mount ?? req.baseUrl) + req.route.path : 'unmatched';
       const fields = { reqId, method: req.method, route, status: res.statusCode,
-        ms: performance.now() - start, userId: label ? undefined : req.user?.id, code };
+        ms: performance.now() - start, userId: label || privatePath ? undefined : req.user?.id, code };
       if (err) logger.error({ ...fields, err }, label ?? '[http]');
       else logger.info(fields);
     }

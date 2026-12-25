@@ -1,3 +1,5 @@
+import { boardParamsSchema, boardPublishSchema, boardQuerySchema, boardAnswerSchema, boardAcceptSchema, socialQuerySchema } from '@nexus/contracts';
+import type { createBoardService } from './board.ts';
 import { Router } from 'express';
 import { noteConsentSchema, noteParamsSchema, notesQuerySchema, pinNoteSchema, updateNoteSchema, groupParamsSchema, groupMessageSchema, groupMessageParamsSchema, emptyBodySchema, messagesQuerySchema, roomParamsSchema } from '@nexus/contracts';
 import { AppError } from '../../platform/appError.ts';
@@ -63,6 +65,41 @@ export function createGroupRoutes(chat: ReturnType<typeof groupChat>, notes: Not
   }));
   router.delete(path+'/:messageId',validate(emptyBodySchema,groupMessageParamsSchema),route(async (req,res)=>{
     await chat.remove(req.params.groupId,req.user.id,req.params.messageId);
+    res.json({ok:true});
+  }));
+  return router;
+}
+
+export function createBoardRoutes(board: ReturnType<typeof createBoardService>) {
+  const router = Router();
+  const question = '/questions/:id';
+  const byId = validate(emptyBodySchema,boardParamsSchema);
+  router.get('/publishable',route(async (req,res) =>
+    res.json({ok:true,questions:await board.publishable(req.user.id)})));
+  router.get('/questions',route(async (req,res) => {
+    const query = boardQuerySchema.safeParse(req.query);
+    if (!query.success) throw new AppError('INVALID_INPUT');
+    res.json({ok:true,...await board.list(req.user.id,query.data)});
+  }));
+  router.post('/questions',validate(boardPublishSchema),route(async (req,res) => {
+    const result = await board.publish(req.user.id,req.body);
+    res.status(result.created ? 201 : 200).json({ok:true,question:result.question});
+  }));
+  router.get(question,byId,route(async (req,res) => {
+    const query = socialQuerySchema.safeParse(req.query);
+    if (!query.success) throw new AppError('INVALID_INPUT');
+    res.json({ok:true,...await board.detail(req.user.id,req.params.id,query.data.before)});
+  }));
+  router.delete(question,byId,route(async (req,res) => {
+    await board.withdraw(req.user.id,req.params.id);
+    res.json({ok:true});
+  }));
+  router.post(question+'/answers',validate(boardAnswerSchema,boardParamsSchema),route(async (req,res) =>
+    res.status(201).json({ok:true,answer:await board.answer(req.user.id,req.params.id,req.body.body)})));
+  router.put(question+'/accepted',validate(boardAcceptSchema,boardParamsSchema),route(async (req,res) =>
+    res.json({ok:true,question:await board.accept(req.user.id,req.params.id,req.body.answerId)})));
+  router.delete('/answers/:id',byId,route(async (req,res) => {
+    await board.remove(req.user.id,req.params.id);
     res.json({ok:true});
   }));
   return router;
