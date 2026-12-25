@@ -129,13 +129,19 @@ describe('Notices and achievements on the live connection', () => {
     expect(await screen.findByText(/no longer available/i)).toBeInTheDocument();
     expect(screen.queryByText('First Held Notice')).not.toBeInTheDocument();
 
-    // End focus -> both held notices appear in order, each once
-    await endTimer(pool.room);
-    const first = await screen.findByText('First Held Notice');
-    const second = await screen.findByText('Second Held Notice');
-    expect(screen.getAllByText('First Held Notice')).toHaveLength(1);
-    expect(screen.getAllByText('Second Held Notice')).toHaveLength(1);
-    expect(first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // End focus -> both held notices appear in order, each once (Sonner prepends newer toasts)
+    const customSpy = vi.spyOn(toast, 'custom');
+    try {
+      await endTimer(pool.room);
+      const first = await screen.findByText('First Held Notice');
+      const second = await screen.findByText('Second Held Notice');
+      expect(screen.getAllByText('First Held Notice')).toHaveLength(1);
+      expect(screen.getAllByText('Second Held Notice')).toHaveLength(1);
+      expect(customSpy).toHaveBeenCalledTimes(2);
+      expect(first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
+    } finally {
+      customSpy.mockRestore();
+    }
   });
 
   it('useNotice holds notices while held=true, flushes in order on held=false, and drops on logout', async () => {

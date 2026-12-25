@@ -184,12 +184,9 @@ export function createFakeSocket() {
 export class FakeSocketPool {
   all: FakeSocket[] = [];
   private roomSocket: FakeSocket | null = null;
-  private seq = 0;
 
   io = (): FakeSocket => {
-    this.seq += 1;
     const sock = new FakeSocket();
-    sock.id = `fake-socket-${this.seq}`;
     const origEmit = sock.emit.getMockImplementation();
     sock.emit = vi.fn((event: string, ...args: unknown[]) => {
       if (event === 'room:join') {
