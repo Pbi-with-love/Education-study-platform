@@ -3,6 +3,7 @@ import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { matchPath, useLocation, useNavigate, useOutlet, useSearchParams } from 'react-router';
 import Sidebar from '../components/layout/Sidebar';
 import Topbar from '../components/layout/Topbar';
+import { GroupChatProvider } from '../features/groups';
 import { LiveProvider } from '../features/live';
 import { afterStay, RoomProvider, useFocusHolding, useRoom, type StayEndCause } from '../features/room';
 import StudyRoom from '../pages/StudyRoom';
@@ -286,7 +287,7 @@ const LiveBridge: React.FC<{ children: React.ReactNode }> = ({ children }) => {
 
   return (
     <LiveProvider currentUser={currentUser} held={held}>
-      {children}
+      <GroupChatProvider userId={currentUser?.id ?? null}>{children}</GroupChatProvider>
     </LiveProvider>
   );
 };

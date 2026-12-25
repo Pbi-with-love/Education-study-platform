@@ -1,5 +1,10 @@
 export * from './rules';
-export { groupErrorText, invitationErrorText } from './texts';
+export {
+  GROUP_REPORT_PRIVACY_TEXT,
+  groupChatErrorText,
+  groupErrorText,
+  invitationErrorText,
+} from './texts';
 export { GroupLogo, GROUP_COLORS, GROUP_ICONS } from './GroupLogo';
 export { PersonAvatar } from './PersonAvatar';
 export { GroupForm } from './GroupForm';
@@ -9,6 +14,9 @@ export { useGroupCommands, type CommandOutcome, type RunCommand } from './useGro
 export { GroupHeader } from './GroupHeader';
 export { RoomCard } from './RoomCard';
 export { LastSession } from './LastSession';
+export { PinnedSession } from './PinnedSession';
+export { GroupChat } from './GroupChat';
+export { GroupReportsDialog } from './GroupReportsDialog';
 export { MemberList, type GroupMember } from './MemberList';
 export { GreyLine, PartFailed, type PartStatus } from './parts';
 export { GroupSkeleton } from './GroupSkeleton';
@@ -17,3 +25,6 @@ export { InviteDialog } from './InviteDialog';
 export { useGroupTools } from './useGroupTools';
 export { JoinGroup } from './JoinGroup';
 export { useGroupsLive } from './useGroupsLive';
+export { useMediaQuery } from './useMediaQuery';
+export { GroupChatProvider, useGroupOutbox, type GroupOutboxItem } from './state/GroupChatProvider';
+export { useGroupChat } from './state/useGroupChat';

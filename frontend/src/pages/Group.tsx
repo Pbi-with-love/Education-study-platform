@@ -1,23 +1,34 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router';
 import { toast } from 'sonner';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import type { GroupMessage } from '@nexus/contracts';
 import { Page } from '../components/layout/Page';
+import { Button } from '../components/ui/button';
+import { ConfirmDialog, type ConfirmResult } from '../components/ui/confirm-dialog';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '../components/ui/tabs';
+import { ReportDialog, type ContentAction, type ReportTarget } from '../features/chat';
 import {
+  GROUP_REPORT_PRIVACY_TEXT,
+  GroupChat,
   GroupDialogs,
   GroupForm,
   GroupHeader,
+  GroupReportsDialog,
   GroupSkeleton,
   groupErrorText,
   groupScreen,
   InviteDialog,
   JoinGroup,
-  LastSession,
   MemberList,
   myRole,
   RoomCard,
+  useGroupChat,
   useGroupCommands,
   useGroupsLive,
   useGroupTools,
+  useMediaQuery,
+  type GroupMember,
   type PartStatus,
 } from '../features/groups';
 import { LoadFailed } from '../features/progress';
@@ -26,10 +37,12 @@ import type { HttpError } from '../lib/http';
 import {
   groupLastSessionQueryOptions,
   groupQueryOptions,
+  groupReportsQueryOptions,
   groupRoomQueryOptions,
   groupStreakQueryOptions,
   joinGroup,
   openGroupRoom,
+  removeGroupMember,
   type GroupEntry,
 } from '../services/groupService';
 
@@ -137,15 +150,50 @@ const MemberPage: React.FC<MemberPageProps> = ({
   onOpenRoom,
   onGone,
 }) => {
+  const queryClient = useQueryClient();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const activeTab = searchParams.get('tab') === 'about' ? 'about' : 'chat';
+  const isDesktop = useMediaQuery('(min-width: 1024px)', true);
+
   const room = useQuery(groupRoomQueryOptions(groupId));
   const lastSession = useQuery(groupLastSessionQueryOptions(groupId));
   const streak = useQuery(groupStreakQueryOptions(groupId));
+  const chat = useGroupChat(groupId);
   const tools = useGroupTools(group, myUserId, leavingRef, onGone);
   const { busyKey, run, mounted, dialog } = tools;
   const inviteOpen = dialog?.kind === 'invite' || dialog?.kind === 'withdrawLink';
   const [roomError, setRoomError] = useState('');
+  const [reportsOpen, setReportsOpen] = useState(false);
+  const [deleteMsgId, setDeleteMsgId] = useState<string | null>(null);
+  const [reportTarget, setReportTarget] = useState<ReportTarget | null>(null);
+
+  const deleteTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const reportTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const reportsTriggerRef = useRef<HTMLButtonElement | null>(null);
+
   const role = myRole(group, myUserId);
   const openRoom = room.isError ? null : (room.data?.room ?? null);
+
+  useEffect(() => {
+    if (role === 'member') {
+      setReportsOpen(false);
+    }
+  }, [role]);
+
+  const reportsQuery = useQuery({
+    ...groupReportsQueryOptions(groupId),
+    enabled: reportsOpen && role !== 'member',
+  });
+
+  function handleTabChange(next: string) {
+    const nextParams = new URLSearchParams(searchParams);
+    if (next === 'about') {
+      nextParams.set('tab', 'about');
+    } else {
+      nextParams.delete('tab');
+    }
+    setSearchParams(nextParams, { replace: true });
+  }
 
   async function handleOpenRoom() {
     setRoomError('');
@@ -154,6 +202,119 @@ const MemberPage: React.FC<MemberPageProps> = ({
     if (result.ok === false) setRoomError(result.message);
     else if (result.value.room) onOpenRoom(result.value.room.slug || result.value.room.id);
   }
+
+  function handleMessageAction(
+    action: ContentAction,
+    message: GroupMessage,
+    trigger: HTMLButtonElement | null,
+  ) {
+    if (action === 'delete') {
+      deleteTriggerRef.current = trigger;
+      setDeleteMsgId(message.id);
+      return;
+    }
+    reportTriggerRef.current = trigger;
+    setReportTarget({
+      targetType: 'message',
+      targetId: message.id,
+      previewText: message.body,
+      title: `Report message from ${message.senderName || 'Deleted user'}`,
+    });
+  }
+
+  function handleReportMember(member: GroupMember, trigger: HTMLButtonElement | null) {
+    reportTriggerRef.current = trigger;
+    setReportTarget({
+      targetType: 'user',
+      targetId: member.userId,
+      previewText: member.displayName,
+      title: `Report ${member.displayName}`,
+    });
+  }
+
+  async function handleDeleteMessage(messageId: string): Promise<ConfirmResult> {
+    const res = await chat.removeMessage(messageId);
+    if (res.ok && reportsOpen) {
+      void reportsQuery.refetch();
+    }
+    return res;
+  }
+
+  async function handleRemoveReportedMember(userId: string): Promise<ConfirmResult> {
+    try {
+      await removeGroupMember(groupId, userId);
+      void queryClient.invalidateQueries({ queryKey: ['groups'] });
+      void reportsQuery.refetch();
+      return { ok: true };
+    } catch (error) {
+      return { ok: false, message: groupErrorText(error) };
+    }
+  }
+
+  const chatNode = (
+    <GroupChat
+      myUserId={myUserId}
+      role={role}
+      members={group.members}
+      messages={chat.messages}
+      outbox={chat.outbox}
+      isLoading={chat.isLoading}
+      isError={chat.isError}
+      errorText={chat.errorText}
+      hasOlder={chat.hasOlder}
+      olderStatus={chat.olderStatus}
+      reachedStart={chat.reachedStart}
+      lastOlderAddedCount={chat.lastOlderAddedCount}
+      lastSession={lastSession.data?.lastSession}
+      lastSessionStatus={partStatus(lastSession)}
+      isVisible={isDesktop || activeTab === 'chat'}
+      activeTab={activeTab}
+      onRetry={chat.refetch}
+      onRetryLastSession={() => void lastSession.refetch()}
+      onLoadOlder={() => void chat.loadOlder()}
+      onSend={chat.sendMessage}
+      onRetryOutbox={chat.retryMessage}
+      onDeleteOutbox={chat.deleteOutboxMessage}
+      onMessageAction={handleMessageAction}
+    />
+  );
+
+  const aboutNode = (
+    <div className="min-w-0 space-y-4 lg:space-y-6">
+      <RoomCard
+        room={room.data?.room}
+        status={partStatus(room)}
+        isOpening={busyKey === 'room'}
+        error={roomError}
+        inOtherRoom={Boolean(currentRoomId) && currentRoomId !== openRoom?.id}
+        onOpen={() => void handleOpenRoom()}
+        onRetry={() => void room.refetch()}
+      />
+      <MemberList
+        group={group}
+        myUserId={myUserId}
+        role={role}
+        busyKey={busyKey}
+        headingRef={tools.membersRef}
+        onAction={tools.act}
+        onInvite={(trigger) => tools.open({ kind: 'invite' }, trigger)}
+        onReport={handleReportMember}
+      />
+      {role !== 'member' && (
+        <Button
+          type="button"
+          variant="secondary"
+          className="w-full"
+          onClick={(event) => {
+            reportsTriggerRef.current = event.currentTarget;
+            setReportsOpen(true);
+          }}
+        >
+          Reports
+        </Button>
+      )}
+    </div>
+  );
 
   return (
     <Page>
@@ -175,33 +336,22 @@ const MemberPage: React.FC<MemberPageProps> = ({
           {tools.notice}
         </p>
       )}
-      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_352px] lg:gap-6">
-        <div className="min-w-0 space-y-4 lg:space-y-6">
-          <RoomCard
-            room={room.data?.room}
-            status={partStatus(room)}
-            isOpening={busyKey === 'room'}
-            error={roomError}
-            inOtherRoom={Boolean(currentRoomId) && currentRoomId !== openRoom?.id}
-            onOpen={() => void handleOpenRoom()}
-            onRetry={() => void room.refetch()}
-          />
-          <LastSession
-            lastSession={lastSession.data?.lastSession}
-            status={partStatus(lastSession)}
-            onRetry={() => void lastSession.refetch()}
-          />
+
+      {isDesktop ? (
+        <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_352px]">
+          <div className="min-w-0">{chatNode}</div>
+          {aboutNode}
         </div>
-        <MemberList
-          group={group}
-          myUserId={myUserId}
-          role={role}
-          busyKey={busyKey}
-          headingRef={tools.membersRef}
-          onAction={tools.act}
-          onInvite={(trigger) => tools.open({ kind: 'invite' }, trigger)}
-        />
-      </div>
+      ) : (
+        <Tabs value={activeTab} onValueChange={handleTabChange}>
+          <TabsList className="mb-4 w-full">
+            <TabsTrigger value="chat">Chat</TabsTrigger>
+            <TabsTrigger value="about">About</TabsTrigger>
+          </TabsList>
+          <TabsContent value="chat">{chatNode}</TabsContent>
+          <TabsContent value="about">{aboutNode}</TabsContent>
+        </Tabs>
+      )}
 
       <GroupForm
         open={dialog?.kind === 'edit'}
@@ -234,6 +384,45 @@ const MemberPage: React.FC<MemberPageProps> = ({
         onAfterCloseFocus={() => {
           if (tools.linkButtonRef.current?.isConnected) tools.linkButtonRef.current.focus();
           else tools.returnFocus();
+        }}
+      />
+      <ConfirmDialog
+        open={Boolean(deleteMsgId)}
+        title="Delete this message for everyone?"
+        confirmLabel="Delete"
+        busyLabel="Deleting..."
+        destructive
+        onConfirm={() => (deleteMsgId ? handleDeleteMessage(deleteMsgId) : Promise.resolve({ ok: true }))}
+        onClose={() => setDeleteMsgId(null)}
+        onAfterCloseFocus={() => {
+          if (deleteTriggerRef.current?.isConnected) deleteTriggerRef.current.focus();
+        }}
+      />
+      <ReportDialog
+        open={Boolean(reportTarget)}
+        groupId={groupId}
+        privacyText={GROUP_REPORT_PRIVACY_TEXT}
+        target={reportTarget}
+        onSubmit={chat.submitReport}
+        onClose={() => setReportTarget(null)}
+        onAfterCloseFocus={() => {
+          if (reportTriggerRef.current?.isConnected) reportTriggerRef.current.focus();
+        }}
+      />
+      <GroupReportsDialog
+        open={reportsOpen && role !== 'member'}
+        group={group}
+        myUserId={myUserId}
+        role={role}
+        reports={reportsQuery.data?.reports ?? []}
+        isLoading={reportsQuery.isPending}
+        error={reportsQuery.isError ? groupErrorText(reportsQuery.error) : ''}
+        onRetry={() => void reportsQuery.refetch()}
+        onDeleteMessage={handleDeleteMessage}
+        onRemoveMember={handleRemoveReportedMember}
+        onClose={() => setReportsOpen(false)}
+        onAfterCloseFocus={() => {
+          if (reportsTriggerRef.current?.isConnected) reportsTriggerRef.current.focus();
         }}
       />
     </Page>

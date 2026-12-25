@@ -1,14 +1,18 @@
-import { queryOptions, type QueryClient } from '@tanstack/react-query';
+import { infiniteQueryOptions, queryOptions, type QueryClient } from '@tanstack/react-query';
 import type {
   CreateGroupPayload,
   Group,
   GroupInviteLinkResponse,
   GroupLastSessionResponse,
+  GroupMessageInput,
+  GroupMessageResponse,
+  GroupMessagesResponse,
   GroupPreviewResponse,
   GroupResponse,
   GroupRoomResponse,
   GroupStreakResponse,
   GroupsResponse,
+  RoomReportsResponse,
 } from '@nexus/contracts';
 import { http, type HttpError } from '../lib/http';
 
@@ -40,6 +44,24 @@ export const deleteGroupInvitation = (groupId: string, userId: string) =>
   send(`${at(groupId)}/invitations/${encodeURIComponent(userId)}`, 'DELETE');
 export const openGroupRoom = (groupId: string) =>
   send<GroupRoomResponse>(`${at(groupId)}/room`, 'POST');
+export const getGroupMessages = (groupId: string, before?: string, signal?: AbortSignal) => {
+  const qs = before ? `?before=${encodeURIComponent(before)}` : '';
+  return http<GroupMessagesResponse>(`${at(groupId)}/messages${qs}`, { signal });
+};
+export const sendGroupMessage = (
+  groupId: string,
+  payload: GroupMessageInput,
+  signal?: AbortSignal,
+) =>
+  http<GroupMessageResponse>(`${at(groupId)}/messages`, {
+    method: 'POST',
+    body: JSON.stringify(payload),
+    signal,
+  });
+export const deleteGroupMessage = (groupId: string, messageId: string) =>
+  send<{ ok: true }>(`${at(groupId)}/messages/${encodeURIComponent(messageId)}`, 'DELETE');
+export const getGroupReports = (groupId: string) =>
+  http<RoomReportsResponse>(`${at(groupId)}/reports`);
 
 export type GroupEntry =
   | { kind: 'member'; group: Group }
@@ -93,6 +115,24 @@ export const groupStreakQueryOptions = (groupId: string) =>
   queryOptions({
     queryKey: ['groups', groupId, 'streak'],
     queryFn: () => http<GroupStreakResponse>(`${at(groupId)}/streak`),
+    gcTime: 0,
+  });
+
+export const groupMessagesQueryKey = (groupId: string) => ['groups', groupId, 'messages'] as const;
+
+export const groupMessagesQueryOptions = (groupId: string) =>
+  infiniteQueryOptions({
+    queryKey: groupMessagesQueryKey(groupId),
+    queryFn: ({ pageParam, signal }) => getGroupMessages(groupId, pageParam, signal),
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (lastPage) =>
+      lastPage.hasMore && lastPage.messages[0]?.id ? lastPage.messages[0].id : undefined,
+  });
+
+export const groupReportsQueryOptions = (groupId: string) =>
+  queryOptions({
+    queryKey: ['groups', groupId, 'reports'],
+    queryFn: () => getGroupReports(groupId),
     gcTime: 0,
   });
 

@@ -27,6 +27,7 @@ interface MemberListProps {
   headingRef: React.Ref<HTMLHeadingElement>;
   onAction: (action: MemberAction, member: GroupMember, trigger: HTMLButtonElement | null) => void;
   onInvite: (trigger: HTMLButtonElement) => void;
+  onReport?: (member: GroupMember, trigger: HTMLButtonElement | null) => void;
 }
 
 export const MemberList: React.FC<MemberListProps> = ({
@@ -37,6 +38,7 @@ export const MemberList: React.FC<MemberListProps> = ({
   headingRef,
   onAction,
   onInvite,
+  onReport,
 }) => (
   <Card className="space-y-4">
     <div className="flex min-h-11 items-center justify-between gap-3">
@@ -54,6 +56,25 @@ export const MemberList: React.FC<MemberListProps> = ({
       {group.members.map((member) => {
         const isMe = member.userId === myUserId;
         const note = [isMe && 'You', ROLE_NAMES[member.role]].filter(Boolean).join(' · ');
+        const items = [
+          ...memberActions(role, member.role, isMe).map((action) => ({
+            id: action,
+            label: ACTION_LABELS[action],
+            destructive: action === 'remove',
+            opensDialog: action !== 'removeModerator',
+            onSelect: (trigger: HTMLButtonElement | null) => onAction(action, member, trigger),
+          })),
+          ...(!isMe
+            ? [
+                {
+                  id: 'report',
+                  label: 'Report',
+                  opensDialog: true,
+                  onSelect: (trigger: HTMLButtonElement | null) => onReport?.(member, trigger),
+                },
+              ]
+            : []),
+        ];
         return (
           <li key={member.userId} className="flex items-center gap-3 py-3 first:pt-0 last:pb-0">
             <PersonAvatar person={member} />
@@ -64,13 +85,7 @@ export const MemberList: React.FC<MemberListProps> = ({
             <ActionsMenu
               label={`Actions for ${member.displayName}`}
               disabled={busyKey !== null}
-              items={memberActions(role, member.role, isMe).map((action) => ({
-                id: action,
-                label: ACTION_LABELS[action],
-                destructive: action === 'remove',
-                opensDialog: action !== 'removeModerator',
-                onSelect: (trigger) => onAction(action, member, trigger),
-              }))}
+              items={items}
             />
           </li>
         );

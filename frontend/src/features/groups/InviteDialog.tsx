@@ -65,6 +65,7 @@ const InviteBody: React.FC<BodyProps> = (props) => {
 
   return (
     <div className="space-y-6">
+      <p className="text-xs text-fg-muted">New members can read all earlier messages.</p>
       {group.members.length >= group.maxMembers ? (
         <p className="text-sm text-fg-muted">This group is full ({group.maxMembers} people).</p>
       ) : (
