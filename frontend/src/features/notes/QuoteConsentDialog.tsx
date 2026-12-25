@@ -24,8 +24,9 @@ export function QuoteConsentDialog({
   const query = useQuotePost(item.post!.id);
   const post = query.data?.post;
   const [changed, setChanged] = useState(false);
-  const [opened, setOpened] = useState(false);
-  const [revision, setRevision] = useState(0);
+  // The version "Show anyway" was clicked for: a newer text is covered again.
+  const [openedVersion, setOpenedVersion] = useState<number>();
+  const covered = Boolean(post?.isCovered && openedVersion !== post.version);
   const [error, setError] = useState('');
   const alertRef = useRef<HTMLParagraphElement>(null);
 
@@ -35,19 +36,21 @@ export function QuoteConsentDialog({
     if (code === 'NOTE_NOT_FOUND') onGone('This note is no longer there.');
   }, [query.error, onGone]);
 
+  const notice = error || (changed && !query.isFetching && !query.isError
+    ? 'The post was changed while you were reading. This is the new text.' : '');
+
   useEffect(() => {
-    if (changed || error) alertRef.current?.focus();
-  }, [changed, error]);
+    if (notice) alertRef.current?.focus();
+  }, [notice]);
 
   async function agree() {
-    if (!post || busy || query.isFetching || query.isError || (post.isCovered && !opened)) return;
+    if (!post || busy || query.isFetching || query.isError || covered) return;
     setError('');
     const result = await onAgree(post.version);
     if (!result || result.ok) return;
     if (result.code === 'POST_CHANGED') {
       setChanged(true);
-      setOpened(false);
-      setRevision((value) => value + 1);
+      setOpenedVersion(undefined);
       void query.refetch();
     } else if (result.code !== 'POST_NOT_FOUND' && result.code !== 'NOTE_NOT_FOUND') {
       setError(result.message);
@@ -64,9 +67,9 @@ export function QuoteConsentDialog({
   return (
     <DialogContent className="sm:max-w-2xl" aria-describedby="quote-consent-privacy" onCloseAutoFocus={onCloseAutoFocus}>
       <DialogTitle>Make your words public?</DialogTitle>
-      {(changed || error) && (
+      {notice && (
         <p ref={alertRef} role="alert" tabIndex={-1} className="rounded-xl bg-danger-tint p-3 text-sm text-danger">
-          {error || 'The post was changed while you were reading. This is the new text.'}
+          {notice}
         </p>
       )}
       <p className="rounded-xl bg-surface-2 p-3 text-sm whitespace-pre-wrap [overflow-wrap:anywhere]">{item.body}</p>
@@ -78,7 +81,7 @@ export function QuoteConsentDialog({
       )}
       {query.isError && <LoadFailed message="Try again." onRetry={() => void query.refetch()} isRetrying={query.isFetching} />}
       {!query.isFetching && (post?.isCovered ? (
-        <Cover key={revision} text="Reported by several people." buttonLabel="Show anyway" onShow={() => setOpened(true)}>
+        <Cover key={post.version} text="Reported by several people." buttonLabel="Show anyway" onShow={() => setOpenedVersion(post.version)}>
           {text}
         </Cover>
       ) : text)}
@@ -87,7 +90,7 @@ export function QuoteConsentDialog({
         <Button type="button" variant="secondary" disabled={busy} onClick={onClose}>Cancel</Button>
         <Button
           type="button"
-          disabled={busy || !post || query.isFetching || query.isError || (post.isCovered && !opened)}
+          disabled={busy || !post || query.isFetching || query.isError || covered}
           onClick={() => void agree()}
         >
           {busy ? 'Saving...' : 'Agree'}

@@ -8,26 +8,23 @@ export function useNoteChoice(initialIds: string[], attached?: Note[]) {
   const query = useInfiniteQuery(myNotesInfiniteQueryOptions);
   useFocusRefetch(query.refetch, query.isFetchingNextPage);
   const [ids, setIds] = useState(initialIds);
-  const [pending, setPending] = useState(attached ? [] : initialIds);
   const [missingCount, setMissingCount] = useState(0);
   const priorAttached = useRef(attached);
   const notes = uniqueById(query.data?.pages.flatMap((page) => page.notes) ?? []);
+  const known = new Set([...notes, ...(attached ?? [])].map((note) => note.id));
+  const missing = ids.filter((id) => !known.has(id));
+  const missingKey = missing.join();
 
   useEffect(() => {
-    if (!pending.length || !query.data || query.isFetching || query.isError) return;
-    const loaded = new Set(query.data.pages.flatMap((page) => page.notes.map((note) => note.id)));
-    const missing = pending.filter((id) => !loaded.has(id));
-    if (missing.length && query.hasNextPage) {
-      if (missing.length !== pending.length) setPending(missing);
+    if (!missingKey || !query.data || query.isFetching || query.isError) return;
+    if (query.hasNextPage) {
       void query.fetchNextPage({ cancelRefetch: false });
       return;
     }
-    setPending([]);
-    if (missing.length) {
-      setIds((current) => current.filter((id) => !missing.includes(id)));
-      setMissingCount(missing.length);
-    }
-  }, [pending, query.data, query.isFetching, query.isError, query.hasNextPage, query.fetchNextPage]);
+    const lost = missingKey.split(',');
+    setIds((current) => current.filter((id) => !lost.includes(id)));
+    setMissingCount((count) => count + lost.length);
+  }, [missingKey, query.data, query.isFetching, query.isError, query.hasNextPage, query.fetchNextPage]);
 
   useEffect(() => {
     if (attached === priorAttached.current) return;
@@ -46,10 +43,9 @@ export function useNoteChoice(initialIds: string[], attached?: Note[]) {
   }
 
   function reset() {
-    setPending([]);
     setIds([]);
     setMissingCount(0);
   }
 
-  return { query, ids, notes, toggle, reset, missingCount, looking: pending.length > 0 };
+  return { query, ids, notes, toggle, reset, missingCount, looking: missing.length > 0 };
 }

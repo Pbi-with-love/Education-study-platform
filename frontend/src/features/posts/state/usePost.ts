@@ -1,4 +1,4 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient, type QueryClient, type QueryKey } from '@tanstack/react-query';
 import type { CreatePostPayload, PostReportPayload, PostResponse, UpdatePostPayload } from '@nexus/contracts';
 import {
   createPost, deletePost, getPost, postQueryKey, POSTS_QUERY_KEY, reportPost, setPostHelpful, updatePost,
@@ -7,6 +7,13 @@ import { MY_NOTES_QUERY_KEY, invalidateNoteLists } from '../../../services/noteS
 import { isValidUuid, useFocusRefetch } from '../../board';
 import { errorText } from '../../../lib/errors';
 import { postErrorCode } from '../rules';
+
+/** Logout clears the cache, so a query that is another one by now means another session. */
+function sameSession(client: QueryClient, queryKey: QueryKey) {
+  const find = () => client.getQueryCache().find({ queryKey, exact: true });
+  const before = find();
+  return () => find() === before;
+}
 
 export function usePost(id: string) {
   const client = useQueryClient();
@@ -29,9 +36,11 @@ export function usePost(id: string) {
   }
 
   async function markHelpful(mark: boolean) {
+    const current = sameSession(client, postQueryKey(id));
     try {
       const result = await setPostHelpful(id, mark);
       await client.cancelQueries({ queryKey: POSTS_QUERY_KEY });
+      if (!current()) return result;
       client.setQueryData<PostResponse>(postQueryKey(id), (current) => current && {
         ...current,
         post: { ...current.post, isMarked: result.isMarked, helpfulCount: result.helpfulCount },
@@ -73,10 +82,13 @@ export function usePost(id: string) {
 export function useWritePost() {
   const client = useQueryClient();
 
-  async function write(request: Promise<PostResponse>) {
+  async function write(send: () => Promise<PostResponse>) {
+    // The form keeps my notes loaded while it writes.
+    const current = sameSession(client, MY_NOTES_QUERY_KEY);
     try {
-      const response = await request;
+      const response = await send();
       await client.cancelQueries({ queryKey: POSTS_QUERY_KEY });
+      if (!current()) return response.post;
       client.setQueryData(postQueryKey(response.post.id), response);
       invalidateNoteLists(client);
       return response.post;
@@ -88,7 +100,7 @@ export function useWritePost() {
   }
 
   return {
-    publish: (payload: CreatePostPayload) => write(createPost(payload)),
-    edit: (id: string, payload: UpdatePostPayload) => write(updatePost(id, payload)),
+    publish: (payload: CreatePostPayload) => write(() => createPost(payload)),
+    edit: (id: string, payload: UpdatePostPayload) => write(() => updatePost(id, payload)),
   };
 }

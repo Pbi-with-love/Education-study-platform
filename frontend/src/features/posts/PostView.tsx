@@ -44,11 +44,13 @@ export function PostView({ id, userId, focus }: { id: string; userId: string; fo
   const article = useRef<HTMLElement>(null);
   const [status, setStatus] = useState('');
   const [helpfulError, setHelpfulError] = useState('');
+  const [quoteError, setQuoteError] = useState('');
   const [marking, setMarking] = useState(false);
   const markInFlight = useRef(false);
   const moveFocus = useRef(false);
   const [shownVersion, setShownVersion] = useState<number>();
   const helpfulAlert = useRef<HTMLParagraphElement>(null);
+  const quoteAlert = useRef<HTMLParagraphElement>(null);
   const covered = post?.isCovered;
   const hasPost = Boolean(post);
   const hasHelpful = Boolean(post?.canMark || post?.isMarked);
@@ -70,6 +72,9 @@ export function PostView({ id, userId, focus }: { id: string; userId: string; fo
   useEffect(() => {
     if (helpfulError) helpfulAlert.current?.focus();
   }, [helpfulError]);
+  useEffect(() => {
+    if (quoteError) quoteAlert.current?.focus();
+  }, [quoteError]);
 
   async function toggleHelpful() {
     if (!post || markInFlight.current) return;
@@ -95,6 +100,7 @@ export function PostView({ id, userId, focus }: { id: string; userId: string; fo
   }
 
   async function quoteChanged(noteId: string, result: TakeBackResult) {
+    setQuoteError(result.gone ? result.message : '');
     await takeBackQuote(noteId, result.ok);
     if (result.ok) {
       setStatus(result.message);
@@ -163,6 +169,7 @@ export function PostView({ id, userId, focus }: { id: string; userId: string; fo
         </div>
       ) : <LoadFailed message="Try again." isRetrying={query.isFetching} onRetry={() => void query.refetch()} />)}
       {status && <p role="status" className="text-sm text-fg-muted">{status}</p>}
+      {quoteError && <p ref={quoteAlert} tabIndex={-1} role="alert" className="rounded-xl bg-danger-tint p-3 text-sm text-danger">{quoteError}</p>}
       {post && (
         <article ref={article} tabIndex={-1} aria-label="Post" className="space-y-4 focus:outline-none">
           <Card className="space-y-4">

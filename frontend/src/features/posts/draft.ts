@@ -19,10 +19,20 @@ export function readPostDraft(userId: string): PostDraft | null {
   }
 }
 
+const publishedListeners = new Set<() => void>();
+
+/** A form opened again during "Publish" must let go of the text that is published now. */
+export function onDraftPublished(listener: () => void) {
+  publishedListeners.add(listener);
+  return () => { publishedListeners.delete(listener); };
+}
+
 export function clearPostDraft(userId: string, submitted?: PostDraft) {
   try {
     if (submitted && sessionStorage.getItem(PREFIX + userId) !== JSON.stringify(submitted)) return;
     sessionStorage.removeItem(PREFIX + userId);
+    // Only the unchanged draft gets here, so no newer text is lost.
+    if (submitted) publishedListeners.forEach((listener) => listener());
   } catch {
     // The form still works without browser storage.
   }

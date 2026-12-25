@@ -42,7 +42,7 @@ export function NotePicker({
             const checked = ids.includes(note.id);
             const reason = noteChoiceReason(note, postId);
             return (
-              <label key={note.id} className="flex min-h-11 items-start gap-3 p-3 rounded-lg has-[input:enabled]:hover:bg-surface-2">
+              <label key={note.id} className="flex min-h-11 items-start gap-3 p-3 has-[input:enabled]:hover:bg-surface-2">
                 <input
                   type="checkbox"
                   checked={checked}

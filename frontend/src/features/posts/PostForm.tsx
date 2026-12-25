@@ -8,7 +8,7 @@ import { Input } from '../../components/ui/input';
 import { Label } from '../../components/ui/label';
 import { Textarea } from '../../components/ui/textarea';
 import { uniqueById } from '../board';
-import { clearPostDraft, readPostDraft, writePostDraft } from './draft';
+import { clearPostDraft, onDraftPublished, readPostDraft, writePostDraft } from './draft';
 import { MissingPost } from './PostView';
 import { NotePicker } from './NotePicker';
 import { joinNames, noteChoiceReason, postChanges, postErrorCode, postFormError, postTextLength, quotedNames } from './rules';
@@ -45,15 +45,22 @@ export function PostForm({ userId, initialIds, post }: { userId: string; initial
     if (!post) writePostDraft(userId, { title, body, noteIds: choice.ids });
   }, [post, userId, title, body, choice.ids]);
 
-  function discard() {
-    clearPostDraft(userId);
+  function empty() {
     setKept(false);
     setTitle('');
     setBody('');
     setError('');
     choice.reset();
+  }
+
+  function discard() {
+    clearPostDraft(userId);
+    empty();
     titleField.current?.focus();
   }
+
+  // empty() only calls state setters, so the first one serves.
+  useEffect(() => (post ? undefined : onDraftPublished(empty)), []);
 
   const titleLength = postTextLength(title);
   const bodyLength = postTextLength(body);

@@ -7,6 +7,8 @@ import { noteErrorText } from '../rules';
 export interface TakeBackResult {
   ok: boolean;
   message: string;
+  /** The note is not there any more: its card cannot keep the reason. */
+  gone?: boolean;
 }
 
 /** Take back and report, without loading the list of public notes. */
@@ -24,6 +26,7 @@ export function usePublicNoteActions(onChanged: (took: TakeBackResult) => Promis
     // Also after a failure: the server may have saved it and lost only the answer.
     await onChanged({
       ok: !failure,
+      gone: failure?.code === 'NOTE_NOT_FOUND',
       // What to say if the note leaves the screen.
       message: failure?.code === 'NOTE_NOT_FOUND' ? noteErrorText(failure) : 'You took your words back.',
     });
