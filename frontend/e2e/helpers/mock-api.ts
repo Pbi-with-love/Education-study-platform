@@ -5,6 +5,7 @@ import {
   fixtureKnowledgeFeed,
   fixtureLastSession,
   fixtureLobby,
+  fixtureOnboarding,
   fixturePreview,
   fixtureTopics,
   fixtureSessionSummary,
@@ -30,6 +31,7 @@ const BANNER_SVG =
 
 export async function installMockApi(page: Page, options: MockApiOptions = {}) {
   let loggedIn = false;
+  let onboardingState = structuredClone(fixtureOnboarding.onboarding);
 
   // Deterministic external assets so screenshots never depend on network/CDN
   await page.route('https://api.dicebear.com/**', (route) =>
@@ -78,6 +80,67 @@ export async function installMockApi(page: Page, options: MockApiOptions = {}) {
     if (method === 'POST' && path === '/api/auth/login') {
       loggedIn = true;
       return json(200, { ok: true, accessToken: 'e2e-access-token', user: fixtureUser });
+    }
+
+    if (method === 'POST' && path === '/api/auth/register') {
+      loggedIn = true;
+      onboardingState = { done: false, topics: [], level: null, goal: null, timeZone: null };
+      return json(201, { ok: true, accessToken: 'e2e-access-token', user: fixtureUser });
+    }
+
+    if (method === 'GET' && path === '/api/users/onboarding') {
+      return json(200, { ok: true, onboarding: onboardingState });
+    }
+
+    if (method === 'PUT' && path === '/api/users/onboarding') {
+      const body = (req.postDataJSON() ?? {}) as {
+        skip?: boolean;
+        topicIds?: string[];
+        level?: 'beginner' | 'intermediate' | 'advanced';
+        goal?: string;
+        timeZone?: string;
+      };
+      if (body.skip) {
+        onboardingState = {
+          ...onboardingState,
+          done: true,
+          timeZone: body.timeZone ?? onboardingState.timeZone,
+        };
+      } else {
+        const chosen = (body.topicIds ?? [])
+          .map((id) => fixtureTopics.topics.find((t) => t.id === id))
+          .filter((t): t is NonNullable<typeof t> => Boolean(t))
+          .map((t) => ({ id: t.id, slug: t.slug, name: t.name }));
+        onboardingState = {
+          done: true,
+          topics: chosen,
+          level: body.level ?? onboardingState.level,
+          goal: body.goal ?? null,
+          timeZone: body.timeZone ?? onboardingState.timeZone,
+        };
+      }
+      return json(200, { ok: true, onboarding: onboardingState });
+    }
+
+    if (method === 'GET' && path === '/api/users/me/export') {
+      return json(200, {
+        identity: { username: fixtureUser.username, displayName: fixtureUser.displayName },
+        rooms: [fixtureLobby.publicRooms[0]],
+        sessions: [],
+      });
+    }
+
+    if (method === 'DELETE' && path === '/api/users/me') {
+      const body = (req.postDataJSON() ?? {}) as { password?: string };
+      if (body.password !== 'password123') {
+        return json(403, {
+          ok: false,
+          code: 'WRONG_PASSWORD',
+          message: 'The password is not correct.',
+        });
+      }
+      loggedIn = false;
+      return json(200, { ok: true });
     }
 
     if (method === 'GET' && path === '/api/auth/me') {
