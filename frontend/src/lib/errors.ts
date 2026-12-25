@@ -23,6 +23,11 @@ const GENERAL: ErrorTexts = {
   UNAUTHENTICATED: 'Please log in again.',
   WRONG_PASSWORD: 'The password is not correct.',
   LAST_ADMIN: 'You are the only admin. Make someone else an admin first.',
+  GROUP_NOT_FOUND: 'This group does not exist, or you are not in it.',
+  NOT_OWNER: 'Only the owner can do this.',
+  GROUP_FULL: 'This group is full (12 people).',
+  ALREADY_MEMBER: 'This person is already in the group.',
+  OWNER_MUST_HAND_OVER: 'Choose a new owner first.',
   INTERNAL: 'Something went wrong on our side. Please try again.',
 };
 
