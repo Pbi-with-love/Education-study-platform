@@ -306,3 +306,51 @@ test('the phone bar holds five entries and every logo has 3:1 on its tile', asyn
     await snap(page, `logo-${name.toLowerCase()}`);
   }
 });
+
+test('at 375 by keyboard: menu, question, confirm, focus back', async ({ page }) => {
+  await start(page, { exists: true, group: makeGroup('owner') });
+  await signIn(page, PATH);
+  await page.setViewportSize(SIZES[2]);
+
+  const groupMenu = page.getByRole('button', { name: 'Group menu' });
+  await groupMenu.focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('menu')).toBeVisible();
+  await assertClean(page, 'group-menu@375');
+  await page.keyboard.press('Escape');
+  await expect(groupMenu).toBeFocused();
+
+  const actions = page.getByRole('button', { name: 'Actions for Sam Lee' });
+  await actions.focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('menuitem', { name: 'Make owner' })).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  const dialog = page.getByRole('dialog', { name: 'Make Sam Lee a moderator?' });
+  const confirm = dialog.getByRole('button', { name: 'Make moderator' });
+  await expect(dialog).toBeVisible();
+  for (let i = 0; i < 3 && !(await confirm.evaluate((el) => el === document.activeElement)); i++) {
+    await page.keyboard.press('Tab');
+  }
+  await expect(confirm).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(dialog).toHaveCount(0);
+  await expect(actions).toBeFocused();
+});
+
+test('F5 keeps the code on the login and on the join page', async ({ page }) => {
+  await start(page, { exists: true, role: null, group: makeGroup('member') });
+  await page.goto(`${PATH}?invite=${inviteCode}`);
+  await expect(page.getByPlaceholder('you@example.com')).toBeVisible();
+  await page.reload();
+  await page.getByPlaceholder('you@example.com').fill('alex@example.com');
+  await page.getByPlaceholder('Minimum 8 characters').fill('password123');
+  await page.getByRole('button', { name: /Sign in/i }).click();
+  await expect(page.getByRole('button', { name: 'Join group' })).toBeVisible();
+  await page.reload();
+  await expect(page).toHaveURL(new RegExp(`invite=${inviteCode}$`));
+  const sent = page.waitForRequest((req) => req.url().endsWith('/join') && req.method() === 'POST');
+  await page.getByRole('button', { name: 'Join group' }).click();
+  expect((await sent).postDataJSON()).toEqual({ inviteCode });
+  await expect(page.getByRole('heading', { name: 'Members' })).toBeVisible();
+});
