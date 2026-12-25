@@ -2,6 +2,9 @@
 
 Topic: Education Online
 
+## In progress
+- 2026-12-25 — Astra took over at c1a772f. Spec 058 (d43c5f7) assigned to Neon and Hydrogen in task_7c75ff2edaa4. Verification pending. 20 of 34 insights complete.
+
 ## Done
 - 2026-12-21: spec 001 BE TypeScript refactor merged (939c4de). API contract unchanged; `/api/users/metrics` 500 fixed.
 - 2026-12-21: spec 002 FE TypeScript refactor merged (3c0b986). Live-BE check pending for the integrate step.
