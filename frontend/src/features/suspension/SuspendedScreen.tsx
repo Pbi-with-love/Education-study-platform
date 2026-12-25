@@ -60,24 +60,26 @@ export const SuspendedScreen: React.FC<SuspendedScreenProps> = ({ until, onRetry
         >
           <Zap size={20} aria-hidden="true" />
         </div>
-        <h1 ref={headingRef} tabIndex={-1} className="text-2xl font-display font-bold text-fg">
+        <h1 ref={headingRef} tabIndex={-1} className="text-2xl font-display font-bold text-fg focus:outline-none">
           This account is suspended
         </h1>
         <p className="text-base text-fg max-w-prose">{endText(until)}</p>
         <p className="text-sm text-fg-muted max-w-prose">
           Your account and your data are kept. The reason is not shown here.
         </p>
-        <div className="flex w-full flex-col gap-3 sm:flex-row sm:justify-center">
-          <Button type="button" aria-disabled={busy !== null} onClick={retry}>
-            {busy === 'retry' ? 'Checking...' : 'Try again'}
-          </Button>
-          <Button type="button" variant="secondary" aria-disabled={busy !== null} onClick={logOut}>
-            Log out
-          </Button>
+        <div className="-mb-4 flex w-full flex-col gap-2">
+          <div className="flex w-full flex-col gap-3 sm:flex-row sm:justify-center">
+            <Button type="button" aria-disabled={busy !== null} onClick={retry}>
+              {busy === 'retry' ? 'Checking...' : 'Try again'}
+            </Button>
+            <Button type="button" variant="secondary" aria-disabled={busy !== null} onClick={logOut}>
+              Log out
+            </Button>
+          </div>
+          <p role="status" className="text-sm text-fg-muted min-h-6">
+            {status}
+          </p>
         </div>
-        <p role="status" className="text-sm text-fg-muted min-h-6">
-          {status}
-        </p>
       </Card>
     </main>
   );
