@@ -381,6 +381,8 @@ function assertBoxesUnchanged(
 }
 
 async function auditScreen(page: Page, screenName: string, scopeSelector?: string) {
+  // A menu opened by an earlier press may still be animating out: its items are not this screen's.
+  await expect(page.locator('[role="menu"][data-state="closed"]')).toHaveCount(0);
   const count = await tagInteractiveElements(page, scopeSelector);
   expect(count, `${screenName} must yield at least one control`).toBeGreaterThan(0);
 
