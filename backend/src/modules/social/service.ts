@@ -58,6 +58,7 @@ export function createService(repo: Repository, { identity, rooms, sessions, dis
       try {
         await identity.checkEntryAccount(target,tx);
       } catch (error) {
+        if (!following && error instanceof AppError && error.code === 'SUSPENDED') return client.remove(a,b);
         if (error instanceof AppError && (error.code === 'SUSPENDED' || error.code === 'UNAUTHENTICATED')) {
           attempt();
           throw new AppError('USER_NOT_FOUND');
