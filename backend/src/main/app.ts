@@ -6,26 +6,31 @@ import type { Router, RequestHandler } from 'express';
 export function createApp({
   logger, allowedOrigin,
   probe,
-  authRoutes,
+  authRoutes, adminRoutes,
   authenticate,
+  groupRoutes,
   inviteRoutes,
   reportRoutes,
   roomRoutes,
   sessionRoutes,
   userRoutes,
   topicRoutes,
+  publicShareRoutes,
 }: {
   logger: import('../platform/logger.ts').Logger;
   allowedOrigin: string;
   probe: () => Promise<{ database: string; time: Date }>;
   authRoutes: Router;
+  adminRoutes: Router;
   authenticate: RequestHandler;
+  groupRoutes: Router[];
   inviteRoutes: Router;
   reportRoutes: Router;
   roomRoutes: Router[];
   sessionRoutes: Router;
   userRoutes: Router[];
   topicRoutes: Router;
+  publicShareRoutes: Router;
 }) {
   const app = express();
   app.use(traceRequests(logger));
@@ -64,7 +69,11 @@ export function createApp({
     }
   });
 
+  app.use('/api/admin', mount, authenticate, adminRoutes);
   app.use('/api/auth', mount, json, authRoutes);
+  app.use('/api/groups', mount, authenticate, json, ...groupRoutes);
+  // Without an account: no authenticate, and nothing else may be mounted here.
+  app.use('/api/shares', mount, publicShareRoutes);
   app.use('/api/reports', mount, authenticate, json, reportRoutes);
   app.use('/api/invites', mount, authenticate, json, inviteRoutes);
   app.use('/api/rooms', mount, authenticate, json, ...roomRoutes);

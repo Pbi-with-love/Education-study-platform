@@ -2,11 +2,15 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { join, dirname, relative } from 'node:path';
 import { test, expect } from 'vitest';
 
-const order = ['identity', 'rooms', 'sessions', 'discussion', 'progress'];
+const order = ['identity', 'groups', 'rooms', 'sessions', 'discussion', 'progress', 'admin'];
 const owners: Record<string, string> = {
+  admin_actions: 'admin',
   users: 'identity',
   user_profiles: 'identity',
   user_settings: 'identity',
+  study_groups: 'groups',
+  group_members: 'groups',
+  group_invitations: 'groups',
   study_rooms: 'rooms',
   room_invites: 'rooms',
   reports: 'rooms',
@@ -27,6 +31,10 @@ const owners: Record<string, string> = {
   achievements: 'progress',
   user_achievements: 'progress',
   activity_feed: 'progress',
+  group_weeks: 'progress',
+  share_links: 'progress',
+  group_challenges: 'groups',
+  group_focus: 'progress',
   domain_events: 'platform',
 };
 function violations(files: Record<string, string>) {

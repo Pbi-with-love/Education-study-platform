@@ -15,9 +15,11 @@ test('profile, updates, skill progress, activity, last session and achievements'
     ).body;
   const put = (data: object) => api.put('/api/users/profile').set(auth).send(data);
   expect(await get('last-session')).toEqual({ ok: true, room: null });
+  const profile = { ...user };
+  delete profile.role;
   expect(await get('profile')).toEqual({
     ok: true,
-    user: { ...user, bio: null, reputationScore: '0.00' },
+    user: { ...profile, bio: null, reputationScore: '0.00' },
     stats: { roomsJoined: 0, messagesSent: 0, achievementCount: 0 },
     achievements: [],
   });

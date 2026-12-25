@@ -101,6 +101,9 @@ Stretch target 25 of 34 insights by morning, run on the normal cycle without ask
 - 25/12: merged 028 (0ccdb0f): Focus Mode, breaks, Explore filters, room preview, silent watching; frontend only, no migration. Designed by Opus, begun by Copilot, finished by Sonnet; review PASS in one round; live run with three people.
 - Complete insights: 8 of 34 (E2, E3, S6, S13, E5, E9, E11, E12).
 - Lesson: Copilot auto (GPT-6 Luna) is good for small separate pieces, not for media, state or pages with many old rules.
+- 25/12 about 02:20: batch merged into r1-foundation: b6948d7 (055, 032, 033, 055b, conflicts already resolved), 052, 049; migrations 0014 to 0019, run once on an empty local database. Built by Claude Sonnet (032, 033, 049, 052) and Codex Astra (055, 055b); each reviewed PASS by the `reviewer` (Opus). 034 is not reviewed and not merged. Insights stay 8 of 34 until the frontend of this batch is merged.
+- The demo backend on port 4100 still runs the code and database from before this merge; restarting it needs `npm run db:migrate` on the demo database.
+- USER ACTION: migrations 0014 to 0019 also have to run on the remote database.
 
 
 ## Later / open points
@@ -132,3 +135,14 @@ Stretch target 25 of 34 insights by morning, run on the normal cycle without ask
 - Migration numbers of this batch: 0014 = 055, 0015 = 032, 0016 = 052, 0017 = 033, 0018 = 055b.
 - Later (test only): `rebuild-all.test.ts` line 22 fails when it runs in about the last 42 minutes before 00:00 UTC (seen at 23:23 UTC), because its fixture then spans two UTC days. The code is right; the test needs a fixed time.
 - 25/12: user rule: Codex or Antigravity out of quota -> Claude takes over at once; Claude out too -> pause (CLAUDE.md, Quota).
+- 25/12 02:07: Codex hit its 5-hour limit (reset 06:03); Sonnet took over 034 from Astra's uncommitted code.
+- To fix in the batch round: a room pass lives again if the admin role is taken away and given back within 2 hours (expire live passes on revoke, `admin/service.ts`) (055b).
+- To fix in the batch round: a viewer who came into a private room by link gets `INVITE_REQUIRED` from `POST /api/reports` (`rooms/policy.ts` `canReport`); accept a report from a live viewer (029 contract need).
+- To fix in the batch round: `rebuild-all.test.ts` and delete-account "erase all identifiers" need a fixed time (they fail around 00:00 UTC). Add lasting tests for "admin pass and group room" and "suspended group member".
+- Groups (032): a deletion between two reads or a join during one's own deletion can answer 500; `lower(username)` has no index; an invitation written during a deletion vanishes without an event.
+- Group rooms (033): two owners who are guests in each other's rooms and delete at once can deadlock (deletion retries); a removed member with a live room invite code can come back as a guest (the groups UI must say so); `announced` answers 500 if a step after the commit fails although the change is saved; `left_group` shows the "kicked" text until 038.
+- Admin (055, 055b): the log query passes all report ids about the caller as an array; handshakes refused with `SUSPENDED` are not logged.
+- Share links (052): accounts renamed before the fix keep the old stored name; `PUT /api/users/profile` can change `displayName` with `username`, and a stale tab can send an old name made from the email (frontend: send only changed fields); `/api/shares/x` answers Express's HTML 404; a deleted badge definition would make its links answer 500.
+- Weekly challenge (049): an older challenge can show again after the partner group is deleted (seen in review, not blocking); `week()` answers 500 instead of 404 if the group is deleted between two reads; error texts and the owner check repeat `groups/service.ts`.
+- Room (029): older messages deleted while away can stay visible if the first snapshot message is deleted during the return walk; `useWebRtc` 5 s wait: `webrtc-late` runs 3 and 5 had a slower frame rate without a dropped peer.
+- 25/12 04:36: Antigravity hit its limit (reset 06:18); Sonnet finishes 030. Claude itself was out from about 02:20 to 04:20.

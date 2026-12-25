@@ -1,5 +1,6 @@
 export interface CurrentUser {
   id: string;
+  role: import('@nexus/contracts').SystemRole;
   email: string;
   username: string;
   display_name: string;

@@ -218,6 +218,7 @@ export const fixtureSnapshot: RoomSnapshot = {
   phase: 'DISCUSSION' as RoomPhase,
   timer: null,
   controllerUserId: 'user-1',
+  groupId: null,
   viewerCount: 0,
   goals: [] as { userId: string; goals: Goal[] }[],
   questions: [] as Question[],
