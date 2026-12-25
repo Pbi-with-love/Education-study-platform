@@ -327,7 +327,7 @@ const MemberPage: React.FC<MemberPageProps> = ({
         status={partStatus(room)}
         isOpening={busyKey === 'room'}
         error={roomError}
-        inOtherRoom={Boolean(currentRoomId) && currentRoomId !== openRoom?.id}
+        inOtherRoom={inOtherRoom}
         onOpen={() => void handleOpenRoom()}
         onRetry={() => void room.refetch()}
       />
