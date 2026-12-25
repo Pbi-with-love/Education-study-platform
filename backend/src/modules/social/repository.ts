@@ -90,11 +90,14 @@ function methods(db: Database) {
           day_part AS "dayPart",made_at::text AS "madeAt" FROM buddy_suggestions
         WHERE user_id=$1 AND dismissed_at IS NULL ORDER BY position`,[id])).rows;
     },
-    async excluded(id: string) {
+    async excluded(id: string, only: string[] | null) {
       const {rows} = await db.query<{id: string}>(`
         SELECT followed_user_id AS id FROM user_follows WHERE follower_user_id=$1
+          AND ($2::uuid[] IS NULL OR followed_user_id=ANY($2))
         UNION SELECT follower_user_id FROM user_follows WHERE followed_user_id=$1 AND removed_at IS NOT NULL
-        UNION SELECT suggested_user_id FROM buddy_suggestions WHERE user_id=$1 AND dismissed_at IS NOT NULL`,[id]);
+          AND ($2 IS NULL OR follower_user_id=ANY($2))
+        UNION SELECT suggested_user_id FROM buddy_suggestions WHERE user_id=$1 AND dismissed_at IS NOT NULL
+          AND $2 IS NULL`,[id,only]);
       return rows.map(row=>row.id);
     },
     async sharingAmong(ids: string[]) {

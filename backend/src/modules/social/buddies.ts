@@ -18,11 +18,14 @@ export function createBuddies(repo: Repository, {identity,rooms,sessions}: Ports
 
       const saved = state.due ? [] : await client.saved(id);
       const madeAt = saved[0]?.madeAt ?? state.stamp;
-      const excluded = new Set([id,...await client.excluded(id),...await rooms.reportConnections(id,tx)]);
+      // Live lists contain only undismissed rows. Check relationships for these five at most.
+      const only = state.due ? null : saved.map(row=>row.userId);
+      if (only?.length === 0) return {on,reason:'none',people:[],nextAt};
+      const excluded = new Set([id,...await client.excluded(id,only),...await rooms.reportConnections(id,tx,only)]);
       // shortcut: sharing is checked after the limit, move it into the search if lists come out short.
       const candidates = state.due ? await identity.matchCandidates({userId:id,topicIds:me.topicIds,
         level:me.level,exclude:[...excluded],limit:200,date:state.date},tx) : [];
-      const ids = state.due ? candidates.map(row=>row.id) : saved.map(row=>row.userId);
+      const ids = only ?? candidates.map(row=>row.id);
       const profiles = await identity.matchProfiles(ids,tx,madeAt);
       const sharing = await client.sharingAmong(ids);
       for (const userId of ids) {
