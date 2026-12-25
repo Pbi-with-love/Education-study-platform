@@ -75,7 +75,9 @@ describe('Spec 046: the page of one person', () => {
       const view = await open();
       await name();
       expect(screen.getByText(CANNOT)).toBeInTheDocument();
-      const content = screen.getByRole('main').innerHTML.replace(/radix-[^"]+|_r_[^"]+/g, 'id');
+      const content = screen.getByRole('main').innerHTML.replace(/radix-[^"]+|_r_[^"]+/g, 'id')
+        // The page fade of the shell is at whatever step the moment finds it.
+        .replace(/ style="opacity: [^"]*"/g, '');
       view.unmount();
       return content;
     };
