@@ -310,7 +310,7 @@ Used by HTTP with the status shown, and by the `room:join` ack where marked.
 - Request: Bearer
 - Response: 200 `{ ok: true, achievements: [{ code, name, description, icon_name, rarity, earned_at }] }`
 - Spec 051: also `open: [{ code, name, description, rarity }]`, the achievements I have not earned; `description` says what it takes. There is no progress number
-- Status: agreed (spec 051; without that note: implemented, spec 001 baseline)
+- Status: implemented (specs 001, 051)
 
 ### GET /api/topics
 - Request: Bearer
@@ -899,13 +899,13 @@ All need Bearer. Six places for items I earned by studying. Items are decoration
 
 ### GET /api/users/desk
 - Response: 200 `{ ok: true, desk: Desk }`
-- Status: agreed (spec 051)
+- Status: implemented (spec 051)
 
 ### PUT /api/users/desk
 - Request: any part of `{ slots: (key | null)[6], isVisible: boolean, surprisesOn: boolean }`; `slots` is always all six places
 - Response: 200, as the `GET`
 - Errors: 400 `INVALID_INPUT` (also an item I do not have, or one placed twice; nothing is saved)
-- Status: agreed (spec 051)
+- Status: implemented (spec 051)
 
 ## Share links
 A link that shows one badge, or some badges and numbers, to anyone who has it. The first three endpoints need Bearer, the last one does not.

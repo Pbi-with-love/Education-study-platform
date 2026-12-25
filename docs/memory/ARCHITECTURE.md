@@ -5,7 +5,7 @@ Owner: Opus. `shipper` updates it at Ship.
 - npm workspaces (spec 013): `packages/*`, `backend`, `frontend`; Node >= 22.18; one root `package-lock.json`, `npm install` at the root. Root `test`, `typecheck`, `build` run in every workspace.
 - `packages/contracts` (`@nexus/contracts`): the one source of HTTP and socket shapes (Zod schemas in `src/http.ts`, `src/socket.ts`), loaded from TypeScript source with no build step. FE imports types only; BE parses every client socket event with them (spec 015); HTTP bodies and `:roomId`/`sessionId` params too (spec 015b). `src/errors.ts` has `ErrorCode` and `AckResult`.
 - BE `backend/` (TypeScript, `npm run typecheck`, vitest): Node ESM + Express 4 + Socket.IO 4, `pg` (`src/platform/db.ts`), Redis 4 (`src/platform/redis.ts`). No AI, no Gemini, no Prisma (removed by spec 004). JWT access + refresh-cookie auth. Port `PORT` (default 4000) on `HOST` (default 127.0.0.1).
-- DB: Postgres 17, migrations up to `0026`. Source of truth is `backend/migrations/` (SQL files run by node-pg-migrate, `npm run db:migrate`; forward only). Unique partial indexes allow one open session per room and one open attendance row per user in a session.
+- DB: Postgres 17, migrations up to `0027`. Source of truth is `backend/migrations/` (SQL files run by node-pg-migrate, `npm run db:migrate`; forward only). Unique partial indexes allow one open session per room and one open attendance row per user in a session.
 - FE `frontend/` (TypeScript since spec 002): React 19 + Vite 6 + Tailwind 4 + `motion` + `lucide-react` + `socket.io-client`. Routing by `react-router`, server data through TanStack Query (spec 020). API base `VITE_API_BASE_URL` (default `http://localhost:4000`). The FE AI UI is removed (spec 005).
 
 - FE looks (spec 031b): `frontend/docs/style-guide.md` is the source for colour, type, spacing, motion and shared components; new screens follow it. Tokens live in `frontend/src/index.css` (surface steps, `line`/`control`, `fg`, `primary`, `accent`, state hues; `--color-focus` is the 2px focus outline). Fonts are self-hosted in `src/assets/fonts/`. Pages use `components/layout/Page.tsx` (`Page`, `PageHeader`). `Button` has a `soft` variant (`primary-tint` with `primary` text) for secondary actions, one `default` button per screen. Guarded by `tests/ui/theme.test.ts` and `style-rules.test.ts`. Accessibility e2e suite: `frontend/e2e/a11y.spec.ts`. Audit: `frontend/docs/ui-audit.md`.
@@ -34,6 +34,15 @@ Modular monolith since spec 014b. `backend/src` holds only:
 ## Follows, buddies, ranking and question board (specs 042, 043, 044, 050)
 - `modules/social`, routes under `/api/social`: follows, per-kind sharing and the study feed (042, computed on read), study buddies (043, `buddies.ts`), ranking among mutual follows (050, `ranking.ts`). Off until its owner switches it on. Other modules' reads come in as ports from `main/container.ts`.
 - Question board (044): `discussion/board.ts`, routes under `/api/board`; reports on it have no room or group and only admins read them. `board.answered` makes a notification. A suspended author keeps the name on the board.
+
+## Study desk (spec 051)
+- `progress/desk.ts`, `GET`/`PUT /api/users/desk`: six places, badge items and surprise items (drawn after a completed focus timer), off the social profile until shown.
+
+## Groups, notifications, notes and admin in the frontend (specs 038-041, 056)
+- Pages `/groups`, `/groups/:id` (tabs "Chat", "Notes", and "About" below 1024 px), `/notes`, `/admin`, `/admin/people`, `/admin/rooms`, `/admin/log` (lazy, `app/AdminPages.tsx`).
+- `features/chat/` is what room, group and notes share (menus, report dialog, history, scroll, mentions). The room wraps `ContentMenu` to hide "Report" in an admin's logged visit.
+- `features/notifications/` (bell, panel, toasts, per-type switches), `features/notes/`, `features/groups/`, `features/admin/`, `features/suspension/` (suspended screen).
+- `lib/http.ts`: a refresh that answers with another user ends the session; the request is not repeated.
 
 ## Socket pipeline (spec 015)
 - `platform/pipeline.ts` is the only `socket.on` for client events: per-socket cap (500 per 10 s) → Zod parse → `payload.roomId` equals `socket.data.roomId` (except `room:join`) → role check (passed in by `main/container.ts`) → optional limit → handler → ack. `AppError` acks its `code`, anything else `INTERNAL`.
