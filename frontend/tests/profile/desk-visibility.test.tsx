@@ -1,5 +1,5 @@
 import React from 'react';
-import { fireEvent, screen, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, expect, it } from 'vitest';
 import Profile from '../../src/pages/Profile';
 import { installAppStub, renderAt } from '../helpers/app';
@@ -17,8 +17,8 @@ it.each([false, true])('shows the returned places on the person page (own page: 
   renderAt(`/people/${socialMaya.userId}`);
   const heading = await screen.findByRole('heading', { name: 'Desk' });
   const card = within(heading.parentElement!);
-  expect(card.getByText('Mug')).toBeVisible();
-  expect(card.getByText('Globe')).toBeVisible();
+  await waitFor(() => expect(card.getByText('Mug')).toBeVisible());
+  await waitFor(() => expect(card.getByText('Globe')).toBeVisible());
   expect(card.queryByRole('button')).toBeNull();
   expect(card.getAllByText('Empty')).toHaveLength(4);
   expect(card.getAllByText('Empty').every(node => node.closest('[aria-hidden=true]'))).toBe(true);
