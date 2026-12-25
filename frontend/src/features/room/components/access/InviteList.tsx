@@ -1,8 +1,8 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useRef } from 'react';
 import { AlertCircle } from 'lucide-react';
 import type { RoomInvite } from '@nexus/contracts';
 import { Button } from '../../../../components/ui/button';
-import { Input } from '../../../../components/ui/input';
+import { CopyLinkField } from '../../../../components/ui/copy-link';
 
 interface InviteListProps {
   roomSlugOrId: string;
@@ -43,23 +43,6 @@ export const InviteList: React.FC<InviteListProps> = ({
 }) => {
   const inputRefs = useRef<Record<string, HTMLInputElement | null>>({});
 
-  useEffect(() => {
-    for (const el of Object.values(inputRefs.current)) {
-      if (el) {
-        el.scrollLeft = el.scrollWidth;
-      }
-    }
-  }, [invites]);
-
-  useEffect(() => {
-    if (!needsManualCopy) return;
-    const el = inputRefs.current[needsManualCopy];
-    if (el) {
-      el.focus();
-      el.select();
-    }
-  }, [invites, needsManualCopy]);
-
   if (isLoading) {
     return <p className="text-sm text-fg-muted py-2">Loading links...</p>;
   }
@@ -92,28 +75,16 @@ export const InviteList: React.FC<InviteListProps> = ({
         const isRowBusy = busyKey === `revoke:${invite.id}`;
         return (
           <li key={invite.id} className="py-3 first:pt-0 last:pb-0 space-y-2">
-            <Input
+            <CopyLinkField
               ref={(el) => {
                 inputRefs.current[invite.id] = el;
-                if (el) {
-                  el.scrollLeft = el.scrollWidth;
-                }
               }}
-              readOnly
-              value={url}
-              aria-label={`Invite link ${invite.id}`}
-              onFocus={(e) => e.currentTarget.select()}
+              url={url}
+              label={`Invite link ${invite.id}`}
+              manual={needsManualCopy === invite.id}
+              hint={shortcutText}
+              note={`Works until ${formatExpiry(invite.expiresAt)}`}
             />
-            <div className="space-y-1">
-              {needsManualCopy === invite.id && (
-                <p aria-live="polite" className="text-xs text-fg-muted">
-                  {shortcutText}
-                </p>
-              )}
-              <p className="text-xs text-fg-muted">
-                Works until {formatExpiry(invite.expiresAt)}
-              </p>
-            </div>
             <div className="flex items-center justify-end gap-3">
               <Button
                 type="button"
