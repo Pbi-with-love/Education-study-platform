@@ -58,7 +58,7 @@ describe('the page', () => {
     app = installGroupsApp({ streak: { weeks: 1, thisWeek: true, timeZone: 'Asia/Ho_Chi_Minh' } });
     await open();
     expect(await screen.findByText('1 week in a row')).toBeInTheDocument();
-    expect(headings()).toEqual(['Study room', 'Members']);
+    expect(headings()).toEqual(['Study room', 'This week', 'Challenge', 'Members']);
     expect(screen.getByText('3 of 12 members')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Open the study room' })).toBeEnabled();
     expect(screen.getByRole('button', { name: 'Invite' })).toBeInTheDocument();
