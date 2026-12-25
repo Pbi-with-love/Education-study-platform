@@ -12,6 +12,7 @@ import type {
   GroupRoomResponse,
   GroupStreakResponse,
   GroupWeekResponse,
+  GroupChallengeResponse,
   GroupsResponse,
   RoomReportsResponse,
 } from '@nexus/contracts';
@@ -161,3 +162,16 @@ export const groupWeekQueryOptions = (groupId: string) =>
 
 export const saveGroupGoal = (groupId: string, minutes: number | null) =>
   send<GroupWeekResponse>(`${at(groupId)}/weekly-goal`, 'PUT', { minutes });
+
+export const groupChallengeQueryOptions = (groupId: string) =>
+  queryOptions({
+    queryKey: ['groups', groupId, 'challenge'],
+    queryFn: ({ signal }) => http<GroupChallengeResponse>(`${at(groupId)}/challenge`, { signal }),
+    gcTime: 0,
+    refetchInterval: ({ state }) => {
+      const challenge = state.data?.challenge;
+      if (challenge?.state !== 'running') return false;
+      const next = new Date(Date.parse(challenge.asOf) + 24 * 60 * 60_000 + 60_000);
+      return msUntil(next.toISOString());
+    },
+  });

@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { groupWeekQueryOptions, saveGroupGoal } from '../../services/groupService';
+import { groupChallengeQueryOptions, groupWeekQueryOptions, saveGroupGoal } from '../../services/groupService';
 
 export function useGroupWeek(groupId: string) {
   const options = groupWeekQueryOptions(groupId);
@@ -13,4 +13,8 @@ export function useGroupWeek(groupId: string) {
   }
 
   return { ...query, save };
+}
+
+export function useGroupChallenge(groupId: string) {
+  return useQuery(groupChallengeQueryOptions(groupId));
 }

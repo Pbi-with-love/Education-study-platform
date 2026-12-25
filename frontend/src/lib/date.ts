@@ -18,3 +18,10 @@ export function formatWeek(startsAt: string, endsAt: string, timeZone: string): 
 export function msUntil(iso: string): number {
   return Math.max(60_000, Date.parse(iso) - Date.now());
 }
+
+export function formatMoment(iso: string): string {
+  const date = new Date(iso);
+  const day = date.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
+  const time = date.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+  return `${day}, ${time}`;
+}
