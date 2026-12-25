@@ -1,7 +1,7 @@
 import { Badge, rarityVariant } from '../../components/ui/badge';
 import { Card } from '../../components/ui/card';
 import { PersonLink } from '../../components/ui/person-link';
-import { PublicNoteCard } from '../notes';
+import { PublicNoteCard, type TakeBackResult } from '../notes';
 import { PersonAvatar } from '../groups';
 import { formatRelativeTime } from '../notifications';
 import { FeedPost } from './FeedPost';
@@ -16,7 +16,7 @@ export function FeedItem({
   item: SocialFeedItem;
   text: FeedTextResult;
   myUserId: string;
-  onChanged: () => Promise<void>;
+  onChanged: (took: TakeBackResult) => Promise<void>;
 }) {
   const { person, at } = item;
   const time = formatRelativeTime(at);

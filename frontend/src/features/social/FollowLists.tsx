@@ -8,12 +8,10 @@ import { errorText } from '../../lib/errors';
 import { LoadFailed } from '../progress';
 import { ActionError, LINK_BUTTON, LoadMore, RowsSkeleton } from './parts';
 import { PersonRow } from './PersonRow';
-import { removeWarning } from './rules';
+import { formatDateLabel, removeWarning } from './rules';
 import { useFollowList, useSharesNothing } from './state/useFollowList';
 import { useLeavingRows } from './state/useLeavingRows';
 import { useSocialCommand, type SocialCommand } from './state/useSocialCommand';
-
-const SINCE = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' });
 
 /** The commands of one list: the row's focus and status, and the reason when one fails. */
 function useRows(entries: FollowEntry[]) {
@@ -26,7 +24,7 @@ function useRows(entries: FollowEntry[]) {
     rows.expect(userId, message);
     const result = await run(command, userId);
     if (result && !result.ok) {
-      rows.keep();
+      rows.keep(userId);
       setError(result.message);
     }
     return result;
@@ -74,7 +72,7 @@ function FollowList({
                 person={person}
                 action={action(person, rows.busyIds.has(person.userId))}
               >
-                <p className="text-xs text-fg-subtle">since {SINCE.format(new Date(since))}</p>
+                <p className="text-xs text-fg-subtle">since {formatDateLabel(since)}</p>
               </PersonRow>
             ))}
           </ul>

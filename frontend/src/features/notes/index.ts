@@ -16,3 +16,4 @@ export {
   type NoteActionId,
   type NoteActionItem,
 } from './rules';
+export type { TakeBackResult } from './state/usePublicNoteActions';

@@ -3,7 +3,7 @@ import type { PublicNote } from '@nexus/contracts';
 import { ActionsMenu, ReportDialog } from '../chat';
 import { NoteCard } from './NoteCard';
 import { contributorName, publicNoteAction, PUBLIC_NOTE_PRIVACY_TEXT } from './rules';
-import { usePublicNoteActions } from './state/usePublicNoteActions';
+import { usePublicNoteActions, type TakeBackResult } from './state/usePublicNoteActions';
 
 /** One public note with its menu, for places that are not the Public tab. */
 export function PublicNoteCard({
@@ -15,8 +15,8 @@ export function PublicNoteCard({
   note: PublicNote;
   myUserId: string;
   header?: ReactNode;
-  /** After a take back, or when the note turned out to be gone. */
-  onChanged: () => Promise<void> | void;
+  /** After any answer to a take back, a failed one too. */
+  onChanged: (took: TakeBackResult) => Promise<void> | void;
 }) {
   const { takeBack, submitReport } = usePublicNoteActions(onChanged);
   const [busy, setBusy] = useState(false);

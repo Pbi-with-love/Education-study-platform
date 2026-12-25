@@ -1,8 +1,10 @@
 import { useId } from 'react';
+import { Button } from '../../components/ui/button';
 import type { ActivityKind } from '@nexus/contracts';
 import { Card } from '../../components/ui/card';
 import { Switch } from '../../components/ui/switch';
 import { LoadFailed } from '../progress';
+import { ActionError } from './parts';
 import { useSharing } from './state/useSharing';
 
 const SHARING_ITEMS: readonly {
@@ -38,20 +40,41 @@ const SHARING_ITEMS: readonly {
 
 const SKELETON_ROWS = ['sessions', 'goals', 'achievements', 'notes', 'buddies'];
 
+/** The place of one part of the card while its switches are not there. */
+function PartMissing({
+  load,
+  rows,
+}: {
+  load: ReturnType<typeof useSharing>['sharingLoad'];
+  rows: readonly string[];
+}) {
+  return load.failed ? (
+    <div className="space-y-3 py-3 first:pt-0 last:pb-0">
+      <ActionError message={`Could not load this. ${load.message}`} />
+      <Button type="button" variant="secondary" disabled={load.isFetching} onClick={load.retry}>
+        Try again
+      </Button>
+    </div>
+  ) : (
+    <div aria-hidden="true" className="space-y-4 py-3 first:pt-0 last:pb-0">
+      {rows.map((row) => (
+        <div key={row} className="h-12 rounded-xl bg-surface-3" />
+      ))}
+    </div>
+  );
+}
+
 /** Settings section for controlling activity sharing and study-buddy suggestions. */
 export function SharingSettings() {
   const idPrefix = useId();
   const {
     sharing,
     buddiesOn,
-    isReady,
-    isError,
-    isFetching,
-    loadErrorMessage,
+    sharingLoad,
+    buddiesLoad,
     pendingKeys,
     saveError,
     toggle,
-    refetch,
   } = useSharing();
 
   const buddiesSwitchId = `${idPrefix}-buddies`;
@@ -79,13 +102,16 @@ export function SharingSettings() {
         </div>
       </div>
 
-      {isError && !isReady ? (
+      {sharingLoad.failed && buddiesLoad.failed ? (
         <LoadFailed
-          message={loadErrorMessage}
-          onRetry={() => void refetch()}
-          isRetrying={isFetching}
+          message={sharingLoad.message}
+          onRetry={() => {
+            sharingLoad.retry();
+            buddiesLoad.retry();
+          }}
+          isRetrying={sharingLoad.isFetching || buddiesLoad.isFetching}
         />
-      ) : !isReady || !sharing || buddiesOn === undefined ? (
+      ) : !sharing && buddiesOn === undefined && !sharingLoad.failed && !buddiesLoad.failed ? (
         <Card>
           <div aria-hidden="true" className="space-y-4">
             {SKELETON_ROWS.map((row) => (
@@ -104,65 +130,73 @@ export function SharingSettings() {
             </div>
           )}
           <div className="divide-y divide-line">
-            {SHARING_ITEMS.map((item) => {
-              const switchId = `${idPrefix}-${item.kind}`;
-              const descId = `${idPrefix}-${item.kind}-desc`;
-              const isPending = pendingKeys.has(item.kind);
+            {!sharing ? (
+              <PartMissing load={sharingLoad} rows={SKELETON_ROWS.slice(0, 4)} />
+            ) : (
+              SHARING_ITEMS.map((item) => {
+                const switchId = `${idPrefix}-${item.kind}`;
+                const descId = `${idPrefix}-${item.kind}-desc`;
+                const isPending = pendingKeys.has(item.kind);
 
-              return (
-                <div
-                  key={item.kind}
-                  className="flex items-start justify-between gap-4 py-3 first:pt-0 last:pb-0"
-                >
-                  <div className="flex-1 min-w-0">
-                    <label htmlFor={switchId} className="text-sm font-bold text-fg block">
-                      {item.label}
-                    </label>
-                    <p id={descId} className="text-sm text-fg-muted mt-1 max-w-prose">
-                      {item.description}
+                return (
+                  <div
+                    key={item.kind}
+                    className="flex items-start justify-between gap-4 py-3 first:pt-0 last:pb-0"
+                  >
+                    <div className="flex-1 min-w-0">
+                      <label htmlFor={switchId} className="text-sm font-bold text-fg block">
+                        {item.label}
+                      </label>
+                      <p id={descId} className="text-sm text-fg-muted mt-1 max-w-prose">
+                        {item.description}
+                      </p>
+                    </div>
+                    <Switch
+                      id={switchId}
+                      checked={Boolean(sharing[item.kind])}
+                      onCheckedChange={(next) => void toggle(item.kind, next)}
+                      disabled={isPending}
+                      aria-busy={isPending}
+                      aria-describedby={descId}
+                      label={item.label}
+                    />
+                  </div>
+                );
+              })
+            )}
+
+            {buddiesOn === undefined ? (
+              <PartMissing load={buddiesLoad} rows={SKELETON_ROWS.slice(4)} />
+            ) : (
+              <div className="flex items-start justify-between gap-4 py-3 first:pt-0 last:pb-0">
+                <div className="flex-1 min-w-0">
+                  <label htmlFor={buddiesSwitchId} className="text-sm font-bold text-fg block">
+                    Suggest me to others
+                  </label>
+                  <div id={buddiesDescId} className="text-sm text-fg-muted mt-1 space-y-1 max-w-prose">
+                    <p>
+                      Other people who switched this on can see your name and what you have in
+                      common: topics you chose, your study level, and the part of the day you both
+                      usually study. The part of the day comes only from public rooms, from now on.
+                      You get suggestions too.
+                    </p>
+                    <p>
+                      It works while you share at least one thing above, because otherwise nobody
+                      could follow you.
                     </p>
                   </div>
-                  <Switch
-                    id={switchId}
-                    checked={Boolean(sharing[item.kind])}
-                    onCheckedChange={(next) => void toggle(item.kind, next)}
-                    disabled={isPending}
-                    aria-busy={isPending}
-                    aria-describedby={descId}
-                    label={item.label}
-                  />
                 </div>
-              );
-            })}
-
-            <div className="flex items-start justify-between gap-4 py-3 first:pt-0 last:pb-0">
-              <div className="flex-1 min-w-0">
-                <label htmlFor={buddiesSwitchId} className="text-sm font-bold text-fg block">
-                  Suggest me to others
-                </label>
-                <div id={buddiesDescId} className="text-sm text-fg-muted mt-1 space-y-1 max-w-prose">
-                  <p>
-                    Other people who switched this on can see your name and what you have in
-                    common: topics you chose, your study level, and the part of the day you both
-                    usually study. The part of the day comes only from public rooms, from now on.
-                    You get suggestions too.
-                  </p>
-                  <p>
-                    It works while you share at least one thing above, because otherwise nobody
-                    could follow you.
-                  </p>
-                </div>
+                <Switch
+                  id={buddiesSwitchId}
+                  checked={buddiesOn}
+                  onCheckedChange={(next) => void toggle('buddies', next)}
+                  disabled={buddiesPending}
+                  aria-busy={buddiesPending}
+                  aria-describedby={buddiesDescId}
+                  label="Suggest me to others"
+                />
               </div>
-              <Switch
-                id={buddiesSwitchId}
-                checked={Boolean(buddiesOn)}
-                onCheckedChange={(next) => void toggle('buddies', next)}
-                disabled={buddiesPending}
-                aria-busy={buddiesPending}
-                aria-describedby={buddiesDescId}
-                label="Suggest me to others"
-              />
-            </div>
+            )}
           </div>
         </Card>
       )}

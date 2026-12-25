@@ -4,21 +4,31 @@ import type { HttpError } from '../../../lib/http';
 import { invalidateNoteLists, reportNote, setNoteConsent } from '../../../services/noteService';
 import { noteErrorText } from '../rules';
 
+export interface TakeBackResult {
+  ok: boolean;
+  message: string;
+}
+
 /** Take back and report, without loading the list of public notes. */
-export function usePublicNoteActions(onChanged: () => Promise<void> | void) {
+export function usePublicNoteActions(onChanged: (took: TakeBackResult) => Promise<void> | void) {
   const queryClient = useQueryClient();
 
   /** Returns the reason it did not work, or ''. */
   async function takeBack(noteId: string): Promise<string> {
+    let failure: HttpError | null = null;
     try {
       await setNoteConsent(noteId, false);
     } catch (error) {
-      if ((error as HttpError).code === 'NOTE_NOT_FOUND') await onChanged();
-      return noteErrorText(error);
+      failure = error as HttpError;
     }
+    // Also after a failure: the server may have saved it and lost only the answer.
     invalidateNoteLists(queryClient);
-    await onChanged();
-    return '';
+    await onChanged({
+      ok: !failure,
+      // What to say if the note leaves the screen.
+      message: failure?.code === 'NOTE_NOT_FOUND' ? noteErrorText(failure) : 'You took your words back.',
+    });
+    return failure ? noteErrorText(failure) : '';
   }
 
   async function submitReport(payload: NoteReportPayload) {
