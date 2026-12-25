@@ -1,5 +1,5 @@
 import type { NoteStatus } from '@nexus/contracts';
-import { type Database } from '../../../platform/db.ts';
+import type { Database } from '../../../platform/db.ts';
 type Id = { id: string };
 
 export type NoteRow = {

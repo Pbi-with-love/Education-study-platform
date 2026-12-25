@@ -1,5 +1,5 @@
 import type { BoardQuery, BoardPublish, BoardTarget } from '@nexus/contracts';
-import { type Database } from '../../../platform/db.ts';
+import type { Database } from '../../../platform/db.ts';
 type Id = { id: string };
 
 type BoardRow = { id: string; body: string; author: string | null; at: string };

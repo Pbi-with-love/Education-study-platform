@@ -1,4 +1,4 @@
-import { type Database } from '../../../platform/db.ts';
+import type { Database } from '../../../platform/db.ts';
 import { liveNotes, isPublic, type NoteRow } from './notes.ts';
 import { utcBoard } from './board.ts';
 type Id = { id: string };

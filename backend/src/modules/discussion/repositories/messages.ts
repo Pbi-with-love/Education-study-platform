@@ -1,4 +1,4 @@
-import { type Database } from '../../../platform/db.ts';
+import type { Database } from '../../../platform/db.ts';
 type Id = { id: string };
 
 export type Place = { roomId: string } | { groupId: string };
