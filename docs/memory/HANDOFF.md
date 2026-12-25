@@ -1,11 +1,13 @@
 # Handover: what is left, in order
 Writer: the lead of the moment (Claude Opus or Astra). A new lead starts here. How to work: `docs/agents/astra-lead.md` (Codex flow) or `CLAUDE.md`.
 
-## State (2026-12-25, 12:50)
+## State (2026-12-25, 14:45): HANDED OVER TO CODEX
+- **Claude has stopped and holds nothing open. Astra is the lead from now on** (user, 14:3x: "codex will handle the rest"). Claude commits and merges nothing until the user calls it back.
 - Orchestrator branch `Pbi-with-love/r1-foundation`. `main` is older (8d0dc67); push only when the user asks.
-- 16 of 34 insights are complete. All backend specs of the plan are reviewed.
-- Merged at 12:30: 045 posts (backend), 046 following, 047 question board, 057 new login and register pages. The full suites run now; the live check follows. Done by Claude; this line changes when it is finished.
-- The user stopped new specs after 047 and then gave the rest to Astra. Codex is out of quota until 2026-12-28 02:59.
+- 20 of 34 insights are complete. All specs up to 052, and 055, 055b, 056 and 057, are merged, except the three frontend specs below. The live check of 046, 047 and 057 passed.
+- Last full run (batch of 045, 046, 047, 057): typecheck, lint, build and contracts pass. Backend 1365 of 1366 (`group-week.test.ts` timed out, passed alone). e2e 134 passed, 2 timeouts in `groups.spec.ts` (passed alone), 89 skipped. Frontend after the last merge: 1454 of 1455 (`tests/notifications/bell.test.tsx` failed once, passed alone). Probably load; watch these three.
+- Who builds: the user's start command for Astra decides. It said backend by Codex, frontend by Neon and Hydrogen (`docs/agents/fe.md`); without that, Sol builds both.
+- The user's demo runs on ports 3100 and 4100 with the database `education_online_demo`; it serves this worktree. One browser, server or test database per agent: never use another agent's.
 
 ## Tasks
 1. **058 small faults from the live check and reviews (fe).** No spec file yet; write a short one.
@@ -13,6 +15,7 @@ Writer: the lead of the moment (Claude Opus or Astra). A new lead starts here. H
    - `features/groups` `GroupChat.tsx:233`, `pages/Group.tsx:337`: at 1440x900 the message field is about 23 px below the fold; from 768 to 1023 px an empty 64 px strip at the bottom.
    - `features/notes/NoteCard.tsx:7`: dates follow the browser language in an English page. One shared helper (`formatDateLabel` in `features/social/rules.ts`).
    - Admin: `pages/StudyRoom.tsx:114-122`: Back during the entry request still enters the room; "Look into this room" can be clicked again while joining, and each entry writes a log line. `app/AdminPages.tsx:19-22`: "Admin" stays if `/me` fails after giving up the role. A group message's report shows no place.
+   - From the last live check: the admin list calls a post report "Text" (`features/admin/rules.ts:64,82`); `SummaryView.tsx:39` has the same date fault as `NoteCard.tsx`; a board question with only an accepted answer shows the heading "Other answers" with nothing under it.
    - Tests from the reviews of 039 and 056: listed in `STATUS.md` under "Later".
 2. **048 posts (fe):** `docs/specs/048-fe-posts.md`. Insight S15. Needs 045 and 047 (merged). An entry in "About me" with a post needs `postVersion` and its own text.
 3. **053 weekly goal, challenge, ranking (fe):** `docs/specs/053-fe-challenge-and-ranking.md`. Insights E7, S8. After 048.
@@ -21,7 +24,7 @@ Writer: the lead of the moment (Claude Opus or Astra). A new lead starts here. H
    - `discussion/notes.ts`: someone who leaves a group and comes back shares the note again without being asked: clear the share flag on leaving.
    - `social`: a suspended person I removed is missing from `GET /removed` until reinstated, so the suspension can be guessed.
    - Account deleted while others are in the room: they see the old name until a reload (live event, then a small frontend change).
-6. **Live check** of 048, 053 and 054, then `STATUS.md`. Expected: 20 after 046 and 047, 21 after 048, 23 after 053, 27 after 054. 27 is the ceiling: E4, E10, E13, E14, E15, E16 and E18 need material, keys or decisions that do not exist.
+6. **Live check** of 048, 053 and 054, then `STATUS.md`. Now 20; expected 21 after 048, 23 after 053, 27 after 054. 27 is the ceiling: E4, E10, E13, E14, E15, E16 and E18 need material, keys or decisions that do not exist.
 
 The specs 048, 053 and 054 were written before 046, 047, 051 and 052 were built: check their facts against the code before the build.
 
