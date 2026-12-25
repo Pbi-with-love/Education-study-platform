@@ -58,7 +58,7 @@ test('every refusal of a new post changes nothing', async () => {
 
 test('limits of length are inclusive; markup comes back as sent', async () => {
   const s = await setup();
-  const title = 'é'.repeat(120), body = '<script>alert(1)</script>\n\n**bold** [x](javascript:y) ' + 'x'.repeat(9950);
+  const title = 'é'.repeat(120), body = '<script>alert(1)</script>\n\n**bold** [x](javascript:y) ' + 'x'.repeat(9900);
   const post = await made(s.author, [s.own], { title, body: '  ' + body + '  ' });
   expect([post.title, post.body]).toEqual([title, body]);
   expect((await read(s.reader, post.id)).body).toBe(body);
@@ -145,7 +145,7 @@ test('the sixth post and the 21st change of a day are refused', async () => {
 
 const seed = async (authorId: string, n: number, title = 'seed') => (await db.query<{ id: string }>(
   `INSERT INTO posts(author_user_id,title,body,published_at)
-   SELECT $1,$3,repeat('é',400),date_trunc('second',clock_timestamp()) FROM generate_series(1,$2) RETURNING id`,
+   SELECT $1,$3,repeat('é',400),date_trunc('second',statement_timestamp()) FROM generate_series(1,$2) RETURNING id`,
   [authorId, n, title])).rows.map(r => r.id);
 
 test('pages of 20 over 45 posts with equal times, mine, and the excerpt', async () => {

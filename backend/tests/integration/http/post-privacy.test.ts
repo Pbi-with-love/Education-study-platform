@@ -31,7 +31,7 @@ test('quotes name no room, group, question or asker', async () => {
   for (const who of [reader, speaker, g.b]) for (const path of ['/api/posts/' + post.id, '/api/posts/' + groupPost.id,
     '/api/posts', '/api/posts/notable', '/api/notes/about-me', '/api/notifications', '/api/social/feed', '/api/notes/public'])
     text += (await api.get(path).set(who.auth).expect(200)).text.replace(/"roomId":null|"groupId":null/g, '')
-      .replace(/"room":null|"group":null|"question":null/g, '');
+      .replace(/"(room|group|question)(Id)?":null|"messageId":null|"boardQuestionId":null/g, '');
   expect((await read(reader, post.id)).quotes).toHaveLength(2);
   expect((await read(reader, groupPost.id)).quotes).toHaveLength(1);
   for (const secret of secrets) expect(text, secret).not.toContain(secret);
