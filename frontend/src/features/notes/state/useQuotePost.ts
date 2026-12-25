@@ -7,6 +7,7 @@ export function useQuotePost(id: string) {
     queryFn: ({ signal }) => getPost(id, signal),
     gcTime: 0,
     staleTime: Infinity,
+    refetchOnMount: 'always',
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
     retry: false,

@@ -6,6 +6,7 @@ import { Button } from '../../components/ui/button';
 import { Card } from '../../components/ui/card';
 import { ConfirmDialog, type ConfirmResult } from '../../components/ui/confirm-dialog';
 import { errorText } from '../../lib/errors';
+import { uniqueById } from '../board';
 import { LoadFailed } from '../progress';
 import { NoteCard } from './NoteCard';
 import { NoteMenu } from './NoteMenu';
@@ -167,7 +168,7 @@ export const MyNotes: React.FC<MyNotesProps> = ({ myUserId }) => {
     );
   }
 
-  const notes = query.data?.pages.flatMap((page) => page.notes) ?? [];
+  const notes = uniqueById(query.data?.pages.flatMap((page) => page.notes) ?? []);
   const hasBackgroundError = query.isError || query.isFetchNextPageError;
 
   if (query.isError && notes.length === 0) {

@@ -4,7 +4,7 @@ import type { NotesAboutMeResponse } from '@nexus/contracts';
 import { Button } from '../../components/ui/button';
 import { Cover } from '../../components/ui/cover';
 import { DialogContent, DialogTitle } from '../../components/ui/dialog';
-import type { HttpError } from '../../lib/http';
+import { noteErrorCode } from './rules';
 import { LoadFailed } from '../progress';
 import type { NoteMutationResult } from './state/useNotes';
 import { useQuotePost } from './state/useQuotePost';
@@ -17,7 +17,7 @@ export function QuoteConsentDialog({
   item: NotesAboutMeResponse['notes'][number];
   busy: boolean;
   onClose: () => void;
-  onGone: () => void;
+  onGone: (message?: string) => void;
   onAgree: (version: number) => Promise<NoteMutationResult | undefined>;
   onCloseAutoFocus: (event: Event) => void;
 }) {
@@ -30,8 +30,9 @@ export function QuoteConsentDialog({
   const alertRef = useRef<HTMLParagraphElement>(null);
 
   useEffect(() => {
-    const code = (query.error as HttpError | null)?.code;
-    if (code === 'POST_NOT_FOUND' || code === 'NOTE_NOT_FOUND') onGone();
+    const code = noteErrorCode(query.error);
+    if (code === 'POST_NOT_FOUND') onGone();
+    if (code === 'NOTE_NOT_FOUND') onGone('This note is no longer there.');
   }, [query.error, onGone]);
 
   useEffect(() => {

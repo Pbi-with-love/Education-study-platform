@@ -6,7 +6,7 @@ import {
 import { MY_NOTES_QUERY_KEY, invalidateNoteLists } from '../../../services/noteService';
 import { isValidUuid, useFocusRefetch } from '../../board';
 import { errorText } from '../../../lib/errors';
-import type { HttpError } from '../../../lib/http';
+import { postErrorCode } from '../rules';
 
 export function usePost(id: string) {
   const client = useQueryClient();
@@ -17,7 +17,7 @@ export function usePost(id: string) {
     enabled: validId,
   });
   useFocusRefetch(query.refetch, false, validId);
-  const gone = !validId || (query.error as HttpError | null)?.code === 'POST_NOT_FOUND';
+  const gone = !validId || postErrorCode(query.error) === 'POST_NOT_FOUND';
   async function takeBackQuote(noteId: string, removed: boolean) {
     if (removed) {
       await client.cancelQueries({ queryKey: POSTS_QUERY_KEY });
@@ -26,8 +26,8 @@ export function usePost(id: string) {
         post: { ...current.post, quotes: current.post.quotes.filter((note) => note.id !== noteId) },
       });
     }
-    void client.invalidateQueries({ queryKey: POSTS_QUERY_KEY });
   }
+
   async function markHelpful(mark: boolean) {
     try {
       const result = await setPostHelpful(id, mark);

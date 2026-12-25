@@ -175,10 +175,10 @@ export const ReportDialog: React.FC<ReportDialogProps> = ({
       >
         <DialogTitle>{target.title}</DialogTitle>
 
-        <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4" noValidate>
-          <p className="bg-surface-2 rounded-xl p-3 text-sm text-fg line-clamp-4 break-words">
-            {target.previewText}
-          </p>
+        <form onSubmit={(e) => void handleSubmit(e)} className="min-w-0 space-y-4" noValidate>
+          <div className="bg-surface-2 rounded-xl p-3">
+            <p className="text-sm text-fg line-clamp-4 [overflow-wrap:anywhere]">{target.previewText}</p>
+          </div>
 
           <fieldset ref={fieldsetRef} className="space-y-2">
             <legend className="text-sm font-bold text-fg">Why are you reporting this?</legend>

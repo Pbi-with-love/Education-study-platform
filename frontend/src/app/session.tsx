@@ -2,6 +2,7 @@ import React, { createContext, useCallback, useContext, useEffect, useRef, useSt
 import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router';
 import { toast } from 'sonner';
+import { clearPostDraft, clearPostDraftsAfterLogout } from '../features/posts';
 import { afterRegister } from '../features/onboarding';
 import { SuspendedScreen, type RetryResult } from '../features/suspension';
 import { setAccessToken, setRefusalListener, type HttpError } from '../lib/http';
@@ -41,6 +42,7 @@ export const SessionProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   const [suspension, setSuspension] = useState<{ until: string | null } | null>(null);
 
+  const suspendedUserId = useRef<string | null>(null);
   const startedRef = useRef(false);
   const userIdRef = useRef<string | null>(null);
   userIdRef.current = currentUser?.id ?? null;
@@ -97,6 +99,7 @@ export const SessionProvider: React.FC<{ children: React.ReactNode }> = ({ child
         void reloadUser();
         return;
       }
+      suspendedUserId.current ??= userIdRef.current;
       toast.dismiss();
       void queryClient.cancelQueries();
       queryClient.clear();
@@ -115,7 +118,8 @@ export const SessionProvider: React.FC<{ children: React.ReactNode }> = ({ child
         const refreshed = await restoreSession();
         const me = await getMe();
         setCurrentUser(me.user || refreshed.user || null);
-      } catch {
+      } catch (error) {
+        if ((error as HttpError).status === 401) setAccessToken(null);
         setCurrentUser(null);
       } finally {
         setIsBootstrapping(false);
@@ -153,9 +157,11 @@ export const SessionProvider: React.FC<{ children: React.ReactNode }> = ({ child
   );
 
   const handleLogout = useCallback(async (): Promise<void> => {
+    const userId = userIdRef.current;
     try {
       await logout();
     } finally {
+      if (userId) clearPostDraft(userId);
       queryClient.clear();
       void navigate('/');
       setCurrentUser(null);
@@ -173,6 +179,7 @@ export const SessionProvider: React.FC<{ children: React.ReactNode }> = ({ child
   );
 
   const handleAccountDeleted = useCallback((): void => {
+    if (userIdRef.current) clearPostDraft(userIdRef.current);
     setAccessToken(null);
     void queryClient.cancelQueries();
     queryClient.clear();
@@ -188,6 +195,7 @@ export const SessionProvider: React.FC<{ children: React.ReactNode }> = ({ child
     try {
       const { user } = await restoreSession();
       setCurrentUser(user);
+      suspendedUserId.current = null;
       setSuspension(null);
       return 'in';
     } catch (error) {
@@ -199,6 +207,7 @@ export const SessionProvider: React.FC<{ children: React.ReactNode }> = ({ child
         replace: true,
         state: pathname === '/login' ? null : { from: `${pathname}${search}` },
       });
+      suspendedUserId.current = null;
       setSuspension(null);
       return 'in';
     }
@@ -210,6 +219,8 @@ export const SessionProvider: React.FC<{ children: React.ReactNode }> = ({ child
     } catch {
       return false;
     }
+    clearPostDraftsAfterLogout(suspendedUserId.current);
+    suspendedUserId.current = null;
     void navigate('/login', { replace: true });
     setSuspension(null);
     return true;

@@ -7,11 +7,11 @@ import { Card } from '../../components/ui/card';
 import { Input } from '../../components/ui/input';
 import { Label } from '../../components/ui/label';
 import { Textarea } from '../../components/ui/textarea';
-import type { HttpError } from '../../lib/http';
 import { uniqueById } from '../board';
+import { clearPostDraft, readPostDraft, writePostDraft } from './draft';
 import { MissingPost } from './PostView';
 import { NotePicker } from './NotePicker';
-import { joinNames, noteChoiceReason, postChanges, postFormError, postTextLength, quotedNames } from './rules';
+import { joinNames, noteChoiceReason, postChanges, postErrorCode, postFormError, postTextLength, quotedNames } from './rules';
 import { useNoteChoice } from './state/useNoteChoice';
 import { useWritePost } from './state/usePost';
 
@@ -19,15 +19,19 @@ export function PostForm({ userId, initialIds, post }: { userId: string; initial
   const navigate = useNavigate();
   const { publish, edit } = useWritePost();
   const [base] = useState(() => ({ title: post?.title ?? '', body: post?.body ?? '', noteIds: post?.notes?.map((note) => note.id) ?? [] }));
-  const choice = useNoteChoice(post ? base.noteIds : initialIds, !post);
-  const [title, setTitle] = useState(base.title);
-  const [body, setBody] = useState(base.body);
+  const [restored] = useState(() => post ? null : readPostDraft(userId));
+  const [kept, setKept] = useState(Boolean(restored));
+  const [draftIds] = useState(() => [...new Set([...initialIds, ...(restored?.noteIds ?? [])])].slice(0, 10));
+  const choice = useNoteChoice(post ? base.noteIds : draftIds, post?.notes ?? undefined);
+  const [title, setTitle] = useState(restored?.title ?? base.title);
+  const [body, setBody] = useState(restored?.body ?? base.body);
   const [gone, setGone] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const inFlight = useRef(false);
   const mounted = useRef(true);
   const alert = useRef<HTMLParagraphElement>(null);
+  const titleField = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     mounted.current = true;
@@ -37,12 +41,26 @@ export function PostForm({ userId, initialIds, post }: { userId: string; initial
     if (error) alert.current?.focus();
   }, [error]);
 
+  useEffect(() => {
+    if (!post) writePostDraft(userId, { title, body, noteIds: choice.ids });
+  }, [post, userId, title, body, choice.ids]);
+
+  function discard() {
+    clearPostDraft(userId);
+    setKept(false);
+    setTitle('');
+    setBody('');
+    setError('');
+    choice.reset();
+    titleField.current?.focus();
+  }
+
   const titleLength = postTextLength(title);
   const bodyLength = postTextLength(body);
   const attached = post?.notes ?? [];
   const attachedIds = attached.map((note) => note.id);
   const notes = uniqueById([...attached, ...choice.notes]);
-  const ids = choice.ids.filter((id) => !base.noteIds.includes(id) || attachedIds.includes(id));
+  const ids = choice.ids;
   const selected = notes.filter((note) => ids.includes(note.id));
   const added = selected.filter((note) => !attachedIds.includes(note.id));
   const names = quotedNames(added, userId);
@@ -62,17 +80,22 @@ export function PostForm({ userId, initialIds, post }: { userId: string; initial
     inFlight.current = true;
     setBusy(true);
     setError('');
+    const openedAt = window.history.state?.key;
+    const pathname = window.location.pathname;
     try {
       const saved = post
         ? await edit(post.id, changes)
         : await publish({ title: title.trim(), body: body.trim(), noteIds: ids });
       const asked = quotedNames(saved.notes?.filter((note) => note.publicStatus === 'asked') ?? [], userId).length;
       const published = asked ? `Published. ${asked} ${asked === 1 ? 'person was' : 'people were'} asked.` : 'Published.';
+      if (!post) clearPostDraft(userId, { title, body, noteIds: ids });
       toast.success(post ? 'Saved.' : published);
-      if (mounted.current) void navigate(`/posts/${saved.id}`, { replace: true, state: { focus: true } });
+      if (mounted.current && window.location.pathname === pathname && window.history.state?.key === openedAt) {
+        void navigate(`/posts/${saved.id}`, { replace: true, state: { focus: true } });
+      }
     } catch (failure) {
       if (!mounted.current) return;
-      if (post && (failure as HttpError).code === 'POST_NOT_FOUND') setGone(true);
+      if (post && postErrorCode(failure) === 'POST_NOT_FOUND') setGone(true);
       else setError(postFormError(failure, Boolean(post)));
     } finally {
       inFlight.current = false;
@@ -85,9 +108,15 @@ export function PostForm({ userId, initialIds, post }: { userId: string; initial
   return (
     <Card>
       <form className="space-y-4" onSubmit={(event) => void submit(event)}>
+        {kept && (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-surface-2 p-3">
+            <p role="status" className="text-sm text-fg-muted">We kept your unsaved text.</p>
+            <Button type="button" variant="secondary" disabled={busy} onClick={discard}>Discard</Button>
+          </div>
+        )}
         <div className="space-y-2">
           <Label htmlFor="post-title">Title</Label>
-          <Input id="post-title" value={title} onChange={(event) => setTitle(event.target.value)} disabled={busy}
+          <Input ref={titleField} id="post-title" value={title} onChange={(event) => setTitle(event.target.value)} disabled={busy}
             aria-invalid={titleLength > 120} aria-describedby="post-title-count" />
           <p id="post-title-count" className={titleLength > 120 ? 'text-sm text-danger' : 'text-sm text-fg-muted'}>
             {titleLength} of 120{titleLength > 120 ? '. Use at most 120 characters.' : ''}
@@ -105,7 +134,7 @@ export function PostForm({ userId, initialIds, post }: { userId: string; initial
             <p>Plain text: it shows exactly as you type it.</p>
           </div>
         </div>
-        <NotePicker choice={{ ...choice, ids }} notes={notes} postId={post?.id} disabled={busy} />
+        <NotePicker choice={choice} notes={notes} postId={post?.id} disabled={busy} />
         {!post && <p className="text-sm text-fg-muted">Everyone signed in to Nexus can read this at once, with your name.</p>}
         {removed && <p className="text-sm text-fg-muted">Quotes you take out leave the post.</p>}
         {post && changes.noteIds?.length === 0 && <p className="text-sm text-fg-muted">Keep at least one note in the post.</p>}

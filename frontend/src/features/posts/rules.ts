@@ -47,3 +47,7 @@ export function postChanges(base: CreatePostPayload, current: CreatePostPayload)
   }
   return changed;
 }
+
+export function postErrorCode(error: unknown): unknown {
+  return (error as { code?: unknown } | null)?.code;
+}

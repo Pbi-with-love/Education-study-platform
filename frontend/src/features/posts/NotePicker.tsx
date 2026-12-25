@@ -1,8 +1,8 @@
+import { Loader2 } from 'lucide-react';
 import type { Note } from '@nexus/contracts';
 import { Button } from '../../components/ui/button';
 import { formatDateLabel } from '../../lib/date';
 import { contributorName } from '../notes';
-import { LoadFailed } from '../progress';
 import { noteChoiceReason } from './rules';
 import type { useNoteChoice } from './state/useNoteChoice';
 
@@ -27,7 +27,12 @@ export function NotePicker({
           {missingCount === 1 ? '1 note is no longer there.' : `${missingCount} notes are no longer there.`}
         </p>
       )}
-      {query.isPending && <p role="status" className="text-sm text-fg-muted">Loading notes.</p>}
+      {query.isPending && (
+        <div role="status" className="flex items-center justify-center gap-2 py-4 text-sm text-fg-muted">
+          <Loader2 className="animate-spin" size={20} aria-hidden="true" />
+          Loading notes.
+        </div>
+      )}
       {query.data && !notes.length && (
         <p className="text-sm text-fg-muted">You need at least one note. Pin a message in a room or a group chat first.</p>
       )}
@@ -37,7 +42,7 @@ export function NotePicker({
             const checked = ids.includes(note.id);
             const reason = noteChoiceReason(note, postId);
             return (
-              <label key={note.id} className="flex min-h-11 items-start gap-3 p-3 rounded-lg hover:bg-surface-2">
+              <label key={note.id} className="flex min-h-11 items-start gap-3 p-3 rounded-lg has-[input:enabled]:hover:bg-surface-2">
                 <input
                   type="checkbox"
                   checked={checked}
@@ -58,11 +63,11 @@ export function NotePicker({
         </div>
       )}
       {query.isError ? (
-        <LoadFailed
-          message="Try again."
-          isRetrying={query.isFetching}
-          onRetry={() => void (query.isFetchNextPageError ? query.fetchNextPage() : query.refetch())}
-        />
+        <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-danger-tint p-3 text-sm text-danger">
+          <span>Could not load this.</span>
+          <Button type="button" variant="secondary" disabled={query.isFetching}
+            onClick={() => void (query.isFetchNextPageError ? query.fetchNextPage() : query.refetch())}>Try again</Button>
+        </div>
       ) : query.hasNextPage && (
         <Button type="button" variant="secondary" disabled={disabled || query.isFetching} onClick={() => void query.fetchNextPage()}>
           {query.isFetchingNextPage ? 'Loading...' : 'Load more'}

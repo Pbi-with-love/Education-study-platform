@@ -47,7 +47,9 @@ export function PostView({ id, userId, focus }: { id: string; userId: string; fo
   const [marking, setMarking] = useState(false);
   const markInFlight = useRef(false);
   const moveFocus = useRef(false);
-  const [shown, setShown] = useState(false);
+  const [shownVersion, setShownVersion] = useState<number>();
+  const helpfulAlert = useRef<HTMLParagraphElement>(null);
+  const covered = post?.isCovered;
   const hasPost = Boolean(post);
   const hasHelpful = Boolean(post?.canMark || post?.isMarked);
 
@@ -61,6 +63,13 @@ export function PostView({ id, userId, focus }: { id: string; userId: string; fo
       article.current?.focus();
     }
   }, [hasHelpful, marking]);
+
+  useEffect(() => {
+    if (!covered) setShownVersion(undefined);
+  }, [covered]);
+  useEffect(() => {
+    if (helpfulError) helpfulAlert.current?.focus();
+  }, [helpfulError]);
 
   async function toggleHelpful() {
     if (!post || markInFlight.current) return;
@@ -116,7 +125,7 @@ export function PostView({ id, userId, focus }: { id: string; userId: string; fo
     </div>
   );
   const count = post ? helpfulText(post.helpfulCount) : '';
-  const notes = post && (!post.isCovered || shown) && (
+  const notes = post && (!post.isCovered || shownVersion === post.version) && (
     <>
       {post.notes !== null ? (
         <section className="space-y-4" aria-labelledby="post-notes">
@@ -180,7 +189,7 @@ export function PostView({ id, userId, focus }: { id: string; userId: string; fo
               ]} />
             </div>
             {post.isCovered ? (
-              <Cover text="Reported by several people." buttonLabel="Show anyway" onShow={() => setShown(true)}>{body}</Cover>
+              <Cover key={post.version} text="Reported by several people." buttonLabel="Show anyway" onShow={() => setShownVersion(post.version)}>{body}</Cover>
             ) : body}
             {(hasHelpful || count) && (
               <div className="flex flex-wrap items-center gap-3">
@@ -189,7 +198,7 @@ export function PostView({ id, userId, focus }: { id: string; userId: string; fo
                 {count && <p className="text-xs text-fg-muted">{count}</p>}
               </div>
             )}
-            {helpfulError && <p role="alert" className="rounded-xl bg-danger-tint p-3 text-sm text-danger">{helpfulError}</p>}
+            {helpfulError && <p ref={helpfulAlert} tabIndex={-1} role="alert" className="rounded-xl bg-danger-tint p-3 text-sm text-danger">{helpfulError}</p>}
           </Card>
           {notes}
           <ConfirmDialog open={dialog === 'delete'} title="Delete post?"
