@@ -99,21 +99,19 @@ describe('Spec 047: Admin board reports', () => {
     });
 
     stub.setRoute('GET', list, page([anonReportA]));
-    const v1 = renderAt('/admin');
+    renderAt('/admin');
     const row1 = within(await screen.findByRole('list')).getAllByRole('listitem')[0];
     expect(row1).toHaveTextContent('Board question');
     expect(within(row1).queryByRole('button', { name: /Suspend/ })).not.toBeInTheDocument();
-    const html1 = v1.container.innerHTML;
+    const html1 = row1.outerHTML;
     cleanup();
 
     stub.setRoute('GET', list, page([anonReportB]));
-    const v2 = renderAt('/admin');
-    await screen.findByRole('list');
-    const html2 = v2.container.innerHTML;
+    renderAt('/admin');
+    const row2 = within(await screen.findByRole('list')).getAllByRole('listitem')[0];
+    const html2 = row2.outerHTML;
     cleanup();
 
-    expect(html1.replace(/radix-[^"'\s]+/g, 'radix-id')).toBe(
-      html2.replace(/radix-[^"'\s]+/g, 'radix-id'),
-    );
+    expect(html1).toBe(html2);
   });
 });

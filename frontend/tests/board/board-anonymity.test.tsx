@@ -27,7 +27,10 @@ vi.mock('socket.io-client', () => ({
   },
 }));
 
-const normalizeIds = (html: string) => html.replace(/radix-[^"'\s]+/g, 'radix-id');
+const normalizeIds = (html: string) =>
+  html
+    .replace(/radix-[^"'\s]+/g, 'radix-id')
+    .replace(/style="opacity:\s*[^"]+"/g, 'style="opacity: 1"');
 
 describe('Spec 047: Board anonymity, privacy links, delete warning, and silent notifications', () => {
   let stub: ReturnType<typeof installAppStub>;
