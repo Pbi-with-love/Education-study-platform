@@ -10,14 +10,18 @@ const del = (a:Account,path:string,b:Account) => api.delete(base+path+'/'+b.user
 
 import { room, patch, pinned, say } from '../../helpers/notes.ts';
 
-async function pair(){
-  const a=await register(),b=await register(),c=await register();
-  for(const who of [a,b]) await share(who,{notes:true}).expect(200);
+async function buddySetup(a:Account,b:Account){
   const topic=(await db.query("INSERT INTO topics(slug,name) VALUES(gen_random_uuid(),'Study') RETURNING id")).rows[0].id;
   await db.query("UPDATE user_profiles SET topic_ids=ARRAY[$1::uuid] WHERE user_id=ANY($2)",[topic,[a.user.id,b.user.id]]);
   for(const who of [a,b]) await api.put(base+'buddies').set(who.auth).send({on:true}).expect(200);
   for(const who of [a,b]) expect((await get(who,'buddies')).buddies.people).toHaveLength(1);
   await del(a,'buddies',b).expect(200);
+}
+
+async function pair(){
+  const a=await register(),b=await register(),c=await register();
+  for(const who of [a,b]) await share(who,{notes:true}).expect(200);
+  await buddySetup(a,b);
   await follow(a,b).expect(200);
   await follow(b,a).expect(200);
   await del(b,'followers',c).expect(200);
@@ -53,12 +57,16 @@ test('suspensions hide profiles, counts, both directions, removed and feed',asyn
     expect((await get(a,path))[path==='feed'?'items':'people']).toEqual([]);
   expect((await get(a,'people/'+a.user.id)).profile.counts).toEqual({following:0,followers:0});
   await api.get(base+'people/'+b.user.id).set(a.auth).expect(404);
-  const topic=(await db.query("INSERT INTO topics(slug,name) VALUES(gen_random_uuid(),'Study') RETURNING id")).rows[0].id;
-  await db.query("UPDATE user_profiles SET topic_ids=ARRAY[$1::uuid] WHERE user_id=ANY($2)",[topic,[a.user.id,b.user.id]]);
-  for(const who of [a,b]) await api.put(base+'buddies').set(who.auth).send({on:true}).expect(200);
-  for(const who of [a,b]) expect((await get(who,'buddies')).buddies.people).toHaveLength(1);
-  await del(a,'buddies',b).expect(200);
   await follow(a,b).expect(404);
   await db.query("UPDATE users SET status='active' WHERE id=$1",[b.user.id]);
   expect((await get(b,'removed')).people).toEqual([]);
+});
+
+test('suspension hides a buddy while the opposite dismissal stays private',async()=>{
+  const a=await register(),b=await register();
+  for(const who of [a,b]) await share(who,{notes:true}).expect(200);
+  await buddySetup(a,b);
+  await db.query("UPDATE users SET status='suspended' WHERE id=$1",[a.user.id]);
+  expect((await get(b,'buddies')).buddies.people).toEqual([]);
+  await api.put(base+'buddies').set(a.auth).send({on:true}).expect(403);
 });
