@@ -108,7 +108,7 @@ export function WeekGoal({ groupId, owner }: { groupId: string; owner: boolean }
           <form className="space-y-4" onSubmit={(event) => { event.preventDefault(); void submit(minutes); }}>
             <div className="space-y-2">
               <Label htmlFor={id}>Minutes per week</Label>
-              <Input ref={field} id={id} inputMode="numeric" value={value}
+              <Input ref={field} id={id} inputMode="numeric" value={value} readOnly={Boolean(busyKey)}
                 aria-invalid={Boolean(error)}
                 aria-describedby={error ? `${id}-error` : undefined}
                 onChange={(event) => { setValue(event.target.value); setError(''); }}
