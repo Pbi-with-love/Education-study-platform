@@ -1,7 +1,7 @@
 import type { Note, NoteStatus } from '@nexus/contracts';
 import { errorText } from '../../lib/errors';
 
-export type NoteActionId = 'share_group' | 'share_private' | 'make_public' | 'stop_public' | 'delete';
+export type NoteActionId = 'share_group' | 'share_private' | 'make_public' | 'stop_public' | 'write_post' | 'delete';
 
 export interface NoteActionItem {
   id: NoteActionId;
@@ -48,6 +48,9 @@ export function noteActions(note: Note, _myUserId: string): NoteActionItem[] {
     actions.push({ id: 'make_public', label: 'Make public', opensDialog: true });
   }
 
+  if (!note.post && note.publicStatus !== 'declined' && note.contributor.userId !== null) {
+    actions.push({ id: 'write_post', label: 'Write a post with this' });
+  }
   actions.push({ id: 'delete', label: 'Delete note', destructive: true, opensDialog: true });
   return actions;
 }
@@ -82,4 +85,15 @@ export function publicNoteAction(
   return note.contributor.userId === myUserId
     ? { id: 'take_back', label: 'Take back' }
     : { id: 'report', label: 'Report', opensDialog: true };
+}
+
+export function quoteStateText(note: Pick<Note, 'contributor' | 'publicStatus'>): string {
+  if (note.contributor.userId === null) return "This account was deleted. Readers don't see these words.";
+  const name = contributorName(note.contributor);
+  switch (note.publicStatus) {
+    case 'agreed': return 'Readers see this.';
+    case 'asked': return `Waiting for ${name} to agree. Readers don't see this yet.`;
+    case 'declined': return `${name} does not want this to be public. Readers don't see it.`;
+    case 'none': return "You stopped showing this. Readers don't see it.";
+  }
 }

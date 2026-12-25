@@ -10,11 +10,13 @@ export function PublicNoteCard({
   note,
   myUserId,
   header,
+  showPinner = true,
   onChanged,
 }: {
   note: PublicNote;
   myUserId: string;
   header?: ReactNode;
+  showPinner?: boolean;
   /** After any answer to a take back, a failed one too. */
   onChanged: (took: TakeBackResult) => Promise<void> | void;
 }) {
@@ -44,7 +46,7 @@ export function PublicNoteCard({
         body={note.body}
         saidAt={note.saidAt}
         contributor={note.contributor}
-        pinnedBy={note.pinnedBy}
+        pinnedBy={showPinner ? note.pinnedBy : null}
         error={error}
         menu={
           <ActionsMenu

@@ -22,12 +22,12 @@ export function usePublicNoteActions(onChanged: (took: TakeBackResult) => Promis
       failure = error as HttpError;
     }
     // Also after a failure: the server may have saved it and lost only the answer.
-    invalidateNoteLists(queryClient);
     await onChanged({
       ok: !failure,
       // What to say if the note leaves the screen.
       message: failure?.code === 'NOTE_NOT_FOUND' ? noteErrorText(failure) : 'You took your words back.',
     });
+    invalidateNoteLists(queryClient);
     return failure ? noteErrorText(failure) : '';
   }
 

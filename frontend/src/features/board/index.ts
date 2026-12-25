@@ -24,3 +24,4 @@ export {
   type QuestionMenuResult,
   type TopicChoice,
 } from './rules';
+export { useFocusRefetch } from './state/useFocusRefetch';

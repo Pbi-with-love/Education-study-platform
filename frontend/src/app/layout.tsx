@@ -49,7 +49,8 @@ function getScreenFromPath(pathname: string, isAdmin: boolean): ScreenId {
     matchPath('/people/:userId', pathname) ||
     matchPath('/board', pathname) ||
     matchPath('/board/mine', pathname) ||
-    matchPath('/board/:id', pathname)
+    matchPath('/board/:id', pathname) ||
+    matchPath('/posts/*', pathname)
   ) {
     return 'people';
   }

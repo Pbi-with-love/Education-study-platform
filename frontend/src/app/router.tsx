@@ -22,6 +22,8 @@ import Notes from '../pages/Notes';
 import Onboarding from '../pages/Onboarding';
 import People from '../pages/People';
 import Person from '../pages/Person';
+import Post from '../pages/Post';
+import PostEditor from '../pages/PostEditor';
 import Profile from '../pages/Profile';
 import SessionSummary from '../pages/SessionSummary';
 import Settings from '../pages/Settings';
@@ -208,6 +210,16 @@ const NotesRoute: React.FC = () => {
       myDisplayName={currentUser?.displayName || currentUser?.username || 'Deleted user'}
     />
   );
+};
+
+const PostRoute: React.FC = () => {
+  const { currentUser } = useSession();
+  return <Post userId={currentUser?.id ?? ''} />;
+};
+
+const PostEditorRoute: React.FC = () => {
+  const { currentUser } = useSession();
+  return <PostEditor userId={currentUser?.id ?? ''} />;
 };
 
 const PeopleRoute: React.FC = () => {
@@ -411,6 +423,8 @@ export const AppRouter: React.FC = () => (
         <Route path="/groups" element={<GroupsRoute />} />
         <Route path="/groups/:groupId" element={<GroupRoute />} />
         <Route path="/notes" element={<NotesRoute />} />
+        <Route path="/posts/new" element={<PostEditorRoute />} />
+        <Route path="/posts/:id" element={<PostRoute />} />
         <Route path="/people" element={<PeopleRoute />} />
         <Route path="/people/:userId" element={<PersonRoute />} />
         <Route path="/board" element={<Board />} />
