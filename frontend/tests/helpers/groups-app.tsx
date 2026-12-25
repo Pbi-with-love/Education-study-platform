@@ -53,6 +53,8 @@ export function installGroupsApp(initial: Partial<GroupServer> = {}) {
   api.setRoute('GET', `${at}/room`, () => ok({ room: server.room }));
   api.setRoute('GET', `${at}/last-session`, () => ok({ lastSession: server.lastSession }));
   api.setRoute('GET', `${at}/streak`, () => ok({ streak: server.streak }));
+  api.setRoute('GET', `${at}/messages`, () => ok({ messages: [], hasMore: false }));
+  api.setRoute('GET', `${at}/reports`, () => ok({ reports: [] }));
   return { api, server };
 }
 

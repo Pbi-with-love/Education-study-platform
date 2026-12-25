@@ -54,14 +54,13 @@ describe('the page', () => {
     expect(await screen.findByRole('heading', { level: 2, name: 'DSA Club' })).toBeInTheDocument();
   });
 
-  it('has header, study room, last session and members, in this order', async () => {
+  it('has header, study room and members, and hides last session when there is none', async () => {
     app = installGroupsApp({ streak: { weeks: 1, thisWeek: true, timeZone: 'Asia/Ho_Chi_Minh' } });
     await open();
     expect(await screen.findByText('1 week in a row')).toBeInTheDocument();
-    expect(headings()).toEqual(['Study room', 'Last session', 'Members']);
+    expect(headings()).toEqual(['Study room', 'Members']);
     expect(screen.getByText('3 of 12 members')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Open the study room' })).toBeEnabled();
-    expect(screen.getByText('No session yet. The last one shows up here.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Invite' })).toBeInTheDocument();
   });
 
@@ -76,9 +75,9 @@ describe('the page', () => {
   });
 
   it.each([
-    ['room', 'Could not load this.', 'No session yet. The last one shows up here.'],
+    ['room', 'Could not load this.', 'No streak yet.'],
     ['last-session', 'Could not load this.', 'No streak yet.'],
-    ['streak', 'Could not load the streak.', 'No session yet. The last one shows up here.'],
+    ['streak', 'Could not load the streak.', 'Open the study room'],
   ])('lets %s fail alone', async (part, failure, other) => {
     app = installGroupsApp();
     app.api.setRoute('GET', `${at}/${part}`, refuse(500, 'INTERNAL'));

@@ -235,9 +235,10 @@ describe('members', () => {
   });
 
   it.each([
-    ['owner', 'Maya Chen', ['Make owner', 'Remove as moderator', 'Remove from group']],
-    ['owner', 'Sam Lee', ['Make owner', 'Make moderator', 'Remove from group']],
-    ['moderator', 'Sam Lee', ['Remove from group']],
+    ['owner', 'Maya Chen', ['Make owner', 'Remove as moderator', 'Remove from group', 'Report']],
+    ['owner', 'Sam Lee', ['Make owner', 'Make moderator', 'Remove from group', 'Report']],
+    ['moderator', 'Sam Lee', ['Remove from group', 'Report']],
+    ['member', 'Maya Chen', ['Report']],
   ] as const)('offers a %s only their tools for %s', async (role, name, items) => {
     list(role);
     await userEvent.setup().click(screen.getByRole('button', { name: `Actions for ${name}` }));
@@ -246,9 +247,9 @@ describe('members', () => {
 
   it.each([
     ['owner', ['Alex Rivera']],
-    ['moderator', ['Alex Rivera', 'Maya Chen']],
-    ['member', ['Alex Rivera', 'Maya Chen', 'Sam Lee']],
-  ] as const)('gives a %s no menu where there is nothing to do', (role, names) => {
+    ['moderator', ['Alex Rivera']],
+    ['member', ['Alex Rivera']],
+  ] as const)('gives a %s no menu for themselves', (role, names) => {
     list(role);
     for (const name of names) {
       expect(screen.queryByRole('button', { name: `Actions for ${name}` })).not.toBeInTheDocument();
