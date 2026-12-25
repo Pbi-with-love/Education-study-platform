@@ -42,6 +42,13 @@ export function createIdentityModule({
     async requireAccount(userId: string, tx: Database) {
       if (!(await repo.within(tx).keepAccount(userId)).rowCount) throw new AppError('UNAUTHENTICATED');
     },
+    async notificationSettings(userIds: string[], tx?: Database) {
+      const { rows } = await (tx ? repo.within(tx) : repo).notificationPreferences(userIds);
+      return new Map(rows.map(row => [row.user_id, row.preferences]));
+    },
+    async saveNotificationSettings(userId: string, partial: Record<string, boolean | undefined>) {
+      await repo.saveNotificationPreferences(userId, partial);
+    },
     topicIds: onboarding.topicIds,
     ...createHttp(auth, { ...profile, onboarding }, config.nodeEnv === 'production', ensureRedis, logger, accounts),
     authenticateSocket: auth.authenticateSocket,

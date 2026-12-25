@@ -102,7 +102,7 @@ export function createRoomService({
   groups,
 }: {
   repo: RoomRepository;
-  groups: Pick<Groups, 'members' | 'isMember' | 'lock' | 'group' | 'requireMember'>;
+  groups: Pick<Groups, 'members' | 'isMember' | 'lock' | 'group' | 'requireMember' | 'placesFor'>;
   hasPass?: (userId: string, roomId: string, tx?: Database) => Promise<boolean>;
   identity: Pick<Identity, 'checkEntryAccount' | 'requireAccount' | 'publicProfiles' | 'topicIds'>;
   sessions: RoomSessions;

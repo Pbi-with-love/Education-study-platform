@@ -14,7 +14,7 @@ export function createApp({
   roomRoutes,
   sessionRoutes,
   userRoutes,
-  topicRoutes,
+  topicRoutes, notificationRoutes,
 }: {
   logger: import('../platform/logger.ts').Logger;
   allowedOrigin: string;
@@ -29,6 +29,7 @@ export function createApp({
   sessionRoutes: Router;
   userRoutes: Router[];
   topicRoutes: Router;
+  notificationRoutes: Router;
 }) {
   const app = express();
   app.use(traceRequests(logger));
@@ -76,6 +77,8 @@ export function createApp({
   app.use('/api/sessions', mount, authenticate, json, sessionRoutes);
   app.use('/api/users', mount, authenticate, json, ...userRoutes);
   app.use('/api/topics', mount, authenticate, json, topicRoutes);
+
+  app.use('/api/notifications', mount, authenticate, json, notificationRoutes);
 
   app.use(errorHandler(logger));
   return app;

@@ -491,3 +491,31 @@ export interface AdminAction {
   actor: Person | null; targetType: 'user'|'room'|'report'|'message'|'question'; targetId: string | null;
   targetUser: Person | null; reportId: string | null; reason: string; createdAt: string; expiresAt: string | null;
 }
+
+export type NotificationType = 'mention' | 'question_answered' | 'answer_accepted' | 'group_session_started' | 'group_invited';
+export const notificationsQuerySchema = z.object({ before: z.guid().toLowerCase().optional() });
+export const readNotificationsSchema = z.union([
+  z.strictObject({ ids: z.array(z.guid().toLowerCase()).min(1).max(100) }),
+  z.strictObject({ all: z.literal(true) }),
+]);
+export const notificationSettingsSchema = z.strictObject({
+  mention: z.boolean(), question_answered: z.boolean(), answer_accepted: z.boolean(),
+  group_session_started: z.boolean(), group_invited: z.boolean(),
+}).partial();
+/** It never holds text of a message. */
+export interface Notification {
+  id: string;
+  type: NotificationType;
+  createdAt: string;
+  isRead: boolean;
+  actor: Person | null;
+  room: { id: string; slug: string; title: string } | null;
+  group: { id: string; name: string; icon: GroupIcon; color: GroupColor } | null;
+  messageId: string | null;
+  questionId: string | null;
+  noteId: string | null;
+  boardQuestionId: string | null;
+}
+export interface NotificationsResponse { ok: true; notifications: Notification[]; hasMore: boolean; unread: number }
+export interface ReadNotificationsResponse { ok: true; unread: number }
+export interface NotificationSettingsResponse { ok: true; settings: Record<NotificationType, boolean> }

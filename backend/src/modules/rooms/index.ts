@@ -1,4 +1,4 @@
-import type { Pool } from '../../platform/db.ts';
+import type { Database, Pool } from '../../platform/db.ts';
 import type { Pipeline } from '../../platform/pipeline.ts';
 import type { Access } from './policy.ts';
 export { canSend, type Access } from './policy.ts';
@@ -34,6 +34,14 @@ export function createRoomsModule({
   } = service;
   return {
     mentionable: service.mentionable,
+    // The rooms among these that the person is still in: host, active member or member of its group.
+    async placesFor(userId: string, roomIds: string[], tx?: Database) {
+      const rows = roomIds.length ? (await (tx ? repo.within(tx) : repo).places(userId, roomIds)).rows : [];
+      const groups = await deps.groups.placesFor(userId, rows.flatMap(row => row.groupId ?? []), tx);
+      return new Map(rows.filter(row => row.isHost || (row.status !== 'banned'
+        && (row.status === 'active' || !!(row.groupId && groups.get(row.groupId)?.isMember))))
+        .map(({ id, slug, title }) => [id, { id, slug, title }]));
+    },
     entrySlug: service.entrySlug, allRooms: service.allRooms, closeByAdmin: service.closeByAdmin,
     account: createRoomAccount(repo, deps.sessions, deps.announceClosed),
     ...createHttp(service, createTopicService({ repo }), createReportService(repo, deps.identity, reportedContent, deps.groups)),
