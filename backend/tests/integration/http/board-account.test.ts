@@ -55,15 +55,20 @@ test('group, room and source may disappear', async () => {
   expect(await read()).toEqual(before);
 });
 
-test('a suspended asker and answerer are not named', async () => {
+test('suspension does not show on the board: asker and answerer keep name and picture', async () => {
   const {asker,writer,other,url,id,reply} = await setup();
-  await db.query('UPDATE board_questions SET is_anonymous=false WHERE id=$1',[id]);
   await reply().expect(201);
   await db.query("UPDATE users SET status='suspended' WHERE id=ANY($1)",[[asker.user.id,writer.user.id]]);
-  const nobody = {userId:null,displayName:'Deleted user',avatarUrl:null};
-  const detail = (await api.get(url).set(other.auth).expect(200)).body;
-  expect(detail).toMatchObject({question:{author:nobody},answers:[{author:nobody}]});
-  const listed = (await api.get(path).set(other.auth).expect(200)).body.questions;
-  for (const data of [detail,listed])
-    for (const who of [asker,writer]) expect(JSON.stringify(data)).not.toContain(who.user.id);
+  const named = (who: typeof asker) => ({userId:who.user.id,displayName:'Ada',avatarUrl:expect.any(String)});
+  const read = async () => ({
+    detail: (await api.get(url).set(other.auth).expect(200)).body,
+    listed: (await api.get(path).set(other.auth).expect(200)).body.questions.find((q:{id:string})=>q.id===id),
+  });
+  const anonymous = await read();
+  expect(anonymous.detail).toMatchObject({question:{author:null},answers:[{author:named(writer)}]});
+  expect(anonymous.listed.author).toBeNull();
+  await db.query('UPDATE board_questions SET is_anonymous=false WHERE id=$1',[id]);
+  const open = await read();
+  expect(open.detail).toMatchObject({question:{author:named(asker)},answers:[{author:named(writer)}]});
+  expect(open.listed.author).toEqual(named(asker));
 });

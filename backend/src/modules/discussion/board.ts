@@ -10,7 +10,7 @@ import { canPublish, canRemoveAnswer, isCovered, senderOf } from './policy.ts';
 import type { BoardAnswerRow, BoardQuestionRow, DiscussionRepository } from './repository.ts';
 
 export type BoardPorts = {
-  identity: Pick<Identity, 'publicProfiles'|'suspendedIds'|'requireAccount'>;
+  identity: Pick<Identity, 'publicProfiles'|'requireAccount'>;
   rooms: Pick<Rooms, 'placesFor'|'primaryTopics'|'listedTopicIds'|'topicsByIds'|'reportCounts'>;
   sessions: Pick<Sessions, 'openSessionIds'>;
 };
@@ -48,8 +48,7 @@ export function createBoardService(repo: DiscussionRepository, { identity, rooms
     const accepted = await client.acceptedAnswers(questions.flatMap(q=>q.acceptedId ?? []));
     const rows = [...questions,...answers,...accepted];
     const ids = [...new Set(rows.flatMap(r=>r.author ?? []))];
-    const suspended = await identity.suspendedIds(ids,tx);
-    const people = await identity.publicProfiles(ids.filter(id=>!suspended.has(id)),tx);
+    const people = await identity.publicProfiles(ids,tx);
     const counts = await rooms.reportCounts(rows.map(r=>r.id),tx);
     const topics = await rooms.topicsByIds(questions.map(q=>q.topicId),false,tx);
     function contributor(id: string | null) {

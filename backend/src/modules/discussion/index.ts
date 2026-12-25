@@ -32,7 +32,7 @@ export function createDiscussionModule({
   groups: Groups;
   emitToUsers: ReturnType<typeof createEmitToUsers>;
   io: RoomServer;
-  identity: BoardPorts['identity'];
+  identity: BoardPorts['identity'] & Pick<Identity, 'suspendedIds'>;
   rooms: BoardPorts['rooms'] & NotePorts['rooms'] & Pick<Rooms, 'roomTitles' | 'publicRoomIds' | 'memberRoles' | 'lockRoom' | 'mentionable'>;
   sessions: BoardPorts['sessions'] & Pick<Sessions, 'lockCurrentSession' | 'lockDiscussion' | 'controller' | 'rhythm'>;
 }) {
