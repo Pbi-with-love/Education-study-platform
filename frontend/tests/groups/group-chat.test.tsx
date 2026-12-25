@@ -344,9 +344,15 @@ describe('Spec 039: Group chat', () => {
           senderUserId: maya.userId,
           senderName: maya.displayName,
         }),
+        makeGroupMessage({
+          id: 'm-reported',
+          body: 'Buy my course',
+          senderUserId: sam.userId,
+          senderName: sam.displayName,
+        }),
       ],
       reports: [
-        makeGroupReport({ id: 'r-1', targetType: 'message', targetId: 'm-owner', reportedUser: sam }),
+        makeGroupReport({ id: 'r-1', targetType: 'message', targetId: 'm-reported', reportedUser: sam }),
       ],
     });
 

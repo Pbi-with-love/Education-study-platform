@@ -1,3 +1,4 @@
+import { E2E_ORIGIN } from './origin';
 import type { Page } from '@playwright/test';
 import type { Buddies, Buddy, FollowEntry, Person, Sharing, SocialProfile } from '@nexus/contracts';
 import type { SocialFeedItem } from '../../src/features/social/rules';
@@ -157,7 +158,7 @@ export async function installSocialMock(page: Page, state: SocialState = emptySo
     const method = request.method();
     const [, , , area, id] = url.pathname.split('/');
     const headers = {
-      'access-control-allow-origin': 'http://127.0.0.1:3100',
+      'access-control-allow-origin': E2E_ORIGIN,
       'access-control-allow-credentials': 'true',
       'access-control-allow-methods': 'GET,PUT,DELETE,OPTIONS',
       'access-control-allow-headers': 'Content-Type,Authorization',

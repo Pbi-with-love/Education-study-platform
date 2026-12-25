@@ -1,3 +1,4 @@
+import { E2E_ORIGIN } from './helpers/origin';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import {
@@ -23,7 +24,7 @@ async function signIn(page: Page) {
       status: 200,
       contentType: 'application/json',
       headers: {
-        'access-control-allow-origin': 'http://127.0.0.1:3100',
+        'access-control-allow-origin': E2E_ORIGIN,
         'access-control-allow-credentials': 'true',
         'access-control-allow-headers': 'Content-Type,Authorization',
       },
@@ -195,3 +196,44 @@ for (const size of [PHONE, DESKTOP]) {
     await assertSound(page);
   });
 }
+
+test('Spec 058 AC6: lone accepted answer hides "Other answers" heading; multiple answers keep it', async ({
+  page,
+}) => {
+  await page.setViewportSize(DESKTOP);
+  const state = filledBoardState();
+  const acceptedOnlyQ = state.questions[0];
+  const accepted = makeBoardAnswer({
+    id: BOARD_A2_ID,
+    body: 'Sole accepted answer.',
+    author: contributorSam,
+    isAccepted: true,
+    isMine: false,
+  });
+  acceptedOnlyQ.acceptedAnswer = accepted;
+  acceptedOnlyQ.answerCount = 1;
+  state.answersByQuestion[acceptedOnlyQ.id] = [accepted];
+  await installBoardMock(page, state);
+
+  await page.goto(`/board/${acceptedOnlyQ.id}`);
+  await expect(page.getByText('Sole accepted answer.')).toBeVisible();
+  await expect(page.getByText('Accepted answer', { exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Other answers' })).toHaveCount(0);
+  await expect(page.getByText('No answers yet.')).toHaveCount(0);
+  await assertSound(page);
+
+  // Add a second answer -> "Other answers" heading appears
+  const second = makeBoardAnswer({
+    id: '22222222-2222-4222-8222-222222222299',
+    body: 'Additional perspective.',
+    author: contributorSam,
+    isAccepted: false,
+    isMine: false,
+  });
+  acceptedOnlyQ.answerCount = 2;
+  state.answersByQuestion[acceptedOnlyQ.id] = [accepted, second];
+  await page.reload();
+  await expect(page.getByText('Additional perspective.')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Other answers' })).toBeVisible();
+  await assertSound(page);
+});

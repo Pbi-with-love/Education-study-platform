@@ -1,3 +1,4 @@
+import { E2E_ORIGIN } from './helpers/origin';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import {
@@ -18,7 +19,7 @@ import { installMockApi } from './helpers/mock-api';
 const WCAG_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
 
 const CORS_HEADERS = {
-  'access-control-allow-origin': 'http://127.0.0.1:3100',
+  'access-control-allow-origin': E2E_ORIGIN,
   'access-control-allow-credentials': 'true',
 };
 

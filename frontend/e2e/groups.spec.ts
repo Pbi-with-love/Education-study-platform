@@ -1,3 +1,4 @@
+import { E2E_ORIGIN } from './helpers/origin';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -131,7 +132,7 @@ test('create, invite, hand over and leave by keyboard', async ({ page }) => {
   await atAllSizes(page, 'invite');
   await dialog.getByRole('button', { name: 'Create invite link' }).click();
   await expect(dialog.getByRole('textbox', { name: 'Invite link' })).toHaveValue(
-    `http://127.0.0.1:3100${PATH}?invite=${inviteCode}`,
+    `${E2E_ORIGIN}${PATH}?invite=${inviteCode}`,
   );
   await dialog.getByRole('textbox', { name: 'Username' }).fill('@liwei');
   await page.keyboard.press('Enter');
@@ -257,7 +258,7 @@ test('a refused link and a room that opens through the preview', async ({ page }
     route.fulfill({
       status: 404,
       headers: {
-        'access-control-allow-origin': 'http://127.0.0.1:3100',
+        'access-control-allow-origin': E2E_ORIGIN,
         'access-control-allow-credentials': 'true',
       },
       contentType: 'application/json',

@@ -1,3 +1,4 @@
+import { E2E_ORIGIN } from './helpers/origin';
 import fs from 'node:fs';
 import path from 'node:path';
 import AxeBuilder from '@axe-core/playwright';
@@ -26,7 +27,7 @@ async function signIn(page: Page) {
       status: 200,
       contentType: 'application/json',
       headers: {
-        'access-control-allow-origin': 'http://127.0.0.1:3100',
+        'access-control-allow-origin': E2E_ORIGIN,
         'access-control-allow-credentials': 'true',
         'access-control-allow-headers': 'Content-Type,Authorization',
       },

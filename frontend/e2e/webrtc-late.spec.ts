@@ -1,3 +1,4 @@
+import { E2E_ORIGIN } from './helpers/origin';
 import { expect, test, type Browser, type Page, type WebSocketRoute } from '@playwright/test';
 import type { LiveParticipant } from '@nexus/contracts';
 import { joinFromLobby } from './helpers/entry';
@@ -137,7 +138,7 @@ type Relay = ReturnType<typeof createRelay>;
 
 async function openTab(browser: Browser, relay: Relay, user: User, { silent = false } = {}) {
   const context = await browser.newContext({
-    baseURL: 'http://127.0.0.1:3100',
+    baseURL: E2E_ORIGIN,
     permissions: ['camera', 'microphone'],
   });
   const page = await context.newPage();
@@ -152,7 +153,7 @@ async function openTab(browser: Browser, relay: Relay, user: User, { silent = fa
       status: 200,
       contentType: 'application/json',
       headers: {
-        'access-control-allow-origin': 'http://127.0.0.1:3100',
+        'access-control-allow-origin': E2E_ORIGIN,
         'access-control-allow-credentials': 'true',
       },
       body: JSON.stringify(auth),

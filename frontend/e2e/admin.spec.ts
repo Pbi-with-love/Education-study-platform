@@ -149,3 +149,25 @@ test('a user at /admin sees "Page not found" and loads no admin code', async ({ 
   await expect(page.getByRole('heading', { name: 'Page not found' })).toBeVisible();
   expect(asked.filter((url) => /AdminPages|adminService|features\/admin|pages\/admin|\/api\/admin/.test(url))).toEqual([]);
 });
+
+test('Spec 058 (056): admin navigation Tab order and axe check', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await installAdminApi(page);
+  await page.goto('/admin');
+  await expect(page.getByRole('heading', { level: 2, name: 'Reports' })).toBeVisible();
+  await check(page);
+
+  const nav = page.getByRole('navigation', { name: 'Admin' });
+  const reportsLink = nav.getByRole('link', { name: 'Reports' });
+  await reportsLink.focus();
+  await expect(reportsLink).toBeFocused();
+
+  await page.keyboard.press('Tab');
+  await expect(nav.getByRole('link', { name: 'People' })).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(nav.getByRole('link', { name: 'Rooms' })).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(nav.getByRole('link', { name: 'Log' })).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('tab', { name: 'Open' })).toBeFocused();
+});
