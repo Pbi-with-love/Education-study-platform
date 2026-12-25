@@ -154,3 +154,8 @@ Stretch target 25 of 34 insights by morning, run on the normal cycle without ask
 - Live connection (037): 14 older test files give both sockets one fake (`createFakeSocketPool`).
 - Explore (030): a skipped onboarding does not invalidate `['rooms']` (the 5 s refetch covers it). The anonymity UI test only proves the page adds nothing.
 - e2e: a filter matching the worktree folder name runs the whole suite; pass `e2e/<name>.spec.ts`.
+- 25/12: batch merged into r1-foundation: 035 notifications (7517c82) and 036 notes (c56af49), migrations 0021 and 0022. Both built by Claude Sonnet, each reviewed PASS by the `reviewer` (Opus); 035 failed once (no access recheck for `question_answered` and `answer_accepted`), fixed and passed. Insights stay 12 of 34 until the frontends 040 and 041 are merged.
+- USER ACTION: migrations 0021 and 0022 also have to run on the remote database.
+- Next BE round: a pinner who leaves a group and comes back shares the note again without being asked (`discussion/notes.ts`: clear the share flag on leaving) (036).
+- Notes (036): the 20-a-day request limit is in process memory. Notifications (035): `notification:new` goes out before the commit, so a failed commit can give a double live notice; one name lookup per receiver (at most 11).
+- Account deleted while others are in the room: they see the old name on its messages until a reload (needs a live event and a frontend update).
