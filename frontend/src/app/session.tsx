@@ -105,6 +105,7 @@ export const SessionProvider: React.FC<{ children: React.ReactNode }> = ({ child
     clearPreferences();
     void navigate('/', { replace: true });
     setCurrentUser(null);
+    window.scrollTo(0, 0);
     toast('Your account was deleted.');
   }, [navigate, queryClient]);
 

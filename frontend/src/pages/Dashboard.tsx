@@ -127,6 +127,7 @@ const Dashboard: React.FC<DashboardProps> = ({ currentUser, onFindRoom }) => {
             {metricsFailed ? (
               <LoadFailed
                 title="Study Velocity"
+                icon={<Activity className="text-accent shrink-0" size={20} aria-hidden="true" />}
                 message={errorText(metricsQuery.error)}
                 onRetry={() => void metricsQuery.refetch()}
                 isRetrying={metricsQuery.isFetching}
@@ -139,7 +140,7 @@ const Dashboard: React.FC<DashboardProps> = ({ currentUser, onFindRoom }) => {
                       <Activity className="text-accent shrink-0" size={20} aria-hidden="true" />
                       Study Velocity
                     </h3>
-                    <p className="text-sm text-fg-muted">Minutes per day, this week</p>
+                    <p className="text-sm text-fg-muted">Minutes per day, last seven days</p>
                   </div>
                   <StudyChart days={metrics ? metrics.weeklyMinutes : null} />
                 </Card>

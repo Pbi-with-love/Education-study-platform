@@ -20,7 +20,7 @@ export function StudyChart({ days }: StudyChartProps) {
             className="flex items-center gap-3 sm:h-full sm:flex-1 sm:flex-col sm:justify-end sm:gap-2"
           >
             <div className="h-3 w-12 rounded-full bg-surface-3 sm:hidden" />
-            <div className="h-2 flex-1 rounded-full bg-surface-3 sm:w-full sm:h-24" />
+            <div className="h-2 flex-1 rounded-full bg-surface-3 sm:flex-none sm:w-full sm:h-24 sm:rounded-t-xl sm:rounded-b-none" />
             <div className="h-3 w-16 rounded-full bg-surface-3 sm:w-8" />
           </div>
         ))}
@@ -52,7 +52,7 @@ export function StudyChart({ days }: StudyChartProps) {
               />
             )}
           </div>
-          <span className="order-3 w-20 shrink-0 text-right text-xs text-fg tabular-nums sm:order-1 sm:w-auto sm:text-center">
+          <span className="order-3 w-20 shrink-0 text-right text-xs leading-4 text-fg tabular-nums sm:order-1 sm:h-8 sm:w-auto sm:flex sm:items-end sm:justify-center sm:text-center">
             {formatMinutes(item.minutes)}
           </span>
         </li>

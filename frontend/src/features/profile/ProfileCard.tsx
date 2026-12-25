@@ -1,4 +1,5 @@
 import React from 'react';
+import { Loader2 } from 'lucide-react';
 import { Button } from '../../components/ui/button';
 import { Card } from '../../components/ui/card';
 
@@ -15,6 +16,8 @@ interface ProfileCardProps {
   streak: ProfileStat;
   studyTime: ProfileStat;
   achievements: ProfileStat;
+  onRetryMetrics?: () => void;
+  isRetryingMetrics?: boolean;
   onEditClick?: () => void;
   onSettingsClick?: () => void;
 }
@@ -27,6 +30,8 @@ const ProfileCard: React.FC<ProfileCardProps> = ({
   streak,
   studyTime,
   achievements,
+  onRetryMetrics,
+  isRetryingMetrics = false,
   onEditClick,
   onSettingsClick,
 }) => {
@@ -63,8 +68,21 @@ const ProfileCard: React.FC<ProfileCardProps> = ({
         ))}
       </div>
 
+      {onRetryMetrics && (
+        <Button
+          type="button"
+          variant="secondary"
+          onClick={onRetryMetrics}
+          disabled={isRetryingMetrics}
+          className="w-full"
+        >
+          {isRetryingMetrics && <Loader2 size={16} className="animate-spin" aria-hidden="true" />}
+          Try again
+        </Button>
+      )}
+
       {(onEditClick || onSettingsClick) && (
-        <div className="space-y-2">
+        <div className="flex flex-col gap-2">
           {onEditClick && (
             <Button type="button" variant="default" onClick={onEditClick} className="w-full">
               Edit Neural Profile

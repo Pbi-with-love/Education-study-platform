@@ -22,6 +22,27 @@ export function canSave(answer: OnboardingDraft): boolean {
   );
 }
 
+export interface TopicOption {
+  id: string;
+  slug: string;
+  name: string;
+}
+
+export function mergeTopicOptions(
+  allTopics: readonly TopicOption[] | undefined,
+  savedTopics: readonly TopicOption[] | undefined,
+): readonly TopicOption[] | null {
+  if (!allTopics) return null;
+  const base = allTopics.map((topic) => ({
+    id: topic.id,
+    slug: topic.slug,
+    name: topic.name,
+  }));
+  const seen = new Set(base.map((topic) => topic.id));
+  const extra = (savedTopics ?? []).filter((topic) => !seen.has(topic.id));
+  return extra.length > 0 ? [...base, ...extra] : base;
+}
+
 export function afterRegister(target: string): { to: string; state?: { from: string } } {
   if (target.startsWith('/rooms/')) {
     return { to: target };

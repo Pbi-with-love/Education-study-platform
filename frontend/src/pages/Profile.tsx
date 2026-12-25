@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { BrainCircuit } from 'lucide-react';
-import type { AuthUser, UserProfileResponse } from '@nexus/contracts';
+import { Activity, BrainCircuit, Trophy } from 'lucide-react';
+import type { AuthUser, UpdateProfilePayload, UserProfileResponse } from '@nexus/contracts';
 import { Page, PageHeader } from '../components/layout/Page';
 import { Card } from '../components/ui/card';
 import {
@@ -77,6 +77,7 @@ const Profile: React.FC<ProfileProps> = ({ currentUser, onOpenSummary, onOpenSet
 
   const [editOpen, setEditOpen] = useState(false);
   const [editForm, setEditForm] = useState<EditProfileForm>(EMPTY_FORM);
+  const [initialEditForm, setInitialEditForm] = useState<EditProfileForm>(EMPTY_FORM);
   const [editError, setEditError] = useState('');
   const [editSaving, setEditSaving] = useState(false);
 
@@ -84,7 +85,12 @@ const Profile: React.FC<ProfileProps> = ({ currentUser, onOpenSummary, onOpenSet
     setEditSaving(true);
     setEditError('');
     try {
-      const result = await updateUserProfile(editForm);
+      const diff: UpdateProfilePayload = {};
+      if (editForm.displayName !== initialEditForm.displayName) diff.displayName = editForm.displayName;
+      if (editForm.username !== initialEditForm.username) diff.username = editForm.username;
+      if (editForm.headline !== initialEditForm.headline) diff.headline = editForm.headline;
+      if (editForm.bio !== initialEditForm.bio) diff.bio = editForm.bio;
+      const result = await updateUserProfile(diff);
       let hadPrev = false;
       queryClient.setQueryData<UserProfileResponse>(userProfileQueryOptions.queryKey, (prev) => {
         if (!prev) return undefined;
@@ -161,15 +167,21 @@ const Profile: React.FC<ProfileProps> = ({ currentUser, onOpenSummary, onOpenSet
                 state: achievementsState,
                 value: achievements ? String(achievements.length) : undefined,
               }}
+              onRetryMetrics={
+                metricsState === 'failed' ? () => void metricsQuery.refetch() : undefined
+              }
+              isRetryingMetrics={metricsQuery.isFetching}
               onEditClick={
                 profile
                   ? () => {
-                      setEditForm({
+                      const nextForm: EditProfileForm = {
                         displayName: profile.displayName || '',
                         username: profile.username || '',
                         headline: profile.headline || '',
                         bio: profile.bio || '',
-                      });
+                      };
+                      setEditForm(nextForm);
+                      setInitialEditForm(nextForm);
                       setEditError('');
                       setEditOpen(true);
                     }
@@ -196,19 +208,21 @@ const Profile: React.FC<ProfileProps> = ({ currentUser, onOpenSummary, onOpenSet
         </div>
 
         <div className="space-y-6 min-w-0">
-          <section className="space-y-4">
-            <h3 className="text-xl font-display font-bold text-fg flex items-center gap-2">
-              <BrainCircuit className="text-accent shrink-0" size={20} aria-hidden="true" />
-              Topics
-            </h3>
+          <section>
             {skillsFailed ? (
               <LoadFailed
+                title="Topics"
+                icon={<BrainCircuit className="text-accent shrink-0" size={20} aria-hidden="true" />}
                 message={errorText(skillsQuery.error)}
                 onRetry={() => void skillsQuery.refetch()}
                 isRetrying={skillsQuery.isFetching}
               />
             ) : (
-              <TopicMinutes skills={skills} />
+              <TopicMinutes
+                title="Topics"
+                icon={<BrainCircuit className="text-accent shrink-0" size={20} aria-hidden="true" />}
+                skills={skills}
+              />
             )}
           </section>
 
@@ -216,6 +230,7 @@ const Profile: React.FC<ProfileProps> = ({ currentUser, onOpenSummary, onOpenSet
             <section>
               <LoadFailed
                 title="Achievements"
+                icon={<Trophy className="text-accent shrink-0" size={20} aria-hidden="true" />}
                 message={errorText(achievementsQuery.error)}
                 onRetry={() => void achievementsQuery.refetch()}
                 isRetrying={achievementsQuery.isFetching}
@@ -229,6 +244,7 @@ const Profile: React.FC<ProfileProps> = ({ currentUser, onOpenSummary, onOpenSet
             <section>
               <LoadFailed
                 title="Activity Feed"
+                icon={<Activity className="text-accent shrink-0" size={20} aria-hidden="true" />}
                 message={errorText(feedQuery.error)}
                 onRetry={() => void feedQuery.refetch()}
                 isRetrying={feedQuery.isFetching}

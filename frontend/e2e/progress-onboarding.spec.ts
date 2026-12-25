@@ -78,15 +78,41 @@ test.describe('Spec 030: Progress, onboarding and settings', () => {
 
     await page.getByRole('button', { name: 'Save' }).click();
 
-    // 2. Explore with Sort control
+    // 2. Explore with Sort control at 1440 and 375
     await expect(page.getByRole('heading', { name: 'Study rooms' })).toBeVisible();
     await expect(page.getByRole('combobox', { name: 'Sort' })).toBeVisible();
     await assertClean(page, 'explore@1440');
     await snap(page, 'explore-1440');
 
-    // 3. Dashboard filled at 1440, 1024, 375 (bars have no transition under reduced motion)
+    await page.setViewportSize({ width: 375, height: 812 });
+    await assertClean(page, 'explore@375');
+    await snap(page, 'explore-375');
+    await page.setViewportSize({ width: 1440, height: 900 });
+
+    // 3. Dashboard loading & failed states axe clean
+    let releaseMetrics!: () => void;
+    const metricsGate = new Promise<void>((resolve) => {
+      releaseMetrics = resolve;
+    });
+    await page.route('http://127.0.0.1:4999/api/users/metrics', async (route) => {
+      await metricsGate;
+      await route.fulfill({
+        status: 500,
+        contentType: 'application/json',
+        headers: CORS_HEADERS,
+        body: JSON.stringify({ ok: false, code: 'INTERNAL', message: 'Metrics down' }),
+      });
+    });
     await page.locator('button', { hasText: 'Dashboard' }).first().click();
     await expect(page.getByText('Weekly Wrap')).toBeVisible();
+    await assertClean(page, 'dashboard-loading@1440');
+
+    releaseMetrics();
+    await expect(page.getByText('Could not load this.')).toBeVisible();
+    await assertClean(page, 'dashboard-failed@1440');
+
+    await page.unroute('http://127.0.0.1:4999/api/users/metrics');
+    await page.getByRole('button', { name: 'Try again' }).click();
     await expect(page.getByText('6 h')).toBeVisible();
 
     const barTransition = await page
@@ -106,7 +132,7 @@ test.describe('Spec 030: Progress, onboarding and settings', () => {
     await assertClean(page, 'dashboard-filled@375');
     await snap(page, 'dashboard-375');
 
-    // 4. Dashboard empty
+    // 4. Dashboard empty at 1440 and 375
     await page.route('http://127.0.0.1:4999/api/users/metrics', (route) =>
       route.fulfill({
         status: 200,
@@ -131,6 +157,11 @@ test.describe('Spec 030: Progress, onboarding and settings', () => {
     await assertClean(page, 'dashboard-empty@1440');
     await snap(page, 'dashboard-empty-1440');
 
+    await page.setViewportSize({ width: 375, height: 812 });
+    await assertClean(page, 'dashboard-empty@375');
+    await snap(page, 'dashboard-empty-375');
+    await page.setViewportSize({ width: 1440, height: 900 });
+
     // 5. Profile at 1440, 1024, 375
     await page.unroute('http://127.0.0.1:4999/api/users/metrics');
     await page.goto('/profile');
@@ -153,6 +184,20 @@ test.describe('Spec 030: Progress, onboarding and settings', () => {
     await assertClean(page, 'settings@375');
     await snap(page, 'settings-375');
 
+    // Delete dialog at 375 px
+    await page.getByRole('button', { name: 'Delete account...' }).click();
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await assertClean(page, 'delete-dialog@375');
+    await snap(page, 'delete-dialog-375');
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).not.toBeVisible();
+    // Focus returns to the trigger and leaves the page scrolled; the screenshots start at the top.
+    await expect(page.getByRole('button', { name: 'Delete account...' })).toBeFocused();
+    await page.evaluate(() => {
+      (document.activeElement as HTMLElement | null)?.blur();
+      window.scrollTo(0, 0);
+    });
+
     await page.setViewportSize({ width: 1024, height: 900 });
     await assertClean(page, 'settings@1024');
     await snap(page, 'settings-1024');
@@ -161,18 +206,21 @@ test.describe('Spec 030: Progress, onboarding and settings', () => {
     await assertClean(page, 'settings@1440');
     await snap(page, 'settings-1440');
 
-    // 6. Delete dialog: wrong password then right password -> Landing with toast
-    await page.getByRole('button', { name: 'Delete account...' }).click();
+    // 6. Delete dialog by keyboard: open with Enter, wrong password, then right password -> Landing
+    const deleteTrigger = page.getByRole('button', { name: 'Delete account...' });
+    await deleteTrigger.focus();
+    await page.keyboard.press('Enter');
     await expect(page.getByRole('dialog')).toBeVisible();
     await assertClean(page, 'delete-dialog@1440');
     await snap(page, 'delete-dialog-1440');
 
-    await page.getByLabel('Password').fill('wrong');
-    await page.getByRole('button', { name: 'Delete my account' }).click();
+    await page.keyboard.type('wrong');
+    await page.keyboard.press('Enter');
     await expect(page.getByText('The password is not correct.')).toBeVisible();
+    await expect(page.getByLabel('Password')).toBeFocused();
 
-    await page.getByLabel('Password').fill('password123');
-    await page.getByRole('button', { name: 'Delete my account' }).click();
+    await page.keyboard.type('password123');
+    await page.keyboard.press('Enter');
     await expect(page.getByText('Your account was deleted.')).toBeVisible();
     await expect(page).toHaveURL(/\/$/);
   });

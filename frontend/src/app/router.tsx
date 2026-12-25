@@ -1,10 +1,13 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { Zap } from 'lucide-react';
 import { Navigate, Outlet, Route, Routes, matchPath, useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
+import { toast } from 'sonner';
 import { Button } from '../components/ui/button';
 import { Card } from '../components/ui/card';
 import { useRoom } from '../features/room';
-import { getPreference } from '../lib/preferences';
+import { errorText } from '../lib/errors';
+import type { HttpError } from '../lib/http';
+import { clearPreferences, getPreference } from '../lib/preferences';
 import { deleteAccount } from '../services/accountService';
 import Dashboard from '../pages/Dashboard';
 import Explore from '../pages/Explore';
@@ -173,18 +176,70 @@ const OnboardingRoute: React.FC = () => {
   return <Onboarding onDone={() => void navigate(returnTarget, { replace: true })} />;
 };
 
+const DELETE_TIMEOUT_MS = 30_000;
+
 const SettingsRoute: React.FC = () => {
   const { setAccountClosing } = useRoom();
-  const { handleAccountDeleted } = useSession();
+  const { handleAccountDeleted, handleSessionLost } = useSession();
+  const navigate = useNavigate();
+  const mountedRef = useRef(true);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
 
   const handleDeleteAccount = async (password: string): Promise<void> => {
     setAccountClosing(true);
+    const controller = new AbortController();
+    let timedOut = false;
+    let timer: number | undefined;
+
+    const timeoutPromise = new Promise<never>((_, reject) => {
+      timer = window.setTimeout(() => {
+        timedOut = true;
+        controller.abort();
+        reject(new Error('timeout'));
+      }, DELETE_TIMEOUT_MS);
+    });
+
     try {
-      await deleteAccount(password);
+      await Promise.race([deleteAccount(password, controller.signal), timeoutPromise]);
+      window.clearTimeout(timer);
       handleAccountDeleted();
     } catch (error) {
+      window.clearTimeout(timer);
+
+      const err: HttpError = timedOut
+        ? Object.assign(
+            new Error(
+              'We did not get an answer in time. It is unknown whether your account was deleted. You can try again.',
+            ),
+            { code: 'DELETE_TIMEOUT' },
+          )
+        : (error as HttpError);
+
+      // A retry after a lost answer: the account may be gone, so keep quiet and leave nothing behind.
+      if (err?.status === 401 || err?.code === 'UNAUTHENTICATED') {
+        clearPreferences();
+        handleSessionLost('Your session has ended. Please log in again.');
+        void navigate('/login', { replace: true });
+        return;
+      }
       setAccountClosing(false);
-      throw error;
+
+      if (!mountedRef.current) {
+        toast.error(
+          errorText(err, {
+            RATE_LIMITED: 'Too many tries. Wait 15 minutes and try again.',
+          }),
+        );
+        return;
+      }
+
+      throw err;
     }
   };
 

@@ -36,13 +36,15 @@ export function StatCard({
       )}
 
       {state === 'failed' && (
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-sm text-fg-muted">Not loaded</span>
+        <div className="space-y-2">
+          <p className="text-sm text-fg-muted">Not loaded</p>
           {onRetry && (
-            <Button type="button" variant="ghost" onClick={onRetry} disabled={isRetrying}>
-              {isRetrying && <Loader2 size={16} className="animate-spin" aria-hidden="true" />}
-              Try again
-            </Button>
+            <div>
+              <Button type="button" variant="ghost" onClick={onRetry} disabled={isRetrying}>
+                {isRetrying && <Loader2 size={16} className="animate-spin" aria-hidden="true" />}
+                Try again
+              </Button>
+            </div>
           )}
         </div>
       )}

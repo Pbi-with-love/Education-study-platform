@@ -4,6 +4,7 @@ import type { Room } from '@nexus/contracts';
 import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
 import { Card } from '../../components/ui/card';
+import { counted } from '../progress';
 
 interface ActiveRoomsSectionProps {
   query: string;
@@ -28,7 +29,7 @@ const ActiveRoomsSection: React.FC<ActiveRoomsSectionProps> = ({
       </h3>
       {query && filteredRooms.length > 0 && (
         <span className="text-xs text-fg-subtle">
-          {filteredRooms.length} result{filteredRooms.length !== 1 ? 's' : ''}
+          {counted(filteredRooms.length, 'result')}
         </span>
       )}
     </div>
@@ -67,11 +68,7 @@ const ActiveRoomsSection: React.FC<ActiveRoomsSectionProps> = ({
                   Hosted by {room.hostName || 'Nexus member'}
                   {room.topic && <span> · {room.topic}</span>}
                   {room.participantCount > 0 && (
-                    <span>
-                      {' '}
-                      · {room.participantCount} active learner
-                      {room.participantCount !== 1 ? 's' : ''}
-                    </span>
+                    <span> · {counted(room.participantCount, 'active learner')}</span>
                   )}
                 </p>
               </div>
