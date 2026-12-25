@@ -3,8 +3,7 @@ import type { FormEvent } from 'react';
 import { AlertCircle, CheckCircle2, Send } from 'lucide-react';
 import type { Question } from '@nexus/contracts';
 import { Button } from '../../../../components/ui/button';
-import { Input } from '../../../../components/ui/input';
-import { Label } from '../../../../components/ui/label';
+import { ChatInput, MessageText, type MentionCandidate } from '../../../chat';
 import { formatTime } from '../../format';
 import { ROOM_MESSAGES } from '../../state/messages';
 import type { OlderState, OutboxMessage, RoomMessage } from '../../state/roomReducer';
@@ -12,6 +11,8 @@ import { LOCKED_CHAT_TEXT } from '../../constants';
 
 interface AnswerListProps {
   question: Question;
+  currentUserId?: string;
+  mentionCandidates?: readonly MentionCandidate[];
   answers: RoomMessage[];
   loadedCount: number;
   pendingAnswers: OutboxMessage[];
@@ -32,6 +33,8 @@ interface AnswerListProps {
 
 export const AnswerList: React.FC<AnswerListProps> = ({
   question,
+  currentUserId,
+  mentionCandidates = [],
   answers,
   loadedCount,
   pendingAnswers,
@@ -164,7 +167,11 @@ export const AnswerList: React.FC<AnswerListProps> = ({
                   </span>
                 </div>
                 <p className="text-sm text-fg whitespace-pre-wrap break-words [overflow-wrap:anywhere]">
-                  {answer.body}
+                  <MessageText
+                    body={answer.body}
+                    mentions={answer.mentions}
+                    currentUserId={currentUserId}
+                  />
                 </p>
                 {canAcceptAnswer && (
                   <Button
@@ -254,16 +261,14 @@ export const AnswerList: React.FC<AnswerListProps> = ({
             {isOwnAnonymous && (
               <p className="text-xs text-warning">This answer shows your name.</p>
             )}
-            <Label htmlFor={`answer-input-${question.id}`} className="sr-only">
-              Write an answer
-            </Label>
             <div className="flex items-center gap-2">
-              <Input
+              <ChatInput
                 id={`answer-input-${question.id}`}
+                label="Write an answer"
                 value={draft}
-                onChange={(e) => setDraft(e.target.value)}
+                onChange={setDraft}
+                mentionCandidates={mentionCandidates}
                 placeholder="Write an answer..."
-                className="flex-1 min-w-0"
               />
               <Button
                 type="submit"

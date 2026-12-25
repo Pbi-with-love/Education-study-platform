@@ -5,7 +5,7 @@ import { Button } from '../../../../components/ui/button';
 import { formatTime } from '../../format';
 import type { ContentAction, Role } from '../../state/moderation';
 import type { OlderState, OutboxMessage, RoomMessage } from '../../state/roomReducer';
-import { ContentMenu } from '../../../chat';
+import { ContentMenu, type MentionCandidate } from '../../../chat';
 import { AnswerList } from './AnswerList';
 
 interface QuestionCardProps {
@@ -34,6 +34,8 @@ interface QuestionCardProps {
   cardRef?: (el: HTMLElement | null) => void;
   answersButtonRef?: (el: HTMLButtonElement | null) => void;
   myRole?: Role;
+  currentUserId?: string;
+  mentionCandidates?: readonly MentionCandidate[];
   onQuestionAction?: (
     action: ContentAction,
     question: Question,
@@ -67,6 +69,8 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
   cardRef,
   answersButtonRef,
   myRole = 'member',
+  currentUserId,
+  mentionCandidates = [],
   onQuestionAction,
 }) => {
   const localAnswersBtnRef = useRef<HTMLButtonElement | null>(null);
@@ -159,6 +163,8 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
         <div hidden={!isExpanded}>
           <AnswerList
             question={question}
+            currentUserId={currentUserId}
+            mentionCandidates={mentionCandidates}
             answers={answers}
             loadedCount={loadedCount}
             pendingAnswers={pendingAnswers}

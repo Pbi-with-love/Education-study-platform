@@ -16,6 +16,7 @@ const at = (groupId: string) => `/api/groups/${encodeURIComponent(groupId)}`;
 const send = <T = unknown>(path: string, method: string, body?: object): Promise<T> =>
   http<T>(path, { method, ...(body ? { body: JSON.stringify(body) } : {}) });
 
+export const getGroup = (groupId: string) => http<GroupResponse>(at(groupId));
 export const createGroup = (payload: CreateGroupPayload) =>
   send<GroupResponse>('/api/groups', 'POST', payload);
 export const updateGroup = (groupId: string, payload: Partial<CreateGroupPayload>) =>

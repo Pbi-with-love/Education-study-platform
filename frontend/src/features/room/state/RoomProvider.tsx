@@ -8,7 +8,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import type {
   AuthUser,
@@ -25,7 +25,9 @@ import type {
 } from '@nexus/contracts';
 import { getAccessToken, refreshSession } from '../../../lib/http';
 import { disconnectSocket, getSocket, type TypedSocket } from '../../../lib/socket';
+import { getGroup } from '../../../services/groupService';
 import { getMessages, joinRoom, leaveRoom } from '../../../services/roomService';
+import { idsIn, type MentionCandidate } from '../../chat';
 import { VIEWERS_SEE_VIDEO } from '../constants';
 import { useLocalMedia } from '../media/useLocalMedia';
 import { useWebRtc } from '../media/useWebRtc';
@@ -78,6 +80,7 @@ interface RoomContextValue {
   timer: PomodoroState | null;
   formattedPomodoroTime: string;
   participants: RoomParticipant[];
+  mentionCandidates: MentionCandidate[];
   visibleCount: number;
   connectedCount: number;
   goalsByUserId: Record<string, Goal[]>;
@@ -627,10 +630,16 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
       body: string,
       clientMessageId: string,
       questionId: string | null = null,
+      mentionIds?: string[],
     ) => {
-      const payload = questionId
-        ? { roomId, sessionId, body, questionId, clientMessageId }
-        : { roomId, sessionId, body, clientMessageId };
+      const payload = {
+        roomId,
+        sessionId,
+        body,
+        ...(questionId ? { questionId } : {}),
+        ...(mentionIds && mentionIds.length > 0 ? { mentionIds } : {}),
+        clientMessageId,
+      };
       void conn.send('chat:send', payload, { silent: true }).then((res) => {
         retryingIdsRef.current.delete(clientMessageId);
         if (res.ok) {
@@ -656,6 +665,42 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
     [],
   );
 
+  const groupQuery = useQuery({
+    queryKey: ['groups', state.groupId, 'room-members'],
+    queryFn: () => getGroup(state.groupId!),
+    enabled: Boolean(state.groupId && currentUser),
+    retry: false,
+    gcTime: 0,
+  });
+
+  const mentionCandidates = useMemo<MentionCandidate[]>(() => {
+    const myId = currentUser?.id ?? null;
+    const byId = new Map<string, MentionCandidate>();
+    for (const p of state.participants) {
+      if (p.userId === myId) continue;
+      byId.set(p.userId, {
+        userId: p.userId,
+        username: p.username,
+        displayName: p.displayName,
+        avatarUrl: p.avatarUrl,
+      });
+    }
+    const members = groupQuery.data?.group.members ?? [];
+    for (const m of members) {
+      if (m.userId === myId || byId.has(m.userId)) continue;
+      byId.set(m.userId, {
+        userId: m.userId,
+        username: m.username,
+        displayName: m.displayName,
+        avatarUrl: m.avatarUrl,
+      });
+    }
+    return Array.from(byId.values());
+  }, [currentUser?.id, groupQuery.data, state.participants]);
+
+  const mentionCandidatesRef = useRef<MentionCandidate[]>(mentionCandidates);
+  mentionCandidatesRef.current = mentionCandidates;
+
   const sendMessage = useCallback(
     (body: string, questionId: string | null = null): boolean => {
       const trimmed = body.trim();
@@ -663,16 +708,28 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
       const conn = connectionRef.current;
       if (!trimmed || !s.room || !s.sessionId || !conn) return false;
       const normalizedQId = questionId || null;
+      const detectedMentions = idsIn(trimmed, mentionCandidatesRef.current);
+      const mentionIds = detectedMentions.length > 0 ? detectedMentions : undefined;
       if (!conn.isLive()) {
-        const payload = normalizedQId
-          ? { roomId: s.room.id, sessionId: s.sessionId, body: trimmed, questionId: normalizedQId }
-          : { roomId: s.room.id, sessionId: s.sessionId, body: trimmed };
+        const payload = {
+          roomId: s.room.id,
+          sessionId: s.sessionId,
+          body: trimmed,
+          ...(normalizedQId ? { questionId: normalizedQId } : {}),
+          ...(mentionIds ? { mentionIds } : {}),
+        };
         void conn.send('chat:send', payload);
         return false;
       }
       const clientMessageId = crypto.randomUUID();
-      dispatch({ type: 'OUTBOX_ENQUEUE', clientMessageId, body: trimmed, questionId: normalizedQId });
-      emitChatAck(conn, s.room.id, s.sessionId, trimmed, clientMessageId, normalizedQId);
+      dispatch({
+        type: 'OUTBOX_ENQUEUE',
+        clientMessageId,
+        body: trimmed,
+        questionId: normalizedQId,
+        mentionIds,
+      });
+      emitChatAck(conn, s.room.id, s.sessionId, trimmed, clientMessageId, normalizedQId, mentionIds);
       return true;
     },
     [emitChatAck],
@@ -700,6 +757,7 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
         item.body,
         clientMessageId,
         item.questionId ?? null,
+        item.mentionIds,
       );
     },
     [emitChatAck],
@@ -963,6 +1021,7 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
     timer: state.timer,
     formattedPomodoroTime,
     participants,
+    mentionCandidates,
     visibleCount,
     connectedCount,
     goalsByUserId: state.goalsByUserId,

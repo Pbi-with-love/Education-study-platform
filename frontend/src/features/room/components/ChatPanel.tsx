@@ -3,11 +3,9 @@ import type { FormEvent } from 'react';
 import { AlertCircle, MessageSquare, Send } from 'lucide-react';
 import type { AuthUser, Question, ReactionType } from '@nexus/contracts';
 import { Button } from '../../../components/ui/button';
-import { Input } from '../../../components/ui/input';
-import { Label } from '../../../components/ui/label';
 import { CHAT_CONTEXTS, CHAT_REACTION_OPTIONS, LOCKED_CHAT_TEXT } from '../constants';
 import { formatTime } from '../format';
-import { ContentMenu, useChatScroll } from '../../chat';
+import { ChatInput, ContentMenu, MessageText, useChatScroll, type MentionCandidate } from '../../chat';
 import { ROOM_MESSAGES } from '../state/messages';
 import type { ContentAction, Role } from '../state/moderation';
 import type { OlderState, OutboxMessage, RoomMessage } from '../state/roomReducer';
@@ -45,6 +43,7 @@ interface ChatPanelProps {
   onDeleteMessage: (clientMessageId: string) => void;
   onOpenQuestion?: (questionId: string) => void;
   myRole?: Role;
+  mentionCandidates?: readonly MentionCandidate[];
   scrollContainerRef?: React.MutableRefObject<HTMLDivElement | null>;
   onMessageAction?: (
     action: ContentAction,
@@ -80,6 +79,7 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
   onDeleteMessage,
   onOpenQuestion,
   myRole = 'member',
+  mentionCandidates = [],
   scrollContainerRef,
   onMessageAction,
 }) => {
@@ -281,7 +281,11 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
                         Answer to: {formatQuestionSnippet(linkedQuestion.body)}
                       </button>
                     )}
-                    {message.body}
+                    <MessageText
+                      body={message.body}
+                      mentions={message.mentions}
+                      currentUserId={currentUserId}
+                    />
                   </div>
                 </div>
               </div>
@@ -481,15 +485,13 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
               ))}
             </div>
             <div className="flex items-center gap-2">
-              <Label htmlFor="room-chat-input" className="sr-only">
-                Chat message
-              </Label>
-              <Input
+              <ChatInput
                 id="room-chat-input"
+                label="Chat message"
                 value={chatInput}
-                onChange={(e) => onChatInputChange(e.target.value)}
+                onChange={onChatInputChange}
+                mentionCandidates={mentionCandidates}
                 placeholder={chatContext === '💬' ? 'Send a message...' : `${chatContext} Type here...`}
-                className="flex-1 min-w-0"
               />
               <Button
                 type="submit"

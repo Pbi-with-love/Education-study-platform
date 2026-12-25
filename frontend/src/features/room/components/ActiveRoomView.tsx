@@ -171,6 +171,7 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
     focusHolding,
     openPanel,
     myRole,
+    mentionCandidates,
     deleteMessage,
     deleteQuestion,
   } = useRoom();
@@ -655,6 +656,7 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
                 onDeleteMessage={onDeleteMessage}
                 onOpenQuestion={handleOpenQuestion}
                 myRole={myRole}
+                mentionCandidates={mentionCandidates}
                 scrollContainerRef={chatListRef}
                 onMessageAction={handleMessageAction}
               />
@@ -671,6 +673,8 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
             >
               <QuestionsPanel
                 selfName={currentUser.displayName || currentUser.username}
+                currentUserId={currentUser.id}
+                mentionCandidates={mentionCandidates}
                 isLurking={isLurking}
                 canControl={canControl}
                 isLive={connection === 'live'}
