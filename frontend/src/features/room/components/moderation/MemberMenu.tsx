@@ -1,4 +1,5 @@
 import React from 'react';
+import { useNavigate } from 'react-router';
 import { memberActions, type MemberAction, type Role } from '../../state/moderation';
 import { ActionsMenu, type ActionMenuItem } from '../../../chat';
 
@@ -28,10 +29,23 @@ export const MemberMenu: React.FC<MemberMenuProps> = ({
   disabled = false,
   onAction,
 }) => {
+  const navigate = useNavigate();
   const actions = memberActions(
     { userId: myUserId, role: myRole },
     { userId: target.userId, role: target.role },
   );
+
+  // Looking at a page does not end the stay: the room stays mounted.
+  const viewPage: ActionMenuItem[] =
+    target.userId === myUserId
+      ? []
+      : [
+          {
+            id: 'view',
+            label: 'View page',
+            onSelect: () => void navigate(`/people/${encodeURIComponent(target.userId)}`),
+          },
+        ];
 
   const items: ActionMenuItem[] = actions.map((action) => ({
     id: action,
@@ -41,5 +55,5 @@ export const MemberMenu: React.FC<MemberMenuProps> = ({
     onSelect: (triggerEl) => onAction(action, triggerEl),
   }));
 
-  return <ActionsMenu label={`Actions for ${target.name}`} items={items} disabled={disabled} />;
+  return <ActionsMenu label={`Actions for ${target.name}`} items={[...viewPage, ...items]} disabled={disabled} />;
 };

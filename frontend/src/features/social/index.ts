@@ -1,4 +1,5 @@
 export { SharingSettings } from './SharingSettings';
+export { PersonView } from './PersonView';
 export { emptySuggestions, feedText, menuFor, personAction, reasonTexts } from './rules';
 export type {
   EmptySuggestionsResult,

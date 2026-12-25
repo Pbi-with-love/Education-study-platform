@@ -224,3 +224,8 @@ export function emptySuggestions(
       };
   }
 }
+
+/** The question before someone is removed or kept from following. */
+export function removeWarning(name: string): string {
+  return `${name} can't follow you until you allow it again, and no longer gets what you share in their feed. They are not told. Public notes and posts stay readable for everyone.`;
+}

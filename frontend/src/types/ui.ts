@@ -7,6 +7,7 @@ export type ScreenId =
   | 'study'
   | 'groups'
   | 'notes'
+  | 'people'
   | 'summary'
   | 'settings'
   | 'onboarding';

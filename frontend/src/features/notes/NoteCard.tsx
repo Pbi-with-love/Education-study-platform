@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { AlertCircle } from 'lucide-react';
 import { Button } from '../../components/ui/button';
+import { PersonLink } from '../../components/ui/person-link';
 import { contributorName } from './rules';
 
 const FOLD_LENGTH = 280;
@@ -19,7 +20,7 @@ export interface NoteCardProps {
   contributor: { userId: string | null; displayName: string; avatarUrl: string | null };
   question?: { body: string } | null;
   group?: { id: string; name: string } | null;
-  pinnedBy?: { displayName: string } | null;
+  pinnedBy?: { userId?: string | null; displayName: string } | null;
   askedBy?: { displayName: string } | null;
   status?: string | null;
   error?: string | null;
@@ -76,11 +77,16 @@ export const NoteCard: React.FC<NoteCardProps> = ({
       )}
 
       <div className="space-y-1 text-xs text-fg-muted">
-        <p>
-          {author} said this on {formatSaidAt(saidAt)}
+        <p className="flex flex-wrap items-center gap-x-1">
+          <PersonLink userId={contributor.userId} name={author} /> said this on{' '}
+          {formatSaidAt(saidAt)}
         </p>
         {group && <p>From {group.name}</p>}
-        {pinnedBy && <p>Pinned by {contributorName(pinnedBy)}</p>}
+        {pinnedBy && (
+          <p className="flex flex-wrap items-center gap-x-1">
+            Pinned by <PersonLink userId={pinnedBy.userId} name={contributorName(pinnedBy)} />
+          </p>
+        )}
         {askedBy && <p>Asked by {contributorName(askedBy)}</p>}
       </div>
 
