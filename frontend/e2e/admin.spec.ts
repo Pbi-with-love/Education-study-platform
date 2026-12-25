@@ -112,6 +112,8 @@ for (const size of SIZES) {
 
     test('the suspended screen', async ({ page }) => {
       await page.goto('/login');
+      // The first refresh must be answered before the account is suspended.
+      await expect(page.getByPlaceholder('you@example.com')).toBeVisible();
       await page.route(`${API}/api/auth/login`, (route) =>
         route.request().method() === 'OPTIONS'
           ? route.fallback()
