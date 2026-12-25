@@ -125,7 +125,7 @@ test('create, invite, hand over and leave by keyboard', async ({ page }) => {
   await expect(page.getByText('No streak yet.')).toBeVisible();
   await atAllSizes(page, 'page-new');
 
-  const invite = page.getByRole('button', { name: 'Invite' });
+  const invite = page.getByRole('button', { name: 'Invite', exact: true });
   await invite.focus();
   await page.keyboard.press('Enter');
   const dialog = page.getByRole('dialog', { name: 'Invite people' });
