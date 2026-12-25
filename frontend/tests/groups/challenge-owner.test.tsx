@@ -45,9 +45,11 @@ it('makes one code for two clicks, copies it, and withdraws it', async () => {
     return ok();
   });
   const clipboard = vi.fn().mockResolvedValue(undefined);
-  vi.stubGlobal('navigator', Object.assign(Object.create(window.navigator), {
-    clipboard: { writeText: clipboard },
-  }));
+  const original = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
+  Object.defineProperty(navigator, 'clipboard', {
+    configurable: true,
+    value: { writeText: clipboard },
+  });
   try {
     await renderPath(path);
     const dialog = await open('Invite a group');
@@ -67,7 +69,8 @@ it('makes one code for two clicks, copies it, and withdraws it', async () => {
     await waitFor(() => expect(dialog.getByRole('button', { name: 'Make a code' })).toHaveFocus());
     expect(dialog.queryByDisplayValue(link.code)).toBeNull();
   } finally {
-    vi.unstubAllGlobals();
+    if (original) Object.defineProperty(navigator, 'clipboard', original);
+    else Reflect.deleteProperty(navigator, 'clipboard');
   }
 });
 
