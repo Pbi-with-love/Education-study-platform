@@ -34,6 +34,10 @@ export function createRoomsModule({
   } = service;
   return {
     mentionable: service.mentionable,
+    async bannedAmong(roomId: string, userIds: string[], tx: Database) {
+      const { rows } = await repo.within(tx).mentionCandidates(roomId, userIds);
+      return new Set(rows.filter(row => row.member_status === 'banned').map(row => row.user_id));
+    },
     // The rooms among these that the person is still in: host, active member or member of its group.
     async placesFor(userId: string, roomIds: string[], tx?: Database) {
       const rows = roomIds.length ? (await (tx ? repo.within(tx) : repo).places(userId, roomIds)).rows : [];

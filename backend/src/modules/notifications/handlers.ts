@@ -14,6 +14,9 @@ type Payload = { messageId: string; questionId: string; groupId: string };
 const payload = (event: DomainEvent) => event.payload as Payload;
 
 export function createHandlers(service: NotificationService, { rooms, groups, discussion, sessions }: HandlerPorts) {
+  /** Whether the person is still in the room; someone who only left it is. */
+  const seesRoom = async (userId: string, roomId: string, tx: Database) =>
+    (await rooms.placesFor(userId, [roomId], tx)).has(roomId);
   return {
     async 'message.mentioned'(event: DomainEvent, tx: Database) {
       const { messageId } = payload(event);
@@ -21,7 +24,7 @@ export function createHandlers(service: NotificationService, { rooms, groups, di
       const message = await discussion.messageSender(messageId, tx);
       if (!userId || !message) return;
       // The mention was saved without a lock against a ban or a removal, so ask again.
-      const sees = event.roomId ? (await rooms.placesFor(userId, [event.roomId], tx)).has(event.roomId)
+      const sees = event.roomId ? await seesRoom(userId, event.roomId, tx)
         : !!(await groups.placesFor(userId, [message.groupId!], tx)).get(message.groupId!)?.isMember;
       if (!sees) return;
       await service.create(tx, [userId], { type: 'mention', actorId: message.senderId, roomId: event.roomId,
@@ -31,7 +34,7 @@ export function createHandlers(service: NotificationService, { rooms, groups, di
     async 'question.answered'(event: DomainEvent, tx: Database) {
       const { messageId, questionId } = payload(event);
       const message = await discussion.messageSender(messageId, tx);
-      if (!event.userId || !message) return;
+      if (!event.userId || !message || !await seesRoom(event.userId, event.roomId!, tx)) return;
       await service.create(tx, [event.userId], { type: 'question_answered', actorId: message.senderId,
         roomId: event.roomId, messageId, questionId, sourceKey: 'answered:' + messageId });
     },
@@ -39,6 +42,7 @@ export function createHandlers(service: NotificationService, { rooms, groups, di
     async 'answer.accepted'(event: DomainEvent, tx: Database) {
       const { messageId, questionId } = payload(event);
       if (!event.userId || event.userId === await discussion.asker(questionId, tx)) return;
+      if (!await seesRoom(event.userId, event.roomId!, tx)) return;
       await service.create(tx, [event.userId], { type: 'answer_accepted', roomId: event.roomId, messageId,
         questionId, sourceKey: 'accepted:' + messageId });
     },
@@ -47,8 +51,10 @@ export function createHandlers(service: NotificationService, { rooms, groups, di
       const groupId = await rooms.groupIdOf(roomId, tx);
       if (!groupId) return;
       const inside = new Set(sessions.visible(roomId).map(tab => tab.userId));
-      const userIds = (await groups.members(groupId, tx)).map(member => member.userId)
+      const members = (await groups.members(groupId, tx)).map(member => member.userId)
         .filter(id => id !== event.userId && !inside.has(id));
+      const banned = await rooms.bannedAmong(roomId, members, tx);
+      const userIds = members.filter(id => !banned.has(id));
       await service.create(tx, userIds, { type: 'group_session_started', actorId: event.userId, roomId, groupId,
         sourceKey: 'session:' + event.sessionId }, QUIET_MINUTES);
     },

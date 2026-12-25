@@ -9,8 +9,8 @@ import { settingsFor } from './policy.ts';
 import type { NewRow, NotificationRepository, Row } from './repository.ts';
 
 export type NotificationPorts = {
-  identity: Pick<Identity, 'publicProfiles' | 'notificationSettings' | 'saveNotificationSettings'>;
-  rooms: Pick<Rooms, 'placesFor' | 'groupIdOf'>;
+  identity: Pick<Identity, 'publicProfiles' | 'notificationSettings' | 'saveNotificationSettings' | 'suspendedIds'>;
+  rooms: Pick<Rooms, 'placesFor' | 'groupIdOf' | 'bannedAmong'>;
   groups: Pick<Groups, 'placesFor' | 'members' | 'inviter'>;
   emitToUsers: ReturnType<typeof createEmitToUsers>;
 };
@@ -41,7 +41,8 @@ NotificationPorts & { repo: NotificationRepository }) {
   /** Stores it for those who want this type, and sends the rows that are new. */
   async function create(tx: Database, userIds: string[], n: NewRow, quietMinutes: number | null = null) {
     const saved = await identity.notificationSettings(userIds, tx);
-    const wanted = userIds.filter(id => settingsFor(saved.get(id))[n.type]).sort();
+    const suspended = await identity.suspendedIds(userIds, tx);
+    const wanted = userIds.filter(id => !suspended.has(id) && settingsFor(saved.get(id))[n.type]).sort();
     if (!wanted.length) return;
     const client = repo.within(tx);
     if (quietMinutes !== null) await client.lockUsers(wanted);
