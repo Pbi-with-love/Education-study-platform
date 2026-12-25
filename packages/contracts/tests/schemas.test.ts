@@ -6,9 +6,13 @@ import {
   registerSchema, updateProfileSchema, joinRoomSchema, memberCommandSchema,
   onboardingSchema, reportSchema, refreshSchema, messagesQuerySchema, roomsQuerySchema, previewQuerySchema,
   createGroupSchema, updateGroupSchema, groupRoleSchema, groupOwnerSchema, groupInviteSchema, groupMemberParamsSchema,
+  createShareSchema, shareSchema,
 } from '../src/index.ts';
 
 const credentials = { email: 'a', password: '12345678' };
+const ticks = { showName: false, badges: ['first_room'], studyMinutes: false, focusMinutes: false, streakDays: false };
+const share = { name: null, badges: [{ name: 'a', description: 'b', rarity: 'common' }],
+  studyMinutes: 1, focusMinutes: null, streakDays: null, asOf: '2026-12-25' };
 const http = [
   ['create group', createGroupSchema, { name: 'a', icon: 'book', color: 'blue' }, { name: ' ', icon: 'book', color: 'blue' }],
   ['edit group', updateGroupSchema, {}, { icon: 'skull' }],
@@ -28,6 +32,8 @@ const http = [
   ['indefinite', adminSuspensionSchema, { until: null, reason: 'a' }, { reason: 'a' }],
   ['lift and enter', adminReasonSchema, { reason: 'x' }, { reason: 'x', until: null }],
   ['admin close', adminReasonSchema, { reason: 'd'.repeat(500) }, { reason: 'd'.repeat(501) }],
+  ['create share', createShareSchema, ticks, { ...ticks, badges: [] }],
+  ['share', shareSchema, share, { ...share, userId: 'x' }],
   ['delete account', deleteAccountSchema, { password: 'a' }, { password: '' }],
   ['onboarding', onboardingSchema, { topicIds: [crypto.randomUUID()], level: 'advanced' }, { topicIds: [] }],
   ['skip', onboardingSchema, { skip: true, timeZone: 'UTC' }, { skip: false }],

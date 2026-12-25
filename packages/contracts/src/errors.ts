@@ -44,6 +44,8 @@ export type ErrorCode =
   | 'GROUP_FULL'
   | 'ALREADY_MEMBER'
   | 'OWNER_MUST_HAND_OVER'
+  | 'SHARE_NOT_FOUND'
+  | 'SHARE_LIMIT'
   | 'INTERNAL';
 
 export type AckResult<T = unknown> =

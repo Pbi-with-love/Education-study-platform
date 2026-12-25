@@ -2,10 +2,15 @@ import type { Pool, Database } from '../../platform/db.ts';
 import { createProgressRepository } from './repository.ts';
 import { createProgressService, type Dependencies } from './service.ts';
 import { createUserRoutes, createGroupRoutes } from './http.ts';
+import { createShareService } from './shares.ts';
+import { createShareRoutes, createPublicShareRoutes } from './shares.http.ts';
 export function createProgressModule({ pool, ...deps }: Dependencies & { pool: Pool }) {
   const repo = createProgressRepository(pool);
   const service = createProgressService({ ...deps, repo });
   const { eventHandlers, rebuild } = service;
+  const shares = createShareService({ repo, identity: deps.identity,
+    metrics: (userId) => service.getUserMetrics(userId, 1) });
   const exportData = (userId: string, tx: Database) => repo.within(tx).ownData(userId);
-  return { userRoutes: createUserRoutes(service), groupRoutes: createGroupRoutes(service), eventHandlers, rebuild, exportData };
+  const userRoutes = createUserRoutes(service).use(createShareRoutes(shares));
+  return { userRoutes, publicShareRoutes: createPublicShareRoutes(shares), groupRoutes: createGroupRoutes(service), eventHandlers, rebuild, exportData };
 }

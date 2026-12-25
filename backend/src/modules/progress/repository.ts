@@ -6,6 +6,11 @@ export type Topic = { id: string; seconds: number; sessions: number; last: strin
 export type FeedSession = { id: string; room: string; title: string; study: number; focus: number; last: string };
 type Achievement = { code: string; name: string; description: string; rarity: string; earned_at: Date };
 
+export type ShareRow = {
+  code: string; user_id: string; show_name: boolean; badge_codes: string[];
+  study_minutes: number | null; focus_minutes: number | null; streak_days: number | null; created_at: Date;
+};
+
 function methods(db: Database) {
   return {
     addGroupWeeks(groupId: string, weeks: string[]) {
@@ -88,7 +93,35 @@ function methods(db: Database) {
           JOIN achievements a ON a.id=u.achievement_id WHERE u.user_id=$1 ORDER BY u.earned_at,a.code`),
         feed: await rows(`SELECT activity_type AS "activityType",summary,metadata,created_at AS "createdAt"
           FROM activity_feed WHERE user_id=$1 ORDER BY created_at,id`),
+        shares: await rows(`SELECT code,show_name AS "showName",badge_codes AS badges,study_minutes AS "studyMinutes",
+          focus_minutes AS "focusMinutes",streak_days AS "streakDays",created_at AS "createdAt"
+          FROM share_links WHERE user_id=$1 ORDER BY created_at,code`),
       };
+    },
+    shares(userId: string) {
+      return db.query<ShareRow>('SELECT * FROM share_links WHERE user_id=$1 ORDER BY created_at DESC', [userId]);
+    },
+    share(code: string) {
+      return db.query<ShareRow>('SELECT * FROM share_links WHERE code=$1', [code]);
+    },
+    async countShares(userId: string) {
+      return (await db.query<{ n: number }>('SELECT count(*)::int AS n FROM share_links WHERE user_id=$1', [userId]))
+        .rows[0].n;
+    },
+    async insertShare(row: Omit<ShareRow, 'created_at'>) {
+      return (await db.query<ShareRow>(
+        `INSERT INTO share_links(code,user_id,show_name,badge_codes,study_minutes,focus_minutes,streak_days)
+         VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING *`,
+        [row.code, row.user_id, row.show_name, row.badge_codes, row.study_minutes, row.focus_minutes,
+          row.streak_days],
+      )).rows[0];
+    },
+    deleteShare(userId: string, code: string) {
+      return db.query('DELETE FROM share_links WHERE user_id=$1 AND code=$2', [userId, code]);
+    },
+    badges(codes: string[]) {
+      return db.query<{ code: string; name: string; description: string; rarity: string }>(
+        'SELECT code,name,description,rarity FROM achievements WHERE code=ANY($1)', [codes]);
     },
     lockGroup(sortedIds: string[]) {
       return db.query('SELECT pg_advisory_xact_lock(hashtextextended(id, 0)) FROM unnest($1::text[]) id', [sortedIds]);

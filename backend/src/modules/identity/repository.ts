@@ -19,6 +19,9 @@ type Profile = {
 export async function zoneKnown(tx: Database, zone: string) {
   return !!(await tx.query('SELECT 1 FROM pg_timezone_names WHERE name=$1', [zone])).rowCount;
 }
+export function holdUser(tx: Database, userId: string) {
+  return tx.query('SELECT 1 FROM users WHERE id=$1 FOR KEY SHARE', [userId]);
+}
 export function changeZone(tx: Database, userId: string, zone: string) {
   return tx.query('UPDATE user_profiles SET timezone=$2 WHERE user_id=$1 AND timezone IS DISTINCT FROM $2', [userId, zone]);
 }
@@ -101,7 +104,10 @@ function methods(db: Database) {
     ) {
       return db.query<Profile & { user_id: string }>(
         `UPDATE user_profiles
-         SET display_name = COALESCE($1, display_name),
+         -- A name equal to the username was never chosen (it may hold the email), so it follows the username,
+         -- also when the edit form sends it back.
+         SET display_name = CASE WHEN COALESCE($1, display_name) = username THEN COALESCE($4, username)
+               ELSE COALESCE($1, display_name) END,
              bio = COALESCE($2, bio),
              headline = COALESCE($3, headline),
              username = COALESCE($4, username),
