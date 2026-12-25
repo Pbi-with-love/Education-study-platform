@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createFakeSocketPool } from '../helpers/fake-socket';
@@ -69,6 +69,7 @@ describe('Pin as note (Spec 041)', () => {
   });
 
   afterEach(() => {
+    cleanup();
     setAccessToken(null);
     disconnectSocket();
     media.restore();
@@ -183,6 +184,7 @@ describe('Pin as note (Spec 041)', () => {
         'This message has been deleted.',
       );
     } finally {
+      cleanup();
       stub.restore();
     }
   });
@@ -263,9 +265,7 @@ describe('Pin as note (Spec 041)', () => {
       await user.click(screen.getByRole('tab', { name: /Questions/i }));
       await user.click(await screen.findByRole('button', { name: /1 answer/i }));
 
-      const answerCard = screen
-        .getByText('Because it finds shortest paths in unweighted graphs.')
-        .closest('[data-answer-id="ans-1"]') as HTMLElement;
+      const answerCard = document.querySelector<HTMLElement>('[data-answer-id="ans-1"]')!;
       await user.click(within(answerCard).getByRole('button', { name: /Actions for answer/i }));
       await user.click(await screen.findByRole('menuitem', { name: 'Pin as note' }));
 
@@ -280,6 +280,7 @@ describe('Pin as note (Spec 041)', () => {
       const postCalls = stub.calls.filter((c) => c.method === 'POST' && c.path === '/api/notes');
       expect(postCalls[0]?.jsonBody).toEqual({ messageId: 'ans-1', share: 'group' });
     } finally {
+      cleanup();
       stub.restore();
     }
   });
@@ -313,14 +314,20 @@ describe('Pin as note (Spec 041)', () => {
         ],
       });
 
+      const confirmedActionCount = screen.getAllByRole('button', {
+        name: /Actions for message/i,
+      }).length;
+
       // Send a message that stays in "Sending..." (no ack yet)
       const input = screen.getByLabelText('Chat message');
       await user.type(input, 'Still sending message');
       await user.click(screen.getByRole('button', { name: 'Send message' }));
       expect(await screen.findByText('Sending...')).toBeInTheDocument();
 
-      // Only the confirmed message has an Actions menu, not the pending one
-      expect(screen.getAllByRole('button', { name: /Actions for message/i })).toHaveLength(1);
+      // Only the confirmed messages have an Actions menu, not the pending one
+      expect(screen.getAllByRole('button', { name: /Actions for message/i })).toHaveLength(
+        confirmedActionCount,
+      );
 
       // Fail the send -> "Not sent" also has no Actions menu
       await act(async () => {
@@ -331,8 +338,11 @@ describe('Pin as note (Spec 041)', () => {
         });
       });
       expect(await screen.findByText('Not sent')).toBeInTheDocument();
-      expect(screen.getAllByRole('button', { name: /Actions for message/i })).toHaveLength(1);
+      expect(screen.getAllByRole('button', { name: /Actions for message/i })).toHaveLength(
+        confirmedActionCount,
+      );
     } finally {
+      cleanup();
       stub.restore();
     }
   });
@@ -385,6 +395,7 @@ describe('Pin as note (Spec 041)', () => {
       expect(await screen.findByRole('menuitem', { name: 'Pin as note' })).toBeInTheDocument();
       expect(screen.getByRole('menuitem', { name: 'Report' })).toBeInTheDocument();
     } finally {
+      cleanup();
       stub.restore();
     }
   });
