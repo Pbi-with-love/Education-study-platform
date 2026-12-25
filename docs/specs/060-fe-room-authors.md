@@ -1,7 +1,7 @@
 ---
 area: fe
-depends_on: ["059", "058"]
-parallel_with: ["048"]
+depends_on: ["059"]
+parallel_with: ["058", "048"]
 reads: [docs/memory/CONVENTIONS.md, docs/memory/CONTRACTS.md, frontend/docs/style-guide.md]
 ---
 
@@ -35,7 +35,8 @@ Follow docs/agents/fe.md with Neon and Hydrogen. Ask via Orca for scope changes.
 None.
 
 ## Commands
-- From root run npm ci. Export `E2E_ORIGIN=http://127.0.0.1:3160` in every test shell and create an untracked config with `sed 's/3100/3160/g' frontend/playwright.config.ts > frontend/playwright.060.config.ts`. Remove that temporary config after verification.
+- From root run npm ci. Export `E2E_ORIGIN=http://127.0.0.1:3160` in every test shell. Use a unique playwright-cli session for 060. Keep the 058 worktree and demo untouched.
+- Before 058 merges, create a temporary copy immediately before each Playwright run in frontend/ using `cp -R e2e e2e-060-tmp` with an absent destination. In the copy only run `find e2e-060-tmp -name '*.ts' -exec sed -i '' 's|http://127.0.0.1:3100|http://127.0.0.1:3160|g' {} +`. Generate the temporary config with `sed -e 's/3100/3160/g' -e 's|./e2e|./e2e-060-tmp|g' playwright.config.ts > playwright.060.config.ts`. Verify only the origin differs in copied tests. Remove the temporary copy and config after each run. Never stage them. After 058 merges, use the normal e2e folder and change only the config port.
 - Test: `npm run lint -w frontend && npm run typecheck -w frontend && HEAVY_ALONE=1 bash scripts/heavy.sh npm test -w frontend && HEAVY_ALONE=1 bash scripts/heavy.sh npm run build -w frontend && HEAVY_ALONE=1 bash scripts/heavy.sh npm run test:e2e -w frontend -- --config playwright.060.config.ts`
 - Run: `cd frontend && VITE_API_BASE_URL=http://127.0.0.1:4999 npx vite --host 127.0.0.1 --port 3160 --strictPort`
 
