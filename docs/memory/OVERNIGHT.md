@@ -107,7 +107,7 @@ Stretch target 25 of 34 insights by morning, run on the normal cycle without ask
 
 - 25/12: batch merged into r1-foundation: 034 with the corrections round batch1 (c21ae5d), 029, 037 and 030 joined (56afb41), 030 deletion fix (a3fc63c); migration 0020. 034 built by Codex Astra, finished by Claude Sonnet (Codex limit); 029 and 030 by Antigravity Neon, finished by Sonnet when Antigravity hit its limit. Each reviewed PASS by the `reviewer` (Opus); 030 failed once (a retried deletion could hit another account), fixed and passed.
 - USER ACTION: migration 0020 also has to run on the remote database.
-- Insights: 12 of 34 (S10, E1, S11, S12 are new), on the condition that the live integration check passes.
+- Insights: 12 of 34 (S10, E1, S11, S12 are new).
 
 ## Later / open points
 - The toast for the very first achievement is missed when the award is sent before the socket is connected (2 of 3 live runs; it is in the profile). 028 narrows this; notifications (035, 040) could close it.
