@@ -60,7 +60,8 @@ for (const size of [PROFILE_SIZES[0], PROFILE_SIZES[2]]) {
     const url = await page.getByRole('link', { name: 'Open' }).getAttribute('href');
     expect(url).toBeTruthy();
 
-    const visitor = await browser.newPage({ viewport: size });
+    const visitorContext = await browser.newContext({ viewport: size });
+    const visitor = await visitorContext.newPage();
     try {
       await installVisitorProfile(visitor, state);
       const requests: string[] = [];
@@ -84,7 +85,7 @@ for (const size of [PROFILE_SIZES[0], PROFILE_SIZES[2]]) {
       await expect(visitor.getByRole('main')).toHaveJSProperty('innerHTML', missing);
       await assertLayout(visitor);
     } finally {
-      await visitor.close();
+      await visitorContext.close();
     }
   });
 }
