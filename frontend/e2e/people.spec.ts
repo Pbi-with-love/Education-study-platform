@@ -182,7 +182,7 @@ test('each of the nine rail entries is reachable at 1440x600 by mouse and keyboa
   await page.setViewportSize({ width: 1440, height: 600 });
   await page.goto('/explore');
   const rail = page.getByRole('navigation', { name: 'Primary navigation' });
-  const names = ['Explore', 'Dashboard', 'Profile', 'Study Room', 'Groups', 'Notes', 'People', 'Settings', 'Log out'];
+  const names = ['Explore', 'Dashboard', 'Profile', 'Study Room', 'Groups', 'Notes', 'Community', 'Settings', 'Log out'];
   for (const name of names) {
     const entry = rail.getByRole('button', { name, exact: true });
     await entry.scrollIntoViewIfNeeded();

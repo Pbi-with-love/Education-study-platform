@@ -40,16 +40,16 @@ describe('Spec 046: Following and Followers', () => {
     expect(window.location.search).toBe('?tab=followers');
   });
 
-  it('has one People entry in the Sidebar and one button on Profile, not in the bottom bar', async () => {
+  it('has one Community entry in the Sidebar and one button on Profile, not in the bottom bar', async () => {
     const user = userEvent.setup();
     renderAt('/profile');
     const primary = await screen.findByRole('navigation', { name: 'Primary navigation' });
     const mobile = screen.getByRole('navigation', { name: 'Mobile navigation' });
-    expect(within(mobile).queryByRole('button', { name: 'People' })).not.toBeInTheDocument();
-    const onProfile = within(screen.getByRole('main')).getByRole('button', { name: 'People' });
+    expect(within(mobile).queryByRole('button', { name: 'Community' })).not.toBeInTheDocument();
+    const onProfile = within(screen.getByRole('main')).getByRole('button', { name: 'Community' });
     await user.click(onProfile);
     expect(window.location.pathname).toBe('/people');
-    expect(within(primary).getByRole('button', { name: 'People' })).toHaveAttribute(
+    expect(within(primary).getByRole('button', { name: 'Community' })).toHaveAttribute(
       'aria-current',
       'page',
     );

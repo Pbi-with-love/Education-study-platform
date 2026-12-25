@@ -34,10 +34,10 @@ describe('navigation', () => {
     const user = userEvent.setup();
     app = installGroupsApp();
     await renderPath('/explore');
-    // Notes (041) and People (046) follow Groups in the rail only; the phone bar ends with Groups.
+    // Notes (041) and Community (046/047) follow Groups in the rail only; the phone bar ends with Groups.
     const bar = ['Explore', 'Dashboard', 'Profile', 'Study Room', 'Groups'];
     for (const [name, expected] of [
-      ['Primary navigation', [...bar, 'Notes', 'People']],
+      ['Primary navigation', [...bar, 'Notes', 'Community']],
       ['Mobile navigation', bar],
     ] as const) {
       const nav = await screen.findByRole('navigation', { name });
