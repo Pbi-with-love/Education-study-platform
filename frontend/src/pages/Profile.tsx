@@ -4,13 +4,12 @@ import { Activity, BrainCircuit, Trophy } from 'lucide-react';
 import type { AuthUser, UpdateProfilePayload, UserProfileResponse } from '@nexus/contracts';
 import { Page, PageHeader } from '../components/layout/Page';
 import { Button } from '../components/ui/button';
-import { Card } from '../components/ui/card';
 import {
   AchievementsSection,
   ActivityFeedSection,
   EditProfileModal,
   ProfileCard,
-  VirtualDesk,
+  Desk,
   type EditProfileForm,
 } from '../features/profile';
 import { LoadFailed, TopicMinutes, counted, formatMinutes } from '../features/progress';
@@ -39,8 +38,6 @@ const EMPTY_FORM: EditProfileForm = {
   headline: '',
   bio: '',
 };
-
-const DESK_PLACEHOLDERS = ['first', 'second', 'third', 'fourth'];
 
 type QueryState = 'loading' | 'failed' | 'ready';
 
@@ -224,20 +221,7 @@ const Profile: React.FC<ProfileProps> = ({
             </Button>
           )}
 
-          {achievementsState === 'loading' && (
-            <Card aria-hidden="true" className="space-y-4">
-              <div className="h-6 w-32 rounded-full bg-surface-3" />
-              <div className="h-4 w-48 rounded-full bg-surface-3" />
-              <div className="grid grid-cols-4 gap-2">
-                {DESK_PLACEHOLDERS.map((key) => (
-                  <div key={key} className="h-16 rounded-xl bg-surface-3" />
-                ))}
-              </div>
-            </Card>
-          )}
-          {achievementsState === 'ready' && achievements && (
-            <VirtualDesk unlockedDeskCount={achievements.length} />
-          )}
+          <Desk />
         </div>
 
         <div className="space-y-6 min-w-0">

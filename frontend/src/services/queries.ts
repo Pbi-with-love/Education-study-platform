@@ -5,6 +5,7 @@ import { getSessionSummary } from './sessionService';
 import { getTopics, getTrendingTopics } from './topicService';
 import {
   getUserAchievements,
+  getUserDesk,
   getUserFeed,
   getUserMetrics,
   getUserProfile,
@@ -95,3 +96,8 @@ export function sessionSummaryQueryOptions(sessionId: string) {
     queryFn: () => getSessionSummary(sessionId),
   });
 }
+
+export const userDeskQueryOptions = queryOptions({
+  queryKey: ['me', 'desk'],
+  queryFn: ({ signal }) => getUserDesk(signal),
+});
