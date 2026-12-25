@@ -1,7 +1,7 @@
 import { act, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { AdminReport } from '@nexus/contracts';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { adminPerson, installAdminRoutes, person, report } from '../helpers/admin';
 import { installAppStub, renderAt } from '../helpers/app';
 import { createFakeSocket } from '../helpers/fake-socket';
@@ -16,6 +16,9 @@ const refusal = (status: number, code: string) => ({ status, body: { ok: false, 
 const done = { status: 200, body: { ok: true, report: report() } };
 const listCalls = () => stub.calls.filter((call) => call.method === 'GET' && call.path.startsWith('/api/admin/reports'));
 const sent = (path: string) => stub.calls.find((call) => call.path === path && call.method !== 'GET')?.jsonBody;
+
+// The lazy chunk is compiled once here: under load it would outlast the first wait.
+beforeAll(() => import('../../src/app/AdminPages'), 60_000);
 
 beforeEach(() => {
   fakeSocket.reset();

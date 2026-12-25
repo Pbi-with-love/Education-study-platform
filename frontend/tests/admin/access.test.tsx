@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { adminSessionUser, installAdminRoutes } from '../helpers/admin';
 import { installAppStub, renderAt } from '../helpers/app';
 import { createFakeSocket } from '../helpers/fake-socket';
@@ -12,6 +12,9 @@ const PATHS = ['/admin', '/admin/people', '/admin/rooms', '/admin/log'] as const
 const HEADINGS = { '/admin': 'Reports', '/admin/people': 'People', '/admin/rooms': 'Rooms', '/admin/log': 'Log' };
 
 let stub: ReturnType<typeof installAppStub>;
+
+// The lazy chunk is compiled once here: under load it would outlast the first wait.
+beforeAll(() => import('../../src/app/AdminPages'), 60_000);
 
 beforeEach(() => {
   fakeSocket.reset();

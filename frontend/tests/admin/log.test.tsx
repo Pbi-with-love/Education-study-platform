@@ -1,6 +1,6 @@
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { action, installAdminRoutes, person } from '../helpers/admin';
 import { installAppStub, renderAt } from '../helpers/app';
 import { createFakeSocket } from '../helpers/fake-socket';
@@ -9,6 +9,9 @@ const fakeSocket = createFakeSocket();
 vi.mock('socket.io-client', () => ({ io: () => fakeSocket }));
 
 let stub: ReturnType<typeof installAppStub>;
+
+// The lazy chunk is compiled once here: under load it would outlast the first wait.
+beforeAll(() => import('../../src/app/AdminPages'), 60_000);
 
 beforeEach(() => {
   fakeSocket.reset();

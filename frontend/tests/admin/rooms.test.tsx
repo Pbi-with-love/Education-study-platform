@@ -1,6 +1,6 @@
 import { act, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { adminRoom, installAdminRoutes } from '../helpers/admin';
 import { installAppStub, renderAt } from '../helpers/app';
 import { createFakeSocket } from '../helpers/fake-socket';
@@ -15,6 +15,9 @@ const page = (rooms: ReturnType<typeof adminRoom>[], hasMore = false) => ({
   body: { ok: true, rooms, hasMore },
 });
 const roomCalls = () => stub.calls.filter((call) => call.path.startsWith('/api/admin/rooms'));
+
+// The lazy chunk is compiled once here: under load it would outlast the first wait.
+beforeAll(() => import('../../src/app/AdminPages'), 60_000);
 
 beforeEach(() => {
   fakeSocket.reset();
