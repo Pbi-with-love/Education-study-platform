@@ -40,6 +40,7 @@ const owners: Record<string, string> = {
   group_focus: 'progress',
   notifications: 'notifications',
   user_follows: 'social', activity_sharing: 'social',
+  friend_ranking: 'social',
   buddy_lists: 'social', buddy_suggestions: 'social',
   domain_events: 'platform',
 };

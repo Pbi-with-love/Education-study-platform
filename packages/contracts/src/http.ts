@@ -679,3 +679,12 @@ export interface PublishableQuestion {
 }
 export interface BoardQuestionsResponse { ok: true; questions: BoardQuestion[]; nextCursor: string | null }
 export interface BoardDetailResponse { ok: true; question: BoardQuestion; answers: BoardAnswer[]; nextCursor: string | null }
+export const rankingSwitchSchema = z.strictObject({ on: z.boolean() });
+export interface Ranking {
+  on: boolean;
+  week: { startsAt: string; endsAt: string };
+  me: { minutes: number; place: 1 | 2 | 3 | null } | null;
+  top: { person: Person; isMe: boolean; minutes: number; place: 1 | 2 | 3 }[];
+}
+export interface RankingResponse { ok: true; ranking: Ranking }
+export interface RankingSwitchResponse { ok: true; on: boolean }

@@ -14,7 +14,7 @@ type StudyRow = {userId: string; id: string; at: string; roomId: string; studyMi
 export type Ports = {
   identity: Pick<Identity, 'publicProfiles' | 'suspendedIds' | 'checkEntryAccount' | 'setSuggested' | 'matchProfiles' | 'matchCandidates'>;
   rooms: Pick<Rooms, 'primaryTopics' | 'topicsByIds' | 'publicRoomIds' | 'reportConnections'>;
-  sessions: Pick<Sessions, 'reachedGoals' | 'liveSessionIds' | 'studyDayParts'>;
+  sessions: Pick<Sessions, 'reachedGoals' | 'liveSessionIds' | 'studyDayParts' | 'completedFocus'>;
   discussion: Pick<Discussion, 'publicNotesBy'>;
   studyActivity: (type: 'session_studied' | 'achievement_earned', people: People, before: Before,
     limit: number, only?: {roomIds: string[]; notSessionIds: string[]}) => Promise<StudyRow[]>;
@@ -58,6 +58,7 @@ export function createService(repo: Repository, { identity, rooms, sessions, dis
       try {
         await identity.checkEntryAccount(target,tx);
       } catch (error) {
+        if (!following && error instanceof AppError && error.code === 'SUSPENDED') return client.remove(a,b);
         if (error instanceof AppError && (error.code === 'SUSPENDED' || error.code === 'UNAUTHENTICATED')) {
           attempt();
           throw new AppError('USER_NOT_FOUND');
