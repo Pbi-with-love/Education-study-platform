@@ -460,6 +460,13 @@ async function auditScreen(page: Page, screenName: string, scopeSelector?: strin
           ? maxEdgeDelta(rest.tabRelativeRect, pressed.tabRelativeRect)
           : maxEdgeDelta(rest.rect, pressed.rect);
       expect(edgeDelta, `${ctx} press edge movement (${edgeDelta.toFixed(2)}px)`).toBeLessThanOrEqual(2.1);
+
+      // A menu trigger opens on pointer down, and its menu would lie over the next controls.
+      const openMenu = page.locator('[role="menu"][data-state="open"]');
+      if (!scopeSelector && (await openMenu.count()) > 0) {
+        await page.keyboard.press('Escape');
+        await expect(openMenu).toHaveCount(0);
+      }
     } else {
       await parkMouse(page);
     }

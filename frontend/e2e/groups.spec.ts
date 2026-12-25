@@ -141,6 +141,13 @@ test('create, invite, hand over and leave by keyboard', async ({ page }) => {
   await assertClean(page, 'withdraw-confirm');
   await page.keyboard.press('Escape');
   await page.keyboard.press('Escape');
+  // The size checks above took the button away (below 1024 px the members are on the About tab),
+  // so focus falls back to the list; opened and closed again at one size, it returns to the button.
+  await expect(page.getByRole('heading', { name: 'Members' })).toBeFocused();
+  await invite.focus();
+  await page.keyboard.press('Enter');
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press('Escape');
   await expect(invite).toBeFocused();
 
   world.group = makeGroup('owner', { name: 'DSA Club', icon: 'code', color: 'blue' });
@@ -320,11 +327,16 @@ test('at 375 by keyboard: menu, question, confirm, focus back', async ({ page })
   await page.keyboard.press('Escape');
   await expect(groupMenu).toBeFocused();
 
+  // Below 1024 px the members are on the About tab.
+  await page.getByRole('tab', { name: 'About' }).focus();
+  await page.keyboard.press('Enter');
   const actions = page.getByRole('button', { name: 'Actions for Sam Lee' });
   await actions.focus();
   await page.keyboard.press('Enter');
   await expect(page.getByRole('menuitem', { name: 'Make owner' })).toBeFocused();
   await page.keyboard.press('ArrowDown');
+  // Radix moves the focus a tick after the key: Enter at once would take the item before.
+  await expect(page.getByRole('menuitem', { name: 'Make moderator' })).toBeFocused();
   await page.keyboard.press('Enter');
   const dialog = page.getByRole('dialog', { name: 'Make Sam Lee a moderator?' });
   const confirm = dialog.getByRole('button', { name: 'Make moderator' });

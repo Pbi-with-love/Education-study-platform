@@ -142,6 +142,7 @@ describe('Spec 022 Review Round 2', () => {
       if (pathname === '/api/users/skill-tree') return json(fixtureSkillTree);
       if (pathname === '/api/users/feed') return json(fixtureUserFeed);
       if (pathname === '/api/users/onboarding') return json(fixtureOnboarding);
+      if (pathname === '/api/notifications') return json({ ok: true, notifications: [], unread: 0, hasMore: false });
       return json({ ok: true });
     }) as typeof fetch;
 
