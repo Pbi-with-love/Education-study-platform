@@ -1,6 +1,9 @@
-import type { GroupStreakResponse, UnlockedAchievement } from '@nexus/contracts';
+import { randomInt as secureInt } from 'node:crypto';
+import { deskSchema, type DeskResponse, type GroupStreakResponse, type UnlockedAchievement } from '@nexus/contracts';
+import { AppError } from '../../platform/appError.ts';
+import { BADGE_ITEMS, SURPRISE_ITEMS, SURPRISE_ONE_IN, draw, ownedItems, places, slotsAllowed } from './desk.ts';
 import { recordEvents } from '../../platform/events.ts';
-import { longestStreak, reachedRules } from './achievements.ts';
+import { ACHIEVEMENTS, longestStreak, reachedRules } from './achievements.ts';
 import type { ProgressRepository, Topic, FeedSession } from './repository.ts';
 import type { Database } from '../../platform/db.ts';
 import type { Identity } from '../identity/index.ts';
@@ -14,10 +17,11 @@ export type Dependencies = {
   identity: Pick<Identity, 'publicProfiles' | 'ownProfile' | 'timeZone' | 'userIds'>;
   rooms: Pick<Rooms, 'primaryTopics' | 'roomTitles' | 'countJoinedRooms' | 'topicsByIds' | 'groupIdOf'>;
   groups: Pick<Groups, 'group' | 'members' | 'requireMember'>;
-  sessions: Pick<Sessions, 'studySessions' | 'studyDays' | 'studyTotals' | 'openStaySince' | 'sessionUserIds' | 'togetherWeeks' | 'sharedFocus'>;
+  sessions: Pick<Sessions, 'studySessions' | 'studyDays' | 'studyTotals' | 'openStaySince' | 'sessionUserIds' | 'togetherWeeks' | 'sharedFocus' | 'countGoalSessions'>;
   discussion: Pick<Discussion, 'countMessages'>;
   notifyUser: (userId: string, achievement: UnlockedAchievement) => void;
   now?: () => Date;
+  randomInt?: (max: number) => number;
 };
 const dayIn = (timeZone: string, at: Date) => new Intl.DateTimeFormat('en-CA', { timeZone }).format(at);
 
@@ -30,6 +34,7 @@ export function createProgressService({
   discussion,
   notifyUser,
   now = () => new Date(),
+  randomInt = secureInt,
 }: Dependencies & { repo: ProgressRepository }) {
   async function getUserProfile(userId: string) {
     const user = await identity.ownProfile(userId);
@@ -81,6 +86,7 @@ export function createProgressService({
       streak: longestStreak(daily.filter(d => d.hit).map(d => d.date)),
       contributions: await discussion.countMessages(userId, tx),
       focusMinutes: (await sessions.studyTotals(userId, tx)).focusMinutes,
+      goals: await sessions.countGoalSessions(userId, tx),
     }, new Set(earned.map(a => a.code))));
 
     const stays = await sessions.studySessions(userId, tx);
@@ -112,6 +118,55 @@ export function createProgressService({
   async function live(userId: string, since: Date | null, tx: Database) {
     const awards = await refreshUser(userId, since, tx);
     await recordEvents(tx, awards.map(payload => ({ type: 'achievement.unlocked', userId, payload })));
+  }
+
+  // Not part of refreshUser: a rebuild must not draw. The caller holds the user's lock.
+  async function surprise(userId: string, endedAt: string | undefined, tx: Database) {
+    const timeZone = await identity.timeZone(userId, tx);
+    if (!timeZone || !endedAt) return;
+    const day = dayIn(timeZone, new Date(endedAt));
+    const client = repo.within(tx);
+    if (!await client.mayDraw(userId, day)) return;
+    const item = draw((await client.found(userId)).map(row => row.key), randomInt);
+    if (item !== undefined) await client.addDraw(userId, day, item);
+  }
+
+  async function getDesk(userId: string): Promise<DeskResponse> {
+    const { slots, isVisible, surprisesOn } = await repo.desk(userId);
+    const badges = (await repo.profileAchievements(userId)).rows.length;
+    const rows = await repo.found(userId);
+    const found = rows.flatMap(({ key, at }) => {
+      const item = SURPRISE_ITEMS.find(item => item.key === key);
+      return item ? [{ ...item, foundAt: at.toISOString() }] : [];
+    });
+    return { ok: true, desk: { slots: places(slots), isVisible,
+      badgeItems: BADGE_ITEMS.map(item => ({ ...item, isMine: badges >= item.badgesNeeded })),
+      surprises: { on: surprisesOn, oneIn: SURPRISE_ONE_IN, found, left: SURPRISE_ITEMS.length - found.length } } };
+  }
+
+  async function putDesk(userId: string, body: unknown) {
+    const parsed = deskSchema.safeParse(body);
+    if (!parsed.success) throw new AppError('INVALID_INPUT');
+    await repo.transaction(async (client, tx) => {
+      await client.lockUser(userId);
+      // The account may have been deleted while we waited.
+      if (!await identity.timeZone(userId, tx)) throw new AppError('UNAUTHENTICATED');
+      const { slots } = parsed.data;
+      if (slots) {
+        const badges = (await client.profileAchievements(userId)).rows.length;
+        const found = (await client.found(userId)).map(row => row.key);
+        if (!slotsAllowed(slots, ownedItems(badges, found))) throw new AppError('INVALID_INPUT');
+      }
+      await client.saveDesk(userId, parsed.data);
+    });
+    return getDesk(userId);
+  }
+
+  // What others may see, once social has said they may see anything.
+  async function visibleDesk(userId: string) {
+    const { slots, isVisible } = await repo.desk(userId);
+    const shown = places(slots);
+    return isVisible && shown.some(Boolean) ? shown : null;
   }
 
   const attendance = ({ userId, payload }: DomainEvent, tx: Database) =>
@@ -159,7 +214,10 @@ export function createProgressService({
       // Lock the whole group before inserting shared achievement definitions.
       // Otherwise we could hold a definition while waiting for a user who needs it.
       if (users.length > 1) await repo.within(tx).lockGroup(users);
-      for (const userId of users) await live(userId, since, tx);
+      for (const userId of users) {
+        await live(userId, since, tx);
+        await surprise(userId, payload.endedAt as string | undefined, tx);
+      }
     },
     // The award and its event have committed before this event becomes visible.
     'achievement.unlocked': async ({ userId, payload }: DomainEvent & { payload: UnlockedAchievement }) => {
@@ -209,7 +267,10 @@ export function createProgressService({
   async function getUserAchievements(userId: string) {
     const result = await repo.achievements(userId);
 
-    return { ok: true, achievements: result.rows };
+    const earned = new Set(result.rows.map(row => row.code));
+    const open = ACHIEVEMENTS.filter(rule => !earned.has(rule.code))
+      .map(({ code, name, description, rarity }) => ({ code, name, description, rarity }));
+    return { ok: true, achievements: result.rows, open };
   }
 
   return {
@@ -221,6 +282,9 @@ export function createProgressService({
     getSkillTree,
     getUserFeed,
     getUserAchievements,
+    getDesk,
+    putDesk,
+    visibleDesk,
   };
 }
 export type ProgressService = ReturnType<typeof createProgressService>;

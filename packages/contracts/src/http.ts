@@ -315,7 +315,22 @@ export interface LeaveRoomResponse { ok: boolean; message: string; }
 export interface KnowledgeFeedResponse { ok: boolean; feed: KnowledgeFeedItem[]; }
 export interface LastSessionResponse { ok: boolean; room: LastSessionRoom | null; }
 export interface SkillTreeResponse { ok: boolean; skills: SkillNode[]; }
-export interface UserAchievementsResponse { ok: boolean; achievements: UserAchievement[]; }
+export type OpenAchievement = Pick<UserAchievement, 'code' | 'name' | 'description' | 'rarity'>;
+export interface UserAchievementsResponse { ok: boolean; achievements: UserAchievement[]; open: OpenAchievement[]; }
+export interface DeskItem { key: string; name: string; emoji: string }
+/** Always 6 places. */
+export type Slots = (DeskItem | null)[];
+export interface Desk {
+  slots: Slots; isVisible: boolean;
+  badgeItems: (DeskItem & { badgesNeeded: number; isMine: boolean })[];
+  surprises: { on: boolean; oneIn: number; found: (DeskItem & { foundAt: string })[]; left: number };
+}
+export interface DeskResponse { ok: true; desk: Desk }
+export const deskSchema = z.strictObject({
+  slots: z.array(z.string().nullable()).length(6).optional(),
+  isVisible: z.boolean().optional(),
+  surprisesOn: z.boolean().optional(),
+}).refine(value => Object.keys(value).length > 0);
 export interface UserFeedResponse { ok: boolean; feed: ActivityFeedItem[]; }
 export interface TrendingTopicsResponse { ok: boolean; topics: TrendingTopic[]; }
 
@@ -612,7 +627,7 @@ export const socialQuerySchema = z.strictObject({
 });
 export interface SocialProfile {
   person: Person; isMe: boolean; isFollowing: boolean; followsMe: boolean; canFollow: boolean;
-  isRemoved: boolean; counts: { followers: number; following: number } | null; desk: null;
+  isRemoved: boolean; counts: { followers: number; following: number } | null; desk: Slots | null;
 }
 export interface FollowEntry { person: Person; since: string }
 export type FeedItem = { id: string; at: string; person: Person } & (

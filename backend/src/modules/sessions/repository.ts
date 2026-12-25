@@ -27,6 +27,10 @@ const times = (bySession = false) => `WITH mine AS (
   JOIN pomodoro_segments g ON g.cycle_id=c.id
   WHERE mine.m && tstzrange(g.started_at, GREATEST(g.started_at, COALESCE(g.ended_at,c.ends_at)))
 )`;
+// A completed cycle `c` of which `attended a` covers at least half.
+const ATTENDED_COMPLETED = `c.sync_status='completed' AND NOT isempty(a.m)
+  AND 2 * (SELECT sum(upper(r)-lower(r)) FROM unnest(a.m) r)
+    >= (SELECT sum(g.ended_at-g.started_at) FROM pomodoro_segments g WHERE g.cycle_id=c.id)`;
 const minutes = (column: 'study' | 'focus') =>
   `COALESCE(round(extract(epoch FROM (SELECT sum(upper(r)-lower(r)) FROM unnest(${column}) r))/60),0)::int`;
 
@@ -418,9 +422,7 @@ function methods(db: Database) {
          ), streak AS (
            SELECT DISTINCT (c.ended_at AT TIME ZONE $2)::date AS day
            FROM attended a JOIN pomodoro_cycles c ON c.id=a.cycle_id
-           WHERE c.sync_status='completed' AND NOT isempty(a.m)
-             AND 2 * (SELECT sum(upper(r)-lower(r)) FROM unnest(a.m) r)
-               >= (SELECT sum(g.ended_at-g.started_at) FROM pomodoro_segments g WHERE g.cycle_id=c.id)
+           WHERE ${ATTENDED_COMPLETED}
          )
          SELECT to_char(day,'YYYY-MM-DD') AS date,
            ${minutes('study')} AS "studyMinutes", ${minutes('focus')} AS "focusMinutes",
@@ -451,6 +453,17 @@ function methods(db: Database) {
          ${bySession ? 'WHERE arrival IS NOT NULL ORDER BY arrival,user_id' : ''}`,
         [bySession ? filter.sessionId : filter.userId],
       );
+    },
+    countGoalSessions(userId: string) {
+      return db.query<{ n: number }>(
+        `${times()}, attended AS (
+           SELECT cycle_id, range_agg(m) AS m FROM focus GROUP BY cycle_id
+         )
+         SELECT count(DISTINCT c.session_id)::int AS n
+         FROM attended a JOIN pomodoro_cycles c ON c.id=a.cycle_id
+         WHERE ${ATTENDED_COMPLETED} AND EXISTS(
+           SELECT 1 FROM session_goals sg WHERE sg.session_id=c.session_id AND sg.user_id=$1 AND sg.is_done)`,
+        [userId]);
     },
     studyTotals(userId: string) {
       return db.query<{ studyMinutes: number; focusMinutes: number }>(

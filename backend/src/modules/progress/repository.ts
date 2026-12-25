@@ -1,6 +1,7 @@
 import { transactional, type Pool, type Database } from '../../platform/db.ts';
 import type { UnlockedAchievement } from '@nexus/contracts';
 import { ACHIEVEMENTS } from './achievements.ts';
+import { DESK_SLOTS } from './desk.ts';
 type Rule = typeof ACHIEVEMENTS[number];
 export type Topic = { id: string; seconds: number; sessions: number; last: string };
 export type FeedSession = { id: string; room: string; title: string; study: number; focus: number; last: string };
@@ -125,10 +126,46 @@ function methods(db: Database) {
           JOIN achievements a ON a.id=u.achievement_id WHERE u.user_id=$1 ORDER BY u.earned_at,a.code`),
         feed: await rows(`SELECT activity_type AS "activityType",summary,metadata,created_at AS "createdAt"
           FROM activity_feed WHERE user_id=$1 ORDER BY created_at,id`),
+        desk: await (async () => {
+          const desk = await this.desk(userId);
+          return { slots: desk.slots, isVisible: desk.isVisible, surprisesOn: desk.surprisesOn,
+            draws: await rows(`SELECT to_char(day,'YYYY-MM-DD') AS day,item_key AS "itemKey",created_at AS "createdAt"
+              FROM surprise_draws WHERE user_id=$1 ORDER BY day`) };
+        })(),
         shares: await rows(`SELECT code,show_name AS "showName",badge_codes AS badges,study_minutes AS "studyMinutes",
           focus_minutes AS "focusMinutes",streak_days AS "streakDays",created_at AS "createdAt"
           FROM share_links WHERE user_id=$1 ORDER BY created_at,code`),
       };
+    },
+    // No row means the defaults.
+    async desk(userId: string) {
+      const row = (await db.query<{ slots: (string | null)[]; isVisible: boolean; surprisesOn: boolean }>(
+        'SELECT slots,is_visible AS "isVisible",surprises_on AS "surprisesOn" FROM desks WHERE user_id=$1',
+        [userId])).rows[0];
+      return row ?? { slots: Array<string | null>(DESK_SLOTS).fill(null), isVisible: false, surprisesOn: true };
+    },
+    saveDesk(userId: string, changes: { slots?: (string | null)[]; isVisible?: boolean; surprisesOn?: boolean }) {
+      return db.query(
+        `INSERT INTO desks(user_id,slots,is_visible,surprises_on)
+         VALUES($1,COALESCE($2::text[],array_fill(NULL::text,ARRAY[6])),COALESCE($3,false),COALESCE($4,true))
+         ON CONFLICT (user_id) DO UPDATE SET slots=COALESCE($2::text[],desks.slots),
+           is_visible=COALESCE($3,desks.is_visible),surprises_on=COALESCE($4,desks.surprises_on)`,
+        [userId, changes.slots, changes.isVisible, changes.surprisesOn]);
+    },
+    async found(userId: string) {
+      return (await db.query<{ key: string; at: Date }>(
+        `SELECT item_key AS key,created_at AS at FROM surprise_draws WHERE user_id=$1 AND item_key IS NOT NULL
+         ORDER BY created_at DESC,day DESC`, [userId])).rows;
+    },
+    async mayDraw(userId: string, day: string) {
+      return (await db.query(
+        `SELECT 1 FROM user_daily_metrics m WHERE m.user_id=$1 AND m.metric_date=$2 AND m.streak_day_hit
+           AND NOT EXISTS(SELECT 1 FROM surprise_draws WHERE user_id=$1 AND day=$2)
+           AND NOT EXISTS(SELECT 1 FROM desks WHERE user_id=$1 AND NOT surprises_on)`, [userId, day])).rows.length > 0;
+    },
+    addDraw(userId: string, day: string, itemKey: string | null) {
+      return db.query('INSERT INTO surprise_draws(user_id,day,item_key) VALUES($1,$2,$3) ON CONFLICT DO NOTHING',
+        [userId, day, itemKey]);
     },
     shares(userId: string) {
       return db.query<ShareRow>('SELECT * FROM share_links WHERE user_id=$1 ORDER BY created_at DESC', [userId]);

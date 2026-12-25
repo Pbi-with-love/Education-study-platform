@@ -52,6 +52,9 @@ export function createSessionsModule({
   }
   return {
     completedFocus: repo.completedFocus,
+    async countGoalSessions(userId: string, tx?: Database) {
+      return (await (tx ? repo.within(tx) : repo).countGoalSessions(userId)).rows[0].n;
+    },
     studyDayParts(people: {userId: string; since: string}[], zone: string, rooms: string[], tx?: Database) {
       return (tx ? repo.within(tx) : repo).studyDayParts(people,zone,rooms);
     },
