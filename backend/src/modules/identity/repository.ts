@@ -85,8 +85,10 @@ function methods(db: Database) {
     ) {
       return db.query<Profile & { user_id: string }>(
         `UPDATE user_profiles
-         -- A name equal to the username was never chosen (it may hold the email), so it follows the username.
-         SET display_name = COALESCE($1, CASE WHEN display_name = username THEN $4 END, display_name),
+         -- A name equal to the username was never chosen (it may hold the email), so it follows the username,
+         -- also when the edit form sends it back.
+         SET display_name = CASE WHEN COALESCE($1, display_name) = username THEN COALESCE($4, username)
+               ELSE COALESCE($1, display_name) END,
              bio = COALESCE($2, bio),
              headline = COALESCE($3, headline),
              username = COALESCE($4, username),
