@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 
 /**
  * Pattern from 046: when a row leaves, focus moves to the row that took its place
@@ -11,7 +11,6 @@ export function useLeavingRows(ids: readonly string[], onStatus?: (message: stri
   const goneAtRef = useRef<number | null>(null);
   const onStatusRef = useRef(onStatus);
   onStatusRef.current = onStatus;
-  const [status, setStatus] = useState('');
 
   const focusAt = useCallback((index: number) => {
     const rows = panelRef.current?.querySelectorAll('[data-row]') ?? [];
@@ -29,14 +28,12 @@ export function useLeavingRows(ids: readonly string[], onStatus?: (message: stri
     const index = Math.max(before.indexOf(gone[0][0]), 0);
     goneAtRef.current = index;
     const message = gone.map(([, msg]) => msg).join(' ');
-    setStatus(message);
     onStatusRef.current?.(message);
     focusAt(index);
   });
 
   return {
     panelRef,
-    status,
     expect: (id: string, message: string) => {
       goneAtRef.current = null;
       leavingRef.current.set(id, message);

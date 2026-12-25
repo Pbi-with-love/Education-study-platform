@@ -1,16 +1,24 @@
-import { useCallback } from 'react';
-import { Link, useLocation, useSearchParams } from 'react-router';
+import { useCallback, useEffect, useState } from 'react';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
 import { CommunityNav } from '../components/layout/CommunityNav';
 import { Page, PageHeader } from '../components/layout/Page';
 import { BoardList } from '../features/board';
 
 export default function Board() {
   const location = useLocation();
+  const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const topicId = searchParams.get('topicId') ?? undefined;
   const unanswered = searchParams.get('unanswered') === 'true';
-  const rawStatus = (location.state as { statusMessage?: unknown } | null)?.statusMessage;
-  const statusMessage = typeof rawStatus === 'string' ? rawStatus : '';
+  const [statusMessage, setStatusMessage] = useState('');
+
+  useEffect(() => {
+    const raw = (location.state as { statusMessage?: unknown } | null)?.statusMessage;
+    if (typeof raw === 'string' && raw) {
+      setStatusMessage(raw);
+      void navigate(`${location.pathname}${location.search}`, { replace: true, state: null });
+    }
+  }, [location.pathname, location.search, location.state, navigate]);
 
   const handleFiltersChange = useCallback(
     (next: { topicId?: string; unanswered?: boolean }, options?: { replace?: boolean }) => {

@@ -190,11 +190,11 @@ export const QuestionView: React.FC<QuestionViewProps> = ({ id, onWithdrawn }) =
         }
         return { ok: true };
       }
-      rows.keep(targetAnswer.id);
       if (res.code === 'ANSWER_NOT_FOUND') {
         setActionError(res.message);
         return { ok: true };
       }
+      rows.keep(targetAnswer.id);
       return { ok: false, message: res.message };
     } finally {
       actionInFlightRef.current = false;

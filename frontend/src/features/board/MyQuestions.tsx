@@ -99,10 +99,10 @@ export const MyQuestions: React.FC<MyQuestionsProps> = ({ myDisplayName }) => {
     Boolean(mineQuery.data) && mineQuery.isError && !mineQuery.isFetchNextPageError;
 
   return (
-    <div className="max-w-3xl space-y-8 md:space-y-12">
+    <div className="max-w-3xl">
       <div role="status" aria-live="polite">
         {publishNotice && (
-          <div className="rounded-2xl bg-success-tint px-4 py-3 text-sm text-fg flex items-start gap-2">
+          <div className="mb-6 rounded-2xl bg-success-tint px-4 py-3 text-sm text-fg flex items-start gap-2">
             <CheckCircle2 size={18} className="text-success shrink-0 mt-1" aria-hidden="true" />
             <span>{publishNotice}</span>
           </div>
@@ -110,7 +110,8 @@ export const MyQuestions: React.FC<MyQuestionsProps> = ({ myDisplayName }) => {
         {!publishNotice && liveStatus && <span className="sr-only">{liveStatus}</span>}
       </div>
 
-      <section ref={rows.panelRef} tabIndex={-1} className="space-y-4">
+      <div className="space-y-8 md:space-y-12">
+        <section ref={rows.panelRef} tabIndex={-1} className="space-y-4">
         <h3 className="text-xl font-display font-bold text-fg">Not on the board</h3>
 
         {publishableReloadFailed && (
@@ -282,7 +283,8 @@ export const MyQuestions: React.FC<MyQuestionsProps> = ({ myDisplayName }) => {
             )}
           </div>
         )}
-      </section>
+        </section>
+      </div>
 
       <PublishDialog
         open={activeQuestion !== null}
