@@ -22,6 +22,12 @@ import {
 import { PREVIEW_MARKER, joinFromLobby } from './helpers/entry';
 import { installFakeSocketIo } from './helpers/fake-socket-io';
 import { installMockApi } from './helpers/mock-api';
+import {
+  emptySocialState,
+  filledSocialState,
+  installSocialMock,
+  longSocialState,
+} from './helpers/social';
 
 const SHOTS_DIR = process.env.SHOTS_DIR
   ? path.resolve(process.cwd(), process.env.SHOTS_DIR)
@@ -937,6 +943,36 @@ test.describe('Screenshots capture (Spec 031b)', () => {
     await expect(page.getByText('Learner 11').first()).toBeVisible();
     await captureSizes(page, 'people', false, (w) => selectPaneUnder1024(page, w, 'People'));
   });
+
+  const SOCIAL_SCREENS = [
+    ['people-feed', '/people?tab=feed'],
+    ['people-suggested', '/people?tab=suggested'],
+    ['people-following', '/people?tab=following'],
+    ['people-followers', '/people?tab=followers'],
+    ['person', ''],
+    ['settings-sharing', '/settings#sharing'],
+  ] as const;
+  const SOCIAL_STATES = [
+    ['', filledSocialState],
+    ['-empty', emptySocialState],
+    ['-long', longSocialState],
+  ] as const;
+
+  for (const [screen, url] of SOCIAL_SCREENS) {
+    for (const [suffix, makeState] of SOCIAL_STATES) {
+      const name = `${screen}${suffix}`;
+      test(name, async ({ page }) => {
+        test.skip(!shouldRun(name));
+        await authenticateMock(page);
+        const state = makeState();
+        await installSocialMock(page, state);
+        await page.goto(url || `/people/${state.people[0].userId}`);
+        await expect(page.getByRole('main').getByRole('heading').first()).toBeVisible();
+        await expect(page.getByRole('main').locator('[aria-hidden="true"].space-y-4')).toHaveCount(0);
+        await captureSizes(page, name, true);
+      });
+    }
+  }
 });
 
 // Keep fixtureKnowledgeFeed referenced

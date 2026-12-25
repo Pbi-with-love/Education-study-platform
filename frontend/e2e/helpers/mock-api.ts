@@ -19,6 +19,7 @@ import {
   fixtureUserMetrics,
   fixtureUserProfile,
 } from '../../tests/helpers/fixtures';
+import { installSocialMock } from './social';
 
 export interface MockApiOptions {
   getMessagesStore?: () => RoomSnapshot['messages'];
@@ -362,4 +363,6 @@ export async function installMockApi(page: Page, options: MockApiOptions = {}) {
 
     return json(404, { ok: false, message: `Unmocked endpoint: ${method} ${path}` });
   });
+
+  await installSocialMock(page);
 }
