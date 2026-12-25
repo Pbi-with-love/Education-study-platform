@@ -214,22 +214,23 @@ describe('Spec 041 Review Round 1: room pin & accepted answer report', () => {
     });
 
     try {
-      renderAt('/notes');
-      expect(await screen.findByText('Check loop invariants carefully.')).toBeInTheDocument();
-      const before = notesLoads;
-
-      const sidebar = screen.getByRole('navigation', { name: 'Primary navigation' });
-      await user.click(within(sidebar).getByRole('button', { name: 'Study Room' }));
-      await user.click(await screen.findByRole('button', { name: /DSA - Graph Sprint/i }));
+      renderAt(ROOM_PATH);
       await enterThroughPreview(user);
       await answerJoin(pool.room, { phase: 'DISCUSSION' });
+
+      const sidebar = screen.getByRole('navigation', { name: 'Primary navigation' });
+      await user.click(within(sidebar).getByRole('button', { name: 'Notes' }));
+      expect(await screen.findByText('Check loop invariants carefully.')).toBeInTheDocument();
+      const before = notesLoads;
 
       await act(async () => {
         pool.room.trigger('message:deleted', { roomId: 'room-1', messageId: 'msg-1' });
       });
 
-      await user.click(within(sidebar).getByRole('button', { name: 'Notes' }));
       await waitFor(() => expect(notesLoads).toBeGreaterThan(before));
+      await waitFor(() =>
+        expect(screen.queryByText('Check loop invariants carefully.')).not.toBeInTheDocument(),
+      );
     } finally {
       cleanup();
       stub.restore();
