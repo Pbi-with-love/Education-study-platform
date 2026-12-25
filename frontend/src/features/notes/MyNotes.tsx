@@ -161,7 +161,10 @@ export const MyNotes: React.FC<MyNotesProps> = ({ myUserId }) => {
     );
   }
 
-  if (query.isError) {
+  const notes = query.data?.pages.flatMap((page) => page.notes) ?? [];
+  const hasBackgroundError = query.isError || query.isFetchNextPageError;
+
+  if (query.isError && notes.length === 0) {
     return (
       <LoadFailed
         message={errorText(query.error)}
@@ -171,7 +174,6 @@ export const MyNotes: React.FC<MyNotesProps> = ({ myUserId }) => {
     );
   }
 
-  const notes = query.data.pages.flatMap((page) => page.notes);
   const noteIdSet = new Set(notes.map((n) => n.id));
   const showListGoneError = goneError && !noteIdSet.has(goneError.noteId);
 
@@ -230,7 +232,29 @@ export const MyNotes: React.FC<MyNotesProps> = ({ myUserId }) => {
         />
       ))}
 
-      {query.hasNextPage && (
+      {hasBackgroundError && (
+        <div
+          role="alert"
+          className="rounded-xl bg-danger-tint px-4 py-3 text-sm text-danger flex flex-wrap items-center justify-between gap-3"
+        >
+          <span className="flex items-center gap-2">
+            <AlertCircle size={16} className="shrink-0" aria-hidden="true" />
+            <span>{errorText(query.error)}</span>
+          </span>
+          <Button
+            type="button"
+            variant="secondary"
+            disabled={query.isFetching || query.isFetchingNextPage}
+            onClick={() =>
+              void (query.isFetchNextPageError ? query.fetchNextPage() : query.refetch())
+            }
+          >
+            Try again
+          </Button>
+        </div>
+      )}
+
+      {query.hasNextPage && !query.isFetchNextPageError && (
         <div>
           <Button
             type="button"

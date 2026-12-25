@@ -1,138 +1,182 @@
-import { render } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
-import type { Note, PublicNote } from '@nexus/contracts';
-import { NoteCard } from '../../src/features/notes/NoteCard';
+import { cleanup, screen } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { createFakeSocketPool } from "../helpers/fake-socket";
 
-function makeAnswerNote(id: string): Note {
+const pool = createFakeSocketPool();
+vi.mock("socket.io-client", () => ({ io: () => pool.io() }));
+
+import type { Note, PublicNote } from "@nexus/contracts";
+import { setAccessToken } from "../../src/lib/http";
+import { disconnectSocket } from "../../src/lib/socket";
+import { installAppStub, renderAt } from "../helpers/app";
+import { fixtureOtherUser, fixtureUser } from "../helpers/fixtures";
+import {
+  GROUP_ID,
+  installGroupsApp,
+  ok,
+  renderPath,
+} from "../helpers/groups-app";
+
+function makeServerAnswerNote(id: string): Note {
   return {
     id,
-    body: 'Use a min-heap for Dijkstra.',
-    saidAt: '2026-12-20T10:00:00.000Z',
-    createdAt: '2026-12-20T10:05:00.000Z',
+    body: "Use a min-heap for Dijkstra.",
+    saidAt: "2026-12-20T10:00:00.000Z",
+    createdAt: "2026-12-20T10:05:00.000Z",
     contributor: {
-      userId: 'user-c',
-      displayName: 'Casey Lin',
+      userId: fixtureOtherUser.id,
+      displayName: fixtureOtherUser.displayName,
       avatarUrl: null,
     },
     pinnedBy: {
-      userId: 'user-a',
-      username: 'alex',
-      displayName: 'Alex Kim',
+      userId: fixtureUser.id,
+      username: fixtureUser.username,
+      displayName: fixtureUser.displayName,
       avatarUrl: null,
     },
-    question: { body: 'How do you keep Dijkstra fast?' },
-    group: { id: 'group-1', name: 'DSA Club' },
-    share: 'group',
-    publicStatus: 'none',
+    question: { body: "How do you keep Dijkstra fast?" },
+    group: { id: GROUP_ID, name: "DSA Club" },
+    share: "group",
+    publicStatus: "none",
     post: null,
   };
 }
 
-describe('Note anonymity rule (Spec 041)', () => {
-  it('renders identical HTML for an answer to an anonymous vs named question for pinner, group, and public', () => {
-    const anonNote = makeAnswerNote('note-same');
-    const namedNote = makeAnswerNote('note-same');
+function makeServerPublicNote(id: string): PublicNote {
+  return {
+    id,
+    body: "Use a min-heap for Dijkstra.",
+    saidAt: "2026-12-20T10:00:00.000Z",
+    contributor: {
+      userId: fixtureOtherUser.id,
+      displayName: fixtureOtherUser.displayName,
+      avatarUrl: null,
+    },
+    pinnedBy: {
+      userId: fixtureUser.id,
+      username: fixtureUser.username,
+      displayName: fixtureUser.displayName,
+      avatarUrl: null,
+    },
+  };
+}
 
-    // Pinner view (My notes)
-    const pinnerA = render(
-      <NoteCard
-        noteId={anonNote.id}
-        body={anonNote.body}
-        saidAt={anonNote.saidAt}
-        contributor={anonNote.contributor}
-        question={anonNote.question}
-        group={anonNote.group}
-      />,
-    );
-    const pinnerB = render(
-      <NoteCard
-        noteId={namedNote.id}
-        body={namedNote.body}
-        saidAt={namedNote.saidAt}
-        contributor={namedNote.contributor}
-        question={namedNote.question}
-        group={namedNote.group}
-      />,
-    );
-    expect(pinnerA.container.innerHTML).toBe(pinnerB.container.innerHTML);
-    expect(pinnerA.container.textContent).toContain('Answer to: How do you keep Dijkstra fast?');
-    expect(pinnerA.container.textContent).not.toMatch(/anonymous|asked by/i);
-
-    // Group view
-    const groupA = render(
-      <NoteCard
-        noteId={anonNote.id}
-        body={anonNote.body}
-        saidAt={anonNote.saidAt}
-        contributor={anonNote.contributor}
-        pinnedBy={anonNote.pinnedBy}
-        question={anonNote.question}
-      />,
-    );
-    const groupB = render(
-      <NoteCard
-        noteId={namedNote.id}
-        body={namedNote.body}
-        saidAt={namedNote.saidAt}
-        contributor={namedNote.contributor}
-        pinnedBy={namedNote.pinnedBy}
-        question={namedNote.question}
-      />,
-    );
-    expect(groupA.container.innerHTML).toBe(groupB.container.innerHTML);
-    expect(groupA.container.textContent).not.toMatch(/anonymous|asked by/i);
-
-    // Public view (without question)
-    const pubA: PublicNote = {
-      id: 'pub-same',
-      body: anonNote.body,
-      saidAt: anonNote.saidAt,
-      contributor: anonNote.contributor,
-      pinnedBy: anonNote.pinnedBy,
-    };
-    const pubB: PublicNote = {
-      id: 'pub-same',
-      body: namedNote.body,
-      saidAt: namedNote.saidAt,
-      contributor: namedNote.contributor,
-      pinnedBy: namedNote.pinnedBy,
-    };
-    const publicViewA = render(
-      <NoteCard
-        noteId={pubA.id}
-        body={pubA.body}
-        saidAt={pubA.saidAt}
-        contributor={pubA.contributor}
-        pinnedBy={pubA.pinnedBy}
-      />,
-    );
-    const publicViewB = render(
-      <NoteCard
-        noteId={pubB.id}
-        body={pubB.body}
-        saidAt={pubB.saidAt}
-        contributor={pubB.contributor}
-        pinnedBy={pubB.pinnedBy}
-      />,
-    );
-    expect(publicViewA.container.innerHTML).toBe(publicViewB.container.innerHTML);
-    expect(publicViewA.container.textContent).not.toContain('Answer to:');
-    expect(publicViewA.container.textContent).not.toMatch(/anonymous|asked by/i);
+describe("Note anonymity rule across rendered pages (Spec 041)", () => {
+  beforeEach(() => {
+    pool.reset();
+    window.localStorage.clear();
   });
 
-  it('has no "asked by you" when the asker pins an answer to their own question', () => {
-    const askerPins = makeAnswerNote('note-asker');
-    const { container } = render(
-      <NoteCard
-        noteId={askerPins.id}
-        body={askerPins.body}
-        saidAt={askerPins.saidAt}
-        contributor={askerPins.contributor}
-        question={askerPins.question}
-      />,
+  afterEach(() => {
+    cleanup();
+    setAccessToken(null);
+    disconnectSocket();
+  });
+
+  // The server must not send an asker; these extras stand for a leak, and none may reach the page.
+  const leakNamed = {
+    askedBy: { userId: "u-nia", displayName: "Nia Named" },
+    question: {
+      body: "How do you keep Dijkstra fast?",
+      isAnonymous: false,
+      askerName: "Nia Named",
+      askerUserId: "u-nia",
+    },
+  };
+  const leakAnonymous = {
+    askedBy: null,
+    question: {
+      body: "How do you keep Dijkstra fast?",
+      isAnonymous: true,
+      askerName: null,
+      askerUserId: fixtureUser.id,
+    },
+  };
+
+  async function cardFrom(load: () => Promise<() => void>) {
+    const restore = await load();
+    try {
+      await screen.findByText("Use a min-heap for Dijkstra.");
+      const card = document.querySelector<HTMLElement>(
+        '[data-note-id="note-1"]',
+      )!;
+      // Radix numbers its menu ids per render.
+      return {
+        html: card.outerHTML.replace(/ id="radix-[^"]*"/g, ""),
+        text: card.textContent ?? "",
+      };
+    } finally {
+      cleanup();
+      restore();
+      setAccessToken(null);
+    }
+  }
+
+  const mine = (extra: object) =>
+    cardFrom(async () => {
+      const stub = installAppStub();
+      stub.setRoute("GET", "/api/notes", {
+        status: 200,
+        body: {
+          ok: true,
+          notes: [{ ...makeServerAnswerNote("note-1"), ...extra }],
+          hasMore: false,
+        },
+      });
+      renderAt("/notes?tab=mine");
+      return () => stub.restore();
+    });
+
+  const group = (extra: object) =>
+    cardFrom(async () => {
+      const app = installGroupsApp();
+      app.api.setRoute(
+        "GET",
+        `/api/groups/${GROUP_ID}/notes`,
+        ok({
+          notes: [{ ...makeServerAnswerNote("note-1"), ...extra }],
+          hasMore: false,
+        }),
+      );
+      await renderPath(`/groups/${GROUP_ID}?tab=notes`);
+      return () => app.api.restore();
+    });
+
+  const open = (extra: object) =>
+    cardFrom(async () => {
+      const stub = installAppStub();
+      stub.setRoute("GET", "/api/notes/public", {
+        status: 200,
+        body: {
+          ok: true,
+          notes: [{ ...makeServerPublicNote("note-1"), ...extra }],
+          hasMore: false,
+        },
+      });
+      renderAt("/notes?tab=public");
+      return () => stub.restore();
+    });
+
+  it.each([
+    ["My notes (the signed-in pinner asked the anonymous one)", mine],
+    ["the group Notes tab", group],
+  ])(
+    "is identical for an anonymous and a named question on %s",
+    async (_name, view) => {
+      const anonymous = await view(leakAnonymous);
+      const named = await view(leakNamed);
+      expect(anonymous.html).toBe(named.html);
+      expect(named.text).toContain("Answer to: How do you keep Dijkstra fast?");
+      expect(named.text).not.toMatch(/anonymous|asked by|Nia Named/i);
+    },
+  );
+
+  it("is identical on Public notes, without the question", async () => {
+    const anonymous = await open(leakAnonymous);
+    const named = await open(leakNamed);
+    expect(anonymous.html).toBe(named.html);
+    expect(named.text).not.toMatch(
+      /Answer to:|Dijkstra fast|anonymous|asked by|Nia Named/i,
     );
-    expect(container.textContent).toContain('Answer to: How do you keep Dijkstra fast?');
-    expect(container.textContent).not.toMatch(/asked by you/i);
-    expect(container.textContent).not.toMatch(/anonymous/i);
   });
 });

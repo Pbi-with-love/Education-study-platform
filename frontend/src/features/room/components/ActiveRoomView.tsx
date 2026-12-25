@@ -227,7 +227,10 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
         shouldClose = true;
       }
     } else if (dialog.kind === 'confirm_delete_message') {
-      const msg = messages.find((m) => m.id === dialog.messageId);
+      // An accepted answer can be outside the loaded chat.
+      const msg =
+        messages.find((m) => m.id === dialog.messageId) ??
+        questions.find((q) => q.acceptedAnswer?.messageId === dialog.messageId)?.acceptedAnswer;
       const allowed =
         msg &&
         canDelete({
@@ -255,7 +258,8 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
     } else if (dialog.kind === 'report') {
       if (
         dialog.target.targetType === 'message' &&
-        !messages.some((m) => m.id === dialog.target.targetId)
+        !messages.some((m) => m.id === dialog.target.targetId) &&
+        !questions.some((q) => q.acceptedAnswer?.messageId === dialog.target.targetId)
       ) {
         shouldClose = true;
       } else if (

@@ -1,5 +1,5 @@
 import React from 'react';
-import { Loader2 } from 'lucide-react';
+import { AlertCircle, Loader2 } from 'lucide-react';
 import { Button } from '../../components/ui/button';
 import { Card } from '../../components/ui/card';
 import { errorText } from '../../lib/errors';
@@ -16,6 +16,7 @@ export const GroupNotes: React.FC<GroupNotesProps> = ({ groupId }) => {
     notes,
     isLoading,
     isError,
+    isFetchNextPageError,
     isFetching,
     isFetchingNextPage,
     hasNextPage,
@@ -69,7 +70,27 @@ export const GroupNotes: React.FC<GroupNotesProps> = ({ groupId }) => {
         />
       ))}
 
-      {hasNextPage && (
+      {(isError || isFetchNextPageError) && (
+        <div
+          role="alert"
+          className="rounded-xl bg-danger-tint px-4 py-3 text-sm text-danger flex flex-wrap items-center justify-between gap-3"
+        >
+          <span className="flex items-center gap-2">
+            <AlertCircle size={16} className="shrink-0" aria-hidden="true" />
+            <span>{errorText(error)}</span>
+          </span>
+          <Button
+            type="button"
+            variant="secondary"
+            disabled={isFetching || isFetchingNextPage}
+            onClick={() => void (isFetchNextPageError ? fetchNextPage() : refetch())}
+          >
+            Try again
+          </Button>
+        </div>
+      )}
+
+      {hasNextPage && !isFetchNextPageError && (
         <div className="pt-2">
           <Button
             type="button"

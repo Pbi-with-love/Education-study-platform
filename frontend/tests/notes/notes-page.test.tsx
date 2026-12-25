@@ -262,21 +262,25 @@ describe('Notes page /notes (Spec 041)', () => {
     const n1 = makeNote({ id: 'note-rl', body: 'Rate limited note' });
     const n2 = makeNote({ id: 'note-gone', body: 'Gone note' });
     let listCalls = 0;
+    let gone = false;
 
     stub.setRoute('GET', '/api/notes', () => {
       listCalls += 1;
       return {
         status: 200,
-        body: { ok: true, notes: listCalls === 1 ? [n1, n2] : [n1], hasMore: false },
+        body: { ok: true, notes: gone ? [n1] : [n1, n2], hasMore: false },
       };
     });
     stub.setRoute('PATCH', '/api/notes/note-rl', {
       status: 429,
       body: { ok: false, code: 'RATE_LIMITED', message: 'Too many requests.' },
     });
-    stub.setRoute('PATCH', '/api/notes/note-gone', {
-      status: 404,
-      body: { ok: false, code: 'NOTE_NOT_FOUND', message: 'Note not found.' },
+    stub.setRoute('PATCH', '/api/notes/note-gone', () => {
+      gone = true;
+      return {
+        status: 404,
+        body: { ok: false, code: 'NOTE_NOT_FOUND', message: 'Note not found.' },
+      };
     });
 
     renderAt('/notes');
@@ -293,9 +297,10 @@ describe('Notes page /notes (Spec 041)', () => {
 
     const goneCard = document.querySelector<HTMLElement>('[data-note-id="note-gone"]')!;
     await user.click(within(goneCard).getByRole('button', { name: /Actions for note/i }));
+    const callsBefore = listCalls;
     await user.click(await screen.findByRole('menuitem', { name: 'Share with DSA Club' }));
     expect(await screen.findByText('This note is no longer there.')).toBeInTheDocument();
-    await waitFor(() => expect(listCalls).toBeGreaterThanOrEqual(2));
+    await waitFor(() => expect(listCalls).toBeGreaterThan(callsBefore));
   });
 
   it('handles About me Agree dialog, No, Take back, and Agree after all', async () => {

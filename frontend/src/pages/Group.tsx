@@ -304,7 +304,7 @@ const MemberPage: React.FC<MemberPageProps> = ({
       lastSession={lastSession.data?.lastSession}
       lastSessionStatus={partStatus(lastSession)}
       isVisible={(isDesktop && activeTab !== 'notes') || activeTab === 'chat'}
-      activeTab={activeTab}
+      activeTab={activeTab === 'about' ? 'about' : 'chat'}
       draft={draft}
       onDraftChange={setDraft}
       fillHeight={isMobileChat}

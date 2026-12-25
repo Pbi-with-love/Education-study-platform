@@ -7,6 +7,7 @@ import { Dialog, DialogContent, DialogTitle } from '../../components/ui/dialog';
 import { errorText } from '../../lib/errors';
 import { LoadFailed } from '../progress';
 import { NoteCard } from './NoteCard';
+import { contributorName } from './rules';
 import { useAboutMeNotes } from './state/useNotes';
 
 type AboutMeItem = NotesAboutMeResponse['notes'][number];
@@ -34,6 +35,7 @@ export const AboutMe: React.FC<AboutMeProps> = ({ myUserId, myDisplayName }) => 
   const mountedRef = useRef(true);
   const agreeTriggerRef = useRef<HTMLButtonElement | null>(null);
   const listRef = useRef<HTMLDivElement | null>(null);
+  const focusDeclinedRef = useRef<string | null>(null);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -41,6 +43,15 @@ export const AboutMe: React.FC<AboutMeProps> = ({ myUserId, myDisplayName }) => 
       mountedRef.current = false;
     };
   }, []);
+
+  // After No or Take back: focus the card's next button once it is on screen.
+  useEffect(() => {
+    const noteId = focusDeclinedRef.current;
+    if (!noteId || busyIds.has(noteId)) return;
+    if (query.data?.notes.find((n) => n.id === noteId)?.publicStatus !== 'declined') return;
+    focusDeclinedRef.current = null;
+    listRef.current?.querySelector<HTMLElement>(`[data-note-id="${noteId}"] button`)?.focus();
+  }, [query.data, busyIds]);
 
   function setBusy(noteId: string, busy: boolean) {
     setBusyIds((prev) => {
@@ -72,6 +83,7 @@ export const AboutMe: React.FC<AboutMeProps> = ({ myUserId, myDisplayName }) => 
       if (!mountedRef.current) return;
       if (res.ok) {
         if (agree) setConsentTarget(null);
+        else focusDeclinedRef.current = noteId;
       } else if (res.code === 'NOTE_NOT_FOUND') {
         if (agree) setConsentTarget(null);
         setGoneError({ noteId, message: res.message });
@@ -104,7 +116,10 @@ export const AboutMe: React.FC<AboutMeProps> = ({ myUserId, myDisplayName }) => 
     );
   }
 
-  if (query.isError) {
+  const items = query.data?.notes ?? [];
+  const hasLoadError = query.isError;
+
+  if (hasLoadError && items.length === 0) {
     return (
       <LoadFailed
         message={errorText(query.error)}
@@ -114,7 +129,6 @@ export const AboutMe: React.FC<AboutMeProps> = ({ myUserId, myDisplayName }) => 
     );
   }
 
-  const items = query.data.notes;
   const itemIdSet = new Set(items.map((item) => item.id));
   const showListGoneError = goneError && !itemIdSet.has(goneError.noteId);
 
@@ -142,7 +156,27 @@ export const AboutMe: React.FC<AboutMeProps> = ({ myUserId, myDisplayName }) => 
   const isDialogBusy = consentTarget ? busyIds.has(consentTarget.id) : false;
 
   return (
-    <div ref={listRef} tabIndex={-1} className="space-y-4">
+    <div ref={listRef} tabIndex={-1} className="space-y-4 focus:outline-none">
+      {hasLoadError && (
+        <div
+          role="alert"
+          className="rounded-xl bg-danger-tint px-4 py-3 text-sm text-danger flex flex-wrap items-center justify-between gap-3"
+        >
+          <span className="flex items-center gap-2">
+            <AlertCircle size={16} className="shrink-0" aria-hidden="true" />
+            <span>{errorText(query.error)}</span>
+          </span>
+          <Button
+            type="button"
+            variant="secondary"
+            disabled={query.isFetching}
+            onClick={() => void query.refetch()}
+          >
+            Try again
+          </Button>
+        </div>
+      )}
+
       {showListGoneError && (
         <div
           role="alert"
@@ -208,7 +242,7 @@ export const AboutMe: React.FC<AboutMeProps> = ({ myUserId, myDisplayName }) => 
             body={item.body}
             saidAt={item.saidAt}
             contributor={{ userId: myUserId, displayName: myDisplayName, avatarUrl: null }}
-            askedBy={item.pinnedBy}
+            contextLine={`${contributorName(item.pinnedBy)} asks to make your words public.`}
             status={STATUS_LABELS[item.publicStatus]}
             error={goneError?.noteId === item.id ? goneError.message : noteErrors[item.id]}
             footer={footer}

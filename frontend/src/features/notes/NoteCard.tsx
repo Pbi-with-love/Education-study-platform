@@ -22,7 +22,7 @@ export interface NoteCardProps {
   question?: { body: string } | null;
   group?: { id: string; name: string } | null;
   pinnedBy?: { userId?: string | null; displayName: string } | null;
-  askedBy?: { displayName: string } | null;
+  contextLine?: string | null;
   status?: string | null;
   error?: string | null;
   menu?: React.ReactNode;
@@ -38,7 +38,7 @@ export const NoteCard: React.FC<NoteCardProps> = ({
   question = null,
   group = null,
   pinnedBy = null,
-  askedBy = null,
+  contextLine = null,
   status = null,
   error = null,
   menu = null,
@@ -91,7 +91,7 @@ export const NoteCard: React.FC<NoteCardProps> = ({
             <PersonLink userId={pinnedBy.userId} name={contributorName(pinnedBy)} className="my-0 py-0" />
           </p>
         )}
-        {askedBy && <p>Asked by {contributorName(askedBy)}</p>}
+        {contextLine && <p>{contextLine}</p>}
       </div>
 
       {status && <p className="text-sm font-bold text-fg-muted">{status}</p>}

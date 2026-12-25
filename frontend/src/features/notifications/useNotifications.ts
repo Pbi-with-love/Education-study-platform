@@ -157,6 +157,10 @@ export function useNotifications({ open, onLiveNotification }: UseNotificationsO
       void markIdsRead([notification.id]);
     }
 
+    if (notification.type === 'note_public_asked') {
+      void queryClient.invalidateQueries({ queryKey: ['notes', 'about-me'] });
+    }
+
     onLiveRef.current?.(notification);
   });
 
