@@ -163,10 +163,12 @@ test.each(['questions','answers'])('45 tied %s, constant queries and bad cursors
   const seen:string[] = [];
   let cursor: string | null = null;
   for (const size of [20,20,5]) {
-    const page = (await list(cursor?{before:cursor}:{}).expect(200)).body;
+    const page: { question: { acceptedAnswer: { id: string } }; questions: {id:string}[]; answers: {id:string}[];
+      nextCursor: string | null } = (await list(cursor?{before:cursor}:{}).expect(200)).body;
     if (detail) expect(page.question.acceptedAnswer.id).toBe(small.rows[0].id);
-    expect(page[kind]).toHaveLength(size);
-    seen.push(...page[kind].map((r:{id:string})=>r.id));
+    const items = detail ? page.answers : page.questions;
+    expect(items).toHaveLength(size);
+    seen.push(...items.map((r:{id:string})=>r.id));
     cursor = page.nextCursor;
   }
   expect(cursor).toBeNull();
