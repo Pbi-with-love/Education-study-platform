@@ -12,7 +12,6 @@ import type {
   PublicNotesResponse,
   UpdateNotePayload,
 } from '@nexus/contracts';
-import type { HttpError } from '../../../lib/http';
 import {
   ABOUT_ME_NOTES_QUERY_KEY,
   MY_NOTES_QUERY_KEY,
@@ -27,20 +26,17 @@ import {
   setNoteConsent,
   updateNote,
 } from '../../../services/noteService';
-import { noteErrorText } from '../rules';
+import { useFocusRefetch } from '../../board';
+import { noteErrorCode, noteErrorText } from '../rules';
 
 export type NoteMutationResult =
   | { ok: true }
   | { ok: false; code?: string; message: string };
 
-function errorCode(error: unknown): string | undefined {
-  const code = (error as HttpError | null)?.code;
-  return typeof code === 'string' ? code : undefined;
-}
-
 export function useMyNotes() {
   const queryClient = useQueryClient();
   const query = useInfiniteQuery(myNotesInfiniteQueryOptions);
+  useFocusRefetch(query.refetch, query.isFetchingNextPage);
 
   const patchNote = useCallback(
     async (noteId: string, payload: UpdateNotePayload): Promise<NoteMutationResult> => {
@@ -61,7 +57,7 @@ export function useMyNotes() {
         return { ok: true };
       } catch (error) {
         invalidateNoteLists(queryClient);
-        return { ok: false, code: errorCode(error), message: noteErrorText(error) };
+        return { ok: false, code: noteErrorCode(error), message: noteErrorText(error) };
       }
     },
     [queryClient],
@@ -86,7 +82,7 @@ export function useMyNotes() {
         return { ok: true };
       } catch (error) {
         invalidateNoteLists(queryClient);
-        return { ok: false, code: errorCode(error), message: noteErrorText(error) };
+        return { ok: false, code: noteErrorCode(error), message: noteErrorText(error) };
       }
     },
     [queryClient],
@@ -98,11 +94,13 @@ export function useMyNotes() {
 export function useAboutMeNotes() {
   const queryClient = useQueryClient();
   const query = useQuery(aboutMeNotesQueryOptions);
+  useFocusRefetch(query.refetch, false);
 
   const respondConsent = useCallback(
-    async (noteId: string, agree: boolean): Promise<NoteMutationResult> => {
+    async (noteId: string, agree: boolean, postVersion?: number): Promise<NoteMutationResult> => {
       try {
-        const res = await setNoteConsent(noteId, agree);
+        const res = await setNoteConsent(noteId, agree, postVersion);
+        await queryClient.cancelQueries({ queryKey: ['posts'] });
         await queryClient.cancelQueries({ queryKey: ABOUT_ME_NOTES_QUERY_KEY });
         queryClient.setQueryData<NotesAboutMeResponse>(ABOUT_ME_NOTES_QUERY_KEY, (old) => {
           if (!old) return old;
@@ -117,7 +115,7 @@ export function useAboutMeNotes() {
         return { ok: true };
       } catch (error) {
         invalidateNoteLists(queryClient);
-        return { ok: false, code: errorCode(error), message: noteErrorText(error) };
+        return { ok: false, code: noteErrorCode(error), message: noteErrorText(error) };
       }
     },
     [queryClient],
@@ -152,7 +150,7 @@ export function usePublicNotes() {
         return { ok: true };
       } catch (error) {
         invalidateNoteLists(queryClient);
-        return { ok: false, code: errorCode(error), message: noteErrorText(error) };
+        return { ok: false, code: noteErrorCode(error), message: noteErrorText(error) };
       }
     },
     [queryClient],

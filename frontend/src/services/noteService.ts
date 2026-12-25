@@ -113,10 +113,10 @@ export function updateNote(noteId: string, payload: UpdateNotePayload): Promise<
   });
 }
 
-export function setNoteConsent(noteId: string, agree: boolean): Promise<NoteConsentResponse> {
+export function setNoteConsent(noteId: string, agree: boolean, postVersion?: number): Promise<NoteConsentResponse> {
   return http<NoteConsentResponse>(`/api/notes/${encodeURIComponent(noteId)}/consent`, {
     method: 'PUT',
-    body: JSON.stringify({ agree }),
+    body: JSON.stringify({ agree, postVersion }),
   });
 }
 
@@ -176,6 +176,7 @@ export const groupNotesInfiniteQueryOptions = (groupId: string) =>
 
 export function invalidateNoteLists(queryClient: QueryClient): void {
   void queryClient.invalidateQueries({ queryKey: ['notes'] });
+  void queryClient.invalidateQueries({ queryKey: ['posts'] });
   void queryClient.invalidateQueries({
     predicate: (q) => q.queryKey[0] === 'groups' && q.queryKey[2] === 'notes',
   });

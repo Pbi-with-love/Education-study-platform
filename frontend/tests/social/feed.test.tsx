@@ -94,7 +94,7 @@ describe('Spec 046: the study feed', () => {
   it('keeps a title as text, and ends a 300 character excerpt with dots', async () => {
     feed([post('p', { title: '<b>bold</b>', excerpt: 'x'.repeat(300) })]);
     renderAt('/people');
-    expect(await screen.findByText('<b>bold</b>')).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: '<b>bold</b>' })).toHaveAttribute('href', '/posts/post-p');
     expect(screen.getByRole('main').querySelector('b')).toBeNull();
     expect(screen.getByText(`${'x'.repeat(300)}...`)).toBeInTheDocument();
   });
@@ -106,7 +106,7 @@ describe('Spec 046: the study feed', () => {
     expect(await screen.findByText('Reported by several people.')).toBeInTheDocument();
     expect(document.body.innerHTML).not.toMatch(/Hidden (title|words)/);
     await user.click(screen.getByRole('button', { name: 'Show anyway' }));
-    expect(screen.getByText('Hidden title')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Hidden title' })).toHaveAttribute('href', '/posts/post-p');
     expect(screen.getByText('Hidden words')).toBeInTheDocument();
   });
 

@@ -5,7 +5,9 @@ import { Button } from '../../components/ui/button';
 import { Card } from '../../components/ui/card';
 import { Dialog, DialogContent, DialogTitle } from '../../components/ui/dialog';
 import { errorText } from '../../lib/errors';
+import { uniqueById } from '../board';
 import { LoadFailed } from '../progress';
+import { QuoteConsentDialog } from './QuoteConsentDialog';
 import { NoteCard } from './NoteCard';
 import { contributorName } from './rules';
 import { useAboutMeNotes } from './state/useNotes';
@@ -50,7 +52,7 @@ export const AboutMe: React.FC<AboutMeProps> = ({ myUserId, myDisplayName }) => 
     if (!noteId || busyIds.has(noteId)) return;
     if (query.data?.notes.find((n) => n.id === noteId)?.publicStatus !== 'declined') return;
     focusDeclinedRef.current = null;
-    listRef.current?.querySelector<HTMLElement>(`[data-note-id="${noteId}"] button`)?.focus();
+    listRef.current?.querySelector<HTMLElement>(`[data-note-id="${noteId}"] [data-consent-trigger]`)?.focus();
   }, [query.data, busyIds]);
 
   function setBusy(noteId: string, busy: boolean) {
@@ -72,26 +74,56 @@ export const AboutMe: React.FC<AboutMeProps> = ({ myUserId, myDisplayName }) => 
     });
   }
 
-  async function handleConsent(noteId: string, agree: boolean) {
+  function closeDialog() {
+    setConsentTarget(null);
+    setDialogError('');
+  }
+
+  function restoreFocus(event: Event) {
+    event.preventDefault();
+    if (agreeTriggerRef.current?.isConnected) agreeTriggerRef.current.focus();
+    else listRef.current?.focus();
+  }
+
+  function postGone(message = 'This post is no longer there.') {
+    if (!consentTarget) return;
+    setGoneError({ noteId: '', message });
+    closeDialog();
+    void query.refetch({ cancelRefetch: false });
+  }
+
+  async function handleConsent(noteId: string, agree: boolean, postVersion?: number) {
     if (inFlightRef.current.has(noteId)) return;
     inFlightRef.current.add(noteId);
     setBusy(noteId, true);
     clearError(noteId);
     setDialogError('');
     try {
-      const res = await respondConsent(noteId, agree);
+      const res = await respondConsent(noteId, agree, postVersion);
       if (!mountedRef.current) return;
       if (res.ok) {
-        if (agree) setConsentTarget(null);
-        else focusDeclinedRef.current = noteId;
+        if (agree) {
+          agreeTriggerRef.current = null;
+          setConsentTarget(null);
+        } else {
+          focusDeclinedRef.current = noteId;
+        }
+      } else if (res.code === 'POST_NOT_FOUND' && agree) {
+        postGone();
+      } else if (res.code === 'POST_CHANGED' && agree) {
+        if (postVersion === undefined) {
+          closeDialog();
+          setNoteErrors((prev) => ({ ...prev, [noteId]: 'This is now meant for a post. Read the post first.' }));
+        }
       } else if (res.code === 'NOTE_NOT_FOUND') {
         if (agree) setConsentTarget(null);
-        setGoneError({ noteId, message: res.message });
+        setGoneError({ noteId: postVersion === undefined ? noteId : '', message: res.message });
       } else if (agree) {
-        setDialogError(res.message);
+        if (postVersion === undefined) setDialogError(res.message);
       } else {
         setNoteErrors((prev) => ({ ...prev, [noteId]: res.message }));
       }
+      return res;
     } finally {
       inFlightRef.current.delete(noteId);
       if (mountedRef.current) setBusy(noteId, false);
@@ -116,7 +148,7 @@ export const AboutMe: React.FC<AboutMeProps> = ({ myUserId, myDisplayName }) => 
     );
   }
 
-  const items = query.data?.notes ?? [];
+  const items = uniqueById(query.data?.notes ?? []);
   const hasLoadError = query.isError;
 
   if (hasLoadError && items.length === 0) {
@@ -134,7 +166,7 @@ export const AboutMe: React.FC<AboutMeProps> = ({ myUserId, myDisplayName }) => 
 
   if (items.length === 0) {
     return (
-      <div className="space-y-4">
+      <div ref={listRef} tabIndex={-1} className="space-y-4 focus:outline-none">
         {showListGoneError && (
           <div
             role="alert"
@@ -196,10 +228,11 @@ export const AboutMe: React.FC<AboutMeProps> = ({ myUserId, myDisplayName }) => 
               <Button
                 type="button"
                 variant="soft"
+                data-consent-trigger
                 disabled={isBusy}
                 onClick={(e) => openConsentDialog(item, e.currentTarget)}
               >
-                Agree
+                {item.post ? 'Read the post' : 'Agree'}
               </Button>
               <Button
                 type="button"
@@ -227,10 +260,11 @@ export const AboutMe: React.FC<AboutMeProps> = ({ myUserId, myDisplayName }) => 
             <Button
               type="button"
               variant="soft"
+              data-consent-trigger
               disabled={isBusy}
               onClick={(e) => openConsentDialog(item, e.currentTarget)}
             >
-              Agree after all
+              {item.post ? 'Read the post again' : 'Agree after all'}
             </Button>
           );
         }
@@ -242,8 +276,12 @@ export const AboutMe: React.FC<AboutMeProps> = ({ myUserId, myDisplayName }) => 
             body={item.body}
             saidAt={item.saidAt}
             contributor={{ userId: myUserId, displayName: myDisplayName, avatarUrl: null }}
-            contextLine={`${contributorName(item.pinnedBy)} asks to make your words public.`}
-            status={STATUS_LABELS[item.publicStatus]}
+            contextLine={item.post
+              ? item.publicStatus === 'agreed'
+                ? `Your words may be shown in the post "${item.post.title}".`
+                : `${contributorName(item.pinnedBy)} wants to quote this in the post "${item.post.title}".`
+              : `${contributorName(item.pinnedBy)} asks to make your words public.`}
+            status={item.post ? null : STATUS_LABELS[item.publicStatus]}
             error={goneError?.noteId === item.id ? goneError.message : noteErrors[item.id]}
             footer={footer}
           />
@@ -259,61 +297,63 @@ export const AboutMe: React.FC<AboutMeProps> = ({ myUserId, myDisplayName }) => 
           }
         }}
       >
-        <DialogContent
-          onCloseAutoFocus={(event) => {
-            event.preventDefault();
-            if (agreeTriggerRef.current?.isConnected) {
-              agreeTriggerRef.current.focus();
-            } else {
-              listRef.current?.focus();
-            }
-          }}
-        >
-          <DialogTitle>Make your words public?</DialogTitle>
-          {consentTarget && (
-            <>
-              <div className="bg-surface-2 rounded-xl p-3">
-                <p className="text-sm text-fg whitespace-pre-wrap break-words max-h-48 overflow-y-auto">
-                  {consentTarget.body}
-                </p>
-              </div>
-              <p className="text-sm text-fg-muted max-w-prose">
-                Everyone who is signed in to Nexus will be able to read these words with your name.
-                Check that they name nobody else. You can take this back at any time.
-              </p>
-              {dialogError && (
-                <div
-                  role="alert"
-                  className="rounded-xl bg-danger-tint px-4 py-3 text-sm text-danger flex items-start gap-2"
-                >
-                  <AlertCircle size={16} className="shrink-0 mt-1" aria-hidden="true" />
-                  <span>{dialogError}</span>
+        {consentTarget?.post ? (
+          <QuoteConsentDialog
+            item={consentTarget}
+            busy={isDialogBusy}
+            onClose={closeDialog}
+            onGone={postGone}
+            onAgree={(version) => handleConsent(consentTarget.id, true, version)}
+            onCloseAutoFocus={restoreFocus}
+          />
+        ) : (
+          <DialogContent onCloseAutoFocus={restoreFocus}>
+            <DialogTitle>Make your words public?</DialogTitle>
+            {consentTarget && (
+              <>
+                <div className="bg-surface-2 rounded-xl p-3">
+                  <p className="text-sm text-fg whitespace-pre-wrap break-words max-h-48 overflow-y-auto">
+                    {consentTarget.body}
+                  </p>
                 </div>
-              )}
-              <div className="grid grid-cols-2 sm:flex sm:justify-end gap-3 pt-2">
-                <Button
-                  type="button"
-                  variant="secondary"
-                  disabled={isDialogBusy}
-                  onClick={() => {
-                    setConsentTarget(null);
-                    setDialogError('');
-                  }}
-                >
-                  Cancel
-                </Button>
-                <Button
-                  type="button"
-                  variant="default"
-                  disabled={isDialogBusy}
-                  onClick={() => void handleConsent(consentTarget.id, true)}
-                >
-                  {isDialogBusy ? 'Saving...' : 'Agree'}
-                </Button>
-              </div>
-            </>
-          )}
-        </DialogContent>
+                <p className="text-sm text-fg-muted max-w-prose">
+                  Everyone who is signed in to Nexus will be able to read these words with your name.
+                  Check that they name nobody else. You can take this back at any time.
+                </p>
+                {dialogError && (
+                  <div
+                    role="alert"
+                    className="rounded-xl bg-danger-tint px-4 py-3 text-sm text-danger flex items-start gap-2"
+                  >
+                    <AlertCircle size={16} className="shrink-0 mt-1" aria-hidden="true" />
+                    <span>{dialogError}</span>
+                  </div>
+                )}
+                <div className="grid grid-cols-2 sm:flex sm:justify-end gap-3 pt-2">
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    disabled={isDialogBusy}
+                    onClick={() => {
+                      setConsentTarget(null);
+                      setDialogError('');
+                    }}
+                  >
+                    Cancel
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="default"
+                    disabled={isDialogBusy}
+                    onClick={() => void handleConsent(consentTarget.id, true)}
+                  >
+                    {isDialogBusy ? 'Saving...' : 'Agree'}
+                  </Button>
+                </div>
+              </>
+            )}
+          </DialogContent>
+        )}
       </Dialog>
     </div>
   );

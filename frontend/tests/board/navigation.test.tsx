@@ -48,6 +48,7 @@ describe('Spec 047: Community navigation and board routes', () => {
     expect(communityBtn).toHaveAttribute('aria-current', 'page');
 
     const commNav = await screen.findByRole('navigation', { name: 'Community' });
+    expect(within(commNav).getByRole('link', { name: 'Posts' })).toHaveAttribute('href', '/posts');
     const peopleLink = within(commNav).getByRole('link', { name: 'People' });
     const boardLink = within(commNav).getByRole('link', { name: 'Board' });
     expect(peopleLink).toHaveAttribute('aria-current', 'page');

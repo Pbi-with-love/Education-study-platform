@@ -4,7 +4,7 @@ import { PersonLink } from '../../components/ui/person-link';
 import { PublicNoteCard, type TakeBackResult } from '../notes';
 import { PersonAvatar } from '../groups';
 import { formatRelativeTime } from '../notifications';
-import { FeedPost } from './FeedPost';
+import { PostTeaser } from '../posts';
 import type { FeedTextResult, SocialFeedItem } from './rules';
 
 export function FeedItem({
@@ -50,7 +50,7 @@ export function FeedItem({
           <p className="text-sm text-fg-muted [overflow-wrap:anywhere]">{text.topicLine}</p>
         )}
         {text.kind === 'achievements' && <Badge variant={rarityVariant(text.rarity)}>{text.rarity}</Badge>}
-        {text.kind === 'notes_post' && <FeedPost post={text.post} />}
+        {text.kind === 'notes_post' && <PostTeaser post={text.post} />}
       </article>
     </Card>
   );

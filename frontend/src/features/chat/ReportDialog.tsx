@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { AlertCircle } from 'lucide-react';
 import { toast } from 'sonner';
-import type { BoardReportPayload, NoteReportPayload, ReportPayload } from '@nexus/contracts';
+import type { BoardReportPayload, NoteReportPayload, PostReportPayload, ReportPayload } from '@nexus/contracts';
 import { Button } from '../../components/ui/button';
 import { Dialog, DialogContent, DialogTitle } from '../../components/ui/dialog';
 import { Label } from '../../components/ui/label';
@@ -34,11 +34,13 @@ interface ReportDialogProps {
   roomId?: string;
   groupId?: string;
   noteId?: string;
+  postId?: string;
   boardQuestionId?: string;
   boardAnswerId?: string;
   privacyText?: string;
   target: ReportTarget | null;
   onSubmit?: (payload: ReportPayload) => Promise<ReportSubmitResult>;
+  onSubmitPost?: (payload: PostReportPayload) => Promise<ReportSubmitResult>;
   onSubmitNote?: (payload: NoteReportPayload) => Promise<ReportSubmitResult>;
   onSubmitBoard?: (payload: BoardReportPayload) => Promise<ReportSubmitResult>;
   onClose: () => void;
@@ -50,12 +52,14 @@ export const ReportDialog: React.FC<ReportDialogProps> = ({
   roomId,
   groupId,
   noteId,
+  postId,
   boardQuestionId,
   boardAnswerId,
   privacyText = ROOM_PRIVACY_TEXT,
   target,
   onSubmit,
   onSubmitNote,
+  onSubmitPost,
   onSubmitBoard,
   onClose,
   onAfterCloseFocus,
@@ -107,7 +111,9 @@ export const ReportDialog: React.FC<ReportDialogProps> = ({
     setServerError('');
     try {
       let res: ReportSubmitResult;
-      if (boardQuestionId && onSubmitBoard) {
+      if (postId && onSubmitPost) {
+        res = await onSubmitPost({ postId, reason: reportReason(choice, details) });
+      } else if (boardQuestionId && onSubmitBoard) {
         res = await onSubmitBoard({
           boardQuestionId,
           reason: reportReason(choice, details),
@@ -169,10 +175,10 @@ export const ReportDialog: React.FC<ReportDialogProps> = ({
       >
         <DialogTitle>{target.title}</DialogTitle>
 
-        <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4" noValidate>
-          <p className="bg-surface-2 rounded-xl p-3 text-sm text-fg line-clamp-4 break-words">
-            {target.previewText}
-          </p>
+        <form onSubmit={(e) => void handleSubmit(e)} className="min-w-0 space-y-4" noValidate>
+          <div className="bg-surface-2 rounded-xl p-3">
+            <p className="text-sm text-fg line-clamp-4 [overflow-wrap:anywhere]">{target.previewText}</p>
+          </div>
 
           <fieldset ref={fieldsetRef} className="space-y-2">
             <legend className="text-sm font-bold text-fg">Why are you reporting this?</legend>

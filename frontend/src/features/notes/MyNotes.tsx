@@ -1,15 +1,16 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 import { AlertCircle, Loader2 } from 'lucide-react';
 import type { Note } from '@nexus/contracts';
 import { Button } from '../../components/ui/button';
 import { Card } from '../../components/ui/card';
 import { ConfirmDialog, type ConfirmResult } from '../../components/ui/confirm-dialog';
 import { errorText } from '../../lib/errors';
+import { uniqueById } from '../board';
 import { LoadFailed } from '../progress';
 import { NoteCard } from './NoteCard';
 import { NoteMenu } from './NoteMenu';
-import { makePublicPrompt, statusText, type NoteActionId } from './rules';
+import { makePublicPrompt, quoteStateText, statusText, type NoteActionId } from './rules';
 import { useMyNotes } from './state/useNotes';
 
 interface MyNotesProps {
@@ -22,6 +23,7 @@ type ConfirmState =
   | null;
 
 export const MyNotes: React.FC<MyNotesProps> = ({ myUserId }) => {
+  const navigate = useNavigate();
   const { query, patchNote, removeNote } = useMyNotes();
   const [busyIds, setBusyIds] = useState<Set<string>>(() => new Set());
   const [noteErrors, setNoteErrors] = useState<Record<string, string>>({});
@@ -82,6 +84,10 @@ export const MyNotes: React.FC<MyNotesProps> = ({ myUserId }) => {
 
   function handleAction(note: Note, action: NoteActionId, trigger: HTMLButtonElement | null) {
     if (inFlightRef.current.has(note.id)) return;
+    if (action === 'write_post') {
+      void navigate(`/posts/new?note=${encodeURIComponent(note.id)}`);
+      return;
+    }
     if (action === 'share_group') {
       void runDirectPatch(note.id, { share: 'group' });
       return;
@@ -162,7 +168,7 @@ export const MyNotes: React.FC<MyNotesProps> = ({ myUserId }) => {
     );
   }
 
-  const notes = query.data?.pages.flatMap((page) => page.notes) ?? [];
+  const notes = uniqueById(query.data?.pages.flatMap((page) => page.notes) ?? []);
   const hasBackgroundError = query.isError || query.isFetchNextPageError;
 
   if (query.isError && notes.length === 0) {
@@ -236,7 +242,11 @@ export const MyNotes: React.FC<MyNotesProps> = ({ myUserId }) => {
           contributor={note.contributor}
           question={note.question}
           group={note.group}
-          status={statusText(note)}
+          contextLine={note.post && (
+            <>In your post "<Link to={`/posts/${note.post.id}`}
+              className="inline-flex min-h-11 items-center font-bold text-fg hover:text-primary hover:underline active:text-fg-muted">{note.post.title}</Link>"</>
+          )}
+          status={note.post ? quoteStateText(note) : statusText(note)}
           error={goneError?.noteId === note.id ? goneError.message : noteErrors[note.id]}
           menu={
             <NoteMenu

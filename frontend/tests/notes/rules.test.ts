@@ -65,9 +65,9 @@ describe('statusText (Spec 041)', () => {
 
 describe('noteActions (Spec 041)', () => {
   it.each<[NoteStatus, string[]]>([
-    ['none', ['Make public', 'Delete note']],
-    ['asked', ['Delete note']],
-    ['agreed', ['Stop showing publicly', 'Delete note']],
+    ['none', ['Make public', 'Write a post with this', 'Delete note']],
+    ['asked', ['Write a post with this', 'Delete note']],
+    ['agreed', ['Stop showing publicly', 'Write a post with this', 'Delete note']],
     ['declined', ['Delete note']],
   ])('without a group, publicStatus=%s offers %j', (publicStatus, expectedLabels) => {
     const actions = noteActions(makeNote({ publicStatus, group: null }), MY_ID);
@@ -82,11 +82,12 @@ describe('noteActions (Spec 041)', () => {
     expect(priv.map((a) => a.label)).toEqual([
       'Share with DSA Club',
       'Make public',
+      'Write a post with this',
       'Delete note',
     ]);
 
     const shared = noteActions(makeNote({ group, share: 'group', publicStatus: 'none' }), MY_ID);
-    expect(shared.map((a) => a.label)).toEqual(['Only for me', 'Make public', 'Delete note']);
+    expect(shared.map((a) => a.label)).toEqual(['Only for me', 'Make public', 'Write a post with this', 'Delete note']);
   });
 
   it('offers Make public for own words when none, and Stop showing publicly when agreed', () => {
@@ -96,13 +97,13 @@ describe('noteActions (Spec 041)', () => {
       makeNote({ contributor: ownContributor, publicStatus: 'none' }),
       MY_ID,
     );
-    expect(noneActions.map((a) => a.label)).toEqual(['Make public', 'Delete note']);
+    expect(noneActions.map((a) => a.label)).toEqual(['Make public', 'Write a post with this', 'Delete note']);
 
     const agreedActions = noteActions(
       makeNote({ contributor: ownContributor, publicStatus: 'agreed' }),
       MY_ID,
     );
-    expect(agreedActions.map((a) => a.label)).toEqual(['Stop showing publicly', 'Delete note']);
+    expect(agreedActions.map((a) => a.label)).toEqual(['Stop showing publicly', 'Write a post with this', 'Delete note']);
   });
 
   it('does not offer Make public for a deleted contributor, but still allows stopping if agreed', () => {

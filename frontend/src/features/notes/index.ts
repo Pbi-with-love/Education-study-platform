@@ -12,6 +12,7 @@ export {
   makePublicPrompt,
   noteActions,
   noteErrorText,
+  quoteStateText,
   statusText,
   type NoteActionId,
   type NoteActionItem,
