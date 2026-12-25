@@ -4,6 +4,7 @@ import {
   LayoutDashboard,
   User,
   BookOpen,
+  Bookmark,
   Settings,
   LogOut,
   Zap,
@@ -30,12 +31,17 @@ interface NavItem {
   label: string;
 }
 
-const items: NavItem[] = [
+const mobileItems: NavItem[] = [
   { id: 'explore', icon: Compass, label: 'Explore' },
   { id: 'dashboard', icon: LayoutDashboard, label: 'Dashboard' },
   { id: 'profile', icon: User, label: 'Profile' },
   { id: 'study', icon: BookOpen, label: 'Study Room' },
   { id: 'groups', icon: Users, label: 'Groups' },
+];
+
+const desktopItems: NavItem[] = [
+  ...mobileItems,
+  { id: 'notes', icon: Bookmark, label: 'Notes' },
 ];
 
 const Sidebar: React.FC<SidebarProps> = ({ currentScreen, setScreen, onLogout }) => {
@@ -57,7 +63,7 @@ const Sidebar: React.FC<SidebarProps> = ({ currentScreen, setScreen, onLogout })
         </button>
 
         <div className="flex-1 flex flex-col gap-2 w-full">
-          {items.map((item) => {
+          {desktopItems.map((item) => {
             const isCurrent = currentScreen === item.id;
             return (
               <Tooltip key={item.id}>
@@ -116,7 +122,7 @@ const Sidebar: React.FC<SidebarProps> = ({ currentScreen, setScreen, onLogout })
         aria-label="Mobile navigation"
         className="md:hidden fixed bottom-0 left-0 w-full h-16 bg-surface border-t border-line z-50 flex justify-around items-center px-2"
       >
-        {items.map((item) => {
+        {mobileItems.map((item) => {
           const isCurrent = currentScreen === item.id;
           return (
             <button

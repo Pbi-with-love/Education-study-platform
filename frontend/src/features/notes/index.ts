@@ -1,5 +1,10 @@
 export { PinDialog, type PinSubmitResult, type PinTarget } from './PinDialog';
 export { usePinNote } from './state/usePinNote';
+export { NoteCard, type NoteCardProps } from './NoteCard';
+export { NoteMenu, type NoteMenuProps } from './NoteMenu';
+export { MyNotes } from './MyNotes';
+export { AboutMe } from './AboutMe';
+export { PublicNotes } from './PublicNotes';
 export {
   contributorName,
   makePublicPrompt,

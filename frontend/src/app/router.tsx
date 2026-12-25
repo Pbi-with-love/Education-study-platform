@@ -15,6 +15,7 @@ import Group from '../pages/Group';
 import Groups from '../pages/Groups';
 import Landing from '../pages/Landing';
 import Login from '../pages/Login';
+import Notes from '../pages/Notes';
 import Onboarding from '../pages/Onboarding';
 import Profile from '../pages/Profile';
 import SessionSummary from '../pages/SessionSummary';
@@ -186,6 +187,17 @@ const ProfileRoute: React.FC = () => {
       currentUser={currentUser}
       onOpenSummary={(sessionId) => navigate(`/sessions/${encodeURIComponent(sessionId)}/summary`)}
       onOpenSettings={() => navigate('/settings')}
+      onOpenNotes={() => navigate('/notes')}
+    />
+  );
+};
+
+const NotesRoute: React.FC = () => {
+  const { currentUser } = useSession();
+  return (
+    <Notes
+      myUserId={currentUser?.id ?? ''}
+      myDisplayName={currentUser?.displayName || currentUser?.username || 'Deleted user'}
     />
   );
 };
@@ -334,6 +346,7 @@ export const AppRouter: React.FC = () => (
         <Route path="/sessions/:sessionId/summary" element={<SessionSummaryRoute />} />
         <Route path="/groups" element={<GroupsRoute />} />
         <Route path="/groups/:groupId" element={<GroupRoute />} />
+        <Route path="/notes" element={<NotesRoute />} />
         <Route path="/rooms" element={null} />
         <Route path="/rooms/:roomId" element={null} />
       </Route>

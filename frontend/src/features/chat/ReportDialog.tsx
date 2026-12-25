@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { AlertCircle } from 'lucide-react';
 import { toast } from 'sonner';
-import type { ReportPayload } from '@nexus/contracts';
+import type { NoteReportPayload, ReportPayload } from '@nexus/contracts';
 import { Button } from '../../components/ui/button';
 import { Dialog, DialogContent, DialogTitle } from '../../components/ui/dialog';
 import { Label } from '../../components/ui/label';
@@ -29,27 +29,39 @@ export interface ReportTarget {
   title: string;
 }
 
-interface ReportDialogProps {
+interface BaseReportDialogProps {
   open: boolean;
-  roomId?: string;
-  groupId?: string;
   privacyText?: string;
   target: ReportTarget | null;
-  onSubmit: (payload: ReportPayload) => Promise<ReportSubmitResult>;
   onClose: () => void;
   onAfterCloseFocus?: () => void;
 }
 
-export const ReportDialog: React.FC<ReportDialogProps> = ({
-  open,
-  roomId,
-  groupId,
-  privacyText = ROOM_PRIVACY_TEXT,
-  target,
-  onSubmit,
-  onClose,
-  onAfterCloseFocus,
-}) => {
+type ReportDialogProps =
+  | (BaseReportDialogProps & {
+      noteId: string;
+      roomId?: undefined;
+      groupId?: undefined;
+      onSubmit: (payload: NoteReportPayload) => Promise<ReportSubmitResult>;
+    })
+  | (BaseReportDialogProps & {
+      noteId?: undefined;
+      roomId?: string;
+      groupId?: string;
+      onSubmit: (payload: ReportPayload) => Promise<ReportSubmitResult>;
+    });
+
+export const ReportDialog: React.FC<ReportDialogProps> = (props) => {
+  const {
+    open,
+    roomId,
+    groupId,
+    noteId,
+    privacyText = ROOM_PRIVACY_TEXT,
+    target,
+    onClose,
+    onAfterCloseFocus,
+  } = props;
   const [choice, setChoice] = useState('');
   const [details, setDetails] = useState('');
   const [fieldError, setFieldError] = useState<'choice' | 'details' | null>(null);
@@ -96,20 +108,28 @@ export const ReportDialog: React.FC<ReportDialogProps> = ({
     setFieldError(null);
     setServerError('');
     try {
-      const payload: ReportPayload = groupId
-        ? {
-            groupId,
-            targetType: target.targetType === 'user' ? 'user' : 'message',
-            targetId: target.targetId,
-            reason: reportReason(choice, details),
-          }
-        : {
-            roomId: roomId ?? '',
-            targetType: target.targetType,
-            targetId: target.targetId,
-            reason: reportReason(choice, details),
-          };
-      const res = await onSubmit(payload);
+      let res: ReportSubmitResult;
+      if (props.noteId) {
+        res = await props.onSubmit({
+          noteId: props.noteId,
+          reason: reportReason(choice, details),
+        });
+      } else {
+        const payload: ReportPayload = groupId
+          ? {
+              groupId,
+              targetType: target.targetType === 'user' ? 'user' : 'message',
+              targetId: target.targetId,
+              reason: reportReason(choice, details),
+            }
+          : {
+              roomId: roomId ?? '',
+              targetType: target.targetType,
+              targetId: target.targetId,
+              reason: reportReason(choice, details),
+            };
+        res = await props.onSubmit(payload);
+      }
       if (res.ok) {
         onClose();
         toast('Thanks. Your report was sent.');

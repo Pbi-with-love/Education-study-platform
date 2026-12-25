@@ -40,6 +40,7 @@ function getScreenFromPath(pathname: string): ScreenId {
   if (matchPath('/sessions/:sessionId/summary', pathname)) return 'summary';
   if (isRoomsPath(pathname)) return 'study';
   if (matchPath('/groups', pathname) || matchPath('/groups/:groupId', pathname)) return 'groups';
+  if (matchPath('/notes', pathname)) return 'notes';
   if (matchPath('/login', pathname) || matchPath('/register', pathname)) return 'login';
   return 'landing';
 }
@@ -58,6 +59,8 @@ function getPageTitle(screen: ScreenId): string {
       return 'Active Study Room';
     case 'groups':
       return 'Groups';
+    case 'notes':
+      return 'Notes';
     case 'summary':
       return 'Session Summary';
     case 'onboarding':
@@ -107,6 +110,7 @@ const AppShellContent: React.FC<{ skipLobbyRedirectRef: React.MutableRefObject<b
       currentScreen === 'profile' ||
       currentScreen === 'study' ||
       currentScreen === 'groups' ||
+      currentScreen === 'notes' ||
       currentScreen === 'summary' ||
       currentScreen === 'onboarding' ||
       currentScreen === 'settings');
@@ -127,6 +131,9 @@ const AppShellContent: React.FC<{ skipLobbyRedirectRef: React.MutableRefObject<b
           break;
         case 'groups':
           void navigate('/groups');
+          break;
+        case 'notes':
+          void navigate('/notes');
           break;
         case 'dashboard':
           void navigate('/dashboard');
