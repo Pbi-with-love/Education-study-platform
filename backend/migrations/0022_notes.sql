@@ -10,7 +10,6 @@ CREATE TABLE notes (
   UNIQUE (owner_user_id, message_id)
 );
 CREATE INDEX notes_message ON notes (message_id);
-CREATE INDEX notes_owner_newest ON notes (owner_user_id, created_at DESC, id DESC);
 CREATE INDEX notes_public_newest ON notes (public_at DESC, id DESC) WHERE public_status = 'agreed';
 
 ALTER TABLE notifications ADD COLUMN note_id UUID REFERENCES notes(id) ON DELETE CASCADE;
