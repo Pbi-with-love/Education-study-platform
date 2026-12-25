@@ -286,3 +286,15 @@ test('username and display name in one request: the given name wins', async () =
   const { who } = await unnamed();
   expect(await update(who, { username: newName(), displayName: 'Grace' })).toMatchObject({ displayName: 'Grace' });
 });
+
+test('the edit form sends the old name along with a new username: an existing link still shows none', async () => {
+  const { local, who } = await unnamed();
+  const link = await made(who, { ...nothing, showName: true, studyMinutes: true });
+  const old = (await api.get('/api/users/profile').set(who.auth).expect(200)).body.user;
+  const username = newName();
+  expect(await update(who, { displayName: old.displayName, username, headline: '', bio: '' }))
+    .toMatchObject({ username, displayName: username });
+  const res = await api.get('/api/shares/' + link.code).expect(200);
+  expect(res.body.share.name).toBeNull();
+  expect(res.text).not.toContain(local);
+});
