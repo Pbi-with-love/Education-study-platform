@@ -124,7 +124,8 @@ describe('Notes page /notes (Spec 041)', () => {
     // Profile has a mobile Notes button
     await user.click(within(sidebar).getByRole('button', { name: 'Profile' }));
     await waitFor(() => expect(window.location.pathname).toBe('/profile'));
-    const profileNotesBtn = await screen.findByRole('button', { name: 'Notes' });
+    const main = screen.getByRole('main');
+    const profileNotesBtn = await within(main).findByRole('button', { name: 'Notes' });
     await user.click(profileNotesBtn);
     await waitFor(() => expect(window.location.pathname).toBe('/notes'));
   });
