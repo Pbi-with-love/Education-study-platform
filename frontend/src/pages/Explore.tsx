@@ -17,8 +17,7 @@ import {
   RoomCard,
   TrendingTopicsSection,
 } from '../features/explore';
-import { OnboardingCard } from '../features/onboarding';
-import { saveOnboarding } from '../services/accountService';
+import { OnboardingCard, persistOnboarding } from '../features/onboarding';
 
 import {
   knowledgeFeedQueryOptions,
@@ -129,10 +128,7 @@ const Explore: React.FC<ExploreProps> = ({
     if (isSkippingOnboarding) return;
     setIsSkippingOnboarding(true);
     try {
-      const res = await saveOnboarding({ skip: true });
-      await queryClient.cancelQueries({ queryKey: ['me', 'onboarding'] });
-      queryClient.setQueryData(['me', 'onboarding'], res);
-      void queryClient.invalidateQueries({ queryKey: ['me'] });
+      await persistOnboarding(queryClient, { skip: true });
     } catch {
       // Card still hides locally until next visit
     } finally {

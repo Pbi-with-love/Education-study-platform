@@ -180,7 +180,7 @@ const DELETE_TIMEOUT_MS = 30_000;
 
 const SettingsRoute: React.FC = () => {
   const { setAccountClosing } = useRoom();
-  const { handleAccountDeleted, handleSessionLost } = useSession();
+  const { currentUser, handleAccountDeleted, handleSessionLost, isOtherUser } = useSession();
   const navigate = useNavigate();
   const mountedRef = useRef(true);
 
@@ -192,6 +192,8 @@ const SettingsRoute: React.FC = () => {
   }, []);
 
   const handleDeleteAccount = async (password: string): Promise<void> => {
+    if (!currentUser) return;
+    const userId = currentUser.id;
     setAccountClosing(true);
     const controller = new AbortController();
     let timedOut = false;
@@ -206,11 +208,14 @@ const SettingsRoute: React.FC = () => {
     });
 
     try {
-      await Promise.race([deleteAccount(password, controller.signal), timeoutPromise]);
+      await Promise.race([deleteAccount(userId, password, controller.signal), timeoutPromise]);
       window.clearTimeout(timer);
+      // A late answer must not touch whoever signed in meanwhile.
+      if (isOtherUser(userId)) return;
       handleAccountDeleted();
     } catch (error) {
       window.clearTimeout(timer);
+      if (isOtherUser(userId)) return;
 
       const err: HttpError = timedOut
         ? Object.assign(
@@ -224,8 +229,10 @@ const SettingsRoute: React.FC = () => {
       // A retry after a lost answer: the account may be gone, so keep quiet and leave nothing behind.
       if (err?.status === 401 || err?.code === 'UNAUTHENTICATED') {
         clearPreferences();
-        handleSessionLost('Your session has ended. Please log in again.');
-        void navigate('/login', { replace: true });
+        const message = 'Your session has ended. Please log in again.';
+        handleSessionLost(message);
+        // In the state too: StrictMode's effect replay on the login page clears authError.
+        void navigate('/login', { replace: true, state: { sessionMessage: message } });
         return;
       }
       setAccountClosing(false);

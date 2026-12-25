@@ -1,5 +1,5 @@
 import type { OnboardingPayload, OnboardingResponse } from '@nexus/contracts';
-import { http } from '../lib/http';
+import { http, refreshSession, type HttpError } from '../lib/http';
 import { getTimeZone } from '../lib/timeZone';
 
 export function getOnboarding(): Promise<OnboardingResponse> {
@@ -17,10 +17,26 @@ export function exportData(signal?: AbortSignal): Promise<unknown> {
   return http<unknown>('/api/users/me/export', { signal });
 }
 
-export function deleteAccount(password: string, signal?: AbortSignal): Promise<{ ok: true }> {
+/**
+ * Deletes only the account of `userId`. The cookie may belong to someone else by now (another
+ * tab), so it asks first, sends that answer's token and never lets http() refresh and repeat.
+ */
+export async function deleteAccount(
+  userId: string,
+  password: string,
+  signal?: AbortSignal,
+): Promise<{ ok: true }> {
+  const session = await refreshSession();
+  if (session.user.id !== userId) {
+    const error: HttpError = new Error('Another account is signed in.');
+    error.status = 401;
+    throw error;
+  }
   return http<{ ok: true }>('/api/users/me', {
     method: 'DELETE',
     body: JSON.stringify({ password }),
+    headers: { Authorization: `Bearer ${session.accessToken}` },
+    skipAuthRetry: true,
     signal,
   });
 }

@@ -19,6 +19,8 @@ interface SessionContextValue {
   handleLogout: () => Promise<void>;
   handleSessionLost: (message: string) => void;
   handleAccountDeleted: () => void;
+  /** True when somebody else than `userId` is signed in by now. */
+  isOtherUser: (userId: string) => boolean;
 }
 
 const SessionContext = createContext<SessionContextValue | null>(null);
@@ -33,6 +35,12 @@ export const SessionProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const [authError, setAuthError] = useState('');
 
   const startedRef = useRef(false);
+  const userIdRef = useRef<string | null>(null);
+  userIdRef.current = currentUser?.id ?? null;
+  const isOtherUser = useCallback(
+    (userId: string) => userIdRef.current !== null && userIdRef.current !== userId,
+    [],
+  );
 
   useEffect(() => {
     if (startedRef.current) return;
@@ -132,6 +140,7 @@ export const SessionProvider: React.FC<{ children: React.ReactNode }> = ({ child
         handleLogout,
         handleSessionLost,
         handleAccountDeleted,
+        isOtherUser,
       }}
     >
       {children}

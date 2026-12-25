@@ -1,9 +1,11 @@
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import type { AuthResponse } from '@nexus/contracts';
 import { StrictMode } from 'react';
 import { toast } from 'sonner';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import App from '../../src/App';
+import * as httpModule from '../../src/lib/http';
 import { setAccessToken } from '../../src/lib/http';
 import { installAppStub, renderAt } from '../helpers/app';
 import { fixtureOtherUser, fixtureUser } from '../helpers/fixtures';
@@ -59,21 +61,11 @@ describe('Spec 030: deletion only of the shown account', () => {
     const user = userEvent.setup();
     renderAt('/settings');
     await openDialog(user);
-    refreshAs(fixtureUser, 'tok-fresh');
-    // Another refresh replaces the token in memory between the answer and the DELETE.
-    const real = globalThis.fetch;
-    globalThis.fetch = (async (input, init) => {
-      const res = await real(input, init);
-      if (String(input).endsWith('/api/auth/refresh')) {
-        const text = res.text.bind(res);
-        res.text = async () => {
-          const body = await text();
-          queueMicrotask(() => queueMicrotask(() => setAccessToken('tok-other')));
-          return body;
-        };
-      }
-      return res;
-    }) as typeof fetch;
+    // A refresh answer whose token is no longer the one in memory when the DELETE goes out.
+    vi.spyOn(httpModule, 'refreshSession').mockImplementation(async () => {
+      setAccessToken('tok-other');
+      return { ok: true, accessToken: 'tok-fresh', user: fixtureUser } as unknown as AuthResponse;
+    });
     await submit(user);
 
     await waitFor(() => expect(window.location.pathname).toBe('/'));
