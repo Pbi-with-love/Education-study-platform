@@ -105,6 +105,9 @@ Stretch target 25 of 34 insights by morning, run on the normal cycle without ask
 - The demo backend on port 4100 still runs the code and database from before this merge; restarting it needs `npm run db:migrate` on the demo database.
 - USER ACTION: migrations 0014 to 0019 also have to run on the remote database.
 
+- 25/12: batch merged into r1-foundation: 034 with the corrections round batch1 (c21ae5d), 029, 037 and 030 joined (56afb41), 030 deletion fix (a3fc63c); migration 0020. 034 built by Codex Astra, finished by Claude Sonnet (Codex limit); 029 and 030 by Antigravity Neon, finished by Sonnet when Antigravity hit its limit. Each reviewed PASS by the `reviewer` (Opus); 030 failed once (a retried deletion could hit another account), fixed and passed.
+- USER ACTION: migration 0020 also has to run on the remote database.
+- Insights: 12 of 34 (S10, E1, S11, S12 are new), on the condition that the live integration check passes.
 
 ## Later / open points
 - The toast for the very first achievement is missed when the award is sent before the socket is connected (2 of 3 live runs; it is in the profile). 028 narrows this; notifications (035, 040) could close it.
@@ -146,3 +149,8 @@ Stretch target 25 of 34 insights by morning, run on the normal cycle without ask
 - Weekly challenge (049): an older challenge can show again after the partner group is deleted (seen in review, not blocking); `week()` answers 500 instead of 404 if the group is deleted between two reads; error texts and the owner check repeat `groups/service.ts`.
 - Room (029): older messages deleted while away can stay visible if the first snapshot message is deleted during the return walk; `useWebRtc` 5 s wait: `webrtc-late` runs 3 and 5 had a slower frame rate without a dropped peer.
 - 25/12 04:36: Antigravity hit its limit (reset 06:18); Sonnet finishes 030. Claude itself was out from about 02:20 to 04:20.
+- Frontend `http()`: after a refresh it repeats the request also when the refresh answered with another user (second tab), so profile, onboarding, join and leave would act as that user. Next round: repeat only for the same user id, else end the session.
+- Group chat (034): deleting a group deletes its open reports (product decision for the user); a deadlock with account deletion gives the sender an error, not a retry; `ChatMessage.mentions` becomes required once the frontend sets it (038/039).
+- Live connection (037): 14 older test files give both sockets one fake (`createFakeSocketPool`).
+- Explore (030): a skipped onboarding does not invalidate `['rooms']` (the 5 s refetch covers it). The anonymity UI test only proves the page adds nothing.
+- e2e: a filter matching the worktree folder name runs the whole suite; pass `e2e/<name>.spec.ts`.

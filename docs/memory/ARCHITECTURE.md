@@ -5,7 +5,7 @@ Owner: Opus. `shipper` updates it at Ship.
 - npm workspaces (spec 013): `packages/*`, `backend`, `frontend`; Node >= 22.18; one root `package-lock.json`, `npm install` at the root. Root `test`, `typecheck`, `build` run in every workspace.
 - `packages/contracts` (`@nexus/contracts`): the one source of HTTP and socket shapes (Zod schemas in `src/http.ts`, `src/socket.ts`), loaded from TypeScript source with no build step. FE imports types only; BE parses every client socket event with them (spec 015); HTTP bodies and `:roomId`/`sessionId` params too (spec 015b). `src/errors.ts` has `ErrorCode` and `AckResult`.
 - BE `backend/` (TypeScript, `npm run typecheck`, vitest): Node ESM + Express 4 + Socket.IO 4, `pg` (`src/platform/db.ts`), Redis 4 (`src/platform/redis.ts`). No AI, no Gemini, no Prisma (removed by spec 004). JWT access + refresh-cookie auth. Port `PORT` (default 4000) on `HOST` (default 127.0.0.1).
-- DB: Postgres 17, migrations up to `0019`. Source of truth is `backend/migrations/` (SQL files run by node-pg-migrate, `npm run db:migrate`; forward only). Unique partial indexes allow one open session per room and one open attendance row per user in a session.
+- DB: Postgres 17, migrations up to `0020`. Source of truth is `backend/migrations/` (SQL files run by node-pg-migrate, `npm run db:migrate`; forward only). Unique partial indexes allow one open session per room and one open attendance row per user in a session.
 - FE `frontend/` (TypeScript since spec 002): React 19 + Vite 6 + Tailwind 4 + `motion` + `lucide-react` + `socket.io-client`. Routing by `react-router`, server data through TanStack Query (spec 020). API base `VITE_API_BASE_URL` (default `http://localhost:4000`). The FE AI UI is removed (spec 005).
 
 - FE looks (spec 031b): `frontend/docs/style-guide.md` is the source for colour, type, spacing, motion and shared components; new screens follow it. Tokens live in `frontend/src/index.css` (surface steps, `line`/`control`, `fg`, `primary`, `accent`, state hues; `--color-focus` is the 2px focus outline). Fonts are self-hosted in `src/assets/fonts/`. Pages use `components/layout/Page.tsx` (`Page`, `PageHeader`). `Button` has a `soft` variant (`primary-tint` with `primary` text) for secondary actions, one `default` button per screen. Guarded by `tests/ui/theme.test.ts` and `style-rules.test.ts`. Accessibility e2e suite: `frontend/e2e/a11y.spec.ts`. Audit: `frontend/docs/ui-audit.md`.
@@ -23,6 +23,7 @@ Modular monolith since spec 014b. `backend/src` holds only:
 - `modules/admin` (055): system roles are `user` and `admin`; routes under `/api/admin`, every change is written to `admin_actions`. First admin: `npm run admin:grant -w backend -- <email>`.
 - Suspension (055b): `identity` refuses a suspended account on HTTP and socket handshake, and its sockets are cut.
 - Room pass (055b): an admin enters a room silently with a time-limited pass; a pass viewer is read only.
+- Group chat (034): `discussion/groupChat.ts`, routes under `/api/groups`; messages, mentions (rooms too, `message_mentions`) and reports of a group (`reports.group_id`). Members get `group:message` and `group:message:deleted` on every socket, sent after the commit; a failure there is logged, not answered.
 - Weekly goal and challenge (049): `groups/challenges.ts`; `progress` keeps the group focus minutes (`group_focus`), passed in as the `groupFocus` port.
 - Share links (052): `progress/shares.ts`; `/api/users/shares` to manage, `GET /api/shares/:code` without an account (nothing else is mounted on that path).
 
@@ -68,7 +69,7 @@ Modular monolith since spec 014b. `backend/src` holds only:
 - `identity/onboarding.ts`: answers are on `user_profiles` (`topic_ids`, `study_level`, `study_goal`); done is `users.onboarding_stage = 'completed'`. `rooms` supplies the active topics; `GET /api/rooms?sort=for_you` asks `identity` for the user's topic ids.
 - Time zone: onboarding, register, login and refresh take `timeZone`, stored only if both `Intl` and Postgres know it. Study days and streak are days in that zone (UTC until set).
 - `message:delete` and `question:delete` (author, host or moderator) only set `deleted_at`; the text stays stored. Both are replayed after a join snapshot.
-- `rooms/reports.ts`: `POST /api/reports` copies the text (port `reportedContent`, supplied by `discussion`); host and moderators list them. No answer names the reporter, an anonymous author, or a report about the reader. 10 per user per 10 minutes, in process memory.
+- `rooms/reports.ts`: `POST /api/reports` copies the text (port `reportedContent`, supplied by `discussion`); host and moderators list them. No answer names the reporter, an anonymous author, or a report about the reader. 10 per user per 10 minutes, in process memory. A live viewer of an open room may report too.
 
 ## Export, deletion and logs (spec 026b)
 - `identity/account.ts` owns `GET /api/users/me/export` (one `REPEATABLE READ` transaction) and `DELETE /api/users/me`; the other modules' `exporters` and `releasers` are passed in by `main/container.ts`.
@@ -77,12 +78,12 @@ Modular monolith since spec 014b. `backend/src` holds only:
 - `platform/config.ts` always loads `.env`; variables already set win.
 
 ## FE modules
-`pages/` (Landing, Login, Explore, Dashboard, Profile, StudyRoom: thin page shells), `features/<area>/` (explore, landing, profile, room, see below, and session-summary), `app/` (spec 020: `providers`, `router`, `session`, and `layout`, the app shell), `components/layout` (Sidebar, Topbar), `services/` (API calls; query keys and options in `queries.ts`), `lib/` (http with token refresh, socket, `queryClient`), `types/` (UI-only types; wire types come from `@nexus/contracts`).
+`pages/` (Landing, Login, Explore, Dashboard, Profile, StudyRoom, SessionSummary, Onboarding, Settings: thin page shells), `features/<area>/` (explore, landing, live, onboarding, profile, progress, room, see below, session-summary and settings), `app/` (spec 020: `providers`, `router`, `session`, and `layout`, the app shell), `components/layout` (Sidebar, Topbar), `services/` (API calls; query keys and options in `queries.ts`), `lib/` (http with token refresh, socket, `queryClient`), `types/` (UI-only types; wire types come from `@nexus/contracts`).
 
 `components/ui/` (spec 021): shadcn/ui components on Radix, for dialogs, menu, tabs, tooltip, toast (sonner) and form controls; `cn` in `lib/utils.ts`, theme variables in `index.css` map to the existing colours, no `dark:` classes.
 
 ## FE URLs, shell and server data (spec 020)
-- URLs: `/`, `/login`, `/register`, `/explore`, `/dashboard`, `/profile`, `/rooms`, `/rooms/:slug` (an old id link is replaced by the slug); anything else is a 404 page. A logged-out visit to a protected URL returns there after login.
+- URLs: `/`, `/login`, `/register`, `/explore`, `/dashboard`, `/profile`, `/onboarding`, `/settings`, `/sessions/:sessionId/summary`, `/rooms`, `/rooms/:slug` (an old id link is replaced by the slug); anything else is a 404 page. A logged-out visit to a protected URL returns there after login.
 - StudyRoom is mounted by the app shell for the whole login and hidden outside `/rooms*`, because its `<video>` elements also play the sound.
 - Server data is read with TanStack Query: refetch on mount and focus, no retry; Explore also polls every 5 s.
 
@@ -106,10 +107,24 @@ Modular monolith since spec 014b. `backend/src` holds only:
 - Older chat messages come from the message pages (spec 027b): `state/history.ts` merges them without sorting; `hooks/useChatScroll.ts` holds the reading position.
 - If the 50 messages of a return snapshot do not reach what was held, up to 5 pages are read back towards it. A gap that stays is marked as missed messages, with older pages still loadable.
 - Goals and questions are part of the room state (spec 027): every snapshot replaces them. After leaving, `/sessions/:sessionId/summary` shows `features/session-summary/`, entered through its `index.ts`.
-- `achievement:unlocked` shows `AchievementToast` on any page during a room stay, once per `code` per logged-in user.
+
+## Live connection (spec 037)
+- `features/live/`: a second socket per tab, open while someone is logged in, on every page. It sends nothing and joins no room; the room connection is separate and unchanged.
+- It reconnects by itself (at once, then 1, 2, 5, 10 s, and on `online`), refreshing the token when the server refused or closed it. `useLiveEvent` and `useLiveReconnect` are how features listen.
+- `useNotice` toasts are held during Focus Mode. `achievement:unlocked` shows `AchievementToast` on any page, once per `code` per logged-in user.
+
+## Room access and invites in the frontend (spec 029)
+- The create form sets type, visibility and size. Invite links are `/rooms/:slug?invite=<code>`; the login redirect keeps the query.
+- Host and moderators: `components/access/` (invite codes) and `components/moderation/` (member and content menus, reports, ban list), through `hooks/useRoomAccess.ts` and `services/moderationService.ts`.
+- Error texts are chosen by `code` in `lib/errors.ts`.
+
+## Progress, onboarding, settings and deletion (spec 030)
+- Dashboard and profile show only loaded numbers (`features/progress/`).
+- A new registration goes to `/onboarding` first, except when it came from a room link.
+- `/settings`: data export and account deletion. `deleteAccount` refreshes first, stops if the cookie now belongs to another user, and never retries after a refresh.
 
 ## FE boundaries (spec 022b)
-Checked by `frontend/tests/unit/architecture.test.ts`; no import cycles. `explore`, `landing`, `profile` and `room` are entered through `index.ts`. `npm run lint -w frontend` runs in CI. `npm run typecheck -w frontend` also covers `tests/` and `e2e/` (`tsconfig.tests.json`, spec 027).
+Checked by `frontend/tests/unit/architecture.test.ts`; no import cycles. Another feature is entered only through its `index.ts`. `npm run lint -w frontend` runs in CI. `npm run typecheck -w frontend` also covers `tests/` and `e2e/` (`tsconfig.tests.json`, spec 027).
 
 | Rule | A file in | may import from `src/` only |
 |---|---|---|

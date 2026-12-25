@@ -217,7 +217,7 @@ Used by HTTP with the status shown, and by the `room:join` ack where marked.
 - Spec 044: `{ boardQuestionId, reason }` or `{ boardAnswerId, reason }`, without the other targets, reports something on the question board; else 404 `QUESTION_NOT_FOUND` | `ANSWER_NOT_FOUND`. Only admins read these reports
 - Spec 045: `{ postId, reason }`, without the other targets, reports a post; else 404 `POST_NOT_FOUND`. Only admins read these reports
 - Errors: 400 `INVALID_INPUT`; the entry refusals of the join; 404 `MESSAGE_NOT_FOUND` | `QUESTION_NOT_FOUND` (`'Question not found.'`) | `MEMBER_NOT_FOUND`; 403 `INVALID_TARGET` (myself or my own text); 429 `RATE_LIMITED` `'Too many reports. Try again later.'` (10 per 10 minutes)
-- Status: implemented (spec 026; notes that name a later spec are not covered)
+- Status: implemented (specs 026, 034; notes that name a later spec are not covered)
 
 ### PATCH /api/rooms/:roomId/members/:userId
 - Request: Bearer; exactly one of `{ role: 'moderator' | 'member' }` (host only) or `{ action: 'kick' | 'ban' | 'unban' }` (host or moderator)
@@ -649,38 +649,38 @@ All need Bearer. Every path with `:groupId` answers 404 `GROUP_NOT_FOUND` to a n
 - Status: implemented (spec 032)
 
 ## Group chat and mentions
-- `Mention`: `{ userId, username }`. Every message, in rooms and groups, has `mentions: Mention[]` (agreed, spec 034): in `chat:new` and its ack, `RoomSnapshot.messages`, the join response and message pages
+- `Mention`: `{ userId, username }`. Every message, in rooms and groups, has `mentions: Mention[]` (spec 034): in `chat:new` and its ack, `RoomSnapshot.messages`, the join response and message pages
 - `GroupMessage`: `{ id, groupId, body, createdAt, senderUserId, senderName, senderAvatarUrl, mentions: Mention[] }`; a deleted account as in rooms
 - **Sending a mention:** `mentionIds?: UUID[]` (≤10) in `chat:send` and in `POST /api/groups/:groupId/messages`. The text must contain `@<username>` of each one (case does not matter). The server silently drops ids of people who cannot read that place, of yourself, and of names that are not in the text; `mentions` in the answer shows who is left. Can be mentioned: in a group its members; in a room its active members, and the members of the group it belongs to
-- Status: agreed (spec 034)
+- Status: implemented (spec 034)
 
 ### GET /api/groups/:groupId/messages
 - Request: query `before?`: id of a message in this group
 - Response: 200 `{ ok: true, messages: GroupMessage[] (50, oldest first), hasMore }`. Paging as in `GET /api/rooms/:roomId/messages`
 - Errors: 400; 404 `GROUP_NOT_FOUND` | `MESSAGE_NOT_FOUND`
-- Status: agreed (spec 034)
+- Status: implemented (spec 034)
 
 ### POST /api/groups/:groupId/messages
 - Request: `{ body (1-4000), clientMessageId: UUID, mentionIds? }`
 - Response: 201 `{ ok: true, message: GroupMessage }`; 200 with the first message when the `clientMessageId` was used here before, so an unanswered request can simply be repeated
 - Errors: 400 `INVALID_INPUT` (also an id used in another place); 404 `GROUP_NOT_FOUND` | `MESSAGE_NOT_FOUND` (the first message was deleted); 429 `RATE_LIMITED` (5 per 5 s, together with room chat)
-- Status: agreed (spec 034)
+- Status: implemented (spec 034)
 
 ### DELETE /api/groups/:groupId/messages/:messageId
 - Request: the sender, or the owner or a moderator of the group
 - Response: 200 `{ ok: true }`, also when repeated
 - Errors: 403 `NOT_YOUR_MESSAGE`; 404 `GROUP_NOT_FOUND` | `MESSAGE_NOT_FOUND`
-- Status: agreed (spec 034)
+- Status: implemented (spec 034)
 
 ### GET /api/groups/:groupId/reports
 - Request: the owner or a moderator of the group
 - Response: 200 `{ ok: true, reports }`, as `GET /api/rooms/:roomId/reports`
 - Errors: 403 `NOT_MODERATOR`
-- Status: agreed (spec 034)
+- Status: implemented (spec 034)
 
 ### Live group chat
 - Server → client `group:message` `{ groupId, message: GroupMessage, clientMessageId }` and `group:message:deleted` `{ groupId, messageId }`, to every connected socket of the members, the sender included, in a room or not. Add or remove by `id`. After a reconnect load the pages again; events are not repeated
-- Status: agreed (spec 034)
+- Status: implemented (spec 034)
 
 ## Notifications
 - `NotificationType`: `mention|question_answered|answer_accepted|group_session_started|group_invited`; spec 036 adds `note_public_asked` (someone asks to make my words public; `noteId` is set); spec 044 adds `board_question_answered` (someone answered my question on the board; `boardQuestionId` is set, `room` is `null`)
