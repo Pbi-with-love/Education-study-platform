@@ -84,6 +84,11 @@ A worker reads only its spec, the spec's `reads:` files and its area rules. Work
 - When Claude runs out, or the user says so: bring `docs/memory/HANDOFF.md` up to date, commit, and stop. The user starts Astra with the command in that file. Never two leads at once.
 - `docs/memory/HANDOFF.md` is the one list of what is left. Keep it current after every merge, not only at a handover.
 
+## Now: Claude leads, Codex builds, until 27 insights (user rule, 2026-12-25 17:3x; wins over every flow above)
+- Opus 5.6 medium (this session, `spec-writer`) thinks and writes the specs with the design in them. Codex `gpt-6.2-sol` medium writes tests and code, backend AND frontend, by `docs/agents/astra-lead.md` section "Sol". `reviewer` (Opus) reviews, `shipper` merges. Codex out: `claude-sonnet-5-6` goes on in the same worktree.
+- **Stop at 27 insights** (048, 053, 054 merged and seen live). Then no new spec, round or worker until the user says so.
+- Astra leads again only when the user says so or Claude runs out; then the section above applies.
+
 ## Orca commands
 Guide: `orca skills get orchestration` (+ `--reference references/coordinator-loop.md`, `references/recovery-and-cleanup.md`).
 ```

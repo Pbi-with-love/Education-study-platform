@@ -1,11 +1,9 @@
 # Handover: what is left, in order
 Writer: the lead of the moment (Claude Opus or Astra). A new lead starts here. How to work: `docs/agents/astra-lead.md` (Codex flow) or `CLAUDE.md`.
 
-## State (2026-12-25, 17:xx Helsinki) — 058 complete, 060 review passed, stop
-- Resume on the orchestrator branch with docs/agents/astra-lead.md for BE only and docs/agents/fe.md for FE. Never read a .env file. The user wants automatic continuation with at most three concurrent specs. Refresh this shared handoff and STATUS.md at 5% remaining quota or sooner. Record pending questions, worktrees, SHAs and next steps before yielding to the next Codex lead.
-- Orca local run `run_40eabee71d91`, original coordinator terminal `term_5309d41e-d597-4d0f-a845-3e66b80c230b`. When taking over, inspect `orca orchestration task-list --environment local --run run_40eabee71d91 --brief --json` and worker-list once, then use inbox for prior replies. Reuse existing tasks. Never start a duplicate worker or poll. Check git status and log first. The untracked screenshot directories 031 and integrate-1 through integrate-4 predate this work.
-- Latest merged code includes 058 at c9e2cb8. The 058 follow-up race fix is d7a7ad4, independently reviewed PASS. Spec 060 built at 9cd069c and independently reviewed PASS, but is not merged. User explicitly said complete 058, record memory, then stop. Never read .env.
-- **Claude has stopped and holds nothing open. Astra is the lead from now on** (user, 14:3x: "codex will handle the rest"). Claude commits and merges nothing until the user calls it back.
+## State (2026-12-25, 17:45 Helsinki): CLAUDE LEADS AGAIN
+- **The user moved the lead back to Claude Opus (17:3x).** Opus thinks, writes specs and reviews; Codex Sol builds; goal 27 insights, then stop (`CLAUDE.md`, "Now"). Astra: do not merge, commit or start workers unless the user starts you as lead again.
+- Merged: 058 (c9e2cb8), 059 (381ae48). 060 (9cd069c) reviewed PASS by Neon and Opus, merge running. Then 048, 053, 054 (Orca run `run_7fdd4bc0df06`, coordinator `term_07a28a23-7e2e-4bd6-91a4-18ee7a060e58`).
 - Orchestrator branch `Pbi-with-love/r1-foundation`. `main` is older (8d0dc67); push only when the user asks.
 - 20 of 34 insights are complete. All specs up to 052, and 055, 055b, 056 and 057, are merged, except the three frontend specs below. The live check of 046, 047 and 057 passed.
 - Last full run (batch of 045, 046, 047, 057): typecheck, lint, build and contracts pass. Backend 1365 of 1366 (`group-week.test.ts` timed out, passed alone). e2e 134 passed, 2 timeouts in `groups.spec.ts` (passed alone), 89 skipped. Frontend after the last merge: 1454 of 1455 (`tests/notifications/bell.test.tsx` failed once, passed alone). Probably load; watch these three.
@@ -13,8 +11,6 @@ Writer: the lead of the moment (Claude Opus or Astra). A new lead starts here. H
 - The user's demo runs on ports 3100 and 4100 with the database `education_online_demo`; it serves this worktree. One browser, server or test database per agent: never use another agent's.
 
 ## Tasks
-User requested finish 058, update memory and stop this turn. Do not start 048 or any other spec here.
-058 is complete. 060 review passed and awaits future user direction for merge. 048 remains next in the roadmap, but do not start it during this stopped turn. Keep Neon and Hydrogen for all UI changes.
 1. **058 small faults from the live check and reviews (fe).** COMPLETE. Merged at HEAD after independent PASS. Race fix d7a7ad4 and regression test. Follow-up focused tests 26/26, full units 1482/1482, e2e 139 passed / 89 skipped, lint, typecheck and build passed. User asked to stop after recording this. Spec `docs/specs/058-fe-live-fixes.md` at `d43c5f7`. Neon and Hydrogen assigned in Orca run `run_40eabee71d91`, task `task_7c75ff2edaa4`. Build complete at 8071165 from base 751bfb4. Independent Neon review task_329a31c8b8e5 pending. Send fixes to ctx_ea1a591d7a58 on FAIL. After PASS merge and dispatch 048 on port 3148. The 19 untracked screenshots are in the worker worktree.
    - Approved session.tsx for role loss and configurable e2e origins before test freeze. Use E2E_ORIGIN=http://127.0.0.1:3158 with the temporary config when verifying 058.
    - Red commit 9882fca. Approved only the optional roomId override in the existing fixturePreview helper outside the red commit. Verify the second room ID and unchanged red test paths at review.
