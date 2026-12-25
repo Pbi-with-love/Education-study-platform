@@ -3,6 +3,7 @@ import { groupParamsSchema, groupMessageSchema, groupMessageParamsSchema, emptyB
 import { AppError } from '../../platform/appError.ts';
 import { route, validate } from '../../platform/http.ts';
 import type { DiscussionService } from './service.ts';
+import type { groupChat } from './groupChat.ts';
 export function createRoomRoutes(service: DiscussionService) {
   const router = Router();
   router.get(
@@ -21,7 +22,7 @@ export function createRoomRoutes(service: DiscussionService) {
   return router;
 }
 
-export function createGroupRoutes(chat: ReturnType<typeof import('./groupChat.ts').groupChat>) {
+export function createGroupRoutes(chat: ReturnType<typeof groupChat>) {
   const router = Router();
   const path = '/:groupId/messages';
   router.get(path,validate(emptyBodySchema,groupParamsSchema),route(async (req,res)=>{
