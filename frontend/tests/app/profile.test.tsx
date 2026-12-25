@@ -1,4 +1,5 @@
 import React from 'react';
+import { MemoryRouter } from 'react-router';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -69,6 +70,7 @@ describe('Profile and Topbar (spec 030)', () => {
         onOpenSummary={onOpenSummary}
         onOpenSettings={onOpenSettings}
       />,
+      { wrapper: MemoryRouter },
     );
 
     expect(await screen.findByText('Alex Rivera')).toBeInTheDocument();
@@ -133,7 +135,7 @@ describe('Profile and Topbar (spec 030)', () => {
       },
     });
 
-    render(<Profile currentUser={fixtureUser} />);
+    render(<Profile currentUser={fixtureUser} />, { wrapper: MemoryRouter });
 
     expect(
       await screen.findByText('Studied 42 min in DSA - Graph Sprint'),
@@ -147,7 +149,7 @@ describe('Profile and Topbar (spec 030)', () => {
     stub.setRoute('GET', '/api/users/feed', { status: 200, body: { ok: true, feed: [] } });
     stub.setRoute('GET', '/api/users/skill-tree', { status: 200, body: { ok: true, skills: [] } });
 
-    render(<Profile currentUser={fixtureUser} />);
+    render(<Profile currentUser={fixtureUser} />, { wrapper: MemoryRouter });
 
     expect(
       await screen.findByText(
@@ -167,7 +169,7 @@ describe('Profile and Topbar (spec 030)', () => {
     stub.setRoute('GET', '/api/users/achievements', neverSettles);
     stub.setRoute('GET', '/api/users/feed', neverSettles);
 
-    const { container } = render(<Profile currentUser={fixtureUser} />);
+    const { container } = render(<Profile currentUser={fixtureUser} />, { wrapper: MemoryRouter });
 
     expect(screen.queryByRole('button', { name: /Edit Neural Profile/i })).not.toBeInTheDocument();
     expect(container.textContent).not.toMatch(/\d/);
@@ -180,7 +182,7 @@ describe('Profile and Topbar (spec 030)', () => {
       body: { ok: false, code: 'INTERNAL', message: 'Boom' },
     });
 
-    render(<Profile currentUser={fixtureUser} />);
+    render(<Profile currentUser={fixtureUser} />, { wrapper: MemoryRouter });
 
     expect(await screen.findByText('Could not load this.')).toBeInTheDocument();
     expect(await screen.findByText('Algorithms')).toBeInTheDocument();
@@ -206,7 +208,7 @@ describe('Profile and Topbar (spec 030)', () => {
       body: { ok: false, code: 'INTERNAL', message: 'Feed fail' },
     });
 
-    render(<Profile currentUser={fixtureUser} />);
+    render(<Profile currentUser={fixtureUser} />, { wrapper: MemoryRouter });
 
     expect(await screen.findByText('Alex Rivera')).toBeInTheDocument();
     await waitFor(() => {

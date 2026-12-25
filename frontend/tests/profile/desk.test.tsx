@@ -1,4 +1,5 @@
 import React from 'react';
+import { MemoryRouter } from 'react-router';
 import { act, fireEvent, render as renderWithClient, screen, waitFor } from '@testing-library/react';
 import { QueryClientProvider, useIsFetching } from '@tanstack/react-query';
 import userEvent from '@testing-library/user-event';
@@ -19,7 +20,7 @@ it('shows only owned options and saves a keyboard swap with focus and all slots'
   let answer!: (result: StubResponse) => void;
   stub.setRoute('PUT', '/api/users/desk', () => new Promise(resolve => { answer = resolve; }));
   const user = userEvent.setup();
-  render(<Profile currentUser={null} />);
+  render(<Profile currentUser={null} />, { wrapper: MemoryRouter });
   const tile = await screen.findByRole('button', { name: 'Place 3 of 6: Globe' });
   expect(screen.getByText('With 5 achievements')).toBeVisible();
   expect(screen.getByText('Found on 24 Dec 2026')).toBeVisible();
@@ -46,7 +47,7 @@ it('reloads a refused surprise toggle, preserving server state until the answer'
   stub = installAppStub();
   stub.setRoute('GET', '/api/users/desk', { body: emptyDesk });
   stub.setRoute('PUT', '/api/users/desk', { status: 400, body: { code: 'INVALID_INPUT' } });
-  render(<Profile currentUser={null} />);
+  render(<Profile currentUser={null} />, { wrapper: MemoryRouter });
   const toggle = await screen.findByRole('switch', { name: 'Surprise items' });
   fireEvent.click(toggle);
   expect(await screen.findByRole('alert')).toHaveTextContent('This could not be saved. Your desk was loaded again.');
@@ -60,7 +61,7 @@ it('reloads a refused surprise toggle, preserving server state until the answer'
 it('isolates a first desk failure from the rest of Profile', async () => {
   stub = installAppStub();
   stub.setRoute('GET', '/api/users/desk', { status: 500, body: {} });
-  render(<Profile currentUser={null} />);
+  render(<Profile currentUser={null} />, { wrapper: MemoryRouter });
   expect(await screen.findByRole('heading', { name: 'Desk' })).toBeVisible();
   expect(await screen.findByRole('button', { name: 'Try again' })).toBeVisible();
   expect(await screen.findByRole('heading', { name: 'Achievements' })).toBeVisible();
@@ -87,7 +88,7 @@ it.each(['during', 'after'])('keeps the correct desk when an old GET resolves %s
   const user = userEvent.setup();
   renderWithClient(
     <QueryClientProvider client={client}>
-      <Profile currentUser={null} />
+      <MemoryRouter><Profile currentUser={null} /></MemoryRouter>
       <DeskLoading />
     </QueryClientProvider>,
   );
@@ -125,7 +126,7 @@ it('closes the menu and sends no write when picking the current item', async () 
   stub = installAppStub();
   stub.setRoute('GET', '/api/users/desk', { body: deskFixture });
   const user = userEvent.setup();
-  render(<Profile currentUser={null} />);
+  render(<Profile currentUser={null} />, { wrapper: MemoryRouter });
   const tile = await screen.findByRole('button', { name: 'Place 3 of 6: Globe' });
   tile.focus();
   await user.keyboard('{Enter}');

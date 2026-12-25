@@ -1,5 +1,6 @@
 import { errorText } from '../../lib/errors';
 import { useId, useState } from 'react';
+import { Link } from 'react-router';
 import { Card } from '../../components/ui/card';
 import { Switch } from '../../components/ui/switch';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from '../../components/ui/dropdown-menu';
@@ -105,9 +106,9 @@ export default function Desk() {
         <p id={visibilityDescription} className="text-sm text-fg-muted">
           Everyone with an account can see the six places, except people you don't let follow you. They don't see your other items or when you got them. It shows only while you share at least one thing.
         </p>
-        <a href="/settings#sharing" className="inline-flex min-h-11 items-center text-sm underline hover:text-primary">
+        <Link to="/settings#sharing" className="inline-flex min-h-11 items-center rounded-lg text-sm underline hover:text-primary active:text-fg-muted">
           What I share
-        </a>
+        </Link>
       </section>
     </Card>
   );

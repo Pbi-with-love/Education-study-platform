@@ -1,4 +1,5 @@
 import React from 'react';
+import { MemoryRouter } from 'react-router';
 import { render as rtlRender, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createFakeSocket } from '../helpers/fake-socket';
@@ -116,7 +117,7 @@ describe('app/loading-and-trailing-slash', () => {
         }),
     );
 
-    render(<Profile currentUser={fixtureUser} />);
+    render(<Profile currentUser={fixtureUser} />, { wrapper: MemoryRouter });
 
     // Let skills, achievements, feed settle while profile is still pending
     await new Promise((r) => setTimeout(r, 20));
