@@ -26,3 +26,11 @@ test('legacy rows survive, message cannot have both places and report requires e
     }
   } finally { await c.query('ROLLBACK'); c.release(); }
 });
+
+test('mentions by user and reports by group have an index of their own', async () => {
+  const { rows } = await db.query(`SELECT indexdef FROM pg_indexes
+    WHERE schemaname='public' AND tablename IN ('message_mentions','reports')`);
+  const defs = rows.map(row => row.indexdef).join('\n');
+  expect(defs).toContain('public.message_mentions USING btree (user_id)');
+  expect(defs).toContain('public.reports USING btree (group_id)');
+});
