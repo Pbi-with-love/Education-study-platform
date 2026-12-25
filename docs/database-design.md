@@ -649,7 +649,7 @@ Supports profile feed like article/tool/resource/guide.
 
 ### `achievements`
 
-Master achievement catalog. The rules live in `backend/src/modules/progress/achievements.ts`; a missing row is inserted from them and an existing row is not changed (spec 019b).
+Master achievement catalog. The rules live in `backend/src/modules/progress/policies/achievements.ts`; a missing row is inserted from them and an existing row is not changed (spec 019b).
 
 | column | type | note |
 |---|---|---|

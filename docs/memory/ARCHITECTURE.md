@@ -15,7 +15,7 @@ Owner: Opus. `shipper` updates it at Ship.
 Modular monolith since spec 014b. `backend/src` holds only:
 - `server.ts` (entry: calls `startServer`, starts the ticker, stops on `SIGTERM`/`SIGINT`) and `main/` (`start.ts` `startServer(config)` builds the container, listens and returns `{ ticker, stop }`; `container.ts` builds and connects modules, ports and ticker jobs; `app.ts` mounts routers).
 - `platform/`: config, db (`transactional`), redis, HTTP errors and error handler, socket server and guard, `CurrentUser`, `ticker.ts` (named interval jobs, no overlap; spec 017). Knows no module.
-- `modules/{identity,groups,rooms,sessions,discussion,progress,admin,notifications,social}`: `http.ts`/`socket.ts` → `service.ts` → `repository.ts` (the only SQL); the only door is `index.ts`. Enforced by `tests/unit/architecture.test.ts`; `npm run lint` (root `eslint.config.js`) runs in CI for backend and contracts.
+- `modules/{identity,groups,rooms,sessions,discussion,progress,admin,notifications,social}`: `routes/` → `services/` → `repositories/` (the only SQL), with pure rules in `policies/` and Redis/memory stores in `cache/` (`identity` only); the only door is `index.ts`. Every other module file lies directly in one of those five folders (spec 061). Enforced by `tests/unit/architecture.test.ts`; `npm run lint` (root `eslint.config.js`) runs in CI for backend and contracts.
 
 ## Groups, admin and sharing (specs 032, 033, 049, 052, 055, 055b)
 - `modules/groups` (032): study groups (owner, moderators, members, invitations, invite link), routes under `/api/groups`; a change sends `group:changed` to members' sockets. `rooms`, `sessions` and `progress` add their own `/api/groups` routers.
@@ -23,20 +23,20 @@ Modular monolith since spec 014b. `backend/src` holds only:
 - `modules/admin` (055): system roles are `user` and `admin`; routes under `/api/admin`, every change is written to `admin_actions`. First admin: `npm run admin:grant -w backend -- <email>`.
 - Suspension (055b): `identity` refuses a suspended account on HTTP and socket handshake, and its sockets are cut.
 - Room pass (055b): an admin enters a room silently with a time-limited pass; a pass viewer is read only.
-- Group chat (034): `discussion/groupChat.ts`, routes under `/api/groups`; messages, mentions (rooms too, `message_mentions`) and reports of a group (`reports.group_id`). Members get `group:message` and `group:message:deleted` on every socket, sent after the commit; a failure there is logged, not answered.
-- Weekly goal and challenge (049): `groups/challenges.ts`; `progress` keeps the group focus minutes (`group_focus`), passed in as the `groupFocus` port.
-- Share links (052): `progress/shares.ts`; `/api/users/shares` to manage, `GET /api/shares/:code` without an account (nothing else is mounted on that path).
+- Group chat (034): `discussion/services/groupChat.ts`, routes under `/api/groups`; messages, mentions (rooms too, `message_mentions`) and reports of a group (`reports.group_id`). Members get `group:message` and `group:message:deleted` on every socket, sent after the commit; a failure there is logged, not answered.
+- Weekly goal and challenge (049): `groups/services/challenges.ts`; `progress` keeps the group focus minutes (`group_focus`), passed in as the `groupFocus` port.
+- Share links (052): `progress/services/shares.ts`; `/api/users/shares` to manage, `GET /api/shares/:code` without an account (nothing else is mounted on that path).
 
 ## Notifications and notes (specs 035, 036)
 - `modules/notifications` (035): stored notifications and per-type settings under `/api/notifications`. It is fed only by domain events (`message.mentioned`, `question.answered`, `answer.accepted`, `session.started`, `group.invited`, `note.public_asked`), run by the `events` ticker job next to `progress`'s handlers (`mergeHandlers` in `main/container.ts`). Access is checked again when the notification is made. `notification:new` and `notification:read` go to the user's own sockets.
-- Notes (036): `discussion/notes.ts`, table `notes`, routes under `/api/notes` and `/api/groups`. A note points to a message and is public only with its author's consent; asking records `note.public_asked`.
+- Notes (036): `discussion/services/notes.ts`, table `notes`, routes under `/api/notes` and `/api/groups`. A note points to a message and is public only with its author's consent; asking records `note.public_asked`.
 
 ## Follows, buddies, ranking and question board (specs 042, 043, 044, 050)
-- `modules/social`, routes under `/api/social`: follows, per-kind sharing and the study feed (042, computed on read), study buddies (043, `buddies.ts`), ranking among mutual follows (050, `ranking.ts`). Off until its owner switches it on. Other modules' reads come in as ports from `main/container.ts`.
-- Question board (044): `discussion/board.ts`, routes under `/api/board`; reports on it have no room or group and only admins read them. `board.answered` makes a notification. A suspended author keeps the name on the board.
+- `modules/social`, routes under `/api/social`: follows, per-kind sharing and the study feed (042, computed on read), study buddies (043, `services/buddies.ts`), ranking among mutual follows (050, `services/ranking.ts`). Off until its owner switches it on. Other modules' reads come in as ports from `main/container.ts`.
+- Question board (044): `discussion/services/board.ts`, routes under `/api/board`; reports on it have no room or group and only admins read them. `board.answered` makes a notification. A suspended author keeps the name on the board.
 
 ## Posts (spec 045)
-- `discussion/posts.ts`, routes under `/api/posts`: a post holds only its author's text; quotes are notes (`notes.post_id`) and show only while their contributor agrees. Reports on posts have no room or group, only admins read them.
+- `discussion/services/posts.ts`, routes under `/api/posts`: a post holds only its author's text; quotes are notes (`notes.post_id`) and show only while their contributor agrees. Reports on posts have no room or group, only admins read them.
 - A transaction uses its own connection only (a second pool connection inside it can hang the server); the pool has a timeout.
 
 ## Following, board and login in the frontend (specs 046, 047, 057)
@@ -49,7 +49,7 @@ Modular monolith since spec 014b. `backend/src` holds only:
 - Desk in `features/profile/`; week goal and challenge in `features/groups/`; ranking in `features/social/`.
 
 ## Study desk (spec 051)
-- `progress/desk.ts`, `GET`/`PUT /api/users/desk`: six places, badge items and surprise items (drawn after a completed focus timer), off the social profile until shown.
+- `progress/policies/desk.ts`, `GET`/`PUT /api/users/desk`: six places, badge items and surprise items (drawn after a completed focus timer), off the social profile until shown.
 
 ## Groups, notifications, notes and admin in the frontend (specs 038-041, 056)
 - Pages `/groups`, `/groups/:id` (tabs "Chat", "Notes", and "About" below 1024 px), `/notes`, `/admin`, `/admin/people`, `/admin/rooms`, `/admin/log` (lazy, `app/AdminPages.tsx`).
@@ -60,16 +60,16 @@ Modular monolith since spec 014b. `backend/src` holds only:
 ## Socket pipeline (spec 015)
 - `platform/pipeline.ts` is the only `socket.on` for client events: per-socket cap (500 per 10 s) → Zod parse → `payload.roomId` equals `socket.data.roomId` (except `room:join`) → role check (passed in by `main/container.ts`) → optional limit → handler → ack. `AppError` acks its `code`, anything else `INTERNAL`.
 - Events of one socket, and its `disconnect`, run in order through one queue. Handlers take room, session and user from `socket.data`, never `sessionId` from the payload.
-- Each module's `socket.ts` declares the access level (`viewer`, `member`, `host`, `controller`) when it registers an event; the rules are pure functions in `policy.ts`. For `controller` events, `main/container.ts` asks `sessions` who controls the room. Sliding-window limits (`platform/limiter.ts`) live in process memory.
+- Each module's `routes/socket.ts` declares the access level (`viewer`, `member`, `host`, `controller`) when it registers an event; the rules are pure functions in `policies/policy.ts`. For `controller` events, `main/container.ts` asks `sessions` who controls the room. Sliding-window limits (`platform/limiter.ts`) live in process memory.
 
 ## Presence and attendance (spec 017)
 - One ticker job, `attendance`, every 10 s: stamps `last_seen_at` for users with a visible socket, then closes stays not seen for 30 s. In `sessions`, `closeStays` is the only code that sets `left_at` and `endSession` the only code that sets `ended_at`.
-- One tile per user: `modules/sessions/tiles.ts` (pure) merges visible sockets and open seen stays; lurkers only count as viewers. People's live state is in `socket.data`.
+- One tile per user: `modules/sessions/policies/tiles.ts` (pure) merges visible sockets and open seen stays; lurkers only count as viewers. People's live state is in `socket.data`.
 
 ## Timer, phase and control (spec 018)
 - Phase is `room_sessions.phase`; the timer is `pomodoro_cycles` (`ends_at` / `remaining_ms`, at most one live cycle per room) with `pomodoro_segments` (one row per stretch it ran). Time is the database's `clock_timestamp()`.
 - Ticker job `timer`, every 1 s, completes due cycles; `completeDueCycles` is the only code that sets `completed` (the ticker for all rooms, `endSession` for one).
-- Who controls a room is one pure function, `controllerOf` in `modules/sessions/policy.ts`, computed per command and never stored. It is in the snapshot and in `room:controller`, which the `attendance` job also sends every 10 s.
+- Who controls a room is one pure function, `controllerOf` in `modules/sessions/policies/policy.ts`, computed per command and never stored. It is in the snapshot and in `room:controller`, which the `attendance` job also sends every 10 s.
 
 ## Events and progress (spec 019)
 - `platform/events.ts` alone names `domain_events`: `recordEvents(tx, …)` writes in the caller's transaction, `processEvents` handles waiting rows one transaction each, giving up after 5 attempts. Ticker job `events`, every 1 s.
@@ -77,16 +77,16 @@ Modular monolith since spec 014b. `backend/src` holds only:
 - `progress` recomputes a user's `user_daily_metrics` from stays and pomodoro segments (`sessions.studyDays`); nothing is estimated. `npm run progress:rebuild -w backend` recomputes everyone.
 
 ## Goals and summary (spec 023)
-- `sessions/goals.ts`: `goal:set` replaces the sender's list (1-3), `goal:toggle` sets a tick; each command first locks the open session, so goals are frozen once it ends. The first tick records `goal.completed`. A session that ends while the room stays open sends `session:ended`.
-- `sessions/summary.ts`: `GET /api/sessions/:sessionId/summary` (router `sessionRoutes`, mounted at `/api/sessions`), only for someone who attended, computed on read and writing nothing. Feed rows carry `entity_id`, the session id for `session_studied`.
+- `sessions/services/goals.ts`: `goal:set` replaces the sender's list (1-3), `goal:toggle` sets a tick; each command first locks the open session, so goals are frozen once it ends. The first tick records `goal.completed`. A session that ends while the room stays open sends `session:ended`.
+- `sessions/services/summary.ts`: `GET /api/sessions/:sessionId/summary` (router `sessionRoutes`, mounted at `/api/sessions`), only for someone who attended, computed on read and writing nothing. Feed rows carry `entity_id`, the session id for `session_studied`.
 
 ## Questions and the snapshot (spec 024)
-- `discussion/questions.ts` holds questions, votes and accepted answers; an answer is a chat message with `question_id`. The query for sending never returns the author of an anonymous question; only `reportedContent`, for storing a report, reads it for someone else. `sessions` gets `roomQuestions` and `questionCounts` as ports.
+- `discussion/services/questions.ts` holds questions, votes and accepted answers; an answer is a chat message with `question_id`. The query for sending never returns the author of an anonymous question; only `reportedContent`, for storing a report, reads it for someone else. `sessions` gets `roomQuestions` and `questionCounts` as ports.
 - The `room:join` snapshot is read at most 3 times, again while goal, question, deletion or session-end events went to the socket during the read. Only the events of the last read are replayed after it, the latest per key.
 
 ## Passwords and login limit (spec 024b)
-- `identity/passwords.ts` hashes and compares in one worker thread (`passwordWorker.ts`): 32 places, of which registrations hold at most 16; when full, 429 `RATE_LIMITED`.
-- `identity/loginLimit.ts` counts login attempts per IP in process memory and in Redis (10 failed in 15 min); the stricter count wins, so it also holds while Redis is down.
+- `identity/services/passwords.ts` hashes and compares in one worker thread (`passwordWorker.ts`): 32 places, of which registrations hold at most 16; when full, 429 `RATE_LIMITED`.
+- `identity/cache/loginLimit.ts` counts login attempts per IP in process memory and in Redis (10 failed in 15 min); the stricter count wins, so it also holds while Redis is down.
 - The Redis deadline and handshake timers (`platform/redis.ts`) count 10 turns of 100 ms, so a blocked event loop costs one turn.
 
 ## Rhythm, Explore and silent entry (spec 025)
@@ -96,13 +96,13 @@ Modular monolith since spec 014b. `backend/src` holds only:
 - Chill rooms (`room_type = 'chill'`) have no phase; only `rooms` knows (`isChill`), and the stored phase stays `PROBLEM` and is sent as `null`.
 
 ## Onboarding, deleting and reports (spec 026)
-- `identity/onboarding.ts`: answers are on `user_profiles` (`topic_ids`, `study_level`, `study_goal`); done is `users.onboarding_stage = 'completed'`. `rooms` supplies the active topics; `GET /api/rooms?sort=for_you` asks `identity` for the user's topic ids.
+- `identity/services/onboarding.ts`: answers are on `user_profiles` (`topic_ids`, `study_level`, `study_goal`); done is `users.onboarding_stage = 'completed'`. `rooms` supplies the active topics; `GET /api/rooms?sort=for_you` asks `identity` for the user's topic ids.
 - Time zone: onboarding, register, login and refresh take `timeZone`, stored only if both `Intl` and Postgres know it. Study days and streak are days in that zone (UTC until set).
 - `message:delete` and `question:delete` (author, host or moderator) only set `deleted_at`; the text stays stored. Both are replayed after a join snapshot.
-- `rooms/reports.ts`: `POST /api/reports` copies the text (port `reportedContent`, supplied by `discussion`); host and moderators list them. No answer names the reporter, an anonymous author, or a report about the reader. 10 per user per 10 minutes, in process memory. A live viewer of an open room may report too.
+- `rooms/services/reports.ts`: `POST /api/reports` copies the text (port `reportedContent`, supplied by `discussion`); host and moderators list them. No answer names the reporter, an anonymous author, or a report about the reader. 10 per user per 10 minutes, in process memory. A live viewer of an open room may report too.
 
 ## Export, deletion and logs (spec 026b)
-- `identity/account.ts` owns `GET /api/users/me/export` (one `REPEATABLE READ` transaction) and `DELETE /api/users/me`; the other modules' `exporters` and `releasers` are passed in by `main/container.ts`.
+- `identity/services/account.ts` owns `GET /api/users/me/export` (one `REPEATABLE READ` transaction) and `DELETE /api/users/me`; the other modules' `exporters` and `releasers` are passed in by `main/container.ts`.
 - Deleting really deletes the user row, in one transaction. Messages, questions and reports about them stay without an author; hosted rooms are passed on or closed.
 - `platform/logger.ts` (pino): one JSON line per HTTP request (route pattern, `X-Request-Id`) and socket event, without private content; `question:*` events and chat answers name no user or socket. `LOG_LEVEL`, default `info`.
 - `platform/config.ts` always loads `.env`; variables already set win.
@@ -191,9 +191,9 @@ Allowed imports: only from a later module in that order to an earlier one. `prog
 One deployable, modules that could be split later. Checked by `backend/tests/unit/architecture.test.ts` (spec 014b), so a violation fails CI:
 - **One door:** a module is imported only through its `index.ts`. It exports a small set of functions and types, never its repository or row types.
 - **One direction:** only the allowed imports above. No cycles. When a lower module needs something from a higher one, it declares the function it needs as a parameter (a port) and `main/container.ts` passes it in. Example: `rooms` needs live participant counts, `sessions` supplies them.
-- **One owner per table:** only the owning module's `repository.ts` names a table, for reads and writes. Data from another module comes from its exported read functions, in batches (`publicProfiles(ids)`), never one call per row.
+- **One owner per table:** only the owning module's `repositories/` names a table, for reads and writes. Data from another module comes from its exported read functions, in batches (`publicProfiles(ids)`), never one call per row.
 - **Side effects by event:** a module that only reacts (progress, feed, notifications) listens to `domain_events`; the source module does not know it exists.
-- **Layers inside a module:** `http.ts` / `socket.ts` translate and call the service; `service.ts` holds the rules and knows nothing about Express, Socket.IO or SQL; `policy.ts` is pure functions (who may do what); `repository.ts` is SQL only.
+- **Layers inside a module:** `routes/` translate and call the service; `services/` hold the rules and know nothing about Express, Socket.IO or SQL; `policies/` are pure functions (who may do what); `repositories/` are SQL only; `cache/` is `identity`'s token and login-limit stores.
 - A transaction that spans modules is started by the service that owns the use case, and the open transaction is passed to the other module's exported function.
 - `platform/` knows no module. `main/` is the only place that builds and connects modules.
 
