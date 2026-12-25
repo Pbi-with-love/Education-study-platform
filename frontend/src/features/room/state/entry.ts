@@ -23,7 +23,7 @@ export function canTurnCameraOn(participants: LiveParticipant[], myUserId: strin
 }
 
 /** The refusals only an admin's logged entry can lift. */
-export const NEEDS_PASS: ReadonlySet<ErrorCode | null> = new Set<ErrorCode | null>([
+export const NEEDS_PASS: ReadonlySet<string | null | undefined> = new Set<ErrorCode>([
   'BANNED',
   'INVITE_REQUIRED',
   'INVITE_INVALID',

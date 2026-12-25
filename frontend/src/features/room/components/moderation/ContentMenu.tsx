@@ -1,5 +1,6 @@
 import React from 'react';
 import { contentActions, type ContentAction, type Role } from '../../state/moderation';
+import { useLoggedVisit } from '../../state/RoomProvider';
 import { ActionsMenu, type ActionMenuItem } from './ActionsMenu';
 
 interface ContentMenuProps {
@@ -21,7 +22,11 @@ export const ContentMenu: React.FC<ContentMenuProps> = ({
   className = '',
   onAction,
 }) => {
-  const actions = contentActions({ isAuthor, role, isWatching });
+  const isLoggedVisit = useLoggedVisit();
+  // The server refuses a report from a logged visit.
+  const actions = contentActions({ isAuthor, role, isWatching }).filter(
+    (action) => !(isLoggedVisit && action === 'report'),
+  );
   const items: ActionMenuItem[] = actions.map((action) => ({
     id: action,
     label: action === 'delete' ? 'Delete' : 'Report',

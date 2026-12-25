@@ -1,4 +1,5 @@
 import { errorText, type ErrorTexts } from '../../../lib/errors';
+import { NEEDS_PASS } from './entry';
 
 export const ROOM_MESSAGES = {
   REFRESH_401: 'Your session has ended. Please log in again.',
@@ -71,7 +72,11 @@ const RECONNECT_REFUSAL_BY_CODE: Record<string, string> = {
   ROOM_FULL: 'The room filled up while you were away.',
 };
 
-export function getReconnectRefusalMessage(res: AckFailure): string {
+const PASS_ENDED = "You can't watch this room any more. Open it again to enter a new reason.";
+
+export function getReconnectRefusalMessage(res: AckFailure, isLoggedVisit = false): string {
+  // In a logged visit an invite or ban refusal means that the admin pass has run out.
+  if (isLoggedVisit && NEEDS_PASS.has(res.code)) return PASS_ENDED;
   return ackErrorText(res, RECONNECT_REFUSAL_BY_CODE);
 }
 

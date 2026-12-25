@@ -85,6 +85,8 @@ interface RoomConnectionOptions {
     signal: AbortSignal,
   ) => Promise<RoomMessagesResponse>;
   isQuiet?: () => boolean;
+  /** Changes the words when the way back is refused. */
+  isLoggedVisit?: boolean;
 }
 
 const ACK_TIMEOUT_MS = 10_000;
@@ -121,6 +123,7 @@ export function createRoomConnection(options: RoomConnectionOptions): RoomConnec
     windowTarget = typeof window !== 'undefined' ? window : null,
     onDispatch,
     onEnded,
+    isLoggedVisit,
     onToast,
     onSnapshotApplied,
     getJoinParams,
@@ -426,7 +429,7 @@ export function createRoomConnection(options: RoomConnectionOptions): RoomConnec
         endStay({
           kind: 'lobby',
           cause: 'join_refused',
-          message: getReconnectRefusalMessage(failure),
+          message: getReconnectRefusalMessage(failure, isLoggedVisit),
         });
       },
     );

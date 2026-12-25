@@ -1,5 +1,6 @@
 import React from 'react';
 import { memberActions, type MemberAction, type Role } from '../../state/moderation';
+import { useLoggedVisit } from '../../state/RoomProvider';
 import { ActionsMenu, type ActionMenuItem } from './ActionsMenu';
 
 interface MemberMenuProps {
@@ -28,10 +29,12 @@ export const MemberMenu: React.FC<MemberMenuProps> = ({
   disabled = false,
   onAction,
 }) => {
+  const isLoggedVisit = useLoggedVisit();
+  // The server refuses a report from a logged visit.
   const actions = memberActions(
     { userId: myUserId, role: myRole },
     { userId: target.userId, role: target.role },
-  );
+  ).filter((action) => !(isLoggedVisit && action === 'report'));
 
   const items: ActionMenuItem[] = actions.map((action) => ({
     id: action,
