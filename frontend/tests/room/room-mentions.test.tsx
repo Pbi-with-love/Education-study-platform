@@ -152,6 +152,7 @@ describe('Spec 039: Room mentions', () => {
     expect(await screen.findByRole('option', { name: /Sam Lee/ })).toBeInTheDocument();
 
     cleanup();
+    window.history.replaceState(null, '', '/');
     stub.restore();
     fakeSocket.reset();
 
@@ -222,9 +223,10 @@ describe('Spec 039: Room mentions', () => {
     expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
 
     // Expand question answers
-    await user.click(screen.getByRole('button', { name: /1 answer/i }));
-    expect(screen.getByText('Mentions you')).toBeInTheDocument();
-    expect(screen.getByText('@alexrivera')).toHaveClass('font-bold', 'text-primary');
+    const questionsSection = screen.getByLabelText('Questions');
+    await user.click(within(questionsSection).getByRole('button', { name: /1 answer/i }));
+    expect(within(questionsSection).getByText('Mentions you')).toBeInTheDocument();
+    expect(within(questionsSection).getByText('@alexrivera')).toHaveClass('font-bold', 'text-primary');
 
     // Mention in answer input sends mentionIds + questionId and never marks any option as asker
     const answerInput = screen.getByRole('combobox', { name: 'Write an answer' });
