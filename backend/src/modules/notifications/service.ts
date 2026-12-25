@@ -33,9 +33,22 @@ NotificationPorts & { repo: NotificationRepository }) {
           avatarUrl: actor.avatarUrl } : null,
         room: (row.roomId && roomPlaces.get(row.roomId)) || null,
         group: group ? { id: group.id, name: group.name, icon: group.icon, color: group.color } : null,
-        messageId: row.messageId, questionId: row.questionId, noteId: row.noteId, boardQuestionId: null,
+        messageId: row.messageId, questionId: row.questionId, noteId: row.noteId, boardQuestionId: row.boardQuestionId,
       };
     });
+  }
+
+  // The events job owns the transaction. Only deliver rows still present after it commits.
+  const pending = new Map<string, () => void>();
+  async function deliverBoard() {
+    if (!pending.size) return;
+    const ids = [...pending.keys()];
+    const saved = await repo.committed(ids);
+    for (const id of ids) {
+      const send = pending.get(id);
+      pending.delete(id);
+      if (saved.has(id)) send?.();
+    }
   }
 
   /** Stores it for those who want this type, and sends the rows that are new. */
@@ -52,8 +65,11 @@ NotificationPorts & { repo: NotificationRepository }) {
     const out = [];
     for (const { userId, ...row } of rows) out.push({ userId, notification: (await hydrate(userId, [row], tx))[0] });
     // Last, so that a failure above sends nothing.
-    for (const { userId, notification } of out)
-      emitToUsers([userId], 'notification:new', { notification, unread: unread.get(userId) ?? 0 });
+    for (const { userId, notification } of out) {
+      const send = () => emitToUsers([userId], 'notification:new', { notification, unread: unread.get(userId) ?? 0 });
+      if (notification.boardQuestionId) pending.set(notification.id,send);
+      else send();
+    }
   }
 
   const unreadOf = async (userId: string) => (await repo.unread([userId])).get(userId) ?? 0;
@@ -87,7 +103,7 @@ NotificationPorts & { repo: NotificationRepository }) {
   }
 
   return {
-    create, list, read, saveSettings, exportData,
+    deliverBoard, create, list, read, saveSettings, exportData,
     settings: async (userId: string) => ({ ok: true, settings: await settings(userId) }),
   };
 }

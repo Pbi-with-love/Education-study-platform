@@ -5,12 +5,12 @@ import type { Sessions } from '../sessions/index.ts';
 import type { NotificationPorts, NotificationService } from './service.ts';
 
 export type HandlerPorts = Pick<NotificationPorts, 'rooms' | 'groups'> & {
-  discussion: Pick<Discussion, 'messageSender' | 'asker' | 'askedNote'>;
+  discussion: Pick<Discussion, 'messageSender' | 'asker' | 'askedNote' | 'boardAnswerAuthor'>;
   sessions: Pick<Sessions, 'visible'>;
 };
 // A dropped session that starts again does not call the group again.
 const QUIET_MINUTES = 60;
-type Payload = { messageId: string; questionId: string; groupId: string; noteId: string };
+type Payload = { messageId: string; questionId: string; groupId: string; noteId: string; boardQuestionId: string; answerId: string };
 const payload = (event: DomainEvent) => event.payload as Payload;
 
 export function createHandlers(service: NotificationService, { rooms, groups, discussion, sessions }: HandlerPorts) {
@@ -18,6 +18,13 @@ export function createHandlers(service: NotificationService, { rooms, groups, di
   const seesRoom = async (userId: string, roomId: string, tx: Database) =>
     (await rooms.placesFor(userId, [roomId], tx)).has(roomId);
   return {
+    async 'board.answered'(event: DomainEvent, tx: Database) {
+      const { boardQuestionId, answerId } = payload(event);
+      const actorId = await discussion.boardAnswerAuthor(answerId,tx);
+      if (!actorId || !event.userId || actorId===event.userId) return;
+      await service.create(tx,[event.userId],{ type:'board_question_answered', actorId, boardQuestionId,
+        sourceKey:'board:'+answerId });
+    },
     async 'message.mentioned'(event: DomainEvent, tx: Database) {
       const { messageId } = payload(event);
       const userId = event.userId;
