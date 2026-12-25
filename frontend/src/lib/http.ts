@@ -103,9 +103,18 @@ function toHttpError(response: Response, data: unknown, fallback: string): HttpE
   return error;
 }
 
+function sessionEnded(): HttpError {
+  const error: HttpError = new Error('Your session has ended. Please log in again.');
+  error.status = 401;
+  return error;
+}
+
 const REFRESH_TIMEOUT_MS = 5_000;
 
-async function doRefreshFetch(timeoutMs: number): Promise<AuthResponse> {
+async function doRefreshFetch(
+  timeoutMs: number,
+  startedAs: string | null,
+): Promise<AuthResponse> {
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
   const timeZone = getTimeZone();
@@ -133,13 +142,13 @@ async function doRefreshFetch(timeoutMs: number): Promise<AuthResponse> {
 
     // Sent before the account was suspended: it must not bring the session back.
     if (seenSuspensions !== suspensions) throw suspendedError();
+    // Logged out, or somebody else logged in, while this was on its way.
+    if (sessionUserId !== startedAs) throw sessionEnded();
 
     const userId = data.user?.id;
     if (sessionUserId && userId && userId !== sessionUserId) {
       accessToken = null;
-      const error: HttpError = new Error('Your session has ended. Please log in again.');
-      error.status = 401;
-      throw error;
+      throw sessionEnded();
     }
 
     setAccessToken(data.accessToken, userId);
@@ -153,11 +162,13 @@ export async function refreshSession(
   timeoutMs: number = REFRESH_TIMEOUT_MS,
 ): Promise<AuthResponse> {
   if (!refreshPromise) {
+    // Taken before the lock: the session may end while another tab holds it.
+    const startedAs = sessionUserId;
     const run = () => {
       if (typeof navigator !== 'undefined' && navigator.locks?.request) {
-        return navigator.locks.request('nexus-refresh', () => doRefreshFetch(timeoutMs));
+        return navigator.locks.request('nexus-refresh', () => doRefreshFetch(timeoutMs, startedAs));
       }
-      return doRefreshFetch(timeoutMs);
+      return doRefreshFetch(timeoutMs, startedAs);
     };
 
     refreshPromise = run().finally(() => {
@@ -184,6 +195,9 @@ export async function http<T = unknown>(path: string, options: HttpOptions = {})
   }
 
   const sentToken = accessToken;
+  const startedAs = sessionUserId;
+  const outlivedSession = () => startedAs !== null && sessionUserId !== startedAs;
+
   const response = await fetch(buildUrl(path), {
     credentials: 'include',
     ...restOptions,
@@ -191,16 +205,19 @@ export async function http<T = unknown>(path: string, options: HttpOptions = {})
   });
 
   if (response.status === 401 && !skipAuthRetry && !blocked) {
+    if (outlivedSession()) throw sessionEnded();
+
     try {
       await refreshSession();
     } catch (error) {
       // Not setAccessToken(null): the page still shows its user, so keep refusing others.
-      accessToken = null;
+      // A token from a login made meanwhile stays.
+      if (sessionUserId === startedAs) accessToken = null;
       throw error;
     }
-
     // Suspended while the refresh was running: the retry would skip the gate.
     if (blocked) throw suspendedError();
+    if (outlivedSession()) throw sessionEnded();
 
     return http<T>(path, {
       ...options,
