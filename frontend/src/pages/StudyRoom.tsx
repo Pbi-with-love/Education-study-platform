@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLocation, useNavigate } from 'react-router';
@@ -41,6 +41,7 @@ const StudyRoom: React.FC<StudyRoomProps> = ({
   const [showPomodoroMenu, setShowPomodoroMenu] = useState(false);
   const [autoOpenInvite, setAutoOpenInvite] = useState(false);
   const [createError, setCreateError] = useState('');
+  const creatingRoomRef = useRef(false);
 
   const setErrorMessage = roomCtx.setErrorMessage;
   useEffect(() => {
@@ -106,6 +107,8 @@ const StudyRoom: React.FC<StudyRoomProps> = ({
   }
 
   async function handleCreateRoom(payload: CreateRoomPayload): Promise<void> {
+    if (creatingRoomRef.current) return;
+    creatingRoomRef.current = true;
     lobbyState.setIsCreatingRoom(true);
     setCreateError('');
     setErrorMessage('');
@@ -122,6 +125,7 @@ const StudyRoom: React.FC<StudyRoomProps> = ({
       setAutoOpenInvite(false);
       setCreateError(errorText(error));
     } finally {
+      creatingRoomRef.current = false;
       lobbyState.setIsCreatingRoom(false);
     }
   }
