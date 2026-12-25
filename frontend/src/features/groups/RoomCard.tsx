@@ -8,6 +8,8 @@ import { adminViewText, lastSessionSeenText } from '../../lib/privacyTexts';
 import { ROOM_STATE_LABELS } from '../../lib/roomState';
 import { BlockTitle, GreyLine, PartFailed, type PartStatus } from './parts';
 
+export const IN_OTHER_ROOM = 'You are in another room right now. Leave it first.';
+
 const STATE_VARIANT = { focusing: 'primary', break: 'accent', open: 'neutral' } as const;
 
 interface RoomCardProps {
@@ -61,7 +63,7 @@ export const RoomCard: React.FC<RoomCardProps> = ({
       </Button>
       {inOtherRoom && (
         <p id={hint} className="text-sm text-fg-muted">
-          You are in another room right now. Leave it first.
+          {IN_OTHER_ROOM}
         </p>
       )}
       <div className="space-y-1 text-xs text-fg-muted max-w-prose">

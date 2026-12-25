@@ -53,14 +53,13 @@ export const GroupLogo: React.FC<{
   icon: GroupIcon;
   color: GroupColor;
   size?: keyof typeof SIZES;
-  className?: string;
-}> = ({ icon, color, size = 'md', className = '' }) => {
+}> = ({ icon, color, size = 'md' }) => {
   const { Icon } = GROUP_ICONS[icon];
   return (
     <span
       aria-hidden="true"
       data-logo={color}
-      className={`inline-flex shrink-0 items-center justify-center rounded-xl ${SIZES[size].tile} ${className}`}
+      className={`inline-flex shrink-0 items-center justify-center rounded-xl ${SIZES[size].tile}`}
       style={{ color: GROUP_COLORS[color].ink, backgroundColor: tileColor(color) }}
     >
       <Icon size={SIZES[size].icon} />

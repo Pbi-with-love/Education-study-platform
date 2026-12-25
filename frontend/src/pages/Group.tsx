@@ -19,6 +19,7 @@ import {
   GroupSkeleton,
   groupErrorText,
   groupScreen,
+  IN_OTHER_ROOM,
   InviteDialog,
   JoinGroup,
   MemberList,
@@ -103,15 +104,16 @@ const Group: React.FC<GroupProps> = (props) => {
   }
 
   if (screen === 'refused' || screen === 'join' || (screen === 'loading' && inviteCode)) {
-    // A malformed id reads like a group that does not exist.
+    // A malformed id reads like a group that does not exist, an over-long code like a dead link.
     const code = (query.error as HttpError | null)?.code;
+    const invalid = (inviteCode?.length ?? 0) > 64 ? 'INVITE_INVALID' : 'GROUP_NOT_FOUND';
     return (
       <Page className="pt-12 md:pt-16">
         <JoinGroup
           preview={query.data?.kind === 'guest' ? query.data.preview : undefined}
           refusal={
             screen === 'refused'
-              ? groupErrorText(code === 'INVALID_INPUT' ? { code: 'GROUP_NOT_FOUND' } : query.error)
+              ? groupErrorText(code === 'INVALID_INPUT' ? { code: invalid } : query.error)
               : undefined
           }
           isJoining={busyKey === 'join'}
@@ -179,7 +181,11 @@ const MemberPage: React.FC<MemberPageProps> = ({
   const reportsTriggerRef = useRef<HTMLButtonElement | null>(null);
 
   const role = myRole(group, myUserId);
-  const openRoom = room.isError ? null : (room.data?.room ?? null);
+  // Unknown until the room has been read, and then nothing is claimed about it.
+  const inOtherRoom =
+    partStatus(room) === 'loaded' &&
+    Boolean(currentRoomId) &&
+    currentRoomId !== room.data?.room?.id;
 
   useEffect(() => {
     if (role === 'member') {
@@ -206,8 +212,12 @@ const MemberPage: React.FC<MemberPageProps> = ({
     setRoomError('');
     const result = await run('room', () => openGroupRoom(groupId), errorText);
     if (!mounted.current) return;
-    if (result.ok === false) setRoomError(result.message);
-    else if (result.value.room) onOpenRoom(result.value.room.slug || result.value.room.id);
+    if (result.ok === false) return setRoomError(result.message);
+    const opened = result.value.room;
+    if (!opened) return;
+    // The read before may have failed, so this can be the first time I know which room it is.
+    if (currentRoomId && currentRoomId !== opened.id) return setRoomError(IN_OTHER_ROOM);
+    onOpenRoom(opened.slug || opened.id);
   }
 
   function handlePinMessage(message: GroupMessage, trigger: HTMLButtonElement | null) {
@@ -303,7 +313,7 @@ const MemberPage: React.FC<MemberPageProps> = ({
         status={partStatus(room)}
         isOpening={busyKey === 'room'}
         error={roomError}
-        inOtherRoom={Boolean(currentRoomId) && currentRoomId !== openRoom?.id}
+        inOtherRoom={inOtherRoom}
         onOpen={() => void handleOpenRoom()}
         onRetry={() => void room.refetch()}
       />
@@ -353,7 +363,6 @@ const MemberPage: React.FC<MemberPageProps> = ({
           {tools.notice}
         </p>
       )}
-
       {isDesktop ? (
         <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_352px]">
           <div className="min-w-0">

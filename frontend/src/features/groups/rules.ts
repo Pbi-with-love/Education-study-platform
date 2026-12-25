@@ -38,16 +38,20 @@ export type GroupDialog =
   | { kind: 'edit' }
   | { kind: 'invite' }
   | { kind: 'withdrawLink' }
-  | { kind: 'leave' };
+  /** `variant`: the question it was opened with. */
+  | { kind: 'leave'; variant?: LeaveResult };
 
-/** `role`: my right is gone. `gone`: the person the dialog is about left. */
+/** `role`: my right is gone. `gone`: the person is. `changed`: leaving now means something else. */
 export function dialogAllowed(
   dialog: GroupDialog,
   group: Group,
   myUserId: string,
-): 'yes' | 'role' | 'gone' {
+): 'yes' | 'role' | 'gone' | 'changed' {
   const mine = myRole(group, myUserId);
-  if (dialog.kind === 'leave') return 'yes';
+  if (dialog.kind === 'leave') {
+    const now = leaveResult(mine, group.members.length);
+    return !dialog.variant || dialog.variant === now ? 'yes' : 'changed';
+  }
   if (dialog.kind === 'edit') return groupTools(mine).canEdit ? 'yes' : 'role';
   if (dialog.kind === 'invite' || dialog.kind === 'withdrawLink') {
     return groupTools(mine).canInvite ? 'yes' : 'role';

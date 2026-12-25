@@ -45,6 +45,7 @@ Selected in Step 1 with the highest evaluation score (**9/10**) on Explore (`exp
 | `chart` | Dashboard Study Velocity bars | Two tones of `primary` |
 
 - **Per screen:** `mark` plus at most **one** more (`explore`, `profile`, `study-room`, `404` use `mark` only). Forbidden on text, borders, buttons, cards, badges, avatars, icons, tabs, dialogs. Zero `blur-*`, `backdrop-blur-*`, or coloured shadows.
+- **Group logo (038):** the one place for coloured tiles and further hues. Eight quiet tiles mixed from the tokens (`features/groups/GroupLogo.tsx`), at most 56px, only inside the logo; K4 and C1 do not apply there.
 - **Motion:** `--duration-interact` (`150ms`) with `--ease-interact` (`cubic-bezier(0.2, 0, 0, 1)`) for control colour/opacity/press transitions, `duration-200` open/close; no `transition-all`, no hover lift on cards/rows, no `animate-pulse`; `prefers-reduced-motion: reduce` disables transitions, animations, and press movement.
 
 ## Interaction

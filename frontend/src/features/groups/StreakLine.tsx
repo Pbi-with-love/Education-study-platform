@@ -16,11 +16,13 @@ export const StreakLine: React.FC<StreakLineProps> = ({ memberLine, timeZone, st
   const words = streak && !failed ? streakText(streak) : null;
   return (
     <>
-      <div className="col-start-2 flex min-h-5 flex-wrap items-center gap-x-2 text-sm text-fg-muted">
+      <div className="col-start-2 flex min-h-5 flex-col items-start text-sm text-fg-muted sm:flex-row sm:items-center sm:gap-x-2">
         <span>{memberLine}</span>
         {words && (
           <>
-            <span aria-hidden="true">·</span>
+            <span aria-hidden="true" className="hidden sm:inline">
+              ·
+            </span>
             <span>{words.text}</span>
           </>
         )}
