@@ -46,6 +46,7 @@ const owners: Record<string, string> = {
   buddy_lists: 'social', buddy_suggestions: 'social',
   domain_events: 'platform',
 };
+const folders = ['routes', 'services', 'repositories', 'policies', 'cache'];
 function violations(files: Record<string, string>) {
   const errors: string[] = [];
   const graph = new Map<string, string[]>();
@@ -54,6 +55,13 @@ function violations(files: Record<string, string>) {
   for (const [path, source] of Object.entries(files)) {
     const [root, name, file] = path.split('/');
     const module = root === 'modules' ? name : undefined;
+    // modules/<name>/index.ts, or modules/<name>/<folder>/<file>.ts and nothing else.
+    const parts = path.split('/');
+    const folder = module && parts.length === 4 ? parts[2] : undefined;
+    const index = module !== undefined && parts.length === 3 && file === 'index.ts';
+    if (module && !index && !folders.includes(folder!)) errors.push('place ' + path);
+    if (folder === 'cache' && module !== 'identity') errors.push('place ' + path);
+    if (folder === 'routes' && !/^(?:.*\.)?(?:http|socket)\.ts$/.test(parts[3])) errors.push('place ' + path);
     const edges: string[] = [];
     graph.set(path, edges);
     for (const [, spec] of source.matchAll(
@@ -61,17 +69,23 @@ function violations(files: Record<string, string>) {
     )) {
       if (
         module &&
-        !/^(?:(?:.*\.)?(?:http|socket)|repository|index)\.ts$/.test(file) &&
+        !index &&
+        folder !== 'routes' &&
+        folder !== 'repositories' &&
         ['express', 'pg', 'socket.io'].includes(spec.split('/')[0])
       )
         errors.push('layer ' + path);
       if (!spec.startsWith('.')) continue;
       const target = relative('/src', join('/src', dirname(path), spec));
       edges.push(target);
-      const [folder, other] = target.split('/');
-      if (root === 'platform' && ['main', 'modules'].includes(folder)) errors.push('platform ' + path);
-      if (module && folder === 'main') errors.push('direction ' + path);
-      if (folder !== 'modules' || module === other) continue;
+      const [area, other, layer] = target.split('/');
+      if (area === 'modules' && folder === 'policies' && ['services', 'repositories', 'routes', 'cache'].includes(layer))
+        errors.push('place ' + path);
+      if (area === 'modules' && folder === 'repositories' && ['services', 'routes'].includes(layer))
+        errors.push('place ' + path);
+      if (root === 'platform' && ['main', 'modules'].includes(area)) errors.push('platform ' + path);
+      if (module && area === 'main') errors.push('direction ' + path);
+      if (area !== 'modules' || module === other) continue;
       if (target !== 'modules/' + other + '/index.ts') errors.push('door ' + path);
       if (module && order.indexOf(other) >= order.indexOf(module)) errors.push('direction ' + path);
       if (module && ['progress', 'admin', 'notifications'].includes(other)) errors.push('main-only ' + path);
@@ -86,13 +100,13 @@ function violations(files: Record<string, string>) {
       if (list.includes('${')) errors.push('dynamic ' + path);
       for (const item of list.split(',')) {
         const table = item.trim().split(/\s/)[0].split('.').at(-1)!;
-        if (owners[table] && owners[table] !== 'platform' && path !== 'modules/' + owners[table] + '/repository.ts')
+        if (owners[table] && owners[table] !== 'platform' && !path.startsWith('modules/' + owners[table] + '/repositories/'))
           errors.push('owner ' + path + ' ' + table);
       }
     }
     // platform owns domain_events, and only its events file may even name it.
     if (sql.includes('domain_events') && path !== 'platform/events.ts') errors.push('owner ' + path);
-    if (/\.query\s*(?:\?\.\s*)?(?:<|\()/.test(source) && root !== 'platform' && file !== 'repository.ts')
+    if (/\.query\s*(?:\?\.\s*)?(?:<|\()/.test(source) && root !== 'platform' && folder !== 'repositories')
       errors.push('query ' + path);
   }
   const visiting = new Set<string>(),
@@ -130,28 +144,39 @@ test('every migrated table has an owner', () => {
   }
 });
 const planted: Record<string, Record<string, string>> = {
-  door: { 'modules/rooms/service.ts': "export {x} from '../identity/repository.ts'" },
+  door: { 'modules/rooms/services/service.ts': "export {x} from '../../identity/repositories/repository.ts'" },
   direction: { 'modules/rooms/index.ts': "import('../sessions/index.ts')" },
-  'main import': { 'modules/rooms/service.ts': "import '../../main/app.ts'" },
+  'main import': { 'modules/rooms/services/service.ts': "import '../../../main/app.ts'" },
   cycle: { 'main/a.ts': "import './b.ts'", 'main/b.ts': "import './a.ts'" },
-  owner: { 'modules/discussion/repository.ts': 'SELECT * FROM user_profiles' },
-  query: { 'modules/rooms/service.ts': 'db.query()' },
-  layer: { 'modules/sessions/service.ts': "import type {Server} from 'socket.io'" },
+  owner: { 'modules/discussion/repositories/repository.ts': 'SELECT * FROM user_profiles' },
+  query: { 'modules/rooms/services/service.ts': 'db.query()' },
+  layer: { 'modules/sessions/services/service.ts': "import type {Server} from 'socket.io'" },
   platform: { 'platform/http.ts': "import '../modules/identity/index.ts'" },
-  'owner comma': { 'modules/rooms/repository.ts': 'SELECT * FROM a, user_profiles' },
-  'owner quoted': { 'modules/rooms/repository.ts': 'FROM "public"."user_profiles"' },
-  'owner schema': { 'modules/rooms/repository.ts': 'FROM custom.user_profiles' },
-  'owner update': { 'modules/rooms/repository.ts': 'UPDATE ONLY user_profiles SET x=1' },
-  'owner truncate': { 'modules/rooms/repository.ts': 'TRUNCATE TABLE user_profiles' },
-  'dynamic table': { 'modules/rooms/repository.ts': 'SELECT * FROM ${table}' },
-  'query optional': { 'modules/rooms/service.ts': 'db.query?.("sql")' },
-  'door template': { 'modules/rooms/service.ts': 'import(`../identity/service.ts`)' },
-  'door comment': { 'modules/rooms/service.ts': "import(/* webpack */ '../identity/service.ts')" },
-  'door climb': { 'modules/rooms/service.ts': "import '../../../src/modules/identity/service.ts'" },
-  'layer subpath': { 'modules/rooms/service.ts': "import 'pg/lib/client'" },
+  'owner comma': { 'modules/rooms/repositories/repository.ts': 'SELECT * FROM a, user_profiles' },
+  'owner quoted': { 'modules/rooms/repositories/repository.ts': 'FROM "public"."user_profiles"' },
+  'owner schema': { 'modules/rooms/repositories/repository.ts': 'FROM custom.user_profiles' },
+  'owner update': { 'modules/rooms/repositories/repository.ts': 'UPDATE ONLY user_profiles SET x=1' },
+  'owner truncate': { 'modules/rooms/repositories/repository.ts': 'TRUNCATE TABLE user_profiles' },
+  'dynamic table': { 'modules/rooms/repositories/repository.ts': 'SELECT * FROM ${table}' },
+  'query optional': { 'modules/rooms/services/service.ts': 'db.query?.("sql")' },
+  'door template': { 'modules/rooms/services/service.ts': 'import(`../../identity/services/service.ts`)' },
+  'door comment': { 'modules/rooms/services/service.ts': "import(/* webpack */ '../../identity/services/service.ts')" },
+  'door climb': { 'modules/rooms/services/service.ts': "import '../../../../src/modules/identity/services/service.ts'" },
+  'layer subpath': { 'modules/rooms/services/service.ts': "import 'pg/lib/client'" },
   root: { 'services/x.ts': '' },
   'owner events': { 'platform/db.ts': 'DELETE FROM domain_events' },
-  'main-only': { 'modules/admin/service.ts': "import '../progress/index.ts'" },
+  'place flat': { 'modules/rooms/service.ts': '' },
+  'place deep': { 'modules/rooms/services/entry/x.ts': '' },
+  'place folder': { 'modules/rooms/helpers/x.ts': '' },
+  'place cache': { 'modules/rooms/cache/x.ts': '' },
+  'place routes': { 'modules/rooms/routes/service.ts': '' },
+  'place policy service': { 'modules/rooms/policies/policy.ts': "import '../services/service.ts'" },
+  'place policy repository': { 'modules/rooms/policies/policy.ts': "import '../repositories/repository.ts'" },
+  'place policy routes': { 'modules/rooms/policies/policy.ts': "import '../routes/http.ts'" },
+  'place policy cache': { 'modules/identity/policies/policy.ts': "import '../cache/tokens.ts'" },
+  'place repository service': { 'modules/rooms/repositories/repository.ts': "import '../services/service.ts'" },
+  'place repository routes': { 'modules/rooms/repositories/repository.ts': "import '../routes/http.ts'" },
+  'main-only': { 'modules/admin/services/service.ts': "import '../../progress/index.ts'" },
 };
 for (const [rule, sample] of Object.entries(planted))
   test('detects ' + rule, () => {
