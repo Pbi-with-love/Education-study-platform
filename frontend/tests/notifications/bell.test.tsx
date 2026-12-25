@@ -55,6 +55,13 @@ describe('NotificationBell and list panel (Spec 040)', () => {
       status: 200,
       body: { ok: true, lastSession: null },
     });
+    stub.setRoute('GET', '/api/groups/group-1/week', {
+      status: 200,
+      body: { ok: true, week: { startsAt: '2026-12-21T00:00:00Z', endsAt: '2026-12-28T00:00:00Z', minutes: 0, goalMinutes: null, timeZone: 'UTC' } },
+    });
+    stub.setRoute('GET', '/api/groups/group-1/challenge', {
+      status: 200, body: { ok: true, challenge: null, link: null },
+    });
     stub.setRoute('GET', '/api/groups/group-1/streak', {
       status: 200,
       body: { ok: true, streak: { weeks: 0, thisWeek: false, timeZone: 'UTC' } },

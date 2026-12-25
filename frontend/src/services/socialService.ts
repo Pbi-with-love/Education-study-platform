@@ -3,15 +3,19 @@ import type {
   BuddiesResponse,
   BuddySwitchResponse,
   FollowListResponse,
+  RankingResponse,
+  RankingSwitchResponse,
   Sharing,
   SharingResponse,
   SocialFeedResponse,
   SocialProfileResponse,
 } from '@nexus/contracts';
+import { msUntil } from '../lib/date';
 import { http } from '../lib/http';
 
 export const SOCIAL_QUERY_KEY = ['social'] as const;
 export const SOCIAL_SHARING_QUERY_KEY = ['social', 'sharing'] as const;
+export const SOCIAL_RANKING_QUERY_KEY = ['social', 'ranking'] as const;
 export const SOCIAL_BUDDIES_QUERY_KEY = ['social', 'buddies'] as const;
 export const SOCIAL_FEED_QUERY_KEY = ['social', 'feed'] as const;
 export const SOCIAL_FOLLOWING_QUERY_KEY = ['social', 'following'] as const;
@@ -36,6 +40,13 @@ export function getBuddies(): Promise<BuddiesResponse> {
 
 export function updateBuddies(on: boolean): Promise<BuddySwitchResponse> {
   return http<BuddySwitchResponse>('/api/social/buddies', {
+    method: 'PUT',
+    body: JSON.stringify({ on }),
+  });
+}
+
+export function updateRanking(on: boolean): Promise<RankingSwitchResponse> {
+  return http<RankingSwitchResponse>('/api/social/ranking', {
     method: 'PUT',
     body: JSON.stringify({ on }),
   });
@@ -111,6 +122,14 @@ export const sharingQueryOptions = queryOptions({
 export const buddiesQueryOptions = queryOptions({
   queryKey: SOCIAL_BUDDIES_QUERY_KEY,
   queryFn: getBuddies,
+});
+
+export const rankingQueryOptions = queryOptions({
+  queryKey: SOCIAL_RANKING_QUERY_KEY,
+  queryFn: ({ signal }) => http<RankingResponse>('/api/social/ranking', { signal }),
+  gcTime: 0,
+  refetchOnWindowFocus: true,
+  refetchInterval: ({ state }) => state.data ? msUntil(state.data.ranking.week.endsAt) : false,
 });
 
 export function socialPersonQueryOptions(userId: string) {

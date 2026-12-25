@@ -31,3 +31,19 @@ export function groupChatErrorText(error: unknown): string {
     MESSAGE_NOT_FOUND: 'This message has been deleted.',
   });
 }
+
+const CHALLENGE_TEXTS: ErrorTexts = {
+  CHALLENGE_INVALID: 'This code does not work. Ask the other group for a new one.',
+  INVALID_INPUT: 'This code does not work. Ask the other group for a new one.',
+  INVALID_TARGET: "This is your own group's code. Give it to another group.",
+  CHALLENGE_RUNNING: 'Your group is in a challenge already.',
+  INVALID_STATE: 'There is no challenge running.',
+  NOT_OWNER: 'Only the owner can do this.',
+};
+
+export function challengeErrorText(error: unknown): string {
+  const code = (error as { code?: string } | null)?.code;
+  return code && Object.hasOwn(CHALLENGE_TEXTS, code)
+    ? CHALLENGE_TEXTS[code] ?? 'Something went wrong. Please try again.'
+    : 'Something went wrong. Please try again.';
+}

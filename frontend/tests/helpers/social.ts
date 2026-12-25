@@ -6,6 +6,7 @@ import type {
   FollowListResponse,
   Person,
   PublicNote,
+  RankingResponse,
   Sharing,
   SharingResponse,
   SocialFeedResponse,
@@ -135,7 +136,18 @@ export const fixtureFeedNote: PublicNote = {
   pinnedBy: socialMaya,
 };
 
+export const fixtureRankingOff: RankingResponse = {
+  ok: true,
+  ranking: {
+    on: false,
+    week: { startsAt: '2026-12-21T00:00:00Z', endsAt: '2026-12-28T00:00:00Z' },
+    me: null,
+    top: [],
+  },
+};
+
 export const defaultSocialRoutes = {
+  'GET /api/social/ranking': { status: 200, body: fixtureRankingOff },
   'GET /api/social/sharing': { status: 200, body: fixtureSocialSharingEmpty },
   'GET /api/social/buddies': { status: 200, body: fixtureSocialBuddiesOff },
   'GET /api/social/feed': { status: 200, body: fixtureSocialEmptyFeed },

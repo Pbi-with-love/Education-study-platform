@@ -51,7 +51,7 @@ describe('Spec 046: What I share section in /settings', () => {
     vi.restoreAllMocks();
   });
 
-  it('shows exact privacy copy and all five switches off at first', async () => {
+  it('shows exact privacy copy and all six switches off at first', async () => {
     renderAt('/settings');
 
     const heading = await screen.findByRole('heading', { name: 'What I share' });
@@ -109,6 +109,7 @@ describe('Spec 046: What I share section in /settings', () => {
       'Achievements',
       'Public notes and posts',
       'Suggest me to others',
+      'Ranking among friends',
     ]) {
       const sw = await scope.findByRole('switch', { name: label });
       expect(sw).toHaveAttribute('aria-checked', 'false');
@@ -118,8 +119,10 @@ describe('Spec 046: What I share section in /settings', () => {
   it('shows no switch position while loading and shows retry on failure', async () => {
     const sharingGate = deferred<{ status: number; body: unknown }>();
     const buddiesGate = deferred<{ status: number; body: unknown }>();
+    const rankingGate = deferred<{ status: number; body: unknown }>();
     stub.setRoute('GET', '/api/social/sharing', () => sharingGate.promise);
     stub.setRoute('GET', '/api/social/buddies', () => buddiesGate.promise);
+    stub.setRoute('GET', '/api/social/ranking', () => rankingGate.promise);
 
     renderAt('/settings');
     const heading = await screen.findByRole('heading', { name: 'What I share' });
@@ -129,6 +132,7 @@ describe('Spec 046: What I share section in /settings', () => {
 
     sharingGate.resolve({ status: 500, body: { ok: false, code: 'INTERNAL', message: 'Boom' } });
     buddiesGate.resolve({ status: 500, body: { ok: false, code: 'INTERNAL', message: 'Boom' } });
+    rankingGate.resolve({ status: 500, body: { ok: false, code: 'INTERNAL', message: 'Boom' } });
 
     expect(await section.findByText(/Could not load this|Something went wrong/i)).toBeInTheDocument();
     expect(section.queryAllByRole('switch')).toHaveLength(0);

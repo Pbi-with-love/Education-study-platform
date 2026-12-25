@@ -1,9 +1,10 @@
 import { E2E_ORIGIN } from './origin';
 import type { Page } from '@playwright/test';
-import type { Buddies, Buddy, FollowEntry, Person, Sharing, SocialProfile } from '@nexus/contracts';
+import type { Buddies, Buddy, FollowEntry, Person, Ranking, Sharing, SocialProfile } from '@nexus/contracts';
 import type { SocialFeedItem } from '../../src/features/social/rules';
 import {
   fixtureFeedNote,
+  fixtureRankingOff,
   makeBuddy,
   makeFollowEntry,
   socialEmptySharing,
@@ -14,6 +15,7 @@ import {
 
 export interface SocialState {
   sharing: Sharing;
+  ranking: Ranking;
   buddiesOn: boolean;
   /** Why the list is empty, when it is. */
   reason: Exclude<Buddies['reason'], null>;
@@ -28,6 +30,7 @@ export interface SocialState {
 export function emptySocialState(over: Partial<SocialState> = {}): SocialState {
   return {
     sharing: { ...socialEmptySharing },
+    ranking: { ...fixtureRankingOff.ranking },
     buddiesOn: false,
     reason: 'off',
     buddies: [],
@@ -181,6 +184,19 @@ export async function installSocialMock(page: Page, state: SocialState = emptySo
       return { items: items.slice(start, start + PAGE), nextCursor: next };
     };
 
+    if (area === 'ranking') {
+      if (method === 'PUT') {
+        const { on } = request.postDataJSON() as { on: boolean };
+        state.ranking = {
+          ...state.ranking,
+          on,
+          me: on ? { minutes: 0, place: null } : null,
+          top: [],
+        };
+        return json({ on });
+      }
+      return json({ ranking: state.ranking });
+    }
     if (area === 'sharing') {
       if (method === 'PUT') Object.assign(state.sharing, request.postDataJSON());
       return json({ sharing: state.sharing });

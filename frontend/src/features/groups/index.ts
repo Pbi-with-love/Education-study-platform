@@ -28,3 +28,5 @@ export { useGroupsLive } from './useGroupsLive';
 export { useMediaQuery } from './useMediaQuery';
 export { GroupChatProvider, useGroupOutbox, type GroupOutboxItem } from './state/GroupChatProvider';
 export { useGroupChat } from './state/useGroupChat';
+export { WeekGoal } from './WeekGoal';
+export { Challenge } from './Challenge.tsx';

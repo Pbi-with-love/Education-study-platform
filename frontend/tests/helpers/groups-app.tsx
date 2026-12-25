@@ -3,6 +3,8 @@ import { expect } from 'vitest';
 import type {
   Group,
   GroupLastSessionResponse,
+  GroupWeek,
+  GroupChallengeResponse,
   GroupRole,
   GroupStreakResponse,
   GroupSummary,
@@ -18,6 +20,9 @@ export interface GroupServer {
   invitations: GroupsResponse['invitations'];
   room: Room | null;
   lastSession: GroupLastSessionResponse['lastSession'];
+  week: GroupWeek;
+  challenge: GroupChallengeResponse['challenge'];
+  link: GroupChallengeResponse['link'];
   streak: GroupStreakResponse['streak'];
 }
 
@@ -42,6 +47,9 @@ export function installGroupsApp(initial: Partial<GroupServer> = {}) {
     invitations: [],
     room: null,
     lastSession: null,
+    week: { startsAt: '2026-12-21T00:00:00Z', endsAt: '2026-12-28T00:00:00Z', minutes: 0, goalMinutes: null, timeZone: group.timeZone },
+    challenge: null,
+    link: null,
     streak: { weeks: 0, thisWeek: false, timeZone: group.timeZone },
     ...initial,
   };
@@ -52,6 +60,8 @@ export function installGroupsApp(initial: Partial<GroupServer> = {}) {
   api.setRoute('GET', at, () => ok({ group: server.group }));
   api.setRoute('GET', `${at}/room`, () => ok({ room: server.room }));
   api.setRoute('GET', `${at}/last-session`, () => ok({ lastSession: server.lastSession }));
+  api.setRoute('GET', `${at}/week`, () => ok({ week: server.week }));
+  api.setRoute('GET', `${at}/challenge`, () => ok({ challenge: server.challenge, link: server.link }));
   api.setRoute('GET', `${at}/streak`, () => ok({ streak: server.streak }));
   api.setRoute('GET', `${at}/messages`, () => ok({ messages: [], hasMore: false }));
   api.setRoute('GET', `${at}/reports`, () => ok({ reports: [] }));

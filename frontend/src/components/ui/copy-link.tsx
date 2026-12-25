@@ -8,7 +8,7 @@ function isApplePlatform(): boolean {
   return /Mac|iPhone|iPad|iPod/i.test(source);
 }
 
-export function useCopyLink() {
+export function useCopyLink(copiedText = 'Link copied') {
   const [needsManualCopy, setNeedsManualCopy] = useState<string | null>(null);
   const shortcutText = isApplePlatform() ? 'Press Command+C to copy' : 'Press Ctrl+C to copy';
 
@@ -20,7 +20,7 @@ export function useCopyLink() {
         }
         await navigator.clipboard.writeText(text);
         setNeedsManualCopy(null);
-        toast('Link copied');
+        toast(copiedText);
         return true;
       } catch {
         setNeedsManualCopy(key);
@@ -31,7 +31,7 @@ export function useCopyLink() {
         return false;
       }
     },
-    [],
+    [copiedText],
   );
 
   const clearManualCopy = useCallback(() => {

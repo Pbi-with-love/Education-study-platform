@@ -38,7 +38,7 @@ const SHARING_ITEMS: readonly {
   },
 ];
 
-const SKELETON_ROWS = ['sessions', 'goals', 'achievements', 'notes', 'buddies'];
+const ACTIVITY_ROWS = ['sessions', 'goals', 'achievements', 'notes'];
 
 /** The place of one part of the card while its switches are not there. */
 function PartMissing({
@@ -70,8 +70,10 @@ export function SharingSettings() {
   const {
     sharing,
     buddiesOn,
+    rankingOn,
     sharingLoad,
     buddiesLoad,
+    rankingLoad,
     pendingKeys,
     saveError,
     toggle,
@@ -80,11 +82,14 @@ export function SharingSettings() {
   const buddiesSwitchId = `${idPrefix}-buddies`;
   const buddiesDescId = `${idPrefix}-buddies-desc`;
   const buddiesPending = pendingKeys.has('buddies');
+  const rankingSwitchId = `${idPrefix}-ranking`;
+  const rankingDescId = `${idPrefix}-ranking-desc`;
+  const rankingPending = pendingKeys.has('ranking');
 
   return (
     <section
       id="sharing"
-      className="grid grid-cols-1 lg:grid-cols-[352px_1fr] gap-4 lg:gap-6 items-start"
+      className="grid scroll-mt-[calc(var(--topbar-h)+1rem)] grid-cols-1 lg:grid-cols-[352px_1fr] gap-4 lg:gap-6 items-start"
     >
       <div>
         <h3 className="text-xl font-display font-bold text-fg">What I share</h3>
@@ -102,23 +107,16 @@ export function SharingSettings() {
         </div>
       </div>
 
-      {sharingLoad.failed && buddiesLoad.failed ? (
+      {sharingLoad.failed && buddiesLoad.failed && rankingLoad.failed ? (
         <LoadFailed
           message={sharingLoad.message}
           onRetry={() => {
             sharingLoad.retry();
             buddiesLoad.retry();
+            rankingLoad.retry();
           }}
-          isRetrying={sharingLoad.isFetching || buddiesLoad.isFetching}
+          isRetrying={sharingLoad.isFetching || buddiesLoad.isFetching || rankingLoad.isFetching}
         />
-      ) : !sharing && buddiesOn === undefined && !sharingLoad.failed && !buddiesLoad.failed ? (
-        <Card>
-          <div aria-hidden="true" className="space-y-4">
-            {SKELETON_ROWS.map((row) => (
-              <div key={row} className="h-12 rounded-xl bg-surface-3" />
-            ))}
-          </div>
-        </Card>
       ) : (
         <Card>
           {saveError && (
@@ -131,7 +129,7 @@ export function SharingSettings() {
           )}
           <div className="divide-y divide-line">
             {!sharing ? (
-              <PartMissing load={sharingLoad} rows={SKELETON_ROWS.slice(0, 4)} />
+              <PartMissing load={sharingLoad} rows={ACTIVITY_ROWS} />
             ) : (
               SHARING_ITEMS.map((item) => {
                 const switchId = `${idPrefix}-${item.kind}`;
@@ -166,7 +164,7 @@ export function SharingSettings() {
             )}
 
             {buddiesOn === undefined ? (
-              <PartMissing load={buddiesLoad} rows={SKELETON_ROWS.slice(4)} />
+              <PartMissing load={buddiesLoad} rows={['buddies']} />
             ) : (
               <div className="flex items-start justify-between gap-4 py-3 first:pt-0 last:pb-0">
                 <div className="flex-1 min-w-0">
@@ -194,6 +192,38 @@ export function SharingSettings() {
                   aria-busy={buddiesPending}
                   aria-describedby={buddiesDescId}
                   label="Suggest me to others"
+                />
+              </div>
+            )}
+
+            {rankingOn === undefined ? (
+              <PartMissing load={rankingLoad} rows={['ranking']} />
+            ) : (
+              <div className="flex items-start justify-between gap-4 py-3 first:pt-0 last:pb-0">
+                <div className="flex-1 min-w-0">
+                  <label htmlFor={rankingSwitchId} className="text-sm font-bold text-fg block">
+                    Ranking among friends
+                  </label>
+                  <div id={rankingDescId} className="text-sm text-fg-muted mt-1 space-y-1 max-w-prose">
+                    <p>
+                      Friends who also switched this on can see your name, picture and focus minutes of this week if you are in places 1 to 3. You see theirs. Friends are people who follow each other.
+                    </p>
+                    <p>
+                      Time in all rooms counts, private and group rooms too, from the moment you switch it on and after a session has ended, at most 4 hours a day. The week starts on Monday 00:00 UTC. Friends see only the total, never where. They can tell from it that you studied, also when it was in private.
+                    </p>
+                    <p>
+                      Switch it off and you are gone from it at once; switch it on again and you start at 0. It works on its own, whatever you share above.
+                    </p>
+                  </div>
+                </div>
+                <Switch
+                  id={rankingSwitchId}
+                  checked={rankingOn}
+                  onCheckedChange={(next) => void toggle('ranking', next)}
+                  disabled={rankingPending}
+                  aria-busy={rankingPending}
+                  aria-describedby={rankingDescId}
+                  label="Ranking among friends"
                 />
               </div>
             )}

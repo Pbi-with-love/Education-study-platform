@@ -11,9 +11,14 @@ import type {
   GroupResponse,
   GroupRoomResponse,
   GroupStreakResponse,
+  GroupWeekResponse,
+  GroupChallengeResponse,
+  GroupChallenge,
+  ChallengeLink,
   GroupsResponse,
   RoomReportsResponse,
 } from '@nexus/contracts';
+import { msUntil } from '../lib/date';
 import { http, type HttpError } from '../lib/http';
 
 const at = (groupId: string) => `/api/groups/${encodeURIComponent(groupId)}`;
@@ -147,3 +152,45 @@ export async function reloadGroups(client: QueryClient): Promise<void> {
   await client.cancelQueries({ queryKey: ['groups'] });
   await client.invalidateQueries({ queryKey: ['groups'] });
 }
+
+export const groupWeekQueryOptions = (groupId: string) =>
+  queryOptions({
+    queryKey: ['groups', groupId, 'week'],
+    queryFn: ({ signal }) => http<GroupWeekResponse>(`${at(groupId)}/week`, { signal }),
+    gcTime: 0,
+    refetchOnWindowFocus: true,
+    refetchInterval: ({ state }) => state.data ? msUntil(state.data.week.endsAt) : false,
+  });
+
+export const saveGroupGoal = (groupId: string, minutes: number | null) =>
+  send<GroupWeekResponse>(`${at(groupId)}/weekly-goal`, 'PUT', { minutes });
+
+export const groupChallengeQueryOptions = (groupId: string) =>
+  queryOptions({
+    queryKey: ['groups', groupId, 'challenge'],
+    queryFn: ({ signal }) => http<GroupChallengeResponse>(`${at(groupId)}/challenge`, { signal }),
+    gcTime: 0,
+    refetchInterval: ({ state }) => {
+      const challenge = state.data?.challenge;
+      if (challenge?.state !== 'running') return false;
+      const next = new Date(Date.parse(challenge.asOf) + 24 * 60 * 60_000 + 60_000);
+      return msUntil(next.toISOString());
+    },
+  });
+
+export const makeChallengeLink = (groupId: string) =>
+  send<{ ok: true; link: ChallengeLink }>(`${at(groupId)}/challenge/link`, 'POST');
+
+export const withdrawChallengeLink = (groupId: string) =>
+  send<{ ok: true }>(`${at(groupId)}/challenge/link`, 'DELETE');
+
+export const previewChallenge = (groupId: string, code: string) =>
+  http<{ ok: true; from: Pick<Group, 'name' | 'icon' | 'color'> }>(
+    `${at(groupId)}/challenge/preview?${new URLSearchParams({ code })}`,
+  );
+
+export const acceptChallenge = (groupId: string, code: string) =>
+  send<{ ok: true; challenge: GroupChallenge }>(`${at(groupId)}/challenge/accept`, 'POST', { code });
+
+export const stopChallenge = (groupId: string) =>
+  send<{ ok: true; challenge: GroupChallenge }>(`${at(groupId)}/challenge/stop`, 'POST');

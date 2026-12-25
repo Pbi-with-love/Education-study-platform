@@ -113,6 +113,12 @@ export async function installGroupChatMock(page: Page, options: GroupChatMockOpt
     if (method === 'GET' && path === `${base}/last-session`) {
       return json(200, { ok: true, lastSession });
     }
+    if (method === 'GET' && path === `${base}/week`) {
+      return json(200, { ok: true, week: { startsAt: '2026-12-21T00:00:00Z', endsAt: '2026-12-28T00:00:00Z', minutes: 0, goalMinutes: null, timeZone: group.timeZone } });
+    }
+    if (method === 'GET' && path === `${base}/challenge`) {
+      return json(200, { ok: true, challenge: null, link: null });
+    }
     if (method === 'GET' && path === `${base}/streak`) {
       return json(200, { ok: true, streak: { weeks: 2, thisWeek: true, timeZone: group.timeZone } });
     }

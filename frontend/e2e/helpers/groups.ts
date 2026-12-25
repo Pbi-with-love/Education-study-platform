@@ -3,6 +3,8 @@ import type { Page } from '@playwright/test';
 import type {
   Group,
   GroupLastSessionResponse,
+  GroupWeek,
+  GroupChallengeResponse,
   GroupRole,
   GroupsResponse,
   Room,
@@ -27,6 +29,9 @@ export interface GroupWorld {
   invitations: GroupsResponse['invitations'];
   room: Room | null;
   lastSession: GroupLastSessionResponse['lastSession'];
+  week: GroupWeek;
+  challenge: GroupChallengeResponse['challenge'];
+  link: GroupChallengeResponse['link'];
   weeks: number;
   /** Parts that answer with a server error. */
   broken: Set<string>;
@@ -61,6 +66,9 @@ export async function installGroupsApi(page: Page, initial: Partial<GroupWorld> 
     invitations: [],
     room: null,
     lastSession: null,
+    week: { startsAt: '2026-12-21T00:00:00Z', endsAt: '2026-12-28T00:00:00Z', minutes: 0, goalMinutes: null, timeZone: 'UTC' },
+    challenge: null,
+    link: null,
     weeks: 0,
     broken: new Set(),
     held: new Set(),
@@ -137,6 +145,8 @@ export async function installGroupsApi(page: Page, initial: Partial<GroupWorld> 
     }
     if (rest === '/room') return answer(method === 'POST' ? 201 : 200, { room: method === 'POST' ? room : world.room });
     if (rest === '/last-session') return answer(200, { lastSession: world.lastSession });
+    if (method === 'GET' && rest === '/week') return answer(200, { week: world.week });
+    if (method === 'GET' && rest === '/challenge') return answer(200, { challenge: world.challenge, link: world.link });
     if (rest === '/streak') {
       return answer(200, { streak: { weeks: world.weeks, thisWeek: false, timeZone: group.timeZone } });
     }

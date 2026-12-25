@@ -30,11 +30,11 @@ describe('Spec 046: Following and Followers', () => {
   const count = (method: string, path: string) =>
     stub.calls.filter((c) => c.method === method && c.path === path).length;
 
-  it('has four tabs in the URL, Feed first', async () => {
+  it('has five tabs in the URL, Feed first', async () => {
     const user = userEvent.setup();
     renderAt('/people');
     const tabs = await screen.findAllByRole('tab');
-    expect(tabs.map((t) => t.textContent)).toEqual(['Feed', 'Suggested', 'Following', 'Followers']);
+    expect(tabs.map((t) => t.textContent)).toEqual(['Feed', 'Suggested', 'Following', 'Followers', 'Ranking']);
     expect(tabs[0]).toHaveAttribute('aria-selected', 'true');
     await user.click(screen.getByRole('tab', { name: 'Followers' }));
     expect(window.location.search).toBe('?tab=followers');
