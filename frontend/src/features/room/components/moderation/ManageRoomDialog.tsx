@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { AlertCircle, RefreshCw } from 'lucide-react';
 import type { Person, Question, Room, RoomReportsResponse } from '@nexus/contracts';
 import { Badge } from '../../../../components/ui/badge';
@@ -26,6 +26,7 @@ interface ManageRoomDialogProps {
   onDeleteMessage: (messageId: string) => Promise<CommandResult>;
   onDeleteQuestion: (questionId: string) => Promise<CommandResult>;
   onClose: () => void;
+  onAfterCloseFocus?: () => void;
 }
 
 type NestedConfirm =
@@ -80,12 +81,28 @@ export const ManageRoomDialog: React.FC<ManageRoomDialogProps> = ({
   onDeleteMessage,
   onDeleteQuestion,
   onClose,
+  onAfterCloseFocus,
 }) => {
   const [tab, setTab] = useState<'banned' | 'moderators' | 'reports'>('banned');
   const [nestedConfirm, setNestedConfirm] = useState<NestedConfirm>(null);
   const bannedPanelRef = useRef<HTMLDivElement | null>(null);
   const modsPanelRef = useRef<HTMLDivElement | null>(null);
   const reportsPanelRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!nestedConfirm) return;
+    if (
+      nestedConfirm.kind === 'delete_message' &&
+      !messages.some((m) => m.id === nestedConfirm.messageId)
+    ) {
+      setNestedConfirm(null);
+    } else if (
+      nestedConfirm.kind === 'delete_question' &&
+      !questions.some((q) => q.id === nestedConfirm.questionId)
+    ) {
+      setNestedConfirm(null);
+    }
+  }, [messages, nestedConfirm, questions]);
 
   const bannedIds = new Set(access.banned.map((p) => p.userId));
   const moderatorIds = new Set(access.moderators.map((p) => p.userId));
@@ -128,7 +145,15 @@ export const ManageRoomDialog: React.FC<ManageRoomDialogProps> = ({
           if (!next) onClose();
         }}
       >
-        <DialogContent>
+        <DialogContent
+          className="min-w-0"
+          onCloseAutoFocus={(event) => {
+            if (onAfterCloseFocus) {
+              event.preventDefault();
+              onAfterCloseFocus();
+            }
+          }}
+        >
           <div className="flex items-center justify-between gap-3">
             <DialogTitle>Manage room</DialogTitle>
             <Button
@@ -173,7 +198,7 @@ export const ManageRoomDialog: React.FC<ManageRoomDialogProps> = ({
               </TabsTrigger>
             </TabsList>
 
-            <TabsContent ref={bannedPanelRef} tabIndex={-1} value="banned" className="focus:outline-none">
+            <TabsContent ref={bannedPanelRef} tabIndex={-1} value="banned" className="min-w-0 focus:outline-none">
               {access.isAccessLoading ? (
                 <p className="text-sm text-fg-muted py-2">Loading...</p>
               ) : access.accessError ? (
@@ -191,8 +216,8 @@ export const ManageRoomDialog: React.FC<ManageRoomDialogProps> = ({
                     const name = person.displayName || person.username;
                     const rowBusy = access.busyKey === `unban:${person.userId}`;
                     return (
-                      <li key={person.userId} className="py-3 first:pt-0 last:pb-0 flex items-center justify-between gap-3">
-                        <div className="flex items-center gap-3 min-w-0">
+                      <li key={person.userId} className="py-3 first:pt-0 last:pb-0 flex flex-wrap items-center justify-between gap-3 min-w-0">
+                        <div className="flex items-center gap-3 min-w-0 flex-1">
                           <PersonAvatar person={person} />
                           <span className="text-sm font-bold text-fg truncate" title={name}>
                             {name}
@@ -203,6 +228,7 @@ export const ManageRoomDialog: React.FC<ManageRoomDialogProps> = ({
                           variant="secondary"
                           disabled={rowBusy}
                           onClick={() => void handleUnban(person)}
+                          className="shrink-0"
                         >
                           Unban
                         </Button>
@@ -213,7 +239,7 @@ export const ManageRoomDialog: React.FC<ManageRoomDialogProps> = ({
               )}
             </TabsContent>
 
-            <TabsContent ref={modsPanelRef} tabIndex={-1} value="moderators" className="focus:outline-none">
+            <TabsContent ref={modsPanelRef} tabIndex={-1} value="moderators" className="min-w-0 focus:outline-none">
               {access.isAccessLoading ? (
                 <p className="text-sm text-fg-muted py-2">Loading...</p>
               ) : access.accessError ? (
@@ -231,8 +257,8 @@ export const ManageRoomDialog: React.FC<ManageRoomDialogProps> = ({
                     const name = person.displayName || person.username;
                     const rowBusy = access.busyKey === `demote:${person.userId}`;
                     return (
-                      <li key={person.userId} className="py-3 first:pt-0 last:pb-0 flex items-center justify-between gap-3">
-                        <div className="flex items-center gap-3 min-w-0">
+                      <li key={person.userId} className="py-3 first:pt-0 last:pb-0 flex flex-wrap items-center justify-between gap-3 min-w-0">
+                        <div className="flex items-center gap-3 min-w-0 flex-1">
                           <PersonAvatar person={person} />
                           <span className="text-sm font-bold text-fg truncate" title={name}>
                             {name}
@@ -244,6 +270,7 @@ export const ManageRoomDialog: React.FC<ManageRoomDialogProps> = ({
                             variant="secondary"
                             disabled={rowBusy}
                             onClick={() => void handleDemote(person)}
+                            className="shrink-0"
                           >
                             Remove as moderator
                           </Button>
@@ -408,8 +435,8 @@ export const ManageRoomDialog: React.FC<ManageRoomDialogProps> = ({
         confirmLabel={nestedConfirm?.kind === 'ban' ? 'Ban' : 'Delete'}
         busyLabel={nestedConfirm?.kind === 'ban' ? 'Banning...' : 'Deleting...'}
         destructive
-        onConfirm={() => {
-          if (!nestedConfirm) return Promise.resolve({ ok: true });
+        onConfirm={async () => {
+          if (!nestedConfirm) return { ok: true };
           if (nestedConfirm.kind === 'ban') {
             return access.runMemberCommand(
               nestedConfirm.person.userId,
@@ -417,10 +444,14 @@ export const ManageRoomDialog: React.FC<ManageRoomDialogProps> = ({
               `ban:${nestedConfirm.person.userId}`,
             );
           }
-          if (nestedConfirm.kind === 'delete_message') {
-            return onDeleteMessage(nestedConfirm.messageId);
+          const res =
+            nestedConfirm.kind === 'delete_message'
+              ? await onDeleteMessage(nestedConfirm.messageId)
+              : await onDeleteQuestion(nestedConfirm.questionId);
+          if (res.ok) {
+            access.refetchReports();
           }
-          return onDeleteQuestion(nestedConfirm.questionId);
+          return res;
         }}
         onClose={() => setNestedConfirm(null)}
         onAfterCloseFocus={() => reportsPanelRef.current?.focus()}

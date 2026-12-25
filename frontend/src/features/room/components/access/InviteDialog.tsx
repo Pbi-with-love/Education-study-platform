@@ -21,6 +21,7 @@ interface InviteDialogProps {
   onCreateInvite: () => Promise<{ ok: true; invite: RoomInvite } | { ok: false; message: string }>;
   onWithdrawInvite: (inviteId: string) => Promise<CommandResult>;
   onClose: () => void;
+  onAfterCloseFocus?: () => void;
 }
 
 export const InviteDialog: React.FC<InviteDialogProps> = ({
@@ -35,6 +36,7 @@ export const InviteDialog: React.FC<InviteDialogProps> = ({
   onCreateInvite,
   onWithdrawInvite,
   onClose,
+  onAfterCloseFocus,
 }) => {
   const isPrivate = room.visibility !== 'public';
   const slugOrId = room.slug || room.id;
@@ -68,7 +70,14 @@ export const InviteDialog: React.FC<InviteDialogProps> = ({
           if (!next) onClose();
         }}
       >
-        <DialogContent>
+        <DialogContent
+          onCloseAutoFocus={(event) => {
+            if (onAfterCloseFocus) {
+              event.preventDefault();
+              onAfterCloseFocus();
+            }
+          }}
+        >
           <DialogTitle>Invite people</DialogTitle>
 
           {!isPrivate ? (

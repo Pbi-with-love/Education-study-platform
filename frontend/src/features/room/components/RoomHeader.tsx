@@ -56,8 +56,8 @@ interface RoomHeaderProps {
   onCloseRoom: () => void;
   onLeaveRoom: () => void;
   isStaff: boolean;
-  onOpenInvite: () => void;
-  onOpenManage: () => void;
+  onOpenInvite: (triggerEl?: HTMLButtonElement | null) => void;
+  onOpenManage: (triggerEl?: HTMLButtonElement | null) => void;
 }
 
 export const RoomHeader: React.FC<RoomHeaderProps> = ({

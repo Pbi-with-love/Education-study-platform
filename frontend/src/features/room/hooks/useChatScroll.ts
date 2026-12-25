@@ -182,6 +182,20 @@ export function useChatScroll({
 
     if (isAtBottomRef.current) {
       setScrollTop(list, list.scrollHeight);
+    } else if (anchor) {
+      const anchorEl = Array.from(list.querySelectorAll<HTMLElement>('[data-message-id]')).find(
+        (el) => el.dataset.messageId === anchor.id,
+      );
+      if (anchorEl) {
+        const listTop = list.getBoundingClientRect().top;
+        const currentOffset = anchorEl.getBoundingClientRect().top - listTop;
+        const delta = currentOffset - anchor.offset;
+        if (Math.abs(delta) > 0.5) {
+          setScrollTop(list, list.scrollTop + delta);
+        }
+      } else if (savedScrollTopRef.current !== null) {
+        setScrollTop(list, savedScrollTopRef.current);
+      }
     } else if (savedScrollTopRef.current !== null) {
       setScrollTop(list, savedScrollTopRef.current);
     }

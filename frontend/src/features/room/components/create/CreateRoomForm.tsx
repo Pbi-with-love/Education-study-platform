@@ -65,7 +65,7 @@ export function CreateRoomForm({
   }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-4">
+    <form onSubmit={handleSubmit} className="space-y-4" noValidate>
       <div>
         <Label htmlFor="lobby-room-title" className="block mb-2">Room title</Label>
         <Input

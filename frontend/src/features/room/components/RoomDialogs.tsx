@@ -77,6 +77,7 @@ export const RoomDialogs: React.FC<RoomDialogsProps> = ({
         onCreateInvite={access.createInviteLink}
         onWithdrawInvite={access.withdrawInvite}
         onClose={onClose}
+        onAfterCloseFocus={onRestoreFocus}
       />
     );
   }
@@ -97,6 +98,7 @@ export const RoomDialogs: React.FC<RoomDialogsProps> = ({
         onDeleteMessage={onDeleteMessage}
         onDeleteQuestion={onDeleteQuestion}
         onClose={onClose}
+        onAfterCloseFocus={onRestoreFocus}
       />
     );
   }

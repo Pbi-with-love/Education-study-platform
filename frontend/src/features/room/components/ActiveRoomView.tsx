@@ -230,6 +230,18 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
       if (!allowed) {
         setDialog(null);
       }
+    } else if (dialog.kind === 'report') {
+      if (
+        dialog.target.targetType === 'message' &&
+        !messages.some((m) => m.id === dialog.target.targetId)
+      ) {
+        setDialog(null);
+      } else if (
+        dialog.target.targetType === 'question' &&
+        !questions.some((q) => q.id === dialog.target.targetId)
+      ) {
+        setDialog(null);
+      }
     }
   }, [
     askedIds,
@@ -449,8 +461,18 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
         onCloseRoom={onCloseRoom}
         onLeaveRoom={onLeaveRoom}
         isStaff={isStaff}
-        onOpenInvite={() => setDialog({ kind: 'invite' })}
-        onOpenManage={() => setDialog({ kind: 'manage' })}
+        onOpenInvite={(triggerEl) => {
+          access.setActionError('');
+          dialogOpenerRef.current = triggerEl ?? null;
+          dialogFallbackRef.current = null;
+          setDialog({ kind: 'invite' });
+        }}
+        onOpenManage={(triggerEl) => {
+          access.setActionError('');
+          dialogOpenerRef.current = triggerEl ?? null;
+          dialogFallbackRef.current = null;
+          setDialog({ kind: 'manage' });
+        }}
       />
 
       <div

@@ -44,6 +44,12 @@ export function useRoomAccess({
       setActionError('');
       setBusyKey(null);
     }
+    return () => {
+      if (roomId) {
+        queryClient.removeQueries({ queryKey: ['rooms', roomId, 'access'] });
+        queryClient.removeQueries({ queryKey: ['rooms', roomId, 'reports'] });
+      }
+    };
   }, [isStaff, queryClient, roomId]);
 
   const accessQuery = useQuery({

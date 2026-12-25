@@ -1,4 +1,4 @@
-import React, { useRef } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { AlertCircle } from 'lucide-react';
 import type { RoomInvite } from '@nexus/contracts';
 import { Button } from '../../../../components/ui/button';
@@ -42,6 +42,15 @@ export const InviteList: React.FC<InviteListProps> = ({
   onWithdraw,
 }) => {
   const inputRefs = useRef<Record<string, HTMLInputElement | null>>({});
+
+  useEffect(() => {
+    if (!needsManualCopy) return;
+    const el = inputRefs.current[needsManualCopy];
+    if (el) {
+      el.focus();
+      el.select();
+    }
+  }, [invites, needsManualCopy]);
 
   if (isLoading) {
     return <p className="text-sm text-fg-muted py-2">Loading links...</p>;

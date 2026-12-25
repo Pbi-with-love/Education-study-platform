@@ -221,7 +221,9 @@ export const StudyLobby: React.FC<StudyLobbyProps> = ({
                       >
                         {room.title}
                       </p>
-                      <Badge variant="neutral">{room.roomType}</Badge>
+                      {roomTypeLabel(room.roomType) && (
+                        <Badge variant="neutral">{roomTypeLabel(room.roomType)}</Badge>
+                      )}
                     </div>
                     <p className="text-sm text-fg-muted line-clamp-2 break-words">
                       {room.description || 'Pick up where your previous study session left off.'}
