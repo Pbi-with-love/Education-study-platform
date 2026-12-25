@@ -16,6 +16,7 @@ export interface LiveConnectionOptions {
   createSocket?: () => TypedSocket;
   refreshSession?: () => Promise<{ accessToken: string }>;
   getAccessToken?: () => string | null;
+  now?: () => number;
   windowTarget?: Pick<Window, 'addEventListener' | 'removeEventListener'> | null;
 }
 
@@ -27,6 +28,7 @@ export interface LiveConnection {
 }
 
 const BACKOFF_MS = [1_000, 2_000, 5_000, 10_000] as const;
+const STABLE_CONNECTION_MS = 10_000;
 
 interface ListenerBinding {
   bind: (s: TypedSocket) => void;
@@ -39,12 +41,14 @@ export function createLiveConnection(options: LiveConnectionOptions = {}): LiveC
     createSocket = defaultCreateSocket,
     refreshSession = defaultRefreshSession,
     getAccessToken = defaultGetAccessToken,
+    now = Date.now,
     windowTarget = typeof window !== 'undefined' ? window : null,
   } = options;
 
   let socket: TypedSocket | null = null;
   let active = false;
   let connected = false;
+  let connectedAt: number | null = null;
   let hasConnectedOnce = false;
   let inFlightAttempt = false;
   let attemptId = 0;
@@ -138,9 +142,9 @@ export function createLiveConnection(options: LiveConnectionOptions = {}): LiveC
       if (!active || socket !== s) return;
       const wasReconnect = hasConnectedOnce;
       connected = true;
+      connectedAt = now();
       hasConnectedOnce = true;
       inFlightAttempt = false;
-      backoffIndex = 0;
       needsRefresh = false;
       handshakeRefreshed = false;
       clearRetryTimer();
@@ -155,7 +159,9 @@ export function createLiveConnection(options: LiveConnectionOptions = {}): LiveC
     const onDisconnect = (reason: string) => {
       if (!active || socket !== s) return;
       if (reason === 'io client disconnect') return;
+      const wasStable = connectedAt !== null && now() - connectedAt >= STABLE_CONNECTION_MS;
       connected = false;
+      connectedAt = null;
       inFlightAttempt = false;
 
       if (reason === 'io server disconnect') {
@@ -163,12 +169,18 @@ export function createLiveConnection(options: LiveConnectionOptions = {}): LiveC
         handshakeRefreshed = false;
       }
 
-      void runAttempt();
+      if (wasStable) {
+        backoffIndex = 0;
+        void runAttempt();
+      } else {
+        scheduleNextAttempt();
+      }
     };
 
     const onConnectError = () => {
       if (!active || socket !== s) return;
       connected = false;
+      connectedAt = null;
       inFlightAttempt = false;
 
       if (s.active === false) {
@@ -181,6 +193,7 @@ export function createLiveConnection(options: LiveConnectionOptions = {}): LiveC
         return;
       }
 
+      handshakeRefreshed = false;
       scheduleNextAttempt();
     };
 
@@ -201,6 +214,7 @@ export function createLiveConnection(options: LiveConnectionOptions = {}): LiveC
     }
     active = true;
     connected = false;
+    connectedAt = null;
     hasConnectedOnce = false;
     inFlightAttempt = false;
     backoffIndex = 0;
@@ -225,6 +239,7 @@ export function createLiveConnection(options: LiveConnectionOptions = {}): LiveC
     if (!active && !socket) return;
     active = false;
     connected = false;
+    connectedAt = null;
     inFlightAttempt = false;
     needsRefresh = false;
     handshakeRefreshed = false;
