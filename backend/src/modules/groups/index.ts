@@ -20,6 +20,15 @@ export function createGroupsModule({ pool, groupFocus, ...ports }: GroupPorts & 
       return (await client(tx).members(groupId)).map(({ userId, joinedAt }) => ({ userId, joinedAt }));
     },
     releaseUser: service.releaseUser,
+    // The groups among these that the person may see: as a member or invited.
+    async placesFor(userId: string, groupIds: string[], tx?: Database) {
+      const rows = groupIds.length ? (await client(tx).places(userId, groupIds)).rows : [];
+      return new Map(rows.map(row => [row.id, row]));
+    },
+    // Null: the one who invited is deleted. Undefined: there is no invitation.
+    async inviter(groupId: string, userId: string, tx?: Database) {
+      return (await client(tx).inviter(groupId, userId)).rows[0]?.invitedBy;
+    },
     requireMember: service.requireMember,
     // Holds off every change of the group until the transaction ends.
     async lock(groupId: string, tx: Database) {

@@ -47,17 +47,18 @@ export function createSessionService({
 }: SessionPorts & { repo: SessionRepository; logger?: Logger; presence?: PresencePorts }) {
   const startSession: RoomSessions['startSession'] = async (room, tx) => {
     const client = repo.within(tx);
-    const session = (
-      await client.openSession(
-        room.id,
-        room.hostUserId,
-        room.title + ' Live Session',
-        ['discussion', 'chill'].includes(room.roomType) ? 'discussion' : 'focus',
-      )
-    ).rows[0];
+    const session = (await openSession(client, tx, room.id, room.hostUserId, room.title,
+      ['discussion', 'chill'].includes(room.roomType) ? 'discussion' : 'focus'))!;
     await insertStay(client, tx, room.id, session.id, room.hostUserId, 'host');
     return session.id;
   };
+  // The one place that opens a session. Undefined when the room has one already.
+  async function openSession(client: ReturnType<SessionRepository['within']>, tx: Database,
+    roomId: string, userId: string, title: string, mode: string) {
+    const session = (await client.openSession(roomId, userId, title + ' Live Session', mode)).rows[0];
+    if (session) await record(tx, [{ type: 'session.started', roomId, sessionId: session.id, userId }]);
+    return session;
+  }
   async function insertStay(client: ReturnType<SessionRepository['within']>, tx: Database,
     roomId: string, sessionId: string, userId: string, role: string, refresh = false) {
     const stay = (await client.insertAttendance(sessionId, userId, role, refresh)).rows[0];
@@ -219,7 +220,7 @@ export function createSessionService({
   async function enter(client: ReturnType<SessionRepository['within']>, tx: Database, roomId: string,
     userId: string, title: string, http: boolean) {
     const session = (await client.activeSession(roomId)).rows[0]
-      ?? (await client.openSession(roomId, userId, title + ' Live Session', 'focus')).rows[0];
+      ?? await openSession(client, tx, roomId, userId, title, 'focus');
     if (!session) throw roomClosedError();
     await insertStay(client, tx, roomId, session.id, userId, 'viewer', http);
     return session.id;

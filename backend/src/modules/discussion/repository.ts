@@ -109,6 +109,14 @@ function methods(db: Database) {
         ? 'INSERT INTO question_votes(question_id,user_id) VALUES($1,$2) ON CONFLICT DO NOTHING'
         : 'DELETE FROM question_votes WHERE question_id=$1 AND user_id=$2', [id,userId]);
     },
+    messageSender(messageId: string) {
+      return db.query<{ senderId: string | null; groupId: string | null }>(
+        'SELECT sender_user_id AS "senderId",group_id AS "groupId" FROM room_messages WHERE id=$1', [messageId]);
+    },
+    askerOf(questionId: string) {
+      return db.query<{ userId: string | null }>(
+        'SELECT author_user_id AS "userId" FROM questions WHERE id=$1', [questionId]);
+    },
     answer(id: string, messageId: string) {
       return db.query<{ sender_user_id: string | null }>(`SELECT sender_user_id FROM room_messages
         WHERE question_id=$1 AND id=$2 AND deleted_at IS NULL FOR SHARE`, [id,messageId]);

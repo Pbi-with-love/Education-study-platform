@@ -88,6 +88,12 @@ export function createDiscussionModule({
     },
     reportedContent: (type: 'message' | 'question', id: string, tx?: Database) =>
       (tx ? repo.within(tx) : repo).reportedContent(type, id),
+    async messageSender(messageId: string, tx: Database) {
+      return (await repo.within(tx).messageSender(messageId)).rows[0];
+    },
+    async asker(questionId: string, tx: Database) {
+      return (await repo.within(tx).askerOf(questionId)).rows[0]?.userId ?? null;
+    },
     roomQuestions: questions.roomQuestions, questionCounts: questions.questionCounts,
     groupRoutes: createGroupRoutes(chat),
     roomRoutes: createRoomRoutes(service),

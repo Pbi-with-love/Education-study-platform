@@ -63,6 +63,17 @@ function methods(db: Database) {
         `SELECT user_id AS "userId",created_at AS "createdAt" FROM group_invitations
          WHERE group_id=$1 ORDER BY created_at,user_id`, [groupId]);
     },
+    places(userId: string, groupIds: string[]) {
+      return db.query<{ id: string; name: string; icon: GroupIcon; color: GroupColor; isMember: boolean }>(
+        `SELECT g.id,g.name,g.icon,g.color,m.user_id IS NOT NULL AS "isMember" FROM study_groups g
+         LEFT JOIN group_members m ON m.group_id=g.id AND m.user_id=$1
+         WHERE g.id=ANY($2) AND (m.user_id IS NOT NULL
+           OR EXISTS (SELECT 1 FROM group_invitations i WHERE i.group_id=g.id AND i.user_id=$1))`, [userId, groupIds]);
+    },
+    inviter(groupId: string, userId: string) {
+      return db.query<{ invitedBy: string | null }>(
+        'SELECT invited_by AS "invitedBy" FROM group_invitations WHERE group_id=$1 AND user_id=$2', [groupId, userId]);
+    },
     isInvited(groupId: string, userId: string) {
       return db.query('SELECT 1 FROM group_invitations WHERE group_id=$1 AND user_id=$2', [groupId, userId]);
     },

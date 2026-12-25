@@ -1,7 +1,7 @@
 import type { AckResult } from './errors.ts';
 import { inputText } from './text.ts';
 import { z } from 'zod';
-import { mentionIdsSchema, type GroupMessage } from './http.ts';
+import { mentionIdsSchema, type GroupMessage, type Notification } from './http.ts';
 import type { Goal, ChatMessage, Participant, PomodoroState, UnlockedAchievement } from './http.ts';
 
 const status = z.enum(['coding', 'reading', 'stuck']);
@@ -156,6 +156,8 @@ export interface ServerToClientEvents {
   'goal:updated': (payload: { roomId: string; userId: string; goals: Goal[] }) => void;
   'session:ended': (payload: { roomId: string; sessionId: string }) => void;
   'achievement:unlocked': (payload: UnlockedAchievement) => void;
+  'notification:new': (payload: { notification: Notification; unread: number }) => void;
+  'notification:read': (payload: { unread: number }) => void;
   'group:message': (payload: { groupId: string; message: GroupMessage; clientMessageId: string }) => void;
   'group:message:deleted': (payload: { groupId: string; messageId: string }) => void;
   'group:changed': (payload: { groupId: string }) => void;
