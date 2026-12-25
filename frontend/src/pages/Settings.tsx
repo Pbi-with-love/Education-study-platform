@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useLocation } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Page, PageHeader } from '../components/layout/Page';
 import { Button } from '../components/ui/button';
 import { Card } from '../components/ui/card';
+import { NotificationSettings } from '../features/notifications';
 import {
   OnboardingForm,
   mergeTopicOptions,
@@ -23,6 +25,7 @@ const PLACEHOLDER_CHIPS = ['first', 'second', 'third', 'fourth', 'fifth', 'sixth
 
 /** Account settings page for study preferences, time zone, data export, and account deletion. */
 export default function Settings({ onDeleteAccount }: SettingsProps) {
+  const location = useLocation();
   const queryClient = useQueryClient();
   const onboardingQuery = useQuery(onboardingQueryOptions);
   const topicsQuery = useQuery(topicsQueryOptions);
@@ -59,6 +62,15 @@ export default function Settings({ onDeleteAccount }: SettingsProps) {
       exportAbortRef.current?.abort();
     };
   }, []);
+
+  useEffect(() => {
+    if (location.hash !== '#notifications') return;
+    const section = document.getElementById('notifications');
+    if (section && typeof section.scrollIntoView === 'function') {
+      const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+      section.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' });
+    }
+  }, [location.hash]);
 
   const mergedTopics = useMemo(
     () => mergeTopicOptions(topicsQuery.data?.topics, onboardingQuery.data?.onboarding.topics),
@@ -207,6 +219,8 @@ export default function Settings({ onDeleteAccount }: SettingsProps) {
             </Card>
           )}
         </section>
+
+        <NotificationSettings />
 
         <section className="grid grid-cols-1 lg:grid-cols-[352px_1fr] gap-4 lg:gap-6 items-start">
           <div>

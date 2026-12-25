@@ -65,6 +65,14 @@ export async function installMockApi(page: Page, options: MockApiOptions = {}) {
       createdAt: '2026-12-20T10:15:00.000Z',
     },
   ];
+  let notificationSettings = {
+    mention: true,
+    question_answered: true,
+    answer_accepted: true,
+    group_session_started: true,
+    group_invited: true,
+    note_public_asked: true,
+  };
 
   // Deterministic external assets so screenshots never depend on network/CDN
   await page.route('https://api.dicebear.com/**', (route) =>
@@ -316,6 +324,24 @@ export async function installMockApi(page: Page, options: MockApiOptions = {}) {
 
     if (method === 'GET' && /^\/api\/sessions\/[^/]+\/summary$/.test(path)) {
       return json(200, fixtureSessionSummary);
+    }
+
+    if (method === 'GET' && path === '/api/notifications') {
+      return json(200, { ok: true, notifications: [], hasMore: false, unread: 0 });
+    }
+
+    if (method === 'POST' && path === '/api/notifications/read') {
+      return json(200, { ok: true, unread: 0 });
+    }
+
+    if (method === 'GET' && path === '/api/notifications/settings') {
+      return json(200, { ok: true, settings: notificationSettings });
+    }
+
+    if (method === 'PUT' && path === '/api/notifications/settings') {
+      const body = (req.postDataJSON() ?? {}) as Partial<typeof notificationSettings>;
+      notificationSettings = { ...notificationSettings, ...body };
+      return json(200, { ok: true, settings: notificationSettings });
     }
 
     return json(404, { ok: false, message: `Unmocked endpoint: ${method} ${path}` });

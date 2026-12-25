@@ -35,6 +35,49 @@ const defaultRoutes: Record<string, RouteHandler> = {
   'GET /api/rooms/room-1/preview': () => ({ status: 200, body: fixturePreview() }),
   'GET /api/topics': { status: 200, body: fixtureTopics },
   'GET /api/users/onboarding': { status: 200, body: fixtureOnboarding },
+  'GET /api/notifications': {
+    status: 200,
+    body: { ok: true, notifications: [], hasMore: false, unread: 0 },
+  },
+  'GET /api/notifications?*': {
+    status: 200,
+    body: { ok: true, notifications: [], hasMore: false, unread: 0 },
+  },
+  'POST /api/notifications/read': {
+    status: 200,
+    body: { ok: true, unread: 0 },
+  },
+  'GET /api/notifications/settings': {
+    status: 200,
+    body: {
+      ok: true,
+      settings: {
+        mention: true,
+        question_answered: true,
+        answer_accepted: true,
+        group_session_started: true,
+        group_invited: true,
+        note_public_asked: true,
+      },
+    },
+  },
+  'PUT /api/notifications/settings': (req) => ({
+    status: 200,
+    body: {
+      ok: true,
+      settings: {
+        mention: true,
+        question_answered: true,
+        answer_accepted: true,
+        group_session_started: true,
+        group_invited: true,
+        note_public_asked: true,
+        ...(typeof req.jsonBody === 'object' && req.jsonBody !== null
+          ? (req.jsonBody as Record<string, boolean>)
+          : {}),
+      },
+    },
+  }),
 };
 
 export function installFetchStub(routes: Record<string, RouteHandler> = {}) {
