@@ -130,3 +130,26 @@ it.each([false, true])('uses the standalone consent payload even when the note g
   expect(payloads()).toEqual([{ agree: true }]);
   if (moved) expect(await screen.findByText('This is now meant for a post. Read the post first.')).toBeInTheDocument();
 });
+
+it('keeps a covered text to be opened again after a failed reload', async () => {
+  const user = userEvent.setup();
+  stub.setRoute('GET', postPath, reply(makePost({ isCovered: true })), refusal('INTERNAL', 500),
+    reply(makePost({ isCovered: true, body: 'New text', version: 4 })));
+  stub.setRoute('PUT', consent, refusal('POST_CHANGED'), { body: { ok: true, publicStatus: 'agreed' } });
+  renderAt('/notes?tab=about-me');
+  const dialog = await read(user);
+  const changed = 'The post was changed while you were reading. This is the new text.';
+  await user.click(await dialog.findByRole('button', { name: 'Show anyway' }));
+  await user.click(dialog.getByRole('button', { name: 'Agree' }));
+  const retry = await dialog.findByRole('button', { name: 'Try again' });
+  expect(dialog.queryByText(changed)).not.toBeInTheDocument();
+  await user.click(dialog.getByRole('button', { name: 'Show anyway' }));
+  await user.click(retry);
+  expect(await dialog.findByText(changed)).toHaveFocus();
+  expect(dialog.queryByText('New text')).not.toBeInTheDocument();
+  expect(dialog.getByRole('button', { name: 'Agree' })).toBeDisabled();
+  expect(payloads()).toHaveLength(1);
+  await user.click(dialog.getByRole('button', { name: 'Show anyway' }));
+  await user.click(dialog.getByRole('button', { name: 'Agree' }));
+  expect(payloads()).toEqual([{ agree: true, postVersion: 3 }, { agree: true, postVersion: 4 }]);
+});

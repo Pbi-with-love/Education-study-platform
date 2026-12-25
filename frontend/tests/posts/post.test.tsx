@@ -1,4 +1,4 @@
-import { act, cleanup, screen } from '@testing-library/react';
+import { act, cleanup, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { createFakeSocketPool } from '../helpers/fake-socket';
@@ -147,4 +147,16 @@ it('lets the author edit or confirm deletion, then focuses the Mine list', async
   expect(await screen.findByText('Post deleted.')).toBeInTheDocument();
   expect(window.location.pathname + window.location.search).toBe('/posts?mine=true');
   expect(screen.getByRole('region', { name: 'Posts' })).toHaveFocus();
+});
+
+it('keeps the reason a take back was refused after the quote is gone', async () => {
+  const quote = makeNote({ contributor: makeNote().pinnedBy });
+  stub.setRoute('GET', api, reply(makePost({ quotes: [quote] })), reply(makePost()));
+  stub.setRoute('PUT', `/api/notes/${quote.id}/consent`, { status: 404, body: { ok: false, code: 'NOTE_NOT_FOUND' } });
+  const user = userEvent.setup();
+  renderAt(path);
+  await user.click(await screen.findByRole('button', { name: /Actions for note/ }));
+  await user.click(screen.getByRole('menuitem', { name: 'Take back' }));
+  await waitFor(() => expect(screen.queryByText(quote.body)).not.toBeInTheDocument());
+  expect(screen.getByRole('alert')).toHaveTextContent('no longer there');
 });
