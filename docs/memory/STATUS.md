@@ -3,6 +3,7 @@
 Topic: Education Online
 
 ## In progress
+- 2026-12-25: 054 (e995382), 053 (828dc09) and 048 (f5668a4) merged without conflicts. On the result: typecheck, lint, contracts 126/126, frontend units 1620/1620 in 183 files, build and backend architecture test 24/24 pass. Whole e2e on port 3158: 162 passed, 100 skipped, 3 failed. Open: (1) product fault, `frontend/src/features/profile/Desk.tsx:108`, link "What I share" has no pressed state (`interaction.spec.ts` at 1440 and 375); (2) `ui-look.spec.ts` edit-profile baseline is stale (1487 px tall, page is 1471 px), not updated. Insights stay 20 until the live check.
 - 2026-12-25: 058 (c9e2cb8), 059 (381ae48) and 060 (de58de0) are merged; they count for no insight, 20 of 34 stays. After the 060 merge: frontend typecheck and lint clean, units 1489/1489 in 162 files, e2e room-authors and long-drop 4/4 on port 3158. Whole e2e suite runs once after 054.
 - 058 merged after independent PASS. Race fix d7a7ad4. New focused room tests 26/26, full units 1482/1482, e2e 139 passed / 89 skipped, lint, typecheck and build passed. Insight count remains 20.
 - 058 merged at c9e2cb8 after follow-up race fix d7a7ad4 and independent PASS. Focused 26/26, full units 1482/1482, e2e 139 passed / 89 skipped, lint, typecheck and build passed. 19 screenshots captured.
