@@ -3,6 +3,7 @@
 Topic: Education Online
 
 ## In progress
+- 059 backend (456701d, task_0a597716ad10) assigned to Sol alongside 058. Review and frontend handling of room:authors-cleared pending. User limit is three concurrent specs.
 - 058 scope clarified with Neon. Session owns role changes. Mock CORS origins must match Playwright on port 3158 for the full suite.
 - 2026-12-25 — Astra took over at c1a772f. Spec 058 (d43c5f7) assigned to Neon and Hydrogen in task_7c75ff2edaa4. Verification pending. 20 of 34 insights complete.
 

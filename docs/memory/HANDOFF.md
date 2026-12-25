@@ -10,6 +10,7 @@ Writer: the lead of the moment (Claude Opus or Astra). A new lead starts here. H
 - The user's demo runs on ports 3100 and 4100 with the database `education_online_demo`; it serves this worktree. One browser, server or test database per agent: never use another agent's.
 
 ## Tasks
+User allows up to three concurrent specs. Run 058 and 059 together, review each on receipt. Keep 048 after 058 because both change notes and admin. Then 053 and 054 in dependency order. Keep Neon and Hydrogen for all UI changes.
 1. **058 small faults from the live check and reviews (fe).** Spec `docs/specs/058-fe-live-fixes.md` at `d43c5f7`. Neon and Hydrogen assigned in Orca run `run_40eabee71d91`, task `task_7c75ff2edaa4`. Check the worker report before review and merge. Next is 048.
    - Approved session.tsx for role loss and configurable e2e origins before test freeze. Use E2E_ORIGIN=http://127.0.0.1:3158 with the temporary config when verifying 058.
    - `features/groups/GroupReportsDialog.tsx:91`: "Delete" is still offered after the message is gone, and a click does nothing visible.
@@ -21,7 +22,7 @@ Writer: the lead of the moment (Claude Opus or Astra). A new lead starts here. H
 2. **048 posts (fe):** `docs/specs/048-fe-posts.md`. Insight S15. Needs 045 and 047 (merged). An entry in "About me" with a post needs `postVersion` and its own text.
 3. **053 weekly goal, challenge, ranking (fe):** `docs/specs/053-fe-challenge-and-ranking.md`. Insights E7, S8. After 048.
 4. **054 study profile, desk, share links (fe):** `docs/specs/054-fe-study-profile.md`. Insights S5, S9, E8, E20. After 053. The text "This is your page" (046) must name the desk.
-5. **059 small backend round.** No spec file yet; write a short one.
+5. **059 small backend round.** Spec `docs/specs/059-be-privacy.md` at 456701d, task `task_0a597716ad10` in the same Orca run as 058. Use a fresh Astra reviewer after Sol. Reserve local Redis 6459/9 and education_online_test_059 through review. After merge assign the room:authors-cleared client change to Neon with a separate spec and check live.
    - `discussion/notes.ts`: someone who leaves a group and comes back shares the note again without being asked: clear the share flag on leaving.
    - `social`: a suspended person I removed is missing from `GET /removed` until reinstated, so the suspension can be guessed.
    - Account deleted while others are in the room: they see the old name until a reload (live event, then a small frontend change).
