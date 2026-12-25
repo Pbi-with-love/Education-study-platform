@@ -53,8 +53,11 @@ export function createGroupService({ repo, identity, notify, room }: GroupPorts 
 
   async function people(ids: string[], tx?: Database) {
     const profiles = await identity.publicProfiles(ids, tx);
-    return (userId: string): Person => {
-      const { username, displayName, avatarUrl } = profiles.get(userId)!;
+    // Nothing for an account deleted since its id was read.
+    return (userId: string): Person | undefined => {
+      const profile = profiles.get(userId);
+      if (!profile) return;
+      const { username, displayName, avatarUrl } = profile;
       return { userId, username, displayName, avatarUrl };
     };
   }
@@ -70,9 +73,15 @@ export function createGroupService({ repo, identity, notify, room }: GroupPorts 
     const { id, name, icon, color, timeZone, ownerUserId, inviteCode, inviteExpiresAt, inviteLive } = group;
     return {
       id, name, icon, color, timeZone, ownerUserId, maxMembers: GROUP_SIZE,
-      members: members.map(member => ({ ...person(member.userId), joinedAt: member.joinedAt.toISOString(), role: member.role })),
+      members: members.flatMap(member => {
+        const found = person(member.userId);
+        return found ? [{ ...found, joinedAt: member.joinedAt.toISOString(), role: member.role }] : [];
+      }),
       inviteLink: staff && inviteCode && inviteLive ? { code: inviteCode, expiresAt: inviteExpiresAt!.toISOString() } : null,
-      invitations: invitations.map(row => ({ person: person(row.userId), createdAt: row.createdAt.toISOString() })),
+      invitations: invitations.flatMap(row => {
+        const found = person(row.userId);
+        return found ? [{ person: found, createdAt: row.createdAt.toISOString() }] : [];
+      }),
     };
   }
 
@@ -115,7 +124,7 @@ export function createGroupService({ repo, identity, notify, room }: GroupPorts 
     const invitations = (await repo.myInvitations(userId)).rows;
     const person = await people(invitations.flatMap(row => row.invitedBy ?? []));
     return { ok: true, groups, invitations: invitations.map(({ invitedBy, createdAt, ...group }) =>
-      ({ group, invitedBy: invitedBy ? person(invitedBy) : null, createdAt: createdAt.toISOString() })) };
+      ({ group, invitedBy: invitedBy ? person(invitedBy) ?? null : null, createdAt: createdAt.toISOString() })) };
   }
 
   /** The members, for someone who is one of them. */
@@ -289,8 +298,10 @@ export function createGroupService({ repo, identity, notify, room }: GroupPorts 
     const { decision, members, group } = await entry(userId, groupId, code, repo, found);
     const person = await people([group.ownerUserId]);
     const { id, name, icon, color, ownerUserId } = group;
+    const owner = person(ownerUserId);
+    if (!owner) throw refuse('GROUP_NOT_FOUND');
     return { ok: true, isMember: decision === 'member', isFull: members.length >= GROUP_SIZE,
-      group: { id, name, icon, color, memberCount: members.length, ownerName: person(ownerUserId).displayName } };
+      group: { id, name, icon, color, memberCount: members.length, ownerName: owner.displayName } };
   }
 
   function join(userId: string, groupId: string, code?: string) {
