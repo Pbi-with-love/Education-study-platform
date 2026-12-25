@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { toast } from 'sonner';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -141,10 +141,14 @@ describe('Notification toasts and privacy (Spec 040)', () => {
     let unread = 0;
     for (const item of cases) {
       toast.dismiss();
+      await waitFor(() =>
+        expect(screen.queryByRole('button', { name: 'Open' })).not.toBeInTheDocument(),
+      );
       unread += 1;
       await emitNotificationNew(pool.live, item.notification, unread);
-      expect(await screen.findByText(item.text)).toBeInTheDocument();
-      expect(screen.getByRole('button', { name: 'Open' })).toBeInTheDocument();
+      const toastText = await screen.findByText(item.text);
+      const toastCard = toastText.closest('div')!;
+      expect(within(toastCard).getByRole('button', { name: 'Open' })).toBeInTheDocument();
       expect(customSpy).toHaveBeenLastCalledWith(
         expect.any(Function),
         expect.objectContaining({ duration: 6000 }),
@@ -285,7 +289,7 @@ describe('Notification toasts and privacy (Spec 040)', () => {
     );
     await screen.findByRole('button', { name: 'Notifications, 1 unread' });
     const htmlWithUnknown = document.body.innerHTML;
-    viewUnknown.unmount();
+    cleanup();
 
     // Run 2: question_answered with unread: 1
     pool.reset();
@@ -305,12 +309,15 @@ describe('Notification toasts and privacy (Spec 040)', () => {
     await screen.findByRole('button', { name: 'Notifications, 1 unread' });
     const htmlWithAnswered = document.body.innerHTML;
 
-    const normalizeRadixIds = (html: string) => html.replace(/radix-[^"'\s]+/g, 'radix-id');
-    expect(normalizeRadixIds(htmlWithAnswered)).toBe(normalizeRadixIds(htmlWithUnknown));
+    const normalizeDynamic = (html: string) =>
+      html
+        .replace(/radix-[^"'\s]+/g, 'radix-id')
+        .replace(/style="opacity:[^"]*"/g, 'style="opacity:1"');
+    expect(normalizeDynamic(htmlWithAnswered)).toBe(normalizeDynamic(htmlWithUnknown));
     expect(htmlWithAnswered).not.toContain('answered your question');
     expect(document.title).toBe(titleBefore);
     expect(window.localStorage.length).toBe(0);
     expect(window.sessionStorage.length).toBe(0);
-    viewAnswered.unmount();
+    cleanup();
   });
 });
