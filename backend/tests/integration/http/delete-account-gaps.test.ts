@@ -135,3 +135,34 @@ test('a vote on the question of a host who started the session, left and is bein
     await db.query('DROP FUNCTION attempt026b() CASCADE; DROP SEQUENCE attempts026b');
   }
 });
+
+test('a time zone sent with a refresh while the account is being deleted leaves no event', async () => {
+  const me = await register();
+  const cookie = me.res.headers['set-cookie'][0].split(';')[0];
+  const waiting = async () => (await db.query(`SELECT 1 FROM pg_stat_activity
+    WHERE datname=current_database() AND wait_event_type='Lock'`)).rowCount!;
+  // Holds the deletion after it has forgotten the events and before the user is gone.
+  await db.query(`CREATE FUNCTION hold026b() RETURNS trigger LANGUAGE plpgsql AS
+    $$ BEGIN PERFORM pg_advisory_xact_lock(26002); RETURN OLD; END $$;
+    CREATE TRIGGER hold026b BEFORE DELETE ON users FOR EACH ROW EXECUTE FUNCTION hold026b()`);
+  const blocker = await db.connect();
+  try {
+    await blocker.query('BEGIN');
+    await blocker.query('SELECT pg_advisory_xact_lock(26002)');
+    const deleted = remove(me).then(r => r);
+    await vi.waitFor(async () => expect(await waiting()).toBe(1), { timeout: 15000 });
+    let answered = false;
+    const refreshed = api.post('/api/auth/refresh').set('Cookie', cookie).send({ timeZone: 'Asia/Tokyo' })
+      .then(r => { answered = true; return r; });
+    // Either the refresh is through already, or it waits for the deletion.
+    await vi.waitFor(async () => expect(answered || await waiting() === 2).toBe(true), { timeout: 15000 });
+    await blocker.query('COMMIT');
+    expect((await deleted).status).toBe(200);
+    await refreshed;
+    expect((await db.query('SELECT 1 FROM domain_events WHERE user_id=$1', [me.user.id])).rowCount).toBe(0);
+  } finally {
+    await blocker.query('ROLLBACK');
+    blocker.release();
+    await db.query('DROP FUNCTION hold026b() CASCADE');
+  }
+});
