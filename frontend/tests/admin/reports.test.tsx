@@ -197,7 +197,7 @@ describe('commands', () => {
     vi.useFakeTimers({ shouldAdvanceTime: true, now: new Date('2026-12-25T12:00:00.000Z') });
     const { user } = await openWith();
     stub.setRoute('PUT', '/api/admin/users/user-2/suspension', { status: 200, body: { ok: true } });
-    await user.click(screen.getByRole('button', { name: 'Suspend Person 2' }));
+    await user.click(screen.getByRole('button', { name: 'Suspend person: Person 2' }));
     const dialog = screen.getByRole('dialog', { name: 'Suspend Person 2?' });
     expect(dialog).toHaveTextContent('They are logged out everywhere at once and see the end date, not your reason.');
     expect(within(dialog).getByRole('radio', { name: '7 days' })).toBeChecked();
@@ -277,7 +277,7 @@ describe('commands', () => {
   it('refuses to suspend an admin with the words of the spec', async () => {
     const { user } = await openWith();
     stub.setRoute('PUT', '/api/admin/users/user-2/suspension', refusal(403, 'INVALID_TARGET'));
-    await user.click(screen.getByRole('button', { name: 'Suspend Person 2' }));
+    await user.click(screen.getByRole('button', { name: 'Suspend person: Person 2' }));
     await fill(user, 'Suspend');
     expect(await screen.findByRole('alert')).toHaveTextContent("Admins can't be suspended. Take the role away first.");
   });

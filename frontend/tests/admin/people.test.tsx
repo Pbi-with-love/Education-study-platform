@@ -156,7 +156,7 @@ describe('suspensions', () => {
   it('changes one, then loads the list again', async () => {
     const { user } = await open([adminUser(2, { suspension: { until: null } })]);
     stub.setRoute('PUT', '/api/admin/users/user-2/suspension', { status: 200, body: { ok: true } });
-    await user.click(screen.getByRole('button', { name: 'Change suspension of Person 2' }));
+    await user.click(screen.getByRole('button', { name: 'Change suspension: Person 2' }));
     expect(screen.getByRole('dialog', { name: 'Change the suspension of Person 2?' })).toBeInTheDocument();
     await confirm(user, 'Save');
     expect(await screen.findByText('The suspension was changed.')).toBeInTheDocument();
@@ -166,7 +166,7 @@ describe('suspensions', () => {
   it('lifts one', async () => {
     const { user } = await open([adminUser(2, { suspension: { until: null } })]);
     stub.setRoute('DELETE', '/api/admin/users/user-2/suspension', { status: 200, body: { ok: true } });
-    await user.click(screen.getByRole('button', { name: 'Lift suspension of Person 2' }));
+    await user.click(screen.getByRole('button', { name: 'Lift suspension: Person 2' }));
     expect(screen.getByRole('dialog', { name: 'Lift the suspension of Person 2?' })).toBeInTheDocument();
     await confirm(user, 'Lift suspension');
     expect(await screen.findByText('Person 2 can use Nexus again.')).toBeInTheDocument();
@@ -198,7 +198,7 @@ describe('roles', () => {
   it('makes an admin', async () => {
     const { user } = await open([adminUser(2)]);
     stub.setRoute('PATCH', '/api/admin/users/user-2', { status: 200, body: { ok: true } });
-    await user.click(screen.getByRole('button', { name: 'Make Person 2 an admin' }));
+    await user.click(screen.getByRole('button', { name: 'Make admin: Person 2' }));
     const dialog = screen.getByRole('dialog', { name: 'Make Person 2 an admin?' });
     expect(dialog).toHaveTextContent('They can read every report, look into every room, suspend people and make other admins.');
     await confirm(user, 'Make admin');
@@ -209,7 +209,7 @@ describe('roles', () => {
   it('refuses a suspended account with the words of the spec', async () => {
     const { user } = await open([adminUser(2)]);
     stub.setRoute('PATCH', '/api/admin/users/user-2', refusal(409, 'INVALID_STATE'));
-    await user.click(screen.getByRole('button', { name: 'Make Person 2 an admin' }));
+    await user.click(screen.getByRole('button', { name: 'Make admin: Person 2' }));
     await confirm(user, 'Make admin');
     expect(await screen.findByRole('alert')).toHaveTextContent(
       "A suspended account can't become an admin. Lift the suspension first.",
@@ -219,7 +219,7 @@ describe('roles', () => {
   it("takes another admin's role away", async () => {
     const { user } = await open([adminUser(2, { role: 'admin' })]);
     stub.setRoute('PATCH', '/api/admin/users/user-2', { status: 200, body: { ok: true } });
-    await user.click(screen.getByRole('button', { name: 'Take admin role away from Person 2' }));
+    await user.click(screen.getByRole('button', { name: 'Take admin role away: Person 2' }));
     expect(screen.getByRole('dialog', { name: 'Take the admin role from Person 2?' })).toBeInTheDocument();
     await confirm(user, 'Take role away');
     expect(await screen.findByText('Person 2 is no longer an admin.')).toBeInTheDocument();
@@ -229,7 +229,7 @@ describe('roles', () => {
   it('keeps the only admin', async () => {
     const { user } = await open([me]);
     stub.setRoute('PATCH', `/api/admin/users/${fixtureUser.id}`, refusal(409, 'LAST_ADMIN'));
-    await user.click(screen.getByRole('button', { name: `Take admin role away from ${fixtureUser.displayName}` }));
+    await user.click(screen.getByRole('button', { name: `Take admin role away: ${fixtureUser.displayName}` }));
     await confirm(user, 'Take role away');
     expect(await screen.findByRole('alert')).toHaveTextContent('This is the only admin. Make someone else an admin first.');
   });
@@ -237,7 +237,7 @@ describe('roles', () => {
   it('sends me to Explore after my own, without asking the admin lists again', async () => {
     const { user } = await open([me]);
     stub.setRoute('PATCH', `/api/admin/users/${fixtureUser.id}`, { status: 200, body: { ok: true } });
-    await user.click(screen.getByRole('button', { name: `Take admin role away from ${fixtureUser.displayName}` }));
+    await user.click(screen.getByRole('button', { name: `Take admin role away: ${fixtureUser.displayName}` }));
     expect(screen.getByRole('dialog', { name: 'Give up your admin role?' })).toBeInTheDocument();
     stub.setRoute('GET', '/api/auth/me', { status: 200, body: { ok: true, user: { ...adminSessionUser, role: 'user' } } });
     const before = stub.calls.length;
