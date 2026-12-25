@@ -216,7 +216,7 @@ describe('my rights follow at once', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('Your role in this group has changed.');
     expect(calls(app, 'DELETE', `${at}/members/user-3`)).toHaveLength(0);
     await waitFor(() =>
-      expect(screen.getByRole('heading', { level: 3, name: 'Members' })).toHaveFocus(),
+      expect(screen.getByRole('button', { name: 'Actions for Sam Lee' })).toHaveFocus(),
     );
   });
 
@@ -244,13 +244,15 @@ describe('my rights follow at once', () => {
   it('gives a new owner the tools and empties an open menu', async () => {
     const user = await openPage(makeGroup('moderator'));
     await user.click(screen.getByRole('button', { name: 'Actions for Sam Lee' }));
-    expect(screen.getAllByRole('menuitem')).toHaveLength(1);
+    expect(screen.getAllByRole('menuitem')).toHaveLength(2);
     app.server.group = makeGroup('owner');
     await changed();
-    await waitFor(() => expect(screen.getAllByRole('menuitem')).toHaveLength(3));
+    await waitFor(() => expect(screen.getAllByRole('menuitem')).toHaveLength(4));
     app.server.group = makeGroup('member');
     await changed();
-    await waitFor(() => expect(screen.queryByRole('menuitem')).not.toBeInTheDocument());
+    await waitFor(() =>
+      expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['Report']),
+    );
   });
 });
 
