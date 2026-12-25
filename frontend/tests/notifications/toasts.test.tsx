@@ -275,7 +275,7 @@ describe('Notification toasts and privacy (Spec 040)', () => {
     const titleBefore = document.title;
 
     // Run 1: silent unknown type (note_public_asked) with unread: 1
-    const viewUnknown = renderAt('/explore');
+    renderAt('/explore');
     await screen.findByText('Explore the Network');
     await emitNotificationNew(
       pool.live,
@@ -294,7 +294,7 @@ describe('Notification toasts and privacy (Spec 040)', () => {
     // Run 2: question_answered with unread: 1
     pool.reset();
     toast.dismiss();
-    const viewAnswered = renderAt('/explore');
+    renderAt('/explore');
     await screen.findByText('Explore the Network');
     await emitNotificationNew(
       pool.live,
