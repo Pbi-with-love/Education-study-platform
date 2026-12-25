@@ -694,7 +694,7 @@ test.describe('Spec 031c: Study Room layout, look, and accessibility', () => {
     // Pomodoro menu bounds at 1440 and 375
     await page.setViewportSize({ width: 1440, height: 900 });
     await enterDefaultRoom(page);
-    socket.emit('achievement:unlocked', {
+    socket.sendAchievement({
       code: 'FIRST_ROOM',
       name: 'First Room',
       description: 'Joined your first study room.',
@@ -732,7 +732,7 @@ test.describe('Spec 031c: Study Room layout, look, and accessibility', () => {
     await expect(page.getByRole('button', { name: 'Join room', exact: true })).toBeVisible();
     await joinFromLobby(page);
     await expect(page.getByText('Live Chat')).toBeVisible();
-    socket.emit('achievement:unlocked', {
+    socket.sendAchievement({
       code: 'FOCUS_MASTER',
       name: 'Focus Master',
       description: 'Completed a second focus entry.',

@@ -39,19 +39,22 @@ export interface SentChatPayload {
   clientMessageId?: string;
 }
 
+export type SocketTarget = 'room' | 'live' | 'all';
+
 export interface FakeSocketIoController {
-  drop: () => void;
-  restore: () => void;
+  drop: (target?: SocketTarget) => void;
+  restore: (target?: SocketTarget) => void;
   say: (
     body: string,
     sender?: { id: string; displayName: string; avatarUrl: string | null },
     clientMessageId?: string | null,
   ) => void;
-  emit: (event: string, payload: unknown) => void;
+  emit: (event: string, payload: unknown, target?: SocketTarget) => void;
   sendAchievement: (achievement: UnlockedAchievement) => void;
   setChatAckMode: (mode: ChatAckMode, refusal?: { code: string; message: string }) => void;
   getJoinCount: () => number;
-  getConnectionCount: () => number;
+  getConnectionCount: (target?: SocketTarget) => number;
+  getOpenCount: (target?: SocketTarget) => number;
   getMessages: () => RoomSnapshot['messages'];
   addMessages: (count: number, prefix?: string) => void;
   getSentChatPayloads: () => SentChatPayload[];
@@ -63,9 +66,12 @@ export async function installFakeSocketIo(
   page: Page,
   options: FakeSocketIoOptions = {},
 ): Promise<FakeSocketIoController> {
-  let dropped = false;
+  let droppedRoom = false;
+  let droppedLive = false;
   let joinCount = 0;
-  let connectionCount = 0;
+  let roomConnectionCount = 0;
+  let liveConnectionCount = 0;
+  let socketSeq = 0;
   let msgCounter = 0;
   let chatAckMode: ChatAckMode = 'normal';
   let chatRefusal: { code: string; message: string } = {
@@ -73,6 +79,8 @@ export async function installFakeSocketIo(
     message: 'Chat is locked during PROBLEM phase.',
   };
   const activeSockets = new Set<WebSocketRoute>();
+  const socketKinds = new Map<WebSocketRoute, 'live' | 'room'>();
+  const socketNsSids = new Map<WebSocketRoute, string>();
 
   let currentPhase: RoomPhase | null =
     options.phase !== undefined ? options.phase : fixtureSnapshot.phase;
@@ -116,10 +124,17 @@ export async function installFakeSocketIo(
   let goalCounter = 0;
   let questionCounter = 0;
 
-  function broadcast(event: string, payload: unknown) {
-    if (dropped) return;
+  function matchesTarget(ws: WebSocketRoute, target: SocketTarget): boolean {
+    if (target === 'all') return true;
+    return socketKinds.get(ws) === target;
+  }
+
+  function broadcast(event: string, payload: unknown, target: SocketTarget = 'room') {
     const frame = `42${JSON.stringify([event, payload])}`;
     for (const ws of activeSockets) {
+      if (!matchesTarget(ws, target)) continue;
+      const kind = socketKinds.get(ws);
+      if ((kind === 'room' && droppedRoom) || (kind === 'live' && droppedLive)) continue;
       try {
         ws.send(frame);
       } catch {
@@ -138,24 +153,50 @@ export async function installFakeSocketIo(
   }
 
   await page.routeWebSocket(/socket\.io/, (ws) => {
-    connectionCount += 1;
-    if (dropped) {
+    const hasOpenLive = Array.from(activeSockets).some((s) => socketKinds.get(s) === 'live');
+    if (droppedRoom && droppedLive) {
+      roomConnectionCount += 1;
+      ws.close();
+      return;
+    }
+    if (droppedLive && !hasOpenLive) {
+      liveConnectionCount += 1;
+      ws.close();
+      return;
+    }
+    if (droppedRoom && hasOpenLive) {
+      roomConnectionCount += 1;
       ws.close();
       return;
     }
 
+    socketSeq += 1;
+    const mySeq = socketSeq;
+    const nsSid = `e2e-ns-${mySeq}`;
+    const initialKind: 'live' | 'room' = hasOpenLive ? 'room' : 'live';
+    if (initialKind === 'room') {
+      roomConnectionCount += 1;
+    } else {
+      liveConnectionCount += 1;
+    }
+
     activeSockets.add(ws);
+    socketKinds.set(ws, initialKind);
+    socketNsSids.set(ws, nsSid);
     ws.onClose(() => {
       activeSockets.delete(ws);
+      socketKinds.delete(ws);
+      socketNsSids.delete(ws);
     });
 
     // Engine.IO v4 open packet
     ws.send(
-      '0{"sid":"e2e-sid-1","upgrades":[],"pingInterval":25000,"pingTimeout":20000,"maxPayload":1000000}',
+      `0{"sid":"e2e-sid-${mySeq}","upgrades":[],"pingInterval":25000,"pingTimeout":20000,"maxPayload":1000000}`,
     );
 
     ws.onMessage((raw) => {
-      if (dropped) return;
+      const kind = socketKinds.get(ws);
+      if ((kind === 'room' && droppedRoom) || (kind === 'live' && droppedLive)) return;
       const msg = typeof raw === 'string' ? raw : raw.toString('utf8');
 
       if (msg === '2') {
@@ -164,7 +205,7 @@ export async function installFakeSocketIo(
       }
 
       if (msg.startsWith('40')) {
-        ws.send('40{"sid":"e2e-ns-1"}');
+        ws.send(`40{"sid":"${nsSid}"}`);
         return;
       }
 
@@ -182,7 +223,13 @@ export async function installFakeSocketIo(
       const [event, payload = {}] = parsed as [string, Record<string, unknown>];
 
       if (event === 'room:join') {
+        if (socketKinds.get(ws) !== 'room') {
+          socketKinds.set(ws, 'room');
+          liveConnectionCount = Math.max(0, liveConnectionCount - 1);
+          roomConnectionCount += 1;
+        }
         joinCount += 1;
+        const myNsSid = socketNsSids.get(ws) ?? 'e2e-ns-1';
         const snapshot: RoomSnapshot = {
           roomId: (payload.roomId as string) || fixtureSnapshot.roomId,
           sessionId:
@@ -209,7 +256,7 @@ export async function installFakeSocketIo(
           serverTime: Date.now(),
           // The client's socket.id is the namespace sid below; a test sets another id for an older tab.
           participants: currentParticipants.map((p) =>
-            p.socketId === fixtureSelfLiveParticipant.socketId ? { ...p, socketId: 'e2e-ns-1' } : { ...p },
+            p.socketId === fixtureSelfLiveParticipant.socketId ? { ...p, socketId: myNsSid } : { ...p },
           ),
           messages: currentMessages.slice(-50).map((m) => ({ ...m, reactions: [...m.reactions] })),
         };
@@ -502,10 +549,14 @@ export async function installFakeSocketIo(
   });
 
   return {
-    drop() {
-      dropped = true;
+    drop(target: SocketTarget = 'room') {
+      if (target === 'room' || target === 'all') droppedRoom = true;
+      if (target === 'live' || target === 'all') droppedLive = true;
       for (const ws of [...activeSockets]) {
+        if (!matchesTarget(ws, target)) continue;
         activeSockets.delete(ws);
+        socketKinds.delete(ws);
+        socketNsSids.delete(ws);
         try {
           ws.close();
         } catch {
@@ -513,8 +564,9 @@ export async function installFakeSocketIo(
         }
       }
     },
-    restore() {
-      dropped = false;
+    restore(target: SocketTarget = 'room') {
+      if (target === 'room' || target === 'all') droppedRoom = false;
+      if (target === 'live' || target === 'all') droppedLive = false;
     },
     say(body, sender = fixtureOtherUser, clientMessageId: string | null = null) {
       msgCounter += 1;
@@ -534,11 +586,11 @@ export async function installFakeSocketIo(
       currentMessages.push({ ...message, reactions: [] });
       broadcast('chat:new', message);
     },
-    emit(event, payload) {
-      broadcast(event, payload);
+    emit(event, payload, target: SocketTarget = 'room') {
+      broadcast(event, payload, target);
     },
     sendAchievement(achievement) {
-      broadcast('achievement:unlocked', achievement);
+      broadcast('achievement:unlocked', achievement, 'live');
     },
     setChatAckMode(mode, refusal) {
       chatAckMode = mode;
@@ -549,8 +601,17 @@ export async function installFakeSocketIo(
     getJoinCount() {
       return joinCount;
     },
-    getConnectionCount() {
-      return connectionCount;
+    getConnectionCount(target: SocketTarget = 'room') {
+      if (target === 'live') return liveConnectionCount;
+      if (target === 'all') return roomConnectionCount + liveConnectionCount;
+      return roomConnectionCount;
+    },
+    getOpenCount(target: SocketTarget = 'all') {
+      let count = 0;
+      for (const ws of activeSockets) {
+        if (matchesTarget(ws, target)) count += 1;
+      }
+      return count;
     },
     getMessages() {
       return currentMessages.map((m) => ({ ...m, reactions: [...m.reactions] }));
