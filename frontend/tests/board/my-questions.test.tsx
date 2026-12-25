@@ -183,7 +183,7 @@ describe('Spec 047: My questions and publishing (/board/mine)', () => {
       ),
     ).toBeInTheDocument();
     expect(
-      within(dialog).getByText('People from the room may recognise it. and guess that it was you.'),
+      within(dialog).getByText('People from the room may recognise it and guess that it was you.'),
     ).toBeInTheDocument();
     expect(
       within(dialog).getByText(

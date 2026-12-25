@@ -161,3 +161,37 @@ for (const size of [PHONE, TABLET, DESKTOP]) {
     await assertSound(page);
   });
 }
+
+for (const size of [PHONE, DESKTOP]) {
+  test(`axe and no overflow at ${size.width} on answer menu, publish, confirm, and report dialogs`, async ({
+    page,
+  }) => {
+    test.setTimeout(90_000);
+    await page.setViewportSize(size);
+    await installBoardMock(page, filledBoardState());
+
+    // Publish dialog
+    await page.goto('/board/mine');
+    await page.getByRole('button', { name: 'Put on the board' }).first().click();
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await assertSound(page);
+
+    // Answer menu + Report dialog on a non-mine question
+    await page.goto(`/board/${BOARD_Q1_ID}`);
+    await page.getByRole('button', { name: `Options for the answer by ${contributorSam.displayName}` }).click();
+    await expect(page.getByRole('menuitem', { name: 'Report' })).toBeVisible();
+    await assertSound(page);
+    await page.getByRole('menuitem', { name: 'Report' }).click();
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await assertSound(page);
+    await page.getByRole('button', { name: 'Cancel' }).click();
+
+    // Confirm dialog (withdraw on own question)
+    const ownQId = filledBoardState().questions[1].id;
+    await page.goto(`/board/${ownQId}`);
+    await page.getByRole('button', { name: 'Options for this question' }).click();
+    await page.getByRole('menuitem', { name: 'Withdraw question' }).click();
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await assertSound(page);
+  });
+}
