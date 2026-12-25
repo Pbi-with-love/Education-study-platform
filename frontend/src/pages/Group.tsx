@@ -170,6 +170,7 @@ const MemberPage: React.FC<MemberPageProps> = ({
   const deleteTriggerRef = useRef<HTMLButtonElement | null>(null);
   const reportTriggerRef = useRef<HTMLButtonElement | null>(null);
   const reportsTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const messageListRef = useRef<HTMLDivElement | null>(null);
 
   const role = myRole(group, myUserId);
   const openRoom = room.isError ? null : (room.data?.room ?? null);
@@ -276,6 +277,7 @@ const MemberPage: React.FC<MemberPageProps> = ({
       onRetryOutbox={chat.retryMessage}
       onDeleteOutbox={chat.deleteOutboxMessage}
       onMessageAction={handleMessageAction}
+      scrollContainerRef={messageListRef}
     />
   );
 
@@ -396,6 +398,7 @@ const MemberPage: React.FC<MemberPageProps> = ({
         onClose={() => setDeleteMsgId(null)}
         onAfterCloseFocus={() => {
           if (deleteTriggerRef.current?.isConnected) deleteTriggerRef.current.focus();
+          else messageListRef.current?.focus();
         }}
       />
       <ReportDialog

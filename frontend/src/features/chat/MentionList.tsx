@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import type { MentionCandidate } from './mentions';
 
 export interface MentionListProps {
@@ -18,6 +18,15 @@ export const MentionList: React.FC<MentionListProps> = ({
   onSelect,
   onHighlight,
 }) => {
+  const optionRefs = useRef<Array<HTMLDivElement | null>>([]);
+
+  useEffect(() => {
+    const activeEl = optionRefs.current[activeIndex];
+    if (activeEl && typeof activeEl.scrollIntoView === 'function') {
+      activeEl.scrollIntoView({ block: 'nearest' });
+    }
+  }, [activeIndex, candidates.length]);
+
   if (candidates.length === 0) return null;
 
   return (
@@ -33,6 +42,9 @@ export const MentionList: React.FC<MentionListProps> = ({
         return (
           <div
             key={person.userId}
+            ref={(el) => {
+              optionRefs.current[index] = el;
+            }}
             id={getOptionId(index)}
             role="option"
             aria-selected={isSelected}

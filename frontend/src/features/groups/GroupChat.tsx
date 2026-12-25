@@ -48,6 +48,7 @@ interface GroupChatProps {
     message: GroupMessage,
     trigger: HTMLButtonElement | null,
   ) => void;
+  scrollContainerRef?: React.MutableRefObject<HTMLDivElement | null>;
 }
 
 function localDateKey(iso: string): string {
@@ -86,6 +87,7 @@ export const GroupChat: React.FC<GroupChatProps> = ({
   onRetryOutbox,
   onDeleteOutbox,
   onMessageAction,
+  scrollContainerRef,
 }) => {
   const [draft, setDraft] = useState('');
   const [historyAnnouncement, setHistoryAnnouncement] = useState('');
@@ -224,7 +226,12 @@ export const GroupChat: React.FC<GroupChatProps> = ({
       />
 
       <div
-        ref={listRef}
+        ref={(el) => {
+          listRef.current = el;
+          if (scrollContainerRef) {
+            scrollContainerRef.current = el;
+          }
+        }}
         tabIndex={-1}
         style={{ overflowAnchor: 'none' }}
         className="overflow-y-auto flex-1 min-h-0 p-4 space-y-4 focus:outline-none"

@@ -7,7 +7,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { useQueryClient, type InfiniteData } from '@tanstack/react-query';
+import { useQueryClient, type InfiniteData, type QueryClient } from '@tanstack/react-query';
 import type { ErrorCode, GroupMessage, GroupMessagesResponse } from '@nexus/contracts';
 import type { HttpError } from '../../../lib/http';
 import { groupMessagesQueryKey, sendGroupMessage } from '../../../services/groupService';
@@ -35,6 +35,22 @@ interface GroupChatContextValue {
 }
 
 const GroupChatContext = createContext<GroupChatContextValue | null>(null);
+
+export async function mutateGroupMessagesCache(
+  queryClient: QueryClient,
+  groupId: string,
+  updater: (
+    prev: InfiniteData<GroupMessagesResponse> | undefined,
+  ) => InfiniteData<GroupMessagesResponse> | undefined,
+): Promise<void> {
+  const queryKey = groupMessagesQueryKey(groupId);
+  const fetching = queryClient.isFetching({ queryKey }) > 0;
+  queryClient.setQueryData<InfiniteData<GroupMessagesResponse>>(queryKey, updater);
+  if (fetching) {
+    await queryClient.cancelQueries({ queryKey });
+    await queryClient.invalidateQueries({ queryKey });
+  }
+}
 
 function appendMessageToCache(
   prev: InfiniteData<GroupMessagesResponse> | undefined,
@@ -188,9 +204,8 @@ export const GroupChatProvider: React.FC<{
           }
           if (sessionGenRef.current !== gen) return;
           removeFromOutbox(groupId, clientMessageId);
-          queryClient.setQueryData<InfiniteData<GroupMessagesResponse>>(
-            groupMessagesQueryKey(groupId),
-            (prev) => appendMessageToCache(prev, res.message),
+          void mutateGroupMessagesCache(queryClient, groupId, (prev) =>
+            appendMessageToCache(prev, res.message),
           );
         },
         (err: unknown) => {
@@ -274,16 +289,14 @@ export const GroupChatProvider: React.FC<{
       cancelInFlight(clientMessageId);
       removeFromOutbox(groupId, clientMessageId);
     }
-    queryClient.setQueryData<InfiniteData<GroupMessagesResponse>>(
-      groupMessagesQueryKey(groupId),
-      (prev) => appendMessageToCache(prev, message),
+    void mutateGroupMessagesCache(queryClient, groupId, (prev) =>
+      appendMessageToCache(prev, message),
     );
   });
 
   useLiveEvent('group:message:deleted', ({ groupId, messageId }) => {
-    queryClient.setQueryData<InfiniteData<GroupMessagesResponse>>(
-      groupMessagesQueryKey(groupId),
-      (prev) => removeMessageFromCache(prev, messageId),
+    void mutateGroupMessagesCache(queryClient, groupId, (prev) =>
+      removeMessageFromCache(prev, messageId),
     );
   });
 

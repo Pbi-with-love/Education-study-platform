@@ -1,15 +1,14 @@
 import { useCallback, useMemo, useState } from 'react';
-import { useInfiniteQuery, useQueryClient, type InfiniteData } from '@tanstack/react-query';
-import type { GroupMessage, GroupMessagesResponse, ReportPayload } from '@nexus/contracts';
+import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
+import type { GroupMessage, ReportPayload } from '@nexus/contracts';
 import {
   deleteGroupMessage,
-  groupMessagesQueryKey,
   groupMessagesQueryOptions,
 } from '../../../services/groupService';
 import { sendReport } from '../../../services/moderationService';
 import type { ReportSubmitResult } from '../../chat';
 import { groupChatErrorText } from '../texts';
-import { useGroupOutbox } from './GroupChatProvider';
+import { mutateGroupMessagesCache, useGroupOutbox } from './GroupChatProvider';
 
 export function useGroupChat(groupId: string) {
   const queryClient = useQueryClient();
@@ -59,9 +58,7 @@ export function useGroupChat(groupId: string) {
     async (messageId: string): Promise<{ ok: true } | { ok: false; message: string }> => {
       try {
         await deleteGroupMessage(groupId, messageId);
-        queryClient.setQueryData<InfiniteData<GroupMessagesResponse>>(
-          groupMessagesQueryKey(groupId),
-          (prev) => {
+        void mutateGroupMessagesCache(queryClient, groupId, (prev) => {
           if (!prev) return prev;
           return {
             ...prev,
