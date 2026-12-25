@@ -979,6 +979,60 @@ test.describe('Screenshots capture (Spec 031b)', () => {
   }
 });
 
+test.describe('Screenshots of the study profile (Spec 054)', () => {
+  test.skip(!SHOTS_DIR, 'Set SHOTS_DIR to capture screenshots');
+
+  const states = [
+    ['profile-desk', 'filled'], ['profile-desk-empty', 'empty'], ['profile-desk-long', 'long'],
+    ['profile-desk-menu', 'filled'], ['share-dialog', 'filled'], ['share-made', 'filled'],
+    ['share-page', 'filled'], ['share-page-empty', 'empty'], ['share-page-long', 'long'],
+    ['share-gone', 'filled'], ['person-desk', 'filled'],
+  ] as const;
+
+  for (const [name, kind] of states) {
+    test(name, async ({ page }) => {
+      test.skip(!shouldRun(name));
+      const { installStudyProfile, installVisitorProfile, PROFILE_SIZES, profileState, publicCode } = await import('./helpers/profile');
+      const { socialMaya } = await import('../tests/helpers/social');
+      const state = profileState(kind);
+      await disableAnimations(page);
+      if (name.startsWith('share-page') || name === 'share-gone') {
+        await installVisitorProfile(page, state);
+        await page.goto(`/share/${name === 'share-gone' ? 'gone' : publicCode}`);
+        await expect(name === 'share-gone' ? page.getByText('This link does not work.') :
+          page.getByRole('heading', { name: /on Nexus/ })).toBeVisible();
+      } else {
+        await installStudyProfile(page, state);
+        if (name === 'person-desk') state.desk.desk.isVisible = true;
+        await page.goto(name === 'person-desk' ? `/people/${socialMaya.userId}` : '/profile');
+        await expect(page.getByRole('heading', { name: 'Desk', exact: true })).toBeVisible();
+        if (name !== 'person-desk') await expect(page.getByRole('heading', { name: 'Share links' })).toBeVisible();
+      }
+
+      if (name === 'share-dialog' || name === 'share-made') {
+        await page.getByRole('button', { name: 'New link' }).click();
+        const dialog = page.getByRole('dialog');
+        await dialog.getByRole('checkbox', { name: 'My name' }).check();
+        await dialog.getByRole('checkbox', { name: 'First Room' }).check();
+        await dialog.getByRole('checkbox', { name: 'Study time' }).check();
+        if (name === 'share-made') {
+          await dialog.getByRole('button', { name: 'Make link' }).click();
+          await expect(dialog.getByRole('button', { name: 'Copy link' })).toBeVisible();
+        }
+      }
+
+      const openMenu = name === 'profile-desk-menu' ? async () => {
+        const button = page.getByRole('button', { name: /Place 3 of 6/ });
+        if (await page.getByRole('menu').isVisible()) await page.keyboard.press('Escape');
+        await button.click();
+        await expect(page.getByRole('menu')).toBeVisible();
+      } : undefined;
+      const fullPage = name.startsWith('profile-desk') && name !== 'profile-desk-menu' || name === 'share-page-long';
+      await captureSizes(page, name, fullPage, openMenu, PROFILE_SIZES);
+    });
+  }
+});
+
 test.describe('Screenshots of the admin pages (Spec 056)', () => {
   test.skip(!SHOTS_DIR, 'Set SHOTS_DIR to capture screenshots');
   const ADMIN_SIZES = [
