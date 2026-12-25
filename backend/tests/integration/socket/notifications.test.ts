@@ -292,3 +292,69 @@ test('a mention of someone who lost access before it is handled leaves no trace'
   expect(live.flatMap(t => t.got)).toEqual([]);
   expect([await types(member.who), await types(g.member)]).toEqual([[], []]);
 });
+
+const ban = (roomId: string, host: Awaited<ReturnType<typeof register>>, who: Awaited<ReturnType<typeof register>>) =>
+  api.patch('/api/rooms/' + roomId + '/members/' + who.user.id).set(host.auth).send({ action: 'ban' }).expect(200);
+
+test('a banned asker is told nothing about an answer', async () => {
+  const s = await discussion(2);
+  const [host, asker, answerer] = s.tabs;
+  const questionId = await s.ask(asker);
+  await settle(...s.tabs);
+  await ban(s.roomId, host.who, asker.who);
+  const live = await tab(asker.who);
+  await s.say(answerer, { questionId, body: 'late' });
+  await settle(live, asker);
+  expect([live.got, asker.got]).toEqual([[], []]);
+  expect(await types(asker.who)).toEqual([]);
+});
+
+test('a banned answerer is told nothing about the accept', async () => {
+  const s = await discussion(2);
+  const [host, asker, answerer] = s.tabs;
+  const questionId = await s.ask(asker);
+  const messageId = await s.say(answerer, { questionId, body: 'a' });
+  await settle(...s.tabs);
+  await ban(s.roomId, host.who, answerer.who);
+  const live = await tab(answerer.who);
+  await s.accept(asker, questionId, messageId);
+  await settle(live, answerer);
+  expect([live.got, answerer.got]).toEqual([[], []]);
+  expect(await types(answerer.who)).toEqual([]);
+});
+
+test('an asker who left the room normally still gets the answer', async () => {
+  const s = await discussion(2);
+  const [, asker, answerer] = s.tabs;
+  const questionId = await s.ask(asker);
+  expect((await asker.send('room:leave', { roomId: s.roomId, sessionId: s.sessionId })).ok).toBe(true);
+  await leave(s.roomId, s.sessionId, asker.who);
+  await s.say(answerer, { questionId, body: 'a' });
+  await settle(asker);
+  expect(asker.got.map(n => n.notification.type)).toEqual(['question_answered']);
+});
+
+test('group_session_started leaves out a member banned from the group room', async () => {
+  const g = await groupRoom();
+  await join(g.roomId, g.owner);
+  await join(g.roomId, g.member);
+  await drain();
+  await forget(g.member, g.other);
+  await ban(g.roomId, g.owner, g.member);
+  const live = await tab(g.member);
+  await replay('session.started');
+  await settle(live);
+  expect(live.got).toEqual([]);
+  expect(await types(g.member)).toEqual([]);
+  expect(await types(g.other)).toEqual(['group_session_started']);
+});
+
+test('a suspended account gets no notification', async () => {
+  const s = await discussion(1);
+  const [host, member] = s.tabs;
+  await db.query("UPDATE users SET status='suspended' WHERE id=$1", [member.who.user.id]);
+  await db.query(`INSERT INTO domain_events(type,room_id,user_id,payload) VALUES('message.mentioned',$1,$2,$3)`,
+    [s.roomId, member.who.user.id, { messageId: await s.say(host, { body: 'hi' }) }]);
+  await drain();
+  expect(await types(member.who)).toEqual([]);
+});
