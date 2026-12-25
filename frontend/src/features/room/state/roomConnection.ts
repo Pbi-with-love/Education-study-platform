@@ -629,9 +629,15 @@ export function createRoomConnection(options: RoomConnectionOptions): RoomConnec
       onDispatch({ type: 'EVENT_QUESTION_DELETED', payload });
     };
 
+    const onAuthorsCleared: ServerToClientEvents['room:authors-cleared'] = (payload) => {
+      if (!active) return;
+      onDispatch({ type: 'EVENT_AUTHORS_CLEARED', payload });
+    };
+
     s.on('room:viewers', onViewers);
     s.on('message:deleted', onMessageDeleted);
     s.on('question:deleted', onQuestionDeleted);
+    s.on('room:authors-cleared', onAuthorsCleared);
     s.on('connect', onConnect);
     s.on('disconnect', onDisconnect);
     s.on('connect_error', onConnectError);
@@ -656,6 +662,7 @@ export function createRoomConnection(options: RoomConnectionOptions): RoomConnec
       s.off('room:viewers', onViewers);
       s.off('message:deleted', onMessageDeleted);
       s.off('question:deleted', onQuestionDeleted);
+      s.off('room:authors-cleared', onAuthorsCleared);
       s.off('connect', onConnect);
       s.off('disconnect', onDisconnect);
       s.off('connect_error', onConnectError);
