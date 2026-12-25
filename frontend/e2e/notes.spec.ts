@@ -256,13 +256,13 @@ test.describe('Spec 041: Notes from good messages', () => {
     await installNotesMock(page);
     await installFakeSocketIo(page);
 
+    await login(page);
+
     const consoleErrors: string[] = [];
     page.on('console', (msg) => {
       if (msg.type() === 'error') consoleErrors.push(msg.text());
     });
     page.on('pageerror', (err) => consoleErrors.push(err.message));
-
-    await login(page);
 
     // 1. Go to group chat and pin a message by keyboard, sharing with group
     await page.getByRole('button', { name: /^Groups$/i }).first().click();
