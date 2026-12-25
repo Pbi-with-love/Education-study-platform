@@ -220,7 +220,7 @@ const Profile: React.FC<ProfileProps> = ({
               onClick={onOpenPeople}
               className="w-full md:hidden"
             >
-              People
+              Community
             </Button>
           )}
 

@@ -9,12 +9,15 @@ import { errorText } from '../lib/errors';
 import type { HttpError } from '../lib/http';
 import { clearPreferences, getPreference } from '../lib/preferences';
 import { deleteAccount } from '../services/accountService';
+import Board from '../pages/Board';
+import BoardQuestion from '../pages/BoardQuestion';
 import Dashboard from '../pages/Dashboard';
 import Explore from '../pages/Explore';
 import Group from '../pages/Group';
 import Groups from '../pages/Groups';
 import Landing from '../pages/Landing';
 import Login from '../pages/Login';
+import MyQuestions from '../pages/MyQuestions';
 import Notes from '../pages/Notes';
 import Onboarding from '../pages/Onboarding';
 import People from '../pages/People';
@@ -401,6 +404,9 @@ export const AppRouter: React.FC = () => (
         <Route path="/notes" element={<NotesRoute />} />
         <Route path="/people" element={<PeopleRoute />} />
         <Route path="/people/:userId" element={<PersonRoute />} />
+        <Route path="/board" element={<Board />} />
+        <Route path="/board/mine" element={<MyQuestions />} />
+        <Route path="/board/:id" element={<BoardQuestion />} />
         <Route path="/rooms" element={null} />
         <Route path="/rooms/:roomId" element={null} />
       </Route>

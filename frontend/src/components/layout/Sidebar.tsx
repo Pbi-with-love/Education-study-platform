@@ -45,7 +45,7 @@ const mobileItems: NavItem[] = [
 const desktopItems: NavItem[] = [
   ...mobileItems,
   { id: 'notes', icon: Bookmark, label: 'Notes' },
-  { id: 'people', icon: Contact, label: 'People' },
+  { id: 'people', icon: Contact, label: 'Community' },
 ];
 
 const Sidebar: React.FC<SidebarProps> = ({ currentScreen, setScreen, onLogout, isAdmin }) => {

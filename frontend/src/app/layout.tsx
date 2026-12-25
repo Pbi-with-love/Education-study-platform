@@ -44,7 +44,15 @@ function getScreenFromPath(pathname: string, isAdmin: boolean): ScreenId {
   if (isRoomsPath(pathname)) return 'study';
   if (matchPath('/groups', pathname) || matchPath('/groups/:groupId', pathname)) return 'groups';
   if (matchPath('/notes', pathname)) return 'notes';
-  if (matchPath('/people', pathname) || matchPath('/people/:userId', pathname)) return 'people';
+  if (
+    matchPath('/people', pathname) ||
+    matchPath('/people/:userId', pathname) ||
+    matchPath('/board', pathname) ||
+    matchPath('/board/mine', pathname) ||
+    matchPath('/board/:id', pathname)
+  ) {
+    return 'people';
+  }
   if (matchPath('/login', pathname) || matchPath('/register', pathname)) return 'login';
   return 'landing';
 }
@@ -66,7 +74,7 @@ function getPageTitle(screen: ScreenId): string {
     case 'notes':
       return 'Notes';
     case 'people':
-      return 'People';
+      return 'Community';
     case 'summary':
       return 'Session Summary';
     case 'onboarding':

@@ -1,4 +1,5 @@
 import { useSearchParams } from 'react-router';
+import { CommunityNav } from '../components/layout/CommunityNav';
 import { Page, PageHeader } from '../components/layout/Page';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../components/ui/tabs';
 import { Feed, FollowersList, FollowingList, Suggestions } from '../features/social';
@@ -17,6 +18,7 @@ export default function People({ myUserId }: { myUserId: string }) {
 
   return (
     <Page>
+      <CommunityNav />
       <PageHeader title="People" description="What the people you follow share, and who follows you." />
       <div className="max-w-3xl">
         <Tabs
