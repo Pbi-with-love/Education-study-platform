@@ -5,6 +5,7 @@ import { suspensionTarget, setSuspension, accountByEmail, countAdmins, findUsers
 import { adminReports, handleReport, reportForUpdate, reportsAbout, type Rooms } from '../rooms/index.ts';
 import { contentStates, type Discussion } from '../discussion/index.ts';
 import { adminDenial, type Command } from './policy.ts';
+import type { Groups } from '../groups/index.ts';
 import type { Sessions } from '../sessions/index.ts';
 import { actions, livePass, logAction, readSnapshot } from './repository.ts';
 
@@ -41,7 +42,7 @@ export async function changeRole(pool: Pool, change: Change, disconnect?: (id: s
 }
 
 export function createAdminService(pool: Pool, identity: Identity, rooms: Rooms, discussion: Discussion,
-  sessions: Pick<Sessions,'release'>, disconnect: (id:string) => void) {
+  sessions: Pick<Sessions,'release'>, disconnect: (id:string) => void, groups: Pick<Groups,'group'>) {
   const { transaction } = transactional(pool,()=>({}));
   async function people(ids: (string|null)[], tx: Database) {
     const profiles = await identity.publicProfiles(ids.flatMap(id=>id ?? []),tx);
@@ -56,7 +57,13 @@ export function createAdminService(pool: Pool, identity: Identity, rooms: Rooms,
     const page = rows.slice(0,20);
     const person = await people(page.flatMap(r=>[r.subject,r.handler]),tx);
     const states = await contentStates(page,tx);
-    return { reports:page.map(({subject,handler,...report}) => ({
+    const names = new Map<string,{id:string;name:string}>();
+    for (const id of new Set(page.flatMap(r=>r.groupId ?? []))) {
+      const group = await groups.group(id,tx);
+      if (group) names.set(id,{id,name:group.name});
+    }
+    return { reports:page.map(({subject,handler,groupId,...report}) => ({
+      group:groupId ? names.get(groupId) ?? null : null,
       ...report,reportedUser:person(subject),handledBy:person(handler),
       contentState: report.targetType === 'user' ? null : states.get(report.targetType+report.targetId) ?? 'gone',
     })), hasMore:rows.length>20 };
@@ -74,7 +81,7 @@ export function createAdminService(pool: Pool, identity: Identity, rooms: Rooms,
       let after;
       if ('hidden' in input) {
         if (row.targetType === 'user') throw new AppError('INVALID_INPUT');
-        const text = {roomId:row.roomId,type:row.targetType,id:row.targetId};
+        const text = {roomId:row.roomId,groupId:row.groupId,type:row.targetType,id:row.targetId};
         after = await (input.hidden ? discussion.hideContent : discussion.restoreContent)(text,tx);
         if (after) await logAction(tx,{actor,action,reportId:id,targetType:row.targetType,targetId:row.targetId,reason:input.reason});
       } else {
@@ -93,7 +100,7 @@ export function createAdminService(pool: Pool, identity: Identity, rooms: Rooms,
         if (count === 5 || !isConflict(error)) throw error;
       }
     }
-    result.after?.();
+    await result.after?.();
     return {report:result.report};
   }
 

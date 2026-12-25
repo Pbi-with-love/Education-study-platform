@@ -10,7 +10,7 @@ import type { RoomRepository } from './repository.ts';
 import { checkManagement, entryError } from './service.ts';
 
 export type ReportedContent = (type: 'message' | 'question', id: string, tx?: Database) =>
-  Promise<{ roomId: string; authorUserId: string | null; text: string; isAnonymous: boolean } | null>;
+  Promise<{ roomId: string | null; groupId: string | null; authorUserId: string | null; text: string; isAnonymous: boolean } | null>;
 
 function failure(error: unknown): never {
   if (error instanceof AppError) throw error;
@@ -18,29 +18,38 @@ function failure(error: unknown): never {
 }
 
 export function createReportService(repo: RoomRepository, identity: Pick<Identity, 'requireAccount' | 'publicProfiles'>,
-  reportedContent: ReportedContent, groups: Pick<Groups, 'isMember'>) {
+  reportedContent: ReportedContent, groups: Pick<Groups, 'isMember'|'lock'|'requireMember'>) {
   const allow = slidingWindow(10, 10 * 60_000);
 
   function create(userId: string, input: ReportPayload) {
     if (!allow(userId)) throw new AppError('RATE_LIMITED', 'Too many reports. Try again later.', 429);
-    const { roomId, targetType, targetId } = input;
+    const { roomId, groupId, targetType, targetId } = input;
     return repo.transaction(async (client, tx) => {
-      await client.lockForEntry(roomId);
-      const room = (await client.findRoom(roomId)).rows[0];
-      await identity.requireAccount(userId, tx);
-      const member = (await client.membership(roomId, userId)).rows[0];
-      const inGroup = !!room?.group_id && await groups.isMember(room.group_id, userId, tx);
-      const denial = canReport(room, userId, member?.member_status, inGroup);
-      if (denial) throw entryError(denial);
+      if (groupId !== undefined) {
+        await groups.lock(groupId,tx);
+        await groups.requireMember(groupId,userId,tx);
+        await identity.requireAccount(userId,tx);
+      } else {
+        await client.lockForEntry(roomId);
+        const room = (await client.findRoom(roomId)).rows[0];
+        await identity.requireAccount(userId, tx);
+        const member = (await client.membership(roomId, userId)).rows[0];
+        const inGroup = !!room?.group_id && await groups.isMember(room.group_id, userId, tx);
+        const denial = canReport(room, userId, member?.member_status, inGroup);
+        if (denial) throw entryError(denial);
+      }
       let reported: string | null = targetId;
       let content: string | null = null;
       let anonymous = false;
       if (targetType === 'user') {
-        if (!(await client.membership(roomId, targetId)).rowCount)
+        if (groupId !== undefined) {
+          if (!await groups.isMember(groupId,targetId,tx))
+            throw new AppError('MEMBER_NOT_FOUND','This user is not a member of the group.',404);
+        } else if (!(await client.membership(roomId, targetId)).rowCount)
           throw new AppError('MEMBER_NOT_FOUND', 'This user is not a member of the room.', 404);
       } else {
         const target = await reportedContent(targetType, targetId, tx);
-        if (!target || target.roomId !== roomId) {
+        if (!target || (groupId ? target.groupId !== groupId : target.roomId !== roomId)) {
           if (targetType === 'question') throw new AppError('QUESTION_NOT_FOUND', 'Question not found.', 404);
           throw new AppError('MESSAGE_NOT_FOUND', 'Message not found.', 404);
         }
@@ -53,14 +62,22 @@ export function createReportService(repo: RoomRepository, identity: Pick<Identit
     }).catch(failure);
   }
 
-  function list(userId: string, roomId: string): Promise<RoomReportsResponse> {
+  function list(userId: string, place: {roomId:string}|{groupId:string}): Promise<RoomReportsResponse> {
     return repo.transaction(async (client, tx) => {
-      await client.lockForEntry(roomId);
-      const room = (await client.findRoom(roomId)).rows[0];
-      const caller = (await client.membership(roomId, userId)).rows[0];
-      const denial = canListReports(room, { userId, role: caller?.role, memberStatus: caller?.member_status });
-      checkManagement(denial);
-      const rows = (await client.reports(roomId, userId)).rows;
+      if ('groupId' in place) {
+        await groups.lock(place.groupId,tx);
+        if (!await groups.isMember(place.groupId,userId,tx)) checkManagement('NOT_MODERATOR');
+        const members = await groups.requireMember(place.groupId,userId,tx);
+        if (!members.some(m=>m.userId===userId && m.role!=='member')) checkManagement('NOT_MODERATOR');
+      } else {
+        const {roomId} = place;
+        await client.lockForEntry(roomId);
+        const room = (await client.findRoom(roomId)).rows[0];
+        const caller = (await client.membership(roomId, userId)).rows[0];
+        const denial = canListReports(room, { userId, role: caller?.role, memberStatus: caller?.member_status });
+        checkManagement(denial);
+      }
+      const rows = (await client.reports(place, userId)).rows;
       const people = await identity.publicProfiles(rows.flatMap(row => row.subject ?? []), tx);
       const reports = rows.map(({ subject, ...report }) => {
         const profile = subject ? people.get(subject) : undefined;

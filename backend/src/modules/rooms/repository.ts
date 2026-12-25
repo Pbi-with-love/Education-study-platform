@@ -83,17 +83,18 @@ function methods(db: Database) {
         FROM reports WHERE reporter_user_id=$1 ORDER BY created_at,id`, [userId]);
     },
     insertReport(userId: string, input: ReportPayload, reported: string | null, content: string | null, anonymous: boolean) {
-      return db.query(`INSERT INTO reports(room_id,reporter_user_id,reported_user_id,target_type,target_id,reason,content,is_anonymous)
-        VALUES($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT(reporter_user_id,room_id,target_type,target_id) DO NOTHING`,
-        [input.roomId,userId,reported,input.targetType,input.targetId,input.reason,content,anonymous]);
+      return db.query(`INSERT INTO reports(room_id,group_id,reporter_user_id,reported_user_id,target_type,target_id,reason,content,is_anonymous)
+        VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) ON CONFLICT DO NOTHING`,
+        [input.roomId,input.groupId,userId,reported,input.targetType,input.targetId,input.reason,content,anonymous]);
     },
-    reports(roomId: string, userId: string) {
-      return db.query<Omit<ReportPayload, 'roomId'> & {
+    reports(place: {roomId:string}|{groupId:string}, userId: string) {
+      const room = 'roomId' in place;
+      return db.query<Omit<ReportPayload, 'roomId'|'groupId'> & {
         id: string; createdAt: Date; content: string | null; isAnonymous: boolean; subject: string | null;
       }>(`SELECT id,target_type AS "targetType",target_id AS "targetId",reason,content,is_anonymous AS "isAnonymous",
           CASE WHEN NOT is_anonymous THEN reported_user_id END AS subject,created_at AS "createdAt"
-        FROM reports WHERE room_id=$1 AND reported_user_id IS DISTINCT FROM $2
-        ORDER BY created_at DESC,id DESC LIMIT 100`, [roomId,userId]);
+        FROM reports WHERE ${room ? 'room_id' : 'group_id'}=$1 AND reported_user_id IS DISTINCT FROM $2
+        ORDER BY created_at DESC,id DESC LIMIT 100`, [room ? place.roomId : place.groupId,userId]);
     },
     upsertMember(roomId: string, userId: string, role: string) {
       return db.query<Record<string, never>>(
@@ -335,6 +336,10 @@ function methods(db: Database) {
         [ids],
       );
     },
+    mentionCandidates(roomId: string, ids: string[]) {
+      return db.query<{user_id:string; member_status:string}>(
+        'SELECT user_id,member_status FROM room_members WHERE room_id=$1 AND user_id=ANY($2)',[roomId,ids]);
+    },
     membership(roomId: string, userId: string) {
       return db.query<{ member_status: string; role: string }>(
         'SELECT member_status, role FROM room_members WHERE room_id = $1 AND user_id = $2',
@@ -437,8 +442,8 @@ export function createRoomRepository(pool: Pool) {
 export type RoomRepository = ReturnType<typeof createRoomRepository>;
 
 type AdminRow = Omit<import('@nexus/contracts').AdminReport,
-  'contentState'|'reportedUser'|'handledBy'|'handledAt'|'createdAt'> & {
-  subject: string | null; handler: string | null; handledAt: Date | null; createdAt: Date;
+  'group'|'contentState'|'reportedUser'|'handledBy'|'handledAt'|'createdAt'> & {
+  groupId: string | null; subject: string | null; handler: string | null; handledAt: Date | null; createdAt: Date;
 };
 
 export async function reportsAbout(userId: string, tx: Database) {
@@ -451,9 +456,9 @@ export async function adminReports(userId: string, query: import('@nexus/contrac
     [before,userId])).rowCount) return;
   return (await tx.query<AdminRow>(`SELECT r.id,r.status,r.target_type AS "targetType",r.target_id AS "targetId",
     r.reason,r.content,r.is_anonymous AS "isAnonymous",CASE WHEN NOT r.is_anonymous THEN r.reported_user_id END AS subject,
-    json_build_object('id',s.id,'slug',s.slug,'title',s.title,'visibility',s.visibility,'status',s.status) AS room,
+    r.group_id AS "groupId",CASE WHEN s.id IS NOT NULL THEN json_build_object('id',s.id,'slug',s.slug,'title',s.title,'visibility',s.visibility,'status',s.status) END AS room,
     r.created_at AS "createdAt",r.handled_by AS handler,r.handled_at AS "handledAt",r.note
-    FROM reports r JOIN study_rooms s ON s.id=r.room_id
+    FROM reports r LEFT JOIN study_rooms s ON s.id=r.room_id
     WHERE r.reported_user_id IS DISTINCT FROM $1 AND (r.id=$2 OR r.status=$3)
       AND ($4::uuid IS NULL OR (r.created_at,r.id)<(SELECT created_at,id FROM reports WHERE id=$4))
     ORDER BY r.created_at DESC,r.id DESC LIMIT 21`,
@@ -462,8 +467,8 @@ export async function adminReports(userId: string, query: import('@nexus/contrac
 
 export async function reportForUpdate(userId: string, id: string, tx: Database) {
   await tx.query('SELECT id FROM reports WHERE id=$1 FOR UPDATE',[id]);
-  return (await tx.query<Pick<AdminRow,'targetId'|'targetType'|'status'|'isAnonymous'> & { roomId: string; isSelf: boolean }>(
-    `SELECT target_type AS "targetType",target_id AS "targetId",status,room_id AS "roomId",is_anonymous AS "isAnonymous",
+  return (await tx.query<Pick<AdminRow,'targetId'|'targetType'|'status'|'isAnonymous'> & { roomId: string | null; groupId: string | null; isSelf: boolean }>(
+    `SELECT target_type AS "targetType",target_id AS "targetId",status,room_id AS "roomId",group_id AS "groupId",is_anonymous AS "isAnonymous",
       reported_user_id IS NOT DISTINCT FROM $2 AS "isSelf" FROM reports WHERE id=$1`, [id,userId])).rows[0];
 }
 

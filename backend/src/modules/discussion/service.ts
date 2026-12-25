@@ -1,108 +1,17 @@
 import { AppError } from '../../platform/appError.ts';
 import type { Database } from '../../platform/db.ts';
-import { defaultAvatarUrl, type Identity } from '../identity/index.ts';
-import { entryError, type Rooms } from '../rooms/index.ts';
-import type { CurrentUser } from '../../platform/currentUser.ts';
-import type { QuestionService } from './questions.ts';
-import { canChat, senderOf } from './policy.ts';
-import type { JoinMessage } from '../sessions/index.ts';
+import type { Identity } from '../identity/index.ts';
+import type { Rooms } from '../rooms/index.ts';
+import { senderOf } from './policy.ts';
 import type { DiscussionRepository } from './repository.ts';
-const pageSize = 50;
+import type { createMessages } from './messages.ts';
+
 export function createDiscussionService(
   repo: DiscussionRepository,
   identity: Pick<Identity, 'publicProfiles'>,
-  questions: QuestionService,
-  rooms: Pick<Rooms, 'roomTitles' | 'publicRoomIds' | 'readAccess'>,
+  messages: ReturnType<typeof createMessages>,
+  rooms: Pick<Rooms, 'roomTitles' | 'publicRoomIds'>,
 ) {
-  type MessageRows = Awaited<ReturnType<DiscussionRepository['messages']>>['rows'];
-  // The rows come newest first; the messages go out oldest first.
-  async function toMessages(rows: MessageRows, tx?: Database): Promise<JoinMessage[]> {
-    const profiles = await identity.publicProfiles(
-      rows.flatMap((row) => row.sender_user_id ?? []),
-      tx,
-    );
-    return rows.reverse().map((message) => {
-      const profile = message.sender_user_id ? profiles.get(message.sender_user_id) : undefined;
-      return {
-        id: message.id, questionId: message.question_id,
-        body: message.body,
-        messageType: message.message_type,
-        createdAt: message.created_at,
-        senderUserId: message.sender_user_id,
-        senderName: senderOf(message.sender_user_id, profile).name,
-        senderAvatarUrl: senderOf(message.sender_user_id, profile).avatarUrl,
-      };
-    });
-  }
-  async function recentMessages(roomId: string, tx?: Database) {
-    const { rows } = await (tx ? repo.within(tx) : repo).messages(roomId, pageSize);
-    return toMessages(rows, tx);
-  }
-  async function withReactions(messages: JoinMessage[]) {
-    const { rows } = await repo.reactions(messages.map((m) => m.id));
-    const profiles = await identity.publicProfiles(rows.map((r) => r.user_id));
-    return messages.map((message) => ({
-      ...message,
-      createdAt: message.createdAt.toISOString(),
-      reactions: rows.filter((r) => r.message_id === message.id).map((r) => ({
-        reaction: r.reaction_code, userId: r.user_id, username: profiles.get(r.user_id)?.username ?? 'Deleted user',
-      })),
-    }));
-  }
-  async function history(roomId: string, userId: string, before?: string, inviteCode?: string) {
-    const denial = await rooms.readAccess(roomId, userId, inviteCode);
-    if (denial) throw entryError(denial);
-    if (before && !(await repo.inRoom(roomId, before)).rowCount)
-      throw new AppError('MESSAGE_NOT_FOUND', undefined, 404);
-    const { rows } = await repo.messages(roomId, pageSize + 1, before);
-    const messages = await withReactions(await toMessages(rows.slice(0, pageSize)));
-    return { ok: true, messages, hasMore: rows.length > pageSize };
-  }
-  async function sendChat(
-    { roomId, sessionId, user }: { roomId: string; sessionId: string; user: CurrentUser },
-    { body, clientMessageId, questionId }: { body: string; clientMessageId?: string; questionId?: string },
-    rhythm: () => Promise<Parameters<typeof canChat>[0]>,
-  ) {
-    const message = (row: { question_id: string | null; id: string; session_id: string; body: string; created_at: Date }) => ({
-      id: row.id, questionId: row.question_id,
-      roomId,
-      sessionId: row.session_id,
-      body: row.body,
-      createdAt: row.created_at.toISOString(),
-      senderUserId: user.id,
-      senderName: user.display_name || user.username || user.email,
-      senderAvatarUrl: user.avatar_url || defaultAvatarUrl(user.id),
-      messageType: 'text' as const,
-      clientMessageId: clientMessageId ?? null,
-    });
-    async function firstSend() {
-      if (!clientMessageId) return;
-      const row = (await repo.byClientId(user.id, clientMessageId)).rows[0];
-      if (!row) return;
-      if (row.room_id !== roomId) throw new AppError('INVALID_INPUT');
-      if (row.deleted_at) throw new AppError('MESSAGE_NOT_FOUND', undefined, 404);
-      return { message: message(row), isNew: false, question: undefined };
-    }
-    // Before the lock: a saved message is confirmed even when chat has been locked since.
-    const saved = await firstSend();
-    if (saved) return saved;
-    const insert = async (client: ReturnType<DiscussionRepository['within']>) =>
-      (await client.persistChat(roomId, sessionId, user.id, body, clientMessageId, questionId)).rows[0];
-    if (!questionId) {
-      const denial = canChat(await rhythm());
-      if (denial) throw new AppError(denial);
-    }
-    const result = questionId ? await questions.answer({ roomId, sessionId, user }, questionId, insert)
-      : { row: await insert(repo), question: undefined };
-    if (result?.row) return {
-      message: message({ ...result.row, session_id: sessionId, body, question_id: questionId ?? null }),
-      isNew: true, question: result.question,
-    };
-    // The same id was inserted meanwhile. A new statement sees that row.
-    const first = await firstSend();
-    if (!first) throw new AppError('INTERNAL');
-    return first;
-  }
   async function countMessages(userId: string, tx?: Database) {
     return Number((await (tx ? repo.within(tx) : repo).countMessages(userId)).rows[0].count);
   }
@@ -129,10 +38,7 @@ export function createDiscussionService(
   }
 
   return {
-    recentMessages,
-    messagesWithReactions: async (roomId: string) => withReactions(await recentMessages(roomId)),
-    history,
-    sendChat,
+    ...messages,
     countMessages,
     getKnowledgeFeed,
     async react(
