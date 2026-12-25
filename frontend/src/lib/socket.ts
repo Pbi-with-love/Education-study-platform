@@ -8,6 +8,15 @@ const SOCKET_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:4000';
 
 let socket: TypedSocket | undefined;
 
+export function createSocket(): TypedSocket {
+  return io(SOCKET_URL, {
+    autoConnect: false,
+    transports: ['websocket'],
+    reconnection: false,
+    timeout: 5000,
+  });
+}
+
 export function getSocket(options?: { connect?: boolean }): TypedSocket {
   const shouldConnect = options?.connect ?? true;
   const token = getAccessToken();
@@ -17,12 +26,7 @@ export function getSocket(options?: { connect?: boolean }): TypedSocket {
   }
 
   if (!socket) {
-    socket = io(SOCKET_URL, {
-      autoConnect: false,
-      transports: ['websocket'],
-      reconnection: false,
-      timeout: 5000,
-    });
+    socket = createSocket();
   }
 
   socket.auth = { token };
