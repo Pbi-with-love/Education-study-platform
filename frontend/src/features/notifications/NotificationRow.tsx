@@ -63,7 +63,7 @@ export const NotificationRow: React.FC<NotificationRowProps> = ({
       <Link
         to={href}
         onClick={onNavigate}
-        className="flex items-start gap-3 min-h-11 px-4 sm:px-6 py-3 text-left enabled:hover:bg-surface-2 hover:bg-surface-2 active:bg-surface-3 focus-visible:outline-2 focus-visible:outline-focus"
+        className="flex items-start gap-3 min-h-11 px-4 sm:px-6 py-3 text-left hover:bg-surface-2 active:bg-surface-3 focus-visible:outline-2 focus-visible:outline-focus"
       >
         {body}
       </Link>

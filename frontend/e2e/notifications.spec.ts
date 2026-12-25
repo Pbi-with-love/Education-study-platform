@@ -179,11 +179,25 @@ test.describe('Spec 040: Notifications', () => {
 
     await page.setViewportSize({ width: 375, height: 812 });
     await notifHeading.scrollIntoViewIfNeeded();
+    await assertNoAxeViolations(page);
     await assertNoHorizontalOverflow(page);
     await page.screenshot({
       path: path.join(SHOTS_DIR, 'settings-375.png'),
       animations: 'disabled',
     });
+
+    // Clicking "Open" in a live toast navigates to the destination
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const toastMention = makeE2eNotification({
+      id: 'e2e-toast-open',
+      type: 'mention',
+      isRead: false,
+    });
+    sendNotificationNew(socket, toastMention, 1);
+    const openBtn = page.getByRole('button', { name: 'Open' });
+    await expect(openBtn).toBeVisible();
+    await openBtn.click();
+    await expect(page).toHaveURL(/\/rooms\/dsa-graph-sprint/);
 
     expect(consoleErrors).toEqual([]);
   });
@@ -279,6 +293,45 @@ test.describe('Spec 040: Notifications', () => {
 
     shouldFail = false;
     await dialog.getByRole('button', { name: 'Try again' }).click();
+    await expect(
+      dialog.getByText(
+        'Nothing yet. You see it here when someone mentions you, answers you or invites you.',
+      ),
+    ).toBeVisible();
+  });
+
+  test('loading state in notification panel passes axe', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await installMockApi(page);
+    await installFakeSocketIo(page);
+
+    let releaseLoad!: () => void;
+    const loadGate = new Promise<void>((resolve) => {
+      releaseLoad = resolve;
+    });
+    await page.route('http://127.0.0.1:4999/api/notifications*', async (route) => {
+      if (route.request().method() === 'GET') {
+        await loadGate;
+        return route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          headers: {
+            'access-control-allow-origin': 'http://127.0.0.1:3100',
+            'access-control-allow-credentials': 'true',
+          },
+          body: JSON.stringify({ ok: true, notifications: [], hasMore: false, unread: 0 }),
+        });
+      }
+      return route.fallback();
+    });
+
+    await loginToExplore(page);
+    await page.getByRole('button', { name: 'Notifications' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Notifications' });
+    await expect(dialog.getByLabel('Loading notifications')).toBeVisible();
+    await assertNoAxeViolations(page);
+
+    releaseLoad();
     await expect(
       dialog.getByText(
         'Nothing yet. You see it here when someone mentions you, answers you or invites you.',
