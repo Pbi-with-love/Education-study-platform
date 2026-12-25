@@ -7,7 +7,7 @@ import { Card } from '../components/ui/card';
 import { useRoom } from '../features/room';
 import { errorText } from '../lib/errors';
 import type { HttpError } from '../lib/http';
-import { getPreference } from '../lib/preferences';
+import { clearPreferences, getPreference } from '../lib/preferences';
 import { deleteAccount } from '../services/accountService';
 import Dashboard from '../pages/Dashboard';
 import Explore from '../pages/Explore';
@@ -211,7 +211,6 @@ const SettingsRoute: React.FC = () => {
       handleAccountDeleted();
     } catch (error) {
       window.clearTimeout(timer);
-      setAccountClosing(false);
 
       const err: HttpError = timedOut
         ? Object.assign(
@@ -222,11 +221,14 @@ const SettingsRoute: React.FC = () => {
           )
         : (error as HttpError);
 
+      // A retry after a lost answer: the account may be gone, so keep quiet and leave nothing behind.
       if (err?.status === 401 || err?.code === 'UNAUTHENTICATED') {
+        clearPreferences();
         handleSessionLost('Your session has ended. Please log in again.');
         void navigate('/login', { replace: true });
         return;
       }
+      setAccountClosing(false);
 
       if (!mountedRef.current) {
         toast.error(

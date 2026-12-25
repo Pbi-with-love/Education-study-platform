@@ -92,7 +92,6 @@ export const SessionProvider: React.FC<{ children: React.ReactNode }> = ({ child
     (message: string): void => {
       setAccessToken(null);
       queryClient.clear();
-      clearPreferences();
       setAuthError(message);
       setCurrentUser(null);
     },
