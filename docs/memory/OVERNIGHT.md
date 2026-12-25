@@ -132,3 +132,4 @@ Stretch target 25 of 34 insights by morning, run on the normal cycle without ask
 - Migration numbers of this batch: 0014 = 055, 0015 = 032, 0016 = 052, 0017 = 033, 0018 = 055b.
 - Later (test only): `rebuild-all.test.ts` line 22 fails when it runs in about the last 42 minutes before 00:00 UTC (seen at 23:23 UTC), because its fixture then spans two UTC days. The code is right; the test needs a fixed time.
 - 25/12: user rule: Codex or Antigravity out of quota -> Claude takes over at once; Claude out too -> pause (CLAUDE.md, Quota).
+- 25/12 02:07: Codex hit its 5-hour limit (reset 06:03); Sonnet took over 034 from Astra's uncommitted code.
