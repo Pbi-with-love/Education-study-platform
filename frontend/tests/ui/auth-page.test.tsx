@@ -32,7 +32,7 @@ function AuthHarness({
 }
 
 describe('Auth page redesign (Spec 057)', () => {
-  it('toggles password visibility with aria-pressed, 44px icon button, and keeps focus', async () => {
+  it('toggles password visibility with changing label, 44px icon button, and keeps focus', async () => {
     const user = userEvent.setup();
     render(<AuthHarness initialMode="login" />);
 
@@ -40,7 +40,7 @@ describe('Auth page redesign (Spec 057)', () => {
     expect(passwordInput).toHaveAttribute('type', 'password');
 
     const toggleButton = screen.getByRole('button', { name: /Show password/i });
-    expect(toggleButton).toHaveAttribute('aria-pressed', 'false');
+    expect(toggleButton).not.toHaveAttribute('aria-pressed');
     expect(toggleButton).toHaveAttribute('data-size', 'icon');
 
     // Focusing input and clicking toggle keeps focus on the input
@@ -49,7 +49,7 @@ describe('Auth page redesign (Spec 057)', () => {
     await user.click(toggleButton);
 
     expect(passwordInput).toHaveAttribute('type', 'text');
-    expect(toggleButton).toHaveAttribute('aria-pressed', 'true');
+    expect(toggleButton).not.toHaveAttribute('aria-pressed');
     expect(toggleButton).toHaveAccessibleName(/Hide password/i);
     expect(passwordInput).toHaveFocus();
 
@@ -57,7 +57,7 @@ describe('Auth page redesign (Spec 057)', () => {
     toggleButton.focus();
     await user.keyboard('{Enter}');
     expect(passwordInput).toHaveAttribute('type', 'password');
-    expect(toggleButton).toHaveAttribute('aria-pressed', 'false');
+    expect(toggleButton).toHaveAccessibleName(/Show password/i);
     expect(toggleButton).toHaveFocus();
   });
 
