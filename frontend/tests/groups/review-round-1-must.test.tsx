@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { focusManager } from '@tanstack/react-query';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -101,9 +102,10 @@ describe('Spec 039 review round 1 — Group A (Must)', () => {
     await renderPath(`/groups/${GROUP_ID}`);
     expect(await screen.findByText('Will be deleted mid-refetch')).toBeInTheDocument();
 
-    // Trigger a refetch via window focus
+    // Trigger a refetch via TanStack Query focusManager
     act(() => {
-      window.dispatchEvent(new Event('focus'));
+      focusManager.setFocused(false);
+      focusManager.setFocused(true);
     });
     await waitFor(() => expect(getCalls).toBe(2));
 
