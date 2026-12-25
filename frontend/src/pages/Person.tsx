@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { Page } from '../components/layout/Page';
 import { Card, CardTitle } from '../components/ui/card';
-import DeskPlaces from '../features/profile/DeskPlaces';
+import { DeskPlaces } from '../features/profile';
 import { PersonView } from '../features/social';
 import { socialPersonQueryOptions } from '../services/socialService';
 

@@ -11,12 +11,12 @@ export function ShareCard({ share, page = false }: { share: Share; page?: boolea
     ['Streak', share.streakDays === null ? null : counted(share.streakDays, 'day')],
   ];
   return (
-    <div className="min-w-0 space-y-4 [overflow-wrap:anywhere]">
+    <div className={`min-w-0 [overflow-wrap:anywhere] ${page ? 'space-y-4' : 'space-y-2'}`}>
       <Title className="text-xl font-display font-bold">{share.name ?? 'A learner'} on Nexus</Title>
       {share.badges.length > 0 && (
         <ul className="divide-y divide-line">
           {share.badges.map((badge, index) => (
-            <li key={index} className="flex flex-wrap items-start justify-between gap-2 py-2">
+            <li key={index} className="flex flex-wrap items-start justify-between gap-2 py-2 first:pt-0 last:pb-0">
               <div className="min-w-0 flex-1">
                 <p className="font-bold">{badge.name}</p>
                 <p className="text-sm text-fg-muted">{badge.description}</p>

@@ -259,7 +259,7 @@ const Profile: React.FC<ProfileProps> = ({
               />
             </section>
           ) : (
-            <AchievementsSection achievements={achievements} />
+            <AchievementsSection achievements={achievements} open={achievementsQuery.data?.open} />
           )}
 
           <ShareLinks

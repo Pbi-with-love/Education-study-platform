@@ -96,6 +96,7 @@ export function NewShareDialog({ name, achievements, onMake, onClose, onAfterClo
   return (
     <Dialog open onOpenChange={open => { if (!open) close(); }}>
       <DialogContent
+        className="gap-3 sm:gap-4"
         aria-describedby={undefined}
         onOpenAutoFocus={event => {
           const first = form.current?.querySelector<HTMLInputElement>('input:enabled');
@@ -120,7 +121,7 @@ export function NewShareDialog({ name, achievements, onMake, onClose, onAfterClo
           </>
         ) : (
           <>
-            <div ref={form} className="divide-y divide-line">
+            <div ref={form}>
               <Tick name="My name" value={availableChoice.showName} disabled={busy || name === null}
                 description={name === null ? 'Add a display name that is not your username first.' : 'Your display name. If you change it, the link shows the new one.'}
                 onChange={showName => setChoice(previous => ({ ...previous, showName }))} />

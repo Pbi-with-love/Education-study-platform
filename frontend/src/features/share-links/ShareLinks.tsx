@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import type { ShareLink, UserAchievement } from '@nexus/contracts';
 import { Button } from '../../components/ui/button';
-import { Card, CardTitle } from '../../components/ui/card';
+import { Card } from '../../components/ui/card';
 import { ConfirmDialog } from '../../components/ui/confirm-dialog';
 import { CopyLinkField, useCopyLink } from '../../components/ui/copy-link';
 import { formatDateLabel } from '../../lib/date';
