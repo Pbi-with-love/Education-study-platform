@@ -39,6 +39,8 @@ test.describe('Auth pages redesign (Spec 057)', () => {
   test('axe and no horizontal overflow for /login and /register at 1440, 1024, 768, 375', async ({
     page,
   }) => {
+    // The login picture fades in for 0.3 s; axe would read half-transparent text.
+    await page.emulateMedia({ reducedMotion: 'reduce' });
     for (const path of ['/login', '/register'] as const) {
       for (const vp of VIEWPORTS) {
         await page.setViewportSize(vp);

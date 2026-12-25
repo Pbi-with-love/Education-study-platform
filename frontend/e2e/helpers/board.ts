@@ -149,10 +149,15 @@ export function longBoardState(): BoardState {
   };
 }
 
-export async function installBoardMock(page: Page, state: BoardState = emptyBoardState()) {
+export async function installBoardMock(
+  page: Page,
+  state: BoardState = emptyBoardState(),
+  { withTopics = true } = {},
+) {
   let answerSeq = 100;
 
-  await page.route('http://127.0.0.1:4999/api/topics', (route) =>
+  // installMockApi already answers topics; only board tests replace them.
+  if (withTopics) await page.route('http://127.0.0.1:4999/api/topics', (route) =>
     route.fulfill({
       status: 200,
       contentType: 'application/json',

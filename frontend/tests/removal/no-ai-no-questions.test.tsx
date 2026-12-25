@@ -110,7 +110,7 @@ describe('Spec 005: remove AI and anonymous questions', () => {
       />,
     );
 
-    expect(screen.getByText(/Enter your/i)).toBeInTheDocument();
+    expect(screen.getByText(/Welcome back/i)).toBeInTheDocument();
     expectNoForbiddenAiCopy(document.body.textContent ?? '');
   });
 

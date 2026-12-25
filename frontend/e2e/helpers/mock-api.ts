@@ -367,5 +367,5 @@ export async function installMockApi(page: Page, options: MockApiOptions = {}) {
   });
 
   await installSocialMock(page);
-  await installBoardMock(page, emptyBoardState());
+  await installBoardMock(page, emptyBoardState(), { withTopics: false });
 }
