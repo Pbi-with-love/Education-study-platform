@@ -344,6 +344,22 @@ export async function installMockApi(page: Page, options: MockApiOptions = {}) {
       return json(200, { ok: true, settings: notificationSettings });
     }
 
+    if (method === 'GET' && path === '/api/notes') {
+      return json(200, { ok: true, notes: [], hasMore: false });
+    }
+
+    if (method === 'GET' && path === '/api/notes/about-me') {
+      return json(200, { ok: true, notes: [] });
+    }
+
+    if (method === 'GET' && path === '/api/notes/public') {
+      return json(200, { ok: true, notes: [], hasMore: false });
+    }
+
+    if (method === 'GET' && /^\/api\/groups\/[^/]+\/notes$/.test(path)) {
+      return json(200, { ok: true, notes: [], hasMore: false });
+    }
+
     return json(404, { ok: false, message: `Unmocked endpoint: ${method} ${path}` });
   });
 }

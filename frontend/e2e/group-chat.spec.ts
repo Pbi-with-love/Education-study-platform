@@ -65,8 +65,10 @@ test.describe('Spec 039: Group chat and mentions', () => {
     await loginToGroup(page);
     await expect(page.getByText('Welcome to DSA Club! Ready for tonight?')).toBeVisible();
     await expect(page.getByText('Mentions you')).toBeVisible();
-    // Desktop has no Chat/About tabs
-    await expect(page.getByRole('tab', { name: 'Chat' })).toHaveCount(0);
+    // Desktop shows Chat and Notes tabs beside About (no About tab)
+    await expect(page.getByRole('tab', { name: 'Chat' })).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByRole('tab', { name: 'Notes' })).toBeVisible();
+    await expect(page.getByRole('tab', { name: 'About' })).toHaveCount(0);
 
     await assertNoOverflow(page);
     await assertAxeClean(page);
