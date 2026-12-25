@@ -463,6 +463,7 @@ The Guard column is the spec 001 baseline; the section above adds to it and wins
 - `room:phase:changed`: `{ roomId, phase }`
 - `participant:status`: `{ roomId, socketId, userId, status }`
 - `participant:media` / `participant:screen-share`: `{ roomId, participant: Participant }`
+- `room:authors-cleared` (059, planned): after account deletion commits, send only to the affected room `{ roomId, messageIds: string[] }` with 1–100 distinct IDs of retained visible room messages per batch. For matching messages and accepted answers clear senderUserId and senderAvatarUrl to null and set senderName to 'Deleted user'. Keep text. No user ID, name, question ID or anonymous asker information.
 - `chat:new`: `{ id: <room_messages uuid> (spec 006; was a temp 'msg-…' id), roomId, sessionId, body, createdAt, senderUserId, senderName, senderAvatarUrl, messageType: 'text' }`
 - `reaction:new`: `{ roomId, messageId, reaction, userId, username }`
 - `reaction:removed`: `{ roomId, messageId, reaction, userId }`
@@ -726,6 +727,7 @@ All need Bearer. Every path with `:groupId` answers 404 `GROUP_NOT_FOUND` to a n
 - Status: implemented (spec 036)
 
 ### POST /api/notes
+- 059 (planned): leaving or being removed clears the pinner's group share for that group. Rejoining requires explicit sharing again.
 - Request: Bearer; `{ messageId, share?: 'private'|'group' = 'private' }`. A text message or answer that I can read now; `group` only for a message of a group's chat or room, as a member of that group
 - Response: 201 `{ ok: true, note: Note }`, or 200 with the existing note if I pinned it before
 - Errors: 400 `INVALID_INPUT`; 404 `MESSAGE_NOT_FOUND`
@@ -834,6 +836,7 @@ All need Bearer.
 - Status: implemented (spec 042)
 
 ### GET /api/social/removed
+- 059 (planned): suspension does not change this private list or its pagination.
 - Request and response: as `GET /api/social/following`, for people I removed
 - Status: implemented (spec 042)
 
