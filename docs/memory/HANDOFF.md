@@ -1,7 +1,10 @@
 # Handover: what is left, in order
 Writer: the lead of the moment (Claude Opus or Astra). A new lead starts here. How to work: `docs/agents/astra-lead.md` (Codex flow) or `CLAUDE.md`.
 
-## State (2026-12-25, 14:45): HANDED OVER TO CODEX
+## State (2026-12-25, 15:31 Helsinki) — Codex lead
+- Resume on the orchestrator branch with docs/agents/astra-lead.md for BE only and docs/agents/fe.md for FE. Never read a .env file. The user wants automatic continuation with at most three concurrent specs. Refresh this shared handoff and STATUS.md at 5% remaining quota or sooner. Record pending questions, worktrees, SHAs and next steps before yielding to the next Codex lead.
+- Orca local run `run_40eabee71d91`, original coordinator terminal `term_5309d41e-d597-4d0f-a845-3e66b80c230b`. When taking over, inspect `orca orchestration task-list --environment local --run run_40eabee71d91 --brief --json` and worker-list once, then use inbox for prior replies. Reuse existing tasks. Never start a duplicate worker or poll. Check git status and log first. The untracked screenshot directories 031 and integrate-1 through integrate-4 predate this work.
+- Latest merged code 381ae48. Docs since then include 060 and isolated Playwright instructions da7ebea. Active worktrees are siblings of ghostshark. 058-fe-live-fixes (Neon, ctx_ea1a591d7a58, port 3158), 059-merged-check (Sol, ctx_a95774b11b92, post-merge tests only), 060-fe-room-authors (Neon, task_d47dccb76313, port 3160). Wait for Orca messages, handle each result independently. No user approval needed for the listed next specs.
 - **Claude has stopped and holds nothing open. Astra is the lead from now on** (user, 14:3x: "codex will handle the rest"). Claude commits and merges nothing until the user calls it back.
 - Orchestrator branch `Pbi-with-love/r1-foundation`. `main` is older (8d0dc67); push only when the user asks.
 - 20 of 34 insights are complete. All specs up to 052, and 055, 055b, 056 and 057, are merged, except the three frontend specs below. The live check of 046, 047 and 057 passed.
@@ -10,7 +13,7 @@ Writer: the lead of the moment (Claude Opus or Astra). A new lead starts here. H
 - The user's demo runs on ports 3100 and 4100 with the database `education_online_demo`; it serves this worktree. One browser, server or test database per agent: never use another agent's.
 
 ## Tasks
-User allows up to three concurrent specs. Run 058 and 059 together, review each on receipt. Keep 048 after 058 because both change notes and admin. Then 053 and 054 in dependency order. Keep Neon and Hydrogen for all UI changes.
+Review 058 and 060 separately. Resolve any 059 suite failures in one round. Start 048 after 058 merges because both change notes and admin. Then 053 and 054 in dependency order. Keep Neon and Hydrogen for all UI changes.
 1. **058 small faults from the live check and reviews (fe).** Spec `docs/specs/058-fe-live-fixes.md` at `d43c5f7`. Neon and Hydrogen assigned in Orca run `run_40eabee71d91`, task `task_7c75ff2edaa4`. Check the worker report before review and merge. Next is 048.
    - Approved session.tsx for role loss and configurable e2e origins before test freeze. Use E2E_ORIGIN=http://127.0.0.1:3158 with the temporary config when verifying 058.
    - Red commit 9882fca. Approved only the optional roomId override in the existing fixturePreview helper outside the red commit. Verify the second room ID and unchanged red test paths at review.
@@ -24,7 +27,7 @@ User allows up to three concurrent specs. Run 058 and 059 together, review each 
 3. **053 weekly goal, challenge, ranking (fe):** `docs/specs/053-fe-challenge-and-ranking.md`. Insights E7, S8. After 048.
 4. **054 study profile, desk, share links (fe):** `docs/specs/054-fe-study-profile.md`. Insights S5, S9, E8, E20. After 053. The text "This is your page" (046) must name the desk.
 5. **059 backend merged** at 381ae48. Independent Astra PASS on 2cd1b6e (71 tests and live two-client check). Sol post-merge backend and contracts task task_08413bcc6f05 uses education_online_test_059 and dedicated Redis 6459/9. Await results.
-   - **060 frontend** docs/specs/060-fe-room-authors.md (61f1822) consumes room:authors-cleared. After 058 merges with configurable test origins, dispatch Neon for 060 alongside 048, then verify live.
+   - **060 frontend** docs/specs/060-fe-room-authors.md (da7ebea) consumes room:authors-cleared. Assigned independently of 058 using a temporary copy of browser tests. Review the original frozen paths and check the temporary copy changed origins only. After merge verify live with two isolated clients on dedicated local stores.
 6. **Live check** of 048, 053 and 054, then `STATUS.md`. Now 20; expected 21 after 048, 23 after 053, 27 after 054. 27 is the ceiling: E4, E10, E13, E14, E15, E16 and E18 need material, keys or decisions that do not exist.
 
 The specs 048, 053 and 054 were written before 046, 047, 051 and 052 were built: check their facts against the code before the build.

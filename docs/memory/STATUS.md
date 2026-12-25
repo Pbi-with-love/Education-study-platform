@@ -3,7 +3,7 @@
 Topic: Education Online
 
 ## In progress
-- 059 post-merge backend and contracts suites assigned to Sol. 060 frontend planned alongside 048 after 058 provides isolated test origins.
+- 059 post-merge backend and contracts suites assigned to Sol. 060 frontend assigned to Neon alongside 058 with separate files and port 3160. Resume details in HANDOFF.md. User requests a shared checkpoint by 5% remaining quota.
 - 058 Neon reports 27 new tests passing before the fixture fix. Typecheck flagged a missing roomId override for the room switch test. Helper fix approved, final gates pending.
 - 058 scope clarified with Neon. Session owns role changes. Mock CORS origins must match Playwright on port 3158 for the full suite.
 - 2026-12-25 — Astra took over at c1a772f. Spec 058 (d43c5f7) assigned to Neon and Hydrogen in task_7c75ff2edaa4. Verification pending. 20 of 34 insights complete.
