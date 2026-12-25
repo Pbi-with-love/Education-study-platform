@@ -51,7 +51,6 @@ export const PasswordField: React.FC<PasswordFieldProps> = ({
             type="button"
             variant="ghost"
             size="icon"
-            aria-pressed={showPassword}
             title={toggleLabel}
             onMouseDown={(event) => {
               if (document.activeElement === inputRef.current) {
