@@ -76,29 +76,27 @@ export function useSharing() {
   const sharing = sharingQuery.data?.sharing;
   const buddiesOn = buddiesQuery.data?.buddies.on;
 
+  // The four switches and the fifth load and fail on their own: switching off must stay possible.
   const sharingFailed = sharingQuery.isError && sharing === undefined;
   const buddiesFailed = buddiesQuery.isError && buddiesOn === undefined;
-  const isError = sharingFailed || buddiesFailed;
-  const isReady = sharing !== undefined && buddiesOn !== undefined;
-  const loadError = sharingFailed ? sharingQuery.error : buddiesQuery.error;
-
-  const refetch = useCallback(async () => {
-    await Promise.all([
-      sharingFailed ? sharingQuery.refetch() : Promise.resolve(),
-      buddiesFailed ? buddiesQuery.refetch() : Promise.resolve(),
-    ]);
-  }, [buddiesFailed, buddiesQuery, sharingFailed, sharingQuery]);
 
   return {
     sharing,
     buddiesOn,
-    isReady,
-    isError,
-    isFetching: sharingQuery.isFetching || buddiesQuery.isFetching,
-    loadErrorMessage: isError ? toLoadMessage(loadError) : '',
+    sharingLoad: {
+      failed: sharingFailed,
+      isFetching: sharingQuery.isFetching,
+      message: sharingFailed ? toLoadMessage(sharingQuery.error) : '',
+      retry: () => void sharingQuery.refetch(),
+    },
+    buddiesLoad: {
+      failed: buddiesFailed,
+      isFetching: buddiesQuery.isFetching,
+      message: buddiesFailed ? toLoadMessage(buddiesQuery.error) : '',
+      retry: () => void buddiesQuery.refetch(),
+    },
     pendingKeys,
     saveError,
     toggle,
-    refetch,
   };
 }

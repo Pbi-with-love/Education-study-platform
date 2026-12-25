@@ -71,6 +71,13 @@ describe('Spec 046: suggestions', () => {
     expect(screen.queryByText(NEXT_LINE)).not.toBeInTheDocument();
   });
 
+  it.each(['off', 'not_sharing', 'no_topics'] as const)('explains %s without a next date', async (reason) => {
+    buddies = { reason, people: [], nextAt: null };
+    open();
+    expect(await screen.findByRole('link', { name: /What I share|Choose topics/ })).toBeInTheDocument();
+    expect(screen.queryByText(/New suggestions from/)).not.toBeInTheDocument();
+  });
+
   it.each([NEXT, null])('says nobody to suggest, with nextAt %s', async (nextAt) => {
     buddies = { reason: 'none', people: [], nextAt };
     open();

@@ -181,7 +181,7 @@ export interface EmptySuggestionsResult {
   nextLine: string | null;
 }
 
-function formatDateLabel(iso: string): string {
+export function formatDateLabel(iso: string): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return iso;
   return date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });

@@ -54,7 +54,13 @@ export const NoteCard: React.FC<NoteCardProps> = ({
       data-note-id={noteId}
       className="glass rounded-2xl p-4 md:p-6 space-y-3"
     >
-      {header}
+      {/* With a header the menu sits beside it, so its 44 px do not push the lines apart. */}
+      {header && (
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0 flex-1">{header}</div>
+          {menu && <div className="shrink-0">{menu}</div>}
+        </div>
+      )}
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0 flex-1 space-y-2">
           <p className="text-sm text-fg max-w-prose whitespace-pre-wrap break-words">
@@ -70,7 +76,7 @@ export const NoteCard: React.FC<NoteCardProps> = ({
             </Button>
           )}
         </div>
-        {menu && <div className="shrink-0">{menu}</div>}
+        {!header && menu && <div className="shrink-0">{menu}</div>}
       </div>
 
       {question && (
@@ -79,7 +85,10 @@ export const NoteCard: React.FC<NoteCardProps> = ({
         </p>
       )}
 
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-fg-muted">
+      {/* The 44 px of the name links must not count as space around the line. */}
+      <div
+        className={`flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-fg-muted ${header ? '-my-3' : ''}`}
+      >
         <p className="flex flex-wrap items-center gap-x-1">
           <PersonLink userId={contributor.userId} name={author} className="my-0 py-0" /> said this on{' '}
           {formatSaidAt(saidAt)}

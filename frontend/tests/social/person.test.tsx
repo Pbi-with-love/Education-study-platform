@@ -69,19 +69,25 @@ describe('Spec 046: the page of one person', () => {
   });
 
   it('is the same HTML for someone who removed me and someone who shares nothing', async () => {
-    // The contract answers both alike: nothing but canFollow false and no counts.
-    profile = { canFollow: false, counts: null };
-    const html = async () => {
+    const html = async (answer: object) => {
+      stub.setRoute('GET', PERSON, { status: 200, body: { ok: true, profile: answer } });
       const view = await open();
       await name();
-      expect(screen.getByText(CANNOT)).toBeInTheDocument();
       const content = screen.getByRole('main').innerHTML.replace(/radix-[^"]+|_r_[^"]+/g, 'id')
         // The page fade of the shell is at whatever step the moment finds it.
         .replace(/ style="opacity: [^"]*"/g, '');
       view.unmount();
       return content;
     };
-    expect(await html()).toBe(await html());
+    // The server answers both alike (policy.ts). The extra fields stand for a server that would
+    // tell them apart: the page must not show it.
+    const hidden = makeSocialProfile({ canFollow: false, counts: null }).profile;
+    const removedMe = await html({ ...hidden, removedMe: true });
+    const sharesNothing = await html({ ...hidden, sharesNothing: true });
+    expect(removedMe).toContain('follow this person right now.');
+    expect(removedMe).toBe(sharesNothing);
+    // And the comparison does see a difference where there is one.
+    expect(await html(makeSocialProfile().profile)).not.toBe(removedMe);
   });
 
   it('shows the own page with the copy and settings actions and no menu', async () => {
@@ -236,6 +242,31 @@ describe('Spec 046: the page of one person', () => {
     expect(within(dialog).getByText(WARNING)).toBeInTheDocument();
     await user.click(within(dialog).getByRole('button', { name: "Don't allow" }));
     expect(await screen.findByText(`You don't let ${MAYA} follow you.`)).toBeInTheDocument();
+  });
+
+  it.each([
+    ['unfollow', 'DELETE', FOLLOWING, { isFollowing: true }],
+    ['remove', 'DELETE', FOLLOWERS, {}],
+    ['allow', 'DELETE', REMOVED, { isRemoved: true }],
+  ] as const)('shows why %s was refused and loads again', async (command, method, path, state) => {
+    const user = userEvent.setup();
+    profile = state;
+    stub.setRoute(method, path, refuse(429, 'RATE_LIMITED'));
+    await open();
+    await name();
+    if (command === 'remove') {
+      await openMenu(user);
+      await user.click(screen.getByRole('menuitem', { name: "Don't let them follow me" }));
+      const dialog = await screen.findByRole('dialog');
+      await user.click(within(dialog).getByRole('button', { name: "Don't allow" }));
+    } else {
+      const label = command === 'allow' ? 'Allow again' : 'Unfollow';
+      await user.click(screen.getByRole('button', { name: label }));
+    }
+    // A refused remove says it in the dialog and on the page behind it.
+    expect((await screen.findAllByText(/Too many tries/)).length).toBeGreaterThan(0);
+    await waitFor(() => expect(count('GET', PERSON)).toBeGreaterThan(1));
+    expect(screen.queryByText('Raw server text')).not.toBeInTheDocument();
   });
 
   it.each([

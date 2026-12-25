@@ -171,6 +171,20 @@ for (const [suffix, makeState] of STATES) {
   });
 }
 
+test('axe is clean with the menu open and with the dialog of the person page', async ({ page }) => {
+  await installSocialMock(page, filledSocialState());
+  for (const size of [DESKTOP, PHONE]) {
+    await page.setViewportSize(size);
+    await page.goto(`/people/${socialSam.userId}`);
+    await page.getByRole('button', { name: `Actions for ${socialSam.displayName}` }).click();
+    await expect(page.getByRole('menu')).toBeVisible();
+    await assertSound(page);
+    await page.getByRole('menuitem').first().click();
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await assertSound(page);
+  }
+});
+
 test('a long name is cut with the full one in title', async ({ page }) => {
   await installSocialMock(page, longSocialState());
   await page.setViewportSize(PHONE);

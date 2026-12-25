@@ -16,7 +16,7 @@ export function PersonRow({
   isStacked?: boolean;
 }) {
   return (
-    <li data-row className={`flex items-center gap-3 py-3 first:pt-0 last:pb-0 ${isStacked ? 'flex-wrap sm:flex-nowrap' : ''}`}>
+    <li data-row className={`flex gap-3 py-3 first:pt-0 last:pb-0 ${isStacked ? 'flex-wrap items-start sm:flex-nowrap sm:items-center' : 'items-center'}`}>
       <PersonAvatar person={person} />
       <div className="min-w-0 flex-1">
         <p className="text-sm">

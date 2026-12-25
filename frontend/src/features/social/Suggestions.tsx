@@ -27,7 +27,7 @@ export function Suggestions() {
     rows.expect(userId, message);
     const result = await run(command, userId);
     if (result && !result.ok) {
-      rows.keep();
+      rows.keep(userId);
       setError({ userId, message: result.message });
     }
     return result;
