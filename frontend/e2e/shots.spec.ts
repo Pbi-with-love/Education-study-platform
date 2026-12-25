@@ -20,6 +20,7 @@ import {
   fixtureUserProfile,
 } from '../tests/helpers/fixtures';
 import { PREVIEW_MARKER, joinFromLobby } from './helpers/entry';
+import { emptyBoardState, filledBoardState, installBoardMock, longBoardState } from './helpers/board';
 import { installAdminApi } from './helpers/admin';
 import { installFakeSocketIo } from './helpers/fake-socket-io';
 import { installMockApi } from './helpers/mock-api';
@@ -1045,6 +1046,77 @@ test.describe('Screenshots of the admin pages (Spec 056)', () => {
     await page.goto('/explore');
     await expect(page.getByRole('heading', { name: 'This account is suspended' })).toBeVisible();
     await captureSizes(page, 'suspended', true, undefined, ADMIN_SIZES);
+  });
+});
+
+test.describe('Screenshots of the question board (Spec 047)', () => {
+  test.skip(!SHOTS_DIR, 'Set SHOTS_DIR to capture screenshots');
+  const BOARD_SIZES = [
+    { width: 1440, height: 900 },
+    { width: 1024, height: 768 },
+    { width: 375, height: 812 },
+  ];
+
+  test.beforeEach(async ({ page }) => {
+    await disableAnimations(page);
+    await installMockApi(page);
+    await installFakeSocketIo(page);
+    await page.route('http://127.0.0.1:4999/api/auth/refresh', (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        headers: {
+          'access-control-allow-origin': 'http://127.0.0.1:3100',
+          'access-control-allow-credentials': 'true',
+        },
+        body: JSON.stringify({ ok: true, accessToken: 'shots-token', user: fixtureUser }),
+      }),
+    );
+  });
+
+  const PAGES = [
+    ['board', '/board'],
+    ['board-question', '/board/11111111-1111-4111-8111-111111111111'],
+    ['board-mine', '/board/mine'],
+  ] as const;
+
+  for (const [base, url] of PAGES) {
+    for (const [suffix, makeState] of [
+      ['', filledBoardState],
+      ['-empty', emptyBoardState],
+      ['-long', longBoardState],
+    ] as const) {
+      const name = `${base}${suffix}`;
+      test(name, async ({ page }) => {
+        test.skip(!shouldRun(name));
+        const state = makeState();
+        await installBoardMock(page, state);
+        await page.goto(url);
+        await expect(page.getByRole('main')).toBeVisible();
+        await expect(page.getByText('Loading questions.')).toHaveCount(0);
+        await expect(page.getByText('Loading question.')).toHaveCount(0);
+        await captureSizes(page, name, true, undefined, BOARD_SIZES);
+      });
+    }
+  }
+
+  test('board-publish', async ({ page }) => {
+    test.skip(!shouldRun('board-publish'));
+    await installBoardMock(page, filledBoardState());
+    await page.goto('/board/mine');
+    await page.getByRole('button', { name: 'Put on the board' }).first().click();
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await captureSizes(page, 'board-publish', false, undefined, BOARD_SIZES);
+  });
+
+  test('board-covered', async ({ page }) => {
+    test.skip(!shouldRun('board-covered'));
+    const state = filledBoardState();
+    state.questions = [state.questions[2]];
+    await installBoardMock(page, state);
+    await page.goto('/board');
+    await expect(page.getByText('Reported by several people.')).toBeVisible();
+    await captureSizes(page, 'board-covered', true, undefined, BOARD_SIZES);
   });
 });
 

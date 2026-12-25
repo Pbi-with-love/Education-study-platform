@@ -19,6 +19,7 @@ import {
   fixtureUserMetrics,
   fixtureUserProfile,
 } from '../../tests/helpers/fixtures';
+import { emptyBoardState, installBoardMock } from './board';
 import { installSocialMock } from './social';
 
 export interface MockApiOptions {
@@ -73,6 +74,7 @@ export async function installMockApi(page: Page, options: MockApiOptions = {}) {
     group_session_started: true,
     group_invited: true,
     note_public_asked: true,
+    board_question_answered: true,
   };
 
   // Deterministic external assets so screenshots never depend on network/CDN
@@ -365,4 +367,5 @@ export async function installMockApi(page: Page, options: MockApiOptions = {}) {
   });
 
   await installSocialMock(page);
+  await installBoardMock(page, emptyBoardState());
 }
