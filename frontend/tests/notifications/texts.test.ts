@@ -155,15 +155,25 @@ describe('describeNotification', () => {
     expect(noPlace.href).toBeNull();
   });
 
-  it('falls back cleanly for note_public_asked (spec 041) and any future unknown type', () => {
+  it('describes note_public_asked with exact text, route and toast, and falls back for future unknown types', () => {
     const noteAsked = describeNotification(
-      makeNotification({ type: 'note_public_asked', actor: ACTOR, room: ROOM, group: GROUP }),
+      makeNotification({ type: 'note_public_asked', actor: ACTOR, room: null, group: null, noteId: 'note-1' }),
     );
     expect(noteAsked).toEqual({
-      text: 'Something new for you.',
-      href: null,
-      icon: 'unknown',
-      toast: false,
+      text: 'Sam Rivera asks to make your words public.',
+      href: '/notes?tab=about-me',
+      icon: 'note_public_asked',
+      toast: true,
+    });
+
+    const deletedActor = describeNotification(
+      makeNotification({ type: 'note_public_asked', actor: null, room: null, group: null, noteId: 'note-1' }),
+    );
+    expect(deletedActor).toEqual({
+      text: 'Deleted user asks to make your words public.',
+      href: '/notes?tab=about-me',
+      icon: 'note_public_asked',
+      toast: true,
     });
 
     const futureType: Notification = {
@@ -179,13 +189,14 @@ describe('describeNotification', () => {
     });
   });
 
-  it('lists the five spec 040 notification setting types with exact labels', () => {
+  it('lists the six notification setting types with exact labels', () => {
     expect(NOTIFICATION_SETTING_ITEMS).toEqual([
       { type: 'mention', label: 'Someone mentions me' },
       { type: 'question_answered', label: 'Someone answers my question' },
       { type: 'answer_accepted', label: 'My answer is accepted' },
       { type: 'group_session_started', label: 'A group of mine starts studying' },
       { type: 'group_invited', label: 'Someone invites me to a group' },
+      { type: 'note_public_asked', label: 'Someone asks to make my words public' },
     ]);
   });
 
