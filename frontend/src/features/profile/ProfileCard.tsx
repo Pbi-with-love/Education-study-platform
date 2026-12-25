@@ -20,6 +20,7 @@ interface ProfileCardProps {
   isRetryingMetrics?: boolean;
   onEditClick?: () => void;
   onSettingsClick?: () => void;
+  onAdminClick?: () => void;
 }
 
 const ProfileCard: React.FC<ProfileCardProps> = ({
@@ -34,6 +35,7 @@ const ProfileCard: React.FC<ProfileCardProps> = ({
   isRetryingMetrics = false,
   onEditClick,
   onSettingsClick,
+  onAdminClick,
 }) => {
   const stats = [
     { label: 'Streak', stat: streak },
@@ -81,7 +83,7 @@ const ProfileCard: React.FC<ProfileCardProps> = ({
         </Button>
       )}
 
-      {(onEditClick || onSettingsClick) && (
+      {(onEditClick || onSettingsClick || onAdminClick) && (
         <div className="flex flex-col gap-2">
           {onEditClick && (
             <Button type="button" variant="default" onClick={onEditClick} className="w-full">
@@ -96,6 +98,16 @@ const ProfileCard: React.FC<ProfileCardProps> = ({
               className="w-full md:hidden"
             >
               Settings
+            </Button>
+          )}
+          {onAdminClick && (
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={onAdminClick}
+              className="w-full md:hidden"
+            >
+              Admin
             </Button>
           )}
         </div>

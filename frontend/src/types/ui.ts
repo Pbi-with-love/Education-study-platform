@@ -7,5 +7,6 @@ export type ScreenId =
   | 'study'
   | 'summary'
   | 'settings'
+  | 'admin'
   | 'onboarding';
 export type AuthMode = 'login' | 'register';

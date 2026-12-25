@@ -1,5 +1,5 @@
-import React, { useEffect, useRef } from 'react';
-import { Zap } from 'lucide-react';
+import React, { lazy, Suspense, useEffect, useRef } from 'react';
+import { LoaderCircle, Zap } from 'lucide-react';
 import { Navigate, Outlet, Route, Routes, matchPath, useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
 import { toast } from 'sonner';
 import { Button } from '../components/ui/button';
@@ -18,6 +18,7 @@ import Profile from '../pages/Profile';
 import SessionSummary from '../pages/SessionSummary';
 import Settings from '../pages/Settings';
 import { AppShell } from './layout';
+import { ADMIN_PATHS } from './adminPaths';
 import { useSession } from './session';
 import type { AuthMode } from '../types/ui';
 
@@ -146,6 +147,7 @@ const ProfileRoute: React.FC = () => {
       currentUser={currentUser}
       onOpenSummary={(sessionId) => navigate(`/sessions/${encodeURIComponent(sessionId)}/summary`)}
       onOpenSettings={() => navigate('/settings')}
+      onOpenAdmin={currentUser?.role === 'admin' ? () => void navigate('/admin') : undefined}
     />
   );
 };
@@ -277,6 +279,42 @@ const NotFound: React.FC = () => {
   );
 };
 
+const AdminLoadBroken: React.FC = () => (
+  <div className="p-4 md:p-6">
+    <Card className="space-y-4">
+      <p role="alert" className="text-sm text-fg-muted">
+        Could not load this. Try again.
+      </p>
+      {/* A failed lazy import is remembered, so only a reload tries again. */}
+      <Button type="button" variant="secondary" onClick={() => window.location.reload()}>
+        Try again
+      </Button>
+    </Card>
+  </div>
+);
+
+const AdminPages = lazy(() =>
+  import('./AdminPages').catch(() => ({ default: AdminLoadBroken })),
+);
+
+const AdminGate: React.FC = () => {
+  const { currentUser } = useSession();
+  if (currentUser?.role !== 'admin') return <NotFound />;
+
+  return (
+    <Suspense
+      fallback={
+        <div className="min-h-32 flex items-center justify-center gap-2 p-4 text-sm text-fg-muted">
+          <LoaderCircle size={20} className="animate-spin text-primary" aria-hidden="true" />
+          Loading...
+        </div>
+      }
+    >
+      <AdminPages />
+    </Suspense>
+  );
+};
+
 export const AppRouter: React.FC = () => (
   <Routes>
     <Route element={<AppShell />}>
@@ -294,6 +332,11 @@ export const AppRouter: React.FC = () => (
         <Route path="/sessions/:sessionId/summary" element={<SessionSummaryRoute />} />
         <Route path="/rooms" element={null} />
         <Route path="/rooms/:roomId" element={null} />
+      </Route>
+      <Route element={<AdminGate />}>
+        {ADMIN_PATHS.map((path) => (
+          <Route key={path} path={path} element={null} />
+        ))}
       </Route>
       <Route path="*" element={<NotFound />} />
     </Route>

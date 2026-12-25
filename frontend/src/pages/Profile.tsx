@@ -27,6 +27,7 @@ interface ProfileProps {
   currentUser: AuthUser | null;
   onOpenSummary?: (sessionId: string) => void;
   onOpenSettings?: () => void;
+  onOpenAdmin?: () => void;
 }
 
 const EMPTY_FORM: EditProfileForm = {
@@ -45,7 +46,7 @@ function queryState(data: unknown, isFetched: boolean): QueryState {
   return isFetched ? 'failed' : 'loading';
 }
 
-const Profile: React.FC<ProfileProps> = ({ currentUser, onOpenSummary, onOpenSettings }) => {
+const Profile: React.FC<ProfileProps> = ({ currentUser, onOpenSummary, onOpenSettings, onOpenAdmin }) => {
   const queryClient = useQueryClient();
 
   const profileQuery = useQuery(userProfileQueryOptions);
@@ -188,6 +189,7 @@ const Profile: React.FC<ProfileProps> = ({ currentUser, onOpenSummary, onOpenSet
                   : undefined
               }
               onSettingsClick={onOpenSettings}
+              onAdminClick={onOpenAdmin}
             />
           )}
 
