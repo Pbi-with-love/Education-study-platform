@@ -115,7 +115,7 @@ export const NotificationBell: React.FC = () => {
         </Button>
       </SheetTrigger>
       <SheetContent side="right" className="w-full sm:max-w-md p-0 gap-0 overflow-hidden">
-        <div className="px-4 sm:px-6 pt-4 pb-3 border-b border-line pr-16">
+        <div className="min-h-20 px-4 sm:px-6 py-4 pr-16 border-b border-line flex items-center">
           <SheetTitle>Notifications</SheetTitle>
           <SheetDescription className="sr-only">Your recent notifications</SheetDescription>
         </div>
@@ -123,7 +123,7 @@ export const NotificationBell: React.FC = () => {
           <Link
             to="/settings#notifications"
             onClick={() => setOpen(false)}
-            className="inline-flex items-center min-h-11 px-2 rounded-xl text-sm font-bold text-primary hover:bg-surface-2 active:bg-surface-3"
+            className="-ml-2 inline-flex items-center min-h-11 px-2 rounded-xl text-sm font-bold text-primary hover:bg-surface-2 active:bg-surface-3"
           >
             Notification settings
           </Link>
