@@ -169,3 +169,46 @@ export const suspendCommand = (name: string, isChange: boolean) => ({
   texts: { INVALID_TARGET: "Admins can't be suspended. Take the role away first." },
   closeOn: { REPORT_NOT_FOUND: REPORT_GONE, USER_NOT_FOUND: 'This account no longer exists.' },
 });
+
+export type RoleCommand = 'grant' | 'revoke' | 'lift';
+
+/** The words of a command on a person, and what its answers lead to. */
+export function personCommand(action: RoleCommand, name: string, isMe: boolean) {
+  const closeOn = { USER_NOT_FOUND: 'This account no longer exists.' };
+  if (action === 'grant') {
+    return {
+      title: `Make ${name} an admin?`,
+      text: ['They can read every report, look into every room, suspend people and make other admins.'],
+      confirmLabel: 'Make admin',
+      busyLabel: 'Saving...',
+      destructive: false,
+      command: {
+        success: `${name} is an admin now.`,
+        texts: { INVALID_STATE: "A suspended account can't become an admin. Lift the suspension first." },
+        closeOn,
+      },
+    };
+  }
+  if (action === 'revoke') {
+    return {
+      title: isMe ? 'Give up your admin role?' : `Take the admin role from ${name}?`,
+      text: [],
+      confirmLabel: 'Take role away',
+      busyLabel: 'Saving...',
+      destructive: true,
+      command: {
+        success: `${name} is no longer an admin.`,
+        texts: { LAST_ADMIN: 'This is the only admin. Make someone else an admin first.' },
+        closeOn,
+      },
+    };
+  }
+  return {
+    title: `Lift the suspension of ${name}?`,
+    text: [],
+    confirmLabel: 'Lift suspension',
+    busyLabel: 'Lifting...',
+    destructive: false,
+    command: { success: `${name} can use Nexus again.`, closeOn },
+  };
+}

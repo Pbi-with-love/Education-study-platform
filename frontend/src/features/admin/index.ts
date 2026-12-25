@@ -15,3 +15,4 @@ export { SuspendDialog } from './SuspendDialog';
 export { PersonAvatar } from './PersonAvatar';
 export { FoldedText } from './FoldedText';
 export type { ReportCommand } from './ReportList';
+export { PeopleList } from './PeopleList';
