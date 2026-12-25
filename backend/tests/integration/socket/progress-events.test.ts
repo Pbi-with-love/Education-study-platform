@@ -62,15 +62,15 @@ const same = (iso: unknown, date: Date) => {
 test('create, join, repeated join, viewer and second tab', async () => {
   const r = await room();
   const owner = r.owner.user.id;
-  expect(await r.list()).toEqual([['session.joined', owner]]);
-  const [created] = await r.events();
+  expect(await r.list()).toEqual([['session.started', owner], ['session.joined', owner]]);
+  const [, created] = await r.events();
   expect(created).toMatchObject({ room_id: r.roomId, session_id: r.sessionId });
   expect(Object.keys(created.payload)).toEqual(['joinedAt']);
   same(created.payload.joinedAt, (await r.stays(r.owner))[0].joined_at);
 
   expect((await r.ask('room:join')).ok).toBe(true);
   await r.join(r.owner);
-  expect(await r.list()).toHaveLength(1);
+  expect(await r.list()).toHaveLength(2);
 
   const member = await register();
   await r.join(member);
@@ -79,7 +79,8 @@ test('create, join, repeated join, viewer and second tab', async () => {
   await r.ask('room:join', {}, tab);
   await r.ask('room:join', {}, tab);
   await r.ask('room:join', {}, await r.socketOf(member));
-  expect(await r.list()).toEqual([['session.joined', owner], ['session.joined', member.user.id]]);
+  expect(await r.list()).toEqual(
+    [['session.started', owner], ['session.joined', owner], ['session.joined', member.user.id]]);
 
   // A member who is not in the session and only watches.
   const viewer = await register();
@@ -131,8 +132,8 @@ test('the stale job writes session.left with the last confirmed time, and sessio
   await runJob('attendance');
   await runJob('attendance');
   const events = await r.events();
-  expect(events.map((e) => e.type)).toEqual(['session.joined', 'session.left', 'session.ended']);
-  same(events[1].payload.leftAt, (await r.stays(r.owner))[0].left_at);
+  expect(events.map((e) => e.type)).toEqual(['session.started', 'session.joined', 'session.left', 'session.ended']);
+  same(events[2].payload.leftAt, (await r.stays(r.owner))[0].left_at);
 });
 
 test('kick writes session.left for the removed person', async () => {
@@ -140,7 +141,7 @@ test('kick writes session.left for the removed person', async () => {
   const member = await register();
   await r.join(member);
   await api.patch(r.path + '/members/' + member.user.id).set(r.owner.auth).send({ action: 'kick' }).expect(200);
-  expect((await r.list()).slice(2)).toEqual([['session.left', member.user.id]]);
+  expect((await r.list()).slice(3)).toEqual([['session.left', member.user.id]]);
 });
 
 test('closing the room writes one session.left per open stay and one session.ended', async () => {
@@ -148,12 +149,12 @@ test('closing the room writes one session.left per open stay and one session.end
   const member = await register();
   await r.join(member);
   await api.post(r.path + '/close').set(r.owner.auth).expect(200);
-  const after = (await r.list()).slice(2);
+  const after = (await r.list()).slice(3);
   expect(after).toEqual(expect.arrayContaining(
     [['session.left', r.owner.user.id], ['session.left', member.user.id], ['session.ended', null]]));
   expect(after).toHaveLength(3);
   await api.post(r.path + '/close').set(r.owner.auth);
-  expect(await r.list()).toHaveLength(5);
+  expect(await r.list()).toHaveLength(6);
 });
 
 test('a completed focus cycle writes one event; breaks, cancels and refused commands none', async () => {
@@ -174,7 +175,7 @@ test('a completed focus cycle writes one event; breaks, cancels and refused comm
   expect((await timer('start', { cycleType: 'short_break' })).ok).toBe(true);
   await r.due();
   await runJob('timer');
-  expect((await r.list()).map(([type]) => type)).toEqual(['session.joined', 'session.joined']);
+  expect((await r.list()).map(([type]) => type)).toEqual(['session.started', 'session.joined', 'session.joined']);
 
   expect((await timer('start')).ok).toBe(true);
   await r.due();
@@ -196,7 +197,7 @@ test('a due focus cycle completed by the end of the session writes focus.complet
   await r.due();
   await r.ask('room:leave');
   expect((await r.list()).map(([type]) => type).sort())
-    .toEqual(['focus.completed', 'session.ended', 'session.joined', 'session.left']);
+    .toEqual(['focus.completed', 'session.ended', 'session.joined', 'session.left', 'session.started']);
 });
 
 async function rejecting(sql: string, work: () => Promise<void>) {
@@ -244,7 +245,8 @@ test('when the change fails, there is no event', async () => {
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION reject_test()`, async () => {
     await r.leave(member).expect(500);
   });
-  expect((await r.list()).map(([type]) => type)).toEqual(['session.joined', 'session.joined']);
+  expect((await r.list()).map(([type]) => type))
+    .toEqual(['session.started', 'session.joined', 'session.joined']);
 });
 
 test('the events job runs every second', () => {

@@ -59,7 +59,10 @@ test('scan all peers, private tabs and acceptance of self answer', async () => {
     expect(updates).toHaveLength(6);
     expect(updates.at(-1)?.[1]).toMatchObject({ question: { author: null, answerCount: 2, acceptedAnswer: { senderUserId: id } } });
     for (const [event,data] of peer.log) {
-      expect(['question:updated','chat:new','ack']).toContain(event);
+      // Only the person who answered may be told something, and only by notification:new (035).
+      expect(['question:updated','chat:new','ack', ...peer === member ? ['notification:new'] : []]).toContain(event);
+      // The mention in the asker's own, named chat message says who sent it, as chat:new does.
+      if (event === 'notification:new' && (data as {notification:{messageId:string}}).notification.messageId === self.id) continue;
       if (event === 'chat:new' && (data as {id:string}).id === self.id) continue;
       const encoded = JSON.stringify(data,(k,v) => k === 'acceptedAnswer' && v?.messageId === self.id ? null : v);
       for (const secret of [id, accounts[1].credentials.username,'Unique024','unique024.test',asker.socket.id!,tab.socket.id!])
@@ -93,7 +96,9 @@ test('swap only asker, compare ordered observer events, snapshots and HTTP', asy
       };
       const lobby = (await api.get('/api/rooms').set(peer.account.auth).expect(200)).body;
       const current = (r:{id:string}) => r.id === roomId;
-      result.push([peer.log,await get(summary),await get(path+'/access'),lobby.publicRooms.filter(current),
+      // The host answered and may or may not have been told yet; 035 compares that.
+      if (peer !== host) expect(peer.log.filter(([e]) => e === 'notification:new')).toEqual([]);
+      result.push([peer.log.filter(([e]) => e !== 'notification:new'),await get(summary),await get(path+'/access'),lobby.publicRooms.filter(current),
         lobby.history.filter(current),await get('/api/rooms/knowledge-feed'),await get('/api/users/feed')]);
     }
     const ids = new Map<string,number>();

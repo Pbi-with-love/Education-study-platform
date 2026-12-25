@@ -5,11 +5,16 @@ import {
   clientEventSchemas, deleteAccountSchema, createRoomSchema, leaveRoomSchema, loginSchema,
   registerSchema, updateProfileSchema, joinRoomSchema, memberCommandSchema,
   onboardingSchema, reportSchema, refreshSchema, messagesQuerySchema, roomsQuerySchema, previewQuerySchema,
+  notificationsQuerySchema, readNotificationsSchema, notificationSettingsSchema,
   groupMessageSchema, createGroupSchema, updateGroupSchema, groupRoleSchema, groupOwnerSchema, groupInviteSchema, groupMemberParamsSchema,
 } from '../src/index.ts';
 
 const credentials = { email: 'a', password: '12345678' };
 const http = [
+  ['notifications before', notificationsQuerySchema, { before: crypto.randomUUID() }, { before: 'x' }],
+  ['read notifications', readNotificationsSchema, { ids: [crypto.randomUUID()] }, { ids: [] }],
+  ['read all notifications', readNotificationsSchema, { all: true }, { all: false }],
+  ['notification settings', notificationSettingsSchema, { mention: false }, { email: false }],
   ['group chat', groupMessageSchema, { body:'hi', clientMessageId:crypto.randomUUID(), mentionIds:[crypto.randomUUID()] }, { body:'hi' }],
   ['group report', reportSchema, { groupId:crypto.randomUUID(),targetType:'user',targetId:crypto.randomUUID(),reason:'x' },
     { groupId:crypto.randomUUID(),targetType:'question',targetId:crypto.randomUUID(),reason:'x' }],
