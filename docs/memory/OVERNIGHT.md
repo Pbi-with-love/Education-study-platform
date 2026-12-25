@@ -131,3 +131,5 @@ Stretch target 25 of 34 insights by morning, run on the normal cycle without ask
 - 25/12 about 01:20: Antigravity is back (user), so Neon builds 029 and 030; Copilot had finished pieces 1, 3 and 5 of 029. main was pushed to 8d0dc67 with the user's yes. New user rules: at least 5 independent specs at once; tests per spec, then one merge of the batch and one full run.
 - Migration numbers of this batch: 0014 = 055, 0015 = 032, 0016 = 052, 0017 = 033, 0018 = 055b.
 - Later (test only): `rebuild-all.test.ts` line 22 fails when it runs in about the last 42 minutes before 00:00 UTC (seen at 23:23 UTC), because its fixture then spans two UTC days. The code is right; the test needs a fixed time.
+- 25/12: user rule: Codex or Antigravity out of quota -> Claude takes over at once; Claude out too -> pause (CLAUDE.md, Quota).
+- 25/12 02:07: Codex hit its 5-hour limit (reset 06:03); Sonnet took over 034 from Astra's uncommitted code.
