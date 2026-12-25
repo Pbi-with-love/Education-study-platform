@@ -143,6 +143,18 @@ function formatNotePublicAsked(notification: Notification): NotificationPresenta
   };
 }
 
+function formatBoardQuestionAnswered(notification: Notification): NotificationPresentation {
+  const actorName = getActorName(notification);
+  return {
+    text: `${actorName} answered your question on the board.`,
+    href: notification.boardQuestionId
+      ? `/board/${encodeURIComponent(notification.boardQuestionId)}`
+      : null,
+    icon: 'question_answered',
+    toast: false,
+  };
+}
+
 const NOTIFICATION_PRESENTERS: Partial<
   Record<NotificationType, (notification: Notification) => NotificationPresentation>
 > = {
@@ -152,6 +164,7 @@ const NOTIFICATION_PRESENTERS: Partial<
   group_session_started: formatGroupSessionStarted,
   group_invited: formatGroupInvited,
   note_public_asked: formatNotePublicAsked,
+  board_question_answered: formatBoardQuestionAnswered,
 };
 
 export function describeNotification(notification: Notification): NotificationPresentation {
@@ -166,6 +179,7 @@ export const NOTIFICATION_SETTING_ITEMS = [
   { type: 'group_session_started', label: 'A group of mine starts studying' },
   { type: 'group_invited', label: 'Someone invites me to a group' },
   { type: 'note_public_asked', label: 'Someone asks to make my words public' },
+  { type: 'board_question_answered', label: 'Someone answers my question on the board' },
 ] as const satisfies readonly { readonly type: NotificationType; readonly label: string }[];
 
 const FULL_DATE_FORMATTER = new Intl.DateTimeFormat(undefined, {
