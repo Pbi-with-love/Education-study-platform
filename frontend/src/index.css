@@ -198,10 +198,16 @@
   input:-webkit-autofill,
   input:-webkit-autofill:hover,
   input:-webkit-autofill:focus,
-  textarea:-webkit-autofill {
+  input:-webkit-autofill:active,
+  input:autofill,
+  input:autofill:hover,
+  input:autofill:focus,
+  textarea:-webkit-autofill,
+  textarea:autofill {
     -webkit-box-shadow: 0 0 0 1000px var(--color-surface-2) inset;
     box-shadow: 0 0 0 1000px var(--color-surface-2) inset;
     -webkit-text-fill-color: var(--color-fg);
+    color: var(--color-fg);
     caret-color: var(--color-fg);
   }
 }

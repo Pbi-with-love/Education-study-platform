@@ -1,11 +1,14 @@
 import React, { useState } from 'react';
-import { AlertCircle, ArrowLeft, ArrowRight, LoaderCircle, Lock, Mail, Sparkles, User, Zap } from 'lucide-react';
+import { AlertCircle, ArrowLeft, ArrowRight, LoaderCircle, Mail, Sparkles, User } from 'lucide-react';
 import type { RegisterPayload } from '@nexus/contracts';
 import type { AuthMode } from '../types/ui';
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
 import { Label } from '../components/ui/label';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../components/ui/tabs';
+import { AuthBrandMark } from '../features/auth/AuthBrandMark';
+import { PasswordField } from '../features/auth/PasswordField';
+import { StudyRoomIllustration } from '../features/auth/StudyRoomIllustration';
 
 interface LoginFormState {
   email: string;
@@ -56,51 +59,40 @@ const Login: React.FC<LoginProps> = ({
   }
 
   return (
-    <div className="bg-surface text-fg min-h-dvh grid lg:grid-cols-2">
+    <div className="bg-surface text-fg min-h-dvh flex flex-col lg:grid lg:grid-cols-2">
+      {/* Mobile brand header */}
+      <header className="lg:hidden border-t-2 border-t-primary border-b border-b-line bg-surface-1 px-4 py-3">
+        <div className="max-w-md mx-auto flex items-center justify-between">
+          <AuthBrandMark compact />
+        </div>
+      </header>
+
+      {/* Desktop brand & product stage */}
       <section
         data-gradient="field"
-        className="hidden lg:flex flex-col justify-between p-12 relative overflow-hidden border-r border-line bg-gradient-to-br from-primary/15 to-transparent"
+        className="hidden lg:flex flex-col p-12 relative overflow-hidden border-r border-line bg-surface-1 bg-gradient-to-br from-primary/15 to-transparent"
       >
-        <div className="flex items-center gap-3">
-          <div
-            data-gradient="mark"
-            className="size-11 rounded-xl bg-gradient-to-br from-primary to-accent text-primary-ink flex items-center justify-center shrink-0"
-          >
-            <Zap size={20} aria-hidden="true" />
-          </div>
-          <span className="font-display font-bold text-xl text-fg">NEXUS</span>
-        </div>
+        <div className="w-full max-w-xl mx-auto flex-1 flex flex-col justify-between gap-8">
+          <AuthBrandMark />
 
-        <div className="max-w-prose">
-          <p className="text-3xl font-display font-bold text-fg mb-4">
-            Enter your study orbit
-          </p>
-          <p className="text-sm text-fg-muted max-w-prose leading-relaxed">
-            Sign in to your rooms, your dashboard and your profile.
-          </p>
-        </div>
-
-        <div className="space-y-3 max-w-prose">
-          <div className="flex items-start gap-2 text-sm text-fg-muted">
-            <Lock size={16} className="text-fg-muted shrink-0 mt-1" aria-hidden="true" />
-            <p>
-              <span className="font-bold text-fg">Session security.</span>{' '}
-              Access token for services, refresh token in secure cookie.
-            </p>
+          <div className="my-auto py-4">
+            <StudyRoomIllustration />
           </div>
-          <p className="text-sm text-fg-muted">
-            Realtime rooms · Persistent profile · Focused flow
+
+          <p className="text-xl font-display font-bold text-fg max-w-prose">
+            Quiet live rooms with a shared timer and clear goals.
           </p>
         </div>
       </section>
 
-      <main className="flex items-center justify-center p-4 md:p-6 lg:p-12">
-        <div className="w-full max-w-md sm:rounded-2xl sm:bg-surface-1 sm:border sm:border-line sm:p-6 md:p-8">
+      {/* Main auth form */}
+      <main className="flex-1 flex items-start justify-center px-4 pt-6 pb-8 sm:px-6 sm:pt-12 lg:px-12 lg:pt-12 xl:pt-24">
+        <div className="w-full max-w-md sm:rounded-2xl sm:bg-surface-1 sm:border sm:border-line sm:border-t-2 sm:border-t-primary sm:p-8">
           <Button
             type="button"
             variant="ghost"
             onClick={onBack}
-            className="mb-4"
+            className="-ml-4 mb-4"
           >
             <ArrowLeft size={16} aria-hidden="true" />
             Back
@@ -118,12 +110,12 @@ const Login: React.FC<LoginProps> = ({
             <TabsContent value={mode} tabIndex={-1}>
               <div className="mb-6">
                 <h1 className="text-2xl md:text-3xl font-display font-bold text-fg mb-2">
-                  {isRegister ? 'Create your identity' : 'Welcome back'}
+                  {isRegister ? 'Create your account' : 'Welcome back'}
                 </h1>
                 <p className="text-sm text-fg-muted">
                   {isRegister
-                    ? 'Create a focused learner profile and start syncing your study rooms.'
-                    : 'Sign in to continue into your rooms, dashboard, and study streaks.'}
+                    ? 'Join live study rooms and track your sessions.'
+                    : 'Sign in to rejoin your rooms and study sessions.'}
                 </p>
               </div>
 
@@ -143,6 +135,7 @@ const Login: React.FC<LoginProps> = ({
                         <Input
                           id="auth-username"
                           name="username"
+                          autoComplete="username"
                           value={form.username}
                           onChange={handleChange}
                           placeholder="alexrivera"
@@ -164,6 +157,7 @@ const Login: React.FC<LoginProps> = ({
                         <Input
                           id="auth-display-name"
                           name="displayName"
+                          autoComplete="name"
                           value={form.displayName}
                           onChange={handleChange}
                           placeholder="Alex Rivera"
@@ -188,6 +182,7 @@ const Login: React.FC<LoginProps> = ({
                       id="auth-email"
                       type="email"
                       name="email"
+                      autoComplete="email"
                       value={form.email}
                       onChange={handleChange}
                       placeholder="you@example.com"
@@ -197,50 +192,41 @@ const Login: React.FC<LoginProps> = ({
                   </div>
                 </div>
 
-                <div>
-                  <Label htmlFor="auth-password" className="mb-2">
-                    Password
-                  </Label>
-                  <div className="relative">
-                    <Lock
-                      size={18}
-                      className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-fg-subtle"
-                      aria-hidden="true"
-                    />
-                    <Input
-                      id="auth-password"
-                      type="password"
-                      name="password"
-                      value={form.password}
-                      onChange={handleChange}
-                      placeholder="Minimum 8 characters"
-                      className="pl-12"
-                      required
-                    />
-                  </div>
+                <PasswordField
+                  value={form.password}
+                  onChange={handleChange}
+                  isRegister={isRegister}
+                />
+
+                <div className="pt-2">
+                  <Button
+                    type="submit"
+                    variant="default"
+                    size="lg"
+                    disabled={isSubmitting}
+                    className="w-full"
+                  >
+                    {isSubmitting && (
+                      <LoaderCircle
+                        size={16}
+                        className="animate-spin motion-reduce:animate-none shrink-0"
+                        aria-hidden="true"
+                      />
+                    )}
+                    {isSubmitting ? 'Please wait...' : isRegister ? 'Create account' : 'Sign in'}
+                    {!isSubmitting && <ArrowRight size={18} aria-hidden="true" />}
+                  </Button>
                 </div>
 
                 {errorMessage && (
                   <div
                     role="alert"
-                    className="bg-danger-tint text-danger rounded-xl p-3 flex items-center gap-2 text-sm"
+                    className="w-full bg-danger-tint text-danger rounded-xl px-3 py-2 flex items-center gap-2 text-sm"
                   >
                     <AlertCircle size={16} className="shrink-0" aria-hidden="true" />
                     <span>{errorMessage}</span>
                   </div>
                 )}
-
-                <Button
-                  type="submit"
-                  variant="default"
-                  size="lg"
-                  disabled={isSubmitting}
-                  className="w-full"
-                >
-                  {isSubmitting && <LoaderCircle size={16} className="animate-spin shrink-0" aria-hidden="true" />}
-                  {isSubmitting ? 'Please wait...' : isRegister ? 'Create account' : 'Sign in'}
-                  {!isSubmitting && <ArrowRight size={18} aria-hidden="true" />}
-                </Button>
               </form>
             </TabsContent>
           </Tabs>
