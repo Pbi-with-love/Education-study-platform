@@ -321,7 +321,7 @@ describe('features/room RoomProvider integration (<App />)', () => {
 
     stub.setRoute('POST', '/api/auth/refresh', {
       status: 403,
-      body: { ok: false, code: 'SUSPENDED', message: 'Your account is suspended.' },
+      body: { ok: false, code: 'FORBIDDEN_TEST', message: 'Your account is suspended.' },
     });
 
     await act(async () => {
