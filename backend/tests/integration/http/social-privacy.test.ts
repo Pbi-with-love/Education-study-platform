@@ -23,6 +23,28 @@ test('removed and silent profiles and refusals are identical',async()=>{
   expect((await follow(a,b).expect(403)).body).toEqual(denied);
 });
 
+test('removed is private to the owner while other social reads still hide suspended accounts', async () => {
+  const owner = await register(), target = await register(), other = await register();
+  for (const account of [owner, target, other]) await share(account, all).expect(200);
+  await follow(owner, target).expect(200);
+  await follow(target, other).expect(200);
+  await follow(target, owner).expect(200);
+  await del(owner, 'followers', target).expect(200);
+  const before = await get(owner, 'removed');
+  expect(before.people).toMatchObject([{ person: { userId: target.user.id } }]);
+  expect((await get(owner, 'following')).people).toHaveLength(1);
+  expect((await get(other, 'followers')).people).toHaveLength(1);
+  await db.query("UPDATE users SET status='suspended' WHERE id=$1", [target.user.id]);
+  expect((await get(owner, 'following')).people).toEqual([]);
+  expect((await get(other, 'followers')).people).toEqual([]);
+  await api.get(base + 'people/' + target.user.id).set(owner.auth).expect(404);
+  expect((await get(other, 'removed')).people).toEqual([]);
+  expect(await get(owner, 'removed')).toEqual(before);
+  await db.query("UPDATE users SET status='active' WHERE id=$1", [target.user.id]);
+  await api.delete('/api/users/me').set(target.auth).send({ password: 'password' }).expect(200);
+  expect((await get(owner, 'removed')).people).toEqual([]);
+});
+
 async function study(a:Account,id:string,n:number){
   await db.query(`WITH s AS (INSERT INTO room_sessions(room_id,ended_at)
     SELECT $2,clock_timestamp() FROM generate_series(1,$3) RETURNING id,room_id)
