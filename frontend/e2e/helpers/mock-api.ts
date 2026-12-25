@@ -6,7 +6,9 @@ import {
   fixtureLastSession,
   fixtureLobby,
   fixtureOnboarding,
+  fixtureOtherUser,
   fixturePreview,
+  fixturePublicRoom,
   fixtureTopics,
   fixtureSessionSummary,
   fixtureSkillTree,
@@ -32,6 +34,37 @@ const BANNER_SVG =
 export async function installMockApi(page: Page, options: MockApiOptions = {}) {
   let loggedIn = false;
   let onboardingState = structuredClone(fixtureOnboarding.onboarding);
+  let createdRoom = fixturePublicRoom;
+  let inviteCounter = 0;
+  let invites: { id: string; code: string; expiresAt: string }[] = [];
+  let moderators = [
+    {
+      userId: fixtureOtherUser.id,
+      username: fixtureOtherUser.username,
+      displayName: fixtureOtherUser.displayName,
+      avatarUrl: fixtureOtherUser.avatarUrl,
+    },
+  ];
+  let banned = [
+    {
+      userId: 'user-banned-1',
+      username: 'banneduser',
+      displayName: 'Banned Learner',
+      avatarUrl: null,
+    },
+  ];
+  const reports = [
+    {
+      id: 'rep-1',
+      targetType: 'question' as const,
+      targetId: 'q-anon-e2e',
+      reason: 'Spam',
+      content: 'Off-topic anonymous question',
+      isAnonymous: true,
+      reportedUser: null,
+      createdAt: '2026-12-20T10:15:00.000Z',
+    },
+  ];
 
   // Deterministic external assets so screenshots never depend on network/CDN
   await page.route('https://api.dicebear.com/**', (route) =>
@@ -64,7 +97,7 @@ export async function installMockApi(page: Page, options: MockApiOptions = {}) {
         headers: {
           'access-control-allow-origin': 'http://127.0.0.1:3100',
           'access-control-allow-credentials': 'true',
-          'access-control-allow-methods': 'GET,POST,PUT,DELETE,OPTIONS',
+          'access-control-allow-methods': 'GET,POST,PUT,PATCH,DELETE,OPTIONS',
           'access-control-allow-headers': 'Content-Type,Authorization',
         },
       });
@@ -196,11 +229,66 @@ export async function installMockApi(page: Page, options: MockApiOptions = {}) {
       return json(200, fixtureUserFeed);
     }
 
+    if (method === 'POST' && path === '/api/rooms') {
+      const body = (req.postDataJSON() ?? {}) as Record<string, unknown>;
+      const visibility = body.visibility === 'private' ? 'private' : 'public';
+      createdRoom = {
+        ...fixturePublicRoom,
+        title: typeof body.title === 'string' && body.title ? body.title : fixturePublicRoom.title,
+        visibility,
+      };
+      return json(201, { ok: true, room: createdRoom });
+    }
+
     if (method === 'POST' && path === '/api/rooms/room-1/join') {
       return json(200, {
         ...fixtureJoinResponse,
+        room: createdRoom,
         messages: options.initialJoinMessages ?? fixtureJoinResponse.messages,
       });
+    }
+
+    if (method === 'GET' && /^\/api\/rooms\/[^/]+\/access$/.test(path)) {
+      return json(200, { ok: true, invites, moderators, banned });
+    }
+
+    if (method === 'POST' && /^\/api\/rooms\/[^/]+\/invites$/.test(path)) {
+      inviteCounter += 1;
+      const invite = {
+        id: `inv-${inviteCounter}`,
+        code: `code-${inviteCounter}`,
+        expiresAt: '2027-01-01T00:00:00.000Z',
+      };
+      invites = [invite, ...invites];
+      return json(201, { ok: true, invite });
+    }
+
+    if (method === 'DELETE' && /^\/api\/invites\/[^/]+$/.test(path)) {
+      const id = path.split('/').pop() ?? '';
+      invites = invites.filter((i) => i.id !== id);
+      return json(200, { ok: true });
+    }
+
+    if (method === 'PATCH' && /^\/api\/rooms\/[^/]+\/members\/[^/]+$/.test(path)) {
+      const userId = path.split('/').pop() ?? '';
+      const body = (req.postDataJSON() ?? {}) as { role?: string; action?: string };
+      if (body.action === 'unban') {
+        banned = banned.filter((p) => p.userId !== userId);
+      } else if (body.role === 'member') {
+        moderators = moderators.filter((p) => p.userId !== userId);
+      }
+      return json(200, {
+        ok: true,
+        member: { userId, role: body.role ?? 'member', status: 'active' },
+      });
+    }
+
+    if (method === 'GET' && /^\/api\/rooms\/[^/]+\/reports$/.test(path)) {
+      return json(200, { ok: true, reports });
+    }
+
+    if (method === 'POST' && path === '/api/reports') {
+      return json(201, { ok: true });
     }
 
     if (method === 'GET' && /^\/api\/rooms\/[^/]+\/messages$/.test(path)) {

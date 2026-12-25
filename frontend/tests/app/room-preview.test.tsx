@@ -95,7 +95,7 @@ describe('spec 028: room preview', () => {
       expect(screen.getByText(text)).toBeInTheDocument();
     }
     expect(screen.getByText(/intermediate/i)).toBeInTheDocument();
-    expect(screen.getByText(/mixed/i)).toBeInTheDocument();
+    expect(screen.getByText(/^Focus$/)).toBeInTheDocument();
     expect(screen.getByText(/Focus, 19:(52|51|50) left/)).toBeInTheDocument();
     expect(screen.getByText(WATCH_TEXT)).toBeInTheDocument();
   });
@@ -143,7 +143,7 @@ describe('spec 028: room preview', () => {
     ['ROOM_CLOSED', 'This room is closed.'],
     ['BANNED', 'You are banned from this room.'],
     ['INVITE_REQUIRED', 'This room is private. You need an invite link.'],
-    ['INVITE_INVALID', 'This invite link no longer works.'],
+    ['INVITE_INVALID', 'This invite link no longer works. Ask the host for a new one.'],
   ] as const)('shows only the reason and the way back for %s', async (code, reason) => {
     const refused = { allowed: false, code };
     previewRoute(fixturePreview({ join: refused, silent: refused, preview: null }));

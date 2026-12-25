@@ -234,7 +234,9 @@ describe('Spec 027: Session Summary (<App />)', () => {
     );
     window.history.pushState(null, '', '/sessions/session-500/summary');
     render(<App />);
-    expect(await screen.findByText('Temporary outage.')).toBeInTheDocument();
+    expect(
+      await screen.findByText('Something went wrong on our side. Please try again.'),
+    ).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: /Try again/i }));
     expect(await screen.findByText('Finish Dijkstra notes')).toBeInTheDocument();
   });

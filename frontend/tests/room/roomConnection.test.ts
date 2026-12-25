@@ -440,7 +440,12 @@ describe('features/room/state/roomConnection', () => {
       });
 
       expect(ended).toEqual([
-        { kind: 'lobby', cause: 'join_refused', message: 'This room is full.' },
+        {
+          kind: 'lobby',
+          cause: 'join_refused',
+          message: 'This room is full right now.',
+          beforeEntry: true,
+        },
       ]);
       expect(fakeSocket.totalListenerCount()).toBe(0);
     });

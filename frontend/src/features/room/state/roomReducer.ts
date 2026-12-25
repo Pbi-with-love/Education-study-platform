@@ -16,6 +16,7 @@ import { PHASE_DESCRIPTIONS, PHASE_NAMES } from '../constants';
 import type { ReactionItem } from '../types';
 import { insertSent, mergeOlder, replaceBefore } from './history';
 import { getMemberRemovedMessage, ROOM_MESSAGES } from './messages';
+import { myRole as computeMyRole, type Role } from './moderation';
 import { isChatLocked } from './rhythm';
 
 export type ConnectionState = 'idle' | 'joining' | 'live' | 'reconnecting';
@@ -72,7 +73,9 @@ type QueuedRoomEvent =
       payload: { roomId: string; askedIds: string[]; votedIds: string[] };
     }
   | { type: 'EVENT_SESSION_ENDED'; payload: { roomId: string; sessionId: string } }
-  | { type: 'EVENT_VIEWERS'; payload: { roomId: string; count: number } };
+  | { type: 'EVENT_VIEWERS'; payload: { roomId: string; count: number } }
+  | { type: 'EVENT_MESSAGE_DELETED'; payload: { roomId: string; messageId: string } }
+  | { type: 'EVENT_QUESTION_DELETED'; payload: { roomId: string; questionId: string } };
 
 export type RoomAction =
   | {
@@ -153,9 +156,12 @@ export interface RoomState {
   statusLog: { id: number; text: string }[];
   viewerCount: number;
   mySocketId: string | null;
+  deletedIds: ReadonlySet<string>;
   eventQueue: QueuedRoomEvent[];
   endedReason: { kind: 'closed' | 'removed'; message: string } | null;
 }
+
+const EMPTY_DELETED_IDS: ReadonlySet<string> = new Set();
 
 export const initialRoomState: RoomState = {
   room: null,
@@ -185,6 +191,7 @@ export const initialRoomState: RoomState = {
   statusLog: [],
   viewerCount: 0,
   mySocketId: null,
+  deletedIds: EMPTY_DELETED_IDS,
   eventQueue: [],
   endedReason: null,
 };
@@ -520,10 +527,88 @@ function applyLiveEvent(state: RoomState, action: QueuedRoomEvent): RoomState {
         votedIds: [],
       };
     }
+
+    case 'EVENT_MESSAGE_DELETED': {
+      const { messageId } = action.payload;
+      if (state.deletedIds.has(messageId)) return state;
+      const nextDeleted = new Set(state.deletedIds);
+      nextDeleted.add(messageId);
+      return { ...state, deletedIds: nextDeleted };
+    }
+
+    case 'EVENT_QUESTION_DELETED': {
+      const { questionId } = action.payload;
+      if (state.deletedIds.has(questionId)) return state;
+      const nextDeleted = new Set(state.deletedIds);
+      nextDeleted.add(questionId);
+      return { ...state, deletedIds: nextDeleted };
+    }
   }
 }
 
-export function roomReducer(state: RoomState, action: RoomAction): RoomState {
+function dropDeleted(state: RoomState): RoomState {
+  const { deletedIds } = state;
+  if (deletedIds.size === 0) return state;
+
+  let messagesChanged = false;
+  const nextMessages: RoomMessage[] = [];
+  for (const m of state.messages) {
+    if (deletedIds.has(m.id)) {
+      messagesChanged = true;
+      continue;
+    }
+    if (m.questionId && deletedIds.has(m.questionId)) {
+      messagesChanged = true;
+      nextMessages.push({ ...m, questionId: null });
+    } else {
+      nextMessages.push(m);
+    }
+  }
+
+  let outboxChanged = false;
+  const nextOutbox = state.outbox.map((item) => {
+    if (item.questionId && deletedIds.has(item.questionId)) {
+      outboxChanged = true;
+      return { ...item, questionId: null };
+    }
+    return item;
+  });
+
+  let questionsChanged = false;
+  const nextQuestions: Question[] = [];
+  for (const q of state.questions) {
+    if (deletedIds.has(q.id)) {
+      questionsChanged = true;
+      continue;
+    }
+    if (q.acceptedAnswer && deletedIds.has(q.acceptedAnswer.messageId)) {
+      questionsChanged = true;
+      nextQuestions.push({ ...q, acceptedAnswer: null });
+    } else {
+      nextQuestions.push(q);
+    }
+  }
+
+  const nextAskedIds = state.askedIds.filter((id) => !deletedIds.has(id));
+  const askedChanged = nextAskedIds.length !== state.askedIds.length;
+  const nextVotedIds = state.votedIds.filter((id) => !deletedIds.has(id));
+  const votedChanged = nextVotedIds.length !== state.votedIds.length;
+
+  if (!messagesChanged && !outboxChanged && !questionsChanged && !askedChanged && !votedChanged) {
+    return state;
+  }
+
+  return {
+    ...state,
+    messages: messagesChanged ? nextMessages : state.messages,
+    outbox: outboxChanged ? nextOutbox : state.outbox,
+    questions: questionsChanged ? nextQuestions : state.questions,
+    askedIds: askedChanged ? nextAskedIds : state.askedIds,
+    votedIds: votedChanged ? nextVotedIds : state.votedIds,
+  };
+}
+
+function reduce(state: RoomState, action: RoomAction): RoomState {
   switch (action.type) {
     case 'STAY_START': {
       return {
@@ -795,7 +880,9 @@ export function roomReducer(state: RoomState, action: RoomAction): RoomState {
       if (state.older.status !== 'loading' || state.older.before !== action.before) {
         return state;
       }
-      const incoming = normalizeSnapshotMessages(action.messages);
+      const incoming = normalizeSnapshotMessages(action.messages).filter(
+        (m) => !state.deletedIds.has(m.id),
+      );
       const merged = mergeOlder(state.messages, incoming);
       const addedCount = merged.length - state.messages.length;
       const clearMissed =
@@ -831,6 +918,14 @@ export function roomReducer(state: RoomState, action: RoomAction): RoomState {
 
     case 'RETURN_WALK_DONE': {
       if (!state.room) return state;
+      if (state.deletedIds.has(action.snapshotFirstId)) {
+        return {
+          ...state,
+          hasOlder: true,
+          reachedStart: false,
+          older: { status: 'failed', before: state.messages[0]?.id ?? null },
+        };
+      }
       const normalizedPages = normalizeSnapshotMessages(action.pages);
       const nextMessages = replaceBefore(state.messages, action.snapshotFirstId, normalizedPages);
       const nextHasOlder = action.failed ? true : action.hasMore;
@@ -864,6 +959,10 @@ export function roomReducer(state: RoomState, action: RoomAction): RoomState {
   }
 }
 
+export function roomReducer(state: RoomState, action: RoomAction): RoomState {
+  return dropDeleted(reduce(state, action));
+}
+
 export function selectMe(state: RoomState): LiveParticipant | null {
   if (!state.myUserId) return null;
   return state.participants.find((p) => p.userId === state.myUserId) ?? null;
@@ -880,8 +979,13 @@ export function selectCanControl(state: RoomState): boolean {
   return Boolean(!state.isLurking && state.myUserId && state.controllerUserId === state.myUserId);
 }
 
+export function selectMyRole(state: RoomState): Role {
+  if (!state.myUserId) return 'member';
+  return computeMyRole(state.participants, state.room?.hostUserId ?? null, state.myUserId);
+}
+
 export function selectIsHost(state: RoomState): boolean {
-  return Boolean(state.room && state.myUserId && state.room.hostUserId === state.myUserId);
+  return selectMyRole(state) === 'host';
 }
 
 export function selectChatLocked(state: RoomState): boolean {

@@ -7,7 +7,7 @@ import { OnboardingForm, type OnboardingDraft, type TopicOption } from '../featu
 import { LoadFailed } from '../features/progress';
 import { errorText } from '../lib/errors';
 import { saveOnboarding } from '../services/accountService';
-import { allTopicsQueryOptions, onboardingQueryOptions } from '../services/queries';
+import { topicsQueryOptions, onboardingQueryOptions } from '../services/queries';
 
 export interface OnboardingProps {
   onDone: () => void;
@@ -16,7 +16,7 @@ export interface OnboardingProps {
 /** Onboarding page for choosing study topics, level, and optional goal. */
 export default function Onboarding({ onDone }: OnboardingProps) {
   const queryClient = useQueryClient();
-  const topicsQuery = useQuery(allTopicsQueryOptions);
+  const topicsQuery = useQuery(topicsQueryOptions);
   const onboardingQuery = useQuery(onboardingQueryOptions);
 
   const [isSaving, setIsSaving] = useState(false);

@@ -8,9 +8,11 @@ import type {
   RoomSnapshot,
   ServerToClientEvents,
 } from '@nexus/contracts';
+import { errorText } from '../../../lib/errors';
 import type { HttpError } from '../../../lib/http';
 import type { TypedSocket } from '../../../lib/socket';
 import {
+  ackErrorText,
   getMemberRemovedMessage,
   getReconnectRefusalMessage,
   ROOM_MESSAGES,
@@ -39,10 +41,10 @@ export function mapChatSendFailure(res: Extract<SendResult, { ok: false }>): {
   if ('local' in res && res.local === 'timeout') {
     return { reason: ROOM_MESSAGES.UNCONFIRMED_MESSAGE, code: res.code };
   }
-  if (res.code === 'MESSAGE_NOT_FOUND') {
-    return { reason: ROOM_MESSAGES.MESSAGE_DELETED, code: res.code };
-  }
-  return { reason: res.message || 'Could not send message.', code: res.code };
+  return {
+    reason: ackErrorText(res, { MESSAGE_NOT_FOUND: ROOM_MESSAGES.MESSAGE_DELETED }),
+    code: res.code,
+  };
 }
 
 export type RoomEndReason =
@@ -51,6 +53,7 @@ export type RoomEndReason =
       kind: 'lobby';
       cause: 'handshake_refused' | 'kicked' | 'banned' | 'closed' | 'join_refused';
       message: string;
+      beforeEntry?: boolean;
     }
   | { kind: 'left' };
 
@@ -58,6 +61,7 @@ interface JoinParams {
   roomId: string;
   sessionId?: string;
   lurk: boolean;
+  inviteCode?: string;
   mediaState: { isMicOn: boolean; isCameraOn: boolean };
   status: ParticipantStatus;
 }
@@ -309,6 +313,7 @@ export function createRoomConnection(options: RoomConnectionOptions): RoomConnec
         roomId: params.roomId,
         sessionId: params.sessionId,
         lurk: params.lurk,
+        ...(params.inviteCode ? { inviteCode: params.inviteCode } : {}),
         mediaState: sentMedia,
         status: params.status,
       },
@@ -400,14 +405,15 @@ export function createRoomConnection(options: RoomConnectionOptions): RoomConnec
           return;
         }
 
+        const failure = result.ok ? {} : result;
         const code = !result.ok ? result.code : undefined;
-        const message = !result.ok ? result.message : undefined;
 
         if (!hasBeenLive) {
           endStay({
             kind: 'lobby',
             cause: 'join_refused',
-            message: message || getReconnectRefusalMessage(code, message),
+            message: errorText(failure),
+            beforeEntry: true,
           });
           return;
         }
@@ -420,7 +426,7 @@ export function createRoomConnection(options: RoomConnectionOptions): RoomConnec
         endStay({
           kind: 'lobby',
           cause: 'join_refused',
-          message: getReconnectRefusalMessage(code, message),
+          message: getReconnectRefusalMessage(failure),
         });
       },
     );
@@ -599,7 +605,19 @@ export function createRoomConnection(options: RoomConnectionOptions): RoomConnec
       onDispatch({ type: 'EVENT_VIEWERS', payload });
     };
 
+    const onMessageDeleted: ServerToClientEvents['message:deleted'] = (payload) => {
+      if (!active) return;
+      onDispatch({ type: 'EVENT_MESSAGE_DELETED', payload });
+    };
+
+    const onQuestionDeleted: ServerToClientEvents['question:deleted'] = (payload) => {
+      if (!active) return;
+      onDispatch({ type: 'EVENT_QUESTION_DELETED', payload });
+    };
+
     s.on('room:viewers', onViewers);
+    s.on('message:deleted', onMessageDeleted);
+    s.on('question:deleted', onQuestionDeleted);
     s.on('connect', onConnect);
     s.on('disconnect', onDisconnect);
     s.on('connect_error', onConnectError);
@@ -622,6 +640,8 @@ export function createRoomConnection(options: RoomConnectionOptions): RoomConnec
 
     cleanupListeners = () => {
       s.off('room:viewers', onViewers);
+      s.off('message:deleted', onMessageDeleted);
+      s.off('question:deleted', onQuestionDeleted);
       s.off('connect', onConnect);
       s.off('disconnect', onDisconnect);
       s.off('connect_error', onConnectError);
@@ -756,7 +776,7 @@ export function createRoomConnection(options: RoomConnectionOptions): RoomConnec
           }
 
           if (!result.ok && !silent) {
-            onToast(result.message || 'Action failed.');
+            onToast(ackErrorText(result));
           }
           resolve(result);
         },

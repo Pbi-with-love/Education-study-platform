@@ -143,7 +143,7 @@ describe('refusal texts (spec 028)', () => {
     ['ROOM_CLOSED', 'This room is closed.'],
     ['BANNED', 'You are banned from this room.'],
     ['INVITE_REQUIRED', 'This room is private. You need an invite link.'],
-    ['INVITE_INVALID', 'This invite link no longer works.'],
+    ['INVITE_INVALID', 'This invite link no longer works. Ask the host for a new one.'],
     ['ROOM_NOT_FOUND', 'We could not find this room.'],
   ] as const)('%s', (code, text) => {
     expect(refusalText(code)).toBe(text);

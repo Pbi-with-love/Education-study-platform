@@ -8,7 +8,7 @@ import { LoadFailed } from '../features/progress';
 import { DataSection, DeleteAccountDialog } from '../features/settings';
 import { errorText } from '../lib/errors';
 import { exportData, saveOnboarding } from '../services/accountService';
-import { allTopicsQueryOptions, onboardingQueryOptions } from '../services/queries';
+import { topicsQueryOptions, onboardingQueryOptions } from '../services/queries';
 
 export interface SettingsProps {
   onDeleteAccount?: (password: string) => Promise<void>;
@@ -20,7 +20,7 @@ const PLACEHOLDER_CHIPS = ['first', 'second', 'third', 'fourth', 'fifth', 'sixth
 export default function Settings({ onDeleteAccount }: SettingsProps) {
   const queryClient = useQueryClient();
   const onboardingQuery = useQuery(onboardingQueryOptions);
-  const topicsQuery = useQuery(allTopicsQueryOptions);
+  const topicsQuery = useQuery(topicsQueryOptions);
 
   const [isSaving, setIsSaving] = useState(false);
   const [saveError, setSaveError] = useState('');

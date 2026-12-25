@@ -1,3 +1,5 @@
+import { errorText, type ErrorTexts } from '../../../lib/errors';
+
 export const ROOM_MESSAGES = {
   REFRESH_401: 'Your session has ended. Please log in again.',
   HANDSHAKE_REFUSED: 'We could not reconnect you. Join the room again.',
@@ -39,24 +41,25 @@ const QUESTION_REFUSAL_BY_CODE: Record<string, string> = {
   MESSAGE_NOT_FOUND: ROOM_MESSAGES.MESSAGE_NOT_FOUND,
 };
 
-export function getGoalErrorMessage(
-  code: string | undefined,
-  serverMessage?: string,
-): string {
-  if (code && code in GOAL_REFUSAL_BY_CODE) {
-    return GOAL_REFUSAL_BY_CODE[code];
+export type AckFailure = {
+  code?: string;
+  message?: string;
+  local?: 'offline' | 'dropped' | 'timeout';
+};
+
+export function ackErrorText(res: AckFailure, overrides?: ErrorTexts): string {
+  if ('local' in res && res.local) {
+    return res.message || errorText(res, overrides);
   }
-  return serverMessage || 'Could not update goals.';
+  return errorText(res, overrides);
 }
 
-export function getQuestionErrorMessage(
-  code: string | undefined,
-  serverMessage?: string,
-): string {
-  if (code && code in QUESTION_REFUSAL_BY_CODE) {
-    return QUESTION_REFUSAL_BY_CODE[code];
-  }
-  return serverMessage || 'Could not complete question action.';
+export function getGoalErrorMessage(res: AckFailure): string {
+  return ackErrorText(res, GOAL_REFUSAL_BY_CODE);
+}
+
+export function getQuestionErrorMessage(res: AckFailure): string {
+  return ackErrorText(res, QUESTION_REFUSAL_BY_CODE);
 }
 
 const RECONNECT_REFUSAL_BY_CODE: Record<string, string> = {
@@ -68,14 +71,8 @@ const RECONNECT_REFUSAL_BY_CODE: Record<string, string> = {
   ROOM_FULL: 'The room filled up while you were away.',
 };
 
-export function getReconnectRefusalMessage(
-  code: string | undefined,
-  serverMessage?: string,
-): string {
-  if (code && code in RECONNECT_REFUSAL_BY_CODE) {
-    return RECONNECT_REFUSAL_BY_CODE[code];
-  }
-  return serverMessage || ROOM_MESSAGES.HANDSHAKE_REFUSED;
+export function getReconnectRefusalMessage(res: AckFailure): string {
+  return ackErrorText(res, RECONNECT_REFUSAL_BY_CODE);
 }
 
 export function getMemberRemovedMessage(reason: string): string {

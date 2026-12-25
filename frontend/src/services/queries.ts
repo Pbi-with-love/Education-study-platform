@@ -30,10 +30,10 @@ export function roomsQueryOptions(filters: {
   });
 }
 
-export function roomPreviewQueryOptions(room: string) {
+export function roomPreviewQueryOptions(room: string, inviteCode?: string) {
   return queryOptions({
-    queryKey: ['rooms', 'preview', room],
-    queryFn: () => getRoomPreview(room),
+    queryKey: ['rooms', 'preview', room, inviteCode ?? null],
+    queryFn: () => getRoomPreview(room, inviteCode),
     retry: false,
     refetchInterval: 5_000,
   });
@@ -54,7 +54,7 @@ export const trendingTopicsQueryOptions = queryOptions({
   queryFn: getTrendingTopics,
 });
 
-export const allTopicsQueryOptions = queryOptions({
+export const topicsQueryOptions = queryOptions({
   queryKey: ['topics', 'all'],
   queryFn: getTopics,
 });

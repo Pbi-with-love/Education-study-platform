@@ -1,15 +1,17 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useNavigate } from 'react-router';
+import { useLocation, useNavigate } from 'react-router';
+import type { CreateRoomPayload } from '@nexus/contracts';
 import { Page } from '../components/layout/Page';
+import { errorText } from '../lib/errors';
 import type { HttpError } from '../lib/http';
 import { roomPreviewQueryOptions } from '../services/queries';
 import { createRoom } from '../services/roomService';
 import { getPreference } from '../lib/preferences';
 import {
   ActiveRoomView,
-  initialCreateForm,
+  initialCreateRoom,
   RoomPreview,
   StudyLobby,
   UnauthenticatedView,
@@ -27,17 +29,24 @@ const StudyRoom: React.FC<StudyRoomProps> = ({
   onBackToRooms,
 }) => {
   const queryClient = useQueryClient();
+  const location = useLocation();
   const navigate = useNavigate();
   const roomCtx = useRoom();
+  const rawInvite = new URLSearchParams(location.search).get('invite');
+  const inviteCode = rawInvite ? rawInvite.slice(0, 64) : undefined;
 
   const [activeTab, setActiveTab] = useState<MobileTab>('video');
   const [chatInput, setChatInput] = useState('');
   const [chatContext, setChatContext] = useState('💬');
   const [showPomodoroMenu, setShowPomodoroMenu] = useState(false);
+  const [autoOpenInvite, setAutoOpenInvite] = useState(false);
+  const [createError, setCreateError] = useState('');
+  const creatingRoomRef = useRef(false);
 
   const setErrorMessage = roomCtx.setErrorMessage;
   useEffect(() => {
     setErrorMessage('');
+    setCreateError('');
   }, [setErrorMessage, urlRoomId]);
 
   useEffect(() => {
@@ -55,7 +64,7 @@ const StudyRoom: React.FC<StudyRoomProps> = ({
   });
 
   const previewQuery = useQuery({
-    ...roomPreviewQueryOptions(urlRoomId ?? ''),
+    ...roomPreviewQueryOptions(urlRoomId ?? '', inviteCode),
     enabled: Boolean(currentUser && urlRoomId && !roomCtx.room && isActive),
   });
   const previewData = urlRoomId ? previewQuery.data : undefined;
@@ -64,14 +73,19 @@ const StudyRoom: React.FC<StudyRoomProps> = ({
     if (!urlRoomId || !resolvedSlug || resolvedSlug === urlRoomId) return;
     // Only while the address is still this room's.
     if (window.location.pathname !== `/rooms/${encodeURIComponent(urlRoomId)}`) return;
-    queryClient.setQueryData(roomPreviewQueryOptions(resolvedSlug).queryKey, previewData);
-    void navigate(`/rooms/${encodeURIComponent(resolvedSlug)}`, { replace: true });
-  }, [navigate, previewData, queryClient, resolvedSlug, urlRoomId]);
+    queryClient.setQueryData(
+      roomPreviewQueryOptions(resolvedSlug, inviteCode).queryKey,
+      previewData,
+    );
+    const search = inviteCode ? `?invite=${encodeURIComponent(inviteCode)}` : '';
+    void navigate(`/rooms/${encodeURIComponent(resolvedSlug)}${search}`, { replace: true });
+  }, [inviteCode, navigate, previewData, queryClient, resolvedSlug, urlRoomId]);
 
   async function handleEnterRoom(
     targetRoomId: string,
     lurk = false,
     wishes?: { camera: boolean; microphone: boolean },
+    code?: string,
   ): Promise<void> {
     if (!currentUser) {
       onRequireLogin?.();
@@ -86,28 +100,32 @@ const StudyRoom: React.FC<StudyRoomProps> = ({
             microphone: getPreference('microphone', false),
           });
     setActiveTab('video');
-    await roomCtx.enterRoom(targetRoomId, lurk, rememberedWishes);
+    const entered = await roomCtx.enterRoom(targetRoomId, lurk, rememberedWishes, code);
+    if (!entered) {
+      setAutoOpenInvite(false);
+    }
   }
 
-  async function handleCreateRoom(event: FormEvent): Promise<void> {
-    event.preventDefault();
-    if (!lobbyState.createForm.title.trim()) {
-      setErrorMessage('Please add a room title.');
-      return;
-    }
+  async function handleCreateRoom(payload: CreateRoomPayload): Promise<void> {
+    if (creatingRoomRef.current) return;
+    creatingRoomRef.current = true;
     lobbyState.setIsCreatingRoom(true);
+    setCreateError('');
     setErrorMessage('');
     try {
-      const data = await createRoom(lobbyState.createForm);
-      lobbyState.setCreateForm(initialCreateForm);
+      const data = await createRoom(payload);
+      lobbyState.setCreateForm(initialCreateRoom);
       await lobbyState.loadLobby();
       void queryClient.invalidateQueries({ queryKey: ['topics'] });
+      if (data.room.visibility !== 'public') {
+        setAutoOpenInvite(true);
+      }
       await handleEnterRoom(data.room.id);
     } catch (error) {
-      setErrorMessage(
-        error instanceof Error && error.message ? error.message : 'Unable to create room.',
-      );
+      setAutoOpenInvite(false);
+      setCreateError(errorText(error));
     } finally {
+      creatingRoomRef.current = false;
       lobbyState.setIsCreatingRoom(false);
     }
   }
@@ -151,9 +169,9 @@ const StudyRoom: React.FC<StudyRoomProps> = ({
           errorMessage={roomCtx.errorMessage}
           onRetry={() => void previewQuery.refetch()}
           onJoin={(roomId, camera, microphone) =>
-            void handleEnterRoom(roomId, false, { camera, microphone })
+            void handleEnterRoom(roomId, false, { camera, microphone }, inviteCode)
           }
-          onWatch={(roomId) => void handleEnterRoom(roomId, true)}
+          onWatch={(roomId) => void handleEnterRoom(roomId, true, undefined, inviteCode)}
           onBackToRooms={() => {
             roomCtx.cancelPendingJoin();
             setErrorMessage('');
@@ -170,9 +188,11 @@ const StudyRoom: React.FC<StudyRoomProps> = ({
           createForm={lobbyState.createForm}
           onCreateFormChange={lobbyState.setCreateForm}
           onCreateRoom={handleCreateRoom}
+          topics={lobbyState.topics}
           isCreatingRoom={lobbyState.isCreatingRoom}
           roomStatusMessage={roomCtx.statusText}
           errorMessage={roomCtx.errorMessage}
+          createError={createError}
           lastSession={lobbyState.lastSession}
           lobby={lobbyState.lobby}
           isLobbyLoading={lobbyState.isLobbyLoading}
@@ -247,6 +267,8 @@ const StudyRoom: React.FC<StudyRoomProps> = ({
       onReaction={(msgId, reaction) => void roomCtx.toggleReaction(msgId, reaction)}
       onRetryMessage={roomCtx.retryMessage}
       onDeleteMessage={roomCtx.deleteOutboxMessage}
+      autoOpenInvite={autoOpenInvite}
+      onConsumeAutoOpenInvite={() => setAutoOpenInvite(false)}
     />
   );
 };
