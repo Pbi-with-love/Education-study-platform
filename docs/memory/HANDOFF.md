@@ -3,7 +3,7 @@ Writer: the lead of the moment (Claude Opus or Astra). A new lead starts here. H
 
 ## State (2026-12-25, 17:45 Helsinki): CLAUDE LEADS AGAIN
 - **The user moved the lead back to Claude Opus (17:3x).** Opus thinks, writes specs and reviews; Codex Sol builds; goal 27 insights, then stop (`CLAUDE.md`, "Now"). Astra: do not merge, commit or start workers unless the user starts you as lead again.
-- Merged: 058 (c9e2cb8), 059 (381ae48). 060 (9cd069c) reviewed PASS by Neon and Opus, merge running. Then 048, 053, 054 (Orca run `run_7fdd4bc0df06`, coordinator `term_07a28a23-7e2e-4bd6-91a4-18ee7a060e58`).
+- Merged: 058 (c9e2cb8), 059 (381ae48). 060 (de58de0, frontend units 1489 of 1489). Codex Sol builds 048, 053 and 054 at the same time since 17:45, each in its own worktree (Orca run `run_7fdd4bc0df06`, coordinator `term_07a28a23-7e2e-4bd6-91a4-18ee7a060e58`).
 - Orchestrator branch `Pbi-with-love/r1-foundation`. `main` is older (8d0dc67); push only when the user asks.
 - 20 of 34 insights are complete. All specs up to 052, and 055, 055b, 056 and 057, are merged, except the three frontend specs below. The live check of 046, 047 and 057 passed.
 - Last full run (batch of 045, 046, 047, 057): typecheck, lint, build and contracts pass. Backend 1365 of 1366 (`group-week.test.ts` timed out, passed alone). e2e 134 passed, 2 timeouts in `groups.spec.ts` (passed alone), 89 skipped. Frontend after the last merge: 1454 of 1455 (`tests/notifications/bell.test.tsx` failed once, passed alone). Probably load; watch these three.
@@ -22,13 +22,12 @@ Writer: the lead of the moment (Claude Opus or Astra). A new lead starts here. H
    - From the last live check: the admin list calls a post report "Text" (`features/admin/rules.ts:64,82`); `SummaryView.tsx:39` has the same date fault as `NoteCard.tsx`; a board question with only an accepted answer shows the heading "Other answers" with nothing under it.
    - Tests from the reviews of 039 and 056: listed in `STATUS.md` under "Later".
 2. **048 posts (fe):** `docs/specs/048-fe-posts.md`. Insight S15. Needs 045 and 047 (merged). An entry in "About me" with a post needs `postVersion` and its own text.
-3. **053 weekly goal, challenge, ranking (fe):** `docs/specs/053-fe-challenge-and-ranking.md`. Insights E7, S8. After 048.
-4. **054 study profile, desk, share links (fe):** `docs/specs/054-fe-study-profile.md`. Insights S5, S9, E8, E20. After 053. The text "This is your page" (046) must name the desk.
+3. **053 weekly goal, challenge, ranking (fe):** `docs/specs/053-fe-challenge-and-ranking.md`. Insights E7, S8. Runs beside 048 and 054.
+4. **054 study profile, desk, share links (fe):** `docs/specs/054-fe-study-profile.md`. Insights S5, S9, E8, E20. Runs beside 048 and 053. The text "This is your page" (046) must name the desk.
 5. **059 backend merged** at 381ae48. Independent Astra PASS on 2cd1b6e (71 tests and live two-client check). Sol post-merge backend and contracts task task_08413bcc6f05 uses education_online_test_059 and dedicated Redis 6459/9. Passed at 381ae48. Backend 1373/1373, contracts 126/126, lint and typechecks clean. Both dedicated stores retained. No rerun needed.
    - **060 frontend** docs/specs/060-fe-room-authors.md (da7ebea) consumes room:authors-cleared. Build at 9cd069c with red 920ba119. Independent review PASS at task_5214d4af5ec0. All 1461 unit tests, lint, typecheck and build passed; full e2e review 139 passed, 89 skipped, 0 failed. 12 screenshots under artifacts/screenshots/060. Merged at de58de0.
+   - Later (backend, small, from the 048 spec): the consent carries `postVersion` but no post id, so a note that moves to another post with the same version while the dialog is open gets an "Agree" for a post nobody read. An optional `postId` closes it.
 6. **Live check** of 048, 053 and 054, then `STATUS.md`. Now 20; expected 21 after 048, 23 after 053, 27 after 054. 27 is the ceiling: E4, E10, E13, E14, E15, E16 and E18 need material, keys or decisions that do not exist.
-
-The specs 048, 053 and 054 were written before 046, 047, 051 and 052 were built: check their facts against the code before the build.
 
 ## Waiting for the user (do not start)
 - Backend folders into `routes/ services/ repositories/ policies/ cache/` per module: the user must approve the tree first.
