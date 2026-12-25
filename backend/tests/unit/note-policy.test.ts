@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { noteStep } from '../../src/modules/discussion/policy.ts';
+import { noteStep } from '../../src/modules/discussion/policies/policy.ts';
 
 const people = {
   pinner: { isPinner: true, isContributor: false },

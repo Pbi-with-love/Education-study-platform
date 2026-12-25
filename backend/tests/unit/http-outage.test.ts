@@ -12,8 +12,8 @@ import request from 'supertest';
 import bcrypt from 'bcryptjs';
 import { createRedis } from '../../src/platform/redis.ts';
 import { errorHandler } from '../../src/platform/http.ts';
-import { createHttp } from '../../src/modules/identity/http.ts';
-import { createAuthService, type AuthService } from '../../src/modules/identity/service.ts';
+import { createHttp } from '../../src/modules/identity/routes/http.ts';
+import { createAuthService, type AuthService } from '../../src/modules/identity/services/service.ts';
 import { fake, rows } from './fakes.ts';
 
 afterEach(() => { vi.restoreAllMocks(); });

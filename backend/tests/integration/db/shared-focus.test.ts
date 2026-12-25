@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { createRoom, db, register } from '../../helpers/fixtures.ts';
-import { createSessionRepository } from '../../../src/modules/sessions/repository.ts';
+import { createSessionRepository } from '../../../src/modules/sessions/repositories/repository.ts';
 
 // [person, joined, left or null for an open stay]
 type Stay = [number, string, string | null];

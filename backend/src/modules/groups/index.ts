@@ -1,9 +1,9 @@
 import type { Database, Pool } from '../../platform/db.ts';
-import { createChallengeService, type GroupFocus } from './challenges.ts';
-import { createHttp } from './http.ts';
-import { createGroupRepository } from './repository.ts';
-import { createGroupService, type GroupPorts } from './service.ts';
-export type { GroupRoom } from './service.ts';
+import { createChallengeService, type GroupFocus } from './services/challenges.ts';
+import { createHttp } from './routes/http.ts';
+import { createGroupRepository } from './repositories/repository.ts';
+import { createGroupService, type GroupPorts } from './services/service.ts';
+export type { GroupRoom } from './services/service.ts';
 
 export type Groups = ReturnType<typeof createGroupsModule>;
 export function createGroupsModule({ pool, groupFocus, ...ports }: GroupPorts & { pool: Pool; groupFocus: GroupFocus }) {

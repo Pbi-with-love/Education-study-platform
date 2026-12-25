@@ -1,5 +1,5 @@
 import { test, expect } from 'vitest';
-import { canVote, canAccept } from '../../src/modules/discussion/policy.ts';
+import { canVote, canAccept } from '../../src/modules/discussion/policies/policy.ts';
 
 test('only own vote refused, only asker or controller accepts', () => {
   for (const isAsker of [false,true]) {

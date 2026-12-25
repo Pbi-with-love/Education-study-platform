@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { pickBuddies, stillTrue } from '../../src/modules/social/policy.ts';
+import { pickBuddies, stillTrue } from '../../src/modules/social/policies/policy.ts';
 
 const me = { topicIds:['a','b','c'], level:'advanced' as const, days:{morning:5,afternoon:4,evening:3,night:6} };
 const candidate = (tie:string) => ({...me,userId:tie,tie});

@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import * as policy from '../../src/modules/rooms/policy.ts';
+import * as policy from '../../src/modules/rooms/policies/policy.ts';
 
 const room = { status: 'active', host_user_id: 'host' };
 const callers = [

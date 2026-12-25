@@ -1,16 +1,16 @@
 import { AppError } from '../../platform/appError.ts';
 import type { Database, Pool } from '../../platform/db.ts';
 import type { config as settings } from '../../platform/config.ts';
-import { createOnboardingService, type ActiveTopics } from './onboarding.ts';
-import { createTokens } from './tokens.ts';
-import { createHttp } from './http.ts';
-import { accountAge, createAuthRepository } from './repository.ts';
-import { isEstablished } from './policy.ts';
-import { assertUsable, createAuthService } from './service.ts';
-import { createProfileService } from './profile.ts';
-import { createPasswords } from './passwords.ts';
-import { createAccountService, type AccountPorts } from './account.ts';
-export { defaultAvatarUrl, type PublicProfile } from './profile.ts';
+import { createOnboardingService, type ActiveTopics } from './services/onboarding.ts';
+import { createTokens } from './cache/tokens.ts';
+import { createHttp } from './routes/http.ts';
+import { accountAge, createAuthRepository } from './repositories/repository.ts';
+import { isEstablished } from './policies/policy.ts';
+import { assertUsable, createAuthService } from './services/service.ts';
+import { createProfileService } from './services/profile.ts';
+import { createPasswords } from './services/passwords.ts';
+import { createAccountService, type AccountPorts } from './services/account.ts';
+export { defaultAvatarUrl, type PublicProfile } from './services/profile.ts';
 export function createIdentityModule({
   pool, logger,
   config,
@@ -70,8 +70,8 @@ export function createIdentityModule({
 }
 export type Identity = ReturnType<typeof createIdentityModule>;
 export type OwnProfile = Awaited<ReturnType<Identity['ownProfile']>>;
-export { suspensionTarget, setSuspension, lockAdmins, countAdmins, systemRole, setSystemRole, findUsers, accountByEmail } from './repository.ts';
-export { isEstablished } from './policy.ts';
+export { suspensionTarget, setSuspension, lockAdmins, countAdmins, systemRole, setSystemRole, findUsers, accountByEmail } from './repositories/repository.ts';
+export { isEstablished } from './policies/policy.ts';
 export async function countsAsEstablished(userId: string, tx: Database) {
   const { createdAt, now } = await accountAge(userId, tx);
   return isEstablished(createdAt, now);

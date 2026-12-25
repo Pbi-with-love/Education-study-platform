@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import * as policy from '../../src/modules/rooms/policy.ts';
+import * as policy from '../../src/modules/rooms/policies/policy.ts';
 
 // canEnter(room, entrant): ErrorCode | null. Read through the namespace so a missing rule shows as a failed assertion.
 const canEnter = (room: object | undefined, entrant: object): unknown =>

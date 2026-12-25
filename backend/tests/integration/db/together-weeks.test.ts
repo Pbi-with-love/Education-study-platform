@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { createRoom, db, register } from '../../helpers/fixtures.ts';
-import { createSessionRepository } from '../../../src/modules/sessions/repository.ts';
+import { createSessionRepository } from '../../../src/modules/sessions/repositories/repository.ts';
 
 type Stay = [person: number, from: string, to: string, kind?: 'open' | 'unseen'];
 // Monday 2 March 2026; New York changes its clocks on Sunday 8 March.

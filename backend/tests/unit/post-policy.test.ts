@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { canMark, pickNotable } from '../../src/modules/discussion/policy.ts';
+import { canMark, pickNotable } from '../../src/modules/discussion/policies/policy.ts';
 import { isEstablished } from '../../src/modules/identity/index.ts';
 
 test('only a reader who is neither the author nor quoted may mark', () => {

@@ -2,7 +2,7 @@ import { EventEmitter } from 'node:events';
 import { expect, test, vi } from 'vitest';
 import { createPipeline, AppError } from '../../src/platform/pipeline.ts';
 import type { RoomSocket, RoomServer } from '../../src/platform/socket.ts';
-import { createSocketHandlers } from '../../src/modules/sessions/socket.ts';
+import { createSocketHandlers } from '../../src/modules/sessions/routes/socket.ts';
 import { fake } from './fakes.ts';
 
 test.each(['NOT_A_MEMBER', 'BANNED', 'ROOM_CLOSED', 'NOT_IN_ROOM'] as const)(

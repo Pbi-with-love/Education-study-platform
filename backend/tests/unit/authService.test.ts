@@ -1,5 +1,5 @@
 import { expect, test, vi } from 'vitest';
-import { createAuthService } from '../../src/modules/identity/service.ts';
+import { createAuthService } from '../../src/modules/identity/services/service.ts';
 import { rows, fake } from './fakes.ts';
 test('authentication looks up the signed subject and returns the active profile', async () => {
   const profile = {

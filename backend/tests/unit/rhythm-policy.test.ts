@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
-import { canChat } from '../../src/modules/discussion/policy.ts';
-import { stateOf } from '../../src/modules/sessions/policy.ts';
+import { canChat } from '../../src/modules/discussion/policies/policy.ts';
+import { stateOf } from '../../src/modules/sessions/policies/policy.ts';
 
 for (const phase of ['PROBLEM', 'DISCUSSION', 'SOLUTION', 'SUMMARY', null] as const)
   for (const onBreak of [false, true])

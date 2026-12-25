@@ -1,9 +1,9 @@
 import type { Pool, Database } from '../../platform/db.ts';
-import { createProgressRepository } from './repository.ts';
-import { createProgressService, type Dependencies } from './service.ts';
-import { createUserRoutes, createGroupRoutes } from './http.ts';
-import { createShareService } from './shares.ts';
-import { createShareRoutes, createPublicShareRoutes } from './shares.http.ts';
+import { createProgressRepository } from './repositories/repository.ts';
+import { createProgressService, type Dependencies } from './services/service.ts';
+import { createUserRoutes, createGroupRoutes } from './routes/http.ts';
+import { createShareService } from './services/shares.ts';
+import { createShareRoutes, createPublicShareRoutes } from './routes/shares.http.ts';
 export function createProgressModule({ pool, ...deps }: Dependencies & { pool: Pool }) {
   const repo = createProgressRepository(pool);
   const service = createProgressService({ ...deps, repo });

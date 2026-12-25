@@ -1,5 +1,5 @@
 import { test, expect } from 'vitest';
-import { canPublish, canRemoveAnswer, isCovered } from '../../src/modules/discussion/policy.ts';
+import { canPublish, canRemoveAnswer, isCovered } from '../../src/modules/discussion/policies/policy.ts';
 
 test('publish needs ownership, ended session and no accepted answer', () => {
   for (const own of [true,false]) for (const open of [true,false]) for (const accepted of [true,false])

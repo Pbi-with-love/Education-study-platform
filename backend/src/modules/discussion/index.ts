@@ -6,20 +6,20 @@ import { slidingWindow } from '../../platform/limiter.ts';
 import type { Access, Rooms } from '../rooms/index.ts';
 import type { Sessions } from '../sessions/index.ts';
 import { AppError } from '../../platform/appError.ts';
-import { createQuestionService } from './questions.ts';
-import { createDiscussionService } from './service.ts';
-import { createDiscussionRepository } from './repository.ts';
-import { createMessages } from './messages.ts';
-import { groupChat } from './groupChat.ts';
+import { createQuestionService } from './services/questions.ts';
+import { createDiscussionService } from './services/service.ts';
+import { createDiscussionRepository } from './repositories/repository.ts';
+import { createMessages } from './services/messages.ts';
+import { groupChat } from './services/groupChat.ts';
 import type { Groups } from '../groups/index.ts';
 import type { createEmitToUsers } from '../../platform/socket.ts';
-import { createBoardService, type BoardPorts } from './board.ts';
+import { createBoardService, type BoardPorts } from './services/board.ts';
 import type { Identity } from '../identity/index.ts';
 import type { BoardTarget } from '@nexus/contracts';
-import { createBoardRoutes, createGroupRoutes, createNoteRoutes, createPostRoutes, createRoomRoutes } from './http.ts';
-import { createNoteService, type NotePorts } from './notes.ts';
-import { registerDiscussion } from './socket.ts';
-import { createPostService } from './posts.ts';
+import { createBoardRoutes, createGroupRoutes, createNoteRoutes, createPostRoutes, createRoomRoutes } from './routes/http.ts';
+import { createNoteService, type NotePorts } from './services/notes.ts';
+import { registerDiscussion } from './routes/socket.ts';
+import { createPostService } from './services/posts.ts';
 export function createDiscussionModule({
   pool,
   io,
@@ -151,4 +151,4 @@ export function createDiscussionModule({
   };
 }
 export type Discussion = ReturnType<typeof createDiscussionModule>;
-export { contentStates } from './repository.ts';
+export { contentStates } from './repositories/repository.ts';

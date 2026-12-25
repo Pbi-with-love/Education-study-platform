@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { db } from '../../helpers/fixtures.ts';
-import { createSessionRepository } from '../../../src/modules/sessions/repository.ts';
+import { createSessionRepository } from '../../../src/modules/sessions/repositories/repository.ts';
 
 const from=new Date('2026-03-02T00:00:00Z'),to=new Date('2026-03-09T00:00:00Z');
 const at=(seconds:number)=>new Date(+from+seconds*1000);

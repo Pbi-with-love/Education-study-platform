@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { BADGE_ITEMS, DESK_SLOTS, SURPRISE_ITEMS, SURPRISE_ONE_IN, draw, ownedItems, slotsAllowed }
-  from '../../src/modules/progress/desk.ts';
+  from '../../src/modules/progress/policies/desk.ts';
 
 const surprises = ['plant', 'mug', 'rubber_duck', 'globe', 'telescope', 'puzzle', 'radio', 'rocket'];
 

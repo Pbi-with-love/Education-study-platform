@@ -1,15 +1,15 @@
 import type { Pool, Database } from '../../platform/db.ts';
 import type { RoomServer } from '../../platform/socket.ts';
-import { createSessionService, type SessionPorts, type QuestionPorts, type PresencePorts } from './service.ts';
-import { createSessionRepository } from './repository.ts';
-import { createGoalService } from './goals.ts';
-import { createSummaryService } from './summary.ts';
-import { createHttp, createSessionRoutes, createGroupRoutes } from './http.ts';
+import { createSessionService, type SessionPorts, type QuestionPorts, type PresencePorts } from './services/service.ts';
+import { createSessionRepository } from './repositories/repository.ts';
+import { createGoalService } from './services/goals.ts';
+import { createSummaryService } from './services/summary.ts';
+import { createHttp, createSessionRoutes, createGroupRoutes } from './routes/http.ts';
 import type { Groups } from '../groups/index.ts';
-import { createSocketHandlers } from './socket.ts';
-import { createPomodoroService } from './pomodoro.ts';
-export type { JoinMessage } from './service.ts';
-export type { SessionEvent } from './events.ts';
+import { createSocketHandlers } from './routes/socket.ts';
+import { createPomodoroService } from './services/pomodoro.ts';
+export type { JoinMessage } from './services/service.ts';
+export type { SessionEvent } from './services/events.ts';
 export function createSessionsModule({
   pool, logger,
   io,
