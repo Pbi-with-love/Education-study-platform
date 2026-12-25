@@ -13,6 +13,7 @@ interface GroupHeaderProps {
   onRetryStreak: () => void;
   onEdit: (trigger: HTMLButtonElement | null) => void;
   onLeave: (trigger: HTMLButtonElement | null) => void;
+  compact?: boolean;
 }
 
 export const GroupHeader: React.FC<GroupHeaderProps> = ({
@@ -23,9 +24,14 @@ export const GroupHeader: React.FC<GroupHeaderProps> = ({
   onRetryStreak,
   onEdit,
   onLeave,
+  compact = false,
 }) => (
-  <header className="mb-6 md:mb-8 grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1">
-    <div className="row-span-2">
+  <header
+    className={`${
+      compact ? 'mb-3' : 'mb-6 md:mb-8'
+    } grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1`}
+  >
+    <div className={compact ? '' : 'row-span-2'}>
       {/* The wrappers hide one of the two: the logo sets its own display. */}
       <span className="block sm:hidden">
         <GroupLogo icon={group.icon} color={group.color} size="md" />
@@ -34,7 +40,11 @@ export const GroupHeader: React.FC<GroupHeaderProps> = ({
         <GroupLogo icon={group.icon} color={group.color} size="lg" />
       </span>
     </div>
-    <h2 className="col-start-2 break-words text-2xl md:text-3xl font-display font-bold text-fg">
+    <h2
+      className={`col-start-2 break-words font-display font-bold text-fg ${
+        compact ? 'text-xl truncate' : 'text-2xl md:text-3xl'
+      }`}
+    >
       {group.name}
     </h2>
     <div className="col-start-3 row-start-1">
@@ -48,12 +58,14 @@ export const GroupHeader: React.FC<GroupHeaderProps> = ({
         ]}
       />
     </div>
-    <StreakLine
-      memberLine={`${group.members.length} of ${group.maxMembers} members`}
-      timeZone={group.timeZone}
-      streak={streak}
-      failed={streakFailed}
-      onRetry={onRetryStreak}
-    />
+    {!compact && (
+      <StreakLine
+        memberLine={`${group.members.length} of ${group.maxMembers} members`}
+        timeZone={group.timeZone}
+        streak={streak}
+        failed={streakFailed}
+        onRetry={onRetryStreak}
+      />
+    )}
   </header>
 );

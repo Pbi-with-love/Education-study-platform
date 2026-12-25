@@ -7,10 +7,14 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { useQueryClient, type InfiniteData } from '@tanstack/react-query';
-import type { ErrorCode, GroupMessage, GroupMessagesResponse } from '@nexus/contracts';
+import { useQueryClient, type InfiniteData, type QueryClient } from '@tanstack/react-query';
+import type { ErrorCode, GroupMessage } from '@nexus/contracts';
 import type { HttpError } from '../../../lib/http';
-import { groupMessagesQueryKey, sendGroupMessage } from '../../../services/groupService';
+import {
+  groupMessagesQueryKey,
+  sendGroupMessage,
+  type GroupMessagesPage,
+} from '../../../services/groupService';
 import { invalidateNoteLists } from '../../../services/noteService';
 import { insertSent } from '../../chat';
 import { useLiveEvent, useLiveReconnect } from '../../live';
@@ -37,10 +41,26 @@ interface GroupChatContextValue {
 
 const GroupChatContext = createContext<GroupChatContextValue | null>(null);
 
+export async function mutateGroupMessagesCache(
+  queryClient: QueryClient,
+  groupId: string,
+  updater: (
+    prev: InfiniteData<GroupMessagesPage> | undefined,
+  ) => InfiniteData<GroupMessagesPage> | undefined,
+): Promise<void> {
+  const queryKey = groupMessagesQueryKey(groupId);
+  const fetching = queryClient.isFetching({ queryKey }) > 0;
+  queryClient.setQueryData<InfiniteData<GroupMessagesPage>>(queryKey, updater);
+  if (fetching) {
+    await queryClient.cancelQueries({ queryKey });
+    await queryClient.invalidateQueries({ queryKey });
+  }
+}
+
 function appendMessageToCache(
-  prev: InfiniteData<GroupMessagesResponse> | undefined,
+  prev: InfiniteData<GroupMessagesPage> | undefined,
   message: GroupMessage,
-): InfiniteData<GroupMessagesResponse> | undefined {
+): InfiniteData<GroupMessagesPage> | undefined {
   if (!prev || prev.pages.length === 0) return prev;
   for (const page of prev.pages) {
     if (page.messages.some((m) => m.id === message.id)) {
@@ -49,7 +69,7 @@ function appendMessageToCache(
   }
   const [newest, ...older] = prev.pages;
   const hasOlder = newest.hasMore || older.length > 0;
-  const updatedNewest: GroupMessagesResponse = {
+  const updatedNewest: GroupMessagesPage = {
     ...newest,
     messages: insertSent(newest.messages, message, hasOlder),
   };
@@ -60,9 +80,9 @@ function appendMessageToCache(
 }
 
 function removeMessageFromCache(
-  prev: InfiniteData<GroupMessagesResponse> | undefined,
+  prev: InfiniteData<GroupMessagesPage> | undefined,
   messageId: string,
-): InfiniteData<GroupMessagesResponse> | undefined {
+): InfiniteData<GroupMessagesPage> | undefined {
   if (!prev) return prev;
   let changed = false;
   const pages = prev.pages.map((page) => {
@@ -189,9 +209,8 @@ export const GroupChatProvider: React.FC<{
           }
           if (sessionGenRef.current !== gen) return;
           removeFromOutbox(groupId, clientMessageId);
-          queryClient.setQueryData<InfiniteData<GroupMessagesResponse>>(
-            groupMessagesQueryKey(groupId),
-            (prev) => appendMessageToCache(prev, res.message),
+          void mutateGroupMessagesCache(queryClient, groupId, (prev) =>
+            appendMessageToCache(prev, res.message),
           );
         },
         (err: unknown) => {
@@ -275,16 +294,14 @@ export const GroupChatProvider: React.FC<{
       cancelInFlight(clientMessageId);
       removeFromOutbox(groupId, clientMessageId);
     }
-    queryClient.setQueryData<InfiniteData<GroupMessagesResponse>>(
-      groupMessagesQueryKey(groupId),
-      (prev) => appendMessageToCache(prev, message),
+    void mutateGroupMessagesCache(queryClient, groupId, (prev) =>
+      appendMessageToCache(prev, message),
     );
   });
 
   useLiveEvent('group:message:deleted', ({ groupId, messageId }) => {
-    queryClient.setQueryData<InfiniteData<GroupMessagesResponse>>(
-      groupMessagesQueryKey(groupId),
-      (prev) => removeMessageFromCache(prev, messageId),
+    void mutateGroupMessagesCache(queryClient, groupId, (prev) =>
+      removeMessageFromCache(prev, messageId),
     );
     invalidateNoteLists(queryClient);
   });

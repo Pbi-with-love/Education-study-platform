@@ -118,15 +118,21 @@ export const groupStreakQueryOptions = (groupId: string) =>
     gcTime: 0,
   });
 
+export interface GroupMessagesPage extends GroupMessagesResponse {
+  nextBefore?: string;
+}
+
 export const groupMessagesQueryKey = (groupId: string) => ['groups', groupId, 'messages'] as const;
 
 export const groupMessagesQueryOptions = (groupId: string) =>
   infiniteQueryOptions({
     queryKey: groupMessagesQueryKey(groupId),
-    queryFn: ({ pageParam, signal }) => getGroupMessages(groupId, pageParam, signal),
+    queryFn: async ({ pageParam, signal }): Promise<GroupMessagesPage> => {
+      const res = await getGroupMessages(groupId, pageParam, signal);
+      return { ...res, nextBefore: res.messages[0]?.id };
+    },
     initialPageParam: undefined as string | undefined,
-    getNextPageParam: (lastPage) =>
-      lastPage.hasMore && lastPage.messages[0]?.id ? lastPage.messages[0].id : undefined,
+    getNextPageParam: (lastPage) => (lastPage.hasMore ? lastPage.nextBefore : undefined),
   });
 
 export const groupReportsQueryOptions = (groupId: string) =>

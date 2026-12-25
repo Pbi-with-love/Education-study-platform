@@ -92,7 +92,9 @@ export function query(text: string, caret: number): MentionQuery | null {
     if (ch === '\n' || ch === '\r') return null;
     if (ch === '@') {
       if (!isMentionBoundaryStart(text, i)) return null;
-      return { start: i, end, text: text.slice(i + 1, end) };
+      const slice = text.slice(i + 1, end);
+      if (/^\s/.test(slice)) return null;
+      return { start: i, end, text: slice };
     }
   }
 
