@@ -3,6 +3,7 @@ import { Link } from 'react-router';
 import {
   AtSign,
   Bell,
+  Bookmark,
   CheckCircle2,
   MessageSquare,
   UserPlus,
@@ -19,6 +20,7 @@ export const NOTIFICATION_ICON_MAP: Record<NotificationIconName, LucideIcon> = {
   answer_accepted: CheckCircle2,
   group_session_started: Video,
   group_invited: UserPlus,
+  note_public_asked: Bookmark,
   unknown: Bell,
 };
 

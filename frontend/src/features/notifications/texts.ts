@@ -6,6 +6,7 @@ export type NotificationIconName =
   | 'answer_accepted'
   | 'group_session_started'
   | 'group_invited'
+  | 'note_public_asked'
   | 'unknown';
 
 export interface NotificationPresentation {
@@ -132,6 +133,16 @@ function formatGroupInvited(notification: Notification): NotificationPresentatio
   };
 }
 
+function formatNotePublicAsked(notification: Notification): NotificationPresentation {
+  const actorName = getActorName(notification);
+  return {
+    text: `${actorName} asks to make your words public.`,
+    href: '/notes?tab=about-me',
+    icon: 'note_public_asked',
+    toast: true,
+  };
+}
+
 const NOTIFICATION_PRESENTERS: Partial<
   Record<NotificationType, (notification: Notification) => NotificationPresentation>
 > = {
@@ -140,6 +151,7 @@ const NOTIFICATION_PRESENTERS: Partial<
   answer_accepted: formatAnswerAccepted,
   group_session_started: formatGroupSessionStarted,
   group_invited: formatGroupInvited,
+  note_public_asked: formatNotePublicAsked,
 };
 
 export function describeNotification(notification: Notification): NotificationPresentation {
@@ -153,6 +165,7 @@ export const NOTIFICATION_SETTING_ITEMS = [
   { type: 'answer_accepted', label: 'My answer is accepted' },
   { type: 'group_session_started', label: 'A group of mine starts studying' },
   { type: 'group_invited', label: 'Someone invites me to a group' },
+  { type: 'note_public_asked', label: 'Someone asks to make my words public' },
 ] as const satisfies readonly { readonly type: NotificationType; readonly label: string }[];
 
 const FULL_DATE_FORMATTER = new Intl.DateTimeFormat(undefined, {

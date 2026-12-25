@@ -28,6 +28,7 @@ const GENERAL: ErrorTexts = {
   GROUP_FULL: 'This group is full (12 people).',
   ALREADY_MEMBER: 'This person is already in the group.',
   OWNER_MUST_HAND_OVER: 'Choose a new owner first.',
+  NOTE_NOT_FOUND: 'This note is no longer there.',
   INTERNAL: 'Something went wrong on our side. Please try again.',
 };
 
