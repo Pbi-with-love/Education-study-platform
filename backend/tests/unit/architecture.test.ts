@@ -2,7 +2,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { join, dirname, relative } from 'node:path';
 import { test, expect } from 'vitest';
 
-const order = ['identity', 'groups', 'rooms', 'sessions', 'discussion', 'progress', 'admin', 'notifications'];
+const order = ['identity', 'groups', 'rooms', 'sessions', 'discussion', 'progress', 'admin', 'notifications', 'social'];
 const owners: Record<string, string> = {
   admin_actions: 'admin',
   users: 'identity',
@@ -38,6 +38,7 @@ const owners: Record<string, string> = {
   group_challenges: 'groups',
   group_focus: 'progress',
   notifications: 'notifications',
+  user_follows: 'social', activity_sharing: 'social',
   domain_events: 'platform',
 };
 function violations(files: Record<string, string>) {
