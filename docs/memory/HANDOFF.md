@@ -4,16 +4,16 @@ Writer: the lead of the moment (Claude Opus or Astra). A new lead starts here. H
 ## State (2026-12-25, evening): GOAL REACHED, STOPPED
 - **27 of 34 insights are complete, merged and seen live. The user's stop is reached: start no spec, round or worker until the user says so.** Claude Opus is the lead (`CLAUDE.md`, "Now"); nothing is running.
 - Orchestrator branch `Pbi-with-love/r1-foundation`, not pushed. `main` is older (8d0dc67). All specs up to 060 are merged (048 f5668a4, 053 828dc09, 054 e995382 and 94e76e4, 060 de58de0).
-- Last results: typecheck, lint and build pass; contracts 126 of 126; frontend units 1620 of 1620; backend 1373 of 1373 (at 381ae48, unchanged since). Last whole e2e run: 162 passed, 100 skipped, 3 failed; the 3 are repaired and their files pass, the whole e2e suite was not run again.
+- Last results: typecheck, lint and build pass; contracts 126 of 126; frontend units 1620 of 1620; backend 1373 of 1373 (at 381ae48, unchanged since). Last whole e2e run: 162 passed, 100 skipped, 3 failed; repaired, see task 1 for the newest run.
 - Live check of 048, 053, 054 and 060: no fault. Set by SQL there and so not seen live: focus time from a real timer, the end of a 7-day challenge, the surprise draw.
 - The insight E7 counts without audience voting and AI judging, which are not built.
 - The user's demo: ports 3100 and 4100, database `education_online_demo`. Never use another agent's browser, server or test database.
 - `node_modules` of the merged worktrees up to 057 were removed to free the disk (`npm ci` brings them back).
 
 ## Tasks (none may start without the user's yes)
-1. **Running: spec 061** (`docs/specs/061-be-module-folders.md`), backend folders, approved by the user 2026-12-25. No other backend spec beside it. After the merge: full backend suite, whole e2e suite, `ARCHITECTURE.md` and `CONVENTIONS.md` for the new tree.
+1. Done 2026-12-25: spec 061, folders inside the backend modules (merge 8c01700). Backend 1383 of 1384 (`group-week.test.ts` timed out under load, passes alone 7 of 7), whole e2e 165 passed, 100 skipped, 0 failed. **Stopped again: nothing starts without the user.** Later: import from `entry.ts`, `view.ts` and `reports.ts` directly and drop the re-exports in `rooms/services/service.ts`.
 2. Consent for a quote carries `postVersion` but no post id: a note that moves to another post with the same version while the dialog is open gets an "Agree" for a post nobody read. An optional `postId` closes it (contract: requested).
-3. Long files: `features/room/state/{RoomProvider.tsx,roomReducer.ts,roomConnection.ts}`, `ActiveRoomView.tsx`, `discussion/repository.ts`, `rooms/service.ts`.
+3. Long files: frontend only: `features/room/state/{RoomProvider.tsx,roomReducer.ts,roomConnection.ts}`, `ActiveRoomView.tsx`.
 4. The other small points: `STATUS.md` and `OVERNIGHT.md`, "Later".
 5. Not possible now, they need material, keys or decisions: E4, E10, E13, E14, E15, E16, E18.
 
