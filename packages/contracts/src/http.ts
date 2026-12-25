@@ -625,3 +625,21 @@ export interface SharingResponse { ok: true; sharing: Sharing }
 export interface SocialProfileResponse { ok: true; profile: SocialProfile }
 export interface FollowListResponse { ok: true; people: FollowEntry[]; nextCursor: string | null }
 export interface SocialFeedResponse { ok: true; items: FeedItem[]; nextCursor: string | null }
+
+export type StudyLevel = z.infer<typeof studyLevel>;
+export type DayPart = 'morning' | 'afternoon' | 'evening' | 'night';
+export interface Buddy {
+  person: Person;
+  topics: { id: string; name: string }[];
+  level: StudyLevel | null;
+  dayPart: DayPart | null;
+}
+export interface Buddies {
+  on: boolean;
+  reason: 'off' | 'not_sharing' | 'no_topics' | 'none' | null;
+  people: Buddy[];
+  nextAt: string | null;
+}
+export const buddySwitchSchema = z.strictObject({ on: z.boolean() });
+export interface BuddiesResponse { ok: true; buddies: Buddies }
+export interface BuddySwitchResponse { ok: true; on: boolean }
