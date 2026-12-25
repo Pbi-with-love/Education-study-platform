@@ -191,6 +191,12 @@ test.describe('Spec 030: Progress, onboarding and settings', () => {
     await snap(page, 'delete-dialog-375');
     await page.keyboard.press('Escape');
     await expect(page.getByRole('dialog')).not.toBeVisible();
+    // Focus returns to the trigger and leaves the page scrolled; the screenshots start at the top.
+    await expect(page.getByRole('button', { name: 'Delete account...' })).toBeFocused();
+    await page.evaluate(() => {
+      (document.activeElement as HTMLElement | null)?.blur();
+      window.scrollTo(0, 0);
+    });
 
     await page.setViewportSize({ width: 1024, height: 900 });
     await assertClean(page, 'settings@1024');
