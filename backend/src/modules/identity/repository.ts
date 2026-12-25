@@ -216,6 +216,17 @@ function methods(db: Database) {
         [userId, username, displayName, headline, avatarUrl],
       );
     },
+    notificationPreferences(userIds: string[]) {
+      return db.query<{ user_id: string; preferences: Record<string, unknown> }>(
+        'SELECT user_id,notification_preferences AS preferences FROM user_settings WHERE user_id=ANY($1)', [userIds]);
+    },
+    saveNotificationPreferences(userId: string, partial: object) {
+      return db.query(
+        `INSERT INTO user_settings(user_id,notification_preferences) VALUES($1,$2)
+         ON CONFLICT (user_id) DO UPDATE
+         SET notification_preferences=user_settings.notification_preferences||excluded.notification_preferences`,
+        [userId, JSON.stringify(partial)]);
+    },
     insertSettings(userId: string) {
       return db.query<Record<string, never>>(
         `

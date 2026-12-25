@@ -53,7 +53,8 @@ Topic: Education Online
 - USER ACTION: migrations `0014` to `0019` also have to run on the remote database. First admin: `npm run admin:grant -w backend -- <email>`.
 - 2026-12-25: batch of specs 034 group chat (with the batch1 corrections), 029 room access and invites, 037 live connection and 030 progress, onboarding, settings and account deletion merged (639e411). After merge: migrations 0001-0020 on an empty database, typecheck, lint (all workspaces), build, contracts 94, backend 1021 and frontend 782 pass; Playwright 82 passed, 3 failed, 49 skipped. The 3 failed again on rerun and are open: `interaction.spec.ts` hover at 1440 and 375 (a choice row in the lobby create form shows no hover change) and `redesign.spec.ts` long data (axe colour contrast on Dashboard). Live check of these specs still to do in the integrate step.
 - USER ACTION: migration `0020_group-chat.sql` also has to run on the remote database.
-
+- 2026-12-25: live integration check of 029, 030 and 037 passed (local database, real backend, 1440 and 375; screenshots in `artifacts/screenshots/integrate-5/`): private room and invite link, roles, remove, ban, report, delete content, onboarding, measured numbers after a focus minute, export, account deletion while in a room, achievements outside the room, backend restart. Slow mode does not exist in the app, so it was not checked. Open, small: Explore cards label Focus and Discussion rooms "Mixed" (`RoomCard.tsx`); a deleted account's name stays on already-open chats until reload.
+- 2026-12-25: specs 035 (notifications, BE) and 036 (notes, BE) merged; migrations 0021 and 0022. No frontend yet (040, 041). Run migrations 0021 and 0022 on the remote database (user).
 
 ## In progress
 - Final integrate (spec 011 FE).

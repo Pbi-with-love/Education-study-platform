@@ -5,8 +5,10 @@ import {
   clientEventSchemas, deleteAccountSchema, createRoomSchema, leaveRoomSchema, loginSchema,
   registerSchema, updateProfileSchema, joinRoomSchema, memberCommandSchema,
   onboardingSchema, reportSchema, refreshSchema, messagesQuerySchema, roomsQuerySchema, previewQuerySchema,
+  notificationsQuerySchema, readNotificationsSchema, notificationSettingsSchema,
   groupMessageSchema, createGroupSchema, updateGroupSchema, weeklyGoalSchema, challengeCodeSchema, groupRoleSchema, groupOwnerSchema, groupInviteSchema, groupMemberParamsSchema,
   createShareSchema, shareSchema,
+  pinNoteSchema, updateNoteSchema, noteConsentSchema,
 } from '../src/index.ts';
 
 const credentials = { email: 'a', password: '12345678' };
@@ -14,6 +16,16 @@ const ticks = { showName: false, badges: ['first_room'], studyMinutes: false, fo
 const share = { name: null, badges: [{ name: 'a', description: 'b', rarity: 'common' }],
   studyMinutes: 1, focusMinutes: null, streakDays: null, asOf: '2026-12-25' };
 const http = [
+  ['notifications before', notificationsQuerySchema, { before: crypto.randomUUID() }, { before: 'x' }],
+  ['read notifications', readNotificationsSchema, { ids: [crypto.randomUUID()] }, { ids: [] }],
+  ['read all notifications', readNotificationsSchema, { all: true }, { all: false }],
+  ['notification settings', notificationSettingsSchema, { mention: false }, { email: false }],
+  ['pin note', pinNoteSchema, { messageId: crypto.randomUUID(), share: 'group' }, { messageId: crypto.randomUUID(), share: 'public' }],
+  ['share note', updateNoteSchema, { share: 'private' }, { share: 'private', public: true }],
+  ['publish note', updateNoteSchema, { public: false }, {}],
+  ['note consent', noteConsentSchema, { agree: false }, { agree: 'no' }],
+  ['note report', reportSchema, { noteId: crypto.randomUUID(), reason: 'x' },
+    { noteId: crypto.randomUUID(), roomId: crypto.randomUUID(), reason: 'x' }],
   ['group chat', groupMessageSchema, { body:'hi', clientMessageId:crypto.randomUUID(), mentionIds:[crypto.randomUUID()] }, { body:'hi' }],
   ['group report', reportSchema, { groupId:crypto.randomUUID(),targetType:'user',targetId:crypto.randomUUID(),reason:'x' },
     { groupId:crypto.randomUUID(),targetType:'question',targetId:crypto.randomUUID(),reason:'x' }],

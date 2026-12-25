@@ -94,6 +94,8 @@ async function checkMessageGuards(db: pg.Client) {
   )).rows).toEqual([
     { source: 'message_mentions', confdeltype: 'c' },
     { source: 'message_reactions', confdeltype: 'c' },
+    { source: 'notes', confdeltype: 'c' },
+    { source: 'notifications', confdeltype: 'c' },
     { source: 'questions', confdeltype: 'n' },
     { source: 'room_messages', confdeltype: 'n' },
   ]);

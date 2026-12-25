@@ -107,7 +107,7 @@ Stretch target 25 of 34 insights by morning, run on the normal cycle without ask
 
 - 25/12: batch merged into r1-foundation: 034 with the corrections round batch1 (c21ae5d), 029, 037 and 030 joined (56afb41), 030 deletion fix (a3fc63c); migration 0020. 034 built by Codex Astra, finished by Claude Sonnet (Codex limit); 029 and 030 by Antigravity Neon, finished by Sonnet when Antigravity hit its limit. Each reviewed PASS by the `reviewer` (Opus); 030 failed once (a retried deletion could hit another account), fixed and passed.
 - USER ACTION: migration 0020 also has to run on the remote database.
-- Insights: 12 of 34 (S10, E1, S11, S12 are new), on the condition that the live integration check passes.
+- Insights: 12 of 34 (S10, E1, S11, S12 are new).
 
 ## Later / open points
 - The toast for the very first achievement is missed when the award is sent before the socket is connected (2 of 3 live runs; it is in the profile). 028 narrows this; notifications (035, 040) could close it.
@@ -154,3 +154,8 @@ Stretch target 25 of 34 insights by morning, run on the normal cycle without ask
 - Live connection (037): 14 older test files give both sockets one fake (`createFakeSocketPool`).
 - Explore (030): a skipped onboarding does not invalidate `['rooms']` (the 5 s refetch covers it). The anonymity UI test only proves the page adds nothing.
 - e2e: a filter matching the worktree folder name runs the whole suite; pass `e2e/<name>.spec.ts`.
+- 25/12: batch merged into r1-foundation: 035 notifications (7517c82) and 036 notes (c56af49), migrations 0021 and 0022. Both built by Claude Sonnet, each reviewed PASS by the `reviewer` (Opus); 035 failed once (no access recheck for `question_answered` and `answer_accepted`), fixed and passed. Insights stay 12 of 34 until the frontends 040 and 041 are merged.
+- USER ACTION: migrations 0021 and 0022 also have to run on the remote database.
+- Next BE round: a pinner who leaves a group and comes back shares the note again without being asked (`discussion/notes.ts`: clear the share flag on leaving) (036).
+- Notes (036): the 20-a-day request limit is in process memory. Notifications (035): `notification:new` goes out before the commit, so a failed commit can give a double live notice; one name lookup per receiver (at most 11).
+- Account deleted while others are in the room: they see the old name on its messages until a reload (needs a live event and a frontend update).

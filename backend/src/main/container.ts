@@ -5,6 +5,8 @@ import { createSessionsModule } from '../modules/sessions/index.ts';
 import { createDiscussionModule } from '../modules/discussion/index.ts';
 import { createAdminModule, hasPass, exportData as moderation } from '../modules/admin/index.ts';
 import { createProgressModule } from '../modules/progress/index.ts';
+import { createNotificationsModule } from '../modules/notifications/index.ts';
+import { mergeHandlers } from './mergeHandlers.ts';
 import type { config as settings } from '../platform/config.ts';
 import { createPool, probe } from '../platform/db.ts';
 import { processEvents } from '../platform/events.ts';
@@ -37,6 +39,7 @@ export function createContainer(config: typeof settings, stream?: DestinationStr
         discussion: (id, tx) => discussion.exportData(id, tx),
         moderation,
         progress: (id, tx) => progress.exportData(id, tx),
+        notifications: (id, tx) => notifications.exportData(id, tx),
       },
       releasers: [
         (id, tx) => groups.releaseUser(id, tx),
@@ -98,10 +101,12 @@ export function createContainer(config: typeof settings, stream?: DestinationStr
       emitToUsers([userId], 'achievement:unlocked', achievement);
     },
   });
+  const notifications = createNotificationsModule({ pool, identity, groups, rooms, sessions, discussion, emitToUsers });
+  const eventHandlers = mergeHandlers(progress.eventHandlers, notifications.eventHandlers);
   const ticker = createTicker(logger);
   ticker.add('timer', 1000, sessions.timer);
   ticker.add('attendance', 10_000, sessions.attendance);
-  ticker.add('events', 1000, () => processEvents(pool, logger, progress.eventHandlers));
+  ticker.add('events', 1000, () => processEvents(pool, logger, eventHandlers));
   const queues = new Set<() => Promise<void>>();
   io.on('connection', (socket) => {
     const check = rooms.roleGuard(socket);
@@ -132,9 +137,11 @@ export function createContainer(config: typeof settings, stream?: DestinationStr
     userRoutes: [identity.userRoutes, rooms.userRoutes, progress.userRoutes],
     topicRoutes: rooms.topicRoutes,
     publicShareRoutes: progress.publicShareRoutes,
+    notificationRoutes: notifications.notificationRoutes,
+    noteRoutes: discussion.noteRoutes,
   });
   return {
-    app, io, ticker, logger,
+    app, io, ticker, logger, eventHandlers,
     rebuildProgress: progress.rebuild,
     async drain() {
       await Promise.all([...queues].map((drain) => drain()));

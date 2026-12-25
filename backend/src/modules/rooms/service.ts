@@ -103,7 +103,7 @@ export function createRoomService({
   groups,
 }: {
   repo: RoomRepository;
-  groups: Pick<Groups, 'members' | 'isMember' | 'lock' | 'group' | 'requireMember'>;
+  groups: Pick<Groups, 'members' | 'isMember' | 'lock' | 'group' | 'requireMember' | 'placesFor'>;
   hasPass?: (userId: string, roomId: string, tx?: Database) => Promise<boolean>;
   identity: Pick<Identity, 'checkEntryAccount' | 'requireAccount' | 'publicProfiles' | 'topicIds'>;
   sessions: RoomSessions;
@@ -527,8 +527,10 @@ export function createRoomService({
       if (!policy.isOpen(room)) throw roomClosedError();
       return room.slug;
     },
-    async readAccess(roomId: string, userId: string, code?: string) {
-      return (await silentAccess(roomId,userId,code)).denial;
+    // Without `withPass`, an admin's pass of 055b opens nothing.
+    async readAccess(roomId: string, userId: string, code?: string, withPass = true) {
+      const { denial, passViewer } = await silentAccess(roomId,userId,code);
+      return !withPass && passViewer ? 'INVITE_REQUIRED' : denial;
     },
     async recheckSocketMember(roomId: string, userId: string, lurk = false, code?: string): Promise<boolean | void> {
       await identity.checkEntryAccount(userId);
