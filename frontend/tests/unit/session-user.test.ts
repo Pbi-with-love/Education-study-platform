@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getAccessToken, http, refreshSession, setAccessToken } from '../../src/lib/http';
 import { deleteAccount } from '../../src/services/accountService';
 import { login, restoreSession } from '../../src/services/authService';
@@ -97,5 +97,87 @@ describe('the page keeps acting only as the user it shows', () => {
       name: 'AbortError',
     });
     expect(sent('/api/users/me')).toHaveLength(0);
+  });
+
+  describe('requests that outlive the session', () => {
+    const gate = <T,>(value: T) => {
+      let open!: () => void;
+      const promise = new Promise<T>((resolve) => (open = () => resolve(value)));
+      return { reply: () => promise, open: () => open() };
+    };
+    const loginAs = (token: string, id: string) => {
+      stub.setRoute('POST', '/api/auth/login', session(token, id));
+      return login({ email: 'b@example.test', password: 'pw' });
+    };
+
+    it('a PUT in flight when the session ends is not repeated', async () => {
+      const first = gate(EXPIRED);
+      stub.setRoute('PUT', '/api/thing', first.reply, OK);
+      stub.setRoute('POST', '/api/auth/refresh', session('tok-other', 'someone-else'));
+      const request = http('/api/thing', { method: 'PUT' });
+
+      setAccessToken(null);
+      first.open();
+
+      await expect(request).rejects.toMatchObject(ENDED);
+      expect(sent('/api/thing')).toHaveLength(1);
+      expect(sent('/api/auth/refresh')).toHaveLength(0);
+      expect(getAccessToken()).toBeNull();
+    });
+
+    it('a session that ends during the refresh stores no token and repeats nothing', async () => {
+      const refresh = gate(session('tok-other', 'someone-else'));
+      stub.setRoute('PUT', '/api/thing', EXPIRED, OK);
+      stub.setRoute('POST', '/api/auth/refresh', refresh.reply);
+      const request = http('/api/thing', { method: 'PUT' });
+      await vi.waitFor(() => expect(sent('/api/auth/refresh')).toHaveLength(1));
+
+      setAccessToken(null);
+      refresh.open();
+
+      await expect(request).rejects.toMatchObject(ENDED);
+      expect(sent('/api/thing')).toHaveLength(1);
+      expect(getAccessToken()).toBeNull();
+    });
+
+    it('a login as someone else during a request keeps their token', async () => {
+      const first = gate(EXPIRED);
+      stub.setRoute('PUT', '/api/thing', first.reply, OK);
+      stub.setRoute('POST', '/api/auth/refresh', session('tok-b', 'user-b'));
+      const request = http('/api/thing', { method: 'PUT' });
+
+      await loginAs('tok-b', 'user-b');
+      first.open();
+
+      await expect(request).rejects.toMatchObject(ENDED);
+      expect(sent('/api/thing')).toHaveLength(1);
+      expect(getAccessToken()).toBe('tok-b');
+    });
+
+    it('a login as someone else during the refresh keeps their token', async () => {
+      const refresh = gate(session('tok-mine-new'));
+      stub.setRoute('PUT', '/api/thing', EXPIRED, OK);
+      stub.setRoute('POST', '/api/auth/refresh', refresh.reply);
+      const request = http('/api/thing', { method: 'PUT' });
+      await vi.waitFor(() => expect(sent('/api/auth/refresh')).toHaveLength(1));
+
+      await loginAs('tok-b', 'user-b');
+      refresh.open();
+
+      await expect(request).rejects.toMatchObject(ENDED);
+      expect(sent('/api/thing')).toHaveLength(1);
+      expect(getAccessToken()).toBe('tok-b');
+    });
+
+    it('the first load after F5 and a new login still work', async () => {
+      setAccessToken(null);
+      stub.setRoute('POST', '/api/auth/refresh', session('tok-restored'));
+      await restoreSession();
+      expect(getAccessToken()).toBe('tok-restored');
+
+      setAccessToken(null);
+      await loginAs('tok-b', 'user-b');
+      expect(getAccessToken()).toBe('tok-b');
+    });
   });
 });
