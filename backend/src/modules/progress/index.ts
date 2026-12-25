@@ -14,5 +14,5 @@ export function createProgressModule({ pool, ...deps }: Dependencies & { pool: P
   const groupFocus = async (groupId: string, from: Date, to: Date, tx?: Database) =>
     (await (tx ? repo.within(tx) : repo).groupFocus(groupId, from, to)).rows;
   const userRoutes = createUserRoutes(service).use(createShareRoutes(shares));
-  return { groupFocus, userRoutes, publicShareRoutes: createPublicShareRoutes(shares), groupRoutes: createGroupRoutes(service), eventHandlers, rebuild, exportData };
+  return { sharedActivity: repo.sharedActivity, groupFocus, userRoutes, publicShareRoutes: createPublicShareRoutes(shares), groupRoutes: createGroupRoutes(service), eventHandlers, rebuild, exportData };
 }

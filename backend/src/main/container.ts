@@ -6,6 +6,7 @@ import { createDiscussionModule } from '../modules/discussion/index.ts';
 import { createAdminModule, hasPass, exportData as moderation } from '../modules/admin/index.ts';
 import { createProgressModule } from '../modules/progress/index.ts';
 import { createNotificationsModule } from '../modules/notifications/index.ts';
+import { createSocialModule, exportSocial } from '../modules/social/index.ts';
 import { mergeHandlers } from './mergeHandlers.ts';
 import type { config as settings } from '../platform/config.ts';
 import { createPool, probe } from '../platform/db.ts';
@@ -40,6 +41,10 @@ export function createContainer(config: typeof settings, stream?: DestinationStr
         moderation,
         progress: (id, tx) => progress.exportData(id, tx),
         notifications: (id, tx) => notifications.exportData(id, tx),
+        social: async (id, tx): Promise<object> => {
+          const since = (await identity.matchProfiles([id],tx)).get(id)?.suggestSince;
+          return exportSocial(id,tx,since ? new Date(since) : null);
+        },
       },
       releasers: [
         (id, tx) => groups.releaseUser(id, tx),
@@ -102,11 +107,15 @@ export function createContainer(config: typeof settings, stream?: DestinationStr
     },
   });
   const notifications = createNotificationsModule({ pool, identity, groups, rooms, sessions, discussion, emitToUsers });
+  const social = createSocialModule({ pool, identity, rooms, sessions, discussion, studyActivity: progress.sharedActivity });
   const eventHandlers = mergeHandlers(progress.eventHandlers, notifications.eventHandlers);
   const ticker = createTicker(logger);
   ticker.add('timer', 1000, sessions.timer);
   ticker.add('attendance', 10_000, sessions.attendance);
-  ticker.add('events', 1000, () => processEvents(pool, logger, eventHandlers));
+  ticker.add('events', 1000, async () => {
+    await processEvents(pool, logger, eventHandlers);
+    await notifications.deliverBoard();
+  });
   const queues = new Set<() => Promise<void>>();
   io.on('connection', (socket) => {
     const check = rooms.roleGuard(socket);
@@ -138,6 +147,8 @@ export function createContainer(config: typeof settings, stream?: DestinationStr
     topicRoutes: rooms.topicRoutes,
     publicShareRoutes: progress.publicShareRoutes,
     notificationRoutes: notifications.notificationRoutes,
+    socialRoutes: social.routes,
+    boardRoutes: discussion.boardRoutes,
     noteRoutes: discussion.noteRoutes,
   });
   return {

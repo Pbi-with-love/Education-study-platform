@@ -30,6 +30,13 @@ export function createIdentityModule({
   const onboarding = createOnboardingService(repo, activeTopics);
   const accounts = createAccountService({ repo, passwords, logger, ...account });
   return {
+    setSuggested: repo.setSuggested,
+    matchProfiles(ids: string[], tx?: Database, madeAt?: string) {
+      return (tx ? repo.within(tx) : repo).matchProfiles(ids,madeAt);
+    },
+    matchCandidates(q: Parameters<typeof repo.matchCandidates>[0], tx?: Database) {
+      return (tx ? repo.within(tx) : repo).matchCandidates(q);
+    },
     async checkEntryAccount(userId: string, tx?: Database) {
       const row = await (tx ? repo.within(tx) : repo).entryAccount(userId, !!tx);
       if (!row) throw new AppError('UNAUTHENTICATED');
@@ -63,3 +70,4 @@ export function createIdentityModule({
 export type Identity = ReturnType<typeof createIdentityModule>;
 export type OwnProfile = Awaited<ReturnType<Identity['ownProfile']>>;
 export { suspensionTarget, setSuspension, lockAdmins, countAdmins, systemRole, setSystemRole, findUsers, accountByEmail } from './repository.ts';
+export { accountCreatedAt } from './repository.ts';

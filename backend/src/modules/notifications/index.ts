@@ -7,6 +7,7 @@ import { createHttp } from './http.ts';
 export function createNotificationsModule({ pool, ...ports }: NotificationPorts & HandlerPorts & { pool: Pool }) {
   const service = createNotificationService({ ...ports, repo: createNotificationRepository(pool) });
   return {
+    deliverBoard: service.deliverBoard,
     notificationRoutes: createHttp(service),
     eventHandlers: createHandlers(service, ports),
     exportData: service.exportData,

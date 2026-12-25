@@ -13,6 +13,28 @@ export type ShareRow = {
 
 function methods(db: Database) {
   return {
+    async sharedActivity(type: 'session_studied' | 'achievement_earned',
+      people: {userId: string; since: string}[], before: {at: string; id: string} | null, limit: number,
+      only?: {roomIds: string[]; notSessionIds: string[]}) {
+      return (await db.query<{userId: string; id: string; at: string; roomId: string; studyMinutes: number;
+        focusMinutes: number; code: string; name: string; rarity: string}>(`
+        SELECT p."userId",x.* FROM jsonb_to_recordset($1) p("userId" uuid,since timestamptz)
+        CROSS JOIN LATERAL (
+          SELECT key.id,to_char(f.created_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS at,
+            f.metadata->>'roomId' AS "roomId",(f.metadata->>'studyMinutes')::int AS "studyMinutes",
+            (f.metadata->>'focusMinutes')::int AS "focusMinutes",a.code,a.name,a.rarity
+          FROM activity_feed f LEFT JOIN achievements a ON f.activity_type='achievement_earned' AND a.id=f.entity_id
+          CROSS JOIN LATERAL (SELECT CASE WHEN f.activity_type='session_studied'
+            THEN md5(concat_ws(':','sessions',f.user_id,f.entity_id))
+            ELSE md5(concat_ws(':','achievements',f.user_id,a.code)) END COLLATE "C" AS id) key
+          WHERE f.user_id=p."userId" AND f.activity_type=$5 AND f.created_at>=p.since
+            AND (a.id IS NOT NULL OR (f.activity_type='session_studied' AND f.entity_id IS NOT NULL
+              AND f.metadata->>'roomId'=ANY($6::text[]) AND NOT f.entity_id=ANY($7::uuid[])))
+            AND ($2::timestamptz IS NULL OR (f.created_at,key.id)<($2,$3))
+          ORDER BY f.created_at DESC,key.id DESC LIMIT $4
+        ) x ORDER BY x.at DESC,x.id DESC LIMIT $4`,
+        [JSON.stringify(people),before?.at,before?.id,limit,type,only?.roomIds ?? [],only?.notSessionIds ?? []])).rows;
+    },
     addGroupFocus(cycleId: string, groupId: string, startedAt: string, endedAt: string, seconds: number) {
       return db.query(
         `INSERT INTO group_focus(cycle_id,group_id,started_at,ended_at,seconds) VALUES($1,$2,$3,$4,$5)

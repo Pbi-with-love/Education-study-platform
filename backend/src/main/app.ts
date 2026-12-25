@@ -17,7 +17,9 @@ export function createApp({
   topicRoutes,
   publicShareRoutes,
   notificationRoutes,
+  boardRoutes,
   noteRoutes,
+  socialRoutes,
 }: {
   logger: import('../platform/logger.ts').Logger;
   allowedOrigin: string;
@@ -34,10 +36,12 @@ export function createApp({
   topicRoutes: Router;
   publicShareRoutes: Router;
   notificationRoutes: Router;
+  boardRoutes: Router;
   noteRoutes: Router;
+  socialRoutes: Router;
 }) {
   const app = express();
-  app.use(traceRequests(logger));
+  app.use(traceRequests(logger, ['/api/board']));
   app.use(
     cors({
       origin: allowedOrigin,
@@ -86,7 +90,9 @@ export function createApp({
   app.use('/api/topics', mount, authenticate, json, topicRoutes);
 
   app.use('/api/notifications', mount, authenticate, json, notificationRoutes);
+  app.use('/api/board', mount, authenticate, json, boardRoutes);
   app.use('/api/notes', mount, authenticate, json, noteRoutes);
+  app.use('/api/social', mount, authenticate, json, socialRoutes);
 
   app.use(errorHandler(logger));
   return app;

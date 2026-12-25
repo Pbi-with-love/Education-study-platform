@@ -82,6 +82,13 @@ function methods(db: Database) {
       return db.query(`SELECT target_type AS "targetType",reason,created_at AS "createdAt"
         FROM reports WHERE reporter_user_id=$1 ORDER BY created_at,id`, [userId]);
     },
+    insertBoardReport(userId: string, joined: string, type: import('@nexus/contracts').BoardTarget, id: string,
+      reason: string, target: { authorUserId: string | null; text: string; isAnonymous: boolean }) {
+      return db.query(`INSERT INTO reports(reporter_user_id,reported_user_id,target_type,target_id,reason,content,is_anonymous,is_counted,created_at)
+        SELECT $1,$2,$3,$4,$5,$6,$7,sent >= $8::timestamptz + interval '168 hours',sent
+        FROM (SELECT clock_timestamp() AS sent) stamp ON CONFLICT DO NOTHING`,
+        [userId,target.authorUserId,type,id,reason,target.text,target.isAnonymous,joined]);
+    },
     insertReport(userId: string, input: ReportPayload, reported: string | null, content: string | null, anonymous: boolean) {
       return db.query(`INSERT INTO reports(room_id,group_id,reporter_user_id,reported_user_id,target_type,target_id,reason,content,is_anonymous)
         VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) ON CONFLICT DO NOTHING`,
@@ -354,6 +361,16 @@ function methods(db: Database) {
          LEFT JOIN room_members rm ON rm.room_id=sr.id AND rm.user_id=$1
          WHERE sr.id=ANY($2)`, [userId, roomIds]);
     },
+    async reportConnections(userId: string, only?: string[] | null) {
+      const {rows} = await db.query<Id>(`
+        SELECT reported_user_id AS id FROM reports WHERE reporter_user_id=$1
+          AND reported_user_id IS NOT NULL AND NOT is_anonymous
+          AND ($2::uuid[] IS NULL OR reported_user_id=ANY($2))
+        UNION SELECT reporter_user_id FROM reports WHERE reported_user_id=$1
+          AND reporter_user_id IS NOT NULL AND NOT is_anonymous
+          AND ($2 IS NULL OR reporter_user_id=ANY($2))`, [userId,only]);
+      return rows.map(row => row.id);
+    },
     publicRoomIds() {
       return db.query<Id>(
         "SELECT id FROM study_rooms WHERE visibility='public' AND status IN ('active', 'archived')",
@@ -396,13 +413,18 @@ function methods(db: Database) {
         [userId],
       );
     },
-    listTopics() {
+    async reportCounts(ids: string[]) {
+      const { rows } = await db.query<{ id: string; n: number }>(`SELECT target_id AS id,count(*)::int AS n FROM reports
+        WHERE is_counted AND status<>'dismissed' AND target_id=ANY($1) GROUP BY target_id`, [ids]);
+      return new Map(rows.map(row => [row.id, row.n]));
+    },
+    listTopics(ids?: string[]) {
       return db.query<Id & { name: string; slug: string; category: string | null; level_hint: string | null }>(
         `SELECT t.id,t.slug,t.name,t.category,t.level_hint FROM topics t
          LEFT JOIN room_topics rt ON rt.topic_id=t.id
          LEFT JOIN study_rooms sr ON sr.id=rt.room_id
-         WHERE t.is_active AND (rt.room_id IS NULL OR sr.visibility='public')
-         GROUP BY t.id ORDER BY count(*) FILTER (WHERE sr.status='active') DESC,t.name,t.id LIMIT 100`,
+         WHERE t.is_active AND (rt.room_id IS NULL OR sr.visibility='public') AND ($1::uuid[] IS NULL OR t.id=ANY($1))
+         GROUP BY t.id ORDER BY count(*) FILTER (WHERE sr.status='active') DESC,t.name,t.id LIMIT CASE WHEN $1 IS NULL THEN 100 END`, [ids],
       );
     },
     trending() {

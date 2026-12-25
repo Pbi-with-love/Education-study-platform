@@ -43,3 +43,14 @@ export function noteStep(command: NoteCommand, status: NoteStatus, { isPinner, i
   if (status !== 'none') return { status };
   return { status: isContributor ? 'agreed' : 'asked' };
 }
+
+export function canPublish(own: boolean, open: boolean, accepted: boolean) {
+  if (!own) return 'QUESTION_NOT_FOUND';
+  return open || accepted ? 'INVALID_STATE' : null;
+}
+export function canRemoveAnswer(author: boolean, asker: boolean) {
+  return author || asker;
+}
+export function isCovered(count: number) {
+  return count >= 3;
+}
