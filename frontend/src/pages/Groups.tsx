@@ -38,7 +38,7 @@ const Groups: React.FC<GroupsProps> = ({ myUserId, onOpenGroup }) => {
 
   async function answer(groupId: string, key: 'join' | 'decline') {
     setStatus('');
-    setErrors((all) => ({ ...all, [groupId]: '' }));
+    setErrors({});
     const result = await run(`${key}:${groupId}`, () =>
       key === 'join' ? joinGroup(groupId) : deleteGroupInvitation(groupId, myUserId),
     );
@@ -68,6 +68,14 @@ const Groups: React.FC<GroupsProps> = ({ myUserId, onOpenGroup }) => {
       <p role="status" className="sr-only">
         {status}
       </p>
+      {/* A refusal whose invitation is gone has no row left to stand in. */}
+      {Object.entries(errors)
+        .filter(([id, message]) => message && !invitations.some((i) => i.group.id === id))
+        .map(([id, message]) => (
+          <p key={id} role="alert" className="mb-4 rounded-xl bg-danger-tint px-4 py-3 text-sm text-danger">
+            {message}
+          </p>
+        ))}
 
       <div className="space-y-8 md:space-y-12">
         {invitations.length > 0 && (

@@ -24,7 +24,7 @@ function words(dialog: GroupDialog, group: Group, myUserId: string): Words | nul
     };
   }
   if (dialog.kind === 'leave') {
-    const variant = leaveResult(myRole(group, myUserId), group.members.length);
+    const variant = dialog.variant ?? leaveResult(myRole(group, myUserId), group.members.length);
     if (variant === 'choose-owner') {
       return {
         title: 'Choose a new owner first.',
