@@ -463,7 +463,7 @@ The Guard column is the spec 001 baseline; the section above adds to it and wins
 - `room:phase:changed`: `{ roomId, phase }`
 - `participant:status`: `{ roomId, socketId, userId, status }`
 - `participant:media` / `participant:screen-share`: `{ roomId, participant: Participant }`
-- `room:authors-cleared` (059, implemented): after account deletion commits, send only to the affected room `{ roomId, messageIds: string[] }` with 1–100 distinct IDs of retained visible room messages per batch. For matching messages and accepted answers clear senderUserId and senderAvatarUrl to null and set senderName to 'Deleted user'. Keep text. No user ID, name, question ID or anonymous asker information.
+- `room:authors-cleared` (059 backend implemented, 060 frontend implemented): after account deletion commits, send only to the affected room `{ roomId, messageIds: string[] }` with 1–100 distinct IDs of retained visible room messages per batch. For matching messages and accepted answers clear senderUserId and senderAvatarUrl to null and set senderName to 'Deleted user'. Keep text. No user ID, name, question ID or anonymous asker information.
 - `chat:new`: `{ id: <room_messages uuid> (spec 006; was a temp 'msg-…' id), roomId, sessionId, body, createdAt, senderUserId, senderName, senderAvatarUrl, messageType: 'text' }`
 - `reaction:new`: `{ roomId, messageId, reaction, userId, username }`
 - `reaction:removed`: `{ roomId, messageId, reaction, userId }`
