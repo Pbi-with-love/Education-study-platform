@@ -29,6 +29,8 @@ export function createUserRoutes(service: ProgressService) {
     '/achievements',
     route(async (req, res) => res.json(await service.getUserAchievements(req.user.id))),
   );
+  router.get('/desk', route(async (req, res) => res.json(await service.getDesk(req.user.id))));
+  router.put('/desk', route(async (req, res) => res.json(await service.putDesk(req.user.id, req.body))));
   return router;
 }
 export function createGroupRoutes(service: ProgressService) {

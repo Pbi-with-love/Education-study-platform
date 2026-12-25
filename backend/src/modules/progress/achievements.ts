@@ -73,9 +73,17 @@ export const ACHIEVEMENTS = [
     conditionType: 'hours',
     conditionValue: 50,
   },
+  {
+    code: 'goal_sessions_10',
+    name: 'Goal Getter',
+    description: 'Reached a goal and completed a focus timer in 10 sessions',
+    rarity: 'rare',
+    conditionType: 'goals',
+    conditionValue: 10,
+  },
 ] as const;
 
-type Values = { rooms: number; streak: number; contributions: number; focusMinutes: number };
+type Values = { rooms: number; streak: number; contributions: number; focusMinutes: number; goals: number };
 
 export function reachedRules(values: Values, earnedCodes: ReadonlySet<string>) {
   return ACHIEVEMENTS.filter(({ code, conditionType, conditionValue }) =>

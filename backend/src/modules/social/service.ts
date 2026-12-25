@@ -1,4 +1,4 @@
-import { activityKinds, type ActivityKind, type FeedItem, type Sharing } from '@nexus/contracts';
+import { activityKinds, type ActivityKind, type FeedItem, type Sharing, type Slots } from '@nexus/contracts';
 import type { Identity, PublicProfile } from '../identity/index.ts';
 import type { Rooms } from '../rooms/index.ts';
 import type { Sessions } from '../sessions/index.ts';
@@ -16,6 +16,7 @@ export type Ports = {
   rooms: Pick<Rooms, 'primaryTopics' | 'topicsByIds' | 'publicRoomIds' | 'reportConnections'>;
   sessions: Pick<Sessions, 'reachedGoals' | 'liveSessionIds' | 'studyDayParts' | 'completedFocus'>;
   discussion: Pick<Discussion, 'publicNotesBy'>;
+  visibleDesk: (userId: string) => Promise<Slots | null>;
   studyActivity: (type: 'session_studied' | 'achievement_earned', people: People, before: Before,
     limit: number, only?: {roomIds: string[]; notSessionIds: string[]}) => Promise<StudyRow[]>;
 };
@@ -23,7 +24,7 @@ export function person(userId: string, {username, displayName, avatarUrl}: Publi
   return { userId, username, displayName, avatarUrl };
 }
 
-export function createService(repo: Repository, { identity, rooms, sessions, discussion, studyActivity }: Ports) {
+export function createService(repo: Repository, { identity, rooms, sessions, discussion, studyActivity, visibleDesk }: Ports) {
   const allow = slidingWindow(20, 600_000);
   async function sharing(id: string, changes?: Partial<Sharing>) {
     return repo.transaction(async (client, tx) => {
@@ -84,16 +85,17 @@ export function createService(repo: Repository, { identity, rooms, sessions, dis
     const theirs = await repo.relationship(target,me);
     const isMe = me === target;
     const {canFollow,showCounts} = access(isMe,mine.shares,mine.removed);
-    let counts = null;
+    let counts = null, desk = null;
     if (showCounts) {
       const edges = await repo.edges(target);
       const hidden = await identity.suspendedIds(edges.map(row => row.id));
       const active = edges.filter(row => !hidden.has(row.id));
       const following = active.filter(row => row.outgoing).length;
       counts = { following, followers: active.length-following };
+      desk = await visibleDesk(target);
     }
     return { ok: true, profile: { person: person(target,p), isMe, isFollowing: mine.active,
-      followsMe: theirs.active, canFollow, isRemoved: theirs.removed, counts, desk: null } };
+      followsMe: theirs.active, canFollow, isRemoved: theirs.removed, counts, desk } };
   }
 
   async function list(me: string, name: List, before: Before) {

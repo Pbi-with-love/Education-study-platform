@@ -9,7 +9,7 @@ import {
   onboardingSchema, reportSchema, refreshSchema, messagesQuerySchema, roomsQuerySchema, previewQuerySchema,
   notificationsQuerySchema, readNotificationsSchema, notificationSettingsSchema,
   groupMessageSchema, createGroupSchema, updateGroupSchema, weeklyGoalSchema, challengeCodeSchema, groupRoleSchema, groupOwnerSchema, groupInviteSchema, groupMemberParamsSchema,
-  createShareSchema, shareSchema,
+  createShareSchema, shareSchema, deskSchema,
   pinNoteSchema, updateNoteSchema, noteConsentSchema,
 } from '../src/index.ts';
 
@@ -19,6 +19,10 @@ const share = { name: null, badges: [{ name: 'a', description: 'b', rarity: 'com
   studyMinutes: 1, focusMinutes: null, streakDays: null, asOf: '2026-12-25' };
 const publish = { questionId: crypto.randomUUID(), topicId: crypto.randomUUID(), body: 'why' };
 const http = [
+  ['desk slots', deskSchema, { slots: ['plant', null, null, null, null, null] }, { slots: [null] }],
+  ['desk switches', deskSchema, { isVisible: true, surprisesOn: false }, { isVisible: 1 }],
+  ['desk strict', deskSchema, { isVisible: false }, { isVisible: false, extra: true }],
+  ['desk not empty', deskSchema, { surprisesOn: true }, {}],
   ['publish', boardPublishSchema, publish, { ...publish, isAnonymous: false }],
   ['publish length', boardPublishSchema, { ...publish, body: 'x'.repeat(1000) }, { ...publish, body: 'x'.repeat(1001) }],
   ['board answer', boardAnswerSchema, { body: 'x'.repeat(4000) }, { body: 'x'.repeat(4001) }],
