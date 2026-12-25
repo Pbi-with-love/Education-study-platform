@@ -91,9 +91,16 @@ export function createQuestionService(repo: DiscussionRepository, identity: Pick
     });
   }
 
-  function answer<T>(sender: Sender, id: string, insert: (client: Client, tx: Database) => Promise<T | undefined>) {
+  function answer<T extends { id: string }>(sender: Sender, id: string, insert: (client: Client, tx: Database) => Promise<T | undefined>) {
     return command(sender, id, async (client, tx) => {
       const row = await insert(client, tx);
+      if (row) {
+        const asker = (await client.askerOf(id)).rows[0]?.userId;
+        // The asker's own answer makes no event.
+        if (asker && asker !== sender.user.id) await recordEvents(tx, [{ type: 'question.answered',
+          roomId: sender.roomId, sessionId: sender.sessionId, userId: asker,
+          payload: { questionId: id, messageId: row.id } }]);
+      }
       if (row) return { row, question: (await load(sender.sessionId, id, tx))[0] };
     }, 'chat');
   }

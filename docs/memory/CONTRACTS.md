@@ -687,33 +687,33 @@ All need Bearer. Every path with `:groupId` answers 404 `GROUP_NOT_FOUND` to a n
 - `Notification`: `{ id, type, createdAt, isRead, actor: Person | null, room: { id, slug, title } | null, group: { id, name, icon, color } | null, messageId: string | null, questionId: string | null, noteId: string | null (spec 036), boardQuestionId: string | null (spec 044) }`. It never holds text of a message
 - `actor` is always `null` for `answer_accepted`: do not guess who accepted. For the other types `null` means a deleted account. `room` and `group` are `null` when I can no longer enter them
 - **Private to me.** `question_answered` and `board_question_answered` show that I am the asker, also of an anonymous question. Never show it where others can see my screen without my click (no toast)
-- Status: agreed (spec 035)
+- Status: implemented (spec 035)
 
 ### GET /api/notifications
 - Request: Bearer; query `before?`: id of one of my notifications
 - Response: 200 `{ ok: true, notifications: Notification[] (20, newest first), hasMore, unread: number }`
 - Errors: 400 `INVALID_INPUT`
-- Status: agreed (spec 035)
+- Status: implemented (spec 035)
 
 ### POST /api/notifications/read
 - Request: Bearer; `{ ids: UUID[] (1-100) }` or `{ all: true }`
 - Response: 200 `{ ok: true, unread: number }`; ids that are not mine are ignored
-- Status: agreed (spec 035)
+- Status: implemented (spec 035)
 
 ### GET /api/notifications/settings
 - Request: Bearer
 - Response: 200 `{ ok: true, settings: Record<NotificationType, boolean> }` (all `true` at first)
-- Status: agreed (spec 035)
+- Status: implemented (spec 035)
 
 ### PUT /api/notifications/settings
 - Request: Bearer; any part of `settings`, e.g. `{ mention: false }`. Off: new ones of this type are not made at all
 - Response: 200, as the `GET`
 - Errors: 400 `INVALID_INPUT` (unknown type)
-- Status: agreed (spec 035)
+- Status: implemented (spec 035)
 
 ### Live notifications
 - Server → client `notification:new` `{ notification: Notification, unread }` and `notification:read` `{ unread }`, only to my own sockets, in a room or not. Put `notification` into the list by `id` and do not load again because of it: it is sent just before it is saved. Load the list after a reconnect
-- Status: agreed (spec 035)
+- Status: implemented (spec 035)
 
 ## Notes
 - `Contributor`: `{ userId: string | null, displayName, avatarUrl: string | null }`; a deleted account is `userId: null`, `displayName: 'Deleted user'`
@@ -723,52 +723,52 @@ All need Bearer. Every path with `:groupId` answers 404 `GROUP_NOT_FOUND` to a n
 - A note points to a message. When the message is deleted, the note is gone from every list
 - Spec 045: a note can be a quote in one post. It is then shown publicly only there, and its `publicStatus` is about that post
 - `NOTE_NOT_FOUND` is 404 `'Note not found.'`, the same for an unknown note and one the caller may not use
-- Status: agreed (spec 036)
+- Status: implemented (spec 036)
 
 ### POST /api/notes
 - Request: Bearer; `{ messageId, share?: 'private'|'group' = 'private' }`. A text message or answer that I can read now; `group` only for a message of a group's chat or room, as a member of that group
 - Response: 201 `{ ok: true, note: Note }`, or 200 with the existing note if I pinned it before
 - Errors: 400 `INVALID_INPUT`; 404 `MESSAGE_NOT_FOUND`
-- Status: agreed (spec 036)
+- Status: implemented (spec 036)
 
 ### GET /api/notes
 - Request: Bearer; query `before?`: id of the last note I have
 - Response: 200 `{ ok: true, notes: Note[] (mine, 20, newest first), hasMore }`
-- Status: agreed (spec 036)
+- Status: implemented (spec 036)
 
 ### GET /api/groups/:groupId/notes
 - Request: members; query `before?`
 - Response: 200 `{ ok: true, notes: Note[] (shared by current members, 20, newest first), hasMore }`
 - Errors: 404 `GROUP_NOT_FOUND`
-- Status: agreed (spec 036)
+- Status: implemented (spec 036)
 
 ### GET /api/notes/public
 - Request: Bearer; query `before?`
 - Response: 200 `{ ok: true, notes: PublicNote[] (20, last agreed first), hasMore }`
-- Status: agreed (spec 036)
+- Status: implemented (spec 036)
 
 ### GET /api/notes/about-me
 - Request: Bearer
 - Response: 200 `{ ok: true, notes: [{ id, body, saidAt, pinnedBy: Person, publicStatus: 'asked'|'agreed'|'declined', post: { id, title, version } | null (spec 045: the post it would be quoted in; let me read it before I agree) }] }`: my words that someone wants to make public, or did (newest first, ≤100)
-- Status: agreed (spec 036)
+- Status: implemented (spec 036)
 
 ### PATCH /api/notes/:noteId
 - Request: the pinner; exactly one of `{ share: 'private'|'group' }` or `{ public: boolean }`. `public: true` asks the contributor; for my own words it is public at once
 - Response: 200 `{ ok: true, note: Note }`
 - Errors: 400; 404 `NOTE_NOT_FOUND`; 409 `INVALID_STATE` (the contributor said no, or has no account any more); 429 `RATE_LIMITED` (20 requests a day)
-- Status: agreed (spec 036)
+- Status: implemented (spec 036)
 
 ### PUT /api/notes/:noteId/consent
 - Request: the contributor; `{ agree: boolean, postVersion?: number }`, at any time, also to take it back. Spec 045: to agree to a note with a `post`, send the `version` I read
 - Response: 200 `{ ok: true, publicStatus: 'agreed'|'declined' }`
 - Errors: 404 `NOTE_NOT_FOUND`; 409 `POST_CHANGED` (spec 045: the post was edited since; load `about-me` again)
-- Status: agreed (spec 036)
+- Status: implemented (spec 036)
 
 ### DELETE /api/notes/:noteId
 - Request: the pinner
 - Response: 200 `{ ok: true }`
 - Errors: 404 `NOTE_NOT_FOUND`
-- Status: agreed (spec 036)
+- Status: implemented (spec 036)
 
 # Release R3: community
 

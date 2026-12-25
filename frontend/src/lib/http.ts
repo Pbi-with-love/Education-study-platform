@@ -15,14 +15,18 @@ export interface HttpError extends Error {
 }
 
 let accessToken: string | null = null;
+// The user this page is showing; a refresh may answer for whoever signed in since (another tab).
+let sessionUserId: string | null = null;
 let refreshPromise: Promise<AuthResponse> | null = null;
 
 function buildUrl(path: string): string {
   return `${API_BASE_URL}${path}`;
 }
 
-export function setAccessToken(token: string | null | undefined): void {
+/** A null token is the page ending its session, so its user is forgotten too. */
+export function setAccessToken(token: string | null | undefined, userId?: string): void {
   accessToken = token || null;
+  sessionUserId = accessToken ? (userId ?? sessionUserId) : null;
 }
 
 export function getAccessToken(): string | null {
@@ -88,7 +92,15 @@ async function doRefreshFetch(timeoutMs: number): Promise<AuthResponse> {
       throw toHttpError(response, data, 'Session refresh failed.');
     }
 
-    setAccessToken(data.accessToken);
+    const userId = data.user?.id;
+    if (sessionUserId && userId && userId !== sessionUserId) {
+      accessToken = null;
+      const error: HttpError = new Error('Your session has ended. Please log in again.');
+      error.status = 401;
+      throw error;
+    }
+
+    setAccessToken(data.accessToken, userId);
     return data;
   } finally {
     clearTimeout(timeoutId);
@@ -137,7 +149,8 @@ export async function http<T = unknown>(path: string, options: HttpOptions = {})
     try {
       await refreshSession();
     } catch (error) {
-      setAccessToken(null);
+      // Not setAccessToken(null): the page still shows its user, so keep refusing others.
+      accessToken = null;
       throw error;
     }
 

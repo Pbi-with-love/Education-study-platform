@@ -15,7 +15,7 @@ export async function register(payload: RegisterPayload): Promise<AuthResponse> 
     skipAuthRetry: true,
   });
 
-  setAccessToken(data.accessToken);
+  setAccessToken(data.accessToken, data.user?.id);
   return data;
 }
 
@@ -26,7 +26,7 @@ export async function login(payload: LoginPayload): Promise<AuthResponse> {
     skipAuthRetry: true,
   });
 
-  setAccessToken(data.accessToken);
+  setAccessToken(data.accessToken, data.user?.id);
   return data;
 }
 

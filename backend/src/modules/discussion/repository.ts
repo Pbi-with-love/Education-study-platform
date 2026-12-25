@@ -1,3 +1,4 @@
+import type { NoteStatus } from '@nexus/contracts';
 import { transactional, type Pool, type Database } from '../../platform/db.ts';
 type Id = { id: string };
 
@@ -6,8 +7,107 @@ function location(place: Place) {
   return 'roomId' in place ? { column: 'room_id', value: place.roomId } : { column: 'group_id', value: place.groupId };
 }
 
-function methods(db: Database) {
+export type NoteRow = {
+  id: string; ownerId: string; messageId: string; isShared: boolean; status: NoteStatus; createdAt: Date;
+  body: string; saidAt: Date; senderId: string | null; roomId: string | null; groupId: string | null;
+  question: string | null;
+};
+// The one place that says whether a note is visible. Every list and command of notes starts from it.
+// Only the text of the question is read, never who asked it.
+const liveNotes = `SELECT n.id,n.owner_user_id AS "ownerId",n.message_id AS "messageId",n.is_shared AS "isShared",
+    n.public_status AS status,n.created_at AS "createdAt",m.body,m.created_at AS "saidAt",m.sender_user_id AS "senderId",
+    m.room_id AS "roomId",m.group_id AS "groupId",q.body AS question
+  FROM notes n JOIN room_messages m ON m.id=n.message_id AND m.deleted_at IS NULL
+  LEFT JOIN questions q ON q.id=m.question_id AND q.deleted_at IS NULL`;
+// Public: the contributor agrees and still has an account.
+const isPublic = `n.public_status='agreed' AND m.sender_user_id IS NOT NULL`;
+
+function noteMethods(db: Database) {
+  const rows = async (tail: string, values: unknown[]) => (await db.query<NoteRow>(`${liveNotes} ${tail}`, values)).rows;
   return {
+    /** A live text message; anything else cannot be pinned. */
+    async pinnable(messageId: string) {
+      return (await db.query<{ roomId: string | null; groupId: string | null }>(
+        `SELECT room_id AS "roomId",group_id AS "groupId" FROM room_messages
+         WHERE id=$1 AND deleted_at IS NULL AND message_type='text'`, [messageId])).rows[0];
+    },
+    // Holds the message while the note is written; no row when it went away or the note exists.
+    async insertNote(userId: string, messageId: string, shared: boolean) {
+      return (await db.query<{ id: string }>(
+        `INSERT INTO notes(owner_user_id,message_id,is_shared) SELECT $1,id,$3 FROM room_messages
+         WHERE id=$2 AND deleted_at IS NULL FOR KEY SHARE ON CONFLICT DO NOTHING RETURNING id`,
+        [userId, messageId, shared])).rows[0]?.id;
+    },
+    async noteOf(userId: string, messageId: string) {
+      return (await rows('WHERE n.owner_user_id=$1 AND n.message_id=$2', [userId, messageId]))[0];
+    },
+    async note(id: string) {
+      return (await rows('WHERE n.id=$1', [id]))[0];
+    },
+    async publicNote(id: string) {
+      return (await rows(`WHERE n.id=$1 AND ${isPublic}`, [id]))[0];
+    },
+    // Messages come before notes in the lock order. Read again in a second statement.
+    async lockNote(id: string) {
+      await db.query(`SELECT m.id FROM notes n JOIN room_messages m ON m.id=n.message_id WHERE n.id=$1
+        FOR SHARE OF m`, [id]);
+      await db.query('SELECT id FROM notes WHERE id=$1 FOR NO KEY UPDATE', [id]);
+      return this.note(id);
+    },
+    shareNote(id: string, shared: boolean) {
+      return db.query('UPDATE notes SET is_shared=$2 WHERE id=$1', [id, shared]);
+    },
+    // public_at is kept after "no", so that a page of the public list can still be continued.
+    setNoteStatus(id: string, status: NoteStatus) {
+      return db.query(`UPDATE notes SET public_status=$2::varchar,
+        public_at=CASE WHEN $2::varchar='agreed' THEN clock_timestamp() ELSE public_at END WHERE id=$1`, [id, status]);
+    },
+    deleteNote(id: string) {
+      return db.query('DELETE FROM notes WHERE id=$1', [id]);
+    },
+    // Cursors: the database compares, which keeps the microseconds. Undefined: not a note of this list.
+    async myNotes(userId: string, limit: number, before?: string) {
+      if (before && !(await db.query('SELECT 1 FROM notes WHERE id=$1 AND owner_user_id=$2', [before, userId])).rowCount)
+        return;
+      return rows(`WHERE n.owner_user_id=$1
+        AND ($3::uuid IS NULL OR (n.created_at,n.id)<(SELECT created_at,id FROM notes WHERE id=$3))
+        ORDER BY n.created_at DESC,n.id DESC LIMIT $2`, [userId, limit, before ?? null]);
+    },
+    async groupNotes(groupId: string, roomIds: string[], memberIds: string[], limit: number, before?: string) {
+      if (before && !(await db.query(`SELECT 1 FROM notes n JOIN room_messages m ON m.id=n.message_id
+        WHERE n.id=$1 AND n.is_shared AND (m.group_id=$2 OR m.room_id=ANY($3))`, [before, groupId, roomIds])).rowCount)
+        return;
+      return rows(`WHERE n.is_shared AND (m.group_id=$1 OR m.room_id=ANY($2)) AND n.owner_user_id=ANY($3)
+        AND ($5::uuid IS NULL OR (n.created_at,n.id)<(SELECT created_at,id FROM notes WHERE id=$5))
+        ORDER BY n.created_at DESC,n.id DESC LIMIT $4`, [groupId, roomIds, memberIds, limit, before ?? null]);
+    },
+    async publicNotes(limit: number, before?: string) {
+      if (before && !(await db.query('SELECT 1 FROM notes WHERE id=$1 AND public_at IS NOT NULL', [before])).rowCount)
+        return;
+      return rows(`WHERE ${isPublic}
+        AND ($2::uuid IS NULL OR (n.public_at,n.id)<(SELECT public_at,id FROM notes WHERE id=$2))
+        ORDER BY n.public_at DESC,n.id DESC LIMIT $1`, [limit, before ?? null]);
+    },
+    // shortcut: the newest 100 without paging, add a cursor when someone has more.
+    notesAbout(userId: string) {
+      return rows(`WHERE m.sender_user_id=$1 AND n.public_status<>'none'
+        ORDER BY n.created_at DESC,n.id DESC LIMIT 100`, [userId]);
+    },
+    async ownNotes(userId: string) {
+      return (await db.query(
+        `SELECT n.created_at AS "createdAt",CASE WHEN n.is_shared THEN 'group' ELSE 'private' END AS share,
+           n.public_status AS "publicStatus",n.public_at AS "publicAt",
+           CASE WHEN m.sender_user_id=$1 THEN m.body END AS text
+         FROM notes n JOIN room_messages m ON m.id=n.message_id AND m.deleted_at IS NULL
+         WHERE n.owner_user_id=$1 ORDER BY n.created_at,n.id`, [userId])).rows;
+    },
+  };
+}
+
+function methods(db: Database) {
+  const notes = noteMethods(db);
+  return {
+    ...notes,
     // Erases what the user had already deleted and locks what stays, in lock order.
     async forgetAuthor(userId: string) {
       await db.query('SELECT id FROM questions WHERE author_user_id=$1 ORDER BY id FOR NO KEY UPDATE', [userId]);
@@ -27,6 +127,7 @@ function methods(db: Database) {
           FROM message_reactions r JOIN room_messages m ON m.id=r.message_id WHERE r.user_id=$1 ORDER BY r.created_at,r.message_id`),
         votes: await rows(`SELECT q.room_id AS "roomId",v.created_at AS "createdAt"
           FROM question_votes v JOIN questions q ON q.id=v.question_id WHERE v.user_id=$1 ORDER BY v.created_at,v.question_id`),
+        notes: await notes.ownNotes(userId),
       };
     },
     insertQuestion(roomId: string, sessionId: string, userId: string, body: string, anonymous: boolean) {
@@ -108,6 +209,14 @@ function methods(db: Database) {
       return db.query(wanted
         ? 'INSERT INTO question_votes(question_id,user_id) VALUES($1,$2) ON CONFLICT DO NOTHING'
         : 'DELETE FROM question_votes WHERE question_id=$1 AND user_id=$2', [id,userId]);
+    },
+    messageSender(messageId: string) {
+      return db.query<{ senderId: string | null; groupId: string | null }>(
+        'SELECT sender_user_id AS "senderId",group_id AS "groupId" FROM room_messages WHERE id=$1', [messageId]);
+    },
+    askerOf(questionId: string) {
+      return db.query<{ userId: string | null }>(
+        'SELECT author_user_id AS "userId" FROM questions WHERE id=$1', [questionId]);
     },
     answer(id: string, messageId: string) {
       return db.query<{ sender_user_id: string | null }>(`SELECT sender_user_id FROM room_messages

@@ -206,7 +206,7 @@ describe('spec 028: Explore filters and Rejoin', () => {
     await open();
 
     expect(screen.getByText(/Hosted by Alex Rivera · 3 of 10 people online/)).toBeInTheDocument();
-    expect(screen.getAllByText(/Algorithms · Intermediate · Mixed/i)).toHaveLength(3);
+    expect(screen.getAllByText(/Algorithms · Intermediate · Focus/i)).toHaveLength(3);
     for (const state of ['Focusing', 'On a break', 'Open']) {
       expect(screen.getByText(state)).toBeInTheDocument();
     }

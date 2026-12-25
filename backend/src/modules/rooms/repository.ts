@@ -346,6 +346,14 @@ function methods(db: Database) {
         [roomId, userId],
       );
     },
+    places(userId: string, roomIds: string[]) {
+      return db.query<{ id: string; slug: string; title: string; groupId: string | null; isHost: boolean;
+        status: string | null }>(
+        `SELECT sr.id,sr.slug,sr.title,sr.group_id AS "groupId",sr.host_user_id=$1 AS "isHost",
+           rm.member_status AS status FROM study_rooms sr
+         LEFT JOIN room_members rm ON rm.room_id=sr.id AND rm.user_id=$1
+         WHERE sr.id=ANY($2)`, [userId, roomIds]);
+    },
     publicRoomIds() {
       return db.query<Id>(
         "SELECT id FROM study_rooms WHERE visibility='public' AND status IN ('active', 'archived')",

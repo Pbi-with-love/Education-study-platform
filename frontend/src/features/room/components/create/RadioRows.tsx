@@ -28,7 +28,7 @@ export function RadioRows({
           key={option.value}
           className={`min-h-11 flex ${
             option.help ? 'items-start' : 'items-center'
-          } gap-2 px-3 py-2 rounded-xl text-fg transition-colors duration-[var(--duration-interact)] ease-[var(--ease-interact)] hover:bg-surface-2/60 has-[:checked]:bg-surface-2`}
+          } gap-2 px-3 py-2 rounded-xl text-fg transition-colors duration-[var(--duration-interact)] ease-[var(--ease-interact)] has-[:checked]:bg-surface-2 has-[input:enabled]:hover:bg-surface-2-hover`}
         >
           <input
             type="radio"

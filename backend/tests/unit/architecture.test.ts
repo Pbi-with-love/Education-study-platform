@@ -2,7 +2,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { join, dirname, relative } from 'node:path';
 import { test, expect } from 'vitest';
 
-const order = ['identity', 'groups', 'rooms', 'sessions', 'discussion', 'progress', 'admin'];
+const order = ['identity', 'groups', 'rooms', 'sessions', 'discussion', 'progress', 'admin', 'notifications'];
 const owners: Record<string, string> = {
   admin_actions: 'admin',
   users: 'identity',
@@ -27,6 +27,7 @@ const owners: Record<string, string> = {
   message_mentions: 'discussion',
   room_messages: 'discussion',
   message_reactions: 'discussion',
+  notes: 'discussion',
   user_daily_metrics: 'progress',
   user_topic_progress: 'progress',
   achievements: 'progress',
@@ -36,6 +37,7 @@ const owners: Record<string, string> = {
   share_links: 'progress',
   group_challenges: 'groups',
   group_focus: 'progress',
+  notifications: 'notifications',
   domain_events: 'platform',
 };
 function violations(files: Record<string, string>) {
@@ -66,6 +68,7 @@ function violations(files: Record<string, string>) {
       if (folder !== 'modules' || module === other) continue;
       if (target !== 'modules/' + other + '/index.ts') errors.push('door ' + path);
       if (module && order.indexOf(other) >= order.indexOf(module)) errors.push('direction ' + path);
+      if (module && ['progress', 'admin', 'notifications'].includes(other)) errors.push('main-only ' + path);
     }
     const sql = source
       .toLowerCase()
@@ -142,6 +145,7 @@ const planted: Record<string, Record<string, string>> = {
   'layer subpath': { 'modules/rooms/service.ts': "import 'pg/lib/client'" },
   root: { 'services/x.ts': '' },
   'owner events': { 'platform/db.ts': 'DELETE FROM domain_events' },
+  'main-only': { 'modules/admin/service.ts': "import '../progress/index.ts'" },
 };
 for (const [rule, sample] of Object.entries(planted))
   test('detects ' + rule, () => {

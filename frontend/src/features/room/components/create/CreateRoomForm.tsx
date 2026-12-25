@@ -13,6 +13,7 @@ import {
   type CreateRoomErrors,
   type CreateRoomValues,
 } from '../../state/createRoom';
+import { ROOM_TYPE_LABELS } from '../../state/roomTypes';
 import { RadioRows } from './RadioRows';
 
 interface CreateRoomFormProps {
@@ -159,9 +160,9 @@ export function CreateRoomForm({
           value={roomType}
           onChange={(value) => change('roomType', value as CreateRoomValues['roomType'])}
           options={[
-            { value: 'focus', label: 'Focus', help: 'Study in phases. The chat opens after the Problem phase and in breaks.' },
-            { value: 'discussion', label: 'Discussion', help: 'The same phases, for talking a problem through.' },
-            { value: 'chill', label: 'Chill', help: 'No phases. The chat is always open.' },
+            { value: 'focus', label: ROOM_TYPE_LABELS.focus, help: 'Study in phases. The chat opens after the Problem phase and in breaks.' },
+            { value: 'discussion', label: ROOM_TYPE_LABELS.discussion, help: 'The same phases, for talking a problem through.' },
+            { value: 'chill', label: ROOM_TYPE_LABELS.chill, help: 'No phases. The chat is always open.' },
           ]}
         />
       </fieldset>
