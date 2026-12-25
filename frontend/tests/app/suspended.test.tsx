@@ -174,7 +174,10 @@ describe('the suspended screen', () => {
       });
       await screenShown();
       for (const track of media.tracks) expect(track.stop).toHaveBeenCalled();
-      expect(document.querySelectorAll('[data-sonner-toast]')).toHaveLength(0);
+      // A dismissed toast leaves after its animation.
+      await waitFor(() => expect(document.querySelectorAll('[data-sonner-toast]')).toHaveLength(0), {
+        timeout: 5_000,
+      });
     } finally {
       media.restore();
     }
@@ -270,9 +273,13 @@ describe('Try again', () => {
     stub.setRoute('POST', '/api/auth/refresh', { status: 500, body: { ok: false, code: 'INTERNAL' } });
     await again();
     expect(await screen.findByText('Could not check. Try again.')).toBeInTheDocument();
-    stub.setRoute('POST', '/api/auth/refresh', () => new Promise(() => {}));
+    // Held, and released at the end: a refresh that never answers would be shared with the next test.
+    let release: () => void = () => {};
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    stub.setRoute('POST', '/api/auth/refresh', () => gate.then(() => session));
     await again();
     expect(screen.getByRole('status')).toHaveTextContent('');
+    await act(async () => release());
   });
 
   it('goes to the login page when the session is gone, and brings me back after it', async () => {
@@ -293,6 +300,7 @@ describe('Log out', () => {
 
   it('goes to the login page, and somebody else can sign in', async () => {
     const user = userEvent.setup();
+    stub.setRoute('POST', '/api/auth/logout', { status: 200, body: { ok: true, message: 'Logged out.' } });
     await suspendedAtStart();
     await logOut();
     await screen.findByRole('button', { name: /Sign in/i });
