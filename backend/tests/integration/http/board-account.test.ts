@@ -54,3 +54,16 @@ test('group, room and source may disappear', async () => {
   await db.query('DELETE FROM study_rooms WHERE id=$1',[room.id]);
   expect(await read()).toEqual(before);
 });
+
+test('a suspended asker and answerer are not named', async () => {
+  const {asker,writer,other,url,id,reply} = await setup();
+  await db.query('UPDATE board_questions SET is_anonymous=false WHERE id=$1',[id]);
+  await reply().expect(201);
+  await db.query("UPDATE users SET status='suspended' WHERE id=ANY($1)",[[asker.user.id,writer.user.id]]);
+  const nobody = {userId:null,displayName:'Deleted user',avatarUrl:null};
+  const detail = (await api.get(url).set(other.auth).expect(200)).body;
+  expect(detail).toMatchObject({question:{author:nobody},answers:[{author:nobody}]});
+  const listed = (await api.get(path).set(other.auth).expect(200)).body.questions;
+  for (const data of [detail,listed])
+    for (const who of [asker,writer]) expect(JSON.stringify(data)).not.toContain(who.user.id);
+});

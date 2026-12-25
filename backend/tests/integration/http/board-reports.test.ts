@@ -65,3 +65,12 @@ test('board reports share the ten report limit', async () => {
   for (let i=0;i<11;i++) await api.post(reports).set(other.auth).send({boardQuestionId:question.id,reason:'x'})
     .expect(i===0?201:i===10?429:200);
 });
+
+test('an answer the asker removed, or one that was never there, cannot be reported', async () => {
+  const {asker,other,reply} = await setup();
+  const id = (await reply().expect(201)).body.answer.id;
+  await api.delete('/api/board/answers/'+id).set(asker.auth).expect(200);
+  for (const boardAnswerId of [id,crypto.randomUUID()])
+    expect((await api.post(reports).set(other.auth).send({boardAnswerId,reason:'x'}).expect(404)).body.code)
+      .toBe('ANSWER_NOT_FOUND');
+});
