@@ -1,19 +1,19 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Activity, BrainCircuit, Trophy } from 'lucide-react';
 import type { AuthUser, UpdateProfilePayload, UserProfileResponse } from '@nexus/contracts';
 import { Page, PageHeader } from '../components/layout/Page';
 import { Button } from '../components/ui/button';
-import { Card } from '../components/ui/card';
 import {
   AchievementsSection,
   ActivityFeedSection,
   EditProfileModal,
   ProfileCard,
-  VirtualDesk,
+  Desk,
   type EditProfileForm,
 } from '../features/profile';
 import { LoadFailed, TopicMinutes, counted, formatMinutes } from '../features/progress';
+import { ShareLinks } from '../features/share-links';
 import { errorText } from '../lib/errors';
 import {
   userAchievementsQueryOptions,
@@ -23,6 +23,7 @@ import {
   userSkillTreeQueryOptions,
 } from '../services/queries';
 import { updateUserProfile } from '../services/userService';
+import { shareLinksQueryOptions } from '../services/shareService';
 
 interface ProfileProps {
   currentUser: AuthUser | null;
@@ -39,8 +40,6 @@ const EMPTY_FORM: EditProfileForm = {
   headline: '',
   bio: '',
 };
-
-const DESK_PLACEHOLDERS = ['first', 'second', 'third', 'fourth'];
 
 type QueryState = 'loading' | 'failed' | 'ready';
 
@@ -91,8 +90,11 @@ const Profile: React.FC<ProfileProps> = ({
   const [initialEditForm, setInitialEditForm] = useState<EditProfileForm>(EMPTY_FORM);
   const [editError, setEditError] = useState('');
   const [editSaving, setEditSaving] = useState(false);
+  const editLocked = useRef(false);
 
   async function handleSaveProfile(): Promise<void> {
+    if (editLocked.current) return;
+    editLocked.current = true;
     setEditSaving(true);
     setEditError('');
     try {
@@ -101,11 +103,12 @@ const Profile: React.FC<ProfileProps> = ({
       if (editForm.username !== initialEditForm.username) diff.username = editForm.username;
       if (editForm.headline !== initialEditForm.headline) diff.headline = editForm.headline;
       if (editForm.bio !== initialEditForm.bio) diff.bio = editForm.bio;
+      const filter = { queryKey: userProfileQueryOptions.queryKey, exact: true };
+      await queryClient.cancelQueries(filter);
       const result = await updateUserProfile(diff);
-      let hadPrev = false;
+      await queryClient.cancelQueries(filter);
       queryClient.setQueryData<UserProfileResponse>(userProfileQueryOptions.queryKey, (prev) => {
         if (!prev) return undefined;
-        hadPrev = true;
         return {
           ...prev,
           user: {
@@ -118,13 +121,12 @@ const Profile: React.FC<ProfileProps> = ({
           },
         };
       });
-      if (!hadPrev) {
-        await queryClient.invalidateQueries({ queryKey: ['me', 'profile'] });
-      }
       setEditOpen(false);
     } catch (err) {
       setEditError(errorText(err));
     } finally {
+      void queryClient.invalidateQueries({ queryKey: shareLinksQueryOptions.queryKey, exact: true });
+      editLocked.current = false;
       setEditSaving(false);
     }
   }
@@ -152,8 +154,8 @@ const Profile: React.FC<ProfileProps> = ({
         description="Your learner identity, skills, and recent activity."
       />
 
-      <section className="grid grid-cols-1 lg:grid-cols-[352px_1fr] gap-6 items-start">
-        <div className="space-y-6">
+      <section className="grid grid-cols-1 lg:grid-cols-[352px_minmax(0,1fr)] gap-6 items-start">
+        <div className="min-w-0 space-y-6">
           {profileFailed ? (
             <LoadFailed
               message={errorText(profileQuery.error)}
@@ -224,20 +226,7 @@ const Profile: React.FC<ProfileProps> = ({
             </Button>
           )}
 
-          {achievementsState === 'loading' && (
-            <Card aria-hidden="true" className="space-y-4">
-              <div className="h-6 w-32 rounded-full bg-surface-3" />
-              <div className="h-4 w-48 rounded-full bg-surface-3" />
-              <div className="grid grid-cols-4 gap-2">
-                {DESK_PLACEHOLDERS.map((key) => (
-                  <div key={key} className="h-16 rounded-xl bg-surface-3" />
-                ))}
-              </div>
-            </Card>
-          )}
-          {achievementsState === 'ready' && achievements && (
-            <VirtualDesk unlockedDeskCount={achievements.length} />
-          )}
+          <Desk />
         </div>
 
         <div className="space-y-6 min-w-0">
@@ -270,8 +259,13 @@ const Profile: React.FC<ProfileProps> = ({
               />
             </section>
           ) : (
-            <AchievementsSection achievements={achievements} />
+            <AchievementsSection achievements={achievements} open={achievementsQuery.data?.open} />
           )}
+
+          <ShareLinks
+            name={profile?.displayName && profile.displayName !== profile.username ? profile.displayName : null}
+            achievements={achievements ?? []}
+          />
 
           {feedFailed ? (
             <section>

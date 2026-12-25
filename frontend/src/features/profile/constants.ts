@@ -8,35 +8,12 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 
-interface VirtualDeskItem {
-  emoji: string;
-  label: string;
-  required: number;
-  description: string;
-}
-
 export interface EditProfileForm {
   displayName: string;
   username: string;
   headline: string;
   bio: string;
 }
-
-type RarityBadgeVariant = 'neutral' | 'accent' | 'primary' | 'warning';
-
-export function getRarityBadgeVariant(rarity?: string | null): RarityBadgeVariant {
-  if (rarity === 'rare') return 'accent';
-  if (rarity === 'epic') return 'primary';
-  if (rarity === 'legendary') return 'warning';
-  return 'neutral';
-}
-
-export const VIRTUAL_DESK_ITEMS: readonly VirtualDeskItem[] = [
-  { emoji: '📚', label: 'Bookshelf', required: 1, description: 'Earned your first achievement' },
-  { emoji: '⚡', label: 'Energy Orb', required: 3, description: 'Unlocked 3 achievements' },
-  { emoji: '🏆', label: 'Trophy', required: 5, description: 'Collected 5 achievements' },
-  { emoji: '🌟', label: 'Star Fragment', required: 10, description: 'Mastered 10 achievements' },
-];
 
 export const ACTIVITY_ICONS: Record<string, LucideIcon> = {
   room_join: Users,

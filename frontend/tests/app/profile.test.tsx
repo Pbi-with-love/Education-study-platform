@@ -96,7 +96,7 @@ describe('Profile and Topbar (spec 030)', () => {
     // Achievements: visible description + earned date
     expect(screen.getByText('First Room')).toBeInTheDocument();
     expect(screen.getByText('Joined your first study room.')).toBeInTheDocument();
-    expect(screen.getByText(/Earned Dec 15, 2026/)).toBeInTheDocument();
+    expect(screen.getByText(/Earned 15 Dec 2026/)).toBeInTheDocument();
     expect(screen.getByText('Focus Master')).toBeInTheDocument();
     expect(screen.getByText('Completed 5 Pomodoro focus sessions.')).toBeInTheDocument();
 
@@ -115,8 +115,7 @@ describe('Profile and Topbar (spec 030)', () => {
     await user.click(screen.getByRole('button', { name: 'Settings' }));
     expect(onOpenSettings).toHaveBeenCalledTimes(1);
 
-    // Virtual Desk stays
-    expect(screen.getByText('Virtual Desk')).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Desk" })).toBeInTheDocument();
   });
 
   it('omits non-numeric metadata parts on session_studied rows', async () => {
@@ -213,7 +212,7 @@ describe('Profile and Topbar (spec 030)', () => {
     await waitFor(() => {
       expect(screen.getAllByText('Could not load this.')).toHaveLength(3);
     });
-    expect(screen.queryByText('Virtual Desk')).not.toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Desk" })).toBeInTheDocument();
   });
 
   it('Topbar shows displayName and @username without Level Explorer', () => {

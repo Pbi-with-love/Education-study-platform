@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import Topbar from '../../src/components/layout/Topbar';
 import ActiveRoomsSection from '../../src/features/explore/ActiveRoomsSection';
 import ProfileCard from '../../src/features/profile/ProfileCard';
-import VirtualDesk from '../../src/features/profile/VirtualDesk';
+import DeskPlaces from '../../src/features/profile/DeskPlaces';
 import Login from '../../src/pages/Login';
 import { fixturePublicRoom, fixtureUser } from '../helpers/fixtures';
 
@@ -33,11 +33,11 @@ describe('Spec 031b review round 1 checks', () => {
     expect(screen.getByText('2')).toBeInTheDocument();
   });
 
-  it('VirtualDesk uses a 4-column grid at all sizes', () => {
-    const { container } = render(<VirtualDesk unlockedDeskCount={2} />);
+  it('DeskPlaces uses a 3-column grid at all sizes', () => {
+    const { container } = render(<DeskPlaces slots={[null, null, null, null, null, null]} />);
     const grid = container.querySelector('.grid');
     expect(grid).not.toBeNull();
-    expect(grid!.className).toContain('grid-cols-4');
+    expect(grid!.className).toContain('grid-cols-3');
     expect(grid!.className).not.toContain('grid-cols-2');
   });
 

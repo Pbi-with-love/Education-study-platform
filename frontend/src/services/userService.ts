@@ -1,5 +1,6 @@
 import { http } from '../lib/http';
 import type {
+  DeskResponse,
   SkillTreeResponse,
   UpdateProfilePayload,
   UpdateProfileResponse,
@@ -34,4 +35,18 @@ export function getUserFeed(): Promise<UserFeedResponse> {
 
 export function getUserAchievements(): Promise<UserAchievementsResponse> {
   return http<UserAchievementsResponse>('/api/users/achievements');
+}
+
+export interface UpdateDeskPayload {
+  slots?: (string | null)[];
+  isVisible?: boolean;
+  surprisesOn?: boolean;
+}
+
+export function getUserDesk(signal?: AbortSignal): Promise<DeskResponse> {
+  return http<DeskResponse>('/api/users/desk', { signal });
+}
+
+export function updateUserDesk(payload: UpdateDeskPayload): Promise<DeskResponse> {
+  return http<DeskResponse>('/api/users/desk', { method: 'PUT', body: JSON.stringify(payload) });
 }

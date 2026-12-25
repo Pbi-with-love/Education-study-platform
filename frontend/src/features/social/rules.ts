@@ -43,7 +43,7 @@ export function personAction(profile: SocialProfile): PersonActionResult {
   if (profile.isMe) {
     return {
       kind: 'me',
-      text: 'This is your page. Everyone with an account can open it. They see your name, username and picture, and the two numbers while you share something.',
+      text: 'This is your page. Everyone with an account can open it. They see your name, username and picture and, while you share something, the two numbers and your desk if you switched it on.',
     };
   }
   if (profile.isFollowing) {

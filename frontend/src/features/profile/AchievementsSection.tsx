@@ -1,24 +1,18 @@
 import React from 'react';
 import { Trophy } from 'lucide-react';
-import type { UserAchievement } from '@nexus/contracts';
-import { Badge } from '../../components/ui/badge';
+import type { OpenAchievement, UserAchievement } from '@nexus/contracts';
+import { Badge, rarityVariant } from '../../components/ui/badge';
 import { Card } from '../../components/ui/card';
-import { getRarityBadgeVariant } from './constants';
+import { formatDateLabel } from '../../lib/date';
 
 interface AchievementsSectionProps {
   achievements: readonly UserAchievement[] | null;
+  open?: readonly OpenAchievement[];
 }
 
 const LOADING_PLACEHOLDERS = ['first', 'second', 'third'];
 
-function formatEarnedDate(earnedAt?: string | null): string | null {
-  if (!earnedAt) return null;
-  const parsed = new Date(earnedAt);
-  if (Number.isNaN(parsed.getTime())) return null;
-  return `Earned ${new Intl.DateTimeFormat('en', { dateStyle: 'medium' }).format(parsed)}`;
-}
-
-const AchievementsSection: React.FC<AchievementsSectionProps> = ({ achievements }) => (
+const AchievementsSection: React.FC<AchievementsSectionProps> = ({ achievements, open }) => (
   <section>
     <Card className="space-y-4">
       <h3 className="text-xl font-display font-bold text-fg flex items-center gap-2">
@@ -38,7 +32,7 @@ const AchievementsSection: React.FC<AchievementsSectionProps> = ({ achievements 
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4 items-stretch">
           {achievements.map((badge, i) => {
-            const earnedLabel = formatEarnedDate(badge.earned_at);
+            const earnedLabel = badge.earned_at && formatDateLabel(badge.earned_at);
             return (
               <div
                 key={badge.code || i}
@@ -55,13 +49,31 @@ const AchievementsSection: React.FC<AchievementsSectionProps> = ({ achievements 
                   <p className="text-sm text-fg-muted break-words">{badge.description}</p>
                 </div>
                 <div className="flex flex-col items-start gap-2">
-                  <Badge variant={getRarityBadgeVariant(badge.rarity)}>{badge.rarity}</Badge>
-                  {earnedLabel && <span className="text-xs text-fg-subtle">{earnedLabel}</span>}
+                  <Badge variant={rarityVariant(badge.rarity ?? '')}>{badge.rarity}</Badge>
+                  {earnedLabel && <span className="text-xs text-fg-subtle">Earned {earnedLabel}</span>}
                 </div>
               </div>
             );
           })}
         </div>
+      )}
+      {!!open?.length && (
+        <details className="border-t border-line pt-2">
+          <summary className="min-h-11 rounded-xl px-2 py-3 text-sm font-bold hover:bg-surface-2">
+            Not earned yet
+          </summary>
+          <ul className="divide-y divide-line">
+            {open.map(badge => (
+              <li key={badge.code} className="flex flex-wrap items-start justify-between gap-2 py-3">
+                <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
+                  <p className="font-bold">{badge.name}</p>
+                  <p className="text-sm text-fg-muted">{badge.description}</p>
+                </div>
+                <Badge variant={rarityVariant(badge.rarity)}>{badge.rarity}</Badge>
+              </li>
+            ))}
+          </ul>
+        </details>
       )}
     </Card>
   </section>
