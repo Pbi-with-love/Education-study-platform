@@ -140,13 +140,13 @@ describe('Spec 030 review round 1: behaviour, look, cleanup', () => {
       status: 401,
       body: { ok: false, code: 'UNAUTHENTICATED', message: 'Invalid token.' },
     });
+
+    renderAt('/settings');
+    await user.click(await screen.findByRole('button', { name: 'Delete account...' }));
     stub.setRoute('POST', '/api/auth/refresh', {
       status: 401,
       body: { ok: false, code: 'UNAUTHENTICATED', message: 'No session.' },
     });
-
-    renderAt('/settings');
-    await user.click(await screen.findByRole('button', { name: 'Delete account...' }));
     await user.type(screen.getByLabelText('Password'), 'pass1234');
     await user.click(screen.getByRole('button', { name: 'Delete my account' }));
 
