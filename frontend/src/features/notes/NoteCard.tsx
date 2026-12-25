@@ -79,15 +79,16 @@ export const NoteCard: React.FC<NoteCardProps> = ({
         </p>
       )}
 
-      <div className="space-y-1 text-xs text-fg-muted">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-fg-muted">
         <p className="flex flex-wrap items-center gap-x-1">
-          <PersonLink userId={contributor.userId} name={author} /> said this on{' '}
+          <PersonLink userId={contributor.userId} name={author} className="my-0 py-0" /> said this on{' '}
           {formatSaidAt(saidAt)}
         </p>
         {group && <p>From {group.name}</p>}
         {pinnedBy && (
           <p className="flex flex-wrap items-center gap-x-1">
-            Pinned by <PersonLink userId={pinnedBy.userId} name={contributorName(pinnedBy)} />
+            Pinned by{' '}
+            <PersonLink userId={pinnedBy.userId} name={contributorName(pinnedBy)} className="my-0 py-0" />
           </p>
         )}
         {askedBy && <p>Asked by {contributorName(askedBy)}</p>}
