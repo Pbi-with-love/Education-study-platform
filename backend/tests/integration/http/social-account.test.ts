@@ -13,6 +13,11 @@ import { room, patch, pinned, say } from '../../helpers/notes.ts';
 async function pair(){
   const a=await register(),b=await register(),c=await register();
   for(const who of [a,b]) await share(who,{notes:true}).expect(200);
+  const topic=(await db.query("INSERT INTO topics(slug,name) VALUES(gen_random_uuid(),'Study') RETURNING id")).rows[0].id;
+  await db.query("UPDATE user_profiles SET topic_ids=ARRAY[$1::uuid] WHERE user_id=ANY($2)",[topic,[a.user.id,b.user.id]]);
+  for(const who of [a,b]) await api.put(base+'buddies').set(who.auth).send({on:true}).expect(200);
+  for(const who of [a,b]) expect((await get(who,'buddies')).buddies.people).toHaveLength(1);
+  await del(a,'buddies',b).expect(200);
   await follow(a,b).expect(200);
   await follow(b,a).expect(200);
   await del(b,'followers',c).expect(200);
@@ -25,9 +30,9 @@ async function pair(){
 test('date-only export omits others and incoming removal',async()=>{
   const {a,b,c}=await pair();
   const data=async(who:Account)=>(await api.get('/api/users/me/export').set(who.auth).expect(200)).body.social;
-  expect(await data(b)).toEqual({sharing:[{kind:'notes',since:iso}],following:[iso],removed:[iso]});
-  expect(await data(c)).toEqual({sharing:[],following:[],removed:[]});
-  expect(await data(a)).toEqual({sharing:[{kind:'notes',since:iso}],following:[iso],removed:[]});
+  expect(await data(b)).toEqual({sharing:[{kind:'notes',since:iso}],following:[iso],removed:[iso],suggestions:{since:iso,dismissed:[]}});
+  expect(await data(c)).toEqual({sharing:[],following:[],removed:[],suggestions:{since:null,dismissed:[]}});
+  expect(await data(a)).toEqual({sharing:[{kind:'notes',since:iso}],following:[iso],removed:[],suggestions:{since:iso,dismissed:[iso]}});
 });
 
 test.each(['a','b','c'] as const)('cascade and all-column scan deleting %s',async key=>{
@@ -48,6 +53,11 @@ test('suspensions hide profiles, counts, both directions, removed and feed',asyn
     expect((await get(a,path))[path==='feed'?'items':'people']).toEqual([]);
   expect((await get(a,'people/'+a.user.id)).profile.counts).toEqual({following:0,followers:0});
   await api.get(base+'people/'+b.user.id).set(a.auth).expect(404);
+  const topic=(await db.query("INSERT INTO topics(slug,name) VALUES(gen_random_uuid(),'Study') RETURNING id")).rows[0].id;
+  await db.query("UPDATE user_profiles SET topic_ids=ARRAY[$1::uuid] WHERE user_id=ANY($2)",[topic,[a.user.id,b.user.id]]);
+  for(const who of [a,b]) await api.put(base+'buddies').set(who.auth).send({on:true}).expect(200);
+  for(const who of [a,b]) expect((await get(who,'buddies')).buddies.people).toHaveLength(1);
+  await del(a,'buddies',b).expect(200);
   await follow(a,b).expect(404);
   await db.query("UPDATE users SET status='active' WHERE id=$1",[b.user.id]);
   expect((await get(b,'removed')).people).toEqual([]);

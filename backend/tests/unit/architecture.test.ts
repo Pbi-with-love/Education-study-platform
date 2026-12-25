@@ -39,6 +39,7 @@ const owners: Record<string, string> = {
   group_focus: 'progress',
   notifications: 'notifications',
   user_follows: 'social', activity_sharing: 'social',
+  buddy_lists: 'social', buddy_suggestions: 'social',
   domain_events: 'platform',
 };
 function violations(files: Record<string, string>) {
