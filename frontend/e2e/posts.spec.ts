@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { fixtureUser } from '../tests/helpers/fixtures';
+import { makeNote, makePost, postAuthor } from '../tests/helpers/posts';
 import { waitForFiniteAnimations } from './helpers/animations';
 import { installMockApi } from './helpers/mock-api';
 import { E2E_ORIGIN } from './helpers/origin';
@@ -162,5 +163,70 @@ for (const size of sizes) {
     await read.click();
     await expect(page.getByRole('dialog').getByRole('heading', { name: reader.title })).toBeVisible();
     await checkAndCapture(page, size.width, 'consent');
+  });
+}
+
+const quoteTexts = [
+  'Draw the smallest graph that could break your idea before you write any code.',
+  'I kept a visited set and still looped, because I marked nodes when I took them out, not when I put them in.',
+  'Say the invariant out loud. If you cannot say it in one sentence, the loop is probably doing two jobs.',
+];
+
+for (const size of [sizes[0], sizes[2]]) {
+  test(`screenshots with everyday text at ${size.width}`, async ({ page }) => {
+    await page.setViewportSize(size);
+    const state = postsState();
+    const names = ['Mai Tran', 'Jonas Weber', 'Priya Raman'];
+    state.notes = Array.from({ length: 11 }, (_, index) => makeNote({
+      id: `c0ffee00-1000-4000-8000-${String(index + 40).padStart(12, '0')}`,
+      body: quoteTexts[index % 3],
+      contributor: { ...postAuthor, userId: `person-${index % 3}`, displayName: names[index % 3] },
+    }));
+    const reader = state.posts.get(readerPostId)!;
+    reader.body = 'We spent an evening on graph traversal and most of our bugs came from one habit.\n\n'
+      + 'We started coding before we knew what "visited" meant. Writing that down first fixed two of the three problems.';
+    reader.quotes = state.notes.slice(0, 3);
+    state.about.body = quoteTexts[1];
+    const coveredId = 'c0ffee00-1000-4000-8000-000000000006';
+    state.posts.set(coveredId, makePost({ id: coveredId, title: 'Notes from the recursion session', isCovered: true }));
+    await installPostsMock(page, state);
+    const capture = (label: string) => checkAndCapture(page, size.width, `normal-${label}`);
+
+    await page.goto('/posts');
+    await expect(page.getByRole('link', { name: reader.title }).first()).toBeVisible();
+    await capture('list');
+
+    await page.goto(`/posts/${readerPostId}`);
+    await expect(page.getByText(quoteTexts[2])).toBeVisible();
+    await capture('quotes');
+    await page.getByText(quoteTexts[2]).scrollIntoViewIfNeeded();
+    await capture('quotes-end');
+
+    await page.goto(`/posts/${coveredId}`);
+    await expect(page.getByRole('button', { name: 'Show anyway' })).toBeVisible();
+    await capture('covered');
+
+    await page.goto('/posts/c0ffee00-1000-4000-8000-000000000099');
+    await expect(page.getByText('We could not find this post.')).toBeVisible();
+    await capture('deleted');
+
+    await page.goto('/notes?tab=about-me');
+    await page.getByRole('button', { name: 'Read the post' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Make your words public?' });
+    await expect(dialog.getByRole('heading', { name: reader.title })).toBeVisible();
+    await capture('consent');
+    await dialog.getByRole('button', { name: 'Agree' }).scrollIntoViewIfNeeded();
+    await capture('consent-buttons');
+
+    await page.goto('/posts/new');
+    await expect(page.getByRole('checkbox')).toHaveCount(11);
+    await page.getByRole('textbox', { name: 'Title' }).fill('What helped me with graph traversal');
+    await page.getByRole('textbox', { name: 'Text' }).fill(reader.body);
+    for (let index = 0; index < 10; index += 1) await page.getByRole('checkbox').nth(index).check();
+    await expect(page.getByRole('checkbox').nth(10)).toBeDisabled();
+    await page.getByRole('group', { name: 'Notes to quote' }).scrollIntoViewIfNeeded();
+    await capture('picker');
+    await page.getByRole('button', { name: 'Publish' }).scrollIntoViewIfNeeded();
+    await capture('picker-end');
   });
 }
