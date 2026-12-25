@@ -80,15 +80,22 @@ describe('Spec 046: suggestions', () => {
 
   it('follows once, removes the row and moves focus to the next one', async () => {
     buddies = { people: [makeBuddy(), makeBuddy({ person: socialNora })] };
-    stub.setRoute('PUT', `/api/social/following/${socialSam.userId}`, () => {
-      buddies = { people: [makeBuddy({ person: socialNora })] };
-      return ok;
-    });
+    let answer!: () => void;
+    stub.setRoute('PUT', `/api/social/following/${socialSam.userId}`, () =>
+      new Promise((resolve) => {
+        answer = () => {
+          buddies = { people: [makeBuddy({ person: socialNora })] };
+          resolve(ok);
+        };
+      }),
+    );
     const user = userEvent.setup();
     open();
     const follow = await screen.findByRole('button', { name: `Follow ${SAM}` });
     expect(follow).toHaveTextContent('Follow');
-    await user.dblClick(follow);
+    await user.click(follow);
+    await user.click(follow);
+    answer();
     await waitFor(() =>
       expect(screen.getByRole('button', { name: `Follow ${socialNora.displayName}` })).toHaveFocus(),
     );
