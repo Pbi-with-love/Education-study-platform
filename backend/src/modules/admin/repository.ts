@@ -12,6 +12,11 @@ export function logAction(tx: Database, entry: Entry) {
     [entry.actor,entry.action,entry.targetType,entry.targetId,entry.targetUser,entry.reportId,entry.reason,entry.expiresAt]);
 }
 
+export function endPasses(userId: string, tx: Database) {
+  return tx.query(`UPDATE admin_actions SET expires_at=clock_timestamp()
+    WHERE actor_user_id=$1 AND action='room.enter' AND expires_at>clock_timestamp()`,[userId]);
+}
+
 export async function exportData(userId: string, tx: Database) {
   const { rows } = await tx.query(`SELECT action,created_at AS "createdAt" FROM admin_actions
     WHERE actor_user_id=$1 ORDER BY created_at,id`,[userId]);

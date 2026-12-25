@@ -7,7 +7,7 @@ import { contentStates, type Discussion } from '../discussion/index.ts';
 import { adminDenial, type Command } from './policy.ts';
 import type { Groups } from '../groups/index.ts';
 import type { Sessions } from '../sessions/index.ts';
-import { actions, livePass, logAction, readSnapshot } from './repository.ts';
+import { actions, endPasses, livePass, logAction, readSnapshot } from './repository.ts';
 
 async function requireAdmin(actor: string, command: Command, tx: Database) {
   const caller = await systemRole(actor,tx);
@@ -32,6 +32,8 @@ export async function changeRole(pool: Pool, change: Change, disconnect?: (id: s
     if (denial) throw new AppError(denial);
     if (target.role !== role) {
       await setSystemRole(id,role,tx);
+      // A pass must not come back to life if the role is given again.
+      if (role === 'user') await endPasses(id,tx);
       await logAction(tx,{actor,action,targetType:'user',targetUser:id,
         reason:actor === null ? 'Granted on the server' : change.reason});
     }
