@@ -1,5 +1,5 @@
 import type { AckResult, ChatMessage, ErrorCode, RoomMessagesResponse, RoomSnapshot } from '@nexus/contracts';
-import { mergeOlder, reaches } from './history';
+import { mergeOlder, reaches } from '../../chat';
 import type { OutboxMessage, RoomAction, RoomMessage } from './roomReducer';
 
 export type SendResult =
@@ -23,6 +23,7 @@ interface RepeatOutboxOptions {
     body: string;
     questionId?: string;
     clientMessageId: string;
+    mentionIds?: string[];
   }) => Promise<SendResult>;
   extractChatMessage: (data: unknown) => ChatMessage | undefined;
   mapChatSendFailure: (res: Extract<SendResult, { ok: false }>) => {
@@ -52,6 +53,7 @@ export async function repeatSendingOutbox({
       sessionId,
       body: entry.body,
       ...(entry.questionId ? { questionId: entry.questionId } : {}),
+      ...(entry.mentionIds && entry.mentionIds.length > 0 ? { mentionIds: entry.mentionIds } : {}),
       clientMessageId: entry.clientMessageId,
     };
     const res = await sendChat(payload);

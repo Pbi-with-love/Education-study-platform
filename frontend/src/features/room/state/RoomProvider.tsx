@@ -8,7 +8,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import type {
   AuthUser,
@@ -23,9 +23,12 @@ import type {
   Room,
   RoomPhase,
 } from '@nexus/contracts';
-import { getAccessToken, refreshSession } from '../../../lib/http';
+import { getAccessToken, refreshSession, reportSuspension } from '../../../lib/http';
 import { disconnectSocket, getSocket, type TypedSocket } from '../../../lib/socket';
+import { getGroup, groupsQueryOptions } from '../../../services/groupService';
+import { invalidateNoteLists } from '../../../services/noteService';
 import { getMessages, joinRoom, leaveRoom } from '../../../services/roomService';
+import { idsIn, type MentionCandidate } from '../../chat';
 import { VIEWERS_SEE_VIDEO } from '../constants';
 import { useLocalMedia } from '../media/useLocalMedia';
 import { useWebRtc } from '../media/useWebRtc';
@@ -71,13 +74,17 @@ export type CommandResult = { ok: true } | { ok: false; code?: ErrorCode; messag
 
 interface RoomContextValue {
   room: Room | null;
+  groupId: string | null;
+  roomGroup: { id: string; name: string } | null;
   sessionId: string | null;
   connection: ConnectionState;
   isLurking: boolean;
+  isAdminVisit: boolean;
   phase: RoomPhase | null;
   timer: PomodoroState | null;
   formattedPomodoroTime: string;
   participants: RoomParticipant[];
+  mentionCandidates: MentionCandidate[];
   visibleCount: number;
   connectedCount: number;
   goalsByUserId: Record<string, Goal[]>;
@@ -122,7 +129,11 @@ interface RoomContextValue {
     lurk?: boolean,
     wishes?: { camera: boolean; microphone: boolean },
     inviteCode?: string,
+    isLoggedVisit?: boolean,
+    options?: { isAdminVisit?: boolean },
   ) => Promise<boolean>;
+  /** Watching that an admin's logged entry allows. */
+  isLoggedVisit: boolean;
   cancelPendingJoin: () => void;
   leaveCurrentRoom: () => Promise<void>;
   setAccountClosing: (closing: boolean) => void;
@@ -331,6 +342,8 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
     }
   }, []);
 
+  const [isLoggedVisit, setIsLoggedVisit] = useState(false);
+
   const cleanupStay = useCallback(() => {
     abortOlderFetch(true);
     if (connectionRef.current) {
@@ -346,6 +359,7 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
     setStreamsBySocketId({});
     setIsClosingRoom(false);
     stayInviteCodeRef.current = undefined;
+    setIsLoggedVisit(false);
   }, [abortOlderFetch]);
 
   // End stay when currentUser changes or logs out
@@ -404,6 +418,8 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
       lurk = false,
       wishes = { camera: false, microphone: false },
       inviteCode?: string,
+      isLoggedEntry = false,
+      options?: { isAdminVisit?: boolean },
     ): Promise<boolean> => {
       const user = currentUserRef.current;
       if (!user) return false;
@@ -433,6 +449,7 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
 
         cleanupStay();
         stayInviteCodeRef.current = inviteCode;
+        setIsLoggedVisit(isLoggedEntry);
 
         dispatch({
           type: 'STAY_START',
@@ -440,6 +457,7 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
           sessionId: data.sessionId,
           myUserId: user.id,
           isLurking: lurk,
+          isAdminVisit: isLoggedEntry || options?.isAdminVisit,
           initialMessages: data.messages || [],
         });
 
@@ -450,6 +468,8 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
           getSocket: () => getSocket({ connect: false }),
           refreshSession,
           getAccessToken,
+          isLoggedVisit: isLoggedEntry,
+          onSuspended: reportSuspension,
           isQuiet: () => accountClosingRef.current,
           onDispatch: (action) => {
             if (action.type === 'CONNECTION_DROPPED' || action.type === 'SNAPSHOT_APPLIED') {
@@ -461,6 +481,9 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
             }
             if (action.type === 'SNAPSHOT_APPLIED' && action.snapshot.sessionId) {
               staySessionId = action.snapshot.sessionId;
+            }
+            if (action.type === 'EVENT_MESSAGE_DELETED') {
+              invalidateNoteLists(queryClient);
             }
             dispatch(action);
           },
@@ -477,6 +500,7 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
             setStreamsBySocketId({});
             setIsClosingRoom(false);
             stayInviteCodeRef.current = undefined;
+            setIsLoggedVisit(false);
 
             void queryClient.invalidateQueries({ queryKey: ['rooms'] });
             void queryClient.invalidateQueries({ queryKey: ['me'] });
@@ -627,10 +651,16 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
       body: string,
       clientMessageId: string,
       questionId: string | null = null,
+      mentionIds?: string[],
     ) => {
-      const payload = questionId
-        ? { roomId, sessionId, body, questionId, clientMessageId }
-        : { roomId, sessionId, body, clientMessageId };
+      const payload = {
+        roomId,
+        sessionId,
+        body,
+        ...(questionId ? { questionId } : {}),
+        ...(mentionIds && mentionIds.length > 0 ? { mentionIds } : {}),
+        clientMessageId,
+      };
       void conn.send('chat:send', payload, { silent: true }).then((res) => {
         retryingIdsRef.current.delete(clientMessageId);
         if (res.ok) {
@@ -656,6 +686,57 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
     [],
   );
 
+  const groupQuery = useQuery({
+    queryKey: ['groups', state.groupId, 'room-members'],
+    queryFn: () => getGroup(state.groupId!),
+    enabled: Boolean(state.groupId && currentUser),
+    retry: false,
+    gcTime: 0,
+  });
+
+  const myGroupsQuery = useQuery({
+    ...groupsQueryOptions,
+    enabled: Boolean(state.groupId && currentUser),
+    retry: false,
+  });
+
+  const roomGroup = useMemo<{ id: string; name: string } | null>(() => {
+    if (!state.groupId) return null;
+    const match = myGroupsQuery.data?.groups.find((g) => g.id === state.groupId);
+    if (match) return { id: match.id, name: match.name };
+    const loaded = groupQuery.data?.group;
+    if (loaded && loaded.id === state.groupId) return { id: loaded.id, name: loaded.name };
+    return null;
+  }, [groupQuery.data, myGroupsQuery.data, state.groupId]);
+
+  const mentionCandidates = useMemo<MentionCandidate[]>(() => {
+    const myId = currentUser?.id ?? null;
+    const byId = new Map<string, MentionCandidate>();
+    for (const p of state.participants) {
+      if (p.userId === myId) continue;
+      byId.set(p.userId, {
+        userId: p.userId,
+        username: p.username,
+        displayName: p.displayName,
+        avatarUrl: p.avatarUrl,
+      });
+    }
+    const members = groupQuery.data?.group.members ?? [];
+    for (const m of members) {
+      if (m.userId === myId || byId.has(m.userId)) continue;
+      byId.set(m.userId, {
+        userId: m.userId,
+        username: m.username,
+        displayName: m.displayName,
+        avatarUrl: m.avatarUrl,
+      });
+    }
+    return Array.from(byId.values());
+  }, [currentUser?.id, groupQuery.data, state.participants]);
+
+  const mentionCandidatesRef = useRef<MentionCandidate[]>(mentionCandidates);
+  mentionCandidatesRef.current = mentionCandidates;
+
   const sendMessage = useCallback(
     (body: string, questionId: string | null = null): boolean => {
       const trimmed = body.trim();
@@ -663,16 +744,28 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
       const conn = connectionRef.current;
       if (!trimmed || !s.room || !s.sessionId || !conn) return false;
       const normalizedQId = questionId || null;
+      const detectedMentions = idsIn(trimmed, mentionCandidatesRef.current);
+      const mentionIds = detectedMentions.length > 0 ? detectedMentions : undefined;
       if (!conn.isLive()) {
-        const payload = normalizedQId
-          ? { roomId: s.room.id, sessionId: s.sessionId, body: trimmed, questionId: normalizedQId }
-          : { roomId: s.room.id, sessionId: s.sessionId, body: trimmed };
+        const payload = {
+          roomId: s.room.id,
+          sessionId: s.sessionId,
+          body: trimmed,
+          ...(normalizedQId ? { questionId: normalizedQId } : {}),
+          ...(mentionIds ? { mentionIds } : {}),
+        };
         void conn.send('chat:send', payload);
         return false;
       }
       const clientMessageId = crypto.randomUUID();
-      dispatch({ type: 'OUTBOX_ENQUEUE', clientMessageId, body: trimmed, questionId: normalizedQId });
-      emitChatAck(conn, s.room.id, s.sessionId, trimmed, clientMessageId, normalizedQId);
+      dispatch({
+        type: 'OUTBOX_ENQUEUE',
+        clientMessageId,
+        body: trimmed,
+        questionId: normalizedQId,
+        mentionIds,
+      });
+      emitChatAck(conn, s.room.id, s.sessionId, trimmed, clientMessageId, normalizedQId, mentionIds);
       return true;
     },
     [emitChatAck],
@@ -700,6 +793,7 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
         item.body,
         clientMessageId,
         item.questionId ?? null,
+        item.mentionIds,
       );
     },
     [emitChatAck],
@@ -956,13 +1050,17 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
 
   const value: RoomContextValue = {
     room: state.room,
+    groupId: state.groupId,
+    roomGroup,
     sessionId: state.sessionId,
     connection: state.connection,
     isLurking: state.isLurking,
+    isAdminVisit: state.isAdminVisit,
     phase: state.phase,
     timer: state.timer,
     formattedPomodoroTime,
     participants,
+    mentionCandidates,
     visibleCount,
     connectedCount,
     goalsByUserId: state.goalsByUserId,
@@ -1003,6 +1101,7 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
     toggleMic: isOlderTab ? ignore : localMedia.toggleMic,
     toggleCamera: isOlderTab ? ignore : localMedia.toggleCamera,
     enterRoom,
+    isLoggedVisit,
     cancelPendingJoin,
     leaveCurrentRoom,
     setAccountClosing,
@@ -1032,6 +1131,11 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
 /** False outside a room, so that a tile can be shown on its own. */
 export function useIsOlderTab(): boolean {
   return useContext(RoomContext)?.isOlderTab ?? false;
+}
+
+/** False outside a room, like the hook above. */
+export function useLoggedVisit(): boolean {
+  return useContext(RoomContext)?.isLoggedVisit ?? false;
 }
 
 /** True while Focus Mode is holding notices back. */

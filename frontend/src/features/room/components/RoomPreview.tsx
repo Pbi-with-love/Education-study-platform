@@ -12,6 +12,7 @@ import { PHASE_NAMES } from '../constants';
 import { refusalText } from '../state/entry';
 import { timerName } from '../state/rhythm';
 import { roomTypeLabel } from '../state/roomTypes';
+import { AdminEntry } from './AdminEntry';
 import { formatCountdown } from '../state/roomReducer';
 
 interface RoomPreviewProps {
@@ -25,6 +26,10 @@ interface RoomPreviewProps {
   onJoin: (roomId: string, camera: boolean, microphone: boolean) => void;
   onWatch: (roomId: string) => void;
   onBackToRooms: () => void;
+  /** Only for an admin whom an entry would let in. `null` means the entry is logged. */
+  onAdminEnter?: (reason: string) => Promise<string | null>;
+  /** Watching here is allowed by an entry that is logged already. */
+  isLoggedVisit?: boolean;
 }
 
 const WATCH_TEXT =
@@ -65,6 +70,8 @@ export const RoomPreview: React.FC<RoomPreviewProps> = ({
   onJoin,
   onWatch,
   onBackToRooms,
+  onAdminEnter,
+  isLoggedVisit = false,
 }) => {
   const [camera, setCamera] = useState(() => getPreference('camera', false));
   const [microphone, setMicrophone] = useState(() => getPreference('microphone', false));
@@ -100,6 +107,7 @@ export const RoomPreview: React.FC<RoomPreviewProps> = ({
         <>
           <h2 className="text-2xl font-display font-bold text-fg">Study room</h2>
           {code && <p className="text-base text-fg">{refusalText(code)}</p>}
+          {onAdminEnter && <AdminEntry onEnter={onAdminEnter} />}
         </>
       );
     }
@@ -207,6 +215,11 @@ export const RoomPreview: React.FC<RoomPreviewProps> = ({
           {!join.allowed && join.code && (
             <p id="join-refusal" className="text-sm text-fg-muted">
               {refusalText(join.code)}
+            </p>
+          )}
+          {isLoggedVisit && (
+            <p className="text-sm text-fg-muted">
+              Your visit is already logged. You can watch until its 2 hours are over.
             </p>
           )}
           <p className="text-xs text-fg-muted">{WATCH_TEXT}</p>

@@ -50,3 +50,11 @@ export function sendReport(payload: ReportPayload): Promise<ReportResponse> {
     body: JSON.stringify(payload),
   });
 }
+
+/** An admin's logged entry. Here and not in adminService: the preview screen is in the main chunk. */
+export function enterRoomAsAdmin(roomId: string, reason: string): Promise<{ ok: true }> {
+  return http<{ ok: true }>(`/api/admin/rooms/${encodeURIComponent(roomId)}/entry`, {
+    method: 'POST',
+    body: JSON.stringify({ reason }),
+  });
+}

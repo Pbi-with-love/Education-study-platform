@@ -5,6 +5,7 @@ import { Button } from '../../../../components/ui/button';
 import { formatTime } from '../../format';
 import type { ContentAction, Role } from '../../state/moderation';
 import type { OlderState, OutboxMessage, RoomMessage } from '../../state/roomReducer';
+import type { MentionCandidate } from '../../../chat';
 import { ContentMenu } from '../moderation/ContentMenu';
 import { AnswerList } from './AnswerList';
 
@@ -34,9 +35,20 @@ interface QuestionCardProps {
   cardRef?: (el: HTMLElement | null) => void;
   answersButtonRef?: (el: HTMLButtonElement | null) => void;
   myRole?: Role;
+  currentUserId?: string;
+  mentionCandidates?: readonly MentionCandidate[];
   onQuestionAction?: (
     action: ContentAction,
     question: Question,
+    triggerEl: HTMLButtonElement | null,
+  ) => void;
+  onMessageAction?: (
+    action: ContentAction,
+    message: RoomMessage,
+    triggerEl: HTMLButtonElement | null,
+  ) => void;
+  onPinAnswer?: (
+    target: { id: string; body: string; senderName: string | null },
     triggerEl: HTMLButtonElement | null,
   ) => void;
 }
@@ -67,7 +79,11 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
   cardRef,
   answersButtonRef,
   myRole = 'member',
+  currentUserId,
+  mentionCandidates = [],
   onQuestionAction,
+  onMessageAction,
+  onPinAnswer,
 }) => {
   const localAnswersBtnRef = useRef<HTMLButtonElement | null>(null);
   const [hasExpanded, setHasExpanded] = useState(isExpanded);
@@ -159,6 +175,8 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
         <div hidden={!isExpanded}>
           <AnswerList
             question={question}
+            currentUserId={currentUserId}
+            mentionCandidates={mentionCandidates}
             answers={answers}
             loadedCount={loadedCount}
             pendingAnswers={pendingAnswers}
@@ -175,6 +193,9 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
             onRetryMessage={onRetryMessage}
             onDeleteMessage={onDeleteMessage}
             onRestoreFocus={() => localAnswersBtnRef.current?.focus()}
+            myRole={myRole}
+            onMessageAction={onMessageAction}
+            onPinAnswer={onPinAnswer}
           />
         </div>
       )}

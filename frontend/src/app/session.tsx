@@ -3,14 +3,15 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router';
 import { toast } from 'sonner';
 import { afterRegister } from '../features/onboarding';
-import { setAccessToken } from '../lib/http';
+import { SuspendedScreen, type RetryResult } from '../features/suspension';
+import { setAccessToken, setRefusalListener, type HttpError } from '../lib/http';
 import { clearPreferences } from '../lib/preferences';
 import { getMe, login, logout, register, restoreSession } from '../services/authService';
-import type { AuthUser, RegisterPayload } from '@nexus/contracts';
+import type { RegisterPayload, SessionUser } from '@nexus/contracts';
 import type { AuthMode } from '../types/ui';
 
 interface SessionContextValue {
-  currentUser: AuthUser | null;
+  currentUser: SessionUser | null;
   isBootstrapping: boolean;
   isSubmittingAuth: boolean;
   authError: string;
@@ -21,6 +22,8 @@ interface SessionContextValue {
   handleAccountDeleted: () => void;
   /** True when somebody else than `userId` is signed in by now. */
   isOtherUser: (userId: string) => boolean;
+  /** Reads my account again: an admin role may have been taken away. */
+  reloadUser: () => Promise<void>;
 }
 
 const SessionContext = createContext<SessionContextValue | null>(null);
@@ -29,10 +32,12 @@ export const SessionProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const queryClient = useQueryClient();
   const navigate = useNavigate();
 
-  const [currentUser, setCurrentUser] = useState<AuthUser | null>(null);
+  const [currentUser, setCurrentUser] = useState<SessionUser | null>(null);
   const [isBootstrapping, setIsBootstrapping] = useState(true);
   const [isSubmittingAuth, setIsSubmittingAuth] = useState(false);
   const [authError, setAuthError] = useState('');
+
+  const [suspension, setSuspension] = useState<{ until: string | null } | null>(null);
 
   const startedRef = useRef(false);
   const userIdRef = useRef<string | null>(null);
@@ -41,6 +46,44 @@ export const SessionProvider: React.FC<{ children: React.ReactNode }> = ({ child
     (userId: string) => userIdRef.current !== null && userIdRef.current !== userId,
     [],
   );
+
+  const roleRef = useRef<SessionUser['role'] | null>(null);
+  roleRef.current = currentUser?.role ?? null;
+  const reloadRef = useRef<Promise<void> | null>(null);
+  const reloadUser = useCallback((): Promise<void> => {
+    // One request, however many answers asked for it.
+    reloadRef.current ??= getMe()
+      .then(({ user }) => {
+        if (user.id !== userIdRef.current) return;
+        const lostRole = roleRef.current === 'admin' && user.role !== 'admin';
+        setCurrentUser(user);
+        if (lostRole) {
+          void queryClient.cancelQueries({ queryKey: ['admin'] });
+          queryClient.removeQueries({ queryKey: ['admin'] });
+        }
+      })
+      .catch(() => {})
+      .finally(() => {
+        reloadRef.current = null;
+      });
+    return reloadRef.current;
+  }, [queryClient]);
+
+  // Above the first refresh: that one can be refused too.
+  useEffect(() => {
+    setRefusalListener((refusal) => {
+      if (refusal.code === 'NOT_ADMIN') {
+        void reloadUser();
+        return;
+      }
+      toast.dismiss();
+      void queryClient.cancelQueries();
+      queryClient.clear();
+      setCurrentUser(null);
+      setSuspension({ until: refusal.until });
+    });
+    return () => setRefusalListener(null);
+  }, [queryClient, reloadUser]);
 
   useEffect(() => {
     if (startedRef.current) return;
@@ -76,6 +119,8 @@ export const SessionProvider: React.FC<{ children: React.ReactNode }> = ({ child
         }
         setCurrentUser(response.user);
       } catch (error) {
+        // The suspended screen says it.
+        if ((error as HttpError).code === 'SUSPENDED') return;
         setAuthError(
           error instanceof Error && error.message ? error.message : 'Authentication failed.',
         );
@@ -117,6 +162,42 @@ export const SessionProvider: React.FC<{ children: React.ReactNode }> = ({ child
     toast('Your account was deleted.');
   }, [navigate, queryClient]);
 
+  // One refresh: the answer says who is back, and the address has not changed.
+  const retrySuspended = useCallback(async (): Promise<RetryResult> => {
+    try {
+      const { user } = await restoreSession();
+      setCurrentUser(user);
+      setSuspension(null);
+      return 'in';
+    } catch (error) {
+      const { code, status } = error as HttpError;
+      if (code === 'SUSPENDED') return 'still';
+      if (status !== 401) return 'failed';
+      const { pathname, search } = window.location;
+      void navigate('/login', {
+        replace: true,
+        state: pathname === '/login' ? null : { from: `${pathname}${search}` },
+      });
+      setSuspension(null);
+      return 'in';
+    }
+  }, [navigate]);
+
+  const logoutSuspended = useCallback(async (): Promise<boolean> => {
+    try {
+      await logout();
+    } catch {
+      return false;
+    }
+    void navigate('/login', { replace: true });
+    setSuspension(null);
+    return true;
+  }, [navigate]);
+
+  if (suspension) {
+    return <SuspendedScreen until={suspension.until} onRetry={retrySuspended} onLogout={logoutSuspended} />;
+  }
+
   if (isBootstrapping) {
     return (
       <div className="min-h-screen bg-surface text-fg flex items-center justify-center p-4">
@@ -141,6 +222,7 @@ export const SessionProvider: React.FC<{ children: React.ReactNode }> = ({ child
         handleSessionLost,
         handleAccountDeleted,
         isOtherUser,
+        reloadUser,
       }}
     >
       {children}

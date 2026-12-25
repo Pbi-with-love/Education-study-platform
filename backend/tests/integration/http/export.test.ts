@@ -19,8 +19,10 @@ test('export requires authentication and starts with empty lists', async () => {
   expect(body.discussion).toMatchObject({ boardQuestions: [], boardAnswers: [], posts: [], postMarks: [] });
   expect(Object.keys(body).sort()).toEqual(['discussion', 'groups', 'identity', 'moderation', 'notifications', 'progress', 'rooms', 'sessions', 'social']);
   expect(body.social).toEqual({sharing:[],following:[],removed:[],suggestions:{since:null,dismissed:[]},ranking:null});
-  for (const key of ['discussion', 'groups', 'moderation', 'progress', 'rooms', 'sessions'])
-    for (const value of Object.values(body[key])) expect(value).toEqual([]);
+  const { desk, ...progress } = body.progress;
+  expect(desk).toEqual({ slots: Array(6).fill(null), isVisible: false, surprisesOn: true, draws: [] });
+  for (const lists of [body.discussion, body.groups, body.moderation, progress, body.rooms, body.sessions])
+    for (const value of Object.values(lists)) expect(value).toEqual([]);
 });
 
 test('attachment includes every own collection and excludes others, hashes, reports and invite secrets', async () => {

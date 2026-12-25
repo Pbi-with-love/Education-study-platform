@@ -217,7 +217,7 @@ Used by HTTP with the status shown, and by the `room:join` ack where marked.
 - Spec 044: `{ boardQuestionId, reason }` or `{ boardAnswerId, reason }`, without the other targets, reports something on the question board; else 404 `QUESTION_NOT_FOUND` | `ANSWER_NOT_FOUND`. Only admins read these reports
 - Spec 045: `{ postId, reason }`, without the other targets, reports a post; else 404 `POST_NOT_FOUND`. Only admins read these reports
 - Errors: 400 `INVALID_INPUT`; the entry refusals of the join; 404 `MESSAGE_NOT_FOUND` | `QUESTION_NOT_FOUND` (`'Question not found.'`) | `MEMBER_NOT_FOUND`; 403 `INVALID_TARGET` (myself or my own text); 429 `RATE_LIMITED` `'Too many reports. Try again later.'` (10 per 10 minutes)
-- Status: implemented (specs 026, 034; notes that name a later spec are not covered)
+- Status: implemented (specs 026, 034, 044; notes that name a later spec are not covered)
 
 ### PATCH /api/rooms/:roomId/members/:userId
 - Request: Bearer; exactly one of `{ role: 'moderator' | 'member' }` (host only) or `{ action: 'kick' | 'ban' | 'unban' }` (host or moderator)
@@ -793,59 +793,59 @@ All need Bearer.
 | `FOLLOW_LIMIT` | 409 | I follow 500 people |
 
 - `INVALID_TARGET` here: 403, myself. `USER_NOT_FOUND`: 404, no such account
-- Status: agreed (spec 042)
+- Status: implemented (spec 042)
 
 ### GET /api/social/sharing
 - Response: 200 `{ ok: true, sharing: Sharing }`
-- Status: agreed (spec 042)
+- Status: implemented (spec 042)
 
 ### PUT /api/social/sharing
 - Request: any part of `Sharing`, at least one key
 - Response: 200, as the `GET`
 - Errors: 400 `INVALID_INPUT`
-- Status: agreed (spec 042)
+- Status: implemented (spec 042)
 
 ### GET /api/social/people/:userId
 - Response: 200 `{ ok: true, profile: SocialProfile }`
 - Errors: 400; 404 `USER_NOT_FOUND`
-- Status: agreed (spec 042)
+- Status: implemented (spec 042)
 
 ### PUT /api/social/following/:userId
 - Response: 200 `{ ok: true }`, also when I follow them already
 - Errors: 400; 403 `CANNOT_FOLLOW` | `INVALID_TARGET`; 404 `USER_NOT_FOUND`; 409 `FOLLOW_LIMIT`; 429 `RATE_LIMITED` (20 tries per 10 minutes)
-- Status: agreed (spec 042)
+- Status: implemented (spec 042)
 
 ### DELETE /api/social/following/:userId
 - Response: 200 `{ ok: true }`, also when repeated
-- Status: agreed (spec 042)
+- Status: implemented (spec 042)
 
 ### GET /api/social/following
 - Request: query `before?`
 - Response: 200 `{ ok: true, people: FollowEntry[], nextCursor: string | null }` (people I follow; only mine)
-- Status: agreed (spec 042)
+- Status: implemented (spec 042)
 
 ### GET /api/social/followers
 - Request and response: as `GET /api/social/following`, for people who follow me
-- Status: agreed (spec 042)
+- Status: implemented (spec 042)
 
 ### DELETE /api/social/followers/:userId
 - Response: 200 `{ ok: true }`. They stop following me and cannot follow me again until I allow it. Also works before they ever followed. They are not told
 - Errors: 400; 403 `INVALID_TARGET`; 404 `USER_NOT_FOUND`
-- Status: agreed (spec 042)
+- Status: implemented (spec 042)
 
 ### GET /api/social/removed
 - Request and response: as `GET /api/social/following`, for people I removed
-- Status: agreed (spec 042)
+- Status: implemented (spec 042)
 
 ### DELETE /api/social/removed/:userId
 - Response: 200 `{ ok: true }`, also when repeated. They may follow me again, but do not yet
-- Status: agreed (spec 042)
+- Status: implemented (spec 042)
 
 ### GET /api/social/feed
 - Request: query `before?`
 - Response: 200 `{ ok: true, items: FeedItem[], nextCursor: string | null }`: what the people I follow share, never my own. No live event; load again on focus. Drop an item whose `id` you already have
 - Errors: 400 `INVALID_INPUT`
-- Status: agreed (spec 042)
+- Status: implemented (spec 042)
 
 ## Study buddies
 All need Bearer.
@@ -858,18 +858,18 @@ All need Bearer.
 
 ### GET /api/social/buddies
 - Response: 200 `{ ok: true, buddies: Buddies }`
-- Status: agreed (spec 043)
+- Status: implemented (spec 043)
 
 ### PUT /api/social/buddies
 - Request: `{ on: boolean }`. Off hides me from everyone with their next request
 - Response: 200 `{ ok: true, on }`; load the list again
 - Errors: 400 `INVALID_INPUT`
-- Status: agreed (spec 043)
+- Status: implemented (spec 043)
 
 ### DELETE /api/social/buddies/:userId
 - Response: 200 `{ ok: true }`, for any id, also when repeated. The person is never suggested to me again and is not told; the place stays empty until `nextAt`
 - Errors: 400 `INVALID_INPUT`
-- Status: agreed (spec 043)
+- Status: implemented (spec 043)
 
 ## Ranking among friends
 All need Bearer.
@@ -881,13 +881,13 @@ All need Bearer.
 
 ### GET /api/social/ranking
 - Response: 200 `{ ok: true, ranking: Ranking }`. No live event; load again on focus
-- Status: agreed (spec 050)
+- Status: implemented (spec 050)
 
 ### PUT /api/social/ranking
 - Request: `{ on: boolean }`. Off takes me out of everyone's ranking with their next request; on again starts at 0
 - Response: 200 `{ ok: true, on }`; load the ranking again
 - Errors: 400 `INVALID_INPUT`
-- Status: agreed (spec 050)
+- Status: implemented (spec 050)
 
 ## Study desk
 All need Bearer. Six places for items I earned by studying. Items are decoration: they cannot be bought and give nothing.
@@ -957,53 +957,53 @@ All need Bearer. Questions that found no answer in their room, put here by the p
 | `ALREADY_ANSWERED` | 409 | I cannot add another answer to this question (`'You cannot add another answer to this question.'`; do not guess why) |
 
 - `QUESTION_NOT_FOUND` here: 404 `'Question not found.'`
-- Status: agreed (spec 044)
+- Status: implemented (spec 044)
 
 ### GET /api/board/publishable
 - Response: 200 `{ ok: true, questions: [{ questionId, body, isAnonymous, askedAt, answerCount, topic: { id, name } | null (a suggestion), room: { id, slug, title } | null (null if I can no longer enter it) }] }`: my own questions without an accepted answer, from ended sessions, not on the board (newest first, ≤50). Only for me
-- Status: agreed (spec 044)
+- Status: implemented (spec 044)
 
 ### GET /api/board/questions
 - Request: query `topicId?`, `unanswered?=true` (no answer yet), `mine?=true`, `before?`
 - Response: 200 `{ ok: true, questions: BoardQuestion[] (20, newest first), nextCursor: string | null }`
 - Errors: 400 `INVALID_INPUT`
-- Status: agreed (spec 044)
+- Status: implemented (spec 044)
 
 ### POST /api/board/questions
 - Request: the asker; `{ questionId (from publishable), body (1-1000 characters, as I want it shown), topicId (from GET /api/topics or the suggestion) }`. Anonymous if it was asked so in the room; this cannot be changed
 - Response: 201 `{ ok: true, question: BoardQuestion }`, or 200 with the unchanged one if it is on the board already
 - Errors: 400; 404 `QUESTION_NOT_FOUND` (also for someone else's); 409 `INVALID_STATE` (the session still runs, or an answer was accepted); 429 `RATE_LIMITED` (5 a day)
-- Status: agreed (spec 044)
+- Status: implemented (spec 044)
 
 ### GET /api/board/questions/:id
 - Request: query `before?` (pages of answers)
 - Response: 200 `{ ok: true, question: BoardQuestion, answers: BoardAnswer[] (20, newest first; the accepted one is among them and also in `question`), nextCursor: string | null }`
 - Errors: 400; 404 `QUESTION_NOT_FOUND`
-- Status: agreed (spec 044)
+- Status: implemented (spec 044)
 
 ### DELETE /api/board/questions/:id
 - Request: the asker. Withdraws the question and erases all its answers; say how many. To change the text, withdraw and publish again
 - Response: 200 `{ ok: true }`
 - Errors: 403 `NOT_YOUR_QUESTION`; 404 `QUESTION_NOT_FOUND`
-- Status: agreed (spec 044)
+- Status: implemented (spec 044)
 
 ### POST /api/board/questions/:id/answers
 - Request: `{ body (1-4000 characters) }`. One answer per person; to change it, delete it and answer again
 - Response: 201 `{ ok: true, answer: BoardAnswer }`
 - Errors: 400; 404 `QUESTION_NOT_FOUND`; 409 `ALREADY_ANSWERED`; 429 `RATE_LIMITED` (10 per 10 minutes)
-- Status: agreed (spec 044)
+- Status: implemented (spec 044)
 
 ### PUT /api/board/questions/:id/accepted
 - Request: the asker; `{ answerId }`, in place of an earlier one
 - Response: 200 `{ ok: true, question: BoardQuestion }`
 - Errors: 400; 403 `NOT_ASKER`; 404 `QUESTION_NOT_FOUND` | `ANSWER_NOT_FOUND`
-- Status: agreed (spec 044)
+- Status: implemented (spec 044)
 
 ### DELETE /api/board/answers/:id
 - Request: who wrote it, or the asker of the question. Removed by the asker, its author cannot answer that question again and is not told
 - Response: 200 `{ ok: true }`
 - Errors: 403 `NOT_YOUR_ANSWER`; 404 `ANSWER_NOT_FOUND`
-- Status: agreed (spec 044)
+- Status: implemented (spec 044)
 
 ## Posts
 All need Bearer. A title and the author's own text, with notes as quotes.
@@ -1083,7 +1083,7 @@ All need Bearer. An admin is a user with `role: 'admin'` (`SessionUser`). For ev
 | `SUSPENDED` | 403 | see "Suspended accounts" |
 
 - `INVALID_TARGET` here: 403, not possible for this target (a suspension of an admin or of myself)
-- Status: implemented (specs 055, 055b; parts marked 034, 044, 045: agreed in those specs)
+- Status: implemented (specs 055, 055b; parts marked 045: agreed in that spec)
 
 ### GET /api/admin/reports
 - Request: query `status?='open'`, `before?`: id of the last report I have

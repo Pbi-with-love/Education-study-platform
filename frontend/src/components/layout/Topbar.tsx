@@ -14,6 +14,7 @@ interface TopbarProps {
   onLogout: () => void | Promise<void>;
   searchQuery?: string;
   onSearch?: (query: string) => void;
+  notificationsSlot?: React.ReactNode;
 }
 
 const Topbar: React.FC<TopbarProps> = ({
@@ -24,6 +25,7 @@ const Topbar: React.FC<TopbarProps> = ({
   onLogout,
   searchQuery = '',
   onSearch,
+  notificationsSlot,
 }) => {
   const displayName = currentUser?.displayName || currentUser?.username || 'Guest';
 
@@ -80,15 +82,17 @@ const Topbar: React.FC<TopbarProps> = ({
             )}
           </div>
 
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            aria-label="Notifications"
-            title="Notifications"
-          >
-            <Bell size={20} />
-          </Button>
+          {notificationsSlot ?? (
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              aria-label="Notifications"
+              title="Notifications"
+            >
+              <Bell size={20} />
+            </Button>
+          )}
           <Button
             type="button"
             variant="ghost"

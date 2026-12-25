@@ -1,7 +1,7 @@
-import type { AuthUser, LiveParticipant, ReactionType } from '@nexus/contracts';
+import type { AuthUser, LiveParticipant, ReactionType, SystemRole } from '@nexus/contracts';
 
 export interface StudyRoomProps {
-  currentUser: AuthUser | null;
+  currentUser: (AuthUser & { role?: SystemRole }) | null;
   onRequireLogin?: () => void;
   isActive?: boolean;
   urlRoomId?: string | null;

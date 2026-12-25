@@ -6,7 +6,6 @@ type ParticipantRole = {
 };
 
 export type MemberAction = 'promote' | 'demote' | 'kick' | 'ban' | 'report';
-export type ContentAction = 'delete' | 'report';
 
 export function myRole(
   participants: readonly ParticipantRole[],
@@ -55,23 +54,4 @@ export function canDelete({
   return !isWatching && (isAuthor || isHost || isModerator);
 }
 
-export function contentActions({
-  isAuthor,
-  role,
-  isWatching,
-}: {
-  isAuthor: boolean;
-  role: Role;
-  isWatching: boolean;
-}): ContentAction[] {
-  if (isWatching) return isAuthor ? [] : ['report'];
-  if (isAuthor) return ['delete'];
-  if (role === 'host' || role === 'moderator') return ['delete', 'report'];
-  return ['report'];
-}
-
-export function reportReason(choice: string, text: string): string {
-  const trimmed = text.trim();
-  const result = trimmed ? `${choice}: ${trimmed}` : choice;
-  return result.length <= 500 ? result : result.slice(0, 500);
-}
+export { contentActions, reportReason, type ContentAction } from '../../chat';

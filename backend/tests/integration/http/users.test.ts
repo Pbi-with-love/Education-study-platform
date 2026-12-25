@@ -65,6 +65,7 @@ test('profile, updates, skill progress, activity, last session and achievements'
   expect(await get('achievements')).toEqual({
     ok: true,
     achievements: [{ ...achievement, icon_name: null }],
+    open: expect.arrayContaining([expect.objectContaining({ code: 'five_rooms' })]),
   });
   expect(await get('skill-tree')).toEqual({
     ok: true,

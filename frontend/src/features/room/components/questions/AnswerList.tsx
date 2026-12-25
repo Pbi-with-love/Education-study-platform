@@ -3,8 +3,9 @@ import type { FormEvent } from 'react';
 import { AlertCircle, CheckCircle2, Send } from 'lucide-react';
 import type { Question } from '@nexus/contracts';
 import { Button } from '../../../../components/ui/button';
-import { Input } from '../../../../components/ui/input';
-import { Label } from '../../../../components/ui/label';
+import { ContentMenu } from '../moderation/ContentMenu';
+import { ChatInput, MessageText, type MentionCandidate } from '../../../chat';
+import type { ContentAction, Role } from '../../state/moderation';
 import { formatTime } from '../../format';
 import { ROOM_MESSAGES } from '../../state/messages';
 import type { OlderState, OutboxMessage, RoomMessage } from '../../state/roomReducer';
@@ -12,6 +13,8 @@ import { LOCKED_CHAT_TEXT } from '../../constants';
 
 interface AnswerListProps {
   question: Question;
+  currentUserId?: string;
+  mentionCandidates?: readonly MentionCandidate[];
   answers: RoomMessage[];
   loadedCount: number;
   pendingAnswers: OutboxMessage[];
@@ -28,10 +31,22 @@ interface AnswerListProps {
   onRetryMessage: (clientMessageId: string) => void;
   onDeleteMessage: (clientMessageId: string) => void;
   onRestoreFocus?: () => void;
+  myRole?: Role;
+  onMessageAction?: (
+    action: ContentAction,
+    message: RoomMessage,
+    triggerEl: HTMLButtonElement | null,
+  ) => void;
+  onPinAnswer?: (
+    target: { id: string; body: string; senderName: string | null },
+    triggerEl: HTMLButtonElement | null,
+  ) => void;
 }
 
 export const AnswerList: React.FC<AnswerListProps> = ({
   question,
+  currentUserId,
+  mentionCandidates = [],
   answers,
   loadedCount,
   pendingAnswers,
@@ -48,6 +63,9 @@ export const AnswerList: React.FC<AnswerListProps> = ({
   onRetryMessage,
   onDeleteMessage,
   onRestoreFocus,
+  myRole = 'member',
+  onMessageAction,
+  onPinAnswer,
 }) => {
   const [draft, setDraft] = useState('');
   const pendingAcceptIdRef = useRef<string | null>(null);
@@ -83,24 +101,73 @@ export const AnswerList: React.FC<AnswerListProps> = ({
   return (
     <div className="space-y-3 pl-3 border-l border-line">
       {question.acceptedAnswer && (
-        <div className="bg-success-tint rounded-xl p-3 space-y-1">
-          <p className="inline-flex items-center gap-1 text-xs font-bold text-success">
-            <CheckCircle2 size={14} aria-hidden="true" />
-            <span>Accepted answer</span>
-          </p>
-          <div className="flex items-center gap-2 min-w-0 text-xs text-fg-muted">
-            <span
-              className="font-bold text-fg truncate min-w-0"
-              title={question.acceptedAnswer.senderName || 'Deleted user'}
-            >
-              {question.acceptedAnswer.senderName || 'Deleted user'}
-            </span>
-            <span aria-hidden="true" className="shrink-0">
-              ·
-            </span>
-            <span className="tabular-nums shrink-0 whitespace-nowrap">
-              {formatTime(question.acceptedAnswer.createdAt)}
-            </span>
+        <div
+          data-answer-id={question.acceptedAnswer.messageId}
+          className="bg-success-tint rounded-xl p-3 space-y-1"
+        >
+          <div className="flex items-start justify-between gap-2">
+            <div className="min-w-0 space-y-1">
+              <p className="inline-flex items-center gap-1 text-xs font-bold text-success">
+                <CheckCircle2 size={14} aria-hidden="true" />
+                <span>Accepted answer</span>
+              </p>
+              <div className="flex items-center gap-2 min-w-0 text-xs text-fg-muted">
+                <span
+                  className="font-bold text-fg truncate min-w-0"
+                  title={question.acceptedAnswer.senderName || 'Deleted user'}
+                >
+                  {question.acceptedAnswer.senderName || 'Deleted user'}
+                </span>
+                <span aria-hidden="true" className="shrink-0">
+                  ·
+                </span>
+                <span className="tabular-nums shrink-0 whitespace-nowrap">
+                  {formatTime(question.acceptedAnswer.createdAt)}
+                </span>
+              </div>
+            </div>
+            {(onMessageAction || onPinAnswer) && (
+              <ContentMenu
+                label={`Actions for answer from ${question.acceptedAnswer.senderName || 'Deleted user'}`}
+                isAuthor={question.acceptedAnswer.senderUserId === currentUserId}
+                role={myRole}
+                isWatching={isLurking}
+                compactOnDesktop
+                onAction={(action, triggerEl) => {
+                  const acc = question.acceptedAnswer;
+                  if (!acc || !onMessageAction) return;
+                  onMessageAction(
+                    action,
+                    {
+                      id: acc.messageId,
+                      body: acc.body,
+                      messageType: 'text',
+                      createdAt: acc.createdAt,
+                      senderUserId: acc.senderUserId,
+                      senderName: acc.senderName,
+                      senderAvatarUrl: acc.senderAvatarUrl,
+                      questionId: question.id,
+                      reactions: [],
+                      mentions: [],
+                    },
+                    triggerEl,
+                  );
+                }}
+                onPin={
+                  onPinAnswer
+                    ? (triggerEl) =>
+                        onPinAnswer(
+                          {
+                            id: question.acceptedAnswer!.messageId,
+                            body: question.acceptedAnswer!.body,
+                            senderName: question.acceptedAnswer!.senderName,
+                          },
+                          triggerEl,
+                        )
+                    : undefined
+                }
+              />
+            )}
           </div>
           <p className="text-sm text-fg whitespace-pre-wrap break-words [overflow-wrap:anywhere]">
             {question.acceptedAnswer.body}
@@ -151,20 +218,55 @@ export const AnswerList: React.FC<AnswerListProps> = ({
           {answers.map((answer) => {
             const senderLabel = answer.senderName || 'Deleted user';
             return (
-              <div key={answer.id} className="bg-surface-2 rounded-xl p-3 space-y-2">
-                <div className="flex items-center gap-2 min-w-0 text-xs text-fg-muted">
-                  <span className="font-bold text-fg truncate min-w-0" title={senderLabel}>
-                    {senderLabel}
-                  </span>
-                  <span aria-hidden="true" className="shrink-0">
-                    ·
-                  </span>
-                  <span className="tabular-nums shrink-0 whitespace-nowrap">
-                    {formatTime(answer.createdAt)}
-                  </span>
+              <div
+                key={answer.id}
+                data-answer-id={answer.id}
+                className="bg-surface-2 rounded-xl p-3 space-y-2"
+              >
+                <div className="flex items-center justify-between gap-2 min-w-0 text-xs text-fg-muted">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className="font-bold text-fg truncate min-w-0" title={senderLabel}>
+                      {senderLabel}
+                    </span>
+                    <span aria-hidden="true" className="shrink-0">
+                      ·
+                    </span>
+                    <span className="tabular-nums shrink-0 whitespace-nowrap">
+                      {formatTime(answer.createdAt)}
+                    </span>
+                  </div>
+                  {(onMessageAction || onPinAnswer) && (
+                    <ContentMenu
+                      label={`Actions for answer from ${senderLabel}`}
+                      isAuthor={answer.senderUserId === currentUserId}
+                      role={myRole}
+                      isWatching={isLurking}
+                      compactOnDesktop
+                      onAction={(action, triggerEl) =>
+                        onMessageAction?.(action, answer, triggerEl)
+                      }
+                      onPin={
+                        onPinAnswer
+                          ? (triggerEl) =>
+                              onPinAnswer(
+                                {
+                                  id: answer.id,
+                                  body: answer.body,
+                                  senderName: answer.senderName,
+                                },
+                                triggerEl,
+                              )
+                          : undefined
+                      }
+                    />
+                  )}
                 </div>
                 <p className="text-sm text-fg whitespace-pre-wrap break-words [overflow-wrap:anywhere]">
-                  {answer.body}
+                  <MessageText
+                    body={answer.body}
+                    mentions={answer.mentions}
+                    currentUserId={currentUserId}
+                  />
                 </p>
                 {canAcceptAnswer && (
                   <Button
@@ -254,16 +356,14 @@ export const AnswerList: React.FC<AnswerListProps> = ({
             {isOwnAnonymous && (
               <p className="text-xs text-warning">This answer shows your name.</p>
             )}
-            <Label htmlFor={`answer-input-${question.id}`} className="sr-only">
-              Write an answer
-            </Label>
             <div className="flex items-center gap-2">
-              <Input
+              <ChatInput
                 id={`answer-input-${question.id}`}
+                label="Write an answer"
                 value={draft}
-                onChange={(e) => setDraft(e.target.value)}
+                onChange={setDraft}
+                mentionCandidates={mentionCandidates}
                 placeholder="Write an answer..."
-                className="flex-1 min-w-0"
               />
               <Button
                 type="submit"

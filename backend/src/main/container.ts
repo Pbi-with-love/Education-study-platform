@@ -1,3 +1,4 @@
+import { randomInt } from 'node:crypto';
 import { createIdentityModule } from '../modules/identity/index.ts';
 import { createGroupsModule } from '../modules/groups/index.ts';
 import { canSend, createRoomsModule, type Access } from '../modules/rooms/index.ts';
@@ -18,7 +19,7 @@ import { createTicker } from '../platform/ticker.ts';
 import { createLogger, type DestinationStream } from '../platform/logger.ts';
 import { createApp } from './app.ts';
 
-export function createContainer(config: typeof settings, stream?: DestinationStream) {
+export function createContainer(config: typeof settings, stream?: DestinationStream, chance: (max: number) => number = randomInt) {
   const logger = createLogger({ level: config.logLevel, stream });
   const { corsOrigin } = config;
   const pool = createPool(config.databaseUrl, config.nodeEnv === 'production', logger);
@@ -101,13 +102,14 @@ export function createContainer(config: typeof settings, stream?: DestinationStr
   });
   const discussion = createDiscussionModule({ logger, pool, io, identity, rooms, sessions, groups, emitToUsers });
   const progress = createProgressModule({
-    pool, identity, rooms, groups, sessions, discussion,
+    pool, identity, rooms, groups, sessions, discussion, randomInt: chance,
     notifyUser(userId, achievement) {
       emitToUsers([userId], 'achievement:unlocked', achievement);
     },
   });
   const notifications = createNotificationsModule({ pool, identity, groups, rooms, sessions, discussion, emitToUsers });
-  const social = createSocialModule({ pool, identity, rooms, sessions, discussion, studyActivity: progress.sharedActivity });
+  const social = createSocialModule({ pool, identity, rooms, sessions, discussion, studyActivity: progress.sharedActivity,
+    visibleDesk: progress.visibleDesk });
   const eventHandlers = mergeHandlers(progress.eventHandlers, notifications.eventHandlers);
   const ticker = createTicker(logger);
   ticker.add('timer', 1000, sessions.timer);

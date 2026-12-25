@@ -27,6 +27,7 @@ export async function deleteAccount(
   signal?: AbortSignal,
 ): Promise<{ ok: true }> {
   const session = await refreshSession();
+  signal?.throwIfAborted();
   if (session.user.id !== userId) {
     const error: HttpError = new Error('Another account is signed in.');
     error.status = 401;

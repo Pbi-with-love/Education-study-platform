@@ -55,6 +55,12 @@ Topic: Education Online
 - USER ACTION: migration `0020_group-chat.sql` also has to run on the remote database.
 - 2026-12-25: live integration check of 029, 030 and 037 passed (local database, real backend, 1440 and 375; screenshots in `artifacts/screenshots/integrate-5/`): private room and invite link, roles, remove, ban, report, delete content, onboarding, measured numbers after a focus minute, export, account deletion while in a room, achievements outside the room, backend restart. Slow mode does not exist in the app, so it was not checked. Open, small: Explore cards label Focus and Discussion rooms "Mixed" (`RoomCard.tsx`); a deleted account's name stays on already-open chats until reload.
 - 2026-12-25: specs 035 (notifications, BE) and 036 (notes, BE) merged; migrations 0021 and 0022. No frontend yet (040, 041). Run migrations 0021 and 0022 on the remote database (user).
+- 2026-12-25: batch of specs 042 follows and study feed, 043 study buddies, 044 question board and 050 friends ranking merged (backend and contracts only; migrations 0023-0026). No screens yet, so insights stay 12 of 34. After merge: migrations on an empty database and from 0022, typecheck, lint (all workspaces), build, contracts 117 and frontend 782 pass; backend 1274 of 1275, the one failure an order-dependent 044 test, repaired and passed with the other board tests (24), the whole backend suite not run again; e2e not run; live app not run.
+- USER ACTION: migrations `0023` to `0026` also have to run on the remote database.
+- Later (042): follower counts and lists load all follow rows of a person.
+- Later (043): while I am `not_sharing` or `no_topics` the buddy list is not shrunk, the same people return when I restore it; `matchCandidates` scans all users (13 ms at 50,000).
+- Later (044): `reportCounts` filters without `target_type` (index not used); board limits are in memory; a topic turned private-only stays visible on a published question; "not your own" is checked twice (`rooms/reports.ts` createForBoard).
+- Later (050): a suspended person I removed is missing from `GET /removed` until reinstated (the suspension could be inferred); overlapping cycles in two rooms across Monday 00:00 count in both weeks.
 
 ## In progress
 - Final integrate (spec 011 FE).

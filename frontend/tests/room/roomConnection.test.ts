@@ -377,9 +377,10 @@ describe('features/room/state/roomConnection', () => {
     });
 
     it.each([
-      ['kicked', 'You were removed from this room. You can join it again.'],
-      ['banned', 'You are banned from this room.'],
-    ] as const)('member:removed %s ends stay to lobby with exact message', async (reason, expected) => {
+      ['kicked', 'kicked', 'You were removed from this room. You can join it again.'],
+      ['banned', 'banned', 'You are banned from this room.'],
+      ['left_group', 'kicked', 'You are no longer in the group this room belongs to.'],
+    ] as const)('member:removed %s ends stay to lobby with exact message', async (reason, cause, expected) => {
       const conn = setup();
       await goLive(conn);
 
@@ -389,7 +390,7 @@ describe('features/room/state/roomConnection', () => {
         reason,
       });
 
-      expect(ended).toEqual([{ kind: 'lobby', cause: reason, message: expected }]);
+      expect(ended).toEqual([{ kind: 'lobby', cause, message: expected }]);
       expect(fakeSocket.totalListenerCount()).toBe(0);
     });
 

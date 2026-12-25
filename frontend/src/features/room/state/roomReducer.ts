@@ -14,7 +14,7 @@ import type {
 } from '@nexus/contracts';
 import { PHASE_DESCRIPTIONS, PHASE_NAMES } from '../constants';
 import type { ReactionItem } from '../types';
-import { insertSent, mergeOlder, replaceBefore } from './history';
+import { insertSent, mergeOlder, replaceBefore } from '../../chat';
 import { getMemberRemovedMessage, ROOM_MESSAGES } from './messages';
 import { myRole as computeMyRole, type Role } from './moderation';
 import { isChatLocked } from './rhythm';
@@ -25,6 +25,7 @@ export interface OutboxMessage {
   clientMessageId: string;
   body: string;
   questionId?: string | null;
+  mentionIds?: string[];
   state: 'sending' | 'failed';
   reason?: string;
   code?: ErrorCode;
@@ -84,6 +85,7 @@ export type RoomAction =
       sessionId: string | null;
       myUserId: string;
       isLurking: boolean;
+      isAdminVisit?: boolean;
       initialMessages?: ChatMessage[];
     }
   | { type: 'JOIN_ATTEMPT_START' }
@@ -99,7 +101,13 @@ export type RoomAction =
       payload: { roomId: string; userId: string; reason: 'kicked' | 'banned' | 'left_group' };
     }
   | { type: 'STAY_ENDED'; statusText?: string }
-  | { type: 'OUTBOX_ENQUEUE'; clientMessageId: string; body: string; questionId?: string | null }
+  | {
+      type: 'OUTBOX_ENQUEUE';
+      clientMessageId: string;
+      body: string;
+      questionId?: string | null;
+      mentionIds?: string[];
+    }
   | { type: 'OUTBOX_ACK_OK'; clientMessageId: string; message?: ChatMessage }
   | { type: 'OUTBOX_ACK_FAIL'; clientMessageId: string; reason: string; code?: ErrorCode }
   | { type: 'OUTBOX_RETRY'; clientMessageId: string }
@@ -129,10 +137,12 @@ export interface OlderState {
 
 export interface RoomState {
   room: Room | null;
+  groupId: string | null;
   sessionId: string | null;
   myUserId: string | null;
   connection: ConnectionState;
   isLurking: boolean;
+  isAdminVisit: boolean;
   phase: RoomPhase | null;
   timer: PomodoroState | null;
   clockOffsetMs: number;
@@ -165,10 +175,12 @@ const EMPTY_DELETED_IDS: ReadonlySet<string> = new Set();
 
 export const initialRoomState: RoomState = {
   room: null,
+  groupId: null,
   sessionId: null,
   myUserId: null,
   connection: 'idle',
   isLurking: false,
+  isAdminVisit: false,
   phase: 'PROBLEM',
   timer: null,
   clockOffsetMs: 0,
@@ -618,6 +630,7 @@ function reduce(state: RoomState, action: RoomAction): RoomState {
         myUserId: action.myUserId,
         connection: 'joining',
         isLurking: action.isLurking,
+        isAdminVisit: Boolean(action.isAdminVisit),
         messages: (action.initialMessages ?? []).map((m) => ({ ...m, reactions: [] })),
       };
     }
@@ -683,6 +696,7 @@ function reduce(state: RoomState, action: RoomAction): RoomState {
 
       let next: RoomState = {
         ...state,
+        groupId: snapshot.groupId ?? null,
         sessionId: snapshot.sessionId ?? state.sessionId,
         connection: 'live',
         isLurking: snapshot.isLurker,
@@ -788,6 +802,9 @@ function reduce(state: RoomState, action: RoomAction): RoomState {
       if (action.questionId !== undefined) {
         entry.questionId = action.questionId;
       }
+      if (action.mentionIds && action.mentionIds.length > 0) {
+        entry.mentionIds = action.mentionIds;
+      }
       return {
         ...state,
         outbox: [...state.outbox, entry],
@@ -820,6 +837,9 @@ function reduce(state: RoomState, action: RoomAction): RoomState {
           if (item.questionId !== undefined) {
             failed.questionId = item.questionId;
           }
+          if (item.mentionIds && item.mentionIds.length > 0) {
+            failed.mentionIds = item.mentionIds;
+          }
           if (action.code !== undefined) {
             failed.code = action.code;
           }
@@ -848,6 +868,9 @@ function reduce(state: RoomState, action: RoomAction): RoomState {
       };
       if (item.questionId !== undefined) {
         retried.questionId = item.questionId;
+      }
+      if (item.mentionIds && item.mentionIds.length > 0) {
+        retried.mentionIds = item.mentionIds;
       }
       return {
         ...state,

@@ -1,5 +1,5 @@
-import React, { useEffect, useRef } from 'react';
-import { Zap } from 'lucide-react';
+import React, { lazy, Suspense, useCallback, useEffect, useRef } from 'react';
+import { LoaderCircle, Zap } from 'lucide-react';
 import { Navigate, Outlet, Route, Routes, matchPath, useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
 import { toast } from 'sonner';
 import { Button } from '../components/ui/button';
@@ -11,13 +11,17 @@ import { clearPreferences, getPreference } from '../lib/preferences';
 import { deleteAccount } from '../services/accountService';
 import Dashboard from '../pages/Dashboard';
 import Explore from '../pages/Explore';
+import Group from '../pages/Group';
+import Groups from '../pages/Groups';
 import Landing from '../pages/Landing';
 import Login from '../pages/Login';
+import Notes from '../pages/Notes';
 import Onboarding from '../pages/Onboarding';
 import Profile from '../pages/Profile';
 import SessionSummary from '../pages/SessionSummary';
 import Settings from '../pages/Settings';
 import { AppShell } from './layout';
+import { ADMIN_PATHS } from './adminPaths';
 import { useSession } from './session';
 import type { AuthMode } from '../types/ui';
 
@@ -131,6 +135,44 @@ const ExploreRoute: React.FC = () => {
   );
 };
 
+const GroupsRoute: React.FC = () => {
+  const { currentUser } = useSession();
+  const navigate = useNavigate();
+  return (
+    <Groups
+      myUserId={currentUser?.id ?? ''}
+      onOpenGroup={(groupId) => void navigate(`/groups/${encodeURIComponent(groupId)}`)}
+    />
+  );
+};
+
+const GroupRoute: React.FC = () => {
+  const { groupId = '' } = useParams();
+  const [searchParams] = useSearchParams();
+  const { currentUser } = useSession();
+  const { room } = useRoom();
+  const location = useLocation();
+  const navigate = useNavigate();
+  const onGone = useCallback(() => void navigate('/groups'), [navigate]);
+  const onCodeUsed = useCallback(
+    () => void navigate(location.pathname, { replace: true }),
+    [location.pathname, navigate],
+  );
+
+  return (
+    <Group
+      key={groupId}
+      groupId={groupId}
+      inviteCode={searchParams.get('invite') ?? undefined}
+      myUserId={currentUser?.id ?? ''}
+      currentRoomId={room?.id}
+      onOpenRoom={(slug) => void navigate(`/rooms/${encodeURIComponent(slug)}`)}
+      onGone={onGone}
+      onCodeUsed={onCodeUsed}
+    />
+  );
+};
+
 const DashboardRoute: React.FC = () => {
   const { currentUser } = useSession();
   const navigate = useNavigate();
@@ -146,6 +188,18 @@ const ProfileRoute: React.FC = () => {
       currentUser={currentUser}
       onOpenSummary={(sessionId) => navigate(`/sessions/${encodeURIComponent(sessionId)}/summary`)}
       onOpenSettings={() => navigate('/settings')}
+      onOpenNotes={() => navigate('/notes')}
+      onOpenAdmin={currentUser?.role === 'admin' ? () => void navigate('/admin') : undefined}
+    />
+  );
+};
+
+const NotesRoute: React.FC = () => {
+  const { currentUser } = useSession();
+  return (
+    <Notes
+      myUserId={currentUser?.id ?? ''}
+      myDisplayName={currentUser?.displayName || currentUser?.username || 'Deleted user'}
     />
   );
 };
@@ -215,7 +269,8 @@ const SettingsRoute: React.FC = () => {
       handleAccountDeleted();
     } catch (error) {
       window.clearTimeout(timer);
-      if (isOtherUser(userId)) return;
+      // The suspended screen has taken over.
+      if (isOtherUser(userId) || (error as HttpError).code === 'SUSPENDED') return;
 
       const err: HttpError = timedOut
         ? Object.assign(
@@ -277,6 +332,42 @@ const NotFound: React.FC = () => {
   );
 };
 
+const AdminLoadBroken: React.FC = () => (
+  <div className="p-4 md:p-6">
+    <Card className="space-y-4">
+      <p role="alert" className="text-sm text-fg-muted">
+        Could not load this. Try again.
+      </p>
+      {/* A failed lazy import is remembered, so only a reload tries again. */}
+      <Button type="button" variant="secondary" onClick={() => window.location.reload()}>
+        Try again
+      </Button>
+    </Card>
+  </div>
+);
+
+const AdminPages = lazy(() =>
+  import('./AdminPages').catch(() => ({ default: AdminLoadBroken })),
+);
+
+const AdminGate: React.FC = () => {
+  const { currentUser } = useSession();
+  if (currentUser?.role !== 'admin') return <NotFound />;
+
+  return (
+    <Suspense
+      fallback={
+        <div className="min-h-32 flex items-center justify-center gap-2 p-4 text-sm text-fg-muted">
+          <LoaderCircle size={20} className="animate-spin text-primary" aria-hidden="true" />
+          Loading...
+        </div>
+      }
+    >
+      <AdminPages />
+    </Suspense>
+  );
+};
+
 export const AppRouter: React.FC = () => (
   <Routes>
     <Route element={<AppShell />}>
@@ -292,8 +383,16 @@ export const AppRouter: React.FC = () => (
         <Route path="/onboarding" element={<OnboardingRoute />} />
         <Route path="/settings" element={<SettingsRoute />} />
         <Route path="/sessions/:sessionId/summary" element={<SessionSummaryRoute />} />
+        <Route path="/groups" element={<GroupsRoute />} />
+        <Route path="/groups/:groupId" element={<GroupRoute />} />
+        <Route path="/notes" element={<NotesRoute />} />
         <Route path="/rooms" element={null} />
         <Route path="/rooms/:roomId" element={null} />
+      </Route>
+      <Route element={<AdminGate />}>
+        {ADMIN_PATHS.map((path) => (
+          <Route key={path} path={path} element={null} />
+        ))}
       </Route>
       <Route path="*" element={<NotFound />} />
     </Route>

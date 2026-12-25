@@ -29,6 +29,7 @@ import { openCount } from '../state/questions';
 import { useRoom, type CommandResult } from '../state/RoomProvider';
 import type { ConnectionState, OutboxMessage, RoomMessage } from '../state/roomReducer';
 import type { MobileTab, RoomParticipant } from '../types';
+import { useLoggedVisit } from '../state/RoomProvider';
 import { RoomHeader } from './RoomHeader';
 import { RoomDialogs, type RoomDialogState } from './RoomDialogs';
 import { ParticipantsSidebar } from './ParticipantsSidebar';
@@ -47,6 +48,7 @@ interface ActiveRoomViewProps {
   isHost: boolean;
   canControl: boolean;
   isLurking: boolean;
+  isAdminVisit?: boolean;
   activeTab: MobileTab;
   onSelectMobileTab: (tab: MobileTab) => void;
   isActive: boolean;
@@ -107,6 +109,7 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
   isHost,
   canControl,
   isLurking,
+  isAdminVisit: isAdminVisitProp,
   activeTab,
   onSelectMobileTab,
   isActive,
@@ -171,9 +174,13 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
     focusHolding,
     openPanel,
     myRole,
+    mentionCandidates,
+    roomGroup,
+    isAdminVisit: contextAdminVisit,
     deleteMessage,
     deleteQuestion,
   } = useRoom();
+  const isAdminVisit = isAdminVisitProp ?? contextAdminVisit;
   const isStaff = myRole === 'host' || myRole === 'moderator';
   const [dialog, setDialog] = useState<RoomDialogState>(null);
   const roomTitleRef = useRef<HTMLHeadingElement | null>(null);
@@ -221,7 +228,10 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
         shouldClose = true;
       }
     } else if (dialog.kind === 'confirm_delete_message') {
-      const msg = messages.find((m) => m.id === dialog.messageId);
+      // An accepted answer can be outside the loaded chat.
+      const msg =
+        messages.find((m) => m.id === dialog.messageId) ??
+        questions.find((q) => q.acceptedAnswer?.messageId === dialog.messageId)?.acceptedAnswer;
       const allowed =
         msg &&
         canDelete({
@@ -249,7 +259,8 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
     } else if (dialog.kind === 'report') {
       if (
         dialog.target.targetType === 'message' &&
-        !messages.some((m) => m.id === dialog.target.targetId)
+        !messages.some((m) => m.id === dialog.target.targetId) &&
+        !questions.some((q) => q.acceptedAnswer?.messageId === dialog.target.targetId)
       ) {
         shouldClose = true;
       } else if (
@@ -323,6 +334,23 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
     }
   }
 
+  function handlePinMessage(
+    message: { id: string; body: string; senderName: string | null },
+    triggerEl: HTMLButtonElement | null,
+    fallback: HTMLElement | null,
+  ) {
+    dialogOpenerRef.current = triggerEl;
+    dialogFallbackRef.current = fallback;
+    setDialog({
+      kind: 'pin',
+      target: {
+        messageId: message.id,
+        body: message.body,
+        contributorName: message.senderName || 'Deleted user',
+      },
+    });
+  }
+
   function handleMessageAction(
     action: ContentAction,
     message: RoomMessage,
@@ -367,6 +395,7 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
     }
   }
   const isReconnecting = connection === 'reconnecting';
+  const isLoggedVisit = useLoggedVisit();
   const [dismissedSessionId, setDismissedSessionId] = useState<string | null>(null);
   const [isGoalFormOpen, setIsGoalFormOpen] = useState(false);
   const [goalFormFocusKey, setGoalFormFocusKey] = useState(0);
@@ -487,6 +516,13 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
           setDialog({ kind: 'manage' });
         }}
       />
+
+      {/* No live region: it stands there from the start of the visit. */}
+      {isLoggedVisit && (
+        <p className="shrink-0 bg-surface-2 border-b border-line px-4 lg:px-6 py-2 text-xs text-fg-muted">
+          Admin visit. This entry is logged with your reason.
+        </p>
+      )}
 
       <div
         role="status"
@@ -655,8 +691,15 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
                 onDeleteMessage={onDeleteMessage}
                 onOpenQuestion={handleOpenQuestion}
                 myRole={myRole}
+                mentionCandidates={mentionCandidates}
                 scrollContainerRef={chatListRef}
                 onMessageAction={handleMessageAction}
+                onPinMessage={
+                  isAdminVisit
+                    ? undefined
+                    : (message, triggerEl) =>
+                        handlePinMessage(message, triggerEl, chatListRef.current)
+                }
               />
             </TabsContent>
 
@@ -671,6 +714,8 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
             >
               <QuestionsPanel
                 selfName={currentUser.displayName || currentUser.username}
+                currentUserId={currentUser.id}
+                mentionCandidates={mentionCandidates}
                 isLurking={isLurking}
                 canControl={canControl}
                 isLive={connection === 'live'}
@@ -697,6 +742,13 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
                 myRole={myRole}
                 listRef={questionsListRef}
                 onQuestionAction={handleQuestionAction}
+                onMessageAction={handleMessageAction}
+                onPinAnswer={
+                  isAdminVisit
+                    ? undefined
+                    : (answer, triggerEl) =>
+                        handlePinMessage(answer, triggerEl, questionsListRef.current)
+                }
               />
             </TabsContent>
           </Tabs>
@@ -726,6 +778,7 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
         questions={questions}
         askedIds={askedIds}
         dialog={dialog}
+        roomGroup={roomGroup}
         access={access}
         onDeleteMessage={deleteMessage}
         onDeleteQuestion={deleteQuestion}

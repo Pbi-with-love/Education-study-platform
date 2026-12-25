@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Activity, BrainCircuit, Trophy } from 'lucide-react';
 import type { AuthUser, UpdateProfilePayload, UserProfileResponse } from '@nexus/contracts';
 import { Page, PageHeader } from '../components/layout/Page';
+import { Button } from '../components/ui/button';
 import { Card } from '../components/ui/card';
 import {
   AchievementsSection,
@@ -27,6 +28,8 @@ interface ProfileProps {
   currentUser: AuthUser | null;
   onOpenSummary?: (sessionId: string) => void;
   onOpenSettings?: () => void;
+  onOpenNotes?: () => void;
+  onOpenAdmin?: () => void;
 }
 
 const EMPTY_FORM: EditProfileForm = {
@@ -45,7 +48,13 @@ function queryState(data: unknown, isFetched: boolean): QueryState {
   return isFetched ? 'failed' : 'loading';
 }
 
-const Profile: React.FC<ProfileProps> = ({ currentUser, onOpenSummary, onOpenSettings }) => {
+const Profile: React.FC<ProfileProps> = ({
+  currentUser,
+  onOpenSummary,
+  onOpenSettings,
+  onOpenNotes,
+  onOpenAdmin,
+}) => {
   const queryClient = useQueryClient();
 
   const profileQuery = useQuery(userProfileQueryOptions);
@@ -188,7 +197,19 @@ const Profile: React.FC<ProfileProps> = ({ currentUser, onOpenSummary, onOpenSet
                   : undefined
               }
               onSettingsClick={onOpenSettings}
+              onAdminClick={onOpenAdmin}
             />
+          )}
+
+          {onOpenNotes && (
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={onOpenNotes}
+              className="w-full md:hidden"
+            >
+              Notes
+            </Button>
           )}
 
           {achievementsState === 'loading' && (

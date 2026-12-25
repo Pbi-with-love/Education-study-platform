@@ -1,10 +1,12 @@
 import { errorText, type ErrorTexts } from '../../../lib/errors';
+import { NEEDS_PASS } from './entry';
 
 export const ROOM_MESSAGES = {
   REFRESH_401: 'Your session has ended. Please log in again.',
   HANDSHAKE_REFUSED: 'We could not reconnect you. Join the room again.',
   MEMBER_KICKED: 'You were removed from this room. You can join it again.',
   MEMBER_BANNED: 'You are banned from this room.',
+  MEMBER_LEFT_GROUP: 'You are no longer in the group this room belongs to.',
   OFFLINE: 'You are offline. Try again when you are back in the room.',
   RECONNECTING_BANNER: 'Connection lost. Reconnecting...',
   BACK_SAME_SESSION: 'You are back in the room.',
@@ -71,11 +73,16 @@ const RECONNECT_REFUSAL_BY_CODE: Record<string, string> = {
   ROOM_FULL: 'The room filled up while you were away.',
 };
 
-export function getReconnectRefusalMessage(res: AckFailure): string {
+const PASS_ENDED = "You can't watch this room any more. Open it again to enter a new reason.";
+
+export function getReconnectRefusalMessage(res: AckFailure, isLoggedVisit = false): string {
+  // In a logged visit an invite or ban refusal means that the admin pass has run out.
+  if (isLoggedVisit && NEEDS_PASS.has(res.code)) return PASS_ENDED;
   return ackErrorText(res, RECONNECT_REFUSAL_BY_CODE);
 }
 
 export function getMemberRemovedMessage(reason: string): string {
   if (reason === 'banned') return ROOM_MESSAGES.MEMBER_BANNED;
+  if (reason === 'left_group') return ROOM_MESSAGES.MEMBER_LEFT_GROUP;
   return ROOM_MESSAGES.MEMBER_KICKED;
 }

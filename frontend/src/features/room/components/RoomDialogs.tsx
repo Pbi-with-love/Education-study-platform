@@ -1,4 +1,5 @@
 import React from 'react';
+import { useNavigate } from 'react-router';
 import type { Question, Room } from '@nexus/contracts';
 import type { useRoomAccess } from '../hooks/useRoomAccess';
 import type { Role } from '../state/moderation';
@@ -6,9 +7,10 @@ import type { CommandResult } from '../state/RoomProvider';
 import type { RoomMessage } from '../state/roomReducer';
 import type { RoomParticipant } from '../types';
 import { InviteDialog } from './access/InviteDialog';
-import { ConfirmDialog } from './moderation/ConfirmDialog';
+import { ConfirmDialog } from '../../../components/ui/confirm-dialog';
 import { ManageRoomDialog } from './moderation/ManageRoomDialog';
-import { ReportDialog, type ReportTarget } from './moderation/ReportDialog';
+import { ReportDialog, type ReportTarget } from '../../chat';
+import { PinDialog, usePinNote, type PinTarget } from '../../notes';
 
 export type RoomDialogState =
   | { kind: 'invite' }
@@ -21,6 +23,7 @@ export type RoomDialogState =
   | { kind: 'confirm_delete_message'; messageId: string }
   | { kind: 'confirm_delete_question'; questionId: string }
   | { kind: 'report'; target: ReportTarget }
+  | { kind: 'pin'; target: PinTarget }
   | null;
 
 interface RoomDialogsProps {
@@ -35,6 +38,7 @@ interface RoomDialogsProps {
   questions: Question[];
   askedIds: string[];
   dialog: RoomDialogState;
+  roomGroup?: { id: string; name: string } | null;
   access: ReturnType<typeof useRoomAccess>;
   onDeleteMessage: (messageId: string) => Promise<CommandResult>;
   onDeleteQuestion: (questionId: string) => Promise<CommandResult>;
@@ -54,12 +58,16 @@ export const RoomDialogs: React.FC<RoomDialogsProps> = ({
   questions,
   askedIds,
   dialog,
+  roomGroup = null,
   access,
   onDeleteMessage,
   onDeleteQuestion,
   onClose,
   onRestoreFocus,
 }) => {
+  const navigate = useNavigate();
+  const submitPin = usePinNote();
+
   if (!isActive || !dialog) return null;
 
   if (dialog.kind === 'invite') {
@@ -164,6 +172,20 @@ export const RoomDialogs: React.FC<RoomDialogsProps> = ({
         roomId={room.id}
         target={dialog.target}
         onSubmit={access.submitReport}
+        onClose={onClose}
+        onAfterCloseFocus={onRestoreFocus}
+      />
+    );
+  }
+
+  if (dialog.kind === 'pin') {
+    return (
+      <PinDialog
+        open
+        target={dialog.target}
+        group={roomGroup}
+        onSubmit={submitPin}
+        onOpenNotes={() => void navigate('/notes')}
         onClose={onClose}
         onAfterCloseFocus={onRestoreFocus}
       />
