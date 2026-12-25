@@ -29,3 +29,11 @@ it('blocks declined, deleted and attached notes, and recognises the current post
   expect(noteChoiceReason(attached)).toBe('Already in your post "My post"');
   expect(noteChoiceReason(attached, postId)).toBeUndefined();
 });
+
+it('calculates changes after trim and compares note ids as a set', async () => {
+  const { postChanges } = await import('../../src/features/posts/rules');
+  const base = { title: 'Title', body: 'Body', noteIds: ['a', 'b'] };
+  expect(postChanges(base, { title: 'Title ', body: ' Body ', noteIds: ['b', 'a'] })).toEqual({});
+  expect(postChanges(base, { title: 'Edited', body: 'Body', noteIds: ['a', 'c'] })).toEqual({ title: 'Edited', noteIds: ['a', 'c'] });
+  expect(postChanges(base, { ...base, body: 'Edited' })).toEqual({ body: 'Edited' });
+});

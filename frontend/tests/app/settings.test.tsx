@@ -52,6 +52,7 @@ describe('Settings: Delete account and silent room end (spec 030)', () => {
     expect(
       dialog.getByText('Rooms you host go to a moderator or someone in the room, or close.'),
     ).toBeInTheDocument();
+    expect(dialog.getByText("Your posts are erased. Your words quoted in other people's posts are gone from them.")).toBeInTheDocument();
     expect(dialog.getByText('This cannot be undone.')).toBeInTheDocument();
     expect(dialog.getByText('You may want to download your data first.')).toBeInTheDocument();
 

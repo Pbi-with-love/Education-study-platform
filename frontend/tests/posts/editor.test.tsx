@@ -78,3 +78,50 @@ it.each([false, true])('handles an absent note and a failed lookup (%s)', async 
   else expect(await screen.findByText('1 note is no longer there.')).toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Publish' })).toBeDisabled();
 });
+
+it('sends trimmed changed fields, warns for an agreed note kept, and never resets an in-progress edit on focus', async () => {
+  const note = makeNote({ publicStatus: 'agreed' });
+  const post = makePost({ title: 'First title', notes: [note] });
+  const response = makePost({ title: 'Edited title', notes: [{ ...note, publicStatus: 'asked' }] });
+  const api = `/api/posts/${postId}`;
+  stub.setRoute('GET', api, { body: { ok: true, post } }, { body: { ok: true, post: { ...post, title: 'Concurrent title' } } }, { body: { ok: true, post: response } });
+  stub.setRoute('PATCH', api, { body: { ok: true, post: response } });
+  const user = userEvent.setup();
+  renderAt(`/posts/${postId}/edit`);
+  const title = await screen.findByRole('textbox', { name: 'Title' });
+  expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+  await user.clear(title);
+  await user.type(title, '  Edited title  ');
+  expect(screen.getByText(`${note.contributor.displayName} will be asked again. Their words are hidden from the post until they agree.`)).toBeInTheDocument();
+  window.dispatchEvent(new Event('focus'));
+  await waitFor(() => expect(stub.calls.filter((call) => call.path === api && call.method === 'GET')).toHaveLength(2));
+  expect(title).toHaveValue('  Edited title  ');
+  await user.click(screen.getByRole('button', { name: 'Save and ask again' }));
+  expect(await screen.findByText('Saved.')).toBeInTheDocument();
+  expect(stub.calls.find((call) => call.method === 'PATCH')?.jsonBody).toEqual({ title: 'Edited title' });
+  expect(window.location.pathname).toBe(`/posts/${postId}`);
+});
+
+it('can save text without a noteIds field after all attached notes disappear', async () => {
+  const user = userEvent.setup();
+  const api = `/api/posts/${postId}`;
+  const post = makePost({ notes: [] });
+  stub.setRoute('GET', api, { body: { ok: true, post } });
+  stub.setRoute('PATCH', api, { body: { ok: true, post: { ...post, body: 'Edited' } } });
+  stub.setRoute('GET', '/api/notes', { body: { ok: true, notes: [], hasMore: false } });
+  renderAt(`/posts/${postId}/edit`);
+  const body = await screen.findByRole('textbox', { name: 'Text' });
+  await user.clear(body);
+  await user.type(body, 'Edited');
+  await user.click(screen.getByRole('button', { name: 'Save' }));
+  expect(await screen.findByText('Saved.')).toBeInTheDocument();
+  expect(stub.calls.find((call) => call.method === 'PATCH')?.jsonBody).toEqual({ body: 'Edited' });
+});
+
+it("refuses to open someone else's editor", async () => {
+  stub.setRoute('GET', `/api/posts/${postId}`, { body: { ok: true, post: makePost() } });
+  renderAt(`/posts/${postId}/edit`);
+  expect(await screen.findByText('Only its author can edit this post.')).toBeInTheDocument();
+  expect(screen.getByRole('link', { name: 'Open post' })).toHaveAttribute('href', `/posts/${postId}`);
+  expect(screen.queryByRole('textbox', { name: 'Title' })).not.toBeInTheDocument();
+});

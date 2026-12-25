@@ -116,3 +116,35 @@ it.each([
   expect(screen.queryByRole('button', { name: 'Helpful' })).not.toBeInTheDocument();
   expect(stub.calls.filter((call) => call.path === api)).toHaveLength(2);
 });
+
+it('reports a covered post without showing the body in the report dialog', async () => {
+  stub.setRoute('GET', api, reply(makePost({ isCovered: true })));
+  stub.setRoute('POST', '/api/reports', { body: { ok: true } });
+  const user = userEvent.setup();
+  renderAt(path);
+  await user.click(await screen.findByRole('button', { name: 'Options for this post' }));
+  await user.click(screen.getByRole('menuitem', { name: 'Report' }));
+  expect(await screen.findByRole('dialog', { name: 'Report this post' })).not.toHaveTextContent(makePost().body);
+  await user.click(screen.getByRole('radio', { name: 'Spam' }));
+  await user.click(screen.getByRole('button', { name: 'Send report' }));
+  expect(await screen.findByText('Thanks. Your report was sent.')).toBeInTheDocument();
+  expect(stub.calls.find((call) => call.path === '/api/reports')?.jsonBody).toEqual({ postId, reason: 'Spam' });
+});
+
+it('lets the author edit or confirm deletion, then focuses the Mine list', async () => {
+  stub.setRoute('GET', api, reply(makePost({ notes: [makeNote()] })));
+  stub.setRoute('DELETE', api, { body: { ok: true } });
+  stub.setRoute('GET', '/api/posts?mine=true', { body: { ok: true, posts: [], nextCursor: null } });
+  const user = userEvent.setup();
+  renderAt(path);
+  await user.click(await screen.findByRole('button', { name: 'Options for this post' }));
+  expect(screen.getByRole('menuitem', { name: 'Edit' })).toBeInTheDocument();
+  expect(screen.queryByRole('menuitem', { name: 'Report' })).not.toBeInTheDocument();
+  await user.click(screen.getByRole('menuitem', { name: 'Delete post' }));
+  expect(await screen.findByText('This erases the post and its helpful marks. Your notes stay in My notes, but the quotes are no longer public.')).toBeInTheDocument();
+  expect(stub.calls.some((call) => call.method === 'DELETE')).toBe(false);
+  await user.click(screen.getByRole('button', { name: 'Delete post' }));
+  expect(await screen.findByText('Post deleted.')).toBeInTheDocument();
+  expect(window.location.pathname + window.location.search).toBe('/posts?mine=true');
+  expect(screen.getByRole('region', { name: 'Posts' })).toHaveFocus();
+});
