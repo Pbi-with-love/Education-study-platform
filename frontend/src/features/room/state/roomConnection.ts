@@ -82,6 +82,7 @@ interface RoomConnectionOptions {
     before: string,
     signal: AbortSignal,
   ) => Promise<RoomMessagesResponse>;
+  isQuiet?: () => boolean;
 }
 
 const ACK_TIMEOUT_MS = 10_000;
@@ -99,6 +100,7 @@ interface PendingCommand {
 export interface RoomConnection {
   start: () => void;
   stop: () => void;
+  resume: () => void;
   send: <E extends keyof ClientToServerEvents>(
     event: E,
     payload: Parameters<ClientToServerEvents[E]>[0],
@@ -124,6 +126,7 @@ export function createRoomConnection(options: RoomConnectionOptions): RoomConnec
     getOutbox,
     getHeldMessages,
     getMessagesPage,
+    isQuiet,
   } = options;
 
   let socket: TypedSocket | null = null;
@@ -139,6 +142,11 @@ export function createRoomConnection(options: RoomConnectionOptions): RoomConnec
   let retryTimer: ReturnType<typeof setTimeout> | null = null;
   let cleanupListeners: (() => void) | null = null;
   const pendingCommands = new Set<PendingCommand>();
+  const held: Array<() => void> = [];
+
+  function quiet(): boolean {
+    return Boolean(isQuiet?.());
+  }
 
   function cancelReturnWork() {
     returnGen += 1;
@@ -186,6 +194,10 @@ export function createRoomConnection(options: RoomConnectionOptions): RoomConnec
 
   function endStay(reason: RoomEndReason) {
     if (!active) return;
+    if (quiet()) {
+      held.push(() => endStay(reason));
+      return;
+    }
     active = false;
     live = false;
     inFlightAttempt = false;
@@ -206,6 +218,10 @@ export function createRoomConnection(options: RoomConnectionOptions): RoomConnec
 
   async function runAttempt() {
     if (!active || live || inFlightAttempt) return;
+    if (quiet()) {
+      held.push(() => void runAttempt());
+      return;
+    }
     clearRetryTimer();
     inFlightAttempt = true;
     const myAttempt = ++attemptId;
@@ -421,6 +437,10 @@ export function createRoomConnection(options: RoomConnectionOptions): RoomConnec
 
     const onDisconnect = (reason: string) => {
       if (!active) return;
+      if (quiet()) {
+        held.push(() => onDisconnect(reason));
+        return;
+      }
       live = false;
       inFlightAttempt = false;
       cancelReturnWork();
@@ -447,6 +467,10 @@ export function createRoomConnection(options: RoomConnectionOptions): RoomConnec
 
     const onConnectError = () => {
       if (!active) return;
+      if (quiet()) {
+        held.push(() => onConnectError());
+        return;
+      }
       inFlightAttempt = false;
 
       if (s.active === false) {
@@ -523,6 +547,10 @@ export function createRoomConnection(options: RoomConnectionOptions): RoomConnec
 
     const onRoomClosed: ServerToClientEvents['room:closed'] = (payload) => {
       if (!active) return;
+      if (quiet()) {
+        held.push(() => onRoomClosed(payload));
+        return;
+      }
       const params = getJoinParams();
       if (payload.roomId !== params.roomId) return;
       onDispatch({ type: 'EVENT_ROOM_CLOSED', payload });
@@ -535,6 +563,10 @@ export function createRoomConnection(options: RoomConnectionOptions): RoomConnec
 
     const onMemberRemoved: ServerToClientEvents['member:removed'] = (payload) => {
       if (!active) return;
+      if (quiet()) {
+        held.push(() => onMemberRemoved(payload));
+        return;
+      }
       const params = getJoinParams();
       if (payload.roomId !== params.roomId) return;
       onDispatch({ type: 'EVENT_MEMBER_REMOVED', payload });
@@ -626,6 +658,7 @@ export function createRoomConnection(options: RoomConnectionOptions): RoomConnec
     if (active) {
       stop();
     }
+    held.length = 0;
     active = true;
     live = false;
     hasBeenLive = false;
@@ -648,12 +681,21 @@ export function createRoomConnection(options: RoomConnectionOptions): RoomConnec
   }
 
   function stop() {
+    held.length = 0;
     if (!active && !socket) return;
     active = false;
     live = false;
     inFlightAttempt = false;
     attemptId += 1;
     teardownSocketAndListeners();
+  }
+
+  function resume() {
+    if (!active || quiet()) return;
+    const pending = held.splice(0, held.length);
+    for (const fn of pending) {
+      fn();
+    }
   }
 
   function send<E extends keyof ClientToServerEvents>(
@@ -735,6 +777,7 @@ export function createRoomConnection(options: RoomConnectionOptions): RoomConnec
   return {
     start,
     stop,
+    resume,
     send,
     getActiveSocket: () => socket,
     isLive: () => live,

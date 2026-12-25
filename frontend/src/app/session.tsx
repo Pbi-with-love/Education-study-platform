@@ -1,8 +1,10 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router';
+import { toast } from 'sonner';
 import { afterRegister } from '../features/onboarding';
 import { setAccessToken } from '../lib/http';
+import { clearPreferences } from '../lib/preferences';
 import { getMe, login, logout, register, restoreSession } from '../services/authService';
 import type { AuthUser, RegisterPayload } from '@nexus/contracts';
 import type { AuthMode } from '../types/ui';
@@ -16,6 +18,7 @@ interface SessionContextValue {
   handleAuthSubmit: (mode: AuthMode, form: RegisterPayload, returnTarget?: string) => Promise<void>;
   handleLogout: () => Promise<void>;
   handleSessionLost: (message: string) => void;
+  handleAccountDeleted: () => void;
 }
 
 const SessionContext = createContext<SessionContextValue | null>(null);
@@ -95,6 +98,16 @@ export const SessionProvider: React.FC<{ children: React.ReactNode }> = ({ child
     [queryClient],
   );
 
+  const handleAccountDeleted = useCallback((): void => {
+    setAccessToken(null);
+    void queryClient.cancelQueries();
+    queryClient.clear();
+    clearPreferences();
+    void navigate('/', { replace: true });
+    setCurrentUser(null);
+    toast('Your account was deleted.');
+  }, [navigate, queryClient]);
+
   if (isBootstrapping) {
     return (
       <div className="min-h-screen bg-surface text-fg flex items-center justify-center p-4">
@@ -117,6 +130,7 @@ export const SessionProvider: React.FC<{ children: React.ReactNode }> = ({ child
         handleAuthSubmit,
         handleLogout,
         handleSessionLost,
+        handleAccountDeleted,
       }}
     >
       {children}

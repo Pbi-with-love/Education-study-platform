@@ -116,6 +116,7 @@ interface RoomContextValue {
   ) => Promise<boolean>;
   cancelPendingJoin: () => void;
   leaveCurrentRoom: () => Promise<void>;
+  setAccountClosing: (closing: boolean) => void;
   sendMessage: (body: string, questionId?: string | null) => boolean;
   retryMessage: (clientMessageId: string) => void;
   deleteOutboxMessage: (clientMessageId: string) => void;
@@ -336,10 +337,20 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
   }, [abortOlderFetch]);
 
   // End stay when currentUser changes or logs out
+  const accountClosingRef = useRef(false);
+
+  const setAccountClosing = useCallback((closing: boolean) => {
+    accountClosingRef.current = closing;
+    if (!closing) {
+      connectionRef.current?.resume();
+    }
+  }, []);
+
   useEffect(() => {
     const nextId = currentUser?.id ?? null;
     if (prevUserIdRef.current !== nextId) {
       prevUserIdRef.current = nextId;
+      accountClosingRef.current = false;
       shownAchievementsRef.current.clear();
       dropHeld();
       joinAttemptIdRef.current += 1;
@@ -427,6 +438,7 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
           getSocket: () => getSocket({ connect: false }),
           refreshSession,
           getAccessToken,
+          isQuiet: () => accountClosingRef.current,
           onDispatch: (action) => {
             if (action.type === 'CONNECTION_DROPPED' || action.type === 'SNAPSHOT_APPLIED') {
               abortOlderFetch(true);
@@ -950,6 +962,7 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
     enterRoom,
     cancelPendingJoin,
     leaveCurrentRoom,
+    setAccountClosing,
     sendMessage,
     retryMessage,
     deleteOutboxMessage,

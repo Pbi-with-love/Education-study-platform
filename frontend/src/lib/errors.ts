@@ -21,6 +21,8 @@ const GENERAL: ErrorTexts = {
   NOT_YOUR_QUESTION: 'You cannot delete this.',
   RATE_LIMITED: 'Too many tries. Wait a moment and try again.',
   UNAUTHENTICATED: 'Please log in again.',
+  WRONG_PASSWORD: 'The password is not correct.',
+  LAST_ADMIN: 'You are the only admin. Make someone else an admin first.',
   INTERNAL: 'Something went wrong on our side. Please try again.',
 };
 
@@ -42,16 +44,23 @@ export function errorText(error: unknown, overrides: ErrorTexts = {}): string {
     record && Object.hasOwn(record, 'message') && typeof record.message === 'string'
       ? record.message
       : undefined;
+  const requestId =
+    record && Object.hasOwn(record, 'requestId') && typeof record.requestId === 'string' && record.requestId
+      ? record.requestId
+      : undefined;
+
+  const withRequestId = (text: string) =>
+    code === 'INTERNAL' && requestId ? `${text} Error code: ${requestId}` : text;
 
   if (code) {
     if (Object.hasOwn(overrides, code)) {
       const override = overrides[code];
-      if (override) return override;
+      if (override) return withRequestId(override);
     }
 
     if (Object.hasOwn(GENERAL, code)) {
       const general = GENERAL[code];
-      if (general) return general;
+      if (general) return withRequestId(general);
     }
   }
 

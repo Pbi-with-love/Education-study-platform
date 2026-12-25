@@ -5,7 +5,7 @@ import { Button } from '../components/ui/button';
 import { Card } from '../components/ui/card';
 import { OnboardingForm, type OnboardingDraft, type TopicOption } from '../features/onboarding';
 import { LoadFailed } from '../features/progress';
-import { DataSection } from '../features/settings';
+import { DataSection, DeleteAccountDialog } from '../features/settings';
 import { errorText } from '../lib/errors';
 import { exportData, saveOnboarding } from '../services/accountService';
 import { allTopicsQueryOptions, onboardingQueryOptions } from '../services/queries';
@@ -17,7 +17,7 @@ export interface SettingsProps {
 const PLACEHOLDER_CHIPS = ['first', 'second', 'third', 'fourth', 'fifth', 'sixth'];
 
 /** Account settings page for study preferences, time zone, data export, and account deletion. */
-export default function Settings(_props: SettingsProps) {
+export default function Settings({ onDeleteAccount }: SettingsProps) {
   const queryClient = useQueryClient();
   const onboardingQuery = useQuery(onboardingQueryOptions);
   const topicsQuery = useQuery(allTopicsQueryOptions);
@@ -29,6 +29,26 @@ export default function Settings(_props: SettingsProps) {
   const [isExporting, setIsExporting] = useState(false);
   const [exportError, setExportError] = useState('');
   const exportAbortRef = useRef<AbortController | null>(null);
+  const [deleteOpen, setDeleteOpen] = useState(false);
+
+  function mapDeleteError(error: unknown): { field?: string; form?: string } {
+    const code =
+      typeof error === 'object' &&
+      error !== null &&
+      'code' in error &&
+      typeof (error as { code?: unknown }).code === 'string'
+        ? (error as { code: string }).code
+        : undefined;
+    if (code === 'WRONG_PASSWORD') {
+      return { field: errorText(error) };
+    }
+    return {
+      form: errorText(error, {
+        RATE_LIMITED: 'Too many tries. Wait 15 minutes and try again.',
+        LAST_ADMIN: 'You are the only admin. Make someone else an admin first.',
+      }),
+    };
+  }
 
   useEffect(() => {
     return () => {
@@ -216,12 +236,27 @@ export default function Settings(_props: SettingsProps) {
             <p className="text-sm text-fg-muted mt-1 max-w-prose">This cannot be undone.</p>
           </div>
           <Card>
-            <Button type="button" variant="destructive">
+            <Button
+              type="button"
+              variant="destructive"
+              onClick={() => setDeleteOpen(true)}
+            >
               Delete account...
             </Button>
           </Card>
         </section>
       </div>
+
+      <DeleteAccountDialog
+        open={deleteOpen}
+        onOpenChange={setDeleteOpen}
+        onDelete={async (password) => {
+          if (onDeleteAccount) {
+            await onDeleteAccount(password);
+          }
+        }}
+        errorFor={mapDeleteError}
+      />
     </Page>
   );
 }

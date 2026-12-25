@@ -31,3 +31,21 @@ export function setPreference(key: PreferenceKey, value: boolean): void {
     // The in-memory value remains available until reload.
   }
 }
+
+export function clearPreferences(): void {
+  memory.clear();
+  try {
+    const keys: string[] = [];
+    for (let i = 0; i < window.localStorage.length; i += 1) {
+      const key = window.localStorage.key(i);
+      if (key && key.startsWith('nexus.')) {
+        keys.push(key);
+      }
+    }
+    for (const key of keys) {
+      window.localStorage.removeItem(key);
+    }
+  } catch {
+    // Storage may be unavailable; in-memory preferences are already cleared.
+  }
+}

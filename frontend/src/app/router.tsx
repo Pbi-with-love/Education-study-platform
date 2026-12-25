@@ -5,6 +5,7 @@ import { Button } from '../components/ui/button';
 import { Card } from '../components/ui/card';
 import { useRoom } from '../features/room';
 import { getPreference } from '../lib/preferences';
+import { deleteAccount } from '../services/accountService';
 import Dashboard from '../pages/Dashboard';
 import Explore from '../pages/Explore';
 import Landing from '../pages/Landing';
@@ -173,7 +174,21 @@ const OnboardingRoute: React.FC = () => {
 };
 
 const SettingsRoute: React.FC = () => {
-  return <Settings />;
+  const { setAccountClosing } = useRoom();
+  const { handleAccountDeleted } = useSession();
+
+  const handleDeleteAccount = async (password: string): Promise<void> => {
+    setAccountClosing(true);
+    try {
+      await deleteAccount(password);
+      handleAccountDeleted();
+    } catch (error) {
+      setAccountClosing(false);
+      throw error;
+    }
+  };
+
+  return <Settings onDeleteAccount={handleDeleteAccount} />;
 };
 
 const NotFound: React.FC = () => {
