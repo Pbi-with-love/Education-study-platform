@@ -1,4 +1,4 @@
-import { fireEvent, screen, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, expect, it } from 'vitest';
 import { GROUP_ID, calls, held, installGroupsApp, ok, refuse, renderPath } from '../helpers/groups-app';
 import { makeGroup } from '../helpers/groups';
@@ -11,7 +11,9 @@ afterEach(() => app.api.restore());
 it.each(['member', 'moderator'] as const)('shows the same goal information to a %s', async (role) => {
   app = installGroupsApp({ group: makeGroup(role) });
   await renderPath(path);
-  expect(await screen.findByText('No weekly goal. The owner can set one.')).toBeVisible();
+  await waitFor(async () => {
+    expect(await screen.findByText('No weekly goal. The owner can set one.')).toBeVisible();
+  });
   expect(screen.queryByRole('button', { name: 'Set a weekly goal' })).toBeNull();
 });
 
