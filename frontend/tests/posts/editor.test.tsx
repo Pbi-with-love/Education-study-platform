@@ -10,6 +10,7 @@ const pool = createFakeSocketPool();
 vi.mock('socket.io-client', () => ({ io: () => pool.io() }));
 let stub: ReturnType<typeof installAppStub>;
 beforeEach(() => {
+  window.sessionStorage.clear();
   pool.reset();
   stub = installAppStub();
   stub.setRoute('GET', '/api/notes', { body: { ok: true, notes: [makeNote()], hasMore: false } });
