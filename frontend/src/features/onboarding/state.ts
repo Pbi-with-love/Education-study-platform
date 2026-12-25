@@ -44,7 +44,7 @@ export function mergeTopicOptions(
 }
 
 export function afterRegister(target: string): { to: string; state?: { from: string } } {
-  if (target.startsWith('/rooms/')) {
+  if (target.startsWith('/rooms/') || target.startsWith('/groups/')) {
     return { to: target };
   }
   const from = target === '/onboarding' ? '/explore' : target;

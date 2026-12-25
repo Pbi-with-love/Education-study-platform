@@ -5,6 +5,7 @@ export const ROOM_MESSAGES = {
   HANDSHAKE_REFUSED: 'We could not reconnect you. Join the room again.',
   MEMBER_KICKED: 'You were removed from this room. You can join it again.',
   MEMBER_BANNED: 'You are banned from this room.',
+  MEMBER_LEFT_GROUP: 'You are no longer in the group this room belongs to.',
   OFFLINE: 'You are offline. Try again when you are back in the room.',
   RECONNECTING_BANNER: 'Connection lost. Reconnecting...',
   BACK_SAME_SESSION: 'You are back in the room.',
@@ -77,5 +78,6 @@ export function getReconnectRefusalMessage(res: AckFailure): string {
 
 export function getMemberRemovedMessage(reason: string): string {
   if (reason === 'banned') return ROOM_MESSAGES.MEMBER_BANNED;
+  if (reason === 'left_group') return ROOM_MESSAGES.MEMBER_LEFT_GROUP;
   return ROOM_MESSAGES.MEMBER_KICKED;
 }

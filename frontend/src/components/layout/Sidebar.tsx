@@ -4,9 +4,11 @@ import {
   LayoutDashboard,
   User,
   BookOpen,
+  Bookmark,
   Settings,
   LogOut,
   Zap,
+  Users,
   type LucideIcon,
 } from 'lucide-react';
 import type { ScreenId } from '../../types/ui';
@@ -29,11 +31,17 @@ interface NavItem {
   label: string;
 }
 
-const items: NavItem[] = [
+const mobileItems: NavItem[] = [
   { id: 'explore', icon: Compass, label: 'Explore' },
   { id: 'dashboard', icon: LayoutDashboard, label: 'Dashboard' },
   { id: 'profile', icon: User, label: 'Profile' },
   { id: 'study', icon: BookOpen, label: 'Study Room' },
+  { id: 'groups', icon: Users, label: 'Groups' },
+];
+
+const desktopItems: NavItem[] = [
+  ...mobileItems,
+  { id: 'notes', icon: Bookmark, label: 'Notes' },
 ];
 
 const Sidebar: React.FC<SidebarProps> = ({ currentScreen, setScreen, onLogout }) => {
@@ -55,7 +63,7 @@ const Sidebar: React.FC<SidebarProps> = ({ currentScreen, setScreen, onLogout })
         </button>
 
         <div className="flex-1 flex flex-col gap-2 w-full">
-          {items.map((item) => {
+          {desktopItems.map((item) => {
             const isCurrent = currentScreen === item.id;
             return (
               <Tooltip key={item.id}>
@@ -114,7 +122,7 @@ const Sidebar: React.FC<SidebarProps> = ({ currentScreen, setScreen, onLogout })
         aria-label="Mobile navigation"
         className="md:hidden fixed bottom-0 left-0 w-full h-16 bg-surface border-t border-line z-50 flex justify-around items-center px-2"
       >
-        {items.map((item) => {
+        {mobileItems.map((item) => {
           const isCurrent = currentScreen === item.id;
           return (
             <button
@@ -123,7 +131,7 @@ const Sidebar: React.FC<SidebarProps> = ({ currentScreen, setScreen, onLogout })
               aria-label={item.label}
               aria-current={isCurrent ? 'page' : undefined}
               onClick={() => setScreen(item.id)}
-              className={`min-w-16 min-h-12 px-2 py-1 rounded-xl flex flex-col items-center justify-center gap-1 ${
+              className={`min-w-16 min-h-12 px-1 py-1 rounded-xl flex flex-col items-center justify-center gap-1 ${
                 isCurrent
                   ? 'bg-surface-3 text-primary hover:bg-surface-3-hover active:bg-surface-3-active'
                   : 'text-fg-muted hover:bg-surface-2 hover:text-fg active:bg-surface-1 active:text-fg'

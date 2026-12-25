@@ -9,7 +9,7 @@ vi.mock('socket.io-client', () => ({ io: () => fakeSocket }));
 
 import { CreateRoomForm } from '../../src/features/room/components/create/CreateRoomForm';
 import { StudyLobby } from '../../src/features/room/components/StudyLobby';
-import { useChatScroll } from '../../src/features/room/hooks/useChatScroll';
+import { useChatScroll } from '../../src/features/chat/useChatScroll';
 import { initialCreateRoom, type CreateRoomValues } from '../../src/features/room/state/createRoom';
 import type { RoomMessage } from '../../src/features/room/state/roomReducer';
 import { disconnectSocket } from '../../src/lib/socket';

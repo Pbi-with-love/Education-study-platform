@@ -174,6 +174,7 @@ export const fixtureJoinResponse = {
       senderUserId: fixtureOtherUser.id,
       senderName: fixtureOtherUser.displayName,
       senderAvatarUrl: fixtureOtherUser.avatarUrl,
+      mentions: [] as { userId: string; username: string }[],
     },
   ],
 };

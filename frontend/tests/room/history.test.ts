@@ -5,7 +5,7 @@ import {
   mergeOlder,
   reaches,
   replaceBefore,
-} from '../../src/features/room/state/history';
+} from '../../src/features/chat/history';
 import {
   initialRoomState,
   roomReducer,

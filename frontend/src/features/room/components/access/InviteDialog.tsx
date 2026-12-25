@@ -4,9 +4,9 @@ import type { Room, RoomInvite } from '@nexus/contracts';
 import { Button } from '../../../../components/ui/button';
 import { Dialog, DialogContent, DialogTitle } from '../../../../components/ui/dialog';
 import { Input } from '../../../../components/ui/input';
-import { useCopyLink } from '../../hooks/useCopyLink';
+import { useCopyLink } from '../../../../components/ui/copy-link';
 import type { CommandResult } from '../../state/RoomProvider';
-import { ConfirmDialog } from '../moderation/ConfirmDialog';
+import { ConfirmDialog } from '../../../../components/ui/confirm-dialog';
 import { buildInviteUrl, InviteList } from './InviteList';
 
 interface InviteDialogProps {

@@ -23,6 +23,11 @@ describe('errorText', () => {
     ['NOT_YOUR_QUESTION', 'You cannot delete this.'],
     ['RATE_LIMITED', 'Too many tries. Wait a moment and try again.'],
     ['UNAUTHENTICATED', 'Please log in again.'],
+    ['GROUP_NOT_FOUND', 'This group does not exist, or you are not in it.'],
+    ['NOT_OWNER', 'Only the owner can do this.'],
+    ['GROUP_FULL', 'This group is full (12 people).'],
+    ['ALREADY_MEMBER', 'This person is already in the group.'],
+    ['OWNER_MUST_HAND_OVER', 'Choose a new owner first.'],
     ['INTERNAL', 'Something went wrong on our side. Please try again.'],
   ])('uses the general text for %s', (code, expected) => {
     expect(errorText({ code, message: 'Raw server text' })).toBe(expected);

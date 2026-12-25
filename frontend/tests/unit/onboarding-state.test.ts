@@ -31,6 +31,8 @@ describe('onboarding state rules', () => {
     });
     expect(afterRegister('/rooms/abc')).toEqual({ to: '/rooms/abc' });
     expect(afterRegister('/rooms/abc?invite=xyz')).toEqual({ to: '/rooms/abc?invite=xyz' });
+    expect(afterRegister('/groups')).toEqual({ to: '/onboarding', state: { from: '/groups' } });
+    expect(afterRegister('/groups/abc?invite=xyz')).toEqual({ to: '/groups/abc?invite=xyz' });
   });
 
   it('validates topic count (1..5), level, and goal length by code points (including emoji)', () => {

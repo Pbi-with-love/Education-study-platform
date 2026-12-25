@@ -3,7 +3,9 @@ import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { matchPath, useLocation, useNavigate, useOutlet, useSearchParams } from 'react-router';
 import Sidebar from '../components/layout/Sidebar';
 import Topbar from '../components/layout/Topbar';
+import { GroupChatProvider } from '../features/groups';
 import { LiveProvider } from '../features/live';
+import { NotificationBell } from '../features/notifications';
 import { afterStay, RoomProvider, useFocusHolding, useRoom, type StayEndCause } from '../features/room';
 import StudyRoom from '../pages/StudyRoom';
 import { useSession } from './session';
@@ -37,6 +39,8 @@ function getScreenFromPath(pathname: string): ScreenId {
   if (matchPath('/settings', pathname)) return 'settings';
   if (matchPath('/sessions/:sessionId/summary', pathname)) return 'summary';
   if (isRoomsPath(pathname)) return 'study';
+  if (matchPath('/groups', pathname) || matchPath('/groups/:groupId', pathname)) return 'groups';
+  if (matchPath('/notes', pathname)) return 'notes';
   if (matchPath('/login', pathname) || matchPath('/register', pathname)) return 'login';
   return 'landing';
 }
@@ -53,6 +57,10 @@ function getPageTitle(screen: ScreenId): string {
       return 'Neural Profile';
     case 'study':
       return 'Active Study Room';
+    case 'groups':
+      return 'Groups';
+    case 'notes':
+      return 'Notes';
     case 'summary':
       return 'Session Summary';
     case 'onboarding':
@@ -101,6 +109,8 @@ const AppShellContent: React.FC<{ skipLobbyRedirectRef: React.MutableRefObject<b
       currentScreen === 'dashboard' ||
       currentScreen === 'profile' ||
       currentScreen === 'study' ||
+      currentScreen === 'groups' ||
+      currentScreen === 'notes' ||
       currentScreen === 'summary' ||
       currentScreen === 'onboarding' ||
       currentScreen === 'settings');
@@ -118,6 +128,12 @@ const AppShellContent: React.FC<{ skipLobbyRedirectRef: React.MutableRefObject<b
           break;
         case 'explore':
           void navigate('/explore');
+          break;
+        case 'groups':
+          void navigate('/groups');
+          break;
+        case 'notes':
+          void navigate('/notes');
           break;
         case 'dashboard':
           void navigate('/dashboard');
@@ -226,6 +242,7 @@ const AppShellContent: React.FC<{ skipLobbyRedirectRef: React.MutableRefObject<b
               onLogout={handleLogout}
               searchQuery={searchQuery}
               onSearch={handleSearch}
+              notificationsSlot={<NotificationBell />}
             />
           )}
 
@@ -279,7 +296,7 @@ const LiveBridge: React.FC<{ children: React.ReactNode }> = ({ children }) => {
 
   return (
     <LiveProvider currentUser={currentUser} held={held}>
-      {children}
+      <GroupChatProvider userId={currentUser?.id ?? null}>{children}</GroupChatProvider>
     </LiveProvider>
   );
 };

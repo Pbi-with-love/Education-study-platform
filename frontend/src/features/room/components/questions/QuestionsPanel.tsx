@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import type { Question } from '@nexus/contracts';
+import type { MentionCandidate } from '../../../chat';
 import type { ContentAction, Role } from '../../state/moderation';
 import { answersOf, canAccept, canVote, sortQuestions } from '../../state/questions';
 import type { CommandResult } from '../../state/RoomProvider';
@@ -9,6 +10,8 @@ import { QuestionCard } from './QuestionCard';
 
 interface QuestionsPanelProps {
   selfName: string;
+  currentUserId?: string;
+  mentionCandidates?: readonly MentionCandidate[];
   isLurking: boolean;
   canControl: boolean;
   isLive: boolean;
@@ -39,10 +42,21 @@ interface QuestionsPanelProps {
     question: Question,
     triggerEl: HTMLButtonElement | null,
   ) => void;
+  onMessageAction?: (
+    action: ContentAction,
+    message: RoomMessage,
+    triggerEl: HTMLButtonElement | null,
+  ) => void;
+  onPinAnswer?: (
+    target: { id: string; body: string; senderName: string | null },
+    triggerEl: HTMLButtonElement | null,
+  ) => void;
 }
 
 export const QuestionsPanel: React.FC<QuestionsPanelProps> = ({
   selfName,
+  currentUserId,
+  mentionCandidates = [],
   isLurking,
   canControl,
   isLive,
@@ -69,6 +83,8 @@ export const QuestionsPanel: React.FC<QuestionsPanelProps> = ({
   myRole = 'member',
   listRef,
   onQuestionAction,
+  onMessageAction,
+  onPinAnswer,
 }) => {
   const [votingIds, setVotingIds] = useState<ReadonlySet<string>>(() => new Set());
   const votingIdsRef = useRef<Set<string>>(new Set());
@@ -162,7 +178,11 @@ export const QuestionsPanel: React.FC<QuestionsPanelProps> = ({
                     answersButtonRefs.current[question.id] = el;
                   }}
                   myRole={myRole}
+                  currentUserId={currentUserId}
+                  mentionCandidates={mentionCandidates}
                   onQuestionAction={onQuestionAction}
+                  onMessageAction={onMessageAction}
+                  onPinAnswer={onPinAnswer}
                 />
               );
             })}
