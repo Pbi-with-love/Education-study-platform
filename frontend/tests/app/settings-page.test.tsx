@@ -76,7 +76,7 @@ describe('Settings page: navigation, preferences, time zone, data export (spec 0
     expect(await screen.findByRole('status')).toHaveTextContent('Saved.');
 
     // Changing the form clears the Saved. status
-    await user.type(screen.getByLabelText(/Goal/i), ' more');
+    await user.type(screen.getByLabelText('Goal (optional)'), ' more');
     expect(screen.queryByText('Saved.')).not.toBeInTheDocument();
   });
 
