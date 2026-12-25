@@ -600,3 +600,28 @@ export interface NotesAboutMeResponse {
   }[];
 }
 export interface NoteConsentResponse { ok: true; publicStatus: 'agreed' | 'declined' }
+
+export const activityKinds = ['sessions', 'goals', 'achievements', 'notes'] as const;
+export type ActivityKind = typeof activityKinds[number];
+export type Sharing = Record<ActivityKind, boolean>;
+export const sharingSchema = z.partialRecord(z.enum(activityKinds), z.boolean())
+  .refine(value => Object.keys(value).length > 0);
+export const socialQuerySchema = z.strictObject({
+  before: z.string().regex(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{6}Z_[a-f0-9]{32}$/)
+    .refine(value => z.iso.datetime({ precision: 6 }).safeParse(value.split('_')[0]).success && !value.startsWith('0000')).optional(),
+});
+export interface SocialProfile {
+  person: Person; isMe: boolean; isFollowing: boolean; followsMe: boolean; canFollow: boolean;
+  isRemoved: boolean; counts: { followers: number; following: number } | null; desk: null;
+}
+export interface FollowEntry { person: Person; since: string }
+export type FeedItem = { id: string; at: string; person: Person } & (
+  | { kind: 'sessions'; studyMinutes: number; focusMinutes: number; topic: { id: string; name: string } | null }
+  | { kind: 'goals'; count: number }
+  | { kind: 'achievements'; code: string; name: string; rarity: string }
+  | { kind: 'notes'; note: PublicNote; post: null }
+);
+export interface SharingResponse { ok: true; sharing: Sharing }
+export interface SocialProfileResponse { ok: true; profile: SocialProfile }
+export interface FollowListResponse { ok: true; people: FollowEntry[]; nextCursor: string | null }
+export interface SocialFeedResponse { ok: true; items: FeedItem[]; nextCursor: string | null }

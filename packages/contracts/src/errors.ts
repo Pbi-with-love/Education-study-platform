@@ -29,6 +29,8 @@ export type ErrorCode =
   | 'INVITE_NOT_FOUND'
   | 'NOT_MODERATOR'
   | 'INVALID_TARGET'
+  | 'CANNOT_FOLLOW'
+  | 'FOLLOW_LIMIT'
   | 'MEMBER_NOT_FOUND'
   | 'ROOM_FULL'
   | 'READ_ONLY'

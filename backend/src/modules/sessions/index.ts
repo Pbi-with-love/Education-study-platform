@@ -51,6 +51,7 @@ export function createSessionsModule({
     };
   }
   return {
+    reachedGoals: repo.reachedGoals, liveSessionIds: repo.liveSessionIds,
     release,
     exportData: service.exportData,
     openRooms: service.openRooms,

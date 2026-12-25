@@ -29,7 +29,7 @@ export function createDiscussionModule({
   groups: Groups;
   emitToUsers: ReturnType<typeof createEmitToUsers>;
   io: RoomServer;
-  identity: Pick<Identity, 'publicProfiles'>;
+  identity: Pick<Identity, 'publicProfiles' | 'suspendedIds'>;
   rooms: NotePorts['rooms'] & Pick<Rooms, 'roomTitles' | 'publicRoomIds' | 'memberRoles' | 'lockRoom' | 'mentionable'>;
   sessions: Pick<Sessions, 'lockCurrentSession' | 'lockDiscussion' | 'controller' | 'rhythm'>;
 }) {
@@ -91,6 +91,15 @@ export function createDiscussionModule({
     reportedContent: (type: 'message' | 'question' | 'note', id: string, tx?: Database) =>
       type === 'note' ? notes.reported(id, tx) : (tx ? repo.within(tx) : repo).reportedContent(type, id),
     askedNote: notes.asked,
+    async publicNotesBy(people: {userId: string; since: string}[], before: {at: string; id: string} | null, limit: number) {
+      const contributors = await repo.publicContributors(people.map(row => row.userId));
+      const hidden = await identity.suspendedIds(contributors);
+      const rows = await repo.publicNotesBy(people,before,limit,[...hidden]);
+      return rows.map(row => ({
+        userId: row.ownerId, senderId: row.senderId!, id: row.feedId, at: row.at,
+        render: (profiles: Awaited<ReturnType<Identity['publicProfiles']>>) => notes.publicNote(row,profiles),
+      }));
+    },
     noteRoutes: createNoteRoutes(notes),
     async messageSender(messageId: string, tx: Database) {
       return (await repo.within(tx).messageSender(messageId)).rows[0];

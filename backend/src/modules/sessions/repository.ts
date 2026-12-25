@@ -52,6 +52,29 @@ const togetherPairs = (end: string, where: string) => `person AS (
 
 function methods(db: Database) {
   return {
+    async liveSessionIds(ids: string[]) {
+      return (await db.query<Id>(`SELECT DISTINCT s.id FROM room_sessions s
+        JOIN session_participants p ON p.session_id=s.id WHERE s.ended_at IS NULL AND p.user_id=ANY($1)`,
+        [ids])).rows.map(row => row.id);
+    },
+    async reachedGoals(people: {userId: string; since: string}[], before: {at: string; id: string} | null,
+      limit: number, roomIds: string[]) {
+      return (await db.query<{userId: string; id: string; at: string; count: number}>(`
+        SELECT p."userId",x.* FROM jsonb_to_recordset($1) p("userId" uuid,since timestamptz)
+        CROSS JOIN LATERAL (
+          SELECT id,to_char(last_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS at,count
+          FROM (
+            SELECT md5(concat_ws(':','goals',g.user_id,g.session_id)) COLLATE "C" AS id,
+              max(g.first_done_at) AS last_at,count(*)::int AS count
+            FROM session_goals g JOIN room_sessions s ON s.id=g.session_id
+            WHERE g.user_id=p."userId" AND g.is_done AND g.first_done_at>=p.since
+              AND s.ended_at IS NOT NULL AND s.room_id=ANY($5)
+            GROUP BY g.user_id,g.session_id
+          ) grouped WHERE $2::timestamptz IS NULL OR (last_at,id)<($2,$3)
+          ORDER BY last_at DESC,id DESC LIMIT $4
+        ) x ORDER BY x.at DESC,x.id DESC LIMIT $4`,
+        [JSON.stringify(people),before?.at,before?.id,limit,roomIds])).rows;
+    },
     places(roomId: string, userId: string) {
       return db.query<{ count: number; inside: boolean }>(
         `SELECT COUNT(*)::int AS count, COUNT(*) FILTER (WHERE p.user_id = $2) > 0 AS inside
