@@ -1,8 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { AlertCircle } from 'lucide-react';
-import { Button } from '../../../../components/ui/button';
-import { Dialog, DialogContent, DialogTitle } from '../../../../components/ui/dialog';
-import type { CommandResult } from '../../state/RoomProvider';
+import { Button } from './button';
+import { Dialog, DialogContent, DialogTitle } from './dialog';
+
+export type ConfirmResult = { ok: true } | { ok: false; message: string };
 
 interface ConfirmDialogProps {
   open: boolean;
@@ -11,7 +12,7 @@ interface ConfirmDialogProps {
   confirmLabel: string;
   busyLabel: string;
   destructive?: boolean;
-  onConfirm: () => Promise<CommandResult>;
+  onConfirm: () => Promise<ConfirmResult>;
   onClose: () => void;
   onAfterCloseFocus?: () => void;
 }
