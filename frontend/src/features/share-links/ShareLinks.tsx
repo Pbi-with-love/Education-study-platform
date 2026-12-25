@@ -70,6 +70,7 @@ export function ShareLinks({ name, achievements }: { name: string | null; achiev
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 ref={title} tabIndex={-1} className="text-xl font-display font-bold">Share links</h3>
         <Button ref={newButton} variant="soft" disabled={atLimit || busy} onClick={() => setNewOpen(true)}>New link</Button>
+        <p role="status" className="sr-only">{status}</p>
       </div>
       {atLimit && <p className="text-sm text-fg-muted">{shareLimitText}</p>}
       {links.length === 0 ? (
@@ -110,7 +111,6 @@ export function ShareLinks({ name, achievements }: { name: string | null; achiev
         </ul>
       )}
       <p className="text-sm text-fg-muted">Deleting your account ends all links.</p>
-      <p role="status" className="sr-only">{status}</p>
       {newOpen && (
         <NewShareDialog name={name} achievements={achievements} onMake={make}
           onClose={() => setNewOpen(false)} onAfterCloseFocus={focusNew} />

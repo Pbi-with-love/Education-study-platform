@@ -47,6 +47,7 @@ export function NewShareDialog({ name, achievements, onMake, onClose, onAfterClo
   const metricsQuery = useShareMetrics();
   const metrics = metricsQuery.isError || !metricsQuery.isFetchedAfterMount ? null : metricsQuery.data ?? null;
   const [choice, setChoice] = useState(blankShare);
+  const [metricsErrorCount, setMetricsErrorCount] = useState(metricsQuery.errorUpdateCount);
   const [made, setMade] = useState<ShareLink | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -59,10 +60,15 @@ export function NewShareDialog({ name, achievements, onMake, onClose, onAfterClo
     if (made) copyButton.current?.focus();
   }, [made]);
 
+  if (metricsErrorCount !== metricsQuery.errorUpdateCount) {
+    setMetricsErrorCount(metricsQuery.errorUpdateCount);
+    setChoice({ ...choice, studyMinutes: false, focusMinutes: false, streakDays: false });
+  }
+
   const availableChoice = {
     ...choice,
     showName: name !== null && choice.showName,
-    badges: choice.badges.filter(code => achievements.some(badge => badge.code === code)),
+    badges: achievements.filter(badge => choice.badges.includes(badge.code)).map(badge => badge.code),
     studyMinutes: metrics !== null && choice.studyMinutes,
     focusMinutes: metrics !== null && choice.focusMinutes,
     streakDays: metrics !== null && choice.streakDays,
@@ -141,10 +147,9 @@ export function NewShareDialog({ name, achievements, onMake, onClose, onAfterClo
             {metricsQuery.isError && (
               <div className="flex flex-wrap items-center gap-2">
                 <p className="text-sm text-fg-muted">Could not load your numbers.</p>
-                <Button variant="secondary" disabled={busy || metricsQuery.isFetching} onClick={() => {
-                  setChoice(previous => ({ ...previous, studyMinutes: false, focusMinutes: false, streakDays: false }));
-                  void metricsQuery.refetch();
-                }}>Try again</Button>
+                <Button variant="secondary" disabled={busy || metricsQuery.isFetching} onClick={() => void metricsQuery.refetch()}>
+                  Try again
+                </Button>
               </div>
             )}
             <section className="space-y-2 rounded-xl bg-surface-2 p-4">

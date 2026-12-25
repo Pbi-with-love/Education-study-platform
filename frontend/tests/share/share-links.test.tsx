@@ -1,5 +1,6 @@
 import React from 'react';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { focusManager } from '@tanstack/react-query';
 import userEvent from '@testing-library/user-event';
 import { afterEach, expect, it, vi } from 'vitest';
 import Profile from '../../src/pages/Profile';
@@ -11,7 +12,10 @@ import { madeFixture, shareList } from '../helpers/profile';
 
 const path = '/api/users/shares';
 let stub: ReturnType<typeof installAppStub>;
-afterEach(() => stub.restore());
+afterEach(() => {
+  focusManager.setFocused(undefined);
+  stub.restore();
+});
 
 it('starts blank, previews choices, and uses the server answer after a single POST', async () => {
   stub = installAppStub();
@@ -105,4 +109,52 @@ it('uses the same text in a preview and on the visitor page', async () => {
   renderAt('/share/preview');
   const visitorTitle = await screen.findByRole('heading', { name: 'A learner on Nexus' });
   expect(visitorTitle.parentElement!.textContent).toBe(preview);
+});
+
+it('sends badges in preview order when they are checked in reverse order', async () => {
+  stub = installAppStub();
+  stub.setRoute('POST', path, { status: 201, body: { link: madeFixture } });
+  render(<Profile currentUser={null} />);
+  fireEvent.click(await screen.findByRole('button', { name: 'New link' }));
+  const dialog = within(screen.getByRole('dialog'));
+  const [first, second] = fixtureUserAchievements.achievements;
+  fireEvent.click(await dialog.findByRole('checkbox', { name: second.name }));
+  fireEvent.click(dialog.getByRole('checkbox', { name: first.name }));
+  expect(dialog.getAllByRole('listitem').map(item => item.firstElementChild?.firstElementChild?.textContent))
+    .toEqual([first.name, second.name]);
+  fireEvent.click(dialog.getByRole('button', { name: 'Make link' }));
+  expect(stub.calls.find(call => call.method === 'POST' && call.path === path)?.jsonBody)
+    .toMatchObject({ badges: [first.code, second.code] });
+  expect(await dialog.findByRole('button', { name: 'Done' })).toBeVisible();
+});
+
+it('clears number selections after an error even when metrics recover automatically', async () => {
+  stub = installAppStub();
+  stub.setRoute('GET', '/api/users/metrics',
+    { body: fixtureUserMetrics },
+    { body: fixtureUserMetrics },
+    { status: 500, body: {} },
+    { body: fixtureUserMetrics });
+  render(<Profile currentUser={null} />);
+  await screen.findByText('6 h');
+  fireEvent.click(await screen.findByRole('button', { name: 'New link' }));
+  const dialog = within(screen.getByRole('dialog'));
+  const numbers = ['Study time', 'Focus time', 'Current streak'].map(name =>
+    dialog.getByRole('checkbox', { name }));
+  await waitFor(() => expect(numbers[0]).toBeEnabled());
+  for (const number of numbers) {
+    fireEvent.click(number);
+    expect(number).toBeChecked();
+  }
+  const refocus = () => {
+    act(() => focusManager.setFocused(false));
+    act(() => focusManager.setFocused(true));
+  };
+  refocus();
+  expect(await dialog.findByText('Could not load your numbers.')).toBeVisible();
+  for (const number of numbers) expect(number).toBeDisabled();
+  refocus();
+  await waitFor(() => expect(numbers[0]).toBeEnabled());
+  for (const number of numbers) expect(number).not.toBeChecked();
+  expect(dialog.getByRole('button', { name: 'Make link' })).toBeDisabled();
 });

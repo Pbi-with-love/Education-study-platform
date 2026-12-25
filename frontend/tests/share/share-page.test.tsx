@@ -3,7 +3,7 @@ import { focusManager } from '@tanstack/react-query';
 import { afterEach, expect, it, vi } from 'vitest';
 import type { Share } from '@nexus/contracts';
 import { renderAt } from '../helpers/app';
-import { installFetchStub } from '../helpers/fetch-stub';
+import { installFetchStub, type StubResponse } from '../helpers/fetch-stub';
 import { setAccessToken } from '../../src/lib/http';
 
 const socket = vi.hoisted(() => vi.fn());
@@ -94,4 +94,24 @@ it('offers a retry for rate limits and uses the generic copy for other errors', 
   await waitFor(() => expect(screen.getByText('Could not load this.')).toBeVisible());
   expect(screen.queryByText(/private|suspended/i)).toBeNull();
   checkHead();
+});
+
+it('keeps focus on Try again during a first-load retry', async () => {
+  stub = installFetchStub();
+  let answer!: (result: StubResponse) => void;
+  stub.setRoute('GET', '/api/shares/code',
+    { status: 500, body: {} },
+    () => new Promise(resolve => { answer = resolve; }));
+  renderAt('/share/code');
+  const retry = await screen.findByRole('button', { name: 'Try again' });
+  retry.focus();
+  fireEvent.click(retry);
+  expect(await screen.findByText('Loading...')).toBeVisible();
+  expect(retry).toHaveFocus();
+  expect(retry).toHaveAttribute('aria-disabled', 'true');
+  fireEvent.click(retry);
+  expect(stub.calls).toHaveLength(2);
+  await act(async () => answer({ status: 500, body: {} }));
+  expect(await screen.findByRole('button', { name: 'Try again' })).toBe(retry);
+  expect(retry).toHaveFocus();
 });

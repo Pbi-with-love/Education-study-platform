@@ -12,8 +12,9 @@ import { deskGrid, DeskTile } from './DeskPlaces';
 export default function Desk() {
   const { query, busy, error, status, save } = useDesk();
   const [menu, setMenu] = useState<number | null>(null);
+  const [deskBeforeSave, setDeskBeforeSave] = useState(query.data?.desk);
   const visibilityDescription = useId();
-  const desk = query.data?.desk;
+  const desk = busy ? deskBeforeSave : query.data?.desk;
 
   if (!desk) {
     if (query.isError) {
@@ -30,11 +31,18 @@ export default function Desk() {
   }
 
   const items = ownedItems(desk);
+  function saveDesk(...args: Parameters<typeof save>) {
+    if (busy) return;
+    // A GET that finishes before the write answers cannot replace the displayed desk.
+    setDeskBeforeSave(desk);
+    void save(...args);
+  }
+
   function choose(index: number, key: string | null) {
     if (!desk || (desk.slots[index]?.key ?? null) === key) return;
     const previous = desk.slots[index];
     const otherIndex = desk.slots.findIndex(item => item?.key === key);
-    void save({ slots: place(desk.slots, index, key) }, answer => {
+    saveDesk({ slots: place(desk.slots, index, key) }, answer => {
       const item = answer.slots[index];
       if (!item) return `Place ${index + 1} is empty now.`;
       if (item.key === key && previous && otherIndex !== -1 && answer.slots[otherIndex]?.key === previous.key) {
@@ -46,7 +54,10 @@ export default function Desk() {
 
   return (
     <Card className="space-y-4">
-      <h3 className="text-xl font-display font-bold">Desk</h3>
+      <div>
+        <h3 className="text-xl font-display font-bold">Desk</h3>
+        <div role="status" className="sr-only">{status}</div>
+      </div>
       {error && <p role="alert" className="rounded-xl bg-danger-tint p-3 text-sm text-danger">{error}</p>}
       <div className={deskGrid}>
         {desk.slots.map((item, index) => (
@@ -56,7 +67,7 @@ export default function Desk() {
             <DropdownMenuTrigger asChild>
               <DeskTile item={item} index={index} aria-disabled={busy} />
             </DropdownMenuTrigger>
-            <DropdownMenuContent className="max-w-64">
+            <DropdownMenuContent className="max-w-64" collisionPadding={16}>
               {items.length === 0 && <DropdownMenuLabel>You have no items yet.</DropdownMenuLabel>}
               {items.map(option => {
                 const position = desk.slots.findIndex(slot => slot?.key === option.key);
@@ -79,7 +90,7 @@ export default function Desk() {
         ))}
       </div>
       <p className="text-sm text-fg-muted">Items are decoration. They cannot be bought and give no advantage.</p>
-      <DeskItems desk={desk} busy={busy} onSurprisesChange={on => void save({ surprisesOn: on })} />
+      <DeskItems desk={desk} busy={busy} onSurprisesChange={on => saveDesk({ surprisesOn: on })} />
       <section className="space-y-2 border-t border-line pt-4">
         <div className="flex items-center justify-between gap-2">
           <h4 className="font-bold">Show my desk on my page</h4>
@@ -88,7 +99,7 @@ export default function Desk() {
             checked={desk.isVisible}
             aria-disabled={busy}
             aria-describedby={visibilityDescription}
-            onCheckedChange={isVisible => void save({ isVisible })}
+            onCheckedChange={isVisible => saveDesk({ isVisible })}
           />
         </div>
         <p id={visibilityDescription} className="text-sm text-fg-muted">
@@ -98,7 +109,6 @@ export default function Desk() {
           What I share
         </a>
       </section>
-      <div role="status" className="sr-only">{status}</div>
     </Card>
   );
 }
