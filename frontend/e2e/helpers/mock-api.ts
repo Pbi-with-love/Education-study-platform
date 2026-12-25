@@ -1,3 +1,4 @@
+import { E2E_ORIGIN } from './origin';
 import type { Page } from '@playwright/test';
 import type { ChatMessage, RoomSnapshot } from '@nexus/contracts';
 import {
@@ -96,7 +97,7 @@ export async function installMockApi(page: Page, options: MockApiOptions = {}) {
         status,
         contentType: 'application/json',
         headers: {
-          'access-control-allow-origin': 'http://127.0.0.1:3100',
+          'access-control-allow-origin': E2E_ORIGIN,
           'access-control-allow-credentials': 'true',
         },
         body: JSON.stringify(body),
@@ -106,7 +107,7 @@ export async function installMockApi(page: Page, options: MockApiOptions = {}) {
       return route.fulfill({
         status: 204,
         headers: {
-          'access-control-allow-origin': 'http://127.0.0.1:3100',
+          'access-control-allow-origin': E2E_ORIGIN,
           'access-control-allow-credentials': 'true',
           'access-control-allow-methods': 'GET,POST,PUT,PATCH,DELETE,OPTIONS',
           'access-control-allow-headers': 'Content-Type,Authorization',

@@ -8,6 +8,7 @@ const KINDS: Readonly<Partial<Record<string, string>>> = {
   question: 'Question',
   board_question: 'Board question',
   board_answer: 'Board answer',
+  post: 'Post',
   user: 'Person',
 };
 

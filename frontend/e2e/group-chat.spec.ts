@@ -1,3 +1,4 @@
+import { E2E_ORIGIN } from './helpers/origin';
 import fs from 'node:fs';
 import path from 'node:path';
 import AxeBuilder from '@axe-core/playwright';
@@ -271,7 +272,7 @@ test.describe('Spec 039: Group chat and mentions', () => {
           status: 429,
           contentType: 'application/json',
           headers: {
-            'access-control-allow-origin': 'http://127.0.0.1:3100',
+            'access-control-allow-origin': E2E_ORIGIN,
             'access-control-allow-credentials': 'true',
           },
           body: JSON.stringify({ ok: false, code: 'RATE_LIMITED', message: 'Slow down' }),
@@ -286,5 +287,75 @@ test.describe('Spec 039: Group chat and mentions', () => {
       page.getByText('You are writing very fast. Wait a few seconds.', { exact: true }),
     ).toBeVisible();
     await assertAxeClean(page);
+  });
+
+  test('Spec 058 AC2: composer visible at 1440x900, no 64px gap at 768-1023, independent history scroll', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await installMockApi(page);
+    const manyMessages = Array.from({ length: 25 }, (_, i) => ({
+      id: `gmsg-fill-${i + 1}`,
+      groupId: GROUP_ID,
+      body: `Fill message ${i + 1} for independent history scrolling check.`,
+      createdAt: new Date(Date.parse('2026-12-24T09:00:00.000Z') + i * 60_000).toISOString(),
+      senderUserId: maya.userId,
+      senderName: maya.displayName,
+      senderAvatarUrl: maya.avatarUrl,
+      mentions: [],
+    }));
+    await installGroupChatMock(page, { messages: manyMessages });
+    await installFakeSocketIo(page);
+
+    await loginToGroup(page);
+    await expect(page.getByText('Fill message 25 for independent history scrolling check.')).toBeVisible();
+
+    // At 1440x900: composer visible on entry without scrolling the page
+    const input = page.getByRole('combobox', { name: 'Group chat message' });
+    const box1440 = await input.boundingBox();
+    expect(box1440).not.toBeNull();
+    expect(box1440!.y + box1440!.height).toBeLessThanOrEqual(900);
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
+
+    // History scrolls independently
+    const scrollInfo1440 = await page.evaluate(() => {
+      const el = document.querySelector<HTMLElement>('section[aria-label="Group chat"] .overflow-y-auto');
+      if (!el) return null;
+      const before = el.scrollTop;
+      el.scrollTop = 0;
+      return {
+        scrollHeight: el.scrollHeight,
+        clientHeight: el.clientHeight,
+        before,
+        after: el.scrollTop,
+        windowY: window.scrollY,
+      };
+    });
+    expect(scrollInfo1440).not.toBeNull();
+    expect(scrollInfo1440!.scrollHeight).toBeGreaterThan(scrollInfo1440!.clientHeight);
+    expect(scrollInfo1440!.windowY).toBe(0);
+
+    // At 768x1024 and 1023x900: fills available height without the extra 64px bottom gap
+    for (const vp of [
+      { width: 768, height: 1024 },
+      { width: 1023, height: 900 },
+    ]) {
+      await page.setViewportSize(vp);
+      const section = page.locator('section[aria-label="Group chat"]');
+      await expect(section).toBeVisible();
+      const sectionBox = await section.boundingBox();
+      const inputBox = await input.boundingBox();
+      expect(sectionBox).not.toBeNull();
+      expect(inputBox).not.toBeNull();
+      expect(inputBox!.y + inputBox!.height).toBeLessThanOrEqual(vp.height);
+      // Bottom gap should be just page pb-3 (12px), well under 40px (not 64px+12px = 76px)
+      expect(vp.height - (sectionBox!.y + sectionBox!.height)).toBeLessThanOrEqual(32);
+
+      const canScroll = await page.evaluate(() => {
+        const el = document.querySelector<HTMLElement>('section[aria-label="Group chat"] .overflow-y-auto');
+        return el ? el.scrollHeight > el.clientHeight : false;
+      });
+      expect(canScroll).toBe(true);
+    }
   });
 });

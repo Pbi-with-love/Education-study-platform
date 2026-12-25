@@ -1,3 +1,4 @@
+import { E2E_ORIGIN } from './origin';
 import type { Page } from '@playwright/test';
 import type { Group, GroupLastSessionResponse, GroupMessage, RoomReportsResponse } from '@nexus/contracts';
 import { GROUP_ID, makeGroup, maya, me, sam } from '../../tests/helpers/groups';
@@ -57,7 +58,7 @@ export async function installGroupChatMock(page: Page, options: GroupChatMockOpt
   let seq = 100;
 
   const corsHeaders = {
-    'access-control-allow-origin': 'http://127.0.0.1:3100',
+    'access-control-allow-origin': E2E_ORIGIN,
     'access-control-allow-credentials': 'true',
   };
 

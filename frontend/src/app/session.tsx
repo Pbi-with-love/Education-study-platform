@@ -24,6 +24,8 @@ interface SessionContextValue {
   isOtherUser: (userId: string) => boolean;
   /** Reads my account again: an admin role may have been taken away. */
   reloadUser: () => Promise<void>;
+  /** Immediately drops the local admin role and clears cached admin queries. */
+  dropAdminRole: (userId: string) => void;
 }
 
 const SessionContext = createContext<SessionContextValue | null>(null);
@@ -50,11 +52,27 @@ export const SessionProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const roleRef = useRef<SessionUser['role'] | null>(null);
   roleRef.current = currentUser?.role ?? null;
   const reloadRef = useRef<Promise<void> | null>(null);
+  const reloadGenRef = useRef(0);
+
+  const dropAdminRole = useCallback(
+    (userId: string): void => {
+      if (userIdRef.current !== userId) return;
+      reloadGenRef.current += 1;
+      reloadRef.current = null;
+      setCurrentUser((prev) => (prev && prev.id === userId ? { ...prev, role: 'user' } : prev));
+      void queryClient.cancelQueries({ queryKey: ['admin'] });
+      queryClient.removeQueries({ queryKey: ['admin'] });
+    },
+    [queryClient],
+  );
+
   const reloadUser = useCallback((): Promise<void> => {
     // One request, however many answers asked for it.
-    reloadRef.current ??= getMe()
+    if (reloadRef.current) return reloadRef.current;
+    const gen = reloadGenRef.current;
+    const pending = getMe()
       .then(({ user }) => {
-        if (user.id !== userIdRef.current) return;
+        if (gen !== reloadGenRef.current || user.id !== userIdRef.current) return;
         const lostRole = roleRef.current === 'admin' && user.role !== 'admin';
         setCurrentUser(user);
         if (lostRole) {
@@ -64,9 +82,12 @@ export const SessionProvider: React.FC<{ children: React.ReactNode }> = ({ child
       })
       .catch(() => {})
       .finally(() => {
-        reloadRef.current = null;
+        if (reloadRef.current === pending) {
+          reloadRef.current = null;
+        }
       });
-    return reloadRef.current;
+    reloadRef.current = pending;
+    return pending;
   }, [queryClient]);
 
   // Above the first refresh: that one can be refused too.
@@ -223,6 +244,7 @@ export const SessionProvider: React.FC<{ children: React.ReactNode }> = ({ child
         handleAccountDeleted,
         isOtherUser,
         reloadUser,
+        dropAdminRole,
       }}
     >
       {children}

@@ -9,7 +9,11 @@ import { sendReport } from '../../../services/moderationService';
 import type { HttpError } from '../../../lib/http';
 import type { ReportSubmitResult } from '../../chat';
 import { groupChatErrorText, groupErrorText } from '../texts';
-import { mutateGroupMessagesCache, useGroupOutbox } from './GroupChatProvider';
+import {
+  mutateGroupMessagesCache,
+  removeMessageFromCache,
+  useGroupOutbox,
+} from './GroupChatProvider';
 
 export function useGroupChat(groupId: string) {
   const queryClient = useQueryClient();
@@ -61,19 +65,17 @@ export function useGroupChat(groupId: string) {
     ): Promise<{ ok: true } | { ok: false; code?: string; message: string }> => {
       try {
         await deleteGroupMessage(groupId, messageId);
-        void mutateGroupMessagesCache(queryClient, groupId, (prev) => {
-          if (!prev) return prev;
-          return {
-            ...prev,
-            pages: prev.pages.map((page) => ({
-              ...page,
-              messages: page.messages.filter((m) => m.id !== messageId),
-            })),
-          };
-        });
+        void mutateGroupMessagesCache(queryClient, groupId, (prev) =>
+          removeMessageFromCache(prev, messageId),
+        );
         return { ok: true };
       } catch (error) {
         const code = (error as HttpError | null)?.code;
+        if (code === 'MESSAGE_NOT_FOUND') {
+          void mutateGroupMessagesCache(queryClient, groupId, (prev) =>
+            removeMessageFromCache(prev, messageId),
+          );
+        }
         return { ok: false, code, message: groupChatErrorText(error) };
       }
     },
@@ -110,6 +112,7 @@ export function useGroupChat(groupId: string) {
     sendMessage: outbox.sendMessage,
     retryMessage: outbox.retryMessage,
     deleteOutboxMessage: outbox.deleteOutboxMessage,
+    clearGroupOutbox: outbox.clearGroupOutbox,
     removeMessage,
     submitReport,
   };

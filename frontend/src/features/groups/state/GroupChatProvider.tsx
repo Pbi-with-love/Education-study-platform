@@ -37,6 +37,7 @@ interface GroupChatContextValue {
   sendMessage: (groupId: string, body: string, mentionIds?: string[]) => boolean;
   retryMessage: (groupId: string, clientMessageId: string) => void;
   deleteOutboxMessage: (groupId: string, clientMessageId: string) => void;
+  clearGroupOutbox: (groupId: string) => void;
 }
 
 const GroupChatContext = createContext<GroupChatContextValue | null>(null);
@@ -79,7 +80,7 @@ function appendMessageToCache(
   };
 }
 
-function removeMessageFromCache(
+export function removeMessageFromCache(
   prev: InfiniteData<GroupMessagesPage> | undefined,
   messageId: string,
 ): InfiniteData<GroupMessagesPage> | undefined {
@@ -97,6 +98,7 @@ function removeMessageFromCache(
 }
 
 interface InFlight {
+  groupId: string;
   controller: AbortController;
   timer: ReturnType<typeof setTimeout>;
   timedOut: boolean;
@@ -177,12 +179,28 @@ export const GroupChatProvider: React.FC<{
     [],
   );
 
+  const clearGroupOutbox = useCallback((groupId: string) => {
+    for (const [clientMessageId, entry] of inFlightRef.current.entries()) {
+      if (entry.groupId !== groupId) continue;
+      clearTimeout(entry.timer);
+      entry.controller.abort();
+      inFlightRef.current.delete(clientMessageId);
+    }
+    setOutboxByGroup((prev) => {
+      if (!(groupId in prev)) return prev;
+      const next = { ...prev };
+      delete next[groupId];
+      return next;
+    });
+  }, []);
+
   const dispatchSend = useCallback(
     (groupId: string, body: string, clientMessageId: string, mentionIds?: string[]) => {
       cancelInFlight(clientMessageId);
       const gen = sessionGenRef.current;
       const controller = new AbortController();
       const flight: InFlight = {
+        groupId,
         controller,
         timedOut: false,
         timer: setTimeout(() => {
@@ -218,14 +236,18 @@ export const GroupChatProvider: React.FC<{
           if (inFlightRef.current.get(clientMessageId) === flight) {
             inFlightRef.current.delete(clientMessageId);
           }
-          if (sessionGenRef.current !== gen || flight.timedOut) return;
+          if (sessionGenRef.current !== gen || flight.timedOut || controller.signal.aborted) return;
           const httpErr = err as HttpError | null;
           const code = typeof httpErr?.code === 'string' ? (httpErr.code as ErrorCode) : undefined;
+          if (code === 'GROUP_NOT_FOUND') {
+            clearGroupOutbox(groupId);
+            return;
+          }
           markFailed(groupId, clientMessageId, groupChatErrorText(err), code);
         },
       );
     },
-    [cancelInFlight, markFailed, queryClient, removeFromOutbox],
+    [cancelInFlight, clearGroupOutbox, markFailed, queryClient, removeFromOutbox],
   );
 
   const sendMessage = useCallback(
@@ -318,8 +340,9 @@ export const GroupChatProvider: React.FC<{
       sendMessage,
       retryMessage,
       deleteOutboxMessage,
+      clearGroupOutbox,
     }),
-    [outboxByGroup, sendMessage, retryMessage, deleteOutboxMessage],
+    [outboxByGroup, sendMessage, retryMessage, deleteOutboxMessage, clearGroupOutbox],
   );
 
   return <GroupChatContext.Provider value={value}>{children}</GroupChatContext.Provider>;
@@ -332,11 +355,17 @@ export function useGroupOutbox(groupId: string) {
   if (!ctx) {
     throw new Error('useGroupOutbox must be used within GroupChatProvider');
   }
+  const { clearGroupOutbox: clearOutboxByGroup } = ctx;
+  const clearGroupOutbox = useCallback(
+    () => clearOutboxByGroup(groupId),
+    [clearOutboxByGroup, groupId],
+  );
   return {
     outbox: ctx.outboxByGroup[groupId] ?? EMPTY_OUTBOX,
     sendMessage: (body: string, mentionIds?: string[]) => ctx.sendMessage(groupId, body, mentionIds),
     retryMessage: (clientMessageId: string) => ctx.retryMessage(groupId, clientMessageId),
     deleteOutboxMessage: (clientMessageId: string) =>
       ctx.deleteOutboxMessage(groupId, clientMessageId),
+    clearGroupOutbox,
   };
 }

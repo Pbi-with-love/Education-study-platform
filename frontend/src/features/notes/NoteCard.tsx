@@ -2,16 +2,10 @@ import React, { useState } from 'react';
 import { AlertCircle } from 'lucide-react';
 import { Button } from '../../components/ui/button';
 import { PersonLink } from '../../components/ui/person-link';
+import { formatDateLabel } from '../../lib/date';
 import { contributorName } from './rules';
 
 const FOLD_LENGTH = 280;
-const DATE_FORMATTER = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' });
-
-function formatSaidAt(iso: string): string {
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return iso;
-  return DATE_FORMATTER.format(date);
-}
 
 export interface NoteCardProps {
   noteId: string;
@@ -91,7 +85,7 @@ export const NoteCard: React.FC<NoteCardProps> = ({
       >
         <p className="flex flex-wrap items-center gap-x-1">
           <PersonLink userId={contributor.userId} name={author} className="my-0 py-0" /> said this on{' '}
-          {formatSaidAt(saidAt)}
+          {formatDateLabel(saidAt)}
         </p>
         {group && <p>From {group.name}</p>}
         {pinnedBy && (

@@ -107,7 +107,7 @@ export const RoomPreview: React.FC<RoomPreviewProps> = ({
         <>
           <h2 className="text-2xl font-display font-bold text-fg">Study room</h2>
           {code && <p className="text-base text-fg">{refusalText(code)}</p>}
-          {onAdminEnter && <AdminEntry onEnter={onAdminEnter} />}
+          {onAdminEnter && <AdminEntry disabled={isJoining} onEnter={onAdminEnter} />}
         </>
       );
     }

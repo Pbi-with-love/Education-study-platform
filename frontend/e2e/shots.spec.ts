@@ -1,3 +1,4 @@
+import { E2E_ORIGIN } from './helpers/origin';
 import fs from 'node:fs';
 import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
@@ -47,7 +48,7 @@ const SIZES = [
 ] as const;
 
 const CORS_HEADERS = {
-  'access-control-allow-origin': 'http://127.0.0.1:3100',
+  'access-control-allow-origin': E2E_ORIGIN,
   'access-control-allow-credentials': 'true',
 };
 
@@ -1066,7 +1067,7 @@ test.describe('Screenshots of the question board (Spec 047)', () => {
         status: 200,
         contentType: 'application/json',
         headers: {
-          'access-control-allow-origin': 'http://127.0.0.1:3100',
+          'access-control-allow-origin': E2E_ORIGIN,
           'access-control-allow-credentials': 'true',
         },
         body: JSON.stringify({ ok: true, accessToken: 'shots-token', user: fixtureUser }),

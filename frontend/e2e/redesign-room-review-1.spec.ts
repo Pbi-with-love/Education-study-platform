@@ -1,3 +1,4 @@
+import { E2E_ORIGIN } from './helpers/origin';
 import { expect, test, type Page } from '@playwright/test';
 import {
   fixtureJoinResponse,
@@ -10,7 +11,7 @@ import { joinFromLobby } from './helpers/entry';
 import { installMockApi } from './helpers/mock-api';
 
 const CORS_HEADERS = {
-  'access-control-allow-origin': 'http://127.0.0.1:3100',
+  'access-control-allow-origin': E2E_ORIGIN,
   'access-control-allow-credentials': 'true',
 };
 

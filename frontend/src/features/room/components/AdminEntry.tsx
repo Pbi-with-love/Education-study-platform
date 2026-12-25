@@ -3,15 +3,22 @@ import { Button } from '../../../components/ui/button';
 import { ReasonDialog } from '../../../components/ui/reason-dialog';
 
 interface AdminEntryProps {
+  disabled?: boolean;
   onEnter: (reason: string) => Promise<string | null>;
 }
 
-export const AdminEntry: React.FC<AdminEntryProps> = ({ onEnter }) => {
+export const AdminEntry: React.FC<AdminEntryProps> = ({ disabled = false, onEnter }) => {
   const [open, setOpen] = useState(false);
   // A block of its own: the Back button must not end up beside it.
   return (
     <div>
-      <Button type="button" variant="secondary" className="w-full sm:w-auto" onClick={() => setOpen(true)}>
+      <Button
+        type="button"
+        variant="secondary"
+        className="w-full sm:w-auto"
+        disabled={disabled}
+        onClick={() => setOpen(true)}
+      >
         Look into this room as an admin
       </Button>
       <ReasonDialog

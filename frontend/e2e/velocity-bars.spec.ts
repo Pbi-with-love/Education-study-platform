@@ -1,3 +1,4 @@
+import { E2E_ORIGIN } from './helpers/origin';
 import { expect, test } from '@playwright/test';
 import { installFakeSocketIo } from './helpers/fake-socket-io';
 import { installMockApi } from './helpers/mock-api';
@@ -83,7 +84,7 @@ test.describe('Study Velocity chart bar heights', () => {
         status: 200,
         contentType: 'application/json',
         headers: {
-          'access-control-allow-origin': 'http://127.0.0.1:3100',
+          'access-control-allow-origin': E2E_ORIGIN,
           'access-control-allow-credentials': 'true',
         },
         body: JSON.stringify({

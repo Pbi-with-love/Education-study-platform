@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 import { toast } from 'sonner';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -27,6 +27,7 @@ import {
   RoomCard,
   useGroupChat,
   useGroupCommands,
+  useGroupOutbox,
   useGroupsLive,
   useGroupTools,
   useMediaQuery,
@@ -68,6 +69,7 @@ function partStatus(query: { isError: boolean; data: unknown }): PartStatus {
 const Group: React.FC<GroupProps> = (props) => {
   const { groupId, inviteCode, onGone, onCodeUsed } = props;
   useGroupsLive();
+  const { clearGroupOutbox } = useGroupOutbox(groupId);
   const query = useQuery(groupQueryOptions(groupId, inviteCode));
   // The group as I last saw it as a member: it tells "removed" from "never in it".
   const seenRef = useRef<MemberGroup | null>(null);
@@ -88,10 +90,15 @@ const Group: React.FC<GroupProps> = (props) => {
   }, [isMember, inviteCode, onCodeUsed]);
 
   useEffect(() => {
+    if (screen === 'refused' || screen === 'join') {
+      clearGroupOutbox();
+      return;
+    }
     if (screen !== 'gone' || leavingRef.current || !seenRef.current) return;
+    clearGroupOutbox();
     toast(`You are no longer in ${seenRef.current.name}.`, { id: `group-gone-${groupId}` });
     onGone();
-  }, [screen, groupId, onGone]);
+  }, [screen, groupId, onGone, clearGroupOutbox]);
 
   async function handleJoin() {
     setJoinError('');
@@ -167,7 +174,11 @@ const MemberPage: React.FC<MemberPageProps> = ({
   const lastSession = useQuery(groupLastSessionQueryOptions(groupId));
   const streak = useQuery(groupStreakQueryOptions(groupId));
   const chat = useGroupChat(groupId);
-  const tools = useGroupTools(group, myUserId, leavingRef, onGone);
+  const handleLeft = useCallback(() => {
+    chat.clearGroupOutbox();
+    onGone();
+  }, [chat.clearGroupOutbox, onGone]);
+  const tools = useGroupTools(group, myUserId, leavingRef, handleLeft);
   const { busyKey, run, mounted, dialog } = tools;
   const inviteOpen = dialog?.kind === 'invite' || dialog?.kind === 'withdrawLink';
   const [roomError, setRoomError] = useState('');
@@ -361,7 +372,7 @@ const MemberPage: React.FC<MemberPageProps> = ({
     <Page
       className={
         isMobileChat
-          ? 'pt-3 pb-3 h-[calc(100dvh-var(--topbar-h)-64px)] flex flex-col overflow-hidden'
+          ? 'pt-3 pb-3 md:pt-3 md:pb-3 h-[calc(100dvh-var(--topbar-h)-64px)] md:h-[calc(100dvh-var(--topbar-h))] flex flex-col overflow-hidden'
           : undefined
       }
     >
@@ -500,6 +511,7 @@ const MemberPage: React.FC<MemberPageProps> = ({
         group={group}
         myUserId={myUserId}
         role={role}
+        messages={chat.messages}
         reports={reportsQuery.data?.reports ?? []}
         isLoading={reportsQuery.isPending}
         error={reportsQuery.isError ? groupErrorText(reportsQuery.error) : ''}

@@ -1,3 +1,4 @@
+import { E2E_ORIGIN } from './helpers/origin';
 import fs from 'node:fs';
 import path from 'node:path';
 import AxeBuilder from '@axe-core/playwright';
@@ -276,7 +277,7 @@ test.describe('Spec 040: Notifications', () => {
           status: 500,
           contentType: 'application/json',
           headers: {
-            'access-control-allow-origin': 'http://127.0.0.1:3100',
+            'access-control-allow-origin': E2E_ORIGIN,
             'access-control-allow-credentials': 'true',
           },
           body: JSON.stringify({ ok: false, code: 'INTERNAL', message: 'Failed' }),
@@ -316,7 +317,7 @@ test.describe('Spec 040: Notifications', () => {
           status: 200,
           contentType: 'application/json',
           headers: {
-            'access-control-allow-origin': 'http://127.0.0.1:3100',
+            'access-control-allow-origin': E2E_ORIGIN,
             'access-control-allow-credentials': 'true',
           },
           body: JSON.stringify({ ok: true, notifications: [], hasMore: false, unread: 0 }),

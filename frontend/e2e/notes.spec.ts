@@ -1,3 +1,4 @@
+import { E2E_ORIGIN } from './helpers/origin';
 import fs from "node:fs";
 import path from "node:path";
 import AxeBuilder from "@axe-core/playwright";
@@ -112,7 +113,7 @@ async function installNotesMock(page: Page) {
         status,
         contentType: "application/json",
         headers: {
-          "access-control-allow-origin": "http://127.0.0.1:3100",
+          "access-control-allow-origin": E2E_ORIGIN,
           "access-control-allow-credentials": "true",
         },
         body: JSON.stringify(body),
@@ -122,7 +123,7 @@ async function installNotesMock(page: Page) {
       return route.fulfill({
         status: 204,
         headers: {
-          "access-control-allow-origin": "http://127.0.0.1:3100",
+          "access-control-allow-origin": E2E_ORIGIN,
           "access-control-allow-credentials": "true",
           "access-control-allow-methods": "GET,POST,PUT,PATCH,DELETE,OPTIONS",
           "access-control-allow-headers": "Content-Type,Authorization",
@@ -249,7 +250,7 @@ async function installNotesMock(page: Page) {
         status: 200,
         contentType: "application/json",
         headers: {
-          "access-control-allow-origin": "http://127.0.0.1:3100",
+          "access-control-allow-origin": E2E_ORIGIN,
           "access-control-allow-credentials": "true",
         },
         body: JSON.stringify({ ok: true, notes: shared, hasMore: false }),
@@ -588,7 +589,7 @@ test.describe("Spec 041: Notes from good messages", () => {
           status: state === "empty" ? 200 : 500,
           contentType: "application/json",
           headers: {
-            "access-control-allow-origin": "http://127.0.0.1:3100",
+            "access-control-allow-origin": E2E_ORIGIN,
             "access-control-allow-credentials": "true",
           },
           body: JSON.stringify(

@@ -1,3 +1,4 @@
+import { E2E_ORIGIN } from './helpers/origin';
 import fs from 'node:fs';
 import path from 'node:path';
 import AxeBuilder from '@axe-core/playwright';
@@ -757,7 +758,7 @@ test.describe('Interaction feedback: cursor, hover, press, states (Spec 031d)', 
         status: 200,
         contentType: 'application/json',
         headers: {
-          'access-control-allow-origin': 'http://127.0.0.1:3100',
+          'access-control-allow-origin': E2E_ORIGIN,
           'access-control-allow-credentials': 'true',
         },
         body: JSON.stringify(fixtureJoinResponse),

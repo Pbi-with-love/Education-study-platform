@@ -1,3 +1,4 @@
+import { E2E_ORIGIN } from './helpers/origin';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import type { PomodoroState, RoomPreviewResponse } from '@nexus/contracts';
@@ -59,7 +60,7 @@ async function previewAnswers(page: Page, preview: RoomPreviewResponse) {
       status: 200,
       contentType: 'application/json',
       headers: {
-        'access-control-allow-origin': 'http://127.0.0.1:3100',
+        'access-control-allow-origin': E2E_ORIGIN,
         'access-control-allow-credentials': 'true',
       },
       body: JSON.stringify(preview),

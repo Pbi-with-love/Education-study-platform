@@ -1,3 +1,4 @@
+import { E2E_ORIGIN } from './origin';
 import type { Page, Route } from '@playwright/test';
 import type { AdminAction, AdminReport, AdminUser, Room } from '@nexus/contracts';
 import { action, adminPerson, adminRoom, adminSessionUser, adminUser, person, report } from '../../tests/helpers/admin';
@@ -5,7 +6,7 @@ import { fixturePreview } from '../../tests/helpers/fixtures';
 
 export const API = 'http://127.0.0.1:4999';
 const HEADERS = {
-  'access-control-allow-origin': 'http://127.0.0.1:3100',
+  'access-control-allow-origin': E2E_ORIGIN,
   'access-control-allow-credentials': 'true',
 };
 

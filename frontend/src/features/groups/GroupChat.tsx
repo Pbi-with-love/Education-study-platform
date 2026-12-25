@@ -12,7 +12,6 @@ import {
   type MentionCandidate,
 } from '../chat';
 import type { GroupOutboxItem } from './state/GroupChatProvider';
-import type { GroupMember } from './MemberList';
 import { PinnedSession } from './PinnedSession';
 import { PersonAvatar } from './PersonAvatar';
 import { formatDay } from './rules';
@@ -23,7 +22,7 @@ type Session = NonNullable<GroupLastSessionResponse['lastSession']>;
 interface GroupChatProps {
   myUserId: string;
   role: GroupRole;
-  members: readonly GroupMember[];
+  members: readonly MentionCandidate[];
   messages: readonly GroupMessage[];
   outbox: readonly GroupOutboxItem[];
   isLoading: boolean;
@@ -230,7 +229,7 @@ export const GroupChat: React.FC<GroupChatProps> = ({
       className={`bg-surface-1 border border-line rounded-2xl flex flex-col overflow-hidden ${
         fillHeight
           ? 'flex-1 min-h-0'
-          : 'h-[calc(100dvh-340px)] min-h-[340px] lg:h-[calc(100dvh-260px)] lg:min-h-[440px] lg:max-h-[760px]'
+          : 'h-[calc(100dvh-340px)] min-h-[340px] lg:h-[calc(100dvh-304px)] lg:min-h-[420px] lg:max-h-[720px]'
       }`}
     >
       <PinnedSession
