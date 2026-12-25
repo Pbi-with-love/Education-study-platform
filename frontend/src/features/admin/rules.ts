@@ -6,6 +6,8 @@ export type PersonAction = 'suspend' | 'change' | 'lift' | 'grant' | 'revoke';
 const KINDS: Readonly<Partial<Record<string, string>>> = {
   message: 'Message',
   question: 'Question',
+  board_question: 'Board question',
+  board_answer: 'Board answer',
   user: 'Person',
 };
 
@@ -163,6 +165,18 @@ export const REPORT_COMMANDS = {
 
 export const QUESTION_HIDE_WARNING =
   'If you restore it later, its votes, its accepted answer and the links to its answers are gone.';
+
+export const BOARD_QUESTION_HIDE_WARNING = 'Its answers are hidden with it.';
+
+export const BOARD_ANSWER_HIDE_WARNING =
+  'If you restore it later, it is not the accepted one any more.';
+
+export function hideWarningFor(targetType: AdminReport['targetType'] | undefined): string | null {
+  if (targetType === 'question') return QUESTION_HIDE_WARNING;
+  if (targetType === 'board_question') return BOARD_QUESTION_HIDE_WARNING;
+  if (targetType === 'board_answer') return BOARD_ANSWER_HIDE_WARNING;
+  return null;
+}
 
 export const suspendCommand = (name: string, isChange: boolean) => ({
   success: isChange ? 'The suspension was changed.' : `${name} is suspended.`,

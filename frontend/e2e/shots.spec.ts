@@ -20,9 +20,16 @@ import {
   fixtureUserProfile,
 } from '../tests/helpers/fixtures';
 import { PREVIEW_MARKER, joinFromLobby } from './helpers/entry';
+import { emptyBoardState, filledBoardState, installBoardMock, longBoardState } from './helpers/board';
 import { installAdminApi } from './helpers/admin';
 import { installFakeSocketIo } from './helpers/fake-socket-io';
 import { installMockApi } from './helpers/mock-api';
+import {
+  emptySocialState,
+  filledSocialState,
+  installSocialMock,
+  longSocialState,
+} from './helpers/social';
 
 const SHOTS_DIR = process.env.SHOTS_DIR
   ? path.resolve(process.cwd(), process.env.SHOTS_DIR)
@@ -939,6 +946,36 @@ test.describe('Screenshots capture (Spec 031b)', () => {
     await expect(page.getByText('Learner 11').first()).toBeVisible();
     await captureSizes(page, 'people', false, (w) => selectPaneUnder1024(page, w, 'People'));
   });
+
+  const SOCIAL_SCREENS = [
+    ['people-feed', '/people?tab=feed'],
+    ['people-suggested', '/people?tab=suggested'],
+    ['people-following', '/people?tab=following'],
+    ['people-followers', '/people?tab=followers'],
+    ['person', ''],
+    ['settings-sharing', '/settings#sharing'],
+  ] as const;
+  const SOCIAL_STATES = [
+    ['', filledSocialState],
+    ['-empty', emptySocialState],
+    ['-long', longSocialState],
+  ] as const;
+
+  for (const [screen, url] of SOCIAL_SCREENS) {
+    for (const [suffix, makeState] of SOCIAL_STATES) {
+      const name = `${screen}${suffix}`;
+      test(name, async ({ page }) => {
+        test.skip(!shouldRun(name));
+        await authenticateMock(page);
+        const state = makeState();
+        await installSocialMock(page, state);
+        await page.goto(url || `/people/${state.people[0].userId}`);
+        await expect(page.getByRole('main').getByRole('heading').first()).toBeVisible();
+        await expect(page.getByRole('main').locator('[aria-hidden="true"].space-y-4')).toHaveCount(0);
+        await captureSizes(page, name, true);
+      });
+    }
+  }
 });
 
 test.describe('Screenshots of the admin pages (Spec 056)', () => {
@@ -1009,6 +1046,77 @@ test.describe('Screenshots of the admin pages (Spec 056)', () => {
     await page.goto('/explore');
     await expect(page.getByRole('heading', { name: 'This account is suspended' })).toBeVisible();
     await captureSizes(page, 'suspended', true, undefined, ADMIN_SIZES);
+  });
+});
+
+test.describe('Screenshots of the question board (Spec 047)', () => {
+  test.skip(!SHOTS_DIR, 'Set SHOTS_DIR to capture screenshots');
+  const BOARD_SIZES = [
+    { width: 1440, height: 900 },
+    { width: 1024, height: 768 },
+    { width: 375, height: 812 },
+  ];
+
+  test.beforeEach(async ({ page }) => {
+    await disableAnimations(page);
+    await installMockApi(page);
+    await installFakeSocketIo(page);
+    await page.route('http://127.0.0.1:4999/api/auth/refresh', (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        headers: {
+          'access-control-allow-origin': 'http://127.0.0.1:3100',
+          'access-control-allow-credentials': 'true',
+        },
+        body: JSON.stringify({ ok: true, accessToken: 'shots-token', user: fixtureUser }),
+      }),
+    );
+  });
+
+  const PAGES = [
+    ['board', '/board'],
+    ['board-question', '/board/11111111-1111-4111-8111-111111111111'],
+    ['board-mine', '/board/mine'],
+  ] as const;
+
+  for (const [base, url] of PAGES) {
+    for (const [suffix, makeState] of [
+      ['', filledBoardState],
+      ['-empty', emptyBoardState],
+      ['-long', longBoardState],
+    ] as const) {
+      const name = `${base}${suffix}`;
+      test(name, async ({ page }) => {
+        test.skip(!shouldRun(name));
+        const state = makeState();
+        await installBoardMock(page, state);
+        await page.goto(url);
+        await expect(page.getByRole('main')).toBeVisible();
+        await expect(page.getByText('Loading questions.')).toHaveCount(0);
+        await expect(page.getByText('Loading question.')).toHaveCount(0);
+        await captureSizes(page, name, true, undefined, BOARD_SIZES);
+      });
+    }
+  }
+
+  test('board-publish', async ({ page }) => {
+    test.skip(!shouldRun('board-publish'));
+    await installBoardMock(page, filledBoardState());
+    await page.goto('/board/mine');
+    await page.getByRole('button', { name: 'Put on the board' }).first().click();
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await captureSizes(page, 'board-publish', false, undefined, BOARD_SIZES);
+  });
+
+  test('board-covered', async ({ page }) => {
+    test.skip(!shouldRun('board-covered'));
+    const state = filledBoardState();
+    state.questions = [state.questions[2]];
+    await installBoardMock(page, state);
+    await page.goto('/board');
+    await expect(page.getByText('Reported by several people.')).toBeVisible();
+    await captureSizes(page, 'board-covered', true, undefined, BOARD_SIZES);
   });
 });
 

@@ -33,6 +33,13 @@ const GENERAL: ErrorTexts = {
   ALREADY_MEMBER: 'This person is already in the group.',
   OWNER_MUST_HAND_OVER: 'Choose a new owner first.',
   NOTE_NOT_FOUND: 'This note is no longer there.',
+  QUESTION_NOT_FOUND: 'We could not find this question.',
+  ANSWER_NOT_FOUND: 'This answer is no longer there.',
+  ALREADY_ANSWERED: 'You cannot add another answer to this question.',
+  NOT_YOUR_ANSWER: 'You cannot delete this.',
+  CANNOT_FOLLOW: "You can't follow this person right now.",
+  FOLLOW_LIMIT: 'You follow 500 people, the most possible. Unfollow someone first.',
+  USER_NOT_FOUND: 'We could not find this person.',
   INTERNAL: 'Something went wrong on our side. Please try again.',
 };
 

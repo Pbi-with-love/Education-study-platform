@@ -25,6 +25,8 @@ import {
   fixtureUserMetrics,
   fixtureUserProfile,
 } from './fixtures';
+import { defaultBoardRoutes } from './board';
+import { defaultSocialRoutes } from './social';
 
 export const ROOM_PATH = '/rooms/dsa-graph-sprint';
 
@@ -50,6 +52,8 @@ export function installAppStub() {
     'POST /api/rooms/room-1/join': { status: 200, body: fixtureJoinResponse },
     'POST /api/rooms/room-1/leave': { status: 200, body: { ok: true, message: 'Left.' } },
     'GET /api/sessions/session-1/summary': { status: 200, body: fixtureSessionSummary },
+    ...defaultSocialRoutes,
+    ...defaultBoardRoutes,
   });
 }
 

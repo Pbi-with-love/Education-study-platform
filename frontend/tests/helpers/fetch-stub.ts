@@ -58,6 +58,7 @@ const defaultRoutes: Record<string, RouteHandler> = {
         group_session_started: true,
         group_invited: true,
         note_public_asked: true,
+        board_question_answered: true,
       },
     },
   },
@@ -72,6 +73,7 @@ const defaultRoutes: Record<string, RouteHandler> = {
         group_session_started: true,
         group_invited: true,
         note_public_asked: true,
+        board_question_answered: true,
         ...(typeof req.jsonBody === 'object' && req.jsonBody !== null
           ? (req.jsonBody as Record<string, boolean>)
           : {}),

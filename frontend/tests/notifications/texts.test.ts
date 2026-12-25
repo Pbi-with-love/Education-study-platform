@@ -176,9 +176,25 @@ describe('describeNotification', () => {
       toast: true,
     });
 
+    const boardAnswered = describeNotification(
+      makeNotification({
+        type: 'board_question_answered',
+        actor: ACTOR,
+        room: null,
+        group: null,
+        boardQuestionId: 'q-board-1',
+      }),
+    );
+    expect(boardAnswered).toEqual({
+      text: 'Sam Rivera answered your question on the board.',
+      href: '/board/q-board-1',
+      icon: 'question_answered',
+      toast: false,
+    });
+
     const futureType: Notification = {
       ...makeNotification({ actor: ACTOR, room: ROOM, group: GROUP }),
-      type: 'board_question_answered' as NotificationType,
+      type: 'future_unknown_type' as NotificationType,
     };
     const future = describeNotification(futureType);
     expect(future).toEqual({
@@ -189,7 +205,7 @@ describe('describeNotification', () => {
     });
   });
 
-  it('lists the six notification setting types with exact labels', () => {
+  it('lists the seven notification setting types with exact labels', () => {
     expect(NOTIFICATION_SETTING_ITEMS).toEqual([
       { type: 'mention', label: 'Someone mentions me' },
       { type: 'question_answered', label: 'Someone answers my question' },
@@ -197,6 +213,7 @@ describe('describeNotification', () => {
       { type: 'group_session_started', label: 'A group of mine starts studying' },
       { type: 'group_invited', label: 'Someone invites me to a group' },
       { type: 'note_public_asked', label: 'Someone asks to make my words public' },
+      { type: 'board_question_answered', label: 'Someone answers my question on the board' },
     ]);
   });
 

@@ -7,9 +7,9 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '../../components/ui/ta
 import {
   CLOSE_ROOM,
   CloseRoomDialog,
+  hideWarningFor,
   ListFrame,
   LoadMore,
-  QUESTION_HIDE_WARNING,
   REPORT_COMMANDS,
   ReportList,
   reportedText,
@@ -106,11 +106,10 @@ const Reports: React.FC = () => {
       <ReasonDialog
         open={dialog.open && action !== 'suspend' && action !== 'closeRoom'}
         title={command.title}
-        text={
-          textCommand === 'hide' && report?.targetType === 'question'
-            ? [...command.text, QUESTION_HIDE_WARNING]
-            : command.text
-        }
+        text={(() => {
+          const warning = textCommand === 'hide' ? hideWarningFor(report?.targetType) : null;
+          return warning ? [...command.text, warning] : command.text;
+        })()}
         label={command.label}
         confirmLabel={command.confirmLabel}
         busyLabel={command.busyLabel}

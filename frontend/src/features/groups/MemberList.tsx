@@ -3,6 +3,7 @@ import { UserPlus, Users } from 'lucide-react';
 import type { Group, GroupRole } from '@nexus/contracts';
 import { Button } from '../../components/ui/button';
 import { Card } from '../../components/ui/card';
+import { PersonLink } from '../../components/ui/person-link';
 import { ActionsMenu } from '../chat';
 import { BlockTitle } from './parts';
 import { PersonAvatar } from './PersonAvatar';
@@ -79,7 +80,9 @@ export const MemberList: React.FC<MemberListProps> = ({
           <li key={member.userId} className="flex items-center gap-3 py-3 first:pt-0 last:pb-0">
             <PersonAvatar person={member} />
             <div className="min-w-0 flex-1">
-              <p className="break-words text-sm font-bold text-fg">{member.displayName}</p>
+              <p className="text-sm">
+                <PersonLink userId={member.userId} name={member.displayName} />
+              </p>
               {note && <p className="text-xs text-fg-muted">{note}</p>}
             </div>
             <ActionsMenu

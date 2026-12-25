@@ -369,7 +369,13 @@ describe('Notes page /notes (Spec 041)', () => {
 
     renderAt('/notes?tab=public');
     expect(await screen.findByText('Someone else public note.')).toBeInTheDocument();
-    expect(screen.getAllByText('Pinned by Maya Chen')).toHaveLength(2);
+    // Maya is also a contributor here: take the pinner lines only.
+    expect(
+      screen
+        .getAllByRole('link', { name: 'Maya Chen' })
+        .map((link) => link.closest('p')?.textContent)
+        .filter((line) => line?.startsWith('Pinned by')),
+    ).toEqual(['Pinned by Maya Chen', 'Pinned by Maya Chen']);
 
     // Other's public note -> Report with exact privacy text
     const otherCard = document.querySelector<HTMLElement>('[data-note-id="pub-other"]')!;

@@ -66,6 +66,9 @@ describe('Notification settings on /settings (Spec 040)', () => {
     expect(
       screen.getByRole('switch', { name: 'Someone asks to make my words public' }),
     ).toHaveAttribute('aria-checked', 'true');
+    expect(
+      screen.getByRole('switch', { name: 'Someone answers my question on the board' }),
+    ).toHaveAttribute('aria-checked', 'true');
   });
 
   it('marks a switch busy while saving, ignores double click, and shows the server value', async () => {

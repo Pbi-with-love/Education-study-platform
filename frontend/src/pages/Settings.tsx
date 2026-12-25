@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation } from 'react-router';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useIsFetching, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Page, PageHeader } from '../components/layout/Page';
 import { Button } from '../components/ui/button';
 import { Card } from '../components/ui/card';
@@ -13,6 +13,7 @@ import {
 } from '../features/onboarding';
 import { LoadFailed } from '../features/progress';
 import { DataSection, DeleteAccountDialog } from '../features/settings';
+import { SharingSettings } from '../features/social';
 import { errorText } from '../lib/errors';
 import { exportData } from '../services/accountService';
 import { topicsQueryOptions, onboardingQueryOptions } from '../services/queries';
@@ -63,14 +64,19 @@ export default function Settings({ onDeleteAccount }: SettingsProps) {
     };
   }, []);
 
+  // The sections above grow while they load: scroll again until nothing is loading any more.
+  const fetching = useIsFetching();
+  const settledHashRef = useRef('');
   useEffect(() => {
-    if (location.hash !== '#notifications') return;
-    const section = document.getElementById('notifications');
+    if (location.hash !== '#notifications' && location.hash !== '#sharing') return;
+    if (settledHashRef.current === location.hash) return;
+    if (queryClient.isFetching() === 0) settledHashRef.current = location.hash;
+    const section = document.getElementById(location.hash.slice(1));
     if (section && typeof section.scrollIntoView === 'function') {
       const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
       section.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' });
     }
-  }, [location.hash]);
+  }, [location.hash, fetching, queryClient]);
 
   const mergedTopics = useMemo(
     () => mergeTopicOptions(topicsQuery.data?.topics, onboardingQuery.data?.onboarding.topics),
@@ -221,6 +227,8 @@ export default function Settings({ onDeleteAccount }: SettingsProps) {
         </section>
 
         <NotificationSettings />
+
+        <SharingSettings />
 
         <section className="grid grid-cols-1 lg:grid-cols-[352px_1fr] gap-4 lg:gap-6 items-start">
           <div>

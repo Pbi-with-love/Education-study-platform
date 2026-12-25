@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router';
 import { AlertCircle, Loader2 } from 'lucide-react';
 import type { Note } from '@nexus/contracts';
 import { Button } from '../../components/ui/button';
@@ -177,9 +178,24 @@ export const MyNotes: React.FC<MyNotesProps> = ({ myUserId }) => {
   const noteIdSet = new Set(notes.map((n) => n.id));
   const showListGoneError = goneError && !noteIdSet.has(goneError.noteId);
 
+  const boardLinkRow = (
+    <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-fg-muted">
+      <p className="max-w-prose">
+        A question found no answer? After the session, the person who asked can put it on the board.
+      </p>
+      <Link
+        to="/board/mine"
+        className="inline-flex min-h-11 items-center rounded-xl px-2 font-bold text-primary hover:bg-primary-tint active:bg-primary-tint-active shrink-0"
+      >
+        My questions
+      </Link>
+    </div>
+  );
+
   if (notes.length === 0) {
     return (
       <div className="space-y-4">
+        {boardLinkRow}
         {showListGoneError && (
           <div
             role="alert"
@@ -200,6 +216,7 @@ export const MyNotes: React.FC<MyNotesProps> = ({ myUserId }) => {
 
   return (
     <div ref={listRef} tabIndex={-1} className="space-y-4">
+      {boardLinkRow}
       {showListGoneError && (
         <div
           role="alert"

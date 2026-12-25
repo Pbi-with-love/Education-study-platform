@@ -9,14 +9,19 @@ import { errorText } from '../lib/errors';
 import type { HttpError } from '../lib/http';
 import { clearPreferences, getPreference } from '../lib/preferences';
 import { deleteAccount } from '../services/accountService';
+import Board from '../pages/Board';
+import BoardQuestion from '../pages/BoardQuestion';
 import Dashboard from '../pages/Dashboard';
 import Explore from '../pages/Explore';
 import Group from '../pages/Group';
 import Groups from '../pages/Groups';
 import Landing from '../pages/Landing';
 import Login from '../pages/Login';
+import MyQuestions from '../pages/MyQuestions';
 import Notes from '../pages/Notes';
 import Onboarding from '../pages/Onboarding';
+import People from '../pages/People';
+import Person from '../pages/Person';
 import Profile from '../pages/Profile';
 import SessionSummary from '../pages/SessionSummary';
 import Settings from '../pages/Settings';
@@ -190,6 +195,7 @@ const ProfileRoute: React.FC = () => {
       onOpenSettings={() => navigate('/settings')}
       onOpenNotes={() => navigate('/notes')}
       onOpenAdmin={currentUser?.role === 'admin' ? () => void navigate('/admin') : undefined}
+      onOpenPeople={() => navigate('/people')}
     />
   );
 };
@@ -199,6 +205,25 @@ const NotesRoute: React.FC = () => {
   return (
     <Notes
       myUserId={currentUser?.id ?? ''}
+      myDisplayName={currentUser?.displayName || currentUser?.username || 'Deleted user'}
+    />
+  );
+};
+
+const PeopleRoute: React.FC = () => {
+  const { currentUser } = useSession();
+  return <People myUserId={currentUser?.id ?? ''} />;
+};
+
+const PersonRoute: React.FC = () => {
+  const { userId = '' } = useParams();
+  return <Person userId={userId} />;
+};
+
+const MyQuestionsRoute: React.FC = () => {
+  const { currentUser } = useSession();
+  return (
+    <MyQuestions
       myDisplayName={currentUser?.displayName || currentUser?.username || 'Deleted user'}
     />
   );
@@ -386,6 +411,11 @@ export const AppRouter: React.FC = () => (
         <Route path="/groups" element={<GroupsRoute />} />
         <Route path="/groups/:groupId" element={<GroupRoute />} />
         <Route path="/notes" element={<NotesRoute />} />
+        <Route path="/people" element={<PeopleRoute />} />
+        <Route path="/people/:userId" element={<PersonRoute />} />
+        <Route path="/board" element={<Board />} />
+        <Route path="/board/mine" element={<MyQuestionsRoute />} />
+        <Route path="/board/:id" element={<BoardQuestion />} />
         <Route path="/rooms" element={null} />
         <Route path="/rooms/:roomId" element={null} />
       </Route>

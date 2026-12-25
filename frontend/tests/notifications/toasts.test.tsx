@@ -282,7 +282,7 @@ describe('Notification toasts and privacy (Spec 040)', () => {
       pool.live,
       makeNotification({
         id: 'priv-unknown',
-        type: 'board_question_answered' as NotificationType,
+        type: 'future_unknown_type' as NotificationType,
         actor: ACTOR,
         room: ROOM,
       }),
