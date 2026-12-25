@@ -8,7 +8,7 @@ import { Button } from '../components/ui/button';
 import { ConfirmDialog, type ConfirmResult } from '../components/ui/confirm-dialog';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../components/ui/tabs';
 import { ReportDialog, type ContentAction, type ReportTarget } from '../features/chat';
-import { PinDialog, usePinNote, type PinTarget } from '../features/notes';
+import { GroupNotes, PinDialog, usePinNote, type PinTarget } from '../features/notes';
 import {
   GROUP_REPORT_PRIVACY_TEXT,
   GroupChat,
@@ -155,7 +155,9 @@ const MemberPage: React.FC<MemberPageProps> = ({
   const navigate = useNavigate();
   const submitPin = usePinNote();
   const [searchParams, setSearchParams] = useSearchParams();
-  const activeTab = searchParams.get('tab') === 'about' ? 'about' : 'chat';
+  const rawTab = searchParams.get('tab');
+  const activeTab: 'chat' | 'notes' | 'about' =
+    rawTab === 'notes' ? 'notes' : rawTab === 'about' ? 'about' : 'chat';
   const isDesktop = useMediaQuery('(min-width: 1024px)', true);
 
   const room = useQuery(groupRoomQueryOptions(groupId));
@@ -192,8 +194,8 @@ const MemberPage: React.FC<MemberPageProps> = ({
 
   function handleTabChange(next: string) {
     const nextParams = new URLSearchParams(searchParams);
-    if (next === 'about') {
-      nextParams.set('tab', 'about');
+    if (next === 'about' || next === 'notes') {
+      nextParams.set('tab', next);
     } else {
       nextParams.delete('tab');
     }
@@ -281,8 +283,8 @@ const MemberPage: React.FC<MemberPageProps> = ({
       lastOlderAddedCount={chat.lastOlderAddedCount}
       lastSession={lastSession.data?.lastSession}
       lastSessionStatus={partStatus(lastSession)}
-      isVisible={isDesktop || activeTab === 'chat'}
-      activeTab={activeTab}
+      isVisible={(isDesktop && activeTab !== 'notes') || activeTab === 'chat'}
+      activeTab={activeTab === 'about' ? 'about' : 'chat'}
       onRetry={chat.refetch}
       onRetryLastSession={() => void lastSession.refetch()}
       onLoadOlder={() => void chat.loadOlder()}
@@ -354,16 +356,34 @@ const MemberPage: React.FC<MemberPageProps> = ({
 
       {isDesktop ? (
         <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_352px]">
-          <div className="min-w-0">{chatNode}</div>
+          <div className="min-w-0">
+            <Tabs
+              value={activeTab === 'notes' ? 'notes' : 'chat'}
+              onValueChange={handleTabChange}
+            >
+              <TabsList className="mb-4">
+                <TabsTrigger value="chat">Chat</TabsTrigger>
+                <TabsTrigger value="notes">Notes</TabsTrigger>
+              </TabsList>
+              <TabsContent value="chat">{chatNode}</TabsContent>
+              <TabsContent value="notes">
+                {activeTab === 'notes' && <GroupNotes groupId={groupId} />}
+              </TabsContent>
+            </Tabs>
+          </div>
           {aboutNode}
         </div>
       ) : (
         <Tabs value={activeTab} onValueChange={handleTabChange}>
           <TabsList className="mb-4 w-full">
             <TabsTrigger value="chat">Chat</TabsTrigger>
+            <TabsTrigger value="notes">Notes</TabsTrigger>
             <TabsTrigger value="about">About</TabsTrigger>
           </TabsList>
           <TabsContent value="chat">{chatNode}</TabsContent>
+          <TabsContent value="notes">
+            {activeTab === 'notes' && <GroupNotes groupId={groupId} />}
+          </TabsContent>
           <TabsContent value="about">{aboutNode}</TabsContent>
         </Tabs>
       )}

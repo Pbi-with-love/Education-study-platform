@@ -19,6 +19,7 @@ import {
   PUBLIC_NOTES_QUERY_KEY,
   aboutMeNotesQueryOptions,
   deleteNote,
+  groupNotesInfiniteQueryOptions,
   invalidateNoteLists,
   myNotesInfiniteQueryOptions,
   publicNotesInfiniteQueryOptions,
@@ -187,4 +188,20 @@ export function usePublicNotes() {
   );
 
   return { query, takeBack, submitReport };
+}
+
+export function useGroupNotes(groupId: string) {
+  const query = useInfiniteQuery(groupNotesInfiniteQueryOptions(groupId));
+
+  return {
+    notes: query.data?.pages.flatMap((page) => page.notes) ?? [],
+    isLoading: query.isLoading,
+    isError: query.isError,
+    isFetching: query.isFetching,
+    isFetchingNextPage: query.isFetchingNextPage,
+    hasNextPage: Boolean(query.hasNextPage),
+    error: query.error,
+    refetch: query.refetch,
+    fetchNextPage: query.fetchNextPage,
+  };
 }
