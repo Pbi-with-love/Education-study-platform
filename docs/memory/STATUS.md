@@ -4,7 +4,7 @@ Topic: Education Online
 
 ## In progress
 - 060 frontend assigned to Neon alongside 058 with separate files and port 3160. Resume details in HANDOFF.md. User requests a shared checkpoint by 5% remaining quota.
-- 058 Neon reports 27 new tests passing and 1481/1482 full unit tests. Approved the fixturePreview roomId override and a separate legacy Post label expectation outside frozen paths. Rerun and final gates pending.
+- 058 build 8071165 passed 1482/1482 units, lint, typecheck, build and browser tests (139 passed, 89 screenshot tests skipped). Neon captured 19 screenshots. Frozen paths unchanged. Independent Neon review task_329a31c8b8e5 pending.
 - 058 scope clarified with Neon. Session owns role changes. Mock CORS origins must match Playwright on port 3158 for the full suite.
 - 2026-12-25 — Astra took over at c1a772f. Spec 058 (d43c5f7) assigned to Neon and Hydrogen in task_7c75ff2edaa4. Verification pending. 20 of 34 insights complete.
 
