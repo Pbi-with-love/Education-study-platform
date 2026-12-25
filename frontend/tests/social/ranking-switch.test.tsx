@@ -51,7 +51,8 @@ it('uses only the server value, sends one request and rejects an older load', as
   await older.release();
   expect(toggle).toHaveAttribute('aria-checked', 'true');
   await readAfterWrite.release();
-  for (const other of screen.getAllByRole('switch').filter((element) => element !== toggle)) {
+  const sharing = within(toggle.closest('section')!);
+  for (const other of sharing.getAllByRole('switch').filter((element) => element !== toggle)) {
     expect(other).toHaveAttribute('aria-checked', 'false');
   }
 });
