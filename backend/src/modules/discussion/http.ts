@@ -1,4 +1,4 @@
-import { boardParamsSchema, boardPublishSchema, boardQuerySchema, boardAnswerSchema, boardAcceptSchema, socialQuerySchema } from '@nexus/contracts';
+import { createPostSchema, updatePostSchema, postsQuerySchema, boardParamsSchema, boardPublishSchema, boardQuerySchema, boardAnswerSchema, boardAcceptSchema, socialQuerySchema } from '@nexus/contracts';
 import type { createBoardService } from './board.ts';
 import { Router } from 'express';
 import { noteConsentSchema, noteParamsSchema, notesQuerySchema, pinNoteSchema, updateNoteSchema, groupParamsSchema, groupMessageSchema, groupMessageParamsSchema, emptyBodySchema, messagesQuerySchema, roomParamsSchema } from '@nexus/contracts';
@@ -7,6 +7,7 @@ import { route, validate } from '../../platform/http.ts';
 import type { DiscussionService } from './service.ts';
 import type { groupChat } from './groupChat.ts';
 import type { NoteService } from './notes.ts';
+import type { PostService } from './posts.ts';
 export function createRoomRoutes(service: DiscussionService) {
   const router = Router();
   router.get(
@@ -43,7 +44,7 @@ export function createNoteRoutes(notes: NoteService) {
   router.patch('/:noteId', validate(updateNoteSchema, noteParamsSchema), route(async (req, res) =>
     res.json(await notes.update(req.user.id, String(req.params.noteId), req.body))));
   router.put('/:noteId/consent', validate(noteConsentSchema, noteParamsSchema), route(async (req, res) =>
-    res.json(await notes.consent(req.user.id, String(req.params.noteId), req.body.agree))));
+    res.json(await notes.consent(req.user.id, String(req.params.noteId), req.body.agree, req.body.postVersion))));
   router.delete('/:noteId', validate(emptyBodySchema, noteParamsSchema), route(async (req, res) =>
     res.json(await notes.remove(req.user.id, String(req.params.noteId)))));
   return router;
@@ -102,5 +103,31 @@ export function createBoardRoutes(board: ReturnType<typeof createBoardService>) 
     await board.remove(req.user.id,req.params.id);
     res.json({ok:true});
   }));
+  return router;
+}
+
+export function createPostRoutes(posts: PostService) {
+  const router = Router();
+  const byId = validate(emptyBodySchema, boardParamsSchema);
+  router.get('/', route(async (req, res) => {
+    const query = postsQuerySchema.safeParse(req.query);
+    if (!query.success) throw new AppError('INVALID_INPUT');
+    res.json({ ok: true, ...await posts.list(req.user.id, query.data) });
+  }));
+  router.post('/', validate(createPostSchema), route(async (req, res) =>
+    res.status(201).json({ ok: true, post: await posts.create(req.user.id, req.body) })));
+  router.get('/notable', route(async (_req, res) => res.json({ ok: true, posts: await posts.notable() })));
+  router.get('/:id', byId, route(async (req, res) =>
+    res.json({ ok: true, post: await posts.read(req.user.id, String(req.params.id)) })));
+  router.patch('/:id', validate(updatePostSchema, boardParamsSchema), route(async (req, res) =>
+    res.json({ ok: true, post: await posts.edit(req.user.id, String(req.params.id), req.body) })));
+  router.delete('/:id', byId, route(async (req, res) => {
+    await posts.erase(req.user.id, String(req.params.id));
+    res.json({ ok: true });
+  }));
+  router.put('/:id/helpful', byId, route(async (req, res) =>
+    res.json({ ok: true, ...await posts.mark(req.user.id, String(req.params.id)) })));
+  router.delete('/:id/helpful', byId, route(async (req, res) =>
+    res.json({ ok: true, ...await posts.unmark(req.user.id, String(req.params.id)) })));
   return router;
 }

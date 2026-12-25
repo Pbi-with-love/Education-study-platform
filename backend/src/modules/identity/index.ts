@@ -4,7 +4,8 @@ import type { config as settings } from '../../platform/config.ts';
 import { createOnboardingService, type ActiveTopics } from './onboarding.ts';
 import { createTokens } from './tokens.ts';
 import { createHttp } from './http.ts';
-import { createAuthRepository } from './repository.ts';
+import { accountAge, createAuthRepository } from './repository.ts';
+import { isEstablished } from './policy.ts';
 import { assertUsable, createAuthService } from './service.ts';
 import { createProfileService } from './profile.ts';
 import { createPasswords } from './passwords.ts';
@@ -70,4 +71,8 @@ export function createIdentityModule({
 export type Identity = ReturnType<typeof createIdentityModule>;
 export type OwnProfile = Awaited<ReturnType<Identity['ownProfile']>>;
 export { suspensionTarget, setSuspension, lockAdmins, countAdmins, systemRole, setSystemRole, findUsers, accountByEmail } from './repository.ts';
-export { accountCreatedAt } from './repository.ts';
+export { isEstablished } from './policy.ts';
+export async function countsAsEstablished(userId: string, tx: Database) {
+  const { createdAt, now } = await accountAge(userId, tx);
+  return isEstablished(createdAt, now);
+}

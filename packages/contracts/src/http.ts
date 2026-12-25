@@ -388,7 +388,7 @@ export interface OnboardingResponse {
 }
 
 export const deleteAccountSchema = z.object({ password: z.string().min(1) });
-const noBoardTarget = { boardQuestionId: z.never().optional(), boardAnswerId: z.never().optional() };
+const noBoardTarget = { boardQuestionId: z.never().optional(), boardAnswerId: z.never().optional(), postId: z.never().optional() };
 const roomReport = roomParamsSchema.extend({
   ...noBoardTarget,
   groupId: z.never().optional(),
@@ -410,7 +410,9 @@ const boardReportSchema = z.union([
   z.strictObject({ boardAnswerId: z.guid().toLowerCase(), reason: roomReport.shape.reason }),
 ]);
 export type BoardReportPayload = z.infer<typeof boardReportSchema>;
-export const reportSchema = z.union([targetReportSchema, noteReportSchema, boardReportSchema]);
+const postReportSchema = z.strictObject({ postId: z.guid().toLowerCase(), reason: roomReport.shape.reason });
+export type PostReportPayload = z.infer<typeof postReportSchema>;
+export const reportSchema = z.union([targetReportSchema, noteReportSchema, boardReportSchema, postReportSchema]);
 export type ReportPayload = z.infer<typeof targetReportSchema>;
 export type NoteReportPayload = z.infer<typeof noteReportSchema>;
 export interface ReportResponse { ok: true }
@@ -509,7 +511,7 @@ export type AdminUsersQuery = z.infer<typeof adminUsersQuerySchema>;
 export type AdminHandle = z.infer<typeof adminHandleSchema>;
 export type BoardTarget = 'board_question' | 'board_answer';
 export type AdminReport = Omit<RoomReportsResponse['reports'][number], 'targetType'> & {
-  targetType: ReportPayload['targetType'] | BoardTarget;
+  targetType: ReportPayload['targetType'] | BoardTarget | 'post';
   status: AdminReportsQuery['status'];
   contentState: 'visible' | 'hidden' | 'gone' | null;
   group: { id: string; name: string } | null;
@@ -521,7 +523,7 @@ export type AdminReport = Omit<RoomReportsResponse['reports'][number], 'targetTy
 export interface AdminUser { person: Person; role: SystemRole; createdAt: string; suspension: { until: string | null } | null }
 export interface AdminAction {
   id: string; action: 'role.grant'|'role.revoke'|'report.resolve'|'report.dismiss'|'content.hide'|'content.restore'|'room.close'|'user.suspend'|'user.lift'|'room.enter';
-  actor: Person | null; targetType: 'user'|'room'|'report'|'message'|'question'|BoardTarget; targetId: string | null;
+  actor: Person | null; targetType: 'user'|'room'|'report'|'message'|'question'|'post'|BoardTarget; targetId: string | null;
   targetUser: Person | null; reportId: string | null; reason: string; createdAt: string; expiresAt: string | null;
 }
 export type NotificationType = 'mention' | 'question_answered' | 'answer_accepted' | 'group_session_started' | 'group_invited'
@@ -597,7 +599,7 @@ export const pinNoteSchema = z.object({ messageId: z.guid().toLowerCase(), share
 export type PinNotePayload = z.infer<typeof pinNoteSchema>;
 export const updateNoteSchema = z.union([z.strictObject({ share: noteShare }), z.strictObject({ public: z.boolean() })]);
 export type UpdateNotePayload = z.infer<typeof updateNoteSchema>;
-export const noteConsentSchema = z.object({ agree: z.boolean() });
+export const noteConsentSchema = z.object({ agree: z.boolean(), postVersion: z.number().int().optional() });
 export const noteParamsSchema = z.object({ noteId: z.guid('Invalid noteId.').toLowerCase() });
 export const notesQuerySchema = z.object({ before: z.guid().toLowerCase().optional() });
 export type NoteStatus = 'none' | 'asked' | 'agreed' | 'declined';
@@ -645,6 +647,7 @@ export type FeedItem = { id: string; at: string; person: Person } & (
   | { kind: 'goals'; count: number }
   | { kind: 'achievements'; code: string; name: string; rarity: string }
   | { kind: 'notes'; note: PublicNote; post: null }
+  | { kind: 'notes'; note: null; post: PostCard }
 );
 export interface SharingResponse { ok: true; sharing: Sharing }
 export interface SocialProfileResponse { ok: true; profile: SocialProfile }
@@ -694,6 +697,27 @@ export interface PublishableQuestion {
 }
 export interface BoardQuestionsResponse { ok: true; questions: BoardQuestion[]; nextCursor: string | null }
 export interface BoardDetailResponse { ok: true; question: BoardQuestion; answers: BoardAnswer[]; nextCursor: string | null }
+
+const postNotes = z.array(z.guid().toLowerCase()).min(1).max(10).refine(ids => new Set(ids).size === ids.length);
+export const createPostSchema = z.strictObject({ title: boardText(120), body: boardText(10000), noteIds: postNotes });
+export const updatePostSchema = createPostSchema.partial().refine(value => Object.keys(value).length > 0);
+export const postsQuerySchema = socialQuerySchema.extend({ mine: z.literal('true').optional() });
+export type CreatePostPayload = z.infer<typeof createPostSchema>;
+export type UpdatePostPayload = z.infer<typeof updatePostSchema>;
+export type PostsQuery = z.infer<typeof postsQuerySchema>;
+export interface PostCard {
+  id: string; title: string; excerpt: string; author: Person; publishedAt: string; editedAt: string | null;
+  helpfulCount: number; isCovered: boolean;
+}
+export type Post = Omit<PostCard, 'excerpt'> & {
+  body: string; version: number; quotes: PublicNote[]; notes: Note[] | null; isMarked: boolean; canMark: boolean;
+};
+export interface PostResponse { ok: true; post: Post }
+export interface PostsResponse { ok: true; posts: PostCard[]; nextCursor: string | null }
+export interface NotablePostsResponse { ok: true; posts: PostCard[] }
+export type PostMarkResponse =
+  | { ok: true; isMarked: true; isCounted: boolean; helpfulCount: number }
+  | { ok: true; isMarked: false; helpfulCount: number };
 export const rankingSwitchSchema = z.strictObject({ on: z.boolean() });
 export interface Ranking {
   on: boolean;

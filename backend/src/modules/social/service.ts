@@ -150,7 +150,10 @@ export function createService(repo: Repository, { identity, rooms, sessions, dis
         case 'goals': items.push({...common,kind,count: row.count}); break;
         case 'achievements': items.push({...common,kind,code: row.code,name: row.name,rarity: row.rarity}); break;
         case 'notes':
-          if (profiles.has(row.senderId)) items.push({...common,kind,note: row.render(profiles),post: null});
+          if (profiles.has(row.senderId)) {
+            const {note,post} = row.render(profiles);
+            items.push(note ? {...common,kind,note,post:null} : {...common,kind,note:null,post:post!});
+          }
       }
     }
     return { ok: true, items, nextCursor: page.nextCursor };
