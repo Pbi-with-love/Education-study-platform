@@ -179,7 +179,7 @@ describe('Spec 039 review round 1 — Group C coverage', () => {
 
     // First older load fails -> shows error & Try again
     await user.click(screen.getByRole('button', { name: 'Load older messages' }));
-    expect(await screen.findByText('We could not load older messages.')).toBeInTheDocument();
+    expect(await screen.findByText('We could not load older messages.', { selector: 'p' })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Try again' }));
     expect(await screen.findByText('Page 1 older')).toBeInTheDocument();
 
