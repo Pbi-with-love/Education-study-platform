@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest';
 import {
+  boardPublishSchema, boardAnswerSchema, boardAcceptSchema,
   sharingSchema, buddySwitchSchema,
   adminReportsQuerySchema, adminUsersQuerySchema, adminActionsQuerySchema, adminRoomsQuerySchema,
   adminSuspensionSchema, adminHandleSchema, adminContentSchema, adminRoleSchema, adminReasonSchema,
@@ -16,7 +17,15 @@ const credentials = { email: 'a', password: '12345678' };
 const ticks = { showName: false, badges: ['first_room'], studyMinutes: false, focusMinutes: false, streakDays: false };
 const share = { name: null, badges: [{ name: 'a', description: 'b', rarity: 'common' }],
   studyMinutes: 1, focusMinutes: null, streakDays: null, asOf: '2026-12-25' };
+const publish = { questionId: crypto.randomUUID(), topicId: crypto.randomUUID(), body: 'why' };
 const http = [
+  ['publish', boardPublishSchema, publish, { ...publish, isAnonymous: false }],
+  ['publish length', boardPublishSchema, { ...publish, body: 'x'.repeat(1000) }, { ...publish, body: 'x'.repeat(1001) }],
+  ['board answer', boardAnswerSchema, { body: 'x'.repeat(4000) }, { body: 'x'.repeat(4001) }],
+  ['board accept', boardAcceptSchema, { answerId: crypto.randomUUID() }, { answerId: 'x' }],
+  ['board question report', reportSchema, { boardQuestionId: crypto.randomUUID(), reason: 'x' }, { reason: 'x' }],
+  ['board answer report', reportSchema, { boardAnswerId: crypto.randomUUID(), reason: 'x' },
+    { boardAnswerId: crypto.randomUUID(), boardQuestionId: crypto.randomUUID(), reason: 'x' }],
   ['buddy switch', buddySwitchSchema, { on: true }, { on: 1 }],
   ['buddy strict', buddySwitchSchema, { on: false }, { on: true, extra: true }],
   ['buddy required', buddySwitchSchema, { on: false }, {}],

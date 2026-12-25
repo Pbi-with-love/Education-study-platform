@@ -23,6 +23,7 @@ const owners: Record<string, string> = {
   pomodoro_segments: 'sessions',
   pomodoro_cycles: 'sessions',
   questions: 'discussion',
+  board_questions: 'discussion', board_answers: 'discussion',
   question_votes: 'discussion',
   message_mentions: 'discussion',
   room_messages: 'discussion',
