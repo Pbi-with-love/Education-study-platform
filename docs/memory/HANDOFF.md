@@ -1,33 +1,21 @@
 # Handover: what is left, in order
 Writer: the lead of the moment (Claude Opus or Astra). A new lead starts here. How to work: `docs/agents/astra-lead.md` (Codex flow) or `CLAUDE.md`.
 
-## State (2026-12-25, 17:45 Helsinki): CLAUDE LEADS AGAIN
-- **The user moved the lead back to Claude Opus (17:3x).** Opus thinks, writes specs and reviews; Codex Sol builds; goal 27 insights, then stop (`CLAUDE.md`, "Now"). Astra: do not merge, commit or start workers unless the user starts you as lead again.
-- Merged: 058 (c9e2cb8), 059 (381ae48). 060 (de58de0, frontend units 1489 of 1489). Codex Sol builds 048, 053 and 054 at the same time since 17:45, each in its own worktree (Orca run `run_7fdd4bc0df06`, coordinator `term_07a28a23-7e2e-4bd6-91a4-18ee7a060e58`).
-- Orchestrator branch `Pbi-with-love/r1-foundation`. `main` is older (8d0dc67); push only when the user asks.
-- 20 of 34 insights are complete. All specs up to 052, and 055, 055b, 056 and 057, are merged, except the three frontend specs below. The live check of 046, 047 and 057 passed.
-- Last full run (batch of 045, 046, 047, 057): typecheck, lint, build and contracts pass. Backend 1365 of 1366 (`group-week.test.ts` timed out, passed alone). e2e 134 passed, 2 timeouts in `groups.spec.ts` (passed alone), 89 skipped. Frontend after the last merge: 1454 of 1455 (`tests/notifications/bell.test.tsx` failed once, passed alone). Probably load; watch these three.
-- Who builds: the user's start command for Astra decides. It said backend by Codex, frontend by Neon and Hydrogen (`docs/agents/fe.md`); without that, Sol builds both.
-- The user's demo runs on ports 3100 and 4100 with the database `education_online_demo`; it serves this worktree. One browser, server or test database per agent: never use another agent's.
+## State (2026-12-25, evening): GOAL REACHED, STOPPED
+- **27 of 34 insights are complete, merged and seen live. The user's stop is reached: start no spec, round or worker until the user says so.** Claude Opus is the lead (`CLAUDE.md`, "Now"); nothing is running.
+- Orchestrator branch `Pbi-with-love/r1-foundation`, not pushed. `main` is older (8d0dc67). All specs up to 060 are merged (048 f5668a4, 053 828dc09, 054 e995382 and 94e76e4, 060 de58de0).
+- Last results: typecheck, lint and build pass; contracts 126 of 126; frontend units 1620 of 1620; backend 1373 of 1373 (at 381ae48, unchanged since). Last whole e2e run: 162 passed, 100 skipped, 3 failed; the 3 are repaired and their files pass, the whole e2e suite was not run again.
+- Live check of 048, 053, 054 and 060: no fault. Set by SQL there and so not seen live: focus time from a real timer, the end of a 7-day challenge, the surprise draw.
+- The insight E7 counts without audience voting and AI judging, which are not built.
+- The user's demo: ports 3100 and 4100, database `education_online_demo`. Never use another agent's browser, server or test database.
+- `node_modules` of the merged worktrees up to 057 were removed to free the disk (`npm ci` brings them back).
 
-## Tasks
-1. **058 small faults from the live check and reviews (fe).** COMPLETE. Merged at HEAD after independent PASS. Race fix d7a7ad4 and regression test. Follow-up focused tests 26/26, full units 1482/1482, e2e 139 passed / 89 skipped, lint, typecheck and build passed. User asked to stop after recording this. Spec `docs/specs/058-fe-live-fixes.md` at `d43c5f7`. Neon and Hydrogen assigned in Orca run `run_40eabee71d91`, task `task_7c75ff2edaa4`. Build complete at 8071165 from base 751bfb4. Independent Neon review task_329a31c8b8e5 pending. Send fixes to ctx_ea1a591d7a58 on FAIL. After PASS merge and dispatch 048 on port 3148. The 19 untracked screenshots are in the worker worktree.
-   - Approved session.tsx for role loss and configurable e2e origins before test freeze. Use E2E_ORIGIN=http://127.0.0.1:3158 with the temporary config when verifying 058.
-   - Red commit 9882fca. Approved only the optional roomId override in the existing fixturePreview helper outside the red commit. Verify the second room ID and unchanged red test paths at review.
-   - Additional approval outside the red paths for one separate legacy test change. frontend/tests/admin/rules.test.ts:61 now expects Post for post. Verify the toString fallback still expects Text.
-   - `features/groups/GroupReportsDialog.tsx:91`: "Delete" is still offered after the message is gone, and a click does nothing visible.
-   - `features/groups` `GroupChat.tsx:233`, `pages/Group.tsx:337`: at 1440x900 the message field is about 23 px below the fold; from 768 to 1023 px an empty 64 px strip at the bottom.
-   - `features/notes/NoteCard.tsx:7`: dates follow the browser language in an English page. One shared helper (`formatDateLabel` in `features/social/rules.ts`).
-   - Admin: `pages/StudyRoom.tsx:114-122`: Back during the entry request still enters the room; "Look into this room" can be clicked again while joining, and each entry writes a log line. `app/AdminPages.tsx:19-22`: "Admin" stays if `/me` fails after giving up the role. A group message's report shows no place.
-   - From the last live check: the admin list calls a post report "Text" (`features/admin/rules.ts:64,82`); `SummaryView.tsx:39` has the same date fault as `NoteCard.tsx`; a board question with only an accepted answer shows the heading "Other answers" with nothing under it.
-   - Tests from the reviews of 039 and 056: listed in `STATUS.md` under "Later".
-2. **048 posts (fe):** `docs/specs/048-fe-posts.md`. Insight S15. Needs 045 and 047 (merged). An entry in "About me" with a post needs `postVersion` and its own text.
-3. **053 weekly goal, challenge, ranking (fe):** `docs/specs/053-fe-challenge-and-ranking.md`. Insights E7, S8. Runs beside 048 and 054.
-4. **054 study profile, desk, share links (fe):** `docs/specs/054-fe-study-profile.md`. Insights S5, S9, E8, E20. Runs beside 048 and 053. The text "This is your page" (046) must name the desk.
-5. **059 backend merged** at 381ae48. Independent Astra PASS on 2cd1b6e (71 tests and live two-client check). Sol post-merge backend and contracts task task_08413bcc6f05 uses education_online_test_059 and dedicated Redis 6459/9. Passed at 381ae48. Backend 1373/1373, contracts 126/126, lint and typechecks clean. Both dedicated stores retained. No rerun needed.
-   - **060 frontend** docs/specs/060-fe-room-authors.md (da7ebea) consumes room:authors-cleared. Build at 9cd069c with red 920ba119. Independent review PASS at task_5214d4af5ec0. All 1461 unit tests, lint, typecheck and build passed; full e2e review 139 passed, 89 skipped, 0 failed. 12 screenshots under artifacts/screenshots/060. Merged at de58de0.
-   - Later (backend, small, from the 048 spec): the consent carries `postVersion` but no post id, so a note that moves to another post with the same version while the dialog is open gets an "Agree" for a post nobody read. An optional `postId` closes it.
-6. **Live check** of 048, 053 and 054, then `STATUS.md`. Now 20; expected 21 after 048, 23 after 053, 27 after 054. 27 is the ceiling: E4, E10, E13, E14, E15, E16 and E18 need material, keys or decisions that do not exist.
+## Tasks (none may start without the user's yes)
+1. Backend folders: see "Waiting for the user".
+2. Consent for a quote carries `postVersion` but no post id: a note that moves to another post with the same version while the dialog is open gets an "Agree" for a post nobody read. An optional `postId` closes it (contract: requested).
+3. Long files: `features/room/state/{RoomProvider.tsx,roomReducer.ts,roomConnection.ts}`, `ActiveRoomView.tsx`, `discussion/repository.ts`, `rooms/service.ts`.
+4. The other small points: `STATUS.md` and `OVERNIGHT.md`, "Later".
+5. Not possible now, they need material, keys or decisions: E4, E10, E13, E14, E15, E16, E18.
 
 ## Waiting for the user (do not start)
 - Backend folders into `routes/ services/ repositories/ policies/ cache/` per module: the user must approve the tree first.
