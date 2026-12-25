@@ -12,3 +12,6 @@ export { LastSession } from './LastSession';
 export { MemberList, type GroupMember } from './MemberList';
 export { GreyLine, PartFailed, type PartStatus } from './parts';
 export { GroupSkeleton } from './GroupSkeleton';
+export { GroupDialogs } from './GroupDialogs';
+export { InviteDialog } from './InviteDialog';
+export { useGroupTools } from './useGroupTools';
