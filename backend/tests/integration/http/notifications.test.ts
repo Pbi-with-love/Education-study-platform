@@ -7,7 +7,7 @@ import { drain } from '../../helpers/events.ts';
 
 const url = '/api/notifications';
 const defaults = { mention: true, question_answered: true, answer_accepted: true,
-  group_session_started: true, group_invited: true, note_public_asked: true };
+  group_session_started: true, group_invited: true, note_public_asked: true, board_question_answered: true };
 const insert = async (who: Account, n: number, extra: { actor?: string; roomId?: string; groupId?: string } = {},
   type = 'mention') => (await db.query(
   `INSERT INTO notifications(user_id,type,actor_user_id,room_id,group_id,source_key,created_at)

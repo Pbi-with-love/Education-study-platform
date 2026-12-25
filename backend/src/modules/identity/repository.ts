@@ -349,3 +349,7 @@ export async function suspensionTarget(id: string, until: string | null, tx: Dat
 export function setSuspension(id: string, until: string | null, lift: boolean, tx: Database) {
   return tx.query('UPDATE users SET status=$2,suspended_until=$3 WHERE id=$1',[id,lift ? 'active' : 'suspended',until]);
 }
+
+export async function accountCreatedAt(userId: string, tx: Database) {
+  return (await tx.query<{ at: string }>('SELECT created_at::text AS at FROM users WHERE id=$1', [userId])).rows[0].at;
+}

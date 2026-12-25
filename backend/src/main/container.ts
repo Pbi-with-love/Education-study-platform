@@ -114,7 +114,10 @@ export function createContainer(config: typeof settings, stream?: DestinationStr
   const ticker = createTicker(logger);
   ticker.add('timer', 1000, sessions.timer);
   ticker.add('attendance', 10_000, sessions.attendance);
-  ticker.add('events', 1000, () => processEvents(pool, logger, eventHandlers));
+  ticker.add('events', 1000, async () => {
+    await processEvents(pool, logger, eventHandlers);
+    await notifications.deliverBoard();
+  });
   const queues = new Set<() => Promise<void>>();
   io.on('connection', (socket) => {
     const check = rooms.roleGuard(socket);
@@ -147,6 +150,7 @@ export function createContainer(config: typeof settings, stream?: DestinationStr
     publicShareRoutes: progress.publicShareRoutes,
     notificationRoutes: notifications.notificationRoutes,
     socialRoutes: social.routes,
+    boardRoutes: discussion.boardRoutes,
     noteRoutes: discussion.noteRoutes,
   });
   return {

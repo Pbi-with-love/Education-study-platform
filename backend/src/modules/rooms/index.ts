@@ -33,6 +33,13 @@ export function createRoomsModule({
     groupRoom, groupIdOf, groupRoomIds,
   } = service;
   return {
+    async listedTopicIds(ids: string[], tx?: Database) {
+      const { rows } = await (tx ? repo.within(tx) : repo).listTopics(ids);
+      return new Set(rows.map(row => row.id));
+    },
+    reportCounts(ids: string[], tx?: Database) {
+      return (tx ? repo.within(tx) : repo).reportCounts(ids);
+    },
     reportConnections(userId: string, tx?: Database, only?: string[] | null) {
       return (tx ? repo.within(tx) : repo).reportConnections(userId,only);
     },

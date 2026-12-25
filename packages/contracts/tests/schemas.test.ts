@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest';
 import {
+  boardPublishSchema, boardAnswerSchema, boardAcceptSchema,
   sharingSchema, buddySwitchSchema, rankingSwitchSchema,
   adminReportsQuerySchema, adminUsersQuerySchema, adminActionsQuerySchema, adminRoomsQuerySchema,
   adminSuspensionSchema, adminHandleSchema, adminContentSchema, adminRoleSchema, adminReasonSchema,
@@ -16,11 +17,19 @@ const credentials = { email: 'a', password: '12345678' };
 const ticks = { showName: false, badges: ['first_room'], studyMinutes: false, focusMinutes: false, streakDays: false };
 const share = { name: null, badges: [{ name: 'a', description: 'b', rarity: 'common' }],
   studyMinutes: 1, focusMinutes: null, streakDays: null, asOf: '2026-12-25' };
+const publish = { questionId: crypto.randomUUID(), topicId: crypto.randomUUID(), body: 'why' };
 const http = [
   ['desk slots', deskSchema, { slots: ['plant', null, null, null, null, null] }, { slots: [null] }],
   ['desk switches', deskSchema, { isVisible: true, surprisesOn: false }, { isVisible: 1 }],
   ['desk strict', deskSchema, { isVisible: false }, { isVisible: false, extra: true }],
   ['desk not empty', deskSchema, { surprisesOn: true }, {}],
+  ['publish', boardPublishSchema, publish, { ...publish, isAnonymous: false }],
+  ['publish length', boardPublishSchema, { ...publish, body: 'x'.repeat(1000) }, { ...publish, body: 'x'.repeat(1001) }],
+  ['board answer', boardAnswerSchema, { body: 'x'.repeat(4000) }, { body: 'x'.repeat(4001) }],
+  ['board accept', boardAcceptSchema, { answerId: crypto.randomUUID() }, { answerId: 'x' }],
+  ['board question report', reportSchema, { boardQuestionId: crypto.randomUUID(), reason: 'x' }, { reason: 'x' }],
+  ['board answer report', reportSchema, { boardAnswerId: crypto.randomUUID(), reason: 'x' },
+    { boardAnswerId: crypto.randomUUID(), boardQuestionId: crypto.randomUUID(), reason: 'x' }],
   ['ranking switch', rankingSwitchSchema, { on: true }, { on: 1 }],
   ['ranking strict', rankingSwitchSchema, { on: false }, { on: true, extra: true }],
   ['ranking required', rankingSwitchSchema, { on: false }, {}],

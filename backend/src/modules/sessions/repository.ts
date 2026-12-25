@@ -56,6 +56,10 @@ const togetherPairs = (end: string, where: string) => `person AS (
 
 function methods(db: Database) {
   return {
+    async openSessionIds(ids: string[]) {
+      const { rows } = await db.query<{ id: string }>('SELECT id FROM room_sessions WHERE id=ANY($1) AND ended_at IS NULL', [ids]);
+      return new Set(rows.map(row => row.id));
+    },
     async completedFocus(people: {userId: string; since: string}[], from: Date, to: Date) {
       // Assign overlapping time to the earliest cycle-end day, including across midnight.
       return (await db.query<{userId: string; day: string; seconds: number}>(`
