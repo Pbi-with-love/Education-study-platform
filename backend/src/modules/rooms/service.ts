@@ -25,6 +25,7 @@ export type RoomSessions = {
     phase: RoomPhase | null; timer: PomodoroState | null; serverTime: number;
   }>;
   liveRooms(tx?: Database): Promise<LiveRooms>;
+  watching(roomId: string, userId: string): boolean;
 };
 // A room whose host deleted their account has none.
 const nameHost = (hostId: string | null, profile?: { displayName: string | null }) =>

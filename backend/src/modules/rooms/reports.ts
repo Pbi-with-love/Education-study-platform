@@ -18,7 +18,8 @@ function failure(error: unknown): never {
 }
 
 export function createReportService(repo: RoomRepository, identity: Pick<Identity, 'requireAccount' | 'publicProfiles'>,
-  reportedContent: ReportedContent, groups: Pick<Groups, 'isMember'|'lock'|'requireMember'>) {
+  reportedContent: ReportedContent, groups: Pick<Groups, 'isMember'|'lock'|'requireMember'>,
+  watching: (roomId: string, userId: string) => boolean) {
   const allow = slidingWindow(10, 10 * 60_000);
 
   function create(userId: string, input: ReportPayload) {
@@ -35,7 +36,7 @@ export function createReportService(repo: RoomRepository, identity: Pick<Identit
         await identity.requireAccount(userId, tx);
         const member = (await client.membership(roomId, userId)).rows[0];
         const inGroup = !!room?.group_id && await groups.isMember(room.group_id, userId, tx);
-        const denial = canReport(room, userId, member?.member_status, inGroup);
+        const denial = canReport(room, userId, member?.member_status, inGroup, watching(roomId, userId));
         if (denial) throw entryError(denial);
       }
       let reported: string | null = targetId;
