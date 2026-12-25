@@ -50,12 +50,12 @@ export const PinnedSession: React.FC<PinnedSessionProps> = ({
   const { goalsDone, goalsTotal, questions, participants, guestCount } = lastSession;
 
   return (
-    <div className="shrink-0 border-b border-line bg-surface-2 px-4 py-2">
+    <div className="shrink-0 border-b border-line bg-surface-2 px-3 sm:px-4 py-2">
       <button
         type="button"
         aria-expanded={open}
         onClick={() => setOpen((prev) => !prev)}
-        className="flex min-h-11 w-full items-center justify-between gap-2 rounded-xl text-left text-sm font-bold text-fg enabled:hover:text-primary"
+        className="flex min-h-11 w-full items-center justify-between gap-2 rounded-xl text-left text-xs sm:text-sm font-bold text-fg enabled:hover:text-primary"
       >
         <span className="flex min-w-0 items-center gap-2">
           <Clock size={16} className="shrink-0 text-accent" aria-hidden="true" />

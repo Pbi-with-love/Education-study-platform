@@ -215,7 +215,7 @@ export const GroupChat: React.FC<GroupChatProps> = ({
   return (
     <section
       aria-label="Group chat"
-      className="bg-surface-1 border border-line rounded-2xl flex flex-col overflow-hidden h-[calc(100dvh-280px)] min-h-[400px] lg:h-[calc(100dvh-260px)] lg:min-h-[440px] lg:max-h-[760px]"
+      className="bg-surface-1 border border-line rounded-2xl flex flex-col overflow-hidden h-[calc(100dvh-340px)] min-h-[340px] lg:h-[calc(100dvh-260px)] lg:min-h-[440px] lg:max-h-[760px]"
     >
       <PinnedSession
         lastSession={lastSession}
