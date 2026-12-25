@@ -26,7 +26,9 @@ export function RadioRows({
       {options.map((option) => (
         <label
           key={option.value}
-          className="min-h-11 flex items-start gap-2 px-3 py-2 rounded-xl bg-surface-2 text-fg has-[:checked]:bg-surface-2"
+          className={`min-h-11 flex ${
+            option.help ? 'items-start' : 'items-center'
+          } gap-2 px-3 py-2 rounded-xl text-fg transition-colors duration-[var(--duration-interact)] ease-[var(--ease-interact)] hover:bg-surface-2/60 has-[:checked]:bg-surface-2`}
         >
           <input
             type="radio"
@@ -35,7 +37,7 @@ export function RadioRows({
             checked={value === option.value}
             disabled={disabled}
             onChange={() => onChange(option.value)}
-            className="accent-primary mt-1"
+            className={option.help ? 'accent-primary mt-1 shrink-0' : 'accent-primary shrink-0'}
           />
           <span className="min-w-0">
             <span className="block text-sm font-bold">{option.label}</span>

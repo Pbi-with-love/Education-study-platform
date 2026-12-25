@@ -113,7 +113,7 @@ export function CreateRoomForm({
         />
       </div>
 
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-[minmax(0,1fr)_96px] gap-3">
         <div>
           <Label htmlFor="lobby-room-level" className="block mb-2">Level</Label>
           <Select
@@ -174,12 +174,18 @@ export function CreateRoomForm({
           onChange={(value) => change('visibility', value as CreateRoomValues['visibility'])}
           options={[
             { value: 'public', label: 'Public', help: 'Everyone can find and join it.' },
-            { value: 'private', label: 'Private', help: 'Only people with an invite link can see and join it.' },
+            {
+              value: 'private',
+              label: 'Private',
+              help: (
+                <>
+                  <span className="block">Only people with an invite link can see and join it.</span>
+                  <span className="block mt-1">{adminViewText('this room')}</span>
+                </>
+              ),
+            },
           ]}
         />
-        {visibility === 'private' && (
-          <p className="mt-2 text-xs text-fg-muted">{adminViewText('this room')}</p>
-        )}
       </fieldset>
 
       {serverError && (

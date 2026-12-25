@@ -44,6 +44,14 @@ export const InviteList: React.FC<InviteListProps> = ({
   const inputRefs = useRef<Record<string, HTMLInputElement | null>>({});
 
   useEffect(() => {
+    for (const el of Object.values(inputRefs.current)) {
+      if (el) {
+        el.scrollLeft = el.scrollWidth;
+      }
+    }
+  }, [invites]);
+
+  useEffect(() => {
     if (!needsManualCopy) return;
     const el = inputRefs.current[needsManualCopy];
     if (el) {
@@ -87,40 +95,43 @@ export const InviteList: React.FC<InviteListProps> = ({
             <Input
               ref={(el) => {
                 inputRefs.current[invite.id] = el;
+                if (el) {
+                  el.scrollLeft = el.scrollWidth;
+                }
               }}
               readOnly
               value={url}
               aria-label={`Invite link ${invite.id}`}
               onFocus={(e) => e.currentTarget.select()}
             />
-            {needsManualCopy === invite.id && (
-              <p aria-live="polite" className="text-xs text-fg-muted">
-                {shortcutText}
-              </p>
-            )}
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-xs text-fg-muted">
+            <div className="space-y-1">
+              {needsManualCopy === invite.id && (
+                <p aria-live="polite" className="text-xs text-fg-muted">
+                  {shortcutText}
+                </p>
+              )}
+              <p className="text-xs text-fg-muted">
                 Works until {formatExpiry(invite.expiresAt)}
-              </span>
-              <div className="flex items-center gap-2">
-                <Button
-                  type="button"
-                  variant="secondary"
-                  disabled={isRowBusy}
-                  onClick={() => onCopy(url, invite.id, inputRefs.current[invite.id] ?? null)}
-                >
-                  Copy link
-                </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  disabled={isRowBusy}
-                  className="text-danger hover:text-danger"
-                  onClick={() => onWithdraw(invite)}
-                >
-                  Withdraw
-                </Button>
-              </div>
+              </p>
+            </div>
+            <div className="flex items-center justify-end gap-3">
+              <Button
+                type="button"
+                variant="secondary"
+                disabled={isRowBusy}
+                onClick={() => onCopy(url, invite.id, inputRefs.current[invite.id] ?? null)}
+              >
+                Copy link
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                disabled={isRowBusy}
+                className="text-danger hover:text-danger"
+                onClick={() => onWithdraw(invite)}
+              >
+                Withdraw
+              </Button>
             </div>
           </li>
         );

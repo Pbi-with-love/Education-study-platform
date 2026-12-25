@@ -1,5 +1,6 @@
 import React from 'react';
 import {
+  AlertCircle,
   BookOpen,
   ChevronRight,
   Clock3,
@@ -14,18 +15,20 @@ import { Badge } from '../../../components/ui/badge';
 import { Button } from '../../../components/ui/button';
 import { Card } from '../../../components/ui/card';
 import { formatTime } from '../format';
-import type { CreateRoomFormState } from '../types';
+import { ROOM_MESSAGES } from '../state/messages';
+import type { CreateRoomValues } from '../state/createRoom';
 import { CreateRoomForm } from './create/CreateRoomForm';
 import { roomTypeLabel } from '../state/roomTypes';
 
 interface StudyLobbyProps {
-  createForm: CreateRoomFormState;
-  onCreateFormChange: (updater: (prev: CreateRoomFormState) => CreateRoomFormState) => void;
+  createForm: CreateRoomValues;
+  onCreateFormChange: (updater: (prev: CreateRoomValues) => CreateRoomValues) => void;
   onCreateRoom: (payload: CreateRoomPayload) => void;
   topics?: string[];
   isCreatingRoom: boolean;
   roomStatusMessage: string;
   errorMessage: string;
+  createError?: string;
   lastSession: LastSessionRoom | null;
   lobby: { publicRooms: Room[]; history: Room[] };
   isLobbyLoading: boolean;
@@ -43,6 +46,7 @@ export const StudyLobby: React.FC<StudyLobbyProps> = ({
   isCreatingRoom,
   roomStatusMessage,
   errorMessage,
+  createError = '',
   lastSession,
   lobby,
   isLobbyLoading,
@@ -51,8 +55,31 @@ export const StudyLobby: React.FC<StudyLobbyProps> = ({
   onEnterRoom,
   onViewRoom,
 }) => {
+  const isNoticeStatus =
+    Boolean(roomStatusMessage) && roomStatusMessage !== ROOM_MESSAGES.DEFAULT_LOBBY;
+
   return (
-    <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_400px] gap-6 md:gap-8 items-start">
+    <div className="space-y-6 md:space-y-8">
+      {(errorMessage || isNoticeStatus) && (
+        <div className="space-y-3">
+          {errorMessage && (
+            <div
+              role="alert"
+              className="rounded-2xl bg-danger-tint text-danger px-4 py-3 flex items-start gap-2 text-sm"
+            >
+              <AlertCircle size={16} className="shrink-0 mt-1" aria-hidden="true" />
+              <span>{errorMessage}</span>
+            </div>
+          )}
+          {isNoticeStatus && (
+            <div className="rounded-2xl bg-surface-1 border border-line px-4 py-3 text-sm text-fg">
+              {roomStatusMessage}
+            </div>
+          )}
+        </div>
+      )}
+
+      <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_400px] xl:grid-rows-[auto_auto_1fr] gap-6 md:gap-8 items-start">
       {lastSession && (lastSession.join.allowed || lastSession.join.code === 'ROOM_FULL') && (
         <section className="xl:col-start-1 min-w-0">
           <Card className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -175,10 +202,12 @@ export const StudyLobby: React.FC<StudyLobbyProps> = ({
             onChange={onCreateFormChange}
             topics={topics}
             isBusy={isCreatingRoom}
-            serverError={errorMessage}
+            serverError={createError}
             onSubmit={onCreateRoom}
           />
-          <p className="text-sm text-fg-muted">{roomStatusMessage}</p>
+          {!isNoticeStatus && roomStatusMessage && (
+            <p className="text-sm text-fg-muted">{roomStatusMessage}</p>
+          )}
         </Card>
       </section>
 
@@ -274,6 +303,7 @@ export const StudyLobby: React.FC<StudyLobbyProps> = ({
           )}
         </Card>
       </section>
+      </div>
     </div>
   );
 };

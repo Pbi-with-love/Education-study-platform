@@ -216,7 +216,7 @@ export const ParticipantsSidebar: React.FC<ParticipantsSidebarProps> = ({
             p.role === 'host' ? 'Host' : p.role === 'moderator' ? 'Moderator' : null;
           return (
             <div key={p.userId} className="py-4 space-y-2">
-              <div className="flex items-center gap-2 min-w-0">
+              <div className="flex items-center gap-3 min-w-0">
                 <div className="size-10 shrink-0 rounded-full overflow-hidden bg-surface-3 border border-line">
                   <img
                     src={p.avatarUrl || undefined}

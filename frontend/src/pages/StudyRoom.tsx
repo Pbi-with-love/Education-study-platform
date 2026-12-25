@@ -11,7 +11,7 @@ import { createRoom } from '../services/roomService';
 import { getPreference } from '../lib/preferences';
 import {
   ActiveRoomView,
-  initialCreateForm,
+  initialCreateRoom,
   RoomPreview,
   StudyLobby,
   UnauthenticatedView,
@@ -40,10 +40,12 @@ const StudyRoom: React.FC<StudyRoomProps> = ({
   const [chatContext, setChatContext] = useState('💬');
   const [showPomodoroMenu, setShowPomodoroMenu] = useState(false);
   const [autoOpenInvite, setAutoOpenInvite] = useState(false);
+  const [createError, setCreateError] = useState('');
 
   const setErrorMessage = roomCtx.setErrorMessage;
   useEffect(() => {
     setErrorMessage('');
+    setCreateError('');
   }, [setErrorMessage, urlRoomId]);
 
   useEffect(() => {
@@ -105,10 +107,11 @@ const StudyRoom: React.FC<StudyRoomProps> = ({
 
   async function handleCreateRoom(payload: CreateRoomPayload): Promise<void> {
     lobbyState.setIsCreatingRoom(true);
+    setCreateError('');
     setErrorMessage('');
     try {
       const data = await createRoom(payload);
-      lobbyState.setCreateForm(initialCreateForm);
+      lobbyState.setCreateForm(initialCreateRoom);
       await lobbyState.loadLobby();
       void queryClient.invalidateQueries({ queryKey: ['topics'] });
       if (data.room.visibility !== 'public') {
@@ -117,7 +120,7 @@ const StudyRoom: React.FC<StudyRoomProps> = ({
       await handleEnterRoom(data.room.id);
     } catch (error) {
       setAutoOpenInvite(false);
-      setErrorMessage(errorText(error));
+      setCreateError(errorText(error));
     } finally {
       lobbyState.setIsCreatingRoom(false);
     }
@@ -185,6 +188,7 @@ const StudyRoom: React.FC<StudyRoomProps> = ({
           isCreatingRoom={lobbyState.isCreatingRoom}
           roomStatusMessage={roomCtx.statusText}
           errorMessage={roomCtx.errorMessage}
+          createError={createError}
           lastSession={lobbyState.lastSession}
           lobby={lobbyState.lobby}
           isLobbyLoading={lobbyState.isLobbyLoading}

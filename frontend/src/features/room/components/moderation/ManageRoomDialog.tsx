@@ -186,14 +186,14 @@ export const ManageRoomDialog: React.FC<ManageRoomDialogProps> = ({
             }}
             className="space-y-4"
           >
-            <TabsList className="w-full grid grid-cols-3">
-              <TabsTrigger value="banned" className="px-2 text-sm">
+            <TabsList className="w-full grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] gap-1">
+              <TabsTrigger value="banned" className="px-3 text-xs sm:text-sm">
                 Banned
               </TabsTrigger>
-              <TabsTrigger value="moderators" className="px-2 text-sm">
+              <TabsTrigger value="moderators" className="px-3 text-xs sm:text-sm">
                 Moderators
               </TabsTrigger>
-              <TabsTrigger value="reports" className="px-2 text-sm">
+              <TabsTrigger value="reports" className="px-3 text-xs sm:text-sm">
                 Reports
               </TabsTrigger>
             </TabsList>
