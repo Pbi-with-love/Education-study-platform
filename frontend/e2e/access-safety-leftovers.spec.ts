@@ -50,10 +50,9 @@ test.describe('Spec 029 leftovers: keyboard flow, 375 dialog overflow, second pe
     const memberBtn = page.getByRole('button', { name: 'Actions for Maya Chen' });
     await memberBtn.focus();
     await page.keyboard.press('Enter');
-    await expect(page.getByRole('menuitem', { name: 'Make moderator' })).toBeVisible();
-    // Move down to Ban (focus starts on menu container -> Make moderator -> Remove from room -> Ban)
+    await expect(page.getByRole('menuitem', { name: 'Make moderator' })).toBeFocused();
     await page.keyboard.press('ArrowDown');
-    await page.keyboard.press('ArrowDown');
+    await expect(page.getByRole('menuitem', { name: 'Remove from room' })).toBeFocused();
     await page.keyboard.press('ArrowDown');
     await expect(page.getByRole('menuitem', { name: 'Ban' })).toBeFocused();
     await page.keyboard.press('Enter');
