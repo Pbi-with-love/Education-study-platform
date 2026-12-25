@@ -38,7 +38,7 @@ export const ReportList: React.FC<ReportListProps> = ({ reports, onAction }) => 
       const subject = (report.content || reportedText(report)).slice(0, 60);
       const buttonProps = (action: ReportCommand) => {
         if (action === 'suspend') {
-          return { children: 'Suspend person', 'aria-label': `Suspend ${report.reportedUser?.displayName}` };
+          return { children: 'Suspend person', 'aria-label': `Suspend person: ${report.reportedUser?.displayName}` };
         }
         if (action === 'closeRoom') {
           return { children: 'Close room', 'aria-label': `Close room ${room?.title}` };

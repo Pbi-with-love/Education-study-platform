@@ -13,10 +13,10 @@ interface PeopleListProps {
 
 const BUTTONS: Record<PersonAction, { label: string; name: (person: string) => string }> = {
   suspend: { label: 'Suspend', name: (p) => `Suspend ${p}` },
-  change: { label: 'Change suspension', name: (p) => `Change suspension of ${p}` },
-  lift: { label: 'Lift suspension', name: (p) => `Lift suspension of ${p}` },
-  grant: { label: 'Make admin', name: (p) => `Make ${p} an admin` },
-  revoke: { label: 'Take admin role away', name: (p) => `Take admin role away from ${p}` },
+  change: { label: 'Change suspension', name: (p) => `Change suspension: ${p}` },
+  lift: { label: 'Lift suspension', name: (p) => `Lift suspension: ${p}` },
+  grant: { label: 'Make admin', name: (p) => `Make admin: ${p}` },
+  revoke: { label: 'Take admin role away', name: (p) => `Take admin role away: ${p}` },
 };
 
 export const PeopleList: React.FC<PeopleListProps> = ({ users, myUserId, onAction }) => (
