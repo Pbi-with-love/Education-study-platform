@@ -71,7 +71,10 @@ describe('CreateRoomForm', () => {
       />,
     );
 
-    expect(screen.queryByText(/Admins of Nexus can look into this room/)).not.toBeInTheDocument();
+    const publicLabel = screen.getByLabelText(/^Public/).closest('label')!;
+    const privateLabel = screen.getByLabelText(/^Private/).closest('label')!;
+    expect(publicLabel.textContent).not.toMatch(/Admins of Nexus can look into this room/);
+    expect(privateLabel.textContent).toMatch(/Admins of Nexus can look into this room/);
     rerender(
       <CreateRoomForm
         values={{ ...initialCreateRoom, visibility: 'private' }}
@@ -82,7 +85,12 @@ describe('CreateRoomForm', () => {
         onSubmit={vi.fn()}
       />,
     );
-    expect(screen.getByText(/Admins of Nexus can look into this room/)).toBeInTheDocument();
+    expect(screen.getByLabelText(/^Public/).closest('label')!.textContent).not.toMatch(
+      /Admins of Nexus can look into this room/,
+    );
+    expect(screen.getByLabelText(/^Private/).closest('label')!.textContent).toMatch(
+      /Admins of Nexus can look into this room/,
+    );
 
     fireEvent.click(screen.getByRole('button', { name: 'Create room and enter' }));
     expect(document.activeElement).toBe(screen.getByLabelText('Room title'));
