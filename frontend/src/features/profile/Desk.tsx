@@ -1,6 +1,7 @@
 import { errorText } from '../../lib/errors';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { Card } from '../../components/ui/card';
+import { Switch } from '../../components/ui/switch';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from '../../components/ui/dropdown-menu';
 import { LoadFailed } from '../progress';
 import { useDesk } from './state/useDesk';
@@ -11,6 +12,7 @@ import { deskGrid, DeskTile } from './DeskPlaces';
 export default function Desk() {
   const { query, busy, error, status, save } = useDesk();
   const [menu, setMenu] = useState<number | null>(null);
+  const visibilityDescription = useId();
   const desk = query.data?.desk;
 
   if (!desk) {
@@ -78,6 +80,24 @@ export default function Desk() {
       </div>
       <p className="text-sm text-fg-muted">Items are decoration. They cannot be bought and give no advantage.</p>
       <DeskItems desk={desk} busy={busy} onSurprisesChange={on => void save({ surprisesOn: on })} />
+      <section className="space-y-2 border-t border-line pt-4">
+        <div className="flex items-center justify-between gap-2">
+          <h4 className="font-bold">Show my desk on my page</h4>
+          <Switch
+            label="Show my desk on my page"
+            checked={desk.isVisible}
+            aria-disabled={busy}
+            aria-describedby={visibilityDescription}
+            onCheckedChange={isVisible => void save({ isVisible })}
+          />
+        </div>
+        <p id={visibilityDescription} className="text-sm text-fg-muted">
+          Everyone with an account can see the six places, except people you don't let follow you. They don't see your other items or when you got them. It shows only while you share at least one thing.
+        </p>
+        <a href="/settings#sharing" className="inline-flex min-h-11 items-center text-sm underline hover:text-primary">
+          What I share
+        </a>
+      </section>
       <div role="status" className="sr-only">{status}</div>
     </Card>
   );
