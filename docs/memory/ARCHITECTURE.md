@@ -5,7 +5,7 @@ Owner: Opus. `shipper` updates it at Ship.
 - npm workspaces (spec 013): `packages/*`, `backend`, `frontend`; Node >= 22.18; one root `package-lock.json`, `npm install` at the root. Root `test`, `typecheck`, `build` run in every workspace.
 - `packages/contracts` (`@nexus/contracts`): the one source of HTTP and socket shapes (Zod schemas in `src/http.ts`, `src/socket.ts`), loaded from TypeScript source with no build step. FE imports types only; BE parses every client socket event with them (spec 015); HTTP bodies and `:roomId`/`sessionId` params too (spec 015b). `src/errors.ts` has `ErrorCode` and `AckResult`.
 - BE `backend/` (TypeScript, `npm run typecheck`, vitest): Node ESM + Express 4 + Socket.IO 4, `pg` (`src/platform/db.ts`), Redis 4 (`src/platform/redis.ts`). No AI, no Gemini, no Prisma (removed by spec 004). JWT access + refresh-cookie auth. Port `PORT` (default 4000) on `HOST` (default 127.0.0.1).
-- DB: Postgres 17, 21 tables. Source of truth is `backend/migrations/` (SQL files run by node-pg-migrate, `npm run db:migrate`; forward only). Unique partial indexes allow one open session per room and one open attendance row per user in a session.
+- DB: Postgres 17, migrations up to `0019`. Source of truth is `backend/migrations/` (SQL files run by node-pg-migrate, `npm run db:migrate`; forward only). Unique partial indexes allow one open session per room and one open attendance row per user in a session.
 - FE `frontend/` (TypeScript since spec 002): React 19 + Vite 6 + Tailwind 4 + `motion` + `lucide-react` + `socket.io-client`. Routing by `react-router`, server data through TanStack Query (spec 020). API base `VITE_API_BASE_URL` (default `http://localhost:4000`). The FE AI UI is removed (spec 005).
 
 - FE looks (spec 031b): `frontend/docs/style-guide.md` is the source for colour, type, spacing, motion and shared components; new screens follow it. Tokens live in `frontend/src/index.css` (surface steps, `line`/`control`, `fg`, `primary`, `accent`, state hues; `--color-focus` is the 2px focus outline). Fonts are self-hosted in `src/assets/fonts/`. Pages use `components/layout/Page.tsx` (`Page`, `PageHeader`). `Button` has a `soft` variant (`primary-tint` with `primary` text) for secondary actions, one `default` button per screen. Guarded by `tests/ui/theme.test.ts` and `style-rules.test.ts`. Accessibility e2e suite: `frontend/e2e/a11y.spec.ts`. Audit: `frontend/docs/ui-audit.md`.
@@ -15,7 +15,16 @@ Owner: Opus. `shipper` updates it at Ship.
 Modular monolith since spec 014b. `backend/src` holds only:
 - `server.ts` (entry: calls `startServer`, starts the ticker, stops on `SIGTERM`/`SIGINT`) and `main/` (`start.ts` `startServer(config)` builds the container, listens and returns `{ ticker, stop }`; `container.ts` builds and connects modules, ports and ticker jobs; `app.ts` mounts routers).
 - `platform/`: config, db (`transactional`), redis, HTTP errors and error handler, socket server and guard, `CurrentUser`, `ticker.ts` (named interval jobs, no overlap; spec 017). Knows no module.
-- `modules/{identity,rooms,sessions,discussion,progress}`: `http.ts`/`socket.ts` → `service.ts` → `repository.ts` (the only SQL); the only door is `index.ts`. Enforced by `tests/unit/architecture.test.ts`; `npm run lint` (root `eslint.config.js`) runs in CI for backend and contracts.
+- `modules/{identity,groups,rooms,sessions,discussion,progress,admin}`: `http.ts`/`socket.ts` → `service.ts` → `repository.ts` (the only SQL); the only door is `index.ts`. Enforced by `tests/unit/architecture.test.ts`; `npm run lint` (root `eslint.config.js`) runs in CI for backend and contracts.
+
+## Groups, admin and sharing (specs 032, 033, 049, 052, 055, 055b)
+- `modules/groups` (032): study groups (owner, moderators, members, invitations, invite link), routes under `/api/groups`; a change sends `group:changed` to members' sockets. `rooms`, `sessions` and `progress` add their own `/api/groups` routers.
+- Group room (033): a room can belong to a group; `rooms` keeps it in step through the `room` port of `groups`, and members need no invite. A removed member's sockets get `member:removed` `left_group`.
+- `modules/admin` (055): system roles are `user` and `admin`; routes under `/api/admin`, every change is written to `admin_actions`. First admin: `npm run admin:grant -w backend -- <email>`.
+- Suspension (055b): `identity` refuses a suspended account on HTTP and socket handshake, and its sockets are cut.
+- Room pass (055b): an admin enters a room silently with a time-limited pass; a pass viewer is read only.
+- Weekly goal and challenge (049): `groups/challenges.ts`; `progress` keeps the group focus minutes (`group_focus`), passed in as the `groupFocus` port.
+- Share links (052): `progress/shares.ts`; `/api/users/shares` to manage, `GET /api/shares/:code` without an account (nothing else is mounted on that path).
 
 ## Socket pipeline (spec 015)
 - `platform/pipeline.ts` is the only `socket.on` for client events: per-socket cap (500 per 10 s) → Zod parse → `payload.roomId` equals `socket.data.roomId` (except `room:join`) → role check (passed in by `main/container.ts`) → optional limit → handler → ack. `AppError` acks its `code`, anything else `INTERNAL`.
@@ -123,11 +132,13 @@ One Express + Socket.IO process, Postgres as the truth, Redis only for refresh t
 | `rooms` | rooms, members, roles, invites, bans, reports, topics, entry policy | study_rooms, room_members, room_topics, topics, room_invites, reports |
 | `sessions` | session, attendance, presence, phase, pomodoro, goals, summary | room_sessions, session_participants, pomodoro_cycles, pomodoro_segments, session_goals |
 | `discussion` | chat, reactions, questions, knowledge feed | room_messages, message_reactions, questions, question_votes |
-| `progress` | daily metrics, streak, achievements, skill tree, activity feed | user_daily_metrics, user_topic_progress, achievements, user_achievements, activity_feed |
+| `progress` | daily metrics, streak, achievements, skill tree, activity feed, group weeks and focus, share links | user_daily_metrics, user_topic_progress, achievements, user_achievements, activity_feed, group_weeks, group_focus, share_links |
+| `groups` | study groups, members, invitations, weekly goal, challenges | study_groups, group_members, group_invitations, group_challenges |
+| `admin` | admin commands and their log | admin_actions |
 
-R2 adds two modules (specs 032, 035): `groups` between identity and rooms (study groups, members, group invites) and `notifications` at the top. Order then: identity < groups < rooms < sessions < discussion < progress < notifications; only `main` imports `progress` or `notifications`. Notes (036) live in `discussion`. Their tables are listed in the specs until the shipper adds them here.
+Order: identity < groups < rooms < sessions < discussion < progress < admin. R2 still adds `notifications` (spec 035), above `progress`; only `main` imports `progress` or `notifications`. Notes (036) will live in `discussion`.
 
-Allowed imports: discussion → sessions → rooms → identity. `progress` is driven by events and may call read functions exported by the others; nobody imports `progress` except `main`. Shared plumbing (db, redis, http errors, socket pipeline, ticker, logger, events table) is `src/platform/`.
+Allowed imports: only from a later module in that order to an earlier one. `progress` is driven by events and may call read functions exported by the others; nobody imports `progress` except `main`. Shared plumbing (db, redis, http errors, socket pipeline, ticker, logger, events table) is `src/platform/`.
 
 ### Module boundaries (modular monolith; user priority 2026-12-24)
 One deployable, modules that could be split later. Checked by `backend/tests/unit/architecture.test.ts` (spec 014b), so a violation fails CI:

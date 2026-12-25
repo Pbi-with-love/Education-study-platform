@@ -6,9 +6,9 @@ function methods(db: Database) {
     // Erases what the user had already deleted and locks what stays, in lock order.
     async forgetAuthor(userId: string) {
       await db.query('SELECT id FROM questions WHERE author_user_id=$1 ORDER BY id FOR NO KEY UPDATE', [userId]);
-      await db.query('DELETE FROM questions WHERE author_user_id=$1 AND deleted_at IS NOT NULL', [userId]);
+      await db.query('DELETE FROM questions WHERE author_user_id=$1 AND deleted_at IS NOT NULL AND hidden_at IS NULL', [userId]);
       await db.query('SELECT id FROM room_messages WHERE sender_user_id=$1 ORDER BY id FOR NO KEY UPDATE', [userId]);
-      await db.query('DELETE FROM room_messages WHERE sender_user_id=$1 AND deleted_at IS NOT NULL', [userId]);
+      await db.query('DELETE FROM room_messages WHERE sender_user_id=$1 AND deleted_at IS NOT NULL AND hidden_at IS NULL', [userId]);
     },
     async ownData(userId: string) {
       const rows = async (sql: string) => (await db.query(sql, [userId])).rows;
@@ -44,17 +44,42 @@ function methods(db: Database) {
     async isSender(id: string, userId: string) {
       return !!(await db.query('SELECT 1 FROM room_messages WHERE id=$1 AND sender_user_id=$2', [id,userId])).rowCount;
     },
-    deleteMessage(roomId: string, id: string) {
-      return db.query<{ question_id: string | null }>(`UPDATE room_messages SET deleted_at=clock_timestamp()
-        WHERE room_id=$1 AND id=$2 AND deleted_at IS NULL RETURNING question_id`, [roomId,id]);
+    async deleteMessage(roomId: string, id: string, hide = false) {
+      const result = await db.query<{ question_id: string | null }>(`UPDATE room_messages SET deleted_at=clock_timestamp(),
+        hidden_at=CASE WHEN $3 THEN clock_timestamp() END
+        WHERE room_id=$1 AND id=$2 AND deleted_at IS NULL RETURNING question_id`, [roomId,id,hide]);
+      if (!hide && !result.rowCount)
+        await db.query('UPDATE room_messages SET hidden_at=NULL WHERE room_id=$1 AND id=$2 AND hidden_at IS NOT NULL',[roomId,id]);
+      return result;
     },
-    async deleteQuestion(id: string) {
-      const changed = await db.query(`UPDATE questions SET deleted_at=clock_timestamp(),accepted_message_id=NULL
-        WHERE id=$1 AND deleted_at IS NULL`, [id]);
-      if (!changed.rowCount) return false;
+    async deleteQuestion(id: string, hide = false) {
+      const changed = await db.query(`UPDATE questions SET deleted_at=clock_timestamp(),accepted_message_id=NULL,
+        hidden_at=CASE WHEN $2 THEN clock_timestamp() END WHERE id=$1 AND deleted_at IS NULL`, [id,hide]);
+      if (!changed.rowCount) {
+        if (!hide) await db.query('UPDATE questions SET hidden_at=NULL WHERE id=$1 AND hidden_at IS NOT NULL',[id]);
+        return false;
+      }
       await db.query('DELETE FROM question_votes WHERE question_id=$1', [id]);
       await db.query('UPDATE room_messages SET question_id=NULL WHERE question_id=$1', [id]);
       return true;
+    },
+    async lockContent(roomId: string, type: 'question'|'message', id: string) {
+      if (type === 'question') {
+        await db.query('SELECT id FROM questions WHERE room_id=$1 AND id=$2 FOR NO KEY UPDATE',[roomId,id]);
+      } else {
+        const link = (await this.messageLink(roomId,id)).rows[0];
+        if (link?.question_id) await db.query('SELECT id FROM questions WHERE id=$1 FOR NO KEY UPDATE',[link.question_id]);
+        await db.query('SELECT id FROM room_messages WHERE room_id=$1 AND id=$2 FOR NO KEY UPDATE',[roomId,id]);
+      }
+      return (await db.query<{ hidden: boolean; deleted: boolean }>(type === 'question'
+        ? 'SELECT hidden_at IS NOT NULL AS hidden,deleted_at IS NOT NULL AS deleted FROM questions WHERE room_id=$1 AND id=$2'
+        : 'SELECT hidden_at IS NOT NULL AS hidden,deleted_at IS NOT NULL AS deleted FROM room_messages WHERE room_id=$1 AND id=$2',
+      [roomId,id])).rows[0];
+    },
+    restoreContent(type: 'question'|'message', id: string) {
+      return db.query(type === 'question'
+        ? 'UPDATE questions SET hidden_at=NULL,deleted_at=NULL WHERE id=$1 AND hidden_at IS NOT NULL'
+        : 'UPDATE room_messages SET hidden_at=NULL,deleted_at=NULL WHERE id=$1 AND hidden_at IS NOT NULL',[id]);
     },
     async lockQuestion(roomId: string, sessionId: string, id: string, includeDeleted = false) {
       const locked = await db.query<Id>(`SELECT id FROM questions WHERE room_id=$1 AND session_id=$2 AND id=$3
@@ -219,3 +244,13 @@ export function createDiscussionRepository(pool: Pool) {
   return transactional(pool, methods);
 }
 export type DiscussionRepository = ReturnType<typeof createDiscussionRepository>;
+
+export async function contentStates(targets: {targetType: string; targetId: string}[], tx: Database) {
+  const ids = (type: string) => targets.filter(t=>t.targetType===type).map(t=>t.targetId);
+  const { rows } = await tx.query<{ id: string; type: string; state: 'visible'|'hidden'|'gone' }>(
+    `SELECT id,type,CASE WHEN hidden_at IS NOT NULL THEN 'hidden' WHEN deleted_at IS NULL THEN 'visible' ELSE 'gone' END AS state
+     FROM (SELECT id,'question' AS type,hidden_at,deleted_at FROM questions WHERE id=ANY($1)
+       UNION ALL SELECT id,'message',hidden_at,deleted_at FROM room_messages WHERE id=ANY($2)) texts`,
+    [ids('question'),ids('message')]);
+  return new Map(rows.map(row=>[row.type+row.id,row.state]));
+}

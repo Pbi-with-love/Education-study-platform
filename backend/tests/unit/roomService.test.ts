@@ -24,6 +24,7 @@ test('maps participant counts and user-specific room history', async () => {
       liveRooms: async () => new Map([['r', { sessionId: 's', online: 3, state: 'open' }]]),
     }),
     announceClosed: vi.fn(),
+    groups: fake({}),
     repo: fake({ publicRooms: () => rows(room), history }),
   });
   expect(await service.getRoomLobby('u')).toMatchObject({

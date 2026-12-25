@@ -135,6 +135,7 @@ export interface RoomSnapshot {
     reactions: { reaction: string; userId: string; username: string }[];
   })[];
   serverTime: number;
+  groupId: string | null;
 }
 
 /** `chat:new`, and the ack data of `chat:send`. */
@@ -153,13 +154,14 @@ export interface ServerToClientEvents {
   'goal:updated': (payload: { roomId: string; userId: string; goals: Goal[] }) => void;
   'session:ended': (payload: { roomId: string; sessionId: string }) => void;
   'achievement:unlocked': (payload: UnlockedAchievement) => void;
+  'group:changed': (payload: { groupId: string }) => void;
   'room:controller': (payload: { roomId: string; controllerUserId: string | null }) => void;
   'room:snapshot': (payload: RoomSnapshot) => void;
   'participant:joined': (payload: { roomId: string; participant: LiveParticipant }) => void;
   'participant:updated': (payload: { roomId: string; participant: LiveParticipant }) => void;
   'participant:left': (payload: { roomId: string; userId: string }) => void;
   'room:viewers': (payload: { roomId: string; count: number }) => void;
-  'member:removed': (payload: { roomId: string; userId: string; reason: 'kicked' | 'banned' }) => void;
+  'member:removed': (payload: { roomId: string; userId: string; reason: 'kicked' | 'banned' | 'left_group' }) => void;
   'room:joined': (payload: {
     roomId: string;
     sessionId: string;
@@ -199,7 +201,7 @@ export interface ServerToClientEvents {
   'pomodoro:ended': (payload: { roomId: string; cycleType?: PomodoroCycleType }) => void;
   'room:closed': (payload: {
     roomId: string;
-    closedByUserId: string;
+    closedByUserId: string | null;
     message: string;
   }) => void;
   'room:close:error': (payload: { roomId: string; message: string }) => void;

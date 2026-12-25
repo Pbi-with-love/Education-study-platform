@@ -19,7 +19,7 @@ Base URL `http://127.0.0.1:4000` (FE: `VITE_API_BASE_URL`). JSON bodies. `undefi
 
 ## Shared shapes
 - `AuthUser`: `{ id, email, username, displayName, avatarUrl, headline, level }`
-- `SessionUser` (agreed, spec 055): `AuthUser & { role: 'user'|'admin' }`, the `user` in the answers of register, login, refresh and `GET /api/auth/me`, and nowhere else. No other answer says that someone is an admin
+- `SessionUser` (implemented, spec 055): `AuthUser & { role: 'user'|'admin' }`, the `user` in the answers of register, login, refresh and `GET /api/auth/me`, and nowhere else. No other answer says that someone is an admin
 - `Room`: `{ id, title, slug, description, roomType, difficultyLevel, visibility, status, hostUserId, hostName, topic, participantCount: number, joinedAt?, lastJoinedAt?, coverImageUrl, activeSessionId, createdAt }` (`joinedAt`/`lastJoinedAt` only present in lobby `history`). Spec 016 adds `maxCapacity: number`. Spec 025 (implemented) adds `state: 'focusing'|'break'|'open'` (the live timer is a focus, a break, or there is none), and in lists `participantCount` is the number of people online now (no viewers, nobody who dropped)
 - `Participant`: `{ socketId, userId, username, displayName, avatarUrl, headline, level, isMicOn, isCameraOn, isScreenSharing, status: 'coding'|'reading'|'stuck' }`
 - `LiveParticipant` (one per user; implemented, spec 017): `{ userId, username, displayName, avatarUrl, headline, level, role: 'host'|'moderator'|'member', connected: boolean, socketId: string|null, isMicOn, isCameraOn, isScreenSharing, status }`. `socketId` is the user's newest socket, for signalling only. While the user is away for up to 30 s: `connected: false`, `socketId: null`, media `false`, status `'reading'`
@@ -174,7 +174,7 @@ Used by HTTP with the status shown, and by the `room:join` ack where marked.
 - Spec 033: a member of the group that the room belongs to never needs an invite, here, in the preview, in `room:join` and for messages
 - Spec 025: `silent?: boolean` in the body. `true`: checks entry without `ROOM_FULL`, writes nothing, makes nobody a member; `sessionId` is `null` if no session is open. Then send `room:join` with `lurk: true`
 - Spec 019b: `unlockedAchievement` is deprecated and always `null`; listen to the socket event `achievement:unlocked`
-- Status: agreed (spec 033; without that note: implemented, specs 001, 010, 016, 016b, 019b, 024, 025)
+- Status: implemented (specs 001, 010, 016, 016b, 019b, 024, 025, 033)
 
 ### GET /api/rooms/:roomId/messages
 - Request: Bearer; query `before?`: id of a message in this room
@@ -328,7 +328,7 @@ Status of every event: implemented (spec 001 baseline); the spec 006 notes below
 ### Handshake
 - Client: `io(url, { auth: { token: accessToken } })`
 - Failure → `connect_error` with message `'Access token is required.'` | `'User not found.'` | `'Socket authentication failed.'`
-- Agreed (spec 055b): a suspended account gets `connect_error` with message `'This account is suspended.'` and `error.data = { code: 'SUSPENDED', until: string|null }`. Do not try again before `until`
+- Implemented (spec 055b): a suspended account gets `connect_error` with message `'This account is suspended.'` and `error.data = { code: 'SUSPENDED', until: string|null }`. Do not try again before `until`
 
 ### Ack and checks for every client → server event
 - Optional last argument `ack(result)`: `{ ok: true, data? }` or `{ ok: false, code, message }` (`AckResult` in `packages/contracts`). A client that passes no callback works as before. Only `room:join` returns `data`, a `RoomSnapshot` (spec 017), and `chat:send`, the message as in `chat:new` (spec 018b).
@@ -468,7 +468,7 @@ The Guard column is the spec 001 baseline; the section above adds to it and wins
 - `reaction:removed`: `{ roomId, messageId, reaction, userId }`
 - `pomodoro:sync`: `PomodoroState`
 - `pomodoro:ended`: `{ roomId, cycleType? }`
-- `room:closed`: `{ roomId, closedByUserId, message: 'The room host has closed this room.' }`. Closed by an admin (agreed, spec 055): `closedByUserId: null`, message `'An admin has closed this room.'`; show the message
+- `room:closed`: `{ roomId, closedByUserId, message: 'The room host has closed this room.' }`. Closed by an admin (implemented, spec 055): `closedByUserId: null`, message `'An admin has closed this room.'`; show the message
 - `room:close:error`: `{ roomId, message }`
 - `member:removed`: `{ roomId, userId, reason: 'kicked' | 'banned' | 'left_group' }` (`left_group`: they left the group this room belongs to, or were removed from it, spec 033), only to the removed user's sockets in that room, which are then out of the room but still connected; the others get `room:presence` and `room:user-left` (implemented, spec 016b), and `participant:left` (spec 017)
 
@@ -491,105 +491,105 @@ The Guard column is the spec 001 baseline; the section above adds to it and wins
 | `OWNER_MUST_HAND_OVER` | 409 | the owner leaves while others are in the group |
 | `INVITE_INVALID` | 403 | the group link is expired, withdrawn, unknown or another group's |
 
-- Status: agreed (spec 032)
+- Status: implemented (spec 032)
 
 ## Groups
 All need Bearer. Every path with `:groupId` answers 404 `GROUP_NOT_FOUND` to a non-member, unless noted.
 
 ### GET /api/groups
 - Response: 200 `{ ok: true, groups: GroupSummary[] (by name), invitations: [{ group: { id, name, icon, color, memberCount }, invitedBy: Person | null, createdAt }] }` (invitations waiting for me)
-- Status: agreed (spec 032)
+- Status: implemented (spec 032)
 
 ### POST /api/groups
 - Request: `{ name (1-60), icon: GroupIcon, color: GroupColor }`
 - Response: 201 `{ ok: true, group: Group }`; the caller is the owner. The time zone is the caller's, and stays
 - Errors: 400 `INVALID_INPUT`
-- Status: agreed (spec 032)
+- Status: implemented (spec 032)
 
 ### GET /api/groups/:groupId
 - Response: 200 `{ ok: true, group: Group }`
-- Status: agreed (spec 032)
+- Status: implemented (spec 032)
 
 ### PATCH /api/groups/:groupId
 - Request: any of `{ name, icon, color }` (owner)
 - Response: 200 `{ ok: true, group: Group }`
 - Errors: 400; 403 `NOT_OWNER`
-- Status: agreed (spec 032)
+- Status: implemented (spec 032)
 
 ### GET /api/groups/:groupId/preview
 - Request: query `inviteCode?`. For holders of a valid link, invited people and members
 - Response: 200 `{ ok: true, group: { id, name, icon, color, memberCount, ownerName }, isMember, isFull }`
 - Errors: with a bad code 403 `INVITE_INVALID`; without a code 404 `GROUP_NOT_FOUND`
-- Status: agreed (spec 032)
+- Status: implemented (spec 032)
 
 ### POST /api/groups/:groupId/join
 - Request: `{ inviteCode? }`; not needed with a personal invitation
 - Response: 200 `{ ok: true, group: Group }`, also if already a member
 - Errors: 403 `INVITE_INVALID`; 404 `GROUP_NOT_FOUND` (no code, no invitation); 409 `GROUP_FULL`
-- Status: agreed (spec 032)
+- Status: implemented (spec 032)
 
 ### POST /api/groups/:groupId/leave
 - Response: 200 `{ ok: true }`. The last member leaving deletes the group
 - Errors: 409 `OWNER_MUST_HAND_OVER`
-- Status: agreed (spec 032)
+- Status: implemented (spec 032)
 
 ### PUT /api/groups/:groupId/owner
 - Request: `{ userId }` (owner)
 - Response: 200 `{ ok: true, group: Group }`
 - Errors: 403 `NOT_OWNER`; 404 `MEMBER_NOT_FOUND`
-- Status: agreed (spec 032)
+- Status: implemented (spec 032)
 
 ### DELETE /api/groups/:groupId/members/:userId
 - Request: owner or moderator. Also withdraws the invite link
 - Response: 200 `{ ok: true }`
 - Errors: 403 `NOT_MODERATOR` | `INVALID_TARGET` (yourself, the owner, or a moderator about another moderator); 404 `MEMBER_NOT_FOUND`
-- Status: agreed (spec 032)
+- Status: implemented (spec 032)
 
 ### PATCH /api/groups/:groupId/members/:userId
 - Request: owner; `{ role: 'moderator' | 'member' }`. A moderator of a group may invite, remove ordinary members, delete messages and read reports in this group; it is no right in the group's room
 - Response: 200 `{ ok: true, group: Group }`, also when nothing changes
 - Errors: 400 `INVALID_INPUT`; 403 `NOT_OWNER` | `INVALID_TARGET` (yourself); 404 `MEMBER_NOT_FOUND`
-- Status: agreed (spec 032)
+- Status: implemented (spec 032)
 
 ### POST /api/groups/:groupId/invite-link
 - Request: owner or moderator; no body. Replaces an older link
 - Response: 201 `{ ok: true, inviteLink: { code, expiresAt } }` (7 days, any number of people)
 - Errors: 403 `NOT_MODERATOR`
-- Status: agreed (spec 032)
+- Status: implemented (spec 032)
 
 ### DELETE /api/groups/:groupId/invite-link
 - Response: 200 `{ ok: true }`, also when there is none (owner or moderator)
 - Errors: 403 `NOT_MODERATOR`
-- Status: agreed (spec 032)
+- Status: implemented (spec 032)
 
 ### POST /api/groups/:groupId/invitations
 - Request: `{ username }` (owner or moderator)
 - Response: 201 `{ ok: true }`, or 200 if already invited
 - Errors: 403 `NOT_MODERATOR`; 404 `USER_NOT_FOUND`; 409 `ALREADY_MEMBER` | `GROUP_FULL`; 429 `RATE_LIMITED` (20 per 10 minutes)
-- Status: agreed (spec 032)
+- Status: implemented (spec 032)
 
 ### DELETE /api/groups/:groupId/invitations/:userId
 - Request: the owner or a moderator (take back) or the invited person (decline)
 - Response: 200 `{ ok: true }`, also when repeated
 - Errors: 403 `NOT_MODERATOR` (a member, about someone else)
-- Status: agreed (spec 032)
+- Status: implemented (spec 032)
 
 ### GET /api/groups/:groupId/room
 - Response: 200 `{ ok: true, room: Room | null }` (the group's active room, with `state` and `participantCount` as in lists)
-- Status: agreed (spec 033)
+- Status: implemented (spec 033)
 
 ### POST /api/groups/:groupId/room
 - Request: any member; no body
 - Response: 201 `{ ok: true, room: Room }`, or 200 if it is open already. Private, 12 places, host = the owner of the group. It opens no session; go on with `POST /api/rooms/:roomId/join`
-- Status: agreed (spec 033)
+- Status: implemented (spec 033)
 
 ### GET /api/groups/:groupId/last-session
 - Response: 200 `{ ok: true, lastSession: { sessionId, startedAt, endedAt, goalsDone, goalsTotal, questions: { total, answered }, participants: [Person & { focusMinutes }] (group members who attended, by arrival), guestCount } | null }`. The newest ended session of the group's room with at least 1 minute of study; measured, never written by anyone
-- Status: agreed (spec 033)
+- Status: implemented (spec 033)
 
 ### GET /api/groups/:groupId/streak
 - Response: 200 `{ ok: true, streak: { weeks: number, thisWeek: boolean, timeZone } }`. A week (Monday to Sunday in the group's time zone) counts when, in one session of the group's room, at least two members were there together for 10 minutes. `weeks` stays until the end of this week if `thisWeek` is false. It moves about 1 s after someone leaves or a focus timer completes
-- Status: agreed (spec 033)
+- Status: implemented (spec 033)
 
 ### Weekly goal and challenge
 - **What is measured:** the time a completed focus timer ran in the group's room while at least two members were there. Time on the clock, not added up per person; no answer holds one person's minutes. It moves about 1 s after a timer completes, without a live event: load again on focus. Say "timer time together", not "effort"
@@ -599,54 +599,54 @@ All need Bearer. Every path with `:groupId` answers 404 `GROUP_NOT_FOUND` to a n
 - The owner passes the code on outside the app. Who does not want to play leaves it unopened; nobody is told
 - `group:changed` comes when the goal, the code or the challenge changes
 - `CHALLENGE_INVALID`: 403, the code is expired, withdrawn, used or unknown. `CHALLENGE_RUNNING`: 409, my group is in a challenge. `INVALID_TARGET` here: 403, my group's own code
-- Status: agreed (spec 049)
+- Status: implemented (spec 049)
 
 ### GET /api/groups/:groupId/week
 - Response: 200 `{ ok: true, week: GroupWeek }`
-- Status: agreed (spec 049)
+- Status: implemented (spec 049)
 
 ### PUT /api/groups/:groupId/weekly-goal
 - Request: owner; `{ minutes: whole number 30-2400 | null }`. Stays for the following weeks; `null` is no goal
 - Response: 200 `{ ok: true, week: GroupWeek }`
 - Errors: 400 `INVALID_INPUT`; 403 `NOT_OWNER`
-- Status: agreed (spec 049)
+- Status: implemented (spec 049)
 
 ### GET /api/groups/:groupId/challenge
 - Response: 200 `{ ok: true, challenge: GroupChallenge | null, link: { code, expiresAt } | null }`. The newest challenge, until 7 days after it is over. `link` is `null` for everyone but the owner
-- Status: agreed (spec 049)
+- Status: implemented (spec 049)
 
 ### POST /api/groups/:groupId/challenge/link
 - Request: owner; no body. Replaces an older code
 - Response: 201 `{ ok: true, link: { code, expiresAt } }` (7 days, for one group)
 - Errors: 403 `NOT_OWNER`; 409 `CHALLENGE_RUNNING`
-- Status: agreed (spec 049)
+- Status: implemented (spec 049)
 
 ### DELETE /api/groups/:groupId/challenge/link
 - Response: 200 `{ ok: true }`, also when there is none (owner)
 - Errors: 403 `NOT_OWNER`
-- Status: agreed (spec 049)
+- Status: implemented (spec 049)
 
 ### GET /api/groups/:groupId/challenge/preview
 - Request: owner; `:groupId` is **my** group, the one that would take part; query `code`
 - Response: 200 `{ ok: true, from: { name, icon, color } }`
 - Errors: 403 `NOT_OWNER` | `CHALLENGE_INVALID` | `INVALID_TARGET`; 409 `CHALLENGE_RUNNING`
-- Status: agreed (spec 049)
+- Status: implemented (spec 049)
 
 ### POST /api/groups/:groupId/challenge/accept
 - Request: owner; `:groupId` is my group; `{ code }`. It starts at once. My group's name, icon, colour and total become visible to the other group: say so before
 - Response: 201 `{ ok: true, challenge: GroupChallenge }`
 - Errors: as the preview; 400 `INVALID_INPUT`
-- Status: agreed (spec 049)
+- Status: implemented (spec 049)
 
 ### POST /api/groups/:groupId/challenge/stop
 - Request: the owner of either group; no body. Ends it for both, without a winner
 - Response: 200 `{ ok: true, challenge: GroupChallenge }`
 - Errors: 403 `NOT_OWNER`; 409 `INVALID_STATE` (none is running)
-- Status: agreed (spec 049)
+- Status: implemented (spec 049)
 
 ### Live changes of a group
 - Server → client `group:changed` `{ groupId }`, to every connected socket of all members and of the person it is about, in a room or not: load the group and the list again. A 404 then means: you are no longer in it
-- Status: agreed (spec 032)
+- Status: implemented (spec 032)
 
 ## Group chat and mentions
 - `Mention`: `{ userId, username }`. Every message, in rooms and groups, has `mentions: Mention[]` (agreed, spec 034): in `chat:new` and its ack, `RoomSnapshot.messages`, the join response and message pages
@@ -922,23 +922,23 @@ A link that shows one badge, or some badges and numbers, to anyone who has it. T
 
 ### GET /api/users/shares
 - Response: 200 `{ ok: true, shares: ShareLink[] (≤10, newest first) }`
-- Status: agreed (spec 052)
+- Status: implemented (spec 052)
 
 ### POST /api/users/shares
 - Request: `{ showName: boolean, badges: string[] (codes of badges I earned, no repeats), studyMinutes: boolean, focusMinutes: boolean, streakDays: boolean }`, all fields, with at least one badge or number
 - Response: 201 `{ ok: true, link: ShareLink }`
 - Errors: 400 `INVALID_INPUT`; 409 `SHARE_LIMIT`
-- Status: agreed (spec 052)
+- Status: implemented (spec 052)
 
 ### DELETE /api/users/shares/:code
 - Response: 200 `{ ok: true }`, for any code, also when repeated. The link stops working with the next request
-- Status: agreed (spec 052)
+- Status: implemented (spec 052)
 
 ### GET /api/shares/:code
 - Request: no account needed; a token or cookie is ignored
 - Response: 200 `{ ok: true, share: Share }`. Headers on every answer: `Cache-Control: no-store`, `X-Robots-Tag: noindex, nofollow`, `Referrer-Policy: no-referrer`
 - Errors: 404 `SHARE_NOT_FOUND`; 429 `RATE_LIMITED` (60 per minute and IP)
-- Status: agreed (spec 052)
+- Status: implemented (spec 052)
 
 ## Question board
 All need Bearer. Questions that found no answer in their room, put here by the person who asked.
@@ -1083,49 +1083,49 @@ All need Bearer. An admin is a user with `role: 'admin'` (`SessionUser`). For ev
 | `SUSPENDED` | 403 | see "Suspended accounts" |
 
 - `INVALID_TARGET` here: 403, not possible for this target (a suspension of an admin or of myself)
-- Status: agreed (spec 055; parts marked 055b, 034, 044, 045: agreed in those specs)
+- Status: implemented (specs 055, 055b; parts marked 034, 044, 045: agreed in those specs)
 
 ### GET /api/admin/reports
 - Request: query `status?='open'`, `before?`: id of the last report I have
 - Response: 200 `{ ok: true, reports: AdminReport[] (20, newest first), hasMore }`
 - Errors: 400 `INVALID_INPUT`; 404 `REPORT_NOT_FOUND` (`before`)
-- Status: agreed (spec 055)
+- Status: implemented (spec 055)
 
 ### PATCH /api/admin/reports/:reportId
 - Request: `{ status: 'resolved'|'dismissed', note }`. Final; the content is not touched
 - Response: 200 `{ ok: true, report: AdminReport }`
 - Errors: 400; 404 `REPORT_NOT_FOUND`; 409 `REPORT_HANDLED`
-- Status: agreed (spec 055)
+- Status: implemented (spec 055)
 
 ### PUT /api/admin/reports/:reportId/content
 - Request: `{ hidden: boolean, reason }`, for the reported text, open report or not. Hidden looks to everyone like deleted, to its author too; nobody is told who did it. A restored question comes back without its votes, its accepted answer and the link to its answers: say so before hiding a question
 - Response: 200 `{ ok: true, report: AdminReport }`. The room gets `message:deleted` or `question:deleted` (a group `group:message:deleted`); a restored text comes with the next load, without an event
 - Errors: 400 (a report about a person); 404 `REPORT_NOT_FOUND`, or `MESSAGE_NOT_FOUND` | `QUESTION_NOT_FOUND` (044 `ANSWER_NOT_FOUND`, 045 `POST_NOT_FOUND`) when `contentState` is `gone`
-- Status: agreed (spec 055)
+- Status: implemented (spec 055)
 
 ### GET /api/admin/users
 - Request: query, exactly one of `q` (1-50 characters, in username or display name), `role=admin`, `suspended=true` (055b)
 - Response: 200 `{ ok: true, users: AdminUser[] (≤50, by username) }`
 - Errors: 400 `INVALID_INPUT`
-- Status: agreed (spec 055)
+- Status: implemented (spec 055)
 
 ### PATCH /api/admin/users/:userId
 - Request: `{ role: 'admin'|'user', reason }`
 - Response: 200 `{ ok: true, user: AdminUser }`
 - Errors: 400; 404 `USER_NOT_FOUND`; 409 `LAST_ADMIN` | `INVALID_STATE` (a suspended account cannot become admin)
-- Status: agreed (spec 055)
+- Status: implemented (spec 055)
 
 ### GET /api/admin/rooms
 - Request: query `q?` (1-100, in the title), `status?='active'` (`active|closed`), `page?` (1-100, 20 per page)
 - Response: 200 `{ ok: true, rooms: Room[] (every visibility; newest first), hasMore }`
 - Errors: 400 `INVALID_INPUT`
-- Status: agreed (spec 055)
+- Status: implemented (spec 055)
 
 ### POST /api/admin/rooms/:roomId/close
 - Request: `{ reason }`
 - Response: 200 `{ ok: true }`. As when the host closes it; people get `room:closed` with `closedByUserId: null`
 - Errors: 400; 404 `ROOM_NOT_FOUND`; 409 `ROOM_CLOSED`
-- Status: agreed (spec 055)
+- Status: implemented (spec 055)
 
 ### POST /api/admin/rooms/:roomId/entry
 - Request: `{ reason }`. Needed for a room I could not watch like anyone else: private, unlisted, or I am banned there
@@ -1133,31 +1133,31 @@ All need Bearer. An admin is a user with `role: 'admin'` (`SessionUser`). For ev
 - I am one of the viewers in `room:viewers`, without a name, and have no controls. The people inside see the true number
 - Tell users where they create or enter a private room or a group that admins can look into any room, as a viewer, and that each time is written down with a reason
 - Errors: 400; 404 `ROOM_NOT_FOUND`; 409 `ROOM_CLOSED`
-- Status: agreed (spec 055b)
+- Status: implemented (spec 055b)
 
 ### PUT /api/admin/users/:userId/suspension
 - Request: `{ until: ISO time in the future | null (until lifted), reason, reportId? }`. Replaces an earlier end. `reportId` only links the log line; the report of an anonymous question is refused with 400, whoever `:userId` is
 - Response: 200 `{ ok: true, user: AdminUser }`
 - Errors: 400; 403 `INVALID_TARGET` (an admin, myself: take the role away first); 404 `USER_NOT_FOUND` | `REPORT_NOT_FOUND`
-- Status: agreed (spec 055b)
+- Status: implemented (spec 055b)
 
 ### DELETE /api/admin/users/:userId/suspension
 - Request: `{ reason }`
 - Response: 200 `{ ok: true, user: AdminUser }`, also when there is none
 - Errors: 400; 404 `USER_NOT_FOUND`
-- Status: agreed (spec 055b)
+- Status: implemented (spec 055b)
 
 ### GET /api/admin/actions
 - Request: query `before?`: id of the last entry I have
 - Response: 200 `{ ok: true, actions: AdminAction[] (50, newest first), hasMore }`. Lines that belong to a report about me are left out
 - Errors: 400 `INVALID_INPUT`
-- Status: agreed (spec 055)
+- Status: implemented (spec 055)
 
 ### Suspended accounts
 - Body everywhere: 403 `{ ok: false, code: 'SUSPENDED', message: 'This account is suspended.', until: string|null }`; `until: null` means until an admin lifts it. It comes from login (only after the right password), refresh (the cookie stays) and every request with a Bearer token; for the socket see "Handshake", and `room:join` can ack `SUSPENDED`
 - When it starts, all sockets of the person are disconnected at once, without an event. Refresh then answers `SUSPENDED`: stop trying, and show the date
 - It ends by itself at `until`
-- Status: agreed (spec 055b)
+- Status: implemented (spec 055b)
 
 ## Removed (spec 004)
 Status of every item below: removed (spec 004). The server no longer registers or emits these, and the FE removes its use in spec 005. They will be redesigned later.

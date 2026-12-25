@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import {
   reportSchema, previewKeySchema, previewQuerySchema, roomsQuerySchema, createRoomSchema, emptyBodySchema, roomParamsSchema,
-  inviteParamsSchema, memberParamsSchema, memberCommandSchema,
+  inviteParamsSchema, memberParamsSchema, memberCommandSchema, groupParamsSchema,
 } from '@nexus/contracts';
 import { AppError } from '../../platform/appError.ts';
 import { route, validate } from '../../platform/http.ts';
@@ -85,5 +85,12 @@ export function createHttp(service: RoomService, topics: TopicService, reports: 
     '/trending',
     route(async (_req, res) => res.json(await topics.trending())),
   );
-  return { reportRoutes, inviteRoutes, roomRoutes, userRoutes, topicRoutes };
+  const groupRoutes = Router();
+  groupRoutes.get('/:groupId/room', validate(emptyBodySchema, groupParamsSchema),
+    route(async (req, res) => res.json(await service.showGroupRoom(req.user.id, req.params.groupId))));
+  groupRoutes.post('/:groupId/room', validate(emptyBodySchema, groupParamsSchema), route(async (req, res) => {
+    const { created, room } = await service.openGroupRoom(req.user.id, req.params.groupId);
+    res.status(created ? 201 : 200).json({ ok: true, room });
+  }));
+  return { reportRoutes, inviteRoutes, roomRoutes, userRoutes, topicRoutes, groupRoutes };
 }

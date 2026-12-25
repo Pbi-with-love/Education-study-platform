@@ -1,4 +1,5 @@
 import { Server, type Socket } from 'socket.io';
+import { AppError } from './appError.ts';
 import jwt from 'jsonwebtoken';
 import { describeError, type Logger } from './logger.ts';
 import type { CurrentUser } from './currentUser.ts';
@@ -13,6 +14,8 @@ export type Data = {
   participant?: Participant;
   ready?: boolean;
   closed?: boolean;
+  revoked?: boolean;
+  passViewer?: boolean;
 };
 export type RoomSocket = Socket<ClientToServerEvents, ServerToClientEvents, ServerToClientEvents, Data>;
 export type RoomServer = Server<ClientToServerEvents, ServerToClientEvents, ServerToClientEvents, Data>;
@@ -49,9 +52,25 @@ export function createSocketServer({
       socket.data.user = user;
       return next();
     } catch (error) {
+      if (error instanceof AppError && error.code === 'SUSPENDED')
+        return next(Object.assign(new Error(error.message), { data: { code: error.code, until: error.until } }));
       return refuse('Socket authentication failed.', error);
     }
   });
 
+  // One room per user, so that a message reaches all their tabs, in a study room or not.
+  io.on('connection', (socket) => void socket.join(userRoom(socket.data.user.id)));
+
   return io;
+}
+
+const userRoom = (userId: string) => 'user:' + userId;
+
+export function createEmitToUsers(io: RoomServer) {
+  return function emitToUsers<E extends keyof ServerToClientEvents>(
+    userIds: string[], event: E, ...payload: Parameters<ServerToClientEvents[E]>
+  ) {
+    // Socket.IO reads an empty list of rooms as "everybody".
+    if (userIds.length) io.to(userIds.map(userRoom)).emit(event, ...payload);
+  };
 }

@@ -4,6 +4,7 @@ import { rows, fake } from './fakes.ts';
 test('authentication looks up the signed subject and returns the active profile', async () => {
   const profile = {
     id: 'u',
+    role: 'user' as const,
     email: 'a@example.org',
     username: 'a',
     display_name: 'A',
@@ -23,6 +24,7 @@ test('authentication looks up the signed subject and returns the active profile'
     ok: true,
     user: {
       id: 'u',
+      role: 'user',
       email: profile.email,
       username: 'a',
       displayName: 'A',

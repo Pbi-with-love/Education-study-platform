@@ -1,14 +1,16 @@
 import { createIdentityModule } from '../modules/identity/index.ts';
+import { createGroupsModule } from '../modules/groups/index.ts';
 import { canSend, createRoomsModule, type Access } from '../modules/rooms/index.ts';
 import { createSessionsModule } from '../modules/sessions/index.ts';
 import { createDiscussionModule } from '../modules/discussion/index.ts';
+import { createAdminModule, hasPass, exportData as moderation } from '../modules/admin/index.ts';
 import { createProgressModule } from '../modules/progress/index.ts';
 import type { config as settings } from '../platform/config.ts';
 import { createPool, probe } from '../platform/db.ts';
 import { processEvents } from '../platform/events.ts';
 import { createRedis } from '../platform/redis.ts';
 import { AppError, createPipeline } from '../platform/pipeline.ts';
-import { createSocketServer } from '../platform/socket.ts';
+import { createEmitToUsers, createSocketServer } from '../platform/socket.ts';
 import { createTicker } from '../platform/ticker.ts';
 import { createLogger, type DestinationStream } from '../platform/logger.ts';
 import { createApp } from './app.ts';
@@ -18,31 +20,49 @@ export function createContainer(config: typeof settings, stream?: DestinationStr
   const { corsOrigin } = config;
   const pool = createPool(config.databaseUrl, config.nodeEnv === 'production', logger);
   const ensureRedis = createRedis(config.redisUrl, logger);
+  function disconnectUser(userId: string) {
+    for (const socket of io.sockets.sockets.values()) {
+      if (socket.data.user.id !== userId) continue;
+      socket.data.revoked = true;
+      socket.disconnect(true);
+    }
+  }
   const identity = createIdentityModule({ logger, pool, config, ensureRedis,
     activeTopics: (ids, tx) => rooms.topicsByIds(ids, true, tx),
     account: {
       exporters: {
+        groups: (id, tx) => groups.exportUser(id, tx),
         rooms: (id, tx) => rooms.account.exportData(id, tx),
         sessions: (id, tx) => sessions.exportData(id, tx),
         discussion: (id, tx) => discussion.exportData(id, tx),
+        moderation,
         progress: (id, tx) => progress.exportData(id, tx),
       },
       releasers: [
+        (id, tx) => groups.releaseUser(id, tx),
         (id, tx) => rooms.account.release(id, tx),
         (id, tx) => sessions.release(id, tx),
         (id, tx) => discussion.release(id, tx),
       ],
-      remains: (id, tx) => rooms.account.holds(id, tx),
-      disconnect(userId) {
-        for (const socket of io.sockets.sockets.values())
-          if (socket.data.user.id === userId) socket.disconnect(true);
-      },
+      remains: async (id, tx) => await groups.holds(id, tx) || await rooms.account.holds(id, tx),
+      disconnect: disconnectUser,
     },
   });
   const io = createSocketServer({ corsOrigin, logger, authenticate: identity.authenticateSocket });
+  const emitToUsers = createEmitToUsers(io);
+  const groups = createGroupsModule({ pool, identity,
+    groupFocus: (groupId, from, to, tx) => progress.groupFocus(groupId, from, to, tx),
+    room: {
+      memberLeft: (groupId, userId, tx) => rooms.groupRoom.memberLeft(groupId, userId, tx),
+      sync: (group, tx) => rooms.groupRoom.sync(group, tx),
+      close: (groupId, tx) => rooms.groupRoom.close(groupId, tx),
+    },
+    notify: (userIds, groupId) => emitToUsers(userIds, 'group:changed', { groupId }) });
   const rooms = createRoomsModule({
     pool,
     identity,
+    groups,
+    hasPass: (userId,roomId,tx) => hasPass(userId,roomId,tx ?? pool),
     reportedContent: (type, id, tx) => discussion.reportedContent(type, id, tx),
     sessions: {
       places: (id, userId, tx) => sessions.places(id, userId, tx),
@@ -54,7 +74,7 @@ export function createContainer(config: typeof settings, stream?: DestinationStr
       openRooms: (userId, tx) => sessions.openRooms(userId, tx),
       longestPresent: (id, userId, tx) => sessions.longestPresent(id, userId, tx),
       livePreview: (id, userId) => sessions.livePreview(id, userId),
-      liveRooms: () => sessions.liveRooms(),
+      liveRooms: (tx) => sessions.liveRooms(tx),
     },
     announceClosed: (id, userId, closed) => sessions.announceClosed(id, userId, closed),
   });
@@ -62,7 +82,9 @@ export function createContainer(config: typeof settings, stream?: DestinationStr
     pool,
     io,
     rooms,
+    groups,
     publicProfiles: identity.publicProfiles,
+    suspendedIds: identity.suspendedIds,
     roomQuestions: (id, userId) => discussion.roomQuestions(id, userId),
     questionCounts: (id) => discussion.questionCounts(id),
     messagesWithReactions: (id) => discussion.messagesWithReactions(id),
@@ -70,11 +92,9 @@ export function createContainer(config: typeof settings, stream?: DestinationStr
   });
   const discussion = createDiscussionModule({ pool, io, identity, rooms, sessions });
   const progress = createProgressModule({
-    pool, identity, rooms, sessions, discussion,
+    pool, identity, rooms, groups, sessions, discussion,
     notifyUser(userId, achievement) {
-      // shortcut: one server process, use a Socket.IO room per user when a second one runs
-      for (const socket of io.sockets.sockets.values())
-        if (socket.data.user.id === userId) socket.emit('achievement:unlocked', achievement);
+      emitToUsers([userId], 'achievement:unlocked', achievement);
     },
   });
   const ticker = createTicker(logger);
@@ -85,6 +105,7 @@ export function createContainer(config: typeof settings, stream?: DestinationStr
   io.on('connection', (socket) => {
     const check = rooms.roleGuard(socket);
     const pipe = createPipeline<Access>(socket, async (level, event) => {
+      if (socket.data.passViewer && level !== 'viewer') throw new AppError('READ_ONLY');
       if (level !== 'controller') return check(level, event);
       const isController = await sessions.controller(socket.data.roomId!) === socket.data.user.id;
       const code = canSend(level, { isHost: false, isLurker: false, isController });
@@ -101,12 +122,15 @@ export function createContainer(config: typeof settings, stream?: DestinationStr
     probe: () => probe(pool),
     authenticate: identity.authenticate,
     authRoutes: identity.authRoutes,
+    groupRoutes: [groups.groupRoutes, rooms.groupRoutes, sessions.groupRoutes, progress.groupRoutes],
+    adminRoutes: createAdminModule(pool,identity,rooms,discussion,sessions,disconnectUser),
     inviteRoutes: rooms.inviteRoutes,
     reportRoutes: rooms.reportRoutes,
     sessionRoutes: sessions.sessionRoutes,
     roomRoutes: [rooms.roomRoutes, sessions.roomRoutes, discussion.roomRoutes],
     userRoutes: [identity.userRoutes, rooms.userRoutes, progress.userRoutes],
     topicRoutes: rooms.topicRoutes,
+    publicShareRoutes: progress.publicShareRoutes,
   });
   return {
     app, io, ticker, logger,

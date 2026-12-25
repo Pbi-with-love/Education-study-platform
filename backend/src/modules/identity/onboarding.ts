@@ -3,12 +3,14 @@ import { AppError } from '../../platform/appError.ts';
 import type { Database } from '../../platform/db.ts';
 import { recordEvents } from '../../platform/events.ts';
 import { validTimeZone } from './profile.ts';
-import { zoneKnown, changeZone, type AuthRepository } from './repository.ts';
+import { zoneKnown, changeZone, holdUser, type AuthRepository } from './repository.ts';
 
 export type ActiveTopics = (ids: string[], tx?: Database) => Promise<Map<string, { name: string; slug: string }>>;
 
 export async function saveTimeZone(userId: string, zone: string, tx: Database) {
   if (validTimeZone(zone) !== zone || !await zoneKnown(tx, zone)) return false;
+  // A deletion under way holds this row: wait for it, and write nothing for a user who is gone.
+  if (!(await holdUser(tx, userId)).rowCount) return true;
   if ((await changeZone(tx, userId, zone)).rowCount)
     await recordEvents(tx, [{ type: 'user.timezone_changed', userId }]);
   return true;
