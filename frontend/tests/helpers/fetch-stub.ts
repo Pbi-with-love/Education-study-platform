@@ -1,3 +1,4 @@
+import { profileDeskRoutes } from "./profile";
 import { vi } from 'vitest';
 import { fixtureOnboarding, fixturePreview, fixtureTopics } from './fixtures';
 
@@ -31,6 +32,7 @@ function headersToObject(headers: HeadersInit | undefined): Record<string, strin
 
 // Every stub knows the preview of the fixture room and the topic list; a test's own route wins.
 const defaultRoutes: Record<string, RouteHandler> = {
+  ...profileDeskRoutes,
   'GET /api/rooms/dsa-graph-sprint/preview': () => ({ status: 200, body: fixturePreview() }),
   'GET /api/rooms/room-1/preview': () => ({ status: 200, body: fixturePreview() }),
   'GET /api/topics': { status: 200, body: fixtureTopics },

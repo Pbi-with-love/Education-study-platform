@@ -265,7 +265,7 @@ describe('honest content (spec 031)', () => {
         );
 
         await waitFor(() => {
-          expect(screen.getByText('Virtual Desk')).toBeInTheDocument();
+          expect(screen.getByRole("heading", { name: "Desk" })).toBeInTheDocument();
         });
 
         expect(screen.queryByText(/Skill Archetype/i)).not.toBeInTheDocument();

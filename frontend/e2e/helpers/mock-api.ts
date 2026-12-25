@@ -1,3 +1,4 @@
+import { profileDeskResponses } from "./profile";
 import { E2E_ORIGIN } from './origin';
 import type { Page } from '@playwright/test';
 import type { ChatMessage, RoomSnapshot } from '@nexus/contracts';
@@ -220,6 +221,8 @@ export async function installMockApi(page: Page, options: MockApiOptions = {}) {
     if (method === 'GET' && path === '/api/users/last-session') {
       return json(200, fixtureLastSession);
     }
+
+    if (method === "GET" && path in profileDeskResponses) return json(200, profileDeskResponses[path as keyof typeof profileDeskResponses]);
 
     if (method === 'GET' && path === '/api/users/metrics') {
       return json(200, fixtureUserMetrics);
