@@ -59,9 +59,7 @@ export function createPostService(repo: DiscussionRepository, { identity, rooms 
     const client = repo.within(tx);
     const row = await shown(await client.post(id), tx);
     const attached = await client.attachedNotes(id);
-    const quotable = await client.quotes(id);
-    const suspended = await identity.suspendedIds(quotable.map(quote => quote.senderId!), tx);
-    const quotes = quotable.filter(quote => !suspended.has(quote.senderId!));
+    const quotes = await client.quotes(id);
     const people = await identity.publicProfiles(
       [row.authorId, ...quotes.flatMap(quote => [quote.ownerId, quote.senderId!])], tx);
     const mark = (await client.markStats([id], me)).get(id);
@@ -70,7 +68,7 @@ export function createPostService(repo: DiscussionRepository, { identity, rooms 
     return {
       ...base(row, people), body: row.body, version: row.version,
       quotes: quotes.map(quote => notes.publicNote(quote, people)),
-      notes: isAuthor ? await notes.own(me, attached) : null,
+      notes: isAuthor ? await notes.own(me, attached, tx) : null,
       helpfulCount: mark?.count ?? 0, isMarked: typeof mark?.mine === 'boolean',
       canMark: canMark({ isAuthor, isContributor: attached.some(note => note.senderId === me) }),
       isCovered: isCovered(reported.get(id) ?? 0),
@@ -115,11 +113,11 @@ export function createPostService(repo: DiscussionRepository, { identity, rooms 
   }
 
   /** The locked post, for its author only; a hidden one is there for nothing but deleting. */
-  async function ownPost(client: Client, me: string, id: string, deleting = false) {
+  async function ownPost(client: Client, tx: Database, me: string, id: string, deleting = false) {
     const row = await client.lockPost(id, 'update');
     if (!row || (row.hidden && !(deleting && row.authorId === me))) throw missing();
     if (row.authorId !== me) {
-      await shown(row);
+      await shown(row, tx);
       throw notMine();
     }
     return row;
@@ -127,7 +125,7 @@ export function createPostService(repo: DiscussionRepository, { identity, rooms 
 
   function edit(me: string, id: string, input: UpdatePostPayload) {
     return repo.transaction(async (client, tx) => {
-      const post = await ownPost(client, me, id);
+      const post = await ownPost(client, tx, me, id);
       const { title = post.title, body = post.body, noteIds } = input;
       const { rows, attached } = await client.lockNotes(noteIds ?? [], id);
       const added = noteIds?.filter(noteId => !attached.includes(noteId)) ?? [];
@@ -149,8 +147,8 @@ export function createPostService(repo: DiscussionRepository, { identity, rooms 
   }
 
   function erase(me: string, id: string) {
-    return repo.transaction(async client => {
-      await ownPost(client, me, id, true);
+    return repo.transaction(async (client, tx) => {
+      await ownPost(client, tx, me, id, true);
       const { attached } = await client.lockNotes([], id);
       await client.detachNotes(attached);
       await client.deletePost(id);

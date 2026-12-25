@@ -24,8 +24,8 @@ type People = Awaited<ReturnType<Identity['publicProfiles']>>;
 export function createNoteService(repo: DiscussionRepository, { identity, rooms, groups }: NotePorts) {
   const allowAsk = slidingWindow(20, 24 * 60 * 60_000);
 
-  const profiles = (rows: NoteRow[]) =>
-    identity.publicProfiles([...new Set(rows.flatMap(row => [row.ownerId, ...(row.senderId ? [row.senderId] : [])]))]);
+  const profiles = (rows: NoteRow[], tx?: Database) =>
+    identity.publicProfiles([...new Set(rows.flatMap(row => [row.ownerId, ...(row.senderId ? [row.senderId] : [])]))], tx);
   function person(people: People, userId: string): Person {
     const profile = people.get(userId)!;
     return { userId, username: profile.username, displayName: profile.displayName, avatarUrl: profile.avatarUrl };
@@ -54,24 +54,25 @@ export function createNoteService(repo: DiscussionRepository, { identity, rooms,
     };
   }
 
-  const groupIdOf = async (row: { roomId: string | null; groupId: string | null }) =>
-    row.groupId ?? await rooms.groupIdOf(row.roomId!);
+  // Inside a transaction every read takes `tx`: a second connection from the pool may never come.
+  const groupIdOf = async (row: { roomId: string | null; groupId: string | null }, tx?: Database) =>
+    row.groupId ?? await rooms.groupIdOf(row.roomId!, tx);
   /** The pinner's own notes, each with its group if they are in it now. */
-  async function own(userId: string, rows: NoteRow[]) {
-    const people = await profiles(rows);
+  async function own(userId: string, rows: NoteRow[], tx?: Database) {
+    const people = await profiles(rows, tx);
     const roomGroups = new Map<string, string | null>();
     for (const row of rows) if (row.roomId && !roomGroups.has(row.roomId))
-      roomGroups.set(row.roomId, await rooms.groupIdOf(row.roomId));
+      roomGroups.set(row.roomId, await rooms.groupIdOf(row.roomId, tx));
     const ids = rows.map(row => row.groupId ?? roomGroups.get(row.roomId!) ?? null);
-    const places = await groups.placesFor(userId, [...new Set(ids.flatMap(id => id ?? []))]);
+    const places = await groups.placesFor(userId, [...new Set(ids.flatMap(id => id ?? []))], tx);
     return rows.map((row, i) => {
       const group = ids[i] ? places.get(ids[i]) : undefined;
       return fullNote(row, people, userId, group?.isMember ? { id: group.id, name: group.name } : null);
     });
   }
-  async function requireShareGroup(userId: string, place: { roomId: string | null; groupId: string | null }) {
-    const groupId = await groupIdOf(place);
-    if (!groupId || !(await groups.placesFor(userId, [groupId])).get(groupId)?.isMember)
+  async function requireShareGroup(userId: string, place: { roomId: string | null; groupId: string | null }, tx?: Database) {
+    const groupId = await groupIdOf(place, tx);
+    if (!groupId || !(await groups.placesFor(userId, [groupId], tx)).get(groupId)?.isMember)
       throw new AppError('INVALID_INPUT', 'This note cannot be shared with a group.');
   }
 
@@ -117,7 +118,7 @@ export function createNoteService(repo: DiscussionRepository, { identity, rooms,
     const name = 'share' in input ? 'share' : input.public ? 'publish' : 'unpublish';
     await command(userId, noteId, name, async (row, status, client, tx) => {
       if ('share' in input) {
-        if (input.share === 'group') await requireShareGroup(userId, row);
+        if (input.share === 'group') await requireShareGroup(userId, row, tx);
         await client.shareNote(noteId, input.share === 'group');
         return;
       }

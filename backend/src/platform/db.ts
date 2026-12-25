@@ -1,6 +1,8 @@
 import pg from 'pg';
 export function createPool(connectionString: string, production: boolean, logger?: import('./logger.ts').Logger) {
-  const pool = new pg.Pool({ connectionString, ssl: production ? { rejectUnauthorized: false } : undefined });
+  // A query that waits for a connection for ever stops the whole server; an error ends the one request.
+  const pool = new pg.Pool({ connectionString, ssl: production ? { rejectUnauthorized: false } : undefined,
+    connectionTimeoutMillis: 10_000 });
   // An idle client also reports through the pool, and a fatal error can precede a socket error.
   const lost = new WeakSet<pg.PoolClient>();
   function reportLoss(client: pg.PoolClient) {
