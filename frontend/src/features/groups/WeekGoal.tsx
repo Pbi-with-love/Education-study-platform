@@ -28,6 +28,17 @@ export function WeekGoal({ groupId, owner }: { groupId: string; owner: boolean }
   const week = query.isError ? undefined : query.data?.week;
   const goal = week?.goalMinutes;
   const minutes = parseGoal(value);
+  const startsAt = query.data?.week.startsAt;
+  const goalMinutes = query.data?.week.goalMinutes;
+  const previousStatus = useRef({ startsAt, goalMinutes, text: '' });
+
+  useEffect(() => {
+    const previous = previousStatus.current;
+    const changed = previous.startsAt !== startsAt || previous.goalMinutes !== goalMinutes;
+    // Keep an announcement made in the same update as the new server state.
+    if (changed && status && status === previous.text) setStatus('');
+    previousStatus.current = { startsAt, goalMinutes, text: status };
+  }, [startsAt, goalMinutes, status]);
 
   useEffect(() => {
     if (dialog && !owner && !busyKey) {
@@ -67,7 +78,7 @@ export function WeekGoal({ groupId, owner }: { groupId: string; owner: boolean }
   }
 
   return (
-    <Card className="space-y-4">
+    <Card className="flex flex-col gap-4">
       <BlockTitle icon={CalendarDays} ref={heading}>This week</BlockTitle>
       {query.isError && <PartFailed onRetry={() => void query.refetch()} />}
       {query.isPending && <GreyLine />}
@@ -86,7 +97,7 @@ export function WeekGoal({ groupId, owner }: { groupId: string; owner: boolean }
             )}
           </div>
           {owner ? (
-            <Button ref={action} type="button" variant={goal == null ? 'soft' : 'secondary'} onClick={open}>
+            <Button ref={action} type="button" className="self-start" variant={goal == null ? 'soft' : 'secondary'} onClick={open}>
               {goal == null ? 'Set a weekly goal' : 'Change goal'}
             </Button>
           ) : goal == null && <p className="text-sm text-fg-muted">No weekly goal. The owner can set one.</p>}

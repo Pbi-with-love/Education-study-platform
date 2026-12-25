@@ -7,6 +7,7 @@ import { Input } from '../../components/ui/input';
 import { Label } from '../../components/ui/label';
 import { formatMoment } from '../../lib/date';
 import { GroupLogo } from './GroupLogo';
+import { PartFailed } from './parts';
 import { challengeErrorText } from './texts';
 import type { RunCommand } from './useGroupCommands';
 
@@ -20,9 +21,11 @@ interface DialogProps {
 }
 
 export function InviteChallengeDialog({
-  link, busyKey, run, make, withdraw, onClose, onAfterCloseFocus,
+  link, loadFailed, onRetry, busyKey, run, make, withdraw, onClose, onAfterCloseFocus,
 }: DialogProps & {
   link: ChallengeLink | null;
+  loadFailed: boolean;
+  onRetry: () => void;
   make: () => Promise<void>;
   withdraw: () => Promise<void>;
 }) {
@@ -31,6 +34,7 @@ export function InviteChallengeDialog({
   const copyField = useRef<HTMLInputElement | null>(null);
   const copyButton = useRef<HTMLButtonElement>(null);
   const makeButton = useRef<HTMLButtonElement>(null);
+  const closeButton = useRef<HTMLButtonElement>(null);
   const mounted = useRef(true);
   const [error, setError] = useState('');
   const [status, setStatus] = useState('');
@@ -42,9 +46,8 @@ export function InviteChallengeDialog({
 
   useEffect(() => {
     if (busyKey) return;
-    if (link) copyButton.current?.focus();
-    else makeButton.current?.focus();
-  }, [busyKey, link?.code]);
+    (loadFailed ? closeButton : link ? copyButton : makeButton).current?.focus();
+  }, [busyKey, link?.code, loadFailed]);
 
   async function change(key: 'make' | 'withdraw', call: () => Promise<void>) {
     setError('');
@@ -62,7 +65,7 @@ export function InviteChallengeDialog({
         aria-describedby={id}
         onOpenAutoFocus={(event) => {
           event.preventDefault();
-          (link ? copyButton : makeButton).current?.focus();
+          (loadFailed ? closeButton : link ? copyButton : makeButton).current?.focus();
         }}
         onCloseAutoFocus={(event) => { event.preventDefault(); onAfterCloseFocus(); }}
       >
@@ -70,6 +73,7 @@ export function InviteChallengeDialog({
         <p id={id} className="text-sm text-fg-muted max-w-prose">
           You get a code to pass on yourself. Whoever has it and owns a group can see your group's name and logo. If they accept, the challenge starts at once, and their group sees your total once a day. They never see your members, your goal, or who studied when.
         </p>
+        {loadFailed && <PartFailed onRetry={onRetry} />}
         {link && (
           <CopyLinkField
             ref={(element) => { copyField.current = element; }}
@@ -90,12 +94,12 @@ export function InviteChallengeDialog({
                 {busyKey === 'withdraw' ? 'Withdrawing...' : 'Withdraw'}
               </Button>
             </>
-          ) : (
+          ) : !loadFailed && (
             <Button ref={makeButton} type="button" disabled={Boolean(busyKey)} onClick={() => void change('make', make)}>
               {busyKey === 'make' ? 'Making...' : 'Make a code'}
             </Button>
           )}
-          <Button type="button" variant="secondary" disabled={Boolean(busyKey)} onClick={onClose}>Close</Button>
+          <Button ref={closeButton} type="button" variant="secondary" disabled={Boolean(busyKey)} onClick={onClose}>Close</Button>
         </div>
       </DialogContent>
     </Dialog>

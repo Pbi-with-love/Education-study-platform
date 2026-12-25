@@ -63,6 +63,18 @@ export function Challenge({ group, owner }: { group: GroupIdentity; owner: boole
   const opener = useRef<HTMLButtonElement | null>(null);
   const answer = query.isError ? undefined : query.data;
   const running = answer?.challenge?.state === 'running';
+  const challenge = query.data?.challenge;
+  const previousStatus = useRef({ challenge: undefined as typeof challenge, text: '' });
+
+  useEffect(() => {
+    const previous = previousStatus.current;
+    const changed = previous.challenge?.startsAt !== challenge?.startsAt ||
+      previous.challenge?.state !== challenge?.state ||
+      previous.challenge?.outcome !== challenge?.outcome;
+    // Keep an announcement made in the same update as the new server state.
+    if (changed && status && status === previous.text) setStatus('');
+    previousStatus.current = { challenge, text: status };
+  }, [challenge, status]);
 
   function close() {
     activeDialog.current = null;
@@ -108,7 +120,7 @@ export function Challenge({ group, owner }: { group: GroupIdentity; owner: boole
   const dialogProps = { busyKey, run, onClose: close, onAfterCloseFocus: returnFocus };
 
   return (
-    <Card className="space-y-4">
+    <Card className="flex flex-col gap-4">
       <BlockTitle icon={Handshake} ref={heading}>Challenge</BlockTitle>
       <p className="text-xs text-fg-muted max-w-prose">
         Two groups compare their timer time together for 7 days. At most 4 hours count per 24 hours. It measures the timer, not how hard anyone works.
@@ -126,7 +138,7 @@ export function Challenge({ group, owner }: { group: GroupIdentity; owner: boole
           {owner && (
             <div className="flex flex-wrap gap-3">
               {running ? (
-                <Button type="button" variant="ghost" disabled={Boolean(busyKey)} onClick={(event) => open('stop', event.currentTarget)}>Stop challenge</Button>
+                <Button type="button" variant="ghost" className="px-0" disabled={Boolean(busyKey)} onClick={(event) => open('stop', event.currentTarget)}>Stop challenge</Button>
               ) : (
                 <>
                   <Button type="button" variant="soft" disabled={Boolean(busyKey)} onClick={(event) => open('invite', event.currentTarget)}>Invite a group</Button>
@@ -140,6 +152,7 @@ export function Challenge({ group, owner }: { group: GroupIdentity; owner: boole
       <p role="status" className="text-sm text-fg-muted empty:sr-only">{status}</p>
       {dialog === 'invite' && (
         <InviteChallengeDialog {...dialogProps} link={owner ? answer?.link ?? null : null}
+          loadFailed={query.isError} onRetry={() => void query.refetch()}
           make={query.make} withdraw={query.withdraw} />
       )}
       {dialog === 'code' && (

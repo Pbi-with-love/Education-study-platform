@@ -32,7 +32,9 @@ async function check(page: Page, name: string, width: number) {
   expect(small).toEqual([]);
   if (width !== 768) {
     fs.mkdirSync(shots, { recursive: true });
-    await page.screenshot({ path: path.join(shots, `${name}-${width}.png`), fullPage: true });
+    // A full-page capture at 1024 briefly crosses the desktop breakpoint, which remounts the cards and closes a dialog.
+    const fullPage = width !== 1024 || (await page.getByRole('dialog').or(page.getByRole('alertdialog')).count()) === 0;
+    await page.screenshot({ path: path.join(shots, `${name}-${width}.png`), fullPage });
   }
 }
 
@@ -50,7 +52,7 @@ for (const width of [1440, 1024, 768, 375]) {
     await installMockApi(page);
     const socket = await installFakeSocketIo(page);
     const world = await installGroupsApi(page, { exists: true, group: makeGroup('owner', { name: longName }) });
-    await page.route(/\/api\/groups\/[^/]+\/(weekly-goal|challenge\/(link|preview|accept|stop))(\?.*)?$/, async (route) => {
+    await page.route(/\/api\/groups\/[^/]+\/(weekly-goal|challenge\/(link|preview|accept|stop)|messages)(\?.*)?$/, async (route) => {
       const request = route.request();
       const url = new URL(request.url());
       const method = request.method();
@@ -62,7 +64,9 @@ for (const width of [1440, 1024, 768, 375]) {
       };
       if (method === 'OPTIONS') return route.fulfill({ status: 204, headers });
       let answer: object = {};
-      if (url.pathname.endsWith('/weekly-goal')) {
+      if (url.pathname.endsWith('/messages')) {
+        answer = { messages: [], hasMore: false };
+      } else if (url.pathname.endsWith('/weekly-goal')) {
         world.week = { ...world.week, goalMinutes: request.postDataJSON().minutes };
         answer = { week: world.week };
       } else if (url.pathname.endsWith('/link')) {
@@ -84,6 +88,7 @@ for (const width of [1440, 1024, 768, 375]) {
     await page.getByLabel('Password').fill('password123');
     await page.getByRole('button', { name: /Sign in/i }).click();
     await expect(page.getByText('No challenge right now.')).toBeVisible();
+    if (width >= 1024) await expect(page.getByText('No messages yet. This chat stays when a session ends.')).toBeVisible();
     await check(page, 'group-empty', width);
 
     await press(page, 'Set a weekly goal');
