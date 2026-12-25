@@ -1,4 +1,4 @@
-import type { AdminUsersQuery, SystemRole } from '@nexus/contracts';
+import type { AdminUsersQuery, SystemRole, StudyLevel } from '@nexus/contracts';
 import { transactional, type Database } from '../../platform/db.ts';
 import type { Pool } from 'pg';
 import type { CurrentUser as AuthRow } from '../../platform/currentUser.ts';
@@ -28,6 +28,33 @@ export function changeZone(tx: Database, userId: string, zone: string) {
 
 function methods(db: Database) {
   return {
+    async setSuggested(userId: string, on: boolean) {
+      await db.query(`UPDATE user_profiles SET suggest_since=CASE WHEN $2 THEN clock_timestamp() END
+        WHERE user_id=$1 AND (suggest_since IS NOT NULL)<>$2`, [userId,on]);
+    },
+    async matchProfiles(ids: string[], madeAt?: string) {
+      // Retain microseconds for comparing stays and list creation against consent.
+      const { rows } = await db.query<{userId: string; topicIds: string[]; level: StudyLevel | null;
+        timeZone: string | null; suggestSince: string | null}>(`
+        SELECT p.user_id AS "userId",p.topic_ids AS "topicIds",p.study_level AS level,
+          p.timezone AS "timeZone",p.suggest_since::text AS "suggestSince"
+        FROM user_profiles p JOIN users u ON u.id=p.user_id
+        WHERE p.user_id=ANY($1) AND NOT ${suspended}
+          AND ($2::timestamptz IS NULL OR p.suggest_since<=$2)`, [ids,madeAt]);
+      return new Map(rows.map(row => [row.userId,row]));
+    },
+    async matchCandidates(q: { userId: string; topicIds: string[]; level: StudyLevel | null;
+      exclude: string[]; limit: number; date: string }) {
+      const { rows } = await db.query<{id: string; tie: string}>(`
+        SELECT p.user_id AS id,md5($1::text || p.user_id::text || $6) AS tie
+        FROM user_profiles p JOIN users u ON u.id=p.user_id
+        WHERE p.topic_ids && $2::uuid[] AND p.suggest_since IS NOT NULL AND p.user_id<>ALL($4::uuid[])
+          AND NOT ${suspended}
+        ORDER BY (SELECT count(*) FROM unnest(p.topic_ids) t WHERE t=ANY($2))
+          + CASE WHEN p.study_level=$3 THEN 1 ELSE 0 END DESC,tie LIMIT $5`,
+      [q.userId,q.topicIds,q.level,q.exclude,q.limit,q.date]);
+      return rows;
+    },
     repeatableRead() {
       // Must be the first statement of the transaction.
       return db.query('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ');

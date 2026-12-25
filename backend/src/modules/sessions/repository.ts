@@ -1,4 +1,4 @@
-import type { Goal, RoomPhase, PomodoroState, PomodoroCycleType } from '@nexus/contracts';
+import type { DayPart, Goal, RoomPhase, PomodoroState, PomodoroCycleType } from '@nexus/contracts';
 import { transactional, type Pool, type Database } from '../../platform/db.ts';
 type Id = { id: string };
 
@@ -52,6 +52,26 @@ const togetherPairs = (end: string, where: string) => `person AS (
 
 function methods(db: Database) {
   return {
+    async studyDayParts(people: {userId: string; since: string}[], zone: string, rooms: string[]) {
+      const {rows} = await db.query<{id: string; part: DayPart; days: number}>(`
+        WITH eligible AS (
+          SELECT id,greatest(consent,clock_timestamp()-interval '28 days') AS since
+          FROM unnest($1::uuid[],$2::timestamptz[]) AS inputs(id,consent)
+        ), stays AS (
+          SELECT p.user_id AS id,(p.joined_at+(p.left_at-p.joined_at)/2) AT TIME ZONE $3 AS middle
+          FROM eligible e JOIN session_participants p ON p.user_id=e.id
+          JOIN room_sessions s ON s.id=p.session_id
+          WHERE s.room_id=ANY($4) AND s.ended_at IS NOT NULL AND p.joined_at>e.since
+            AND p.left_at>=p.joined_at+interval '10 minutes'
+        )
+        SELECT id,CASE WHEN middle::time<'05:00' THEN 'night' WHEN middle::time<'12:00' THEN 'morning'
+          WHEN middle::time<'17:00' THEN 'afternoon' WHEN middle::time<'22:00' THEN 'evening'
+          ELSE 'night' END AS part,count(DISTINCT (middle-interval '5 hours')::date)::int AS days
+        FROM stays GROUP BY id,part`, [people.map(p=>p.userId),people.map(p=>p.since),zone,rooms]);
+      const result = new Map<string,Partial<Record<DayPart,number>>>();
+      for (const {id,part,days} of rows) result.set(id,{...result.get(id),[part]:days});
+      return result;
+    },
     async liveSessionIds(ids: string[]) {
       return (await db.query<Id>(`SELECT DISTINCT s.id FROM room_sessions s
         JOIN session_participants p ON p.session_id=s.id WHERE s.ended_at IS NULL AND p.user_id=ANY($1)`,
