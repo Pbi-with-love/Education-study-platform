@@ -9,6 +9,8 @@ test('scan, swap, stranger parity, silent publication and withdrawal, logs and d
   const stranger = await register();
   const questionId = await ask(tabs[1]);
   await api.post('/api/rooms/'+roomId+'/close').set(host.auth).expect(200);
+  // A closed room refuses its report list; reopen it (the session stays ended) so the list can be scanned.
+  await db.query("UPDATE study_rooms SET status='active' WHERE id=$1",[roomId]);
   const topicId = (await db.query("INSERT INTO topics(slug,name) VALUES('visible044','Visible044') RETURNING id")).rows[0].id;
   await settle(...tabs);
   for (const t of tabs) t.all.length = 0;

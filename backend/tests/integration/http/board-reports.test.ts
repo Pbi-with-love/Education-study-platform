@@ -44,6 +44,8 @@ test.each(['boardQuestionId','boardAnswerId'])('%s target, copy, threshold, age,
     if (i===1) await api.delete('/api/users/me').set(who.auth).send({password:'password'}).expect(200);
     await check(i===3);
   }
+  // A closed room refuses its report list; reopen it to read it.
+  await db.query("UPDATE study_rooms SET status='active' WHERE id=$1",[room.id]);
   expect((await api.get('/api/rooms/'+room.id+'/reports').set(asker.auth).expect(200)).body.reports).toEqual([]);
   const read = async () => (await api.get('/api/admin/reports').set(admin.auth).expect(200)).body.reports
     .filter((r:{targetId:string})=>r.targetId===target.id);
