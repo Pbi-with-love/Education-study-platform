@@ -58,11 +58,13 @@ test('group, room and source may disappear', async () => {
 test('suspension does not show on the board: asker and answerer keep name and picture', async () => {
   const {asker,writer,other,url,id,reply} = await setup();
   await reply().expect(201);
+  // The shared list is paged; this question's own topic keeps it on the first page.
+  const topic = (await db.query('SELECT topic_id FROM board_questions WHERE id=$1',[id])).rows[0].topic_id;
   await db.query("UPDATE users SET status='suspended' WHERE id=ANY($1)",[[asker.user.id,writer.user.id]]);
   const named = (who: typeof asker) => ({userId:who.user.id,displayName:'Ada',avatarUrl:expect.any(String)});
   const read = async () => ({
     detail: (await api.get(url).set(other.auth).expect(200)).body,
-    listed: (await api.get(path).set(other.auth).expect(200)).body.questions.find((q:{id:string})=>q.id===id),
+    listed: (await api.get(path+'?topicId='+topic).set(other.auth).expect(200)).body.questions.find((q:{id:string})=>q.id===id),
   });
   const anonymous = await read();
   expect(anonymous.detail).toMatchObject({question:{author:null},answers:[{author:named(writer)}]});
