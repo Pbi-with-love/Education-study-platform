@@ -137,9 +137,32 @@ test('removing a suspended follower gives the same success and survives reinstat
   await follow(a,b).expect(200);
   await db.query("UPDATE users SET status='suspended' WHERE id=$1",[a.user.id]);
   const removed=await del(b,'followers',a).expect(200);
-  expect((await get(b,'removed')).people).toEqual([]);
+  expect((await get(b,'removed')).people).toMatchObject([{person:{userId:a.user.id},since:iso}]);
   await db.query("UPDATE users SET status='active' WHERE id=$1",[a.user.id]);
   expect((await get(b,'followers')).people).toEqual([]);
   await follow(a,b).expect(403);
   expect(removed.body).toEqual((await del(b,'followers',a).expect(200)).body);
+});
+
+test('removed pages and cursor contents are identical during and after suspension', async () => {
+  const owner = await register(), removed = await register();
+  await del(owner, 'followers', removed).expect(200);
+  await db.query(`INSERT INTO user_follows(follower_user_id,followed_user_id,removed_at)
+    SELECT id,$1,clock_timestamp()-interval '1 day' FROM unnest($2::uuid[]) id`, [owner.user.id, await users(22)]);
+  const pages = async () => {
+    const first = await get(owner, 'removed');
+    return [first, await get(owner, 'removed?before=' + first.nextCursor)];
+  };
+  const before = await pages();
+  expect(before.map(page => page.people.length)).toEqual([20, 3]);
+  expect(before[0].people[0]).toEqual({
+    person: { userId: removed.user.id, username: removed.user.username,
+      displayName: removed.user.displayName, avatarUrl: removed.user.avatarUrl },
+    since: iso,
+  });
+  expect(before[1].nextCursor).toBeNull();
+  await db.query("UPDATE users SET status='suspended' WHERE id=$1", [removed.user.id]);
+  expect(await pages()).toEqual(before);
+  await db.query("UPDATE users SET status='active' WHERE id=$1", [removed.user.id]);
+  expect(await pages()).toEqual(before);
 });

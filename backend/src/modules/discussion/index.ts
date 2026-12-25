@@ -91,9 +91,25 @@ export function createDiscussionModule({
     hideContent: (text: Text, tx: Database) => moderate(text,true,tx),
     restoreContent: (text: Text, tx: Database) => moderate(text,false,tx),
     exportData: (userId: string, tx: Database) => repo.within(tx).ownData(userId),
-    async release(userId: string, tx: Database) {
+    async clearGroupNoteShares(groupId: string, userId: string, tx: Database) {
+      const client = repo.within(tx);
+      const roomIds: string[] = [];
+      for (const id of await client.sharedNoteRoomIds(userId))
+        if (await rooms.groupIdOf(id, tx) === groupId) roomIds.push(id);
+      await client.clearGroupShares(userId, groupId, roomIds);
+    },
+    async prepareRelease(userId: string, tx: Database) {
       await repo.within(tx).forgetAuthor(userId);
       return () => {};
+    },
+    async release(userId: string, tx: Database) {
+      const rooms = await repo.within(tx).visibleRoomMessagesBy(userId);
+      return () => {
+        for (const { roomId, messageIds } of rooms) {
+          for (let offset = 0; offset < messageIds.length; offset += 100)
+            io.to(roomId).emit('room:authors-cleared', { roomId, messageIds: messageIds.slice(offset, offset + 100) });
+        }
+      };
     },
     boardRoutes: createBoardRoutes(board),
     postRoutes: createPostRoutes(posts),

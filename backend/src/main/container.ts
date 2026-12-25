@@ -51,8 +51,9 @@ export function createContainer(config: typeof settings, stream?: DestinationStr
         (id, tx) => groups.releaseUser(id, tx),
         (id, tx) => rooms.account.release(id, tx),
         (id, tx) => sessions.release(id, tx),
-        (id, tx) => discussion.release(id, tx),
+        (id, tx) => discussion.prepareRelease(id, tx),
       ],
+      releaseLocked: (id, tx) => discussion.release(id, tx),
       remains: async (id, tx) => await groups.holds(id, tx) || await rooms.account.holds(id, tx),
       disconnect: disconnectUser,
     },
@@ -61,6 +62,7 @@ export function createContainer(config: typeof settings, stream?: DestinationStr
   const emitToUsers = createEmitToUsers(io);
   const groups = createGroupsModule({ pool, identity,
     groupFocus: (groupId, from, to, tx) => progress.groupFocus(groupId, from, to, tx),
+    clearNoteShares: (groupId, userId, tx) => discussion.clearGroupNoteShares(groupId, userId, tx),
     room: {
       memberLeft: (groupId, userId, tx) => rooms.groupRoom.memberLeft(groupId, userId, tx),
       sync: (group, tx) => rooms.groupRoom.sync(group, tx),

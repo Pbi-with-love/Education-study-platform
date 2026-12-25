@@ -38,6 +38,7 @@ export type GroupRoom = {
 export type GroupPorts = {
   room: GroupRoom;
   identity: Pick<Identity, 'publicProfiles' | 'findByUsername' | 'timeZone'>;
+  clearNoteShares: (groupId: string, userId: string, tx: Database) => Promise<void>;
   // Called after the commit.
   notify: (userIds: string[], groupId: string) => void;
 };
@@ -48,7 +49,7 @@ type Locked = {
   later: (run: After) => void;
 };
 
-export function createGroupService({ repo, identity, notify, room }: GroupPorts & { repo: GroupRepository }) {
+export function createGroupService({ repo, identity, notify, room, clearNoteShares }: GroupPorts & { repo: GroupRepository }) {
   const allowInvite = slidingWindow(20, 10 * 60_000);
 
   async function people(ids: string[], tx?: Database) {
@@ -179,6 +180,7 @@ export function createGroupService({ repo, identity, notify, room }: GroupPorts 
       // So that the person cannot walk back in.
       await client.clearLink(groupId);
       later(await room.memberLeft(groupId, targetId, tx));
+      await clearNoteShares(groupId, targetId, tx);
       changed(targetId);
       return { ok: true };
     });
@@ -213,6 +215,7 @@ export function createGroupService({ repo, identity, notify, room }: GroupPorts 
       if (result === 'leave') {
         await client.removeMember(groupId, userId);
         later(await room.memberLeft(groupId, userId, tx));
+        await clearNoteShares(groupId, userId, tx);
         changed(userId);
       } else {
         // Before the delete, which takes the group off the room.
@@ -220,6 +223,7 @@ export function createGroupService({ repo, identity, notify, room }: GroupPorts 
         const invited = (await client.invitations(groupId)).rows.map(row => row.userId);
         const tellPartners = await partnersOf(groupId, client);
         later(() => tellPartners());
+        await clearNoteShares(groupId, userId, tx);
         await client.deleteGroup(groupId);
         changed(userId, ...invited);
       }

@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest';
 import { api, db, iso, register, str } from '../../helpers/fixtures.ts';
-import { gurl, type Account } from '../../helpers/groups.ts';
+import { createGroup, gurl, linkFor, type Account } from '../../helpers/groups.ts';
+import { made, old, read } from '../../helpers/posts.ts';
 import {
   chat, consent, group, member, mine, noCode, patch, pin, pinned, published, remove, room, say, shared,
 } from '../../helpers/notes.ts';
@@ -187,6 +188,63 @@ test('a pinner who leaves takes it out of the group and keeps it', async () => {
   const kept = await mine(g.a);
   expect(kept).toHaveLength(2);
   for (const note of kept) expect(note).toMatchObject({ group: null, share: 'private' });
+});
+
+test.each(['leave', 'remove'])('%s keeps group chat and room notes private after rejoining', async action => {
+  const g = await group();
+  const join = async (id: string) => {
+    await api.post(gurl(id, '/join')).set(g.a.auth).send({ inviteCode: await linkFor(id, g.owner) }).expect(200);
+  };
+  const other = await createGroup(g.owner, 'Other group');
+  await join(other.id);
+  const message = await chat(g.id, g.owner);
+  const chatNote = await pinned(g.a, message, 'group');
+  const roomNote = await pinned(g.a, await say(g.roomId, g.a), 'group');
+  const privateNote = await pinned(g.a, await chat(g.id, g.owner));
+  const memberNote = await pinned(g.b, message, 'group');
+  const otherNote = await pinned(g.a, await chat(other.id, g.owner), 'group');
+  await patch(g.a, chatNote, { public: true }).expect(200);
+  await consent(g.owner, chatNote, true).expect(200);
+  await old(g.a);
+  const post = await made(g.a, [roomNote]);
+  const beforePost = await read(g.b, post.id);
+  const beforePublic = await published(g.b, [chatNote]);
+  expect(beforePublic).toHaveLength(1);
+  const sharedIds = async (id: string, who = g.b) =>
+    (await shared(who, id)).map((note: { id: string }) => note.id).sort();
+  expect(await sharedIds(g.id)).toEqual([chatNote, memberNote, roomNote].sort());
+  if (action === 'leave') await api.post(gurl(g.id, '/leave')).set(g.a.auth).expect(200);
+  else await api.delete(gurl(g.id, '/members/' + g.a.user.id)).set(g.owner.auth).expect(200);
+  expect(await sharedIds(g.id)).toEqual([memberNote]);
+  await join(g.id);
+  expect(await sharedIds(g.id)).toEqual([memberNote]);
+  const notes = new Map((await mine(g.a)).map((note: { id: string }) => [note.id, note]));
+  for (const id of [chatNote, roomNote, privateNote])
+    expect(notes.get(id)).toMatchObject({ share: 'private', group: { id: g.id } });
+  expect(notes.get(chatNote)).toMatchObject({ publicStatus: 'agreed' });
+  expect(notes.get(roomNote)).toMatchObject({ post: { id: post.id } });
+  expect(await sharedIds(other.id, g.owner)).toEqual([otherNote]);
+  expect(await published(g.b, [chatNote])).toEqual(beforePublic);
+  expect(await read(g.b, post.id)).toEqual(beforePost);
+  for (const id of [chatNote, roomNote]) await patch(g.a, id, { share: 'group' }).expect(200);
+  expect(await sharedIds(g.id)).toEqual([chatNote, memberNote, roomNote].sort());
+});
+
+test('a departure that fails at commit preserves membership and note sharing', async () => {
+  const g = await group();
+  const note = await pinned(g.a, await say(g.roomId, g.owner), 'group');
+  await db.query(`CREATE FUNCTION refuse_059_departure() RETURNS trigger LANGUAGE plpgsql
+      AS $$ BEGIN RAISE EXCEPTION 'test departure rollback'; END; $$;
+    CREATE CONSTRAINT TRIGGER refuse_059_departure AFTER DELETE ON group_members
+      DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (OLD.group_id = '${g.id}')
+      EXECUTE FUNCTION refuse_059_departure()`);
+  try {
+    await api.post(gurl(g.id, '/leave')).set(g.a.auth).expect(500);
+    await api.get(gurl(g.id)).set(g.a.auth).expect(200);
+    expect(await shared(g.b, g.id)).toMatchObject([{ id: note, share: 'group' }]);
+  } finally {
+    await db.query('DROP TRIGGER refuse_059_departure ON group_members; DROP FUNCTION refuse_059_departure()');
+  }
 });
 
 test('a deleted group: its chat takes the note, a note from its room stays private', async () => {

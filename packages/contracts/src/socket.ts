@@ -181,6 +181,7 @@ export interface ServerToClientEvents {
   'room:presence': (payload: { roomId: string; participants: Participant[] }) => void;
   'room:user-left': (payload: { roomId: string; socketId: string }) => void;
   'room:phase:changed': (payload: { roomId: string; phase: RoomPhase }) => void;
+  'room:authors-cleared': (payload: { roomId: string; messageIds: string[] }) => void;
   'participant:status': (payload: {
     roomId: string;
     socketId: string;

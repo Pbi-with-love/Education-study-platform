@@ -50,7 +50,7 @@ test.each(['a','b','c'] as const)('cascade and all-column scan deleting %s',asyn
     expect((await get(other,path))[path==='feed'?'items':'people']).toEqual([]);
 });
 
-test('suspensions hide profiles, counts, both directions, removed and feed',async()=>{
+test('suspensions hide profiles, counts, both directions and feed while preserving the removed list',async()=>{
   const {a,b,c}=await pair();
   await db.query("UPDATE users SET status='suspended' WHERE id=ANY($1)",[[b.user.id,c.user.id]]);
   for(const path of ['following','followers','feed'])
@@ -59,7 +59,7 @@ test('suspensions hide profiles, counts, both directions, removed and feed',asyn
   await api.get(base+'people/'+b.user.id).set(a.auth).expect(404);
   await follow(a,b).expect(404);
   await db.query("UPDATE users SET status='active' WHERE id=$1",[b.user.id]);
-  expect((await get(b,'removed')).people).toEqual([]);
+  expect((await get(b,'removed')).people).toMatchObject([{ person: { userId: c.user.id } }]);
 });
 
 test('suspension hides a buddy while the opposite dismissal stays private',async()=>{

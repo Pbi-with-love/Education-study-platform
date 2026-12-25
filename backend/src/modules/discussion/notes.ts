@@ -12,7 +12,7 @@ import type { DiscussionRepository, NoteRow } from './repository.ts';
 export type NotePorts = {
   identity: Pick<Identity, 'publicProfiles' | 'suspendedIds'>;
   rooms: Pick<Rooms, 'readAccess' | 'groupIdOf' | 'groupRoomIds'>;
-  groups: Pick<Groups, 'members' | 'requireMember' | 'placesFor' | 'group'>;
+  groups: Pick<Groups, 'members' | 'requireMember' | 'placesFor' | 'group' | 'lock' | 'isMember'>;
 };
 const PAGE = 20;
 const missing = () => new AppError('NOTE_NOT_FOUND', 'Note not found.', 404);
@@ -70,9 +70,9 @@ export function createNoteService(repo: DiscussionRepository, { identity, rooms,
       return fullNote(row, people, userId, group?.isMember ? { id: group.id, name: group.name } : null);
     });
   }
-  async function requireShareGroup(userId: string, place: { roomId: string | null; groupId: string | null }, tx?: Database) {
+  async function lockShareGroup(userId: string, place: { roomId: string | null; groupId: string | null }, tx: Database) {
     const groupId = await groupIdOf(place, tx);
-    if (!groupId || !(await groups.placesFor(userId, [groupId], tx)).get(groupId)?.isMember)
+    if (!groupId || !await groups.lock(groupId, tx) || !await groups.isMember(groupId, userId, tx))
       throw new AppError('INVALID_INPUT', 'This note cannot be shared with a group.');
   }
 
@@ -83,8 +83,10 @@ export function createNoteService(repo: DiscussionRepository, { identity, rooms,
       ? (await groups.placesFor(userId, [message.groupId])).get(message.groupId)?.isMember
       : !await rooms.readAccess(message.roomId!, userId, undefined, false);
     if (!readable) throw noMessage();
-    if (share === 'group') await requireShareGroup(userId, message);
-    const id = await repo.insertNote(userId, messageId, share === 'group');
+    const id = share === 'group' ? await repo.transaction(async (client, tx) => {
+      await lockShareGroup(userId, message, tx);
+      return client.insertNote(userId, messageId, true);
+    }) : await repo.insertNote(userId, messageId, false);
     const row = await repo.noteOf(userId, messageId);
     if (!row) throw noMessage();
     return { isNew: !!id, note: (await own(userId, [row]))[0] };
@@ -93,8 +95,14 @@ export function createNoteService(repo: DiscussionRepository, { identity, rooms,
   /** Runs a command on a note with its message and itself locked, if the rules allow it. */
   function command<T>(userId: string, noteId: string, name: NoteCommand,
     work: (row: NoteRow, status: NoteStatus, client: ReturnType<DiscussionRepository['within']>, tx: Database) => Promise<T>,
-    postVersion?: number) {
+    { postVersion, shareWithGroup }: { postVersion?: number; shareWithGroup?: boolean } = {}) {
     return repo.transaction(async (client, tx) => {
+      // Share and departure both take the group lock before touching the note.
+      if (shareWithGroup) {
+        const note = await client.note(noteId);
+        if (!note || note.ownerId !== userId) throw missing();
+        await lockShareGroup(userId, note, tx);
+      }
       // The post comes before its notes in the lock order; a note that moved meanwhile is not agreed to.
       const consents = name !== 'share' && name !== 'delete';
       const postId = consents ? await client.postOfNote(noteId) : null;
@@ -118,7 +126,6 @@ export function createNoteService(repo: DiscussionRepository, { identity, rooms,
     const name = 'share' in input ? 'share' : input.public ? 'publish' : 'unpublish';
     await command(userId, noteId, name, async (row, status, client, tx) => {
       if ('share' in input) {
-        if (input.share === 'group') await requireShareGroup(userId, row, tx);
         await client.shareNote(noteId, input.share === 'group');
         return;
       }
@@ -130,7 +137,7 @@ export function createNoteService(repo: DiscussionRepository, { identity, rooms,
         const post = row.postId ? { postId: row.postId, version: row.postVersion } : {};
         await recordEvents(tx, [{ type: 'note.public_asked', userId: row.senderId, payload: { noteId, ...post } }]);
       }
-    });
+    }, { shareWithGroup: 'share' in input && input.share === 'group' });
     const row = await repo.note(noteId);
     if (!row) throw missing();
     return { ok: true, note: (await own(userId, [row]))[0] };
@@ -141,7 +148,7 @@ export function createNoteService(repo: DiscussionRepository, { identity, rooms,
       // The same answer again keeps its place in the public list.
       if (status !== row.status) await client.setNoteStatus(noteId, status);
       return { ok: true, publicStatus: status };
-    }, postVersion);
+    }, { postVersion });
   }
 
   async function remove(userId: string, noteId: string) {
