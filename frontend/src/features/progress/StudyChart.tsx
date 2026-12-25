@@ -48,7 +48,7 @@ export function StudyChart({ days }: StudyChartProps) {
               <div
                 data-gradient="chart"
                 style={{ '--bar': `${item.pct}%` } as CSSProperties}
-                className="h-2 w-(--bar) min-w-1 rounded-full bg-gradient-to-r from-primary-tint to-primary sm:h-(--bar) sm:min-h-1 sm:w-full sm:min-w-0 sm:bg-gradient-to-t"
+                className="h-2 w-(--bar) min-w-1 rounded-full bg-gradient-to-r from-primary-tint to-primary sm:h-(--bar) sm:min-h-1 sm:w-full sm:min-w-0 sm:rounded-t-xl sm:rounded-b-none sm:bg-gradient-to-t"
               />
             )}
           </div>
