@@ -16,6 +16,7 @@ interface ReasonDialogProps {
   confirmLabel: string;
   busyLabel: string;
   destructive?: boolean;
+  /** More fields, inside a fieldset: start with its legend. */
   children?: React.ReactNode;
   /** `null` closes the dialog; a string is shown as the refusal and the text stays. */
   onSubmit: (reason: string) => Promise<string | null>;
@@ -107,7 +108,7 @@ export const ReasonDialog: React.FC<ReasonDialogProps> = ({
           </p>
         ))}
         <form onSubmit={(event) => void handleSubmit(event)} className="space-y-4" noValidate>
-          {children}
+          {children && <fieldset disabled={isBusy}>{children}</fieldset>}
           <div>
             <Label htmlFor={id} className="block mb-2">
               {label}

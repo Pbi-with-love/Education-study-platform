@@ -21,6 +21,7 @@ export {
   type ContentAction,
 } from './state/moderation';
 export { useLobby } from './hooks/useLobby';
+export { RadioRows } from './components/create/RadioRows';
 export { UnauthenticatedView } from './components/UnauthenticatedView';
 export { StudyLobby } from './components/StudyLobby';
 export { RoomPreview } from './components/RoomPreview';

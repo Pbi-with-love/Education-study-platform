@@ -10,3 +10,8 @@ export { CloseRoomDialog } from './CloseRoomDialog';
 export { SearchField } from './SearchField';
 export { useDialogTarget } from './useDialogTarget';
 export { useListParams } from './useListParams';
+export { ReportList } from './ReportList';
+export { SuspendDialog } from './SuspendDialog';
+export { PersonAvatar } from './PersonAvatar';
+export { FoldedText } from './FoldedText';
+export type { ReportCommand } from './ReportList';

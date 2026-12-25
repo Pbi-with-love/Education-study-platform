@@ -117,3 +117,55 @@ export const CLOSE_ROOM = {
   closeOn: { ROOM_CLOSED: 'This room is closed already.', ROOM_NOT_FOUND: 'We could not find this room.' },
   alsoRooms: true,
 };
+
+export type TextCommand = 'resolve' | 'dismiss' | 'hide' | 'restore';
+
+const REPORT_GONE = 'This report is no longer there.';
+const TEXT_GONE = 'This text has been deleted.';
+const HANDLED = {
+  REPORT_HANDLED: 'Another admin has already handled this report.',
+  REPORT_NOT_FOUND: REPORT_GONE,
+};
+const CONTENT_REFUSALS = {
+  REPORT_NOT_FOUND: REPORT_GONE,
+  MESSAGE_NOT_FOUND: TEXT_GONE,
+  QUESTION_NOT_FOUND: TEXT_GONE,
+  ANSWER_NOT_FOUND: TEXT_GONE,
+  POST_NOT_FOUND: TEXT_GONE,
+};
+const FINAL = 'This is final. The text stays as it is.';
+
+/** The words of a command on a report, and what its answers lead to. */
+export const REPORT_COMMANDS = {
+  resolve: {
+    button: 'Resolve', subject: 'Resolve report', title: 'Resolve this report?', text: [FINAL],
+    label: 'Note', confirmLabel: 'Resolve', busyLabel: 'Resolving...', destructive: false,
+    command: { success: 'Report resolved.', closeOn: HANDLED },
+  },
+  dismiss: {
+    button: 'Dismiss', subject: 'Dismiss report', title: 'Dismiss this report?', text: [FINAL],
+    label: 'Note', confirmLabel: 'Dismiss', busyLabel: 'Dismissing...', destructive: false,
+    command: { success: 'Report dismissed.', closeOn: HANDLED },
+  },
+  hide: {
+    button: 'Hide text', subject: 'Hide text', title: 'Hide this text?',
+    text: ['For everyone it looks deleted. Nobody is told who did it.'],
+    label: 'Reason', confirmLabel: 'Hide text', busyLabel: 'Hiding...', destructive: true,
+    command: { success: 'The text is hidden.', closeOn: CONTENT_REFUSALS, alsoRooms: true },
+  },
+  restore: {
+    button: 'Restore text', subject: 'Restore text', title: 'Restore this text?',
+    text: ['It is back for everyone the next time they load it.'],
+    label: 'Reason', confirmLabel: 'Restore text', busyLabel: 'Restoring...', destructive: false,
+    command: { success: 'The text is back.', closeOn: CONTENT_REFUSALS, alsoRooms: true },
+  },
+} as const;
+
+export const QUESTION_HIDE_WARNING =
+  'If you restore it later, its votes, its accepted answer and the links to its answers are gone.';
+
+export const suspendCommand = (name: string, isChange: boolean) => ({
+  success: isChange ? 'The suspension was changed.' : `${name} is suspended.`,
+  texts: { INVALID_TARGET: "Admins can't be suspended. Take the role away first." },
+  closeOn: { REPORT_NOT_FOUND: REPORT_GONE, USER_NOT_FOUND: 'This account no longer exists.' },
+});
