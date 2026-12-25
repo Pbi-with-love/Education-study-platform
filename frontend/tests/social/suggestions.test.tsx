@@ -54,7 +54,9 @@ describe('Spec 046: suggestions', () => {
     const nora = await row(socialNora.displayName);
     expect(nora.getByText('You both study Graphs.')).toBeInTheDocument();
     expect(nora.queryByText(/level|usually/)).not.toBeInTheDocument();
-    expect(screen.getByRole('main').textContent).not.toMatch(/%|score|match|rank/i);
+    const panel = screen.getByRole('tabpanel', { name: 'Suggested' });
+    expect(within(panel).getByRole('link', { name: SAM })).toBeInTheDocument();
+    expect(panel.textContent).not.toMatch(/%|score|match|rank/i);
     expect(screen.getByText(NEXT_LINE)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /refresh/i })).not.toBeInTheDocument();
   });
