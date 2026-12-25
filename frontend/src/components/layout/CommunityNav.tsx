@@ -4,6 +4,7 @@ import { NavLink } from 'react-router';
 const LINKS = [
   { to: '/people', label: 'People', end: true },
   { to: '/board', label: 'Board', end: false },
+  { to: '/posts', label: 'Posts', end: false },
 ];
 
 export const CommunityNav: React.FC = () => (

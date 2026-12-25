@@ -31,3 +31,7 @@ export function postFormError(error: unknown, editing = false): string {
       : 'You published 5 posts in 24 hours. Try again later.',
   });
 }
+
+export function helpfulText(count: number): string {
+  return count ? `Marked helpful by ${count} ${count === 1 ? 'person' : 'people'}` : '';
+}

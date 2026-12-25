@@ -24,6 +24,7 @@ import People from '../pages/People';
 import Person from '../pages/Person';
 import Post from '../pages/Post';
 import PostEditor from '../pages/PostEditor';
+import Posts from '../pages/Posts';
 import Profile from '../pages/Profile';
 import SessionSummary from '../pages/SessionSummary';
 import Settings from '../pages/Settings';
@@ -423,6 +424,7 @@ export const AppRouter: React.FC = () => (
         <Route path="/groups" element={<GroupsRoute />} />
         <Route path="/groups/:groupId" element={<GroupRoute />} />
         <Route path="/notes" element={<NotesRoute />} />
+        <Route path="/posts" element={<Posts />} />
         <Route path="/posts/new" element={<PostEditorRoute />} />
         <Route path="/posts/:id" element={<PostRoute />} />
         <Route path="/people" element={<PeopleRoute />} />

@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { CreatePostPayload, PostResponse } from '@nexus/contracts';
 import {
-  createPost, getPost, postQueryKey, POSTS_QUERY_KEY,
+  createPost, getPost, postQueryKey, POSTS_QUERY_KEY, setPostHelpful,
 } from '../../../services/postService';
 import { MY_NOTES_QUERY_KEY, invalidateNoteLists } from '../../../services/noteService';
 import { isValidUuid, useFocusRefetch } from '../../board';
@@ -27,7 +27,21 @@ export function usePost(id: string) {
     }
     void client.invalidateQueries({ queryKey: POSTS_QUERY_KEY });
   }
-  return { query, gone, takeBackQuote, post: gone ? undefined : query.data?.post };
+  async function markHelpful(mark: boolean) {
+    try {
+      const result = await setPostHelpful(id, mark);
+      await client.cancelQueries({ queryKey: POSTS_QUERY_KEY });
+      client.setQueryData<PostResponse>(postQueryKey(id), (current) => current && {
+        ...current,
+        post: { ...current.post, isMarked: result.isMarked, helpfulCount: result.helpfulCount },
+      });
+      return result;
+    } finally {
+      void client.invalidateQueries({ queryKey: POSTS_QUERY_KEY });
+    }
+  }
+
+  return { query, gone, takeBackQuote, markHelpful, post: gone ? undefined : query.data?.post };
 }
 
 export function usePublishPost() {
