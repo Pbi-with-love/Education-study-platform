@@ -58,7 +58,7 @@ describe('words', () => {
     ['message', 'Message'],
     ['question', 'Question'],
     ['user', 'Person'],
-    ['post', 'Text'],
+    ['post', 'Post'],
     ['toString', 'Text'],
   ])('kind %s', (type, text) => expect(kindText(type)).toBe(text));
 
