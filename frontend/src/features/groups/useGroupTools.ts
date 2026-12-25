@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import type { CreateGroupPayload, Group } from '@nexus/contracts';
 import type { ConfirmResult } from '../../components/ui/confirm-dialog';
@@ -13,7 +13,7 @@ import {
   updateGroup,
   withdrawGroupLink,
 } from '../../services/groupService';
-import { leaveResult, myRole, type GroupDialog, type MemberAction } from './rules';
+import { dialogAllowed, leaveResult, myRole, type GroupDialog, type MemberAction } from './rules';
 import { groupErrorText, invitationErrorText } from './texts';
 import { useGroupCommands } from './useGroupCommands';
 
@@ -22,7 +22,12 @@ const RIGHTS = new Set(['NOT_OWNER', 'NOT_MODERATOR', 'INVALID_TARGET', 'MEMBER_
 
 type Member = Group['members'][number];
 
-export function useGroupTools(group: Group, myUserId: string, onLeft: () => void) {
+export function useGroupTools(
+  group: Group,
+  myUserId: string,
+  leavingRef: React.RefObject<boolean>,
+  onLeft: () => void,
+) {
   const commands = useGroupCommands();
   const [dialog, setDialog] = useState<GroupDialog | null>(null);
   const [notice, setNotice] = useState('');
@@ -30,6 +35,21 @@ export function useGroupTools(group: Group, myUserId: string, onLeft: () => void
   const triggerRef = useRef<HTMLButtonElement | null>(null);
   const membersRef = useRef<HTMLHeadingElement | null>(null);
   const linkButtonRef = useRef<HTMLButtonElement | null>(null);
+
+  // A right that goes while its dialog is open closes it. Not while a command runs: my own
+  // change can arrive before its answer, and the dialog closes on that answer.
+  const { busyKey } = commands;
+  useEffect(() => {
+    if (!dialog || busyKey) return;
+    const allowed = dialogAllowed(dialog, group, myUserId);
+    if (allowed === 'yes') return;
+    setDialog(null);
+    setNotice(
+      allowed === 'gone'
+        ? 'This person is no longer in the group.'
+        : 'Your role in this group has changed.',
+    );
+  }, [busyKey, dialog, group, myUserId]);
 
   async function command<T>(key: string, call: () => Promise<T>, describe = groupErrorText) {
     setNotice('');
@@ -51,6 +71,8 @@ export function useGroupTools(group: Group, myUserId: string, onLeft: () => void
   ): Promise<ConfirmResult> {
     const result = await command(key, call);
     if (result.ok === false) return result;
+    // Closed in the same turn as the command ends, before the new rights are judged.
+    setDialog(key === 'withdrawLink' ? { kind: 'invite' } : null);
     setStatus(text);
     return { ok: true };
   }
@@ -87,7 +109,14 @@ export function useGroupTools(group: Group, myUserId: string, onLeft: () => void
       return { ok: true };
     }
     const result = await command('leave', async () => {
-      await leaveGroup(group.id);
+      // My own leaving must not read as being removed, even if the event beats the answer.
+      leavingRef.current = true;
+      try {
+        await leaveGroup(group.id);
+      } catch (error) {
+        leavingRef.current = false;
+        throw error;
+      }
       // Away before the reload, so the page of a group I left is never drawn.
       toast(`You left ${group.name}.`);
       onLeft();
@@ -150,7 +179,7 @@ export function useGroupTools(group: Group, myUserId: string, onLeft: () => void
   }
 
   return {
-    busyKey: commands.busyKey,
+    busyKey,
     run: commands.run,
     mounted: commands.mounted,
     dialog,

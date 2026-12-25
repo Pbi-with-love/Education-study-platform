@@ -151,6 +151,7 @@ const GroupRoute: React.FC = () => {
   const { room } = useRoom();
   const location = useLocation();
   const navigate = useNavigate();
+  const onGone = useCallback(() => void navigate('/groups'), [navigate]);
   const onCodeUsed = useCallback(
     () => void navigate(location.pathname, { replace: true }),
     [location.pathname, navigate],
@@ -164,7 +165,7 @@ const GroupRoute: React.FC = () => {
       myUserId={currentUser?.id ?? ''}
       currentRoomId={room?.id}
       onOpenRoom={(slug) => void navigate(`/rooms/${encodeURIComponent(slug)}`)}
-      onGone={() => void navigate('/groups')}
+      onGone={onGone}
       onCodeUsed={onCodeUsed}
     />
   );

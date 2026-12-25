@@ -1,4 +1,5 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import { toast } from 'sonner';
 import { useQuery } from '@tanstack/react-query';
 import { Page } from '../components/layout/Page';
 import {
@@ -15,6 +16,7 @@ import {
   myRole,
   RoomCard,
   useGroupCommands,
+  useGroupsLive,
   useGroupTools,
   type PartStatus,
 } from '../features/groups';
@@ -49,8 +51,17 @@ function partStatus(query: { isError: boolean; data: unknown }): PartStatus {
 
 const Group: React.FC<GroupProps> = (props) => {
   const { groupId, inviteCode, onGone, onCodeUsed } = props;
+  useGroupsLive();
   const query = useQuery(groupQueryOptions(groupId, inviteCode));
-  const screen = groupScreen({ data: query.data, error: query.error, wasMember: false });
+  // The group as I last saw it as a member: it tells "removed" from "never in it".
+  const seenRef = useRef<MemberGroup | null>(null);
+  const leavingRef = useRef(false);
+  if (query.data?.kind === 'member') seenRef.current = query.data.group;
+  const screen = groupScreen({
+    data: query.data,
+    error: query.error,
+    wasMember: seenRef.current !== null,
+  });
   const { busyKey, run } = useGroupCommands();
   const [joinError, setJoinError] = useState('');
   const isMember = query.data?.kind === 'member';
@@ -60,14 +71,21 @@ const Group: React.FC<GroupProps> = (props) => {
     if (isMember && inviteCode) onCodeUsed();
   }, [isMember, inviteCode, onCodeUsed]);
 
+  useEffect(() => {
+    if (screen !== 'gone' || leavingRef.current || !seenRef.current) return;
+    toast(`You are no longer in ${seenRef.current.name}.`, { id: `group-gone-${groupId}` });
+    onGone();
+  }, [screen, groupId, onGone]);
+
   async function handleJoin() {
     setJoinError('');
     const result = await run('join', () => joinGroup(groupId, inviteCode));
     if (result.ok === false) setJoinError(result.message);
   }
 
-  if (screen === 'page' && query.data?.kind === 'member') {
-    return <MemberPage {...props} group={query.data.group} />;
+  // Kept on screen while I am on the way out.
+  if ((screen === 'page' || screen === 'gone') && seenRef.current) {
+    return <MemberPage {...props} group={seenRef.current} leavingRef={leavingRef} />;
   }
 
   if (screen === 'refused' || screen === 'join' || (screen === 'loading' && inviteCode)) {
@@ -108,7 +126,10 @@ const Group: React.FC<GroupProps> = (props) => {
 
 type MemberGroup = Extract<GroupEntry, { kind: 'member' }>['group'];
 
-const MemberPage: React.FC<GroupProps & { group: MemberGroup }> = ({
+type MemberPageProps = GroupProps & { group: MemberGroup; leavingRef: React.RefObject<boolean> };
+
+const MemberPage: React.FC<MemberPageProps> = ({
+  leavingRef,
   group,
   groupId,
   myUserId,
@@ -119,7 +140,7 @@ const MemberPage: React.FC<GroupProps & { group: MemberGroup }> = ({
   const room = useQuery(groupRoomQueryOptions(groupId));
   const lastSession = useQuery(groupLastSessionQueryOptions(groupId));
   const streak = useQuery(groupStreakQueryOptions(groupId));
-  const tools = useGroupTools(group, myUserId, onGone);
+  const tools = useGroupTools(group, myUserId, leavingRef, onGone);
   const { busyKey, run, mounted, dialog } = tools;
   const inviteOpen = dialog?.kind === 'invite' || dialog?.kind === 'withdrawLink';
   const [roomError, setRoomError] = useState('');

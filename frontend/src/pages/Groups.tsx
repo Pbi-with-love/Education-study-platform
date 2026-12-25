@@ -4,7 +4,13 @@ import { Plus } from 'lucide-react';
 import { Page, PageHeader } from '../components/layout/Page';
 import { Button } from '../components/ui/button';
 import { Card } from '../components/ui/card';
-import { GroupForm, GroupList, InvitationList, useGroupCommands } from '../features/groups';
+import {
+  GroupForm,
+  GroupList,
+  InvitationList,
+  useGroupCommands,
+  useGroupsLive,
+} from '../features/groups';
 import { LoadFailed } from '../features/progress';
 import { errorText } from '../lib/errors';
 import { adminViewText, groupMembersSeeText } from '../lib/privacyTexts';
@@ -21,6 +27,7 @@ interface GroupsProps {
 }
 
 const Groups: React.FC<GroupsProps> = ({ myUserId, onOpenGroup }) => {
+  useGroupsLive();
   const query = useQuery(groupsQueryOptions);
   const { busyKey, run, mounted } = useGroupCommands();
   const [isCreating, setIsCreating] = useState(false);
