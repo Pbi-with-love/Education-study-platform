@@ -203,7 +203,9 @@ const UsernameSection: React.FC<BodyProps> = ({ busyKey, onInvite }) => {
     <section>
       <h3 className="mb-2 text-sm font-bold text-fg">By username</h3>
       <form noValidate onSubmit={(event) => void send(event)}>
-        <Label htmlFor={id}>Username</Label>
+        <Label htmlFor={id} className="mb-2">
+          Username
+        </Label>
         <div className="flex flex-col gap-2 sm:flex-row">
           <Input
             id={id}

@@ -98,7 +98,9 @@ const FormBody: React.FC<Omit<GroupFormProps, 'open' | 'onAfterCloseFocus'>> = (
       </div>
 
       <div>
-        <Label htmlFor={`${id}-name`}>Name</Label>
+        <Label htmlFor={`${id}-name`} className="mb-2">
+          Name
+        </Label>
         <Input
           ref={nameRef}
           id={`${id}-name`}
