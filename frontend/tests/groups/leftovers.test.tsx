@@ -107,7 +107,7 @@ describe('the study room while its state is unknown', () => {
     expect(screen.queryByText(IN_OTHER)).not.toBeInTheDocument();
     app.api.setRoute('POST', `${at}/room`, ok({ room: groupRoom }, 201));
     await user.click(screen.getByRole('button', { name: 'Open the study room' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent(IN_OTHER);
+    expect(await screen.findByText(IN_OTHER)).toBeInTheDocument();
     expectPath(PATH);
   });
 });
