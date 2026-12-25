@@ -176,6 +176,7 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
   } = useRoom();
   const isStaff = myRole === 'host' || myRole === 'moderator';
   const [dialog, setDialog] = useState<RoomDialogState>(null);
+  const roomTitleRef = useRef<HTMLHeadingElement | null>(null);
   const peopleListRef = useRef<HTMLDivElement | null>(null);
   const chatListRef = useRef<HTMLDivElement | null>(null);
   const questionsListRef = useRef<HTMLDivElement | null>(null);
@@ -184,17 +185,32 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
 
   useEffect(() => {
     if (autoOpenInvite && room.visibility !== 'public' && isStaff) {
+      dialogOpenerRef.current = null;
+      dialogFallbackRef.current = roomTitleRef.current;
       setDialog({ kind: 'invite' });
       onConsumeAutoOpenInvite?.();
     }
   }, [autoOpenInvite, isStaff, onConsumeAutoOpenInvite, room.visibility]);
 
+  function restoreDialogFocus() {
+    if (dialogOpenerRef.current?.isConnected) {
+      dialogOpenerRef.current.focus();
+    } else if (dialogFallbackRef.current?.isConnected) {
+      dialogFallbackRef.current.focus();
+    } else {
+      roomTitleRef.current?.focus();
+    }
+    dialogOpenerRef.current = null;
+    dialogFallbackRef.current = null;
+  }
+
   useEffect(() => {
     if (!dialog) return;
+    let shouldClose = false;
     if (dialog.kind === 'invite' && room.visibility !== 'public' && !isStaff) {
-      setDialog(null);
+      shouldClose = true;
     } else if (dialog.kind === 'manage' && !isStaff) {
-      setDialog(null);
+      shouldClose = true;
     } else if (dialog.kind === 'confirm') {
       const liveTarget = participants.find((p) => p.userId === dialog.target.userId);
       const allowed = memberActions(
@@ -202,7 +218,7 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
         { userId: dialog.target.userId, role: liveTarget?.role ?? dialog.target.role },
       );
       if (!allowed.includes(dialog.action)) {
-        setDialog(null);
+        shouldClose = true;
       }
     } else if (dialog.kind === 'confirm_delete_message') {
       const msg = messages.find((m) => m.id === dialog.messageId);
@@ -215,7 +231,7 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
           isWatching: isLurking,
         });
       if (!allowed) {
-        setDialog(null);
+        shouldClose = true;
       }
     } else if (dialog.kind === 'confirm_delete_question') {
       const q = questions.find((item) => item.id === dialog.questionId);
@@ -228,20 +244,26 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
           isWatching: isLurking,
         });
       if (!allowed) {
-        setDialog(null);
+        shouldClose = true;
       }
     } else if (dialog.kind === 'report') {
       if (
         dialog.target.targetType === 'message' &&
         !messages.some((m) => m.id === dialog.target.targetId)
       ) {
-        setDialog(null);
+        shouldClose = true;
       } else if (
         dialog.target.targetType === 'question' &&
         !questions.some((q) => q.id === dialog.target.targetId)
       ) {
-        setDialog(null);
+        shouldClose = true;
       }
+    }
+    if (shouldClose) {
+      setDialog(null);
+      queueMicrotask(() => {
+        restoreDialogFocus();
+      });
     }
   }, [
     askedIds,
@@ -265,16 +287,6 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
       ((dialog?.kind === 'invite' && room.visibility !== 'public') || dialog?.kind === 'manage'),
     reportsEnabled: isActive && isStaff && dialog?.kind === 'manage',
   });
-
-  function restoreDialogFocus() {
-    if (dialogOpenerRef.current?.isConnected) {
-      dialogOpenerRef.current.focus();
-    } else {
-      dialogFallbackRef.current?.focus();
-    }
-    dialogOpenerRef.current = null;
-    dialogFallbackRef.current = null;
-  }
 
   async function handleMemberAction(
     action: MemberAction,
@@ -461,16 +473,17 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
         onCloseRoom={onCloseRoom}
         onLeaveRoom={onLeaveRoom}
         isStaff={isStaff}
+        titleRef={roomTitleRef}
         onOpenInvite={(triggerEl) => {
           access.setActionError('');
           dialogOpenerRef.current = triggerEl ?? null;
-          dialogFallbackRef.current = null;
+          dialogFallbackRef.current = roomTitleRef.current;
           setDialog({ kind: 'invite' });
         }}
         onOpenManage={(triggerEl) => {
           access.setActionError('');
           dialogOpenerRef.current = triggerEl ?? null;
-          dialogFallbackRef.current = null;
+          dialogFallbackRef.current = roomTitleRef.current;
           setDialog({ kind: 'manage' });
         }}
       />

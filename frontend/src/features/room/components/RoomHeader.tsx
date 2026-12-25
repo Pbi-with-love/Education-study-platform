@@ -56,6 +56,7 @@ interface RoomHeaderProps {
   onCloseRoom: () => void;
   onLeaveRoom: () => void;
   isStaff: boolean;
+  titleRef?: React.RefObject<HTMLHeadingElement | null>;
   onOpenInvite: (triggerEl?: HTMLButtonElement | null) => void;
   onOpenManage: (triggerEl?: HTMLButtonElement | null) => void;
 }
@@ -82,6 +83,7 @@ export const RoomHeader: React.FC<RoomHeaderProps> = ({
   onCloseRoom,
   onLeaveRoom,
   isStaff,
+  titleRef,
   onOpenInvite,
   onOpenManage,
 }) => {
@@ -110,7 +112,12 @@ export const RoomHeader: React.FC<RoomHeaderProps> = ({
     <div className="shrink-0 bg-surface-1 border-b border-line">
       <div className="grid grid-cols-[minmax(0,1fr)_auto] lg:grid-cols-[minmax(0,1fr)_auto_minmax(max-content,1fr)] items-center gap-x-2 sm:gap-x-4 gap-y-1 lg:gap-y-2 px-4 lg:px-6 py-1 lg:py-3 border-b border-line">
         <div className="col-start-1 row-start-1 min-w-0">
-          <h3 className="text-base font-bold text-fg line-clamp-2 lg:line-clamp-none lg:truncate" title={room.title}>
+          <h3
+            ref={titleRef}
+            tabIndex={-1}
+            className="text-base font-bold text-fg line-clamp-2 lg:line-clamp-none lg:truncate focus:outline-none"
+            title={room.title}
+          >
             {room.title}
           </h3>
           <div className="flex items-center gap-2 text-xs text-fg-muted min-w-0">

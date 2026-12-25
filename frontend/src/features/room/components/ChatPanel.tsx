@@ -328,7 +328,7 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
                     role={myRole}
                     isWatching={isLurking}
                     compactOnDesktop
-                    className="ml-auto"
+                    className={isOwn ? '' : 'ml-auto'}
                     onAction={(action, triggerEl) => onMessageAction(action, message, triggerEl)}
                   />
                 )}
