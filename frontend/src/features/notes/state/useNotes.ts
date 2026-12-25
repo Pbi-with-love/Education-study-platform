@@ -46,6 +46,7 @@ export function useMyNotes() {
     async (noteId: string, payload: UpdateNotePayload): Promise<NoteMutationResult> => {
       try {
         const res = await updateNote(noteId, payload);
+        await queryClient.cancelQueries({ queryKey: MY_NOTES_QUERY_KEY });
         queryClient.setQueryData<InfiniteData<NotesResponse>>(MY_NOTES_QUERY_KEY, (old) => {
           if (!old) return old;
           return {
@@ -56,17 +57,11 @@ export function useMyNotes() {
             })),
           };
         });
-        void queryClient.invalidateQueries({ queryKey: PUBLIC_NOTES_QUERY_KEY });
-        void queryClient.invalidateQueries({
-          predicate: (q) => q.queryKey[0] === 'groups' && q.queryKey[2] === 'notes',
-        });
+        invalidateNoteLists(queryClient);
         return { ok: true };
       } catch (error) {
-        const code = errorCode(error);
-        if (code === 'NOTE_NOT_FOUND') {
-          invalidateNoteLists(queryClient);
-        }
-        return { ok: false, code, message: noteErrorText(error) };
+        invalidateNoteLists(queryClient);
+        return { ok: false, code: errorCode(error), message: noteErrorText(error) };
       }
     },
     [queryClient],
@@ -76,6 +71,7 @@ export function useMyNotes() {
     async (noteId: string): Promise<NoteMutationResult> => {
       try {
         await deleteNote(noteId);
+        await queryClient.cancelQueries({ queryKey: MY_NOTES_QUERY_KEY });
         queryClient.setQueryData<InfiniteData<NotesResponse>>(MY_NOTES_QUERY_KEY, (old) => {
           if (!old) return old;
           return {
@@ -86,17 +82,11 @@ export function useMyNotes() {
             })),
           };
         });
-        void queryClient.invalidateQueries({ queryKey: PUBLIC_NOTES_QUERY_KEY });
-        void queryClient.invalidateQueries({
-          predicate: (q) => q.queryKey[0] === 'groups' && q.queryKey[2] === 'notes',
-        });
+        invalidateNoteLists(queryClient);
         return { ok: true };
       } catch (error) {
-        const code = errorCode(error);
-        if (code === 'NOTE_NOT_FOUND') {
-          invalidateNoteLists(queryClient);
-        }
-        return { ok: false, code, message: noteErrorText(error) };
+        invalidateNoteLists(queryClient);
+        return { ok: false, code: errorCode(error), message: noteErrorText(error) };
       }
     },
     [queryClient],
@@ -113,24 +103,21 @@ export function useAboutMeNotes() {
     async (noteId: string, agree: boolean): Promise<NoteMutationResult> => {
       try {
         const res = await setNoteConsent(noteId, agree);
+        await queryClient.cancelQueries({ queryKey: ABOUT_ME_NOTES_QUERY_KEY });
         queryClient.setQueryData<NotesAboutMeResponse>(ABOUT_ME_NOTES_QUERY_KEY, (old) => {
           if (!old) return old;
           return {
             ...old,
-            notes: old.notes.map((item) =>
-              item.id === noteId ? { ...item, publicStatus: res.publicStatus } : item,
+            notes: old.notes.map((n) =>
+              n.id === noteId ? { ...n, publicStatus: res.publicStatus } : n,
             ),
           };
         });
-        void queryClient.invalidateQueries({ queryKey: PUBLIC_NOTES_QUERY_KEY });
-        void queryClient.invalidateQueries({ queryKey: MY_NOTES_QUERY_KEY });
+        invalidateNoteLists(queryClient);
         return { ok: true };
       } catch (error) {
-        const code = errorCode(error);
-        if (code === 'NOTE_NOT_FOUND') {
-          invalidateNoteLists(queryClient);
-        }
-        return { ok: false, code, message: noteErrorText(error) };
+        invalidateNoteLists(queryClient);
+        return { ok: false, code: errorCode(error), message: noteErrorText(error) };
       }
     },
     [queryClient],
@@ -147,6 +134,7 @@ export function usePublicNotes() {
     async (noteId: string): Promise<NoteMutationResult> => {
       try {
         await setNoteConsent(noteId, false);
+        await queryClient.cancelQueries({ queryKey: PUBLIC_NOTES_QUERY_KEY });
         queryClient.setQueryData<InfiniteData<PublicNotesResponse>>(
           PUBLIC_NOTES_QUERY_KEY,
           (old) => {
@@ -163,11 +151,8 @@ export function usePublicNotes() {
         invalidateNoteLists(queryClient);
         return { ok: true };
       } catch (error) {
-        const code = errorCode(error);
-        if (code === 'NOTE_NOT_FOUND') {
-          invalidateNoteLists(queryClient);
-        }
-        return { ok: false, code, message: noteErrorText(error) };
+        invalidateNoteLists(queryClient);
+        return { ok: false, code: errorCode(error), message: noteErrorText(error) };
       }
     },
     [queryClient],
@@ -197,6 +182,7 @@ export function useGroupNotes(groupId: string) {
     notes: query.data?.pages.flatMap((page) => page.notes) ?? [],
     isLoading: query.isLoading,
     isError: query.isError,
+    isFetchNextPageError: query.isFetchNextPageError,
     isFetching: query.isFetching,
     isFetchingNextPage: query.isFetchingNextPage,
     hasNextPage: Boolean(query.hasNextPage),

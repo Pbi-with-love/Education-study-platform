@@ -255,7 +255,8 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
     } else if (dialog.kind === 'report') {
       if (
         dialog.target.targetType === 'message' &&
-        !messages.some((m) => m.id === dialog.target.targetId)
+        !messages.some((m) => m.id === dialog.target.targetId) &&
+        !questions.some((q) => q.acceptedAnswer?.messageId === dialog.target.targetId)
       ) {
         shouldClose = true;
       } else if (

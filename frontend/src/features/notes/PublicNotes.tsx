@@ -28,6 +28,7 @@ export const PublicNotes: React.FC<PublicNotesProps> = ({ myUserId }) => {
   const mountedRef = useRef(true);
   const reportTriggerRef = useRef<HTMLButtonElement | null>(null);
   const listRef = useRef<HTMLDivElement | null>(null);
+  const emptyRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -63,12 +64,16 @@ export const PublicNotes: React.FC<PublicNotesProps> = ({ myUserId }) => {
     try {
       const res = await takeBack(noteId);
       if (!mountedRef.current) return;
-      if (!res.ok) {
-        if (res.code === 'NOTE_NOT_FOUND') {
-          setGoneError({ noteId, message: res.message });
-        } else {
-          setNoteErrors((prev) => ({ ...prev, [noteId]: res.message }));
-        }
+      if (res.ok) {
+        queueMicrotask(() => {
+          if (!mountedRef.current) return;
+          const nextButton = listRef.current?.querySelector<HTMLElement>('button');
+          (nextButton ?? listRef.current ?? emptyRef.current)?.focus();
+        });
+      } else if (res.code === 'NOTE_NOT_FOUND') {
+        setGoneError({ noteId, message: res.message });
+      } else {
+        setNoteErrors((prev) => ({ ...prev, [noteId]: res.message }));
       }
     } finally {
       inFlightRef.current.delete(noteId);
@@ -88,7 +93,10 @@ export const PublicNotes: React.FC<PublicNotesProps> = ({ myUserId }) => {
     );
   }
 
-  if (query.isError) {
+  const notes = query.data?.pages.flatMap((page) => page.notes) ?? [];
+  const hasBackgroundError = query.isError || query.isFetchNextPageError;
+
+  if (query.isError && notes.length === 0) {
     return (
       <LoadFailed
         message={errorText(query.error)}
@@ -98,13 +106,12 @@ export const PublicNotes: React.FC<PublicNotesProps> = ({ myUserId }) => {
     );
   }
 
-  const notes = query.data.pages.flatMap((page) => page.notes);
   const noteIdSet = new Set(notes.map((n) => n.id));
   const showListGoneError = goneError && !noteIdSet.has(goneError.noteId);
 
   if (notes.length === 0) {
     return (
-      <div className="space-y-4">
+      <div ref={emptyRef} tabIndex={-1} className="space-y-4 focus:outline-none">
         {showListGoneError && (
           <div
             role="alert"
@@ -122,7 +129,7 @@ export const PublicNotes: React.FC<PublicNotesProps> = ({ myUserId }) => {
   }
 
   return (
-    <div ref={listRef} tabIndex={-1} className="space-y-4">
+    <div ref={listRef} tabIndex={-1} className="space-y-4 focus:outline-none">
       {showListGoneError && (
         <div
           role="alert"
@@ -175,7 +182,29 @@ export const PublicNotes: React.FC<PublicNotesProps> = ({ myUserId }) => {
         );
       })}
 
-      {query.hasNextPage && (
+      {hasBackgroundError && (
+        <div
+          role="alert"
+          className="rounded-xl bg-danger-tint px-4 py-3 text-sm text-danger flex flex-wrap items-center justify-between gap-3"
+        >
+          <span className="flex items-center gap-2">
+            <AlertCircle size={16} className="shrink-0" aria-hidden="true" />
+            <span>{errorText(query.error)}</span>
+          </span>
+          <Button
+            type="button"
+            variant="secondary"
+            disabled={query.isFetching || query.isFetchingNextPage}
+            onClick={() =>
+              void (query.isFetchNextPageError ? query.fetchNextPage() : query.refetch())
+            }
+          >
+            Try again
+          </Button>
+        </div>
+      )}
+
+      {query.hasNextPage && !query.isFetchNextPageError && (
         <div>
           <Button
             type="button"

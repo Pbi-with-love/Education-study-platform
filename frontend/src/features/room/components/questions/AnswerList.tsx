@@ -125,23 +125,45 @@ export const AnswerList: React.FC<AnswerListProps> = ({
                 </span>
               </div>
             </div>
-            {onPinAnswer && (
+            {(onMessageAction || onPinAnswer) && (
               <ContentMenu
                 label={`Actions for answer from ${question.acceptedAnswer.senderName || 'Deleted user'}`}
                 isAuthor={question.acceptedAnswer.senderUserId === currentUserId}
                 role={myRole}
-                isWatching
+                isWatching={isLurking}
                 compactOnDesktop
-                onAction={() => {}}
-                onPin={(triggerEl) =>
-                  onPinAnswer(
+                onAction={(action, triggerEl) => {
+                  const acc = question.acceptedAnswer;
+                  if (!acc || !onMessageAction) return;
+                  onMessageAction(
+                    action,
                     {
-                      id: question.acceptedAnswer!.messageId,
-                      body: question.acceptedAnswer!.body,
-                      senderName: question.acceptedAnswer!.senderName,
+                      id: acc.messageId,
+                      body: acc.body,
+                      messageType: 'text',
+                      createdAt: acc.createdAt,
+                      senderUserId: acc.senderUserId,
+                      senderName: acc.senderName,
+                      senderAvatarUrl: acc.senderAvatarUrl,
+                      questionId: question.id,
+                      reactions: [],
+                      mentions: [],
                     },
                     triggerEl,
-                  )
+                  );
+                }}
+                onPin={
+                  onPinAnswer
+                    ? (triggerEl) =>
+                        onPinAnswer(
+                          {
+                            id: question.acceptedAnswer!.messageId,
+                            body: question.acceptedAnswer!.body,
+                            senderName: question.acceptedAnswer!.senderName,
+                          },
+                          triggerEl,
+                        )
+                    : undefined
                 }
               />
             )}
