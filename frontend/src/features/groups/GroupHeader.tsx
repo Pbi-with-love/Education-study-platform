@@ -25,8 +25,15 @@ export const GroupHeader: React.FC<GroupHeaderProps> = ({
   onLeave,
 }) => (
   <header className="mb-6 md:mb-8 grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1">
-    <GroupLogo icon={group.icon} color={group.color} size="md" className="row-span-2 sm:hidden" />
-    <GroupLogo icon={group.icon} color={group.color} size="lg" className="row-span-2 hidden sm:inline-flex" />
+    <div className="row-span-2">
+      {/* The wrappers hide one of the two: the logo sets its own display. */}
+      <span className="block sm:hidden">
+        <GroupLogo icon={group.icon} color={group.color} size="md" />
+      </span>
+      <span className="hidden sm:block">
+        <GroupLogo icon={group.icon} color={group.color} size="lg" />
+      </span>
+    </div>
     <h2 className="col-start-2 break-words text-2xl md:text-3xl font-display font-bold text-fg">
       {group.name}
     </h2>

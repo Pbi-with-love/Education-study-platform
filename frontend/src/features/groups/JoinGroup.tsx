@@ -36,6 +36,7 @@ export const JoinGroup: React.FC<JoinGroupProps> = ({
   onBack,
 }) => {
   const fullId = useId();
+  const fullText = `This group is full (${GROUP_SIZE} people).`;
 
   if (refusal) {
     return (
@@ -79,10 +80,10 @@ export const JoinGroup: React.FC<JoinGroupProps> = ({
       </div>
       {isFull && (
         <p id={fullId} className="text-sm text-fg">
-          This group is full ({GROUP_SIZE} people).
+          {fullText}
         </p>
       )}
-      {error && (
+      {error && !(isFull && error === fullText) && (
         <p role="alert" className="flex items-start gap-2 text-sm text-danger">
           <AlertCircle size={16} className="mt-1 shrink-0" aria-hidden="true" />
           <span>{error}</span>

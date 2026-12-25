@@ -13,12 +13,25 @@ import {
   updateGroup,
   withdrawGroupLink,
 } from '../../services/groupService';
-import { dialogAllowed, leaveResult, myRole, type GroupDialog, type MemberAction } from './rules';
+import {
+  dialogAllowed,
+  leaveResult,
+  myRole,
+  type GroupDialog,
+  type LeaveResult,
+  type MemberAction,
+} from './rules';
 import { groupErrorText, invitationErrorText } from './texts';
 import { useGroupCommands } from './useGroupCommands';
 
 // Refusals that mean my rights, or the person, changed under my hands.
 const RIGHTS = new Set(['NOT_OWNER', 'NOT_MODERATOR', 'INVALID_TARGET', 'MEMBER_NOT_FOUND']);
+
+const NOTICES = {
+  role: 'Your role in this group has changed.',
+  gone: 'This person is no longer in the group.',
+  changed: 'The group has changed.',
+};
 
 type Member = Group['members'][number];
 
@@ -44,11 +57,7 @@ export function useGroupTools(
     const allowed = dialogAllowed(dialog, group, myUserId);
     if (allowed === 'yes') return;
     setDialog(null);
-    setNotice(
-      allowed === 'gone'
-        ? 'This person is no longer in the group.'
-        : 'Your role in this group has changed.',
-    );
+    setNotice(NOTICES[allowed]);
   }, [busyKey, dialog, group, myUserId]);
 
   async function command<T>(key: string, call: () => Promise<T>, describe = groupErrorText) {
@@ -81,7 +90,11 @@ export function useGroupTools(
     triggerRef.current = trigger;
     setNotice('');
     setStatus('');
-    setDialog(next);
+    setDialog(
+      next.kind === 'leave'
+        ? { ...next, variant: leaveResult(myRole(group, myUserId), group.members.length) }
+        : next,
+    );
   }
 
   /** Back to what opened the dialog; if that is gone or unusable, to the list of members. */
@@ -102,9 +115,8 @@ export function useGroupTools(
     open({ kind: action, userId: member.userId }, trigger);
   }
 
-  async function leave(): Promise<ConfirmResult> {
-    const role = myRole(group, myUserId);
-    if (leaveResult(role, group.members.length) === 'choose-owner') {
+  async function leave(variant?: LeaveResult): Promise<ConfirmResult> {
+    if (variant === 'choose-owner') {
       triggerRef.current = null;
       return { ok: true };
     }
@@ -122,12 +134,14 @@ export function useGroupTools(
       onLeft();
     });
     if (result.ok) return { ok: true };
-    // The group gained a member meanwhile: the reloaded dialog says what to do instead.
-    return result.code === 'OWNER_MUST_HAND_OVER' ? { ok: false, message: '' } : result;
+    if (result.code !== 'OWNER_MUST_HAND_OVER') return result;
+    // The group gained a member meanwhile: the answer to my click says what to do instead.
+    setDialog({ kind: 'leave', variant: 'choose-owner' });
+    return { ok: false, message: '' };
   }
 
   async function confirm(current: GroupDialog): Promise<ConfirmResult> {
-    if (current.kind === 'leave') return leave();
+    if (current.kind === 'leave') return leave(current.variant);
     if (current.kind === 'withdrawLink') {
       return done(current.kind, () => withdrawGroupLink(group.id), 'Link withdrawn.');
     }
@@ -185,7 +199,6 @@ export function useGroupTools(
     dialog,
     setDialog,
     notice,
-    setNotice,
     status,
     membersRef,
     linkButtonRef,
