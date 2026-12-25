@@ -33,7 +33,7 @@ NotificationPorts & { repo: NotificationRepository }) {
           avatarUrl: actor.avatarUrl } : null,
         room: (row.roomId && roomPlaces.get(row.roomId)) || null,
         group: group ? { id: group.id, name: group.name, icon: group.icon, color: group.color } : null,
-        messageId: row.messageId, questionId: row.questionId, noteId: null, boardQuestionId: null,
+        messageId: row.messageId, questionId: row.questionId, noteId: row.noteId, boardQuestionId: null,
       };
     });
   }

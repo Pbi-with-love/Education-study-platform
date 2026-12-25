@@ -1,9 +1,10 @@
 import { Router } from 'express';
-import { groupParamsSchema, groupMessageSchema, groupMessageParamsSchema, emptyBodySchema, messagesQuerySchema, roomParamsSchema } from '@nexus/contracts';
+import { noteConsentSchema, noteParamsSchema, notesQuerySchema, pinNoteSchema, updateNoteSchema, groupParamsSchema, groupMessageSchema, groupMessageParamsSchema, emptyBodySchema, messagesQuerySchema, roomParamsSchema } from '@nexus/contracts';
 import { AppError } from '../../platform/appError.ts';
 import { route, validate } from '../../platform/http.ts';
 import type { DiscussionService } from './service.ts';
 import type { groupChat } from './groupChat.ts';
+import type { NoteService } from './notes.ts';
 export function createRoomRoutes(service: DiscussionService) {
   const router = Router();
   router.get(
@@ -22,8 +23,34 @@ export function createRoomRoutes(service: DiscussionService) {
   return router;
 }
 
-export function createGroupRoutes(chat: ReturnType<typeof groupChat>) {
+function before(query: unknown) {
+  const parsed = notesQuerySchema.safeParse(query);
+  if (!parsed.success) throw new AppError('INVALID_INPUT');
+  return parsed.data.before;
+}
+
+export function createNoteRoutes(notes: NoteService) {
   const router = Router();
+  router.get('/', route(async (req, res) => res.json(await notes.mine(req.user.id, before(req.query)))));
+  router.post('/', validate(pinNoteSchema), route(async (req, res) => {
+    const { isNew, note } = await notes.pin(req.user.id, req.body);
+    res.status(isNew ? 201 : 200).json({ ok: true, note });
+  }));
+  router.get('/public', route(async (req, res) => res.json(await notes.everyone(before(req.query)))));
+  router.get('/about-me', route(async (req, res) => res.json(await notes.aboutMe(req.user.id))));
+  router.patch('/:noteId', validate(updateNoteSchema, noteParamsSchema), route(async (req, res) =>
+    res.json(await notes.update(req.user.id, String(req.params.noteId), req.body))));
+  router.put('/:noteId/consent', validate(noteConsentSchema, noteParamsSchema), route(async (req, res) =>
+    res.json(await notes.consent(req.user.id, String(req.params.noteId), req.body.agree))));
+  router.delete('/:noteId', validate(emptyBodySchema, noteParamsSchema), route(async (req, res) =>
+    res.json(await notes.remove(req.user.id, String(req.params.noteId)))));
+  return router;
+}
+
+export function createGroupRoutes(chat: ReturnType<typeof groupChat>, notes: NoteService) {
+  const router = Router();
+  router.get('/:groupId/notes', validate(emptyBodySchema, groupParamsSchema), route(async (req, res) =>
+    res.json(await notes.ofGroup(req.user.id, String(req.params.groupId), before(req.query)))));
   const path = '/:groupId/messages';
   router.get(path,validate(emptyBodySchema,groupParamsSchema),route(async (req,res)=>{
     const query = messagesQuerySchema.pick({before:true}).safeParse(req.query);

@@ -135,6 +135,7 @@ export function createContainer(config: typeof settings, stream?: DestinationStr
     userRoutes: [identity.userRoutes, rooms.userRoutes, progress.userRoutes],
     topicRoutes: rooms.topicRoutes,
     notificationRoutes: notifications.notificationRoutes,
+    noteRoutes: discussion.noteRoutes,
   });
   return {
     app, io, ticker, logger, eventHandlers,

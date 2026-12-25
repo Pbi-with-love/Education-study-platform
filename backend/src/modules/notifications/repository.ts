@@ -3,13 +3,13 @@ import { transactional, type Database, type Pool } from '../../platform/db.ts';
 
 export type Row = {
   id: string; type: NotificationType; actorId: string | null; roomId: string | null; groupId: string | null;
-  messageId: string | null; questionId: string | null; createdAt: Date; isRead: boolean;
+  messageId: string | null; questionId: string | null; noteId: string | null; createdAt: Date; isRead: boolean;
 };
-export type NewRow = Partial<Pick<Row, 'actorId' | 'roomId' | 'groupId' | 'messageId' | 'questionId'>> &
+export type NewRow = Partial<Pick<Row, 'actorId' | 'roomId' | 'groupId' | 'messageId' | 'questionId' | 'noteId'>> &
   { type: NotificationType; sourceKey: string };
 
 const columns = `id,type,actor_user_id AS "actorId",room_id AS "roomId",group_id AS "groupId",
-  message_id AS "messageId",question_id AS "questionId",created_at AS "createdAt",read_at IS NOT NULL AS "isRead"`;
+  message_id AS "messageId",question_id AS "questionId",note_id AS "noteId",created_at AS "createdAt",read_at IS NOT NULL AS "isRead"`;
 
 function methods(db: Database) {
   return {
@@ -20,14 +20,14 @@ function methods(db: Database) {
     },
     async insert(userIds: string[], n: NewRow, quietMinutes: number | null) {
       return (await db.query<Row & { userId: string }>(
-        `INSERT INTO notifications(user_id,type,actor_user_id,room_id,group_id,message_id,question_id,source_key)
-         SELECT r.id,$2::varchar,$3,$4,$5::uuid,$6,$7,$8 FROM unnest($1::uuid[]) r(id)
+        `INSERT INTO notifications(user_id,type,actor_user_id,room_id,group_id,message_id,question_id,source_key,note_id)
+         SELECT r.id,$2::varchar,$3,$4,$5::uuid,$6,$7,$8,$10 FROM unnest($1::uuid[]) r(id)
          WHERE $9::int IS NULL OR NOT EXISTS (SELECT 1 FROM notifications o WHERE o.user_id=r.id AND o.type=$2::varchar
            AND o.group_id=$5::uuid AND o.created_at>clock_timestamp()-make_interval(mins => $9))
          ON CONFLICT (user_id,source_key) DO NOTHING
          RETURNING user_id AS "userId",${columns}`,
         [userIds, n.type, n.actorId ?? null, n.roomId ?? null, n.groupId ?? null, n.messageId ?? null,
-          n.questionId ?? null, n.sourceKey, quietMinutes])).rows;
+          n.questionId ?? null, n.sourceKey, quietMinutes, n.noteId ?? null])).rows;
     },
     async unread(userIds: string[]) {
       const { rows } = await db.query<{ userId: string; unread: number }>(

@@ -378,14 +378,22 @@ const roomReport = roomParamsSchema.extend({
   targetType: z.enum(['message', 'question', 'user']), targetId: z.guid().toLowerCase(),
   reason: inputText().trim().min(1).refine(value => [...value].length <= 500),
 });
-export const reportSchema = z.union([roomReport, roomReport.extend({
-  roomId: z.never().optional(), groupId: z.guid().toLowerCase(), targetType: z.enum(['message','user']),
+const targetReportSchema = z.union([roomReport.extend({ noteId: z.never().optional() }), roomReport.extend({
+  noteId: z.never().optional(), roomId: z.never().optional(), groupId: z.guid().toLowerCase(),
+  targetType: z.enum(['message','user']),
 })]);
-export type ReportPayload = z.infer<typeof reportSchema>;
+/** A public note is reported as it is shown: without its room, group or message. */
+const noteReportSchema = z.object({
+  noteId: z.guid().toLowerCase(), reason: roomReport.shape.reason, roomId: z.never().optional(),
+  groupId: z.never().optional(), targetType: z.never().optional(), targetId: z.never().optional(),
+});
+export const reportSchema = z.union([targetReportSchema, noteReportSchema]);
+export type ReportPayload = z.infer<typeof targetReportSchema>;
+export type NoteReportPayload = z.infer<typeof noteReportSchema>;
 export interface ReportResponse { ok: true }
 export interface RoomReportsResponse {
   ok: true;
-  reports: (Omit<ReportPayload, 'roomId'|'groupId'> & {
+  reports: (Omit<ReportPayload, 'roomId'|'groupId'|'noteId'> & {
     id: string; content: string | null; isAnonymous: boolean; reportedUser: Person | null; createdAt: string;
   })[];
 }
@@ -492,7 +500,8 @@ export interface AdminAction {
   targetUser: Person | null; reportId: string | null; reason: string; createdAt: string; expiresAt: string | null;
 }
 
-export type NotificationType = 'mention' | 'question_answered' | 'answer_accepted' | 'group_session_started' | 'group_invited';
+export type NotificationType = 'mention' | 'question_answered' | 'answer_accepted' | 'group_session_started' | 'group_invited'
+  | 'note_public_asked';
 export const notificationsQuerySchema = z.object({ before: z.guid().toLowerCase().optional() });
 export const readNotificationsSchema = z.union([
   z.strictObject({ ids: z.array(z.guid().toLowerCase()).min(1).max(100) }),
@@ -500,7 +509,7 @@ export const readNotificationsSchema = z.union([
 ]);
 export const notificationSettingsSchema = z.strictObject({
   mention: z.boolean(), question_answered: z.boolean(), answer_accepted: z.boolean(),
-  group_session_started: z.boolean(), group_invited: z.boolean(),
+  group_session_started: z.boolean(), group_invited: z.boolean(), note_public_asked: z.boolean(),
 }).partial();
 /** It never holds text of a message. */
 export interface Notification {
@@ -519,3 +528,37 @@ export interface Notification {
 export interface NotificationsResponse { ok: true; notifications: Notification[]; hasMore: boolean; unread: number }
 export interface ReadNotificationsResponse { ok: true; unread: number }
 export interface NotificationSettingsResponse { ok: true; settings: Record<NotificationType, boolean> }
+
+const noteShare = z.enum(['private', 'group']);
+export const pinNoteSchema = z.object({ messageId: z.guid().toLowerCase(), share: noteShare.default('private') });
+export type PinNotePayload = z.infer<typeof pinNoteSchema>;
+export const updateNoteSchema = z.union([z.strictObject({ share: noteShare }), z.strictObject({ public: z.boolean() })]);
+export type UpdateNotePayload = z.infer<typeof updateNoteSchema>;
+export const noteConsentSchema = z.object({ agree: z.boolean() });
+export const noteParamsSchema = z.object({ noteId: z.guid('Invalid noteId.').toLowerCase() });
+export const notesQuerySchema = z.object({ before: z.guid().toLowerCase().optional() });
+export type NoteStatus = 'none' | 'asked' | 'agreed' | 'declined';
+export interface Contributor { userId: string | null; displayName: string; avatarUrl: string | null }
+export interface PublicNote {
+  id: string; body: string; saidAt: string; contributor: Contributor; pinnedBy: Person;
+}
+/** Who asked the question of an answer is never part of it. */
+export type Note = PublicNote & {
+  createdAt: string;
+  question: { body: string } | null;
+  group: { id: string; name: string } | null;
+  share: z.infer<typeof noteShare>;
+  publicStatus: NoteStatus;
+  post: { id: string; title: string } | null;
+};
+export interface NoteResponse { ok: true; note: Note }
+export interface NotesResponse { ok: true; notes: Note[]; hasMore: boolean }
+export interface PublicNotesResponse { ok: true; notes: PublicNote[]; hasMore: boolean }
+export interface NotesAboutMeResponse {
+  ok: true;
+  notes: {
+    id: string; body: string; saidAt: string; pinnedBy: Person; publicStatus: Exclude<NoteStatus, 'none'>;
+    post: { id: string; title: string; version: number } | null;
+  }[];
+}
+export interface NoteConsentResponse { ok: true; publicStatus: 'agreed' | 'declined' }

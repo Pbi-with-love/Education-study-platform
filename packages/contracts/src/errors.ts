@@ -36,6 +36,7 @@ export type ErrorCode =
   | 'NOT_HOST'
   | 'CHAT_LOCKED'
   | 'MESSAGE_NOT_FOUND'
+  | 'NOTE_NOT_FOUND'
   | 'PEER_NOT_FOUND'
   | 'INVALID_STATE'
   | 'RATE_LIMITED'

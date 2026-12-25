@@ -1,5 +1,5 @@
 import { CommandFailure } from '../../platform/logger.ts';
-import type { ReportPayload, RoomReportsResponse } from '@nexus/contracts';
+import type { NoteReportPayload, ReportPayload, RoomReportsResponse } from '@nexus/contracts';
 import type { Identity } from '../identity/index.ts';
 import type { Groups } from '../groups/index.ts';
 import { AppError } from '../../platform/appError.ts';
@@ -9,8 +9,10 @@ import { canListReports, canReport } from './policy.ts';
 import type { RoomRepository } from './repository.ts';
 import { checkManagement, entryError } from './service.ts';
 
-export type ReportedContent = (type: 'message' | 'question', id: string, tx?: Database) =>
-  Promise<{ roomId: string | null; groupId: string | null; authorUserId: string | null; text: string; isAnonymous: boolean } | null>;
+// `messageId` is set for type `note`: the report is stored about that message.
+export type ReportedContent = (type: 'message' | 'question' | 'note', id: string, tx?: Database) =>
+  Promise<{ roomId: string | null; groupId: string | null; authorUserId: string | null; text: string; isAnonymous: boolean;
+    messageId?: string } | null>;
 
 function failure(error: unknown): never {
   if (error instanceof AppError) throw error;
@@ -21,8 +23,27 @@ export function createReportService(repo: RoomRepository, identity: Pick<Identit
   reportedContent: ReportedContent, groups: Pick<Groups, 'isMember'|'lock'|'requireMember'>) {
   const allow = slidingWindow(10, 10 * 60_000);
 
-  function create(userId: string, input: ReportPayload) {
+  /** Anyone who sees a note as public may report it, without any way into its room or group. */
+  function createForNote(userId: string, { noteId, reason }: NoteReportPayload) {
+    const missing = () => new AppError('NOTE_NOT_FOUND', 'Note not found.', 404);
+    return repo.transaction(async (client, tx) => {
+      const place = await reportedContent('note', noteId, tx);
+      if (!place) throw missing();
+      if (place.groupId) await groups.lock(place.groupId, tx);
+      else await client.lockForEntry(place.roomId!);
+      await identity.requireAccount(userId, tx);
+      const target = await reportedContent('note', noteId, tx);
+      if (!target) throw missing();
+      if (target.authorUserId === userId) throw new AppError('INVALID_TARGET', 'You cannot report yourself.', 403);
+      const stored = { roomId: target.roomId ?? undefined, groupId: target.groupId ?? undefined,
+        targetType: 'message' as const, targetId: target.messageId!, reason } as ReportPayload;
+      return !!(await client.insertReport(userId, stored, target.authorUserId, target.text, false)).rowCount;
+    }).catch(failure);
+  }
+
+  function create(userId: string, input: ReportPayload | NoteReportPayload) {
     if (!allow(userId)) throw new AppError('RATE_LIMITED', 'Too many reports. Try again later.', 429);
+    if (input.noteId !== undefined) return createForNote(userId, input);
     const { roomId, groupId, targetType, targetId } = input;
     return repo.transaction(async (client, tx) => {
       if (groupId !== undefined) {
