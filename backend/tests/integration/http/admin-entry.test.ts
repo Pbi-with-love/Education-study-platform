@@ -92,3 +92,15 @@ test('missing room and invalid pass reasons write nothing', async () => {
   await pass(a,room.id,'x'.repeat(501)).expect(400);
   expect((await db.query('SELECT id FROM admin_actions WHERE actor_user_id=$1',[a.user.id])).rowCount).toBe(0);
 });
+
+test('taking the admin role away ends the live passes for good', async () => {
+  const a = await admin(), other = await admin(), room = await createRoom(await register(), undefined, { visibility: 'private' });
+  await pass(a,room.id).expect(201);
+  await pass(other,room.id).expect(201);
+  const role = (value: string) => api.patch('/api/admin/users/'+a.user.id).set(other.auth)
+    .send({role:value,reason:'test'}).expect(200);
+  await role('user');
+  await role('admin');
+  await four(a,room.id,'INVITE_REQUIRED');
+  await four(other,room.id,null);
+});
