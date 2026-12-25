@@ -11,9 +11,11 @@ import type {
   GroupResponse,
   GroupRoomResponse,
   GroupStreakResponse,
+  GroupWeekResponse,
   GroupsResponse,
   RoomReportsResponse,
 } from '@nexus/contracts';
+import { msUntil } from '../lib/date';
 import { http, type HttpError } from '../lib/http';
 
 const at = (groupId: string) => `/api/groups/${encodeURIComponent(groupId)}`;
@@ -147,3 +149,15 @@ export async function reloadGroups(client: QueryClient): Promise<void> {
   await client.cancelQueries({ queryKey: ['groups'] });
   await client.invalidateQueries({ queryKey: ['groups'] });
 }
+
+export const groupWeekQueryOptions = (groupId: string) =>
+  queryOptions({
+    queryKey: ['groups', groupId, 'week'],
+    queryFn: ({ signal }) => http<GroupWeekResponse>(`${at(groupId)}/week`, { signal }),
+    gcTime: 0,
+    refetchOnWindowFocus: true,
+    refetchInterval: ({ state }) => state.data ? msUntil(state.data.week.endsAt) : false,
+  });
+
+export const saveGroupGoal = (groupId: string, minutes: number | null) =>
+  send<GroupWeekResponse>(`${at(groupId)}/weekly-goal`, 'PUT', { minutes });

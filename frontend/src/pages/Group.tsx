@@ -25,6 +25,7 @@ import {
   MemberList,
   myRole,
   RoomCard,
+  WeekGoal,
   useGroupChat,
   useGroupCommands,
   useGroupOutbox,
@@ -342,6 +343,7 @@ const MemberPage: React.FC<MemberPageProps> = ({
         onOpen={() => void handleOpenRoom()}
         onRetry={() => void room.refetch()}
       />
+      <WeekGoal groupId={groupId} owner={role === 'owner'} />
       <MemberList
         group={group}
         myUserId={myUserId}
