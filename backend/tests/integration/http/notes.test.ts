@@ -57,7 +57,7 @@ test('who may pin from a private room, and every other message is the same 404',
   for (const who of [host, active]) await pin(who, messageId).expect(201);
   for (const who of [left, banned, stranger]) await gone404(who, messageId);
   await db.query("UPDATE users SET role='admin' WHERE id=$1", [admin.user.id]);
-  await api.post('/api/admin/rooms/' + id + '/entry').set(admin.auth).send({ reason: 'review' }).expect(200);
+  await api.post('/api/admin/rooms/' + id + '/entry').set(admin.auth).send({ reason: 'review' }).expect(201);
   await api.get('/api/rooms/' + id + '/messages').set(admin.auth).expect(200);
   await gone404(admin, messageId);
   // The pass is no way in, and it takes nothing away from an admin who is a member.
@@ -72,7 +72,7 @@ test('who may pin from a private room, and every other message is the same 404',
   await db.query('UPDATE room_messages SET deleted_at=clock_timestamp() WHERE id=$1', [deleted]);
   await db.query('UPDATE room_messages SET deleted_at=clock_timestamp(),hidden_at=clock_timestamp() WHERE id=$1', [hidden]);
   const file = await say(open.id, host, 'f', { type: 'file' });
-  const question = (await db.query('INSERT INTO questions(room_id,session_id,author_user_id,body) VALUES($1,$2,$3,$4) RETURNING id',
+  const question = (await db.query('INSERT INTO questions(room_id,session_id,author_user_id,body,is_anonymous) VALUES($1,$2,$3,$4,false) RETURNING id',
     [open.id, open.sessionId, host.user.id, 'q'])).rows[0].id;
   for (const bad of [deleted, hidden, file, question, crypto.randomUUID()]) await gone404(stranger, bad);
   await db.query("UPDATE study_rooms SET status='archived' WHERE id=$1", [open.id]);
@@ -218,7 +218,7 @@ test('a closed room, a kick and a ban leave the note', async () => {
 test('the question of an answer is there only while it is not deleted', async () => {
   const host = await register(), me = await register();
   const { id, sessionId } = await room(host);
-  const question = (await db.query('INSERT INTO questions(room_id,session_id,author_user_id,body) VALUES($1,$2,$3,$4) RETURNING id',
+  const question = (await db.query('INSERT INTO questions(room_id,session_id,author_user_id,body,is_anonymous) VALUES($1,$2,$3,$4,false) RETURNING id',
     [id, sessionId, host.user.id, 'why a heap?'])).rows[0].id;
   await pin(me, await say(id, host, 'because', { questionId: question })).expect(201);
   expect((await mine(me))[0].question).toEqual({ body: 'why a heap?' });

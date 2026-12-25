@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { api, register } from '../../helpers/fixtures.ts';
+import { api, db, register } from '../../helpers/fixtures.ts';
 import { addMember, createGroup, gurl, type Account } from '../../helpers/groups.ts';
 import { discussion } from '../../helpers/notifications.ts';
 import { drain } from '../../helpers/events.ts';
@@ -26,6 +26,7 @@ async function run(isAnonymous: boolean, askedByTwo = false) {
     await api.post(gurl(groupId, '/join')).set(who.auth).send({ inviteCode: await inviteCode() }).expect(200);
   const one = await addMember(groupId, owner), two = await addMember(groupId, owner);
   const s = await discussion(4, [owner, answerer, third, one, two]);
+  await db.query("UPDATE study_rooms SET group_id=$2,visibility='private' WHERE id=$1", [s.roomId, groupId]);
   const questionId = await s.ask(s.tabs[askedByTwo ? 4 : 3], isAnonymous);
   const messageId = await s.say(s.tabs[1], { questionId, body: 'the answer' });
   const pinners: [string, Account][] = [['one', one], ['two', two], ['answerer', answerer], ['third', third]];
@@ -61,7 +62,7 @@ test('nothing tells who asked an anonymous question', async () => {
 test('a named question looks the same, and the public form has no question', async () => {
   const named = await run(false), anonymous = await run(true);
   expect(named.text).toBe(anonymous.text);
-  expect(named.published).toHaveLength(3);
+  expect(named.published).toHaveLength(4);
   const text = JSON.stringify(named.published);
   for (const key of ['question', 'why ', 'group', '"room']) expect(text).not.toContain(key);
 });

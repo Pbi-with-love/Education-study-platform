@@ -12,7 +12,7 @@ async function setup(share?: 'group') {
   const [pinner, author] = [g.a, g.b];
   const messageId = await say(g.roomId, author, 'the words');
   const id = await pinned(pinner, messageId, share);
-  return { ...g, pinner, author, messageId, id };
+  return { ...g, groupId: g.id, pinner, author, messageId, id };
 }
 const status = async (who: Account) => (await mine(who))[0].publicStatus;
 const events = async (who: Account) => (await db.query(
@@ -25,8 +25,8 @@ test('ask, agree, take back, agree again, and the pinner takes it back', async (
     expect(await status(s.pinner)).toBe(expected);
     expect((await published(reader, [s.id])).length).toBe(isPublic ? 1 : 0);
     // The group never learns who agreed or refused.
-    expect((await shared(s.owner, s.id))[0].publicStatus).toBe('none');
-    expect((await shared(s.author, s.id))[0].publicStatus).toBe('none');
+    expect((await shared(s.owner, s.groupId))[0].publicStatus).toBe('none');
+    expect((await shared(s.author, s.groupId))[0].publicStatus).toBe('none');
   };
   await step('none', false);
   expect(await aboutMe(s.author)).toEqual([]);

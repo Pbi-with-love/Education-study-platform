@@ -19,7 +19,7 @@ const http = [
   ['pin note', pinNoteSchema, { messageId: crypto.randomUUID(), share: 'group' }, { messageId: crypto.randomUUID(), share: 'public' }],
   ['share note', updateNoteSchema, { share: 'private' }, { share: 'private', public: true }],
   ['publish note', updateNoteSchema, { public: false }, {}],
-  ['note consent', noteConsentSchema, { agree: false, postVersion: 1 }, { agree: 'no' }],
+  ['note consent', noteConsentSchema, { agree: false }, { agree: 'no' }],
   ['note report', reportSchema, { noteId: crypto.randomUUID(), reason: 'x' },
     { noteId: crypto.randomUUID(), roomId: crypto.randomUUID(), reason: 'x' }],
   ['group chat', groupMessageSchema, { body:'hi', clientMessageId:crypto.randomUUID(), mentionIds:[crypto.randomUUID()] }, { body:'hi' }],
