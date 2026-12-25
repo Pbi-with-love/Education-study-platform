@@ -14,6 +14,7 @@ import {
   fixtureUser,
   fixtureUserAchievements,
   fixtureUserFeed,
+  fixtureOnboarding,
   fixtureUserMetrics,
   fixtureUserProfile,
 } from '../helpers/fixtures';
@@ -140,6 +141,7 @@ describe('Spec 022 Review Round 2', () => {
       if (pathname === '/api/users/profile') return json(fixtureUserProfile);
       if (pathname === '/api/users/skill-tree') return json(fixtureSkillTree);
       if (pathname === '/api/users/feed') return json(fixtureUserFeed);
+      if (pathname === '/api/users/onboarding') return json(fixtureOnboarding);
       return json({ ok: true });
     }) as typeof fetch;
 

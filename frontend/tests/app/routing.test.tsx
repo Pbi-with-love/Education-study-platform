@@ -199,6 +199,7 @@ describe('app/routing', () => {
     await user.type(screen.getByPlaceholderText('alexrivera'), 'alexrivera');
     await user.type(screen.getByPlaceholderText('Alex Rivera'), 'Alex Rivera');
     await user.click(screen.getByRole('button', { name: /Create account/i }));
+    await user.click(await screen.findByRole('button', { name: 'Skip for now' }));
 
     expect(await screen.findByText('Weekly Wrap')).toBeInTheDocument();
     expect(window.location.pathname).toBe('/dashboard');
