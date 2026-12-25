@@ -137,9 +137,9 @@ describe('Spec 029 review round 1: Group C missing spec coverage', () => {
   });
 
   it.each([
-    { role: 'moderator' as const, silent: false, expected: ['View page', 'Remove from room', 'Ban', 'Report'] },
-    { role: 'member' as const, silent: false, expected: ['View page', 'Report'] },
-    { role: 'member' as const, silent: true, expected: ['View page', 'Report'] },
+    { role: 'moderator' as const, silent: false, expected: ['Remove from room', 'Ban', 'Report', 'View page'] },
+    { role: 'member' as const, silent: false, expected: ['Report', 'View page'] },
+    { role: 'member' as const, silent: true, expected: ['Report', 'View page'] },
   ])('moderation-people: menu for $role (silent=$silent)', async ({ role, silent, expected }) => {
     const user = userEvent.setup();
     if (silent) {

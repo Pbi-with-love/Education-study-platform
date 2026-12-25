@@ -190,5 +190,6 @@ describe('Spec 046: the study feed', () => {
     await user.click(screen.getByRole('button', { name: /^Actions for note from/ }));
     await user.click(await screen.findByRole('menuitem', { name: 'Take back' }));
     expect(await screen.findByText(EMPTY)).toBeInTheDocument();
+    await waitFor(() => expect(document.activeElement).toHaveAttribute('data-people-panel'));
   });
 });
