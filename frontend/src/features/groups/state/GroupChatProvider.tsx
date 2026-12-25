@@ -11,6 +11,7 @@ import { useQueryClient, type InfiniteData } from '@tanstack/react-query';
 import type { ErrorCode, GroupMessage, GroupMessagesResponse } from '@nexus/contracts';
 import type { HttpError } from '../../../lib/http';
 import { groupMessagesQueryKey, sendGroupMessage } from '../../../services/groupService';
+import { invalidateNoteLists } from '../../../services/noteService';
 import { insertSent } from '../../chat';
 import { useLiveEvent, useLiveReconnect } from '../../live';
 import { groupChatErrorText } from '../texts';
@@ -285,6 +286,7 @@ export const GroupChatProvider: React.FC<{
       groupMessagesQueryKey(groupId),
       (prev) => removeMessageFromCache(prev, messageId),
     );
+    invalidateNoteLists(queryClient);
   });
 
   useLiveReconnect(() => {

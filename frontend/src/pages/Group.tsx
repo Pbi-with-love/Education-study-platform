@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { useSearchParams } from 'react-router';
+import { useNavigate, useSearchParams } from 'react-router';
 import { toast } from 'sonner';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { GroupMessage } from '@nexus/contracts';
@@ -8,6 +8,7 @@ import { Button } from '../components/ui/button';
 import { ConfirmDialog, type ConfirmResult } from '../components/ui/confirm-dialog';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../components/ui/tabs';
 import { ReportDialog, type ContentAction, type ReportTarget } from '../features/chat';
+import { PinDialog, usePinNote, type PinTarget } from '../features/notes';
 import {
   GROUP_REPORT_PRIVACY_TEXT,
   GroupChat,
@@ -151,6 +152,8 @@ const MemberPage: React.FC<MemberPageProps> = ({
   onGone,
 }) => {
   const queryClient = useQueryClient();
+  const navigate = useNavigate();
+  const submitPin = usePinNote();
   const [searchParams, setSearchParams] = useSearchParams();
   const activeTab = searchParams.get('tab') === 'about' ? 'about' : 'chat';
   const isDesktop = useMediaQuery('(min-width: 1024px)', true);
@@ -166,9 +169,11 @@ const MemberPage: React.FC<MemberPageProps> = ({
   const [reportsOpen, setReportsOpen] = useState(false);
   const [deleteMsgId, setDeleteMsgId] = useState<string | null>(null);
   const [reportTarget, setReportTarget] = useState<ReportTarget | null>(null);
+  const [pinTarget, setPinTarget] = useState<PinTarget | null>(null);
 
   const deleteTriggerRef = useRef<HTMLButtonElement | null>(null);
   const reportTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const pinTriggerRef = useRef<HTMLButtonElement | null>(null);
   const reportsTriggerRef = useRef<HTMLButtonElement | null>(null);
 
   const role = myRole(group, myUserId);
@@ -201,6 +206,15 @@ const MemberPage: React.FC<MemberPageProps> = ({
     if (!mounted.current) return;
     if (result.ok === false) setRoomError(result.message);
     else if (result.value.room) onOpenRoom(result.value.room.slug || result.value.room.id);
+  }
+
+  function handlePinMessage(message: GroupMessage, trigger: HTMLButtonElement | null) {
+    pinTriggerRef.current = trigger;
+    setPinTarget({
+      messageId: message.id,
+      body: message.body,
+      contributorName: message.senderName || 'Deleted user',
+    });
   }
 
   function handleMessageAction(
@@ -276,6 +290,7 @@ const MemberPage: React.FC<MemberPageProps> = ({
       onRetryOutbox={chat.retryMessage}
       onDeleteOutbox={chat.deleteOutboxMessage}
       onMessageAction={handleMessageAction}
+      onPinMessage={handlePinMessage}
     />
   );
 
@@ -407,6 +422,17 @@ const MemberPage: React.FC<MemberPageProps> = ({
         onClose={() => setReportTarget(null)}
         onAfterCloseFocus={() => {
           if (reportTriggerRef.current?.isConnected) reportTriggerRef.current.focus();
+        }}
+      />
+      <PinDialog
+        open={Boolean(pinTarget)}
+        target={pinTarget}
+        group={{ id: group.id, name: group.name }}
+        onSubmit={submitPin}
+        onOpenNotes={() => void navigate('/notes')}
+        onClose={() => setPinTarget(null)}
+        onAfterCloseFocus={() => {
+          if (pinTriggerRef.current?.isConnected) pinTriggerRef.current.focus();
         }}
       />
       <GroupReportsDialog

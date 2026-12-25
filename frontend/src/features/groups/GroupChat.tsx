@@ -48,6 +48,7 @@ interface GroupChatProps {
     message: GroupMessage,
     trigger: HTMLButtonElement | null,
   ) => void;
+  onPinMessage?: (message: GroupMessage, trigger: HTMLButtonElement | null) => void;
 }
 
 function localDateKey(iso: string): string {
@@ -86,6 +87,7 @@ export const GroupChat: React.FC<GroupChatProps> = ({
   onRetryOutbox,
   onDeleteOutbox,
   onMessageAction,
+  onPinMessage,
 }) => {
   const [draft, setDraft] = useState('');
   const [historyAnnouncement, setHistoryAnnouncement] = useState('');
@@ -350,6 +352,7 @@ export const GroupChat: React.FC<GroupChatProps> = ({
                   role={role}
                   compactOnDesktop
                   onAction={(action, trigger) => onMessageAction(action, msg, trigger)}
+                  onPin={onPinMessage ? (trigger) => onPinMessage(msg, trigger) : undefined}
                 />
               </div>
             </div>

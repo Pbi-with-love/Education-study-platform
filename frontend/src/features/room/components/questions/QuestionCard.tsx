@@ -41,6 +41,15 @@ interface QuestionCardProps {
     question: Question,
     triggerEl: HTMLButtonElement | null,
   ) => void;
+  onMessageAction?: (
+    action: ContentAction,
+    message: RoomMessage,
+    triggerEl: HTMLButtonElement | null,
+  ) => void;
+  onPinAnswer?: (
+    target: { id: string; body: string; senderName: string | null },
+    triggerEl: HTMLButtonElement | null,
+  ) => void;
 }
 
 export const QuestionCard: React.FC<QuestionCardProps> = ({
@@ -72,6 +81,8 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
   currentUserId,
   mentionCandidates = [],
   onQuestionAction,
+  onMessageAction,
+  onPinAnswer,
 }) => {
   const localAnswersBtnRef = useRef<HTMLButtonElement | null>(null);
   const [hasExpanded, setHasExpanded] = useState(isExpanded);
@@ -181,6 +192,9 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
             onRetryMessage={onRetryMessage}
             onDeleteMessage={onDeleteMessage}
             onRestoreFocus={() => localAnswersBtnRef.current?.focus()}
+            myRole={myRole}
+            onMessageAction={onMessageAction}
+            onPinAnswer={onPinAnswer}
           />
         </div>
       )}

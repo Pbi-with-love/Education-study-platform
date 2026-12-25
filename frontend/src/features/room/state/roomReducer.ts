@@ -85,6 +85,7 @@ export type RoomAction =
       sessionId: string | null;
       myUserId: string;
       isLurking: boolean;
+      isAdminVisit?: boolean;
       initialMessages?: ChatMessage[];
     }
   | { type: 'JOIN_ATTEMPT_START' }
@@ -141,6 +142,7 @@ export interface RoomState {
   myUserId: string | null;
   connection: ConnectionState;
   isLurking: boolean;
+  isAdminVisit: boolean;
   phase: RoomPhase | null;
   timer: PomodoroState | null;
   clockOffsetMs: number;
@@ -178,6 +180,7 @@ export const initialRoomState: RoomState = {
   myUserId: null,
   connection: 'idle',
   isLurking: false,
+  isAdminVisit: false,
   phase: 'PROBLEM',
   timer: null,
   clockOffsetMs: 0,
@@ -627,6 +630,7 @@ function reduce(state: RoomState, action: RoomAction): RoomState {
         myUserId: action.myUserId,
         connection: 'joining',
         isLurking: action.isLurking,
+        isAdminVisit: Boolean(action.isAdminVisit),
         messages: (action.initialMessages ?? []).map((m) => ({ ...m, reactions: [] })),
       };
     }

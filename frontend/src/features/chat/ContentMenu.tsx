@@ -10,6 +10,7 @@ interface ContentMenuProps {
   compactOnDesktop?: boolean;
   className?: string;
   onAction: (action: ContentAction, triggerEl: HTMLButtonElement | null) => void;
+  onPin?: (triggerEl: HTMLButtonElement | null) => void;
 }
 
 export const ContentMenu: React.FC<ContentMenuProps> = ({
@@ -20,15 +21,28 @@ export const ContentMenu: React.FC<ContentMenuProps> = ({
   compactOnDesktop = false,
   className = '',
   onAction,
+  onPin,
 }) => {
   const actions = contentActions({ isAuthor, role, isWatching });
-  const items: ActionMenuItem[] = actions.map((action) => ({
-    id: action,
-    label: action === 'delete' ? 'Delete' : 'Report',
-    destructive: action === 'delete',
-    opensDialog: true,
-    onSelect: (triggerEl) => onAction(action, triggerEl),
-  }));
+  const items: ActionMenuItem[] = [
+    ...(onPin
+      ? [
+          {
+            id: 'pin',
+            label: 'Pin as note',
+            opensDialog: true,
+            onSelect: (triggerEl: HTMLButtonElement | null) => onPin(triggerEl),
+          },
+        ]
+      : []),
+    ...actions.map((action) => ({
+      id: action,
+      label: action === 'delete' ? 'Delete' : 'Report',
+      destructive: action === 'delete',
+      opensDialog: true,
+      onSelect: (triggerEl: HTMLButtonElement | null) => onAction(action, triggerEl),
+    })),
+  ];
 
   return (
     <ActionsMenu

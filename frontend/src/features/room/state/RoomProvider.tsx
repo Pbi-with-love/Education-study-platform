@@ -25,7 +25,8 @@ import type {
 } from '@nexus/contracts';
 import { getAccessToken, refreshSession } from '../../../lib/http';
 import { disconnectSocket, getSocket, type TypedSocket } from '../../../lib/socket';
-import { getGroup } from '../../../services/groupService';
+import { getGroup, groupsQueryOptions } from '../../../services/groupService';
+import { invalidateNoteLists } from '../../../services/noteService';
 import { getMessages, joinRoom, leaveRoom } from '../../../services/roomService';
 import { idsIn, type MentionCandidate } from '../../chat';
 import { VIEWERS_SEE_VIDEO } from '../constants';
@@ -73,9 +74,12 @@ export type CommandResult = { ok: true } | { ok: false; code?: ErrorCode; messag
 
 interface RoomContextValue {
   room: Room | null;
+  groupId: string | null;
+  roomGroup: { id: string; name: string } | null;
   sessionId: string | null;
   connection: ConnectionState;
   isLurking: boolean;
+  isAdminVisit: boolean;
   phase: RoomPhase | null;
   timer: PomodoroState | null;
   formattedPomodoroTime: string;
@@ -125,6 +129,7 @@ interface RoomContextValue {
     lurk?: boolean,
     wishes?: { camera: boolean; microphone: boolean },
     inviteCode?: string,
+    options?: { isAdminVisit?: boolean },
   ) => Promise<boolean>;
   cancelPendingJoin: () => void;
   leaveCurrentRoom: () => Promise<void>;
@@ -407,6 +412,7 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
       lurk = false,
       wishes = { camera: false, microphone: false },
       inviteCode?: string,
+      options?: { isAdminVisit?: boolean },
     ): Promise<boolean> => {
       const user = currentUserRef.current;
       if (!user) return false;
@@ -443,6 +449,7 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
           sessionId: data.sessionId,
           myUserId: user.id,
           isLurking: lurk,
+          isAdminVisit: options?.isAdminVisit,
           initialMessages: data.messages || [],
         });
 
@@ -464,6 +471,9 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
             }
             if (action.type === 'SNAPSHOT_APPLIED' && action.snapshot.sessionId) {
               staySessionId = action.snapshot.sessionId;
+            }
+            if (action.type === 'EVENT_MESSAGE_DELETED') {
+              invalidateNoteLists(queryClient);
             }
             dispatch(action);
           },
@@ -672,6 +682,21 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
     retry: false,
     gcTime: 0,
   });
+
+  const myGroupsQuery = useQuery({
+    ...groupsQueryOptions,
+    enabled: Boolean(state.groupId && currentUser),
+    retry: false,
+  });
+
+  const roomGroup = useMemo<{ id: string; name: string } | null>(() => {
+    if (!state.groupId) return null;
+    const match = myGroupsQuery.data?.groups.find((g) => g.id === state.groupId);
+    if (match) return { id: match.id, name: match.name };
+    const loaded = groupQuery.data?.group;
+    if (loaded && loaded.id === state.groupId) return { id: loaded.id, name: loaded.name };
+    return null;
+  }, [groupQuery.data, myGroupsQuery.data, state.groupId]);
 
   const mentionCandidates = useMemo<MentionCandidate[]>(() => {
     const myId = currentUser?.id ?? null;
@@ -1014,9 +1039,12 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
 
   const value: RoomContextValue = {
     room: state.room,
+    groupId: state.groupId,
+    roomGroup,
     sessionId: state.sessionId,
     connection: state.connection,
     isLurking: state.isLurking,
+    isAdminVisit: state.isAdminVisit,
     phase: state.phase,
     timer: state.timer,
     formattedPomodoroTime,

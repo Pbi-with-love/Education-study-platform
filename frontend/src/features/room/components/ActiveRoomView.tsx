@@ -47,6 +47,7 @@ interface ActiveRoomViewProps {
   isHost: boolean;
   canControl: boolean;
   isLurking: boolean;
+  isAdminVisit?: boolean;
   activeTab: MobileTab;
   onSelectMobileTab: (tab: MobileTab) => void;
   isActive: boolean;
@@ -107,6 +108,7 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
   isHost,
   canControl,
   isLurking,
+  isAdminVisit: isAdminVisitProp,
   activeTab,
   onSelectMobileTab,
   isActive,
@@ -172,9 +174,12 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
     openPanel,
     myRole,
     mentionCandidates,
+    roomGroup,
+    isAdminVisit: contextAdminVisit,
     deleteMessage,
     deleteQuestion,
   } = useRoom();
+  const isAdminVisit = isAdminVisitProp ?? contextAdminVisit;
   const isStaff = myRole === 'host' || myRole === 'moderator';
   const [dialog, setDialog] = useState<RoomDialogState>(null);
   const roomTitleRef = useRef<HTMLHeadingElement | null>(null);
@@ -322,6 +327,23 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
         },
       });
     }
+  }
+
+  function handlePinMessage(
+    message: { id: string; body: string; senderName: string | null },
+    triggerEl: HTMLButtonElement | null,
+    fallback: HTMLElement | null,
+  ) {
+    dialogOpenerRef.current = triggerEl;
+    dialogFallbackRef.current = fallback;
+    setDialog({
+      kind: 'pin',
+      target: {
+        messageId: message.id,
+        body: message.body,
+        contributorName: message.senderName || 'Deleted user',
+      },
+    });
   }
 
   function handleMessageAction(
@@ -659,6 +681,12 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
                 mentionCandidates={mentionCandidates}
                 scrollContainerRef={chatListRef}
                 onMessageAction={handleMessageAction}
+                onPinMessage={
+                  isAdminVisit
+                    ? undefined
+                    : (message, triggerEl) =>
+                        handlePinMessage(message, triggerEl, chatListRef.current)
+                }
               />
             </TabsContent>
 
@@ -701,6 +729,13 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
                 myRole={myRole}
                 listRef={questionsListRef}
                 onQuestionAction={handleQuestionAction}
+                onMessageAction={handleMessageAction}
+                onPinAnswer={
+                  isAdminVisit
+                    ? undefined
+                    : (answer, triggerEl) =>
+                        handlePinMessage(answer, triggerEl, questionsListRef.current)
+                }
               />
             </TabsContent>
           </Tabs>
@@ -730,6 +765,7 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
         questions={questions}
         askedIds={askedIds}
         dialog={dialog}
+        roomGroup={roomGroup}
         access={access}
         onDeleteMessage={deleteMessage}
         onDeleteQuestion={deleteQuestion}

@@ -50,6 +50,7 @@ interface ChatPanelProps {
     message: RoomMessage,
     triggerEl: HTMLButtonElement | null,
   ) => void;
+  onPinMessage?: (message: RoomMessage, triggerEl: HTMLButtonElement | null) => void;
 }
 
 export const ChatPanel: React.FC<ChatPanelProps> = ({
@@ -82,6 +83,7 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
   mentionCandidates = [],
   scrollContainerRef,
   onMessageAction,
+  onPinMessage,
 }) => {
   const currentUserId = currentUser.id;
   const questionById = useMemo(
@@ -324,7 +326,7 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
                     </button>
                   );
                 })}
-                {onMessageAction && (
+                {(onMessageAction || onPinMessage) && (
                   <ContentMenu
                     label={`Actions for message from ${message.senderName || 'Deleted user'}`}
                     isAuthor={isOwn}
@@ -332,7 +334,10 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
                     isWatching={isLurking}
                     compactOnDesktop
                     className={isOwn ? '' : 'ml-auto'}
-                    onAction={(action, triggerEl) => onMessageAction(action, message, triggerEl)}
+                    onAction={(action, triggerEl) => onMessageAction?.(action, message, triggerEl)}
+                    onPin={
+                      onPinMessage ? (triggerEl) => onPinMessage(message, triggerEl) : undefined
+                    }
                   />
                 )}
               </div>

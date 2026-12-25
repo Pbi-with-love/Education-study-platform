@@ -42,6 +42,15 @@ interface QuestionsPanelProps {
     question: Question,
     triggerEl: HTMLButtonElement | null,
   ) => void;
+  onMessageAction?: (
+    action: ContentAction,
+    message: RoomMessage,
+    triggerEl: HTMLButtonElement | null,
+  ) => void;
+  onPinAnswer?: (
+    target: { id: string; body: string; senderName: string | null },
+    triggerEl: HTMLButtonElement | null,
+  ) => void;
 }
 
 export const QuestionsPanel: React.FC<QuestionsPanelProps> = ({
@@ -74,6 +83,8 @@ export const QuestionsPanel: React.FC<QuestionsPanelProps> = ({
   myRole = 'member',
   listRef,
   onQuestionAction,
+  onMessageAction,
+  onPinAnswer,
 }) => {
   const [votingIds, setVotingIds] = useState<ReadonlySet<string>>(() => new Set());
   const votingIdsRef = useRef<Set<string>>(new Set());
@@ -170,6 +181,8 @@ export const QuestionsPanel: React.FC<QuestionsPanelProps> = ({
                   currentUserId={currentUserId}
                   mentionCandidates={mentionCandidates}
                   onQuestionAction={onQuestionAction}
+                  onMessageAction={onMessageAction}
+                  onPinAnswer={onPinAnswer}
                 />
               );
             })}
