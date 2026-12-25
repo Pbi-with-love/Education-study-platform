@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import {
-  sharingSchema, buddySwitchSchema,
+  sharingSchema, buddySwitchSchema, rankingSwitchSchema,
   adminReportsQuerySchema, adminUsersQuerySchema, adminActionsQuerySchema, adminRoomsQuerySchema,
   adminSuspensionSchema, adminHandleSchema, adminContentSchema, adminRoleSchema, adminReasonSchema,
   clientEventSchemas, deleteAccountSchema, createRoomSchema, leaveRoomSchema, loginSchema,
@@ -17,6 +17,9 @@ const ticks = { showName: false, badges: ['first_room'], studyMinutes: false, fo
 const share = { name: null, badges: [{ name: 'a', description: 'b', rarity: 'common' }],
   studyMinutes: 1, focusMinutes: null, streakDays: null, asOf: '2026-12-25' };
 const http = [
+  ['ranking switch', rankingSwitchSchema, { on: true }, { on: 1 }],
+  ['ranking strict', rankingSwitchSchema, { on: false }, { on: true, extra: true }],
+  ['ranking required', rankingSwitchSchema, { on: false }, {}],
   ['buddy switch', buddySwitchSchema, { on: true }, { on: 1 }],
   ['buddy strict', buddySwitchSchema, { on: false }, { on: true, extra: true }],
   ['buddy required', buddySwitchSchema, { on: false }, {}],
