@@ -101,6 +101,6 @@ test('a live viewer by invite link can report while inside, and only then', asyn
   await report(viewer).expect(201);
   await refused(stranger);
   await refused(admin);
-  await tab.timeout(5000).emitWithAck('room:leave', {});
+  expect(await tab.timeout(5000).emitWithAck('room:leave', { roomId })).toMatchObject({ ok: true });
   await refused(viewer);
 });
