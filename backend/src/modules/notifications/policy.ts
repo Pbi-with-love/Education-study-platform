@@ -3,6 +3,7 @@ import type { NotificationType } from '@nexus/contracts';
 /** Which types exist, and whether one is on for a person who never chose. */
 export const defaults: Record<NotificationType, boolean> = {
   mention: true, question_answered: true, answer_accepted: true, group_session_started: true, group_invited: true,
+  note_public_asked: true,
 };
 
 export function settingsFor(saved: Record<string, unknown> | undefined) {

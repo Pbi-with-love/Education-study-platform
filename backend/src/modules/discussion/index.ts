@@ -14,7 +14,8 @@ import { createMessages } from './messages.ts';
 import { groupChat } from './groupChat.ts';
 import type { Groups } from '../groups/index.ts';
 import type { createEmitToUsers } from '../../platform/socket.ts';
-import { createGroupRoutes, createRoomRoutes } from './http.ts';
+import { createGroupRoutes, createNoteRoutes, createRoomRoutes } from './http.ts';
+import { createNoteService, type NotePorts } from './notes.ts';
 import { registerDiscussion } from './socket.ts';
 export function createDiscussionModule({
   pool,
@@ -29,7 +30,7 @@ export function createDiscussionModule({
   emitToUsers: ReturnType<typeof createEmitToUsers>;
   io: RoomServer;
   identity: Pick<Identity, 'publicProfiles'>;
-  rooms: Pick<Rooms, 'roomTitles' | 'publicRoomIds' | 'readAccess' | 'memberRoles' | 'lockRoom' | 'mentionable'>;
+  rooms: NotePorts['rooms'] & Pick<Rooms, 'roomTitles' | 'publicRoomIds' | 'memberRoles' | 'lockRoom' | 'mentionable'>;
   sessions: Pick<Sessions, 'lockCurrentSession' | 'lockDiscussion' | 'controller' | 'rhythm'>;
 }) {
   const repo = createDiscussionRepository(pool);
@@ -39,6 +40,7 @@ export function createDiscussionModule({
   const messages = createMessages(repo,identity,questions,rooms,groups,allowChat);
   const service = createDiscussionService(repo,identity,messages,rooms);
   const chat = groupChat(service,groups,emitToUsers,logger);
+  const notes = createNoteService(repo, { identity, rooms, groups });
   type Text = { roomId: string | null; groupId: string | null; type: 'message'|'question'; id: string };
   async function moderate({roomId,groupId,type,id}: Text, hide: boolean, tx: Database) {
     const client = repo.within(tx);
@@ -86,8 +88,10 @@ export function createDiscussionModule({
       await repo.within(tx).forgetAuthor(userId);
       return () => {};
     },
-    reportedContent: (type: 'message' | 'question', id: string, tx?: Database) =>
-      (tx ? repo.within(tx) : repo).reportedContent(type, id),
+    reportedContent: (type: 'message' | 'question' | 'note', id: string, tx?: Database) =>
+      type === 'note' ? notes.reported(id, tx) : (tx ? repo.within(tx) : repo).reportedContent(type, id),
+    askedNote: notes.asked,
+    noteRoutes: createNoteRoutes(notes),
     async messageSender(messageId: string, tx: Database) {
       return (await repo.within(tx).messageSender(messageId)).rows[0];
     },
@@ -95,7 +99,7 @@ export function createDiscussionModule({
       return (await repo.within(tx).askerOf(questionId)).rows[0]?.userId ?? null;
     },
     roomQuestions: questions.roomQuestions, questionCounts: questions.questionCounts,
-    groupRoutes: createGroupRoutes(chat),
+    groupRoutes: createGroupRoutes(chat, notes),
     roomRoutes: createRoomRoutes(service),
     registerSocket: (pipe: Pipeline<Access>) => registerDiscussion(pipe, io, service, sessions.rhythm, allowChat, questions, allowAsk),
     messagesWithReactions: service.messagesWithReactions,

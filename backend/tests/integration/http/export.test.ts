@@ -44,13 +44,15 @@ test('attachment includes every own collection and excludes others, hashes, repo
   }
   await db.query("INSERT INTO message_reactions(message_id,user_id,reaction_code) SELECT id,$1,'like' FROM room_messages WHERE room_id=$2 AND sender_user_id=$3",[uid,id,foreign]);
   await db.query('INSERT INTO question_votes(question_id,user_id) SELECT id,$1 FROM questions WHERE room_id=$2 AND author_user_id=$3',[uid,id,foreign]);
+  await db.query("INSERT INTO room_messages(room_id,sender_user_id,body) VALUES($1,$2,'selfnote')",[id,uid]);
+  await db.query("INSERT INTO notes(owner_user_id,message_id) SELECT $1,id FROM room_messages WHERE room_id=$2 AND body='selfnote'",[uid,id]);
   const { body, headers, text } = await api.get(path).set(me.auth).expect(200);
   expect(headers['content-disposition']).toBe('attachment; filename="nexus-data.json"');
   expect(headers['cache-control']).toBe('no-store');
   expect(body.identity).toMatchObject({ role: 'user', account: { id: uid, email: me.credentials.email }, profile: expect.any(Object),
     settings: expect.any(Object), onboarding: expect.any(Object), timeZone: 'UTC' });
   for (const [key, names] of Object.entries({ rooms: ['hosted','memberships','reports'], sessions: ['stays','goals'],
-    discussion: ['messages','questions','reactions','votes'], progress: ['dailyMetrics','topicProgress','achievements','feed','shares'] }))
+    discussion: ['messages','questions','reactions','votes','notes'], progress: ['dailyMetrics','topicProgress','achievements','feed','shares'] }))
     for (const name of names) expect(body[key][name].length, name).toBeGreaterThan(0);
   for (const name of ['messages','questions']) expect(body.discussion[name][0].deletedAt).toBeTruthy();
   for (const suffix of ['message','question','goal','reason','feed','share']) expect(text).toContain('self'+suffix);

@@ -1,5 +1,5 @@
 import { defaultAvatarUrl } from '../identity/index.ts';
-import type { RoomPhase } from '@nexus/contracts';
+import type { NoteStatus, RoomPhase } from '@nexus/contracts';
 
 export function canChat({ phase, onBreak }: { phase: RoomPhase | null; onBreak: boolean }) {
   return phase === 'PROBLEM' && !onBreak ? 'CHAT_LOCKED' : null;
@@ -25,4 +25,21 @@ export function senderOf(userId: string | null,
     name: profile?.displayName || profile?.username || 'Deleted user',
     avatarUrl: userId ? profile?.avatarUrl || defaultAvatarUrl(userId) : null,
   };
+}
+
+export type NoteCommand = 'share' | 'delete' | 'publish' | 'unpublish' | 'agree' | 'decline';
+/** What a command does to the public status of a live note, or why it is refused. */
+export function noteStep(command: NoteCommand, status: NoteStatus, { isPinner, isContributor, contributorGone }: {
+  isPinner: boolean; isContributor: boolean; contributorGone: boolean;
+}): { status: NoteStatus } | { error: 'NOTE_NOT_FOUND' | 'INVALID_STATE' } {
+  if (command === 'agree' || command === 'decline') {
+    if (!isContributor || status === 'none') return { error: 'NOTE_NOT_FOUND' };
+    return { status: command === 'agree' ? 'agreed' : 'declined' };
+  }
+  if (!isPinner) return { error: 'NOTE_NOT_FOUND' };
+  if (command === 'unpublish') return { status: status === 'declined' ? status : 'none' };
+  if (command !== 'publish') return { status };
+  if (contributorGone || status === 'declined') return { error: 'INVALID_STATE' };
+  if (status !== 'none') return { status };
+  return { status: isContributor ? 'agreed' : 'asked' };
 }
