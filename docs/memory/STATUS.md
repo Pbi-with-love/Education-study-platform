@@ -4,9 +4,9 @@ Topic: Education Online
 
 ## In progress
 - 058 merged after independent PASS. Race fix d7a7ad4. New focused room tests 26/26, full units 1482/1482, e2e 139 passed / 89 skipped, lint, typecheck and build passed. Insight count remains 20.
-- 060 review task_5214d4af5ec0 active after implementation at 9cd069c. 1461 unit tests, lint, typecheck and build passed. E2E has one long-drop timeout outside the new room flow.
-- 060 frontend assigned to Neon alongside 058 with separate files and port 3160. Resume details in HANDOFF.md. User requests a shared checkpoint by 5% remaining quota.
-- 058 build 8071165 passed 1482/1482 units, lint, typecheck, build and browser tests (139 passed, 89 screenshot tests skipped). Neon captured 19 screenshots. Frozen paths unchanged. Independent Neon review task_329a31c8b8e5 pending.
+- 060 independent review PASS at task_5214d4af5ec0. 1461 unit tests, lint, typecheck and build passed; review e2e 139 passed, 89 skipped, no failures. Built at 9cd069c and awaiting user direction to merge.
+- User requested stop after 058 and memory update. Do not start 048 or merge 060 until the user resumes work.
+- 058 merged at c9e2cb8 after follow-up race fix d7a7ad4 and independent PASS. Focused 26/26, full units 1482/1482, e2e 139 passed / 89 skipped, lint, typecheck and build passed. 19 screenshots captured.
 - 058 scope clarified with Neon. Session owns role changes. Mock CORS origins must match Playwright on port 3158 for the full suite.
 - 2026-12-25 — Astra took over at c1a772f. Spec 058 (d43c5f7) assigned to Neon and Hydrogen in task_7c75ff2edaa4. Verification pending. 20 of 34 insights complete.
 
