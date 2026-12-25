@@ -24,6 +24,14 @@ const badgeVariants = cva(
   },
 );
 
+/** The badge colour of an achievement's rarity. */
+export function rarityVariant(rarity: string) {
+  if (rarity === 'rare') return 'accent';
+  if (rarity === 'epic') return 'primary';
+  if (rarity === 'legendary') return 'warning';
+  return 'neutral';
+}
+
 function Badge({
   className,
   variant = 'neutral',

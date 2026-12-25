@@ -205,6 +205,11 @@ const NotesRoute: React.FC = () => {
   );
 };
 
+const PeopleRoute: React.FC = () => {
+  const { currentUser } = useSession();
+  return <People myUserId={currentUser?.id ?? ''} />;
+};
+
 const PersonRoute: React.FC = () => {
   const { userId = '' } = useParams();
   return <Person userId={userId} />;
@@ -355,7 +360,7 @@ export const AppRouter: React.FC = () => (
         <Route path="/groups" element={<GroupsRoute />} />
         <Route path="/groups/:groupId" element={<GroupRoute />} />
         <Route path="/notes" element={<NotesRoute />} />
-        <Route path="/people" element={<People />} />
+        <Route path="/people" element={<PeopleRoute />} />
         <Route path="/people/:userId" element={<PersonRoute />} />
         <Route path="/rooms" element={null} />
         <Route path="/rooms/:roomId" element={null} />

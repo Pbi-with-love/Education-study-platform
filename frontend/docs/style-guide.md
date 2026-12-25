@@ -77,6 +77,7 @@ Selected in Step 1 with the highest evaluation score (**9/10**) on Explore (`exp
 | `Tabs` | Segmented (`TabsList`, `TabsTrigger`, `TabsContent`) | `bg-surface-2 p-1 rounded-full`; trigger `min-h-11 rounded-full`; active `bg-surface-3 text-fg` |
 | `Dialog` / `Sheet` | Max `448px` (`max-w-md`), mobile `100vw - 32px` | Opaque `bg-surface-1 rounded-2xl border-line p-4 sm:p-6`, `bg-backdrop`, `shadow-overlay`, scrollable |
 | `DropdownMenu` / `Select` | Items `min-h-12` (menu) / `min-h-11` (select) | Opaque `bg-surface-1 rounded-2xl p-2`, `shadow-overlay`; item `rounded-xl focus:bg-surface-2` |
+| `Cover` | Single | `bg-surface-2 rounded-xl p-4`; one sentence and a `secondary` button; the content is not in the page before the click |
 | `Tooltip` | Single | `bg-surface-3 text-fg text-xs rounded-xl px-2 py-2 shadow-overlay` |
 | `Toaster` (Sonner) | `neutral`, `success`, `danger` | Opaque `bg-surface-1 rounded-2xl p-4 max-w-[360px]`, bottom-left (`104, 16` desktop / `16, 80` mobile) |
 | `Page` / `PageHeader` | Frame + `h2` + optional description & right action | `max-w-7xl mx-auto px-4 md:px-6 lg:px-8 pt-6 md:pt-8 pb-24 md:pb-8` |

@@ -7,11 +7,8 @@ import { errorText } from '../../lib/errors';
 import { ActionsMenu, ReportDialog, type ActionMenuItem } from '../chat';
 import { LoadFailed } from '../progress';
 import { NoteCard } from './NoteCard';
-import { contributorName } from './rules';
+import { contributorName, publicNoteAction, PUBLIC_NOTE_PRIVACY_TEXT } from './rules';
 import { usePublicNotes } from './state/useNotes';
-
-const PUBLIC_NOTE_PRIVACY_TEXT =
-  'The people who run the place where this was written and the admins of Nexus can read your report. They do not see who sent it, and nobody sees reports about themselves.';
 
 interface PublicNotesProps {
   myUserId: string;
@@ -134,26 +131,17 @@ export const PublicNotes: React.FC<PublicNotesProps> = ({ myUserId }) => {
       )}
 
       {notes.map((note) => {
-        const isOwn = note.contributor.userId === myUserId;
-        const items: ActionMenuItem[] = isOwn
-          ? [
-              {
-                id: 'take_back',
-                label: 'Take back',
-                onSelect: () => void handleTakeBack(note.id),
-              },
-            ]
-          : [
-              {
-                id: 'report',
-                label: 'Report',
-                opensDialog: true,
-                onSelect: (trigger) => {
-                  reportTriggerRef.current = trigger;
-                  setReportTarget(note);
-                },
-              },
-            ];
+        const action = publicNoteAction(note, myUserId);
+        const items: ActionMenuItem[] = [
+          {
+            ...action,
+            onSelect: (trigger) => {
+              if (action.id === 'take_back') return void handleTakeBack(note.id);
+              reportTriggerRef.current = trigger;
+              setReportTarget(note);
+            },
+          },
+        ];
 
         return (
           <NoteCard

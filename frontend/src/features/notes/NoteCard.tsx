@@ -15,6 +15,7 @@ function formatSaidAt(iso: string): string {
 
 export interface NoteCardProps {
   noteId: string;
+  header?: React.ReactNode;
   body: string;
   saidAt: string;
   contributor: { userId: string | null; displayName: string; avatarUrl: string | null };
@@ -30,6 +31,7 @@ export interface NoteCardProps {
 
 export const NoteCard: React.FC<NoteCardProps> = ({
   noteId,
+  header = null,
   body,
   saidAt,
   contributor,
@@ -52,6 +54,7 @@ export const NoteCard: React.FC<NoteCardProps> = ({
       data-note-id={noteId}
       className="glass rounded-2xl p-4 md:p-6 space-y-3"
     >
+      {header}
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0 flex-1 space-y-2">
           <p className="text-sm text-fg max-w-prose whitespace-pre-wrap break-words">

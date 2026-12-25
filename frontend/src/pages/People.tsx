@@ -1,7 +1,7 @@
 import { useSearchParams } from 'react-router';
 import { Page, PageHeader } from '../components/layout/Page';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../components/ui/tabs';
-import { FollowersList, FollowingList } from '../features/social';
+import { Feed, FollowersList, FollowingList } from '../features/social';
 
 const TABS = [
   { id: 'feed', label: 'Feed' },
@@ -10,7 +10,7 @@ const TABS = [
   { id: 'followers', label: 'Followers' },
 ];
 
-export default function People() {
+export default function People({ myUserId }: { myUserId: string }) {
   const [searchParams, setSearchParams] = useSearchParams();
   const raw = searchParams.get('tab');
   const activeTab = TABS.some((tab) => tab.id === raw) ? (raw ?? 'feed') : 'feed';
@@ -31,6 +31,9 @@ export default function People() {
             ))}
           </TabsList>
 
+          <TabsContent value="feed">
+            {activeTab === 'feed' && <Feed myUserId={myUserId} />}
+          </TabsContent>
           <TabsContent value="following">
             {activeTab === 'following' && <FollowingList />}
           </TabsContent>
