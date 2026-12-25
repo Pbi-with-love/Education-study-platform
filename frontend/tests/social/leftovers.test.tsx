@@ -84,7 +84,8 @@ describe('Spec 046: leftovers', () => {
     const user = userEvent.setup();
     const section = await openSharing();
     expect(await section.findByRole('alert')).toHaveTextContent('Could not load this.');
-    expect(section.getAllByRole('switch')).toHaveLength(4);
+    await section.findByRole('switch', { name: 'Ranking among friends' });
+    expect(section.getAllByRole('switch')).toHaveLength(5);
     broken = false;
     await user.click(section.getByRole('button', { name: 'Try again' }));
     expect(await section.findByRole('switch', { name: 'Suggest me to others' })).toBeInTheDocument();
@@ -95,7 +96,8 @@ describe('Spec 046: leftovers', () => {
     const section = await openSharing();
     expect(await section.findByRole('alert')).toHaveTextContent('Could not load this.');
     expect(await section.findByRole('switch', { name: 'Suggest me to others' })).toBeInTheDocument();
-    expect(section.getAllByRole('switch')).toHaveLength(1);
+    await section.findByRole('switch', { name: 'Ranking among friends' });
+    expect(section.getAllByRole('switch')).toHaveLength(2);
   });
 
   it('says that a reload failed, keeps the older items and offers Try again', async () => {
