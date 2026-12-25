@@ -2,7 +2,7 @@ import React from 'react';
 import { act, fireEvent, render as rtlRender, screen, waitFor } from '@testing-library/react';
 import { toast } from 'sonner';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createFakeSocket } from '../helpers/fake-socket';
+import { createFakeSocketPool } from '../helpers/fake-socket';
 import { installFetchStub } from '../helpers/fetch-stub';
 import {
   fixtureJoinResponse,
@@ -12,13 +12,14 @@ import {
   fixtureUser,
 } from '../helpers/fixtures';
 
-const fakeSocket = createFakeSocket();
+const pool = createFakeSocketPool();
 
 vi.mock('socket.io-client', () => ({
-  io: () => fakeSocket,
+  io: () => pool.io(),
 }));
 
 import { AppProviders } from '../../src/app/providers';
+import { LiveProvider } from '../../src/features/live';
 import StudyRoom from '../helpers/room';
 import { PREVIEW_MARKER } from '../helpers/entry';
 import { setAccessToken } from '../../src/lib/http';
@@ -27,7 +28,7 @@ describe('UI Achievement Toast via Sonner (Spec 021)', () => {
   let stub: ReturnType<typeof installFetchStub>;
 
   beforeEach(() => {
-    fakeSocket.reset();
+    pool.reset();
     setAccessToken('study-tok');
     stub = installFetchStub({
       'GET /api/rooms': { status: 200, body: fixtureLobby },
@@ -55,7 +56,9 @@ describe('UI Achievement Toast via Sonner (Spec 021)', () => {
 
     rtlRender(
       <AppProviders>
-        <StudyRoom currentUser={fixtureUser} onRequireLogin={() => {}} isActive={true} />
+        <LiveProvider currentUser={fixtureUser} held={false}>
+          <StudyRoom currentUser={fixtureUser} onRequireLogin={() => {}} isActive={true} />
+        </LiveProvider>
       </AppProviders>,
     );
 
@@ -64,10 +67,10 @@ describe('UI Achievement Toast via Sonner (Spec 021)', () => {
     await screen.findByText(PREVIEW_MARKER);
     fireEvent.click(screen.getByRole('button', { name: /^Join room$/i }));
     await waitFor(() => {
-      expect(fakeSocket.emitted.some((e) => e.event === 'room:join')).toBe(true);
+      expect(pool.room.emitted.some((e) => e.event === 'room:join')).toBe(true);
     });
     await act(async () => {
-      fakeSocket.trigger('achievement:unlocked', {
+      pool.live.trigger('achievement:unlocked', {
         code: 'FIRST_ROOM',
         name: 'First Room',
         description: 'Joined your first study room.',
@@ -94,7 +97,9 @@ describe('UI Achievement Toast via Sonner (Spec 021)', () => {
   it('shows two achievement unlocks in a row at the same time', async () => {
     rtlRender(
       <AppProviders>
-        <StudyRoom currentUser={fixtureUser} onRequireLogin={() => {}} isActive={true} />
+        <LiveProvider currentUser={fixtureUser} held={false}>
+          <StudyRoom currentUser={fixtureUser} onRequireLogin={() => {}} isActive={true} />
+        </LiveProvider>
       </AppProviders>,
     );
 
@@ -103,11 +108,11 @@ describe('UI Achievement Toast via Sonner (Spec 021)', () => {
     await screen.findByText(PREVIEW_MARKER);
     fireEvent.click(screen.getByRole('button', { name: /^Join room$/i }));
     await waitFor(() => {
-      expect(fakeSocket.emitted.some((e) => e.event === 'room:join')).toBe(true);
+      expect(pool.room.emitted.some((e) => e.event === 'room:join')).toBe(true);
     });
     await act(async () => {
-      fakeSocket.answerJoin(fixtureSnapshot);
-      fakeSocket.trigger('achievement:unlocked', {
+      pool.room.answerJoin(fixtureSnapshot);
+      pool.live.trigger('achievement:unlocked', {
         code: 'FIRST_ROOM',
         name: 'First Room',
         description: 'Joined your first study room.',
@@ -125,10 +130,10 @@ describe('UI Achievement Toast via Sonner (Spec 021)', () => {
     await screen.findByText(PREVIEW_MARKER);
     fireEvent.click(screen.getByRole('button', { name: /^Join room$/i }));
     await waitFor(() => {
-      expect(fakeSocket.emitted.filter((e) => e.event === 'room:join').length).toBeGreaterThanOrEqual(2);
+      expect(pool.room.emitted.filter((e) => e.event === 'room:join').length).toBeGreaterThanOrEqual(2);
     });
     await act(async () => {
-      fakeSocket.trigger('achievement:unlocked', {
+      pool.live.trigger('achievement:unlocked', {
         code: 'FOCUS_MASTER',
         name: 'Focus Master',
         description: 'Completed a second focus entry.',
