@@ -1,4 +1,4 @@
-export { RoomProvider, useRoom, type CommandResult } from './state/RoomProvider';
+export { RoomProvider, useFocusHolding, useRoom, type CommandResult } from './state/RoomProvider';
 export { afterStay, type StayEndCause } from './state/afterStay';
 export { goalRows, toGoalPayload, goalProgressText } from './state/goals';
 export {

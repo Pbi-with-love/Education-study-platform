@@ -3,7 +3,8 @@ import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { matchPath, useLocation, useNavigate, useOutlet, useSearchParams } from 'react-router';
 import Sidebar from '../components/layout/Sidebar';
 import Topbar from '../components/layout/Topbar';
-import { afterStay, RoomProvider, useRoom, type StayEndCause } from '../features/room';
+import { LiveProvider } from '../features/live';
+import { afterStay, RoomProvider, useFocusHolding, useRoom, type StayEndCause } from '../features/room';
 import StudyRoom from '../pages/StudyRoom';
 import { useSession } from './session';
 import type { ScreenId } from '../types/ui';
@@ -271,6 +272,17 @@ const AppShellContent: React.FC<{ skipLobbyRedirectRef: React.MutableRefObject<b
   );
 };
 
+const LiveBridge: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const { currentUser } = useSession();
+  const held = useFocusHolding();
+
+  return (
+    <LiveProvider currentUser={currentUser} held={held}>
+      {children}
+    </LiveProvider>
+  );
+};
+
 export const AppShell: React.FC = () => {
   const { currentUser, handleSessionLost } = useSession();
   const navigate = useNavigate();
@@ -315,7 +327,9 @@ export const AppShell: React.FC = () => {
       onSessionLost={onSessionLost}
       onStayEnded={onStayEnded}
     >
-      <AppShellContent skipLobbyRedirectRef={skipLobbyRedirectRef} />
+      <LiveBridge>
+        <AppShellContent skipLobbyRedirectRef={skipLobbyRedirectRef} />
+      </LiveBridge>
     </RoomProvider>
   );
 };

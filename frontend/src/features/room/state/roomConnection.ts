@@ -7,7 +7,6 @@ import type {
   RoomMessagesResponse,
   RoomSnapshot,
   ServerToClientEvents,
-  UnlockedAchievement,
 } from '@nexus/contracts';
 import type { HttpError } from '../../../lib/http';
 import type { TypedSocket } from '../../../lib/socket';
@@ -73,7 +72,6 @@ interface RoomConnectionOptions {
   onEnded: (reason: RoomEndReason) => void;
   onToast: (message: string) => void;
   onSnapshotApplied?: (snapshot: RoomSnapshot) => void;
-  onAchievementUnlocked?: (payload: UnlockedAchievement) => void;
   getJoinParams: () => JoinParams;
   getOutbox?: () => OutboxMessage[];
   getHeldMessages?: () => RoomMessage[];
@@ -121,7 +119,6 @@ export function createRoomConnection(options: RoomConnectionOptions): RoomConnec
     onEnded,
     onToast,
     onSnapshotApplied,
-    onAchievementUnlocked,
     getJoinParams,
     getOutbox,
     getHeldMessages,
@@ -577,11 +574,6 @@ export function createRoomConnection(options: RoomConnectionOptions): RoomConnec
       });
     };
 
-    const onAchievementUnlockedEvent: ServerToClientEvents['achievement:unlocked'] = (payload) => {
-      if (!active) return;
-      onAchievementUnlocked?.(payload);
-    };
-
     const onGoalUpdated: ServerToClientEvents['goal:updated'] = (payload) => {
       if (!active) return;
       onDispatch({ type: 'EVENT_GOAL_UPDATED', payload });
@@ -623,7 +615,6 @@ export function createRoomConnection(options: RoomConnectionOptions): RoomConnec
     s.on('reaction:removed', onReactionRemoved);
     s.on('room:closed', onRoomClosed);
     s.on('member:removed', onMemberRemoved);
-    s.on('achievement:unlocked', onAchievementUnlockedEvent);
     s.on('goal:updated', onGoalUpdated);
     s.on('question:updated', onQuestionUpdated);
     s.on('question:mine', onQuestionMine);
@@ -646,7 +637,6 @@ export function createRoomConnection(options: RoomConnectionOptions): RoomConnec
       s.off('reaction:removed', onReactionRemoved);
       s.off('room:closed', onRoomClosed);
       s.off('member:removed', onMemberRemoved);
-      s.off('achievement:unlocked', onAchievementUnlockedEvent);
       s.off('goal:updated', onGoalUpdated);
       s.off('question:updated', onQuestionUpdated);
       s.off('question:mine', onQuestionMine);

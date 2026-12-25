@@ -27,7 +27,6 @@ import { getAccessToken, refreshSession } from '../../../lib/http';
 import { disconnectSocket, getSocket, type TypedSocket } from '../../../lib/socket';
 import { getMessages, joinRoom, leaveRoom } from '../../../services/roomService';
 import { VIEWERS_SEE_VIDEO } from '../constants';
-import { AchievementToast } from '../components/AchievementToast';
 import { useLocalMedia } from '../media/useLocalMedia';
 import { useWebRtc } from '../media/useWebRtc';
 import type { RoomParticipant } from '../types';
@@ -204,7 +203,6 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
     null,
   );
   const stayGenRef = useRef(0);
-  const shownAchievementsRef = useRef<Set<string>>(new Set());
 
   const localMedia = useLocalMedia({
     canUseCamera: () =>
@@ -281,7 +279,6 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
     muteMic: localMedia.muteMic,
     announce,
   });
-  const { deliverToast, dropHeld } = focus;
 
   // A newer tab took over: stop the devices here and say so to the others.
   useEffect(() => {
@@ -351,8 +348,6 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
     if (prevUserIdRef.current !== nextId) {
       prevUserIdRef.current = nextId;
       accountClosingRef.current = false;
-      shownAchievementsRef.current.clear();
-      dropHeld();
       joinAttemptIdRef.current += 1;
       leavePromiseRef.current = null;
       setIsLeaving(false);
@@ -360,7 +355,7 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
       cleanupStay();
       dispatch({ type: 'STAY_ENDED' });
     }
-  }, [cleanupStay, currentUser?.id, dropHeld]);
+  }, [cleanupStay, currentUser?.id]);
 
   // Rebuild WebRTC peers after activeSocket and room.id are committed
   useEffect(() => {
@@ -513,16 +508,6 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
               .map((p) => p.socketId as string);
             setSnapshotRebuild({ seq: ++snapshotRebuildSeqRef.current, targets });
           },
-          onAchievementUnlocked: (payload) => {
-            if (shownAchievementsRef.current.has(payload.code)) return;
-            shownAchievementsRef.current.add(payload.code);
-            deliverToast(() => {
-              toast.custom(() => <AchievementToast achievement={payload} />, {
-                duration: 6000,
-                dismissible: false,
-              });
-            });
-          },
           getJoinParams: () => {
             const s = stateRef.current;
             const selfEntry = selectMe(s);
@@ -559,7 +544,7 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
         }
       }
     },
-    [abortOlderFetch, cleanupStay, deliverToast, queryClient],
+    [abortOlderFetch, cleanupStay, queryClient],
   );
 
   const leaveCurrentRoom = useCallback(async (): Promise<void> => {
@@ -987,6 +972,11 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
 /** False outside a room, so that a tile can be shown on its own. */
 export function useIsOlderTab(): boolean {
   return useContext(RoomContext)?.isOlderTab ?? false;
+}
+
+/** True while Focus Mode is holding notices back. */
+export function useFocusHolding(): boolean {
+  return useContext(RoomContext)?.focusHolding ?? false;
 }
 
 export function useRoom(): RoomContextValue {

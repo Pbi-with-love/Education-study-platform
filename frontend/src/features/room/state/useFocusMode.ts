@@ -13,7 +13,7 @@ interface FocusModeOptions {
   announce: (text: string) => void;
 }
 
-/** What Focus Mode does on this screen: fold the right column, mute once, hold toasts. */
+/** What Focus Mode does on this screen: fold the right column, mute once, signal holding. */
 export function useFocusMode(options: FocusModeOptions) {
   const { roomId, isLive, timer } = options;
   const [enabled, setEnabledState] = useState(() => getPreference('focusMode', true));
@@ -26,14 +26,6 @@ export function useFocusMode(options: FocusModeOptions) {
     roomId: null,
     timer: null,
   });
-  const holdingRef = useRef(false);
-  const heldRef = useRef<(() => void)[]>([]);
-
-  const hold = useCallback((next: boolean) => {
-    holdingRef.current = next;
-    setHolding(next);
-    if (!next) heldRef.current.splice(0).forEach((show) => show());
-  }, []);
 
   const apply = useCallback(
     (prev: PomodoroState | null, next: PomodoroState | null, on: boolean) => {
@@ -48,10 +40,10 @@ export function useFocusMode(options: FocusModeOptions) {
       // A viewer only folds.
       if (actions.muteMic && !isLurking) muteMic();
       if (actions.unfold) setFolded(false);
-      hold(actions.hold && !isLurking);
+      setHolding(actions.hold && !isLurking);
       if (text) announce(text);
     },
-    [hold],
+    [],
   );
 
   // Works on the change: the room keeps its old timer until the next snapshot arrives,
@@ -61,13 +53,13 @@ export function useFocusMode(options: FocusModeOptions) {
     if (seen.roomId !== roomId) {
       seenRef.current = { roomId, timer: null };
       setFolded(false);
-      hold(false);
+      setHolding(false);
     }
     if (!roomId || !isLive || seenRef.current.timer === timer) return;
     const prev = seenRef.current.timer;
     seenRef.current = { roomId, timer };
     apply(prev, timer, latestRef.current.enabled);
-  }, [apply, hold, isLive, roomId, timer]);
+  }, [apply, isLive, roomId, timer]);
 
   const setEnabled = useCallback(
     (next: boolean) => {
@@ -77,22 +69,13 @@ export function useFocusMode(options: FocusModeOptions) {
       if (next) apply(null, latestRef.current.timer, true);
       else {
         setFolded(false);
-        hold(false);
+        setHolding(false);
       }
     },
-    [apply, hold],
+    [apply],
   );
 
   const openPanel = useCallback(() => setFolded(false), []);
 
-  const deliverToast = useCallback((show: () => void) => {
-    if (holdingRef.current) heldRef.current.push(show);
-    else show();
-  }, []);
-
-  const dropHeld = useCallback(() => {
-    heldRef.current = [];
-  }, []);
-
-  return { enabled, setEnabled, folded, holding, openPanel, deliverToast, dropHeld };
+  return { enabled, setEnabled, folded, holding, openPanel };
 }
