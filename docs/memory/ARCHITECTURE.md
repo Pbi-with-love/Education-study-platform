@@ -43,6 +43,11 @@ Modular monolith since spec 014b. `backend/src` holds only:
 - `/people`, `/people/:userId` (`features/social/`); `/board`, `/board/mine`, `/board/:id` (`features/board/`, Sidebar entry "Community").
 - `features/auth/`: brand mark, password field with show/hide and the decorative study room of `/login` and `/register`.
 
+## Posts, share links, challenge and ranking in the frontend (specs 048, 053, 054)
+- `/posts`, `/posts/new`, `/posts/:id`, `/posts/:id/edit` (`features/posts/`; the feed's post card is `PostTeaser`).
+- `features/share-links/`: the owner's links on Profile; `/share/:code` is the public page (`pages/SharedAchievements.tsx`, matched in `App.tsx`).
+- Desk in `features/profile/`; week goal and challenge in `features/groups/`; ranking in `features/social/`.
+
 ## Study desk (spec 051)
 - `progress/desk.ts`, `GET`/`PUT /api/users/desk`: six places, badge items and surprise items (drawn after a completed focus timer), off the social profile until shown.
 

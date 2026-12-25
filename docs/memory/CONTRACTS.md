@@ -765,6 +765,7 @@ All need Bearer. Every path with `:groupId` answers 404 `GROUP_NOT_FOUND` to a n
 - Response: 200 `{ ok: true, publicStatus: 'agreed'|'declined' }`
 - Errors: 404 `NOTE_NOT_FOUND`; 409 `POST_CHANGED` (spec 045: the post was edited since; load `about-me` again)
 - Status: implemented (spec 036)
+- Status: requested (by fe, spec 048): optional `postId?: string` beside `postVersion`, so the consent applies only to the post I read
 
 ### DELETE /api/notes/:noteId
 - Request: the pinner
