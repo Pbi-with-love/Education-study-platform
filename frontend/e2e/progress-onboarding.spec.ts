@@ -211,6 +211,7 @@ test.describe('Spec 030: Progress, onboarding and settings', () => {
     await page.keyboard.type('wrong');
     await page.keyboard.press('Enter');
     await expect(page.getByText('The password is not correct.')).toBeVisible();
+    await expect(page.getByLabel('Password')).toBeFocused();
 
     await page.keyboard.type('password123');
     await page.keyboard.press('Enter');
