@@ -1,6 +1,6 @@
 import { test, expect } from 'vitest';
-import { canSend } from '../../src/modules/rooms/policy.ts';
-import { canChat } from '../../src/modules/discussion/policy.ts';
+import { canSend } from '../../src/modules/rooms/policies/policy.ts';
+import { canChat } from '../../src/modules/discussion/policies/policy.ts';
 
 test('viewer, member and host permissions are independent of chat phase', () => {
   for (const isHost of [true, false])

@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { access, mergePage } from '../../src/modules/social/policy.ts';
+import { access, mergePage } from '../../src/modules/social/policies/policy.ts';
 
 const flags = [true, false];
 for (const self of flags) for (const shares of flags) for (const removed of flags)

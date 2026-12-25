@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
-import { canDelete } from '../../src/modules/discussion/policy.ts';
-import { canReport, canListReports } from '../../src/modules/rooms/policy.ts';
+import { canDelete } from '../../src/modules/discussion/policies/policy.ts';
+import { canReport, canListReports } from '../../src/modules/rooms/policies/policy.ts';
 
 test('delete requires authorship or a moderation role', () => {
   for (const isAuthor of [false, true]) for (const isHost of [false, true]) for (const isModerator of [false, true])

@@ -3,8 +3,8 @@ import { promisify } from 'node:util';
 import type { Worker } from 'node:worker_threads';
 import bcrypt from 'bcryptjs';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
-import { createPasswords } from '../../src/modules/identity/passwords.ts';
-import { createAuthService } from '../../src/modules/identity/service.ts';
+import { createPasswords } from '../../src/modules/identity/services/passwords.ts';
+import { createAuthService } from '../../src/modules/identity/services/service.ts';
 import { fake, rows } from './fakes.ts';
 
 const workers = vi.hoisted((): Worker[] => []);
@@ -101,7 +101,7 @@ test('an idle worker does not keep the process alive', async () => {
   // No --input-type flag: a worker would inherit it and refuse to start from a file.
   const script = `
     const hold = setInterval(() => {}, 1000);
-    import('./src/modules/identity/passwords.ts').then(async ({ createPasswords }) => {
+    import('./src/modules/identity/services/passwords.ts').then(async ({ createPasswords }) => {
       await createPasswords().hash('password');
       clearInterval(hold);
       console.log('done');

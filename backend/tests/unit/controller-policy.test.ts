@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { controllerOf } from '../../src/modules/sessions/policy.ts';
+import { controllerOf } from '../../src/modules/sessions/policies/policy.ts';
 
 const first = { userId: 'b', role: 'member', joinedAt: 1 } as const;
 const second = { userId: 'a', role: 'member', joinedAt: 2 } as const;

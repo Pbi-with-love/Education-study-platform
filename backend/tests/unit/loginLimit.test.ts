@@ -1,6 +1,6 @@
 import pino from 'pino';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
-import { createLoginLimit } from '../../src/modules/identity/loginLimit.ts';
+import { createLoginLimit } from '../../src/modules/identity/cache/loginLimit.ts';
 import { AppError } from '../../src/platform/appError.ts';
 
 const window = 15 * 60 * 1000;

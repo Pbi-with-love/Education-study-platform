@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { rank, rankedMinutes } from '../../src/modules/social/policy.ts';
+import { rank, rankedMinutes } from '../../src/modules/social/policies/policy.ts';
 
 test.each<[string, number[], number, number[]]>([
   ['none',[],0,[]],

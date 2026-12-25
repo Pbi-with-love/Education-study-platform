@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { challengeState, countedMinutes } from '../../src/modules/groups/policy.ts';
+import { challengeState, countedMinutes } from '../../src/modules/groups/policies/policy.ts';
 
 const HOUR = 3_600_000, DAY = 24 * HOUR, MIN = 60_000;
 const start = new Date('2026-03-02T10:00:00Z');

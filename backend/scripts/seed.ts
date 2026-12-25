@@ -1,4 +1,4 @@
-import { ACHIEVEMENTS } from '../src/modules/progress/achievements.ts';
+import { ACHIEVEMENTS } from '../src/modules/progress/policies/achievements.ts';
 import { createPool } from '../src/platform/db.ts';
 import { config } from '../src/platform/config.ts';
 

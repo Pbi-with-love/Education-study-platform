@@ -1,5 +1,5 @@
 import { test, expect } from 'vitest';
-import { adminDenial } from '../../src/modules/admin/policy.ts';
+import { adminDenial } from '../../src/modules/admin/policies/policy.ts';
 
 for (const command of ['reports','actions','users','rooms','report.resolve','report.dismiss',
   'content.hide','content.restore','room.close','role.grant','role.revoke'] as const)

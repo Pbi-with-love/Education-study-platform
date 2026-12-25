@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { canEnter, canInGroup, leaveResult } from '../../src/modules/groups/policy.ts';
+import { canEnter, canInGroup, leaveResult } from '../../src/modules/groups/policies/policy.ts';
 
 const roles = ['owner', 'moderator', 'member'] as const;
 type Outcome = null | 'NOT_OWNER' | 'NOT_MODERATOR' | 'INVALID_TARGET';

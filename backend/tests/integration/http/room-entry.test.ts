@@ -1,9 +1,9 @@
 import { describe, expect, test, vi } from 'vitest';
 import { api, createRoom, db, error, register } from '../../helpers/fixtures.ts';
 import { connect } from '../../helpers/socket.ts';
-import { createRoomRepository } from '../../../src/modules/rooms/repository.ts';
-import { createSessionRepository } from '../../../src/modules/sessions/repository.ts';
-import { createSessionService } from '../../../src/modules/sessions/service.ts';
+import { createRoomRepository } from '../../../src/modules/rooms/repositories/repository.ts';
+import { createSessionRepository } from '../../../src/modules/sessions/repositories/repository.ts';
+import { createSessionService } from '../../../src/modules/sessions/services/service.ts';
 import { fake } from '../../unit/fakes.ts';
 
 type Account = Awaited<ReturnType<typeof register>>;

@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import * as policy from '../../src/modules/progress/policy.ts';
+import * as policy from '../../src/modules/progress/policies/policy.ts';
 
 // Read through the namespace so a missing rule shows as a failed assertion.
 const weekStreak = (weeks: string[], thisWeek: string): unknown =>

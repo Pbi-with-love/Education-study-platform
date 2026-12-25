@@ -1,15 +1,15 @@
 import type { Database, Pool } from '../../platform/db.ts';
 import type { Pipeline } from '../../platform/pipeline.ts';
-import type { Access } from './policy.ts';
-export { canSend, type Access } from './policy.ts';
-import { createRoomService } from './service.ts';
-import { createRoomRepository } from './repository.ts';
-import { createTopicService } from './topics.ts';
-import { createReportService, type ReportedContent } from './reports.ts';
-import { createHttp } from './http.ts';
-import { registerClose, roleGuard } from './socket.ts';
-import { createRoomAccount } from './account.ts';
-export { entryError, roomClosedError, type RoomView, type RoomSessions, type ClosedStays } from './service.ts';
+import type { Access } from './policies/policy.ts';
+export { canSend, type Access } from './policies/policy.ts';
+import { createRoomService } from './services/service.ts';
+import { createRoomRepository } from './repositories/repository.ts';
+import { createTopicService } from './services/topics.ts';
+import { createReportService, type ReportedContent } from './services/reports.ts';
+import { createHttp } from './routes/http.ts';
+import { registerClose, roleGuard } from './routes/socket.ts';
+import { createRoomAccount } from './services/account.ts';
+export { entryError, roomClosedError, type RoomView, type RoomSessions, type ClosedStays } from './services/service.ts';
 export function createRoomsModule({
   pool, reportedContent,
   ...deps
@@ -79,4 +79,4 @@ export function createRoomsModule({
   };
 }
 export type Rooms = ReturnType<typeof createRoomsModule>;
-export { adminReports, reportsAbout, reportForUpdate, handleReport } from './repository.ts';
+export { adminReports, reportsAbout, reportForUpdate, handleReport } from './repositories/repository.ts';

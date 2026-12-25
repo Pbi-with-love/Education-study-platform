@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { groupTiles } from '../../src/modules/sessions/tiles.ts';
+import { groupTiles } from '../../src/modules/sessions/policies/tiles.ts';
 
 test('newest visible tab wins, viewers count once and unseen stays are private', () => {
   const profile = { username: 'name', displayName: 'Ada', avatarUrl: 'url', headline: 'hi', level: 2 };

@@ -30,7 +30,7 @@ test('auth stores valid changes once and ignores invalid zones', async () => {
 });
 
 test('a zone known only to Intl cannot be saved', async () => {
-  const { saveTimeZone } = await import('../../../src/modules/identity/onboarding.ts');
+  const { saveTimeZone } = await import('../../../src/modules/identity/services/onboarding.ts');
   const query = vi.fn().mockResolvedValue({ rows: [], rowCount: 0 });
   expect(await saveTimeZone(crypto.randomUUID(), 'Europe/Helsinki', { query })).toBe(false);
   expect(query).toHaveBeenCalledTimes(1);

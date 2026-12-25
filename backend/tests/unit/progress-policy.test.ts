@@ -2,7 +2,7 @@ import { expect, test } from 'vitest';
 import { addDays } from '../helpers/clock.ts';
 
 // currentStreak(hitDays, today) and fillDays(rows, today, days); every day is 'YYYY-MM-DD'.
-const policy = () => import('../../src/modules/progress/policy.ts');
+const policy = () => import('../../src/modules/progress/policies/policy.ts');
 
 test.each([
   ['today hit', ['2025-06-08', '2025-06-10', '2025-06-09'], '2025-06-10', 3],

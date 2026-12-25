@@ -124,7 +124,7 @@ test.each(['Asia/Ho_Chi_Minh', 'America/New_York'])('the week runs from Monday t
 
 test('a week with a clock change ends at local midnight', async () => {
   // The repository takes the moment, so the week of 8 March 2026 can be asked for.
-  const { createGroupRepository } = await import('../../../src/modules/groups/repository.ts');
+  const { createGroupRepository } = await import('../../../src/modules/groups/repositories/repository.ts');
   const owner = await register(), group = await createGroup(owner);
   await db.query("UPDATE study_groups SET time_zone='America/New_York' WHERE id=$1", [group.id]);
   const { rows: [bounds] } = await createGroupRepository(db).weekOf(group.id, new Date('2026-03-04T12:00:00Z'));

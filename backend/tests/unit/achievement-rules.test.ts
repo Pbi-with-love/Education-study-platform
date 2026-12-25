@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { longestStreak, reachedRules } from '../../src/modules/progress/achievements.ts';
+import { longestStreak, reachedRules } from '../../src/modules/progress/policies/achievements.ts';
 
 const zero = { rooms: 0, streak: 0, contributions: 0, focusMinutes: 0, goals: 0 };
 for (const [code, field, target] of [

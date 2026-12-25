@@ -1,5 +1,5 @@
 import { expect, test, vi } from 'vitest';
-import { createRoomService } from '../../src/modules/rooms/service.ts';
+import { createRoomService } from '../../src/modules/rooms/services/service.ts';
 import { rows, fake } from './fakes.ts';
 test('maps participant counts and user-specific room history', async () => {
   const room = {
