@@ -290,7 +290,7 @@ test.describe('Spec 041: Notes from good messages', () => {
 
     // 2. Check Group Notes tab beside About at 1440 & 1024
     await page.getByRole('tab', { name: 'Notes' }).click();
-    await expect(page.getByText('Pinned by Alex Kim')).toBeVisible();
+    await expect(page.getByText(`Pinned by ${fixtureUser.displayName}`)).toBeVisible();
     await assertNoOverflow(page);
     await assertAxeClean(page);
     await page.screenshot({
@@ -415,7 +415,7 @@ test.describe('Spec 041: Notes from good messages', () => {
     await expect(pinDialog).toBeHidden();
 
     await page.getByRole('tab', { name: 'Notes' }).click();
-    await expect(page.getByText('Pinned by Alex Kim')).toBeVisible();
+    await expect(page.getByText(`Pinned by ${fixtureUser.displayName}`)).toBeVisible();
     await assertNoOverflow(page);
     await assertAxeClean(page);
     await page.screenshot({
