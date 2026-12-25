@@ -26,6 +26,7 @@ function buildUrl(path: string): string {
 /** A null token is the page ending its session, so its user is forgotten too. */
 export function setAccessToken(token: string | null | undefined, userId?: string): void {
   accessToken = token || null;
+  if (accessToken) blocked = false;
   sessionUserId = accessToken ? (userId ?? sessionUserId) : null;
 }
 
@@ -59,6 +60,40 @@ function getErrorCode(data: unknown): string | undefined {
   return undefined;
 }
 
+export type Refusal = { code: 'SUSPENDED'; until: string | null } | { code: 'NOT_ADMIN' };
+
+let refusalListener: ((refusal: Refusal) => void) | null = null;
+// After a suspension no request leaves until somebody has a token again.
+let blocked = false;
+let suspensions = 0;
+
+export function setRefusalListener(listener: ((refusal: Refusal) => void) | null): void {
+  refusalListener = listener;
+}
+
+/** Ends the session of a suspended account. The socket reports it here too. */
+export function reportSuspension(until: string | null): void {
+  setAccessToken(null);
+  blocked = true;
+  suspensions += 1;
+  refusalListener?.({ code: 'SUSPENDED', until });
+}
+
+/** `sentToken` tells a late answer for an earlier session from one for this session. */
+function noteRefusal(error: HttpError, sentToken: string | null): void {
+  if (sentToken !== accessToken) return;
+  if (error.code === 'SUSPENDED') {
+    const until = (error.data as { until?: unknown } | null)?.until;
+    reportSuspension(typeof until === 'string' ? until : null);
+  } else if (error.code === 'NOT_ADMIN') {
+    refusalListener?.({ code: 'NOT_ADMIN' });
+  }
+}
+
+function suspendedError(): HttpError {
+  return Object.assign(new Error('This account is suspended.'), { status: 403, code: 'SUSPENDED' });
+}
+
 function toHttpError(response: Response, data: unknown, fallback: string): HttpError {
   const error: HttpError = new Error(getErrorMessage(data, fallback));
   error.status = response.status;
@@ -74,6 +109,8 @@ async function doRefreshFetch(timeoutMs: number): Promise<AuthResponse> {
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
   const timeZone = getTimeZone();
+  const sentToken = accessToken;
+  const seenSuspensions = suspensions;
 
   try {
     const response = await fetch(buildUrl('/api/auth/refresh'), {
@@ -89,8 +126,13 @@ async function doRefreshFetch(timeoutMs: number): Promise<AuthResponse> {
     const data = await parseJson<AuthResponse & { code?: string; message?: string }>(response);
 
     if (!response.ok) {
-      throw toHttpError(response, data, 'Session refresh failed.');
+      const error = toHttpError(response, data, 'Session refresh failed.');
+      noteRefusal(error, sentToken);
+      throw error;
     }
+
+    // Sent before the account was suspended: it must not bring the session back.
+    if (seenSuspensions !== suspensions) throw suspendedError();
 
     const userId = data.user?.id;
     if (sessionUserId && userId && userId !== sessionUserId) {
@@ -128,6 +170,8 @@ export async function refreshSession(
 
 export async function http<T = unknown>(path: string, options: HttpOptions = {}): Promise<T> {
   const { headers, skipAuthRetry, ...restOptions } = options;
+  // Login and logout skip the retry, and pass.
+  if (blocked && !skipAuthRetry) throw suspendedError();
   const nextHeaders = new Headers(headers || {});
 
   if (!nextHeaders.has('Content-Type') && !(restOptions.body instanceof FormData)) {
@@ -139,13 +183,14 @@ export async function http<T = unknown>(path: string, options: HttpOptions = {})
     nextHeaders.set('Authorization', `Bearer ${accessToken}`);
   }
 
+  const sentToken = accessToken;
   const response = await fetch(buildUrl(path), {
     credentials: 'include',
     ...restOptions,
     headers: nextHeaders,
   });
 
-  if (response.status === 401 && !skipAuthRetry) {
+  if (response.status === 401 && !skipAuthRetry && !blocked) {
     try {
       await refreshSession();
     } catch (error) {
@@ -153,6 +198,9 @@ export async function http<T = unknown>(path: string, options: HttpOptions = {})
       accessToken = null;
       throw error;
     }
+
+    // Suspended while the refresh was running: the retry would skip the gate.
+    if (blocked) throw suspendedError();
 
     return http<T>(path, {
       ...options,
@@ -163,7 +211,9 @@ export async function http<T = unknown>(path: string, options: HttpOptions = {})
   const data = await parseJson<T>(response);
 
   if (!response.ok) {
-    throw toHttpError(response, data, 'Request failed.');
+    const error = toHttpError(response, data, 'Request failed.');
+    noteRefusal(error, sentToken);
+    throw error;
   }
 
   return data;
