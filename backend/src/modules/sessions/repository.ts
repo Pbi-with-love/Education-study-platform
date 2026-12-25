@@ -56,6 +56,29 @@ function methods(db: Database) {
       const { rows } = await db.query<{ id: string }>('SELECT id FROM room_sessions WHERE id=ANY($1) AND ended_at IS NULL', [ids]);
       return new Set(rows.map(row => row.id));
     },
+    async completedFocus(people: {userId: string; since: string}[], from: Date, to: Date) {
+      // Assign overlapping time to the earliest cycle-end day, including across midnight.
+      return (await db.query<{userId: string; day: string; seconds: number}>(`
+        WITH daily AS (
+          SELECT p.user_id,(c.ended_at AT TIME ZONE 'UTC')::date AS day,
+            range_agg(tstzrange(greatest(p.joined_at,g.started_at),least(p.left_at,g.ended_at))) AS spans
+          FROM unnest($1::uuid[],$2::timestamptz[]) AS v(id,since)
+          JOIN session_participants p ON p.user_id=v.id AND p.joined_at>v.since
+          JOIN room_sessions s ON s.id=p.session_id AND s.ended_at IS NOT NULL
+          JOIN pomodoro_cycles c ON c.session_id=s.id AND c.cycle_type='focus' AND c.sync_status='completed'
+          JOIN pomodoro_segments g ON g.cycle_id=c.id
+          WHERE c.ended_at >= $3 AND c.ended_at < $4 AND p.left_at IS NOT NULL AND g.ended_at IS NOT NULL
+            AND greatest(p.joined_at,g.started_at)<least(p.left_at,g.ended_at)
+          GROUP BY p.user_id,day
+        ), unique_time AS (
+          SELECT user_id,day,spans - coalesce(range_agg(spans) OVER (
+            PARTITION BY user_id ORDER BY day ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING
+          ),'{}'::tstzmultirange) AS spans FROM daily
+        )
+        SELECT user_id AS "userId",day::text,extract(epoch FROM sum(upper(r)-lower(r)))::float8 AS seconds
+        FROM unique_time,unnest(spans) r GROUP BY user_id,day ORDER BY user_id,day`,
+        [people.map(p=>p.userId),people.map(p=>p.since),from,to])).rows;
+    },
     async studyDayParts(people: {userId: string; since: string}[], zone: string, rooms: string[]) {
       const {rows} = await db.query<{id: string; part: DayPart; days: number}>(`
         WITH eligible AS (

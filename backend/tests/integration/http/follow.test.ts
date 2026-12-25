@@ -130,3 +130,16 @@ test.each([true,false])('held user row, removal first=%s always wins',async firs
     await follow(a,b).expect(403);
   }finally{await lock.query('ROLLBACK');lock.release();}
 });
+
+test('removing a suspended follower gives the same success and survives reinstatement',async()=>{
+  const a=await register(),b=await register();
+  await share(b,{notes:true}).expect(200);
+  await follow(a,b).expect(200);
+  await db.query("UPDATE users SET status='suspended' WHERE id=$1",[a.user.id]);
+  const removed=await del(b,'followers',a).expect(200);
+  expect((await get(b,'removed')).people).toEqual([]);
+  await db.query("UPDATE users SET status='active' WHERE id=$1",[a.user.id]);
+  expect((await get(b,'followers')).people).toEqual([]);
+  await follow(a,b).expect(403);
+  expect(removed.body).toEqual((await del(b,'followers',a).expect(200)).body);
+});

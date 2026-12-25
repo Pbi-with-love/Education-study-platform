@@ -54,6 +54,7 @@ export function createSessionsModule({
     openSessionIds(ids: string[], tx?: Database) {
       return (tx ? repo.within(tx) : repo).openSessionIds(ids);
     },
+    completedFocus: repo.completedFocus,
     studyDayParts(people: {userId: string; since: string}[], zone: string, rooms: string[], tx?: Database) {
       return (tx ? repo.within(tx) : repo).studyDayParts(people,zone,rooms);
     },

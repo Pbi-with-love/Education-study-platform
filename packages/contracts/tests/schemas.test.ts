@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import {
   boardPublishSchema, boardAnswerSchema, boardAcceptSchema,
-  sharingSchema, buddySwitchSchema,
+  sharingSchema, buddySwitchSchema, rankingSwitchSchema,
   adminReportsQuerySchema, adminUsersQuerySchema, adminActionsQuerySchema, adminRoomsQuerySchema,
   adminSuspensionSchema, adminHandleSchema, adminContentSchema, adminRoleSchema, adminReasonSchema,
   clientEventSchemas, deleteAccountSchema, createRoomSchema, leaveRoomSchema, loginSchema,
@@ -34,6 +34,9 @@ const http = [
   ['post report', reportSchema, { postId: crypto.randomUUID(), reason: 'x' },
     { postId: crypto.randomUUID(), boardAnswerId: crypto.randomUUID(), reason: 'x' }],
   ['post consent', noteConsentSchema, { agree: true, postVersion: 2 }, { agree: true, postVersion: '2' }],
+  ['ranking switch', rankingSwitchSchema, { on: true }, { on: 1 }],
+  ['ranking strict', rankingSwitchSchema, { on: false }, { on: true, extra: true }],
+  ['ranking required', rankingSwitchSchema, { on: false }, {}],
   ['buddy switch', buddySwitchSchema, { on: true }, { on: 1 }],
   ['buddy strict', buddySwitchSchema, { on: false }, { on: true, extra: true }],
   ['buddy required', buddySwitchSchema, { on: false }, {}],

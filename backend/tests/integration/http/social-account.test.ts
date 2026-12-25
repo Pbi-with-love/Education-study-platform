@@ -34,9 +34,9 @@ async function pair(){
 test('date-only export omits others and incoming removal',async()=>{
   const {a,b,c}=await pair();
   const data=async(who:Account)=>(await api.get('/api/users/me/export').set(who.auth).expect(200)).body.social;
-  expect(await data(b)).toEqual({sharing:[{kind:'notes',since:iso}],following:[iso],removed:[iso],suggestions:{since:iso,dismissed:[]}});
-  expect(await data(c)).toEqual({sharing:[],following:[],removed:[],suggestions:{since:null,dismissed:[]}});
-  expect(await data(a)).toEqual({sharing:[{kind:'notes',since:iso}],following:[iso],removed:[],suggestions:{since:iso,dismissed:[iso]}});
+  expect(await data(b)).toEqual({ranking:null,sharing:[{kind:'notes',since:iso}],following:[iso],removed:[iso],suggestions:{since:iso,dismissed:[]}});
+  expect(await data(c)).toEqual({ranking:null,sharing:[],following:[],removed:[],suggestions:{since:null,dismissed:[]}});
+  expect(await data(a)).toEqual({ranking:null,sharing:[{kind:'notes',since:iso}],following:[iso],removed:[],suggestions:{since:iso,dismissed:[iso]}});
 });
 
 test.each(['a','b','c'] as const)('cascade and all-column scan deleting %s',async key=>{
