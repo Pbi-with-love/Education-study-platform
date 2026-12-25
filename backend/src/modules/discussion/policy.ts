@@ -54,3 +54,19 @@ export function canRemoveAnswer(author: boolean, asker: boolean) {
 export function isCovered(count: number) {
   return count >= 3;
 }
+
+export function canMark({ isAuthor, isContributor }: { isAuthor: boolean; isContributor: boolean }) {
+  return !isAuthor && !isContributor;
+}
+/** Most marks first, then newest; no covered post, one per author, five at most. */
+export function pickNotable<T extends { id: string; authorUserId: string; marks: number; publishedAt: Date }>(
+  rows: T[], covered: Set<string>) {
+  const authors = new Set<string>();
+  return [...rows].sort((a, b) => b.marks - a.marks || b.publishedAt.getTime() - a.publishedAt.getTime())
+    .filter(row => {
+      const author = row.authorUserId;
+      if (covered.has(row.id) || authors.has(author)) return false;
+      authors.add(author);
+      return true;
+    }).slice(0, 5);
+}

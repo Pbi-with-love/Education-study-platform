@@ -150,6 +150,7 @@ export function createContainer(config: typeof settings, stream?: DestinationStr
     socialRoutes: social.routes,
     boardRoutes: discussion.boardRoutes,
     noteRoutes: discussion.noteRoutes,
+    postRoutes: discussion.postRoutes,
   });
   return {
     app, io, ticker, logger, eventHandlers,

@@ -19,6 +19,7 @@ export function createApp({
   notificationRoutes,
   boardRoutes,
   noteRoutes,
+  postRoutes,
   socialRoutes,
 }: {
   logger: import('../platform/logger.ts').Logger;
@@ -38,6 +39,7 @@ export function createApp({
   notificationRoutes: Router;
   boardRoutes: Router;
   noteRoutes: Router;
+  postRoutes: Router;
   socialRoutes: Router;
 }) {
   const app = express();
@@ -92,6 +94,7 @@ export function createApp({
   app.use('/api/notifications', mount, authenticate, json, notificationRoutes);
   app.use('/api/board', mount, authenticate, json, boardRoutes);
   app.use('/api/notes', mount, authenticate, json, noteRoutes);
+  app.use('/api/posts', mount, authenticate, json, postRoutes);
   app.use('/api/social', mount, authenticate, json, socialRoutes);
 
   app.use(errorHandler(logger));

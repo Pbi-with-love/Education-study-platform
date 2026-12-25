@@ -82,12 +82,11 @@ function methods(db: Database) {
       return db.query(`SELECT target_type AS "targetType",reason,created_at AS "createdAt"
         FROM reports WHERE reporter_user_id=$1 ORDER BY created_at,id`, [userId]);
     },
-    insertBoardReport(userId: string, joined: string, type: import('@nexus/contracts').BoardTarget, id: string,
+    insertBoardReport(userId: string, counted: boolean, type: import('@nexus/contracts').BoardTarget | 'post', id: string,
       reason: string, target: { authorUserId: string | null; text: string; isAnonymous: boolean }) {
       return db.query(`INSERT INTO reports(reporter_user_id,reported_user_id,target_type,target_id,reason,content,is_anonymous,is_counted,created_at)
-        SELECT $1,$2,$3,$4,$5,$6,$7,sent >= $8::timestamptz + interval '168 hours',sent
-        FROM (SELECT clock_timestamp() AS sent) stamp ON CONFLICT DO NOTHING`,
-        [userId,target.authorUserId,type,id,reason,target.text,target.isAnonymous,joined]);
+        VALUES($1,$2,$3,$4,$5,$6,$7,$8,clock_timestamp()) ON CONFLICT DO NOTHING`,
+        [userId,target.authorUserId,type,id,reason,target.text,target.isAnonymous,counted]);
     },
     insertReport(userId: string, input: ReportPayload, reported: string | null, content: string | null, anonymous: boolean) {
       return db.query(`INSERT INTO reports(room_id,group_id,reporter_user_id,reported_user_id,target_type,target_id,reason,content,is_anonymous)

@@ -10,13 +10,14 @@ import { noteStep, senderOf, type NoteCommand } from './policy.ts';
 import type { DiscussionRepository, NoteRow } from './repository.ts';
 
 export type NotePorts = {
-  identity: Pick<Identity, 'publicProfiles'>;
+  identity: Pick<Identity, 'publicProfiles' | 'suspendedIds'>;
   rooms: Pick<Rooms, 'readAccess' | 'groupIdOf' | 'groupRoomIds'>;
   groups: Pick<Groups, 'members' | 'requireMember' | 'placesFor' | 'group'>;
 };
 const PAGE = 20;
 const missing = () => new AppError('NOTE_NOT_FOUND', 'Note not found.', 404);
 const noMessage = () => new AppError('MESSAGE_NOT_FOUND', undefined, 404);
+const changed = () => new AppError('POST_CHANGED', 'The post has changed. Read it again.', 409);
 type Group = { id: string; name: string };
 type People = Awaited<ReturnType<Identity['publicProfiles']>>;
 
@@ -40,15 +41,16 @@ export function createNoteService(repo: DiscussionRepository, { identity, rooms,
   }
   /** `group` is where the note is or could be shared, `null` once the pinner is out of it. */
   function fullNote(row: NoteRow, people: People, viewerId: string, group: Group | null): Note {
+    // Only the pinner learns who was asked and who refused, and that the note is in a post.
+    const isPinner = row.ownerId === viewerId && !!row.senderId;
     return {
       ...publicNote(row, people),
       createdAt: row.createdAt.toISOString(),
       question: row.question === null ? null : { body: row.question },
       group,
       share: row.isShared && group ? 'group' : 'private',
-      // Only the pinner learns who was asked and who refused.
-      publicStatus: row.ownerId === viewerId && row.senderId ? row.status : 'none',
-      post: null,
+      publicStatus: isPinner ? row.status : 'none',
+      post: isPinner && row.postId && !row.postHidden ? { id: row.postId, title: row.postTitle! } : null,
     };
   }
 
@@ -89,10 +91,16 @@ export function createNoteService(repo: DiscussionRepository, { identity, rooms,
 
   /** Runs a command on a note with its message and itself locked, if the rules allow it. */
   function command<T>(userId: string, noteId: string, name: NoteCommand,
-    work: (row: NoteRow, status: NoteStatus, client: ReturnType<DiscussionRepository['within']>, tx: Database) => Promise<T>) {
+    work: (row: NoteRow, status: NoteStatus, client: ReturnType<DiscussionRepository['within']>, tx: Database) => Promise<T>,
+    postVersion?: number) {
     return repo.transaction(async (client, tx) => {
+      // The post comes before its notes in the lock order; a note that moved meanwhile is not agreed to.
+      const consents = name !== 'share' && name !== 'delete';
+      const postId = consents ? await client.postOfNote(noteId) : null;
+      if (postId) await client.lockPost(postId, 'share');
       const row = await client.lockNote(noteId);
       if (!row) throw missing();
+      if ((name === 'agree' || name === 'publish') && row.postId !== postId) throw changed();
       const step = noteStep(name, row.status, {
         isPinner: row.ownerId === userId, isContributor: row.senderId === userId, contributorGone: !row.senderId,
       });
@@ -100,6 +108,7 @@ export function createNoteService(repo: DiscussionRepository, { identity, rooms,
         if (step.error === 'NOTE_NOT_FOUND') throw missing();
         throw new AppError('INVALID_STATE', 'This note cannot be made public.', 409);
       }
+      if (name === 'agree' && row.postId && row.postVersion !== postVersion) throw changed();
       return work(row, step.status, client, tx);
     });
   }
@@ -116,20 +125,22 @@ export function createNoteService(repo: DiscussionRepository, { identity, rooms,
       if (input.public && !allowAsk(userId))
         throw new AppError('RATE_LIMITED', 'Too many requests. Try again later.', 429);
       await client.setNoteStatus(noteId, status);
-      if (status === 'asked')
-        await recordEvents(tx, [{ type: 'note.public_asked', userId: row.senderId, payload: { noteId } }]);
+      if (status === 'asked') {
+        const post = row.postId ? { postId: row.postId, version: row.postVersion } : {};
+        await recordEvents(tx, [{ type: 'note.public_asked', userId: row.senderId, payload: { noteId, ...post } }]);
+      }
     });
     const row = await repo.note(noteId);
     if (!row) throw missing();
     return { ok: true, note: (await own(userId, [row]))[0] };
   }
 
-  async function consent(userId: string, noteId: string, agree: boolean) {
+  async function consent(userId: string, noteId: string, agree: boolean, postVersion?: number) {
     return command(userId, noteId, agree ? 'agree' : 'decline', async (row, status, client) => {
       // The same answer again keeps its place in the public list.
       if (status !== row.status) await client.setNoteStatus(noteId, status);
       return { ok: true, publicStatus: status };
-    });
+    }, postVersion);
   }
 
   async function remove(userId: string, noteId: string) {
@@ -159,11 +170,15 @@ export function createNoteService(repo: DiscussionRepository, { identity, rooms,
     return { ok: true, notes: rows.map(row => publicNote(row, people)), hasMore };
   }
   async function aboutMe(userId: string) {
-    const rows = await repo.notesAbout(userId);
+    const all = await repo.notesAbout(userId);
+    // A suspended author's post shows nothing, so neither does the question about it.
+    const suspended = await identity.suspendedIds(all.flatMap(row => row.postId ? [row.ownerId] : []));
+    const rows = all.filter(row => !row.postId || !suspended.has(row.ownerId));
     const people = await profiles(rows);
     return { ok: true, notes: rows.map(row => ({
       id: row.id, body: row.body, saidAt: row.saidAt.toISOString(), pinnedBy: person(people, row.ownerId),
-      publicStatus: row.status, post: null,
+      publicStatus: row.status,
+      post: row.postId ? { id: row.postId, title: row.postTitle!, version: row.postVersion! } : null,
     })) };
   }
 
@@ -179,6 +194,6 @@ export function createNoteService(repo: DiscussionRepository, { identity, rooms,
     return row && row.status !== 'none' && row.senderId ? { pinnerId: row.ownerId, contributorId: row.senderId } : null;
   }
 
-  return { pin, update, consent, remove, mine, ofGroup, everyone, aboutMe, reported, asked, publicNote };
+  return { pin, update, consent, remove, mine, ofGroup, everyone, aboutMe, reported, asked, publicNote, own };
 }
 export type NoteService = ReturnType<typeof createNoteService>;

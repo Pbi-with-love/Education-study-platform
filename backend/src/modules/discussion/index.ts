@@ -16,9 +16,10 @@ import type { createEmitToUsers } from '../../platform/socket.ts';
 import { createBoardService, type BoardPorts } from './board.ts';
 import type { Identity } from '../identity/index.ts';
 import type { BoardTarget } from '@nexus/contracts';
-import { createBoardRoutes, createGroupRoutes, createNoteRoutes, createRoomRoutes } from './http.ts';
+import { createBoardRoutes, createGroupRoutes, createNoteRoutes, createPostRoutes, createRoomRoutes } from './http.ts';
 import { createNoteService, type NotePorts } from './notes.ts';
 import { registerDiscussion } from './socket.ts';
+import { createPostService } from './posts.ts';
 export function createDiscussionModule({
   pool,
   io,
@@ -44,10 +45,12 @@ export function createDiscussionModule({
   const chat = groupChat(service,groups,emitToUsers,logger);
   const notes = createNoteService(repo, { identity, rooms, groups });
   const board = createBoardService(repo,{identity,rooms,sessions});
-  type Text = { roomId: string | null; groupId: string | null; type: 'message'|'question'|BoardTarget; id: string };
+  const posts = createPostService(repo, { identity, rooms }, notes);
+  type Text = { roomId: string | null; groupId: string | null; type: 'message'|'question'|'post'|BoardTarget; id: string };
   async function moderate({roomId,groupId,type,id}: Text, hide: boolean, tx: Database) {
     const client = repo.within(tx);
     if (type==='board_question' || type==='board_answer') return board.moderate(type,id,hide,tx);
+    if (type==='post') return posts.moderate(id,hide,tx);
     if (groupId && type === 'message') {
       const place = {groupId};
       const row = await client.lockContent(place,type,id);
@@ -93,8 +96,10 @@ export function createDiscussionModule({
       return () => {};
     },
     boardRoutes: createBoardRoutes(board),
+    postRoutes: createPostRoutes(posts),
     boardAnswerAuthor: (id: string, tx: Database) => repo.within(tx).boardAnswerAuthor(id),
-    reportedContent: (type: 'message' | 'question' | 'note' | BoardTarget, id: string, tx?: Database) =>
+    reportedContent: (type: 'message' | 'question' | 'note' | 'post' | BoardTarget, id: string, tx?: Database) =>
+      type==='post' ? posts.reported(id,tx) :
       type==='board_question' || type==='board_answer' ? (tx ? repo.within(tx) : repo).boardReport(type,id) :
       type === 'note' ? notes.reported(id, tx) : (tx ? repo.within(tx) : repo).reportedContent(type, id),
     askedNote: notes.asked,
@@ -102,10 +107,16 @@ export function createDiscussionModule({
       const contributors = await repo.publicContributors(people.map(row => row.userId));
       const hidden = await identity.suspendedIds(contributors);
       const rows = await repo.publicNotesBy(people,before,limit,[...hidden]);
-      return rows.map(row => ({
+      const written = await repo.feedPosts(people,before,limit);
+      const card = await posts.cards(written);
+      type Profiles = Awaited<ReturnType<Identity['publicProfiles']>>;
+      return [...rows.map(row => ({
         userId: row.ownerId, senderId: row.senderId!, id: row.feedId, at: row.at,
-        render: (profiles: Awaited<ReturnType<Identity['publicProfiles']>>) => notes.publicNote(row,profiles),
-      }));
+        render: (profiles: Profiles) => ({ note: notes.publicNote(row,profiles), post: null }),
+      })), ...written.map(row => ({
+        userId: row.authorId, senderId: row.authorId, id: row.feedId, at: row.at,
+        render: (profiles: Profiles) => ({ note: null, post: card(row,profiles) }),
+      }))];
     },
     noteRoutes: createNoteRoutes(notes),
     async messageSender(messageId: string, tx: Database) {

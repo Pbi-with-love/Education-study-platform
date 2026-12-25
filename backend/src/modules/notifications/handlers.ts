@@ -10,7 +10,7 @@ export type HandlerPorts = Pick<NotificationPorts, 'rooms' | 'groups'> & {
 };
 // A dropped session that starts again does not call the group again.
 const QUIET_MINUTES = 60;
-type Payload = { messageId: string; questionId: string; groupId: string; noteId: string; boardQuestionId: string; answerId: string };
+type Payload = { messageId: string; questionId: string; groupId: string; noteId: string; boardQuestionId: string; answerId: string; postId?: string; version?: number };
 const payload = (event: DomainEvent) => event.payload as Payload;
 
 export function createHandlers(service: NotificationService, { rooms, groups, discussion, sessions }: HandlerPorts) {
@@ -65,13 +65,13 @@ export function createHandlers(service: NotificationService, { rooms, groups, di
       await service.create(tx, userIds, { type: 'group_session_started', actorId: event.userId, roomId, groupId,
         sourceKey: 'session:' + event.sessionId }, QUIET_MINUTES);
     },
-    // Once per note, also when the request was taken back and made again.
+    // Once per note, and per post and version, also when the request was taken back and made again.
     async 'note.public_asked'(event: DomainEvent, tx: Database) {
-      const { noteId } = payload(event);
+      const { noteId, postId, version } = payload(event);
       const note = await discussion.askedNote(noteId, tx);
       if (!note || note.contributorId !== event.userId) return;
       await service.create(tx, [note.contributorId], { type: 'note_public_asked', actorId: note.pinnerId, noteId,
-        sourceKey: 'note:' + noteId });
+        sourceKey: 'note:' + noteId + (postId ? ':' + postId + ':' + version : '') });
     },
     async 'group.invited'(event: DomainEvent & { id?: string }, tx: Database) {
       const { groupId } = payload(event);
