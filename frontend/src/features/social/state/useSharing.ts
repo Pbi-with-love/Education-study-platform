@@ -57,10 +57,11 @@ export function useSharing() {
           await queryClient.cancelQueries({ queryKey: SOCIAL_QUERY_KEY });
           queryClient.setQueryData(SOCIAL_SHARING_QUERY_KEY, res);
         }
-        void invalidateSocial(queryClient);
       } catch (err) {
         setSaveError(errorText(err));
       } finally {
+        // Also after a failure: the server may have saved it and lost only the answer.
+        void invalidateSocial(queryClient);
         inFlightRef.current.delete(key);
         setPendingKeys((prev) => {
           const next = new Set(prev);
