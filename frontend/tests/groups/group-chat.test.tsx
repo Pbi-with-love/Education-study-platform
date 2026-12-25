@@ -164,8 +164,8 @@ describe('Spec 039: Group chat', () => {
     const hanging = held(ok({ message: makeGroupMessage({ id: 'never' }) }, 201));
     let postCount = 0;
     const sentClientIds: string[] = [];
-    app.api.setRoute('POST', `${at}/messages`, ({ body }) => {
-      const payload = body as { body: string; clientMessageId: string };
+    app.api.setRoute('POST', `${at}/messages`, ({ jsonBody }) => {
+      const payload = jsonBody as { body: string; clientMessageId: string };
       sentClientIds.push(payload.clientMessageId);
       postCount += 1;
       if (postCount === 1) return hanging.promise;
@@ -308,8 +308,8 @@ describe('Spec 039: Group chat', () => {
         makeGroupMessage({ id: 'm-new', body: 'Newest message', createdAt: '2026-12-24T10:00:00.000Z' }),
       ],
     });
-    app.api.setRoute('GET', `${at}/messages`, ({ url }) => {
-      const before = url.searchParams.get('before');
+    const loadMessages = ({ url }: { url: string }) => {
+      const before = new URL(url, 'http://localhost:4000').searchParams.get('before');
       if (!before) {
         return ok({
           messages: [makeGroupMessage({ id: 'm-new', body: 'Newest message', createdAt: '2026-12-24T10:00:00.000Z' })],
@@ -320,13 +320,17 @@ describe('Spec 039: Group chat', () => {
         messages: [makeGroupMessage({ id: 'm-old', body: 'Older message', createdAt: '2026-12-23T09:00:00.000Z' })],
         hasMore: false,
       });
-    });
+    };
+    app.api.setRoute('GET', `${at}/messages`, loadMessages);
+    app.api.setRoute('GET', `${at}/messages?*`, loadMessages);
 
     await renderPath(`/groups/${GROUP_ID}`);
     expect(await screen.findByText('Newest message')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Load older messages' }));
     expect(await screen.findByText('Older message')).toBeInTheDocument();
-    expect(screen.getByText('This is the start of the chat.')).toBeInTheDocument();
+    expect(
+      screen.getByText('This is the start of the chat.', { selector: 'p' }),
+    ).toBeInTheDocument();
   });
 
   it('allows moderator to delete owner message, reports with group privacy text, and closes Reports immediately on role loss', async () => {

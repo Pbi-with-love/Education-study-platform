@@ -68,8 +68,11 @@ describe('making an owner or a moderator', () => {
     expect(calls(app, 'PUT', `${at}/owner`)[0].jsonBody).toEqual({ userId: maya.userId });
     expect(await screen.findByText('Maya Chen is now the owner.')).toHaveAttribute('role', 'status');
     expect(screen.queryByRole('button', { name: 'Invite' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /^Actions for/ })).not.toBeInTheDocument();
-    await waitFor(() => expect(membersTitle()).toHaveFocus());
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Actions for Maya Chen' })).toHaveFocus(),
+    );
+    await user.click(screen.getByRole('button', { name: 'Actions for Maya Chen' }));
+    expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['Report']);
   });
 
   it('says what a moderator may do before making one', async () => {

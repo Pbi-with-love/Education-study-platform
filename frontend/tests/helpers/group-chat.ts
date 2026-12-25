@@ -50,8 +50,9 @@ export function installGroupChatRoutes(
   };
   const at = `/api/groups/${GROUP_ID}`;
 
-  app.api.setRoute('GET', `${at}/messages`, ({ url }) => {
-    const before = url.searchParams.get('before');
+  const handleGetMessages = ({ url }: { url: string }) => {
+    const parsed = new URL(url, 'http://localhost:4000');
+    const before = parsed.searchParams.get('before');
     const live = state.messages.filter((m) => !state.deletedIds.has(m.id));
     if (!before) {
       return ok({ messages: live.slice(-50), hasMore: state.hasMore || live.length > 50 });
@@ -60,10 +61,12 @@ export function installGroupChatRoutes(
     if (idx <= 0) return ok({ messages: [], hasMore: false });
     const start = Math.max(0, idx - 50);
     return ok({ messages: live.slice(start, idx), hasMore: start > 0 });
-  });
+  };
+  app.api.setRoute('GET', `${at}/messages`, handleGetMessages);
+  app.api.setRoute('GET', `${at}/messages?*`, handleGetMessages);
 
-  app.api.setRoute('POST', `${at}/messages`, ({ body }) => {
-    const payload = body as { body: string; clientMessageId: string; mentionIds?: string[] };
+  app.api.setRoute('POST', `${at}/messages`, ({ jsonBody }) => {
+    const payload = jsonBody as { body: string; clientMessageId: string; mentionIds?: string[] };
     const existing = state.byClientId.get(payload.clientMessageId);
     if (existing) {
       return ok({ message: existing }, 200);
@@ -88,11 +91,12 @@ export function installGroupChatRoutes(
     return ok({ message }, 201);
   });
 
-  app.api.setRoute('DELETE', `${at}/messages/:messageId`, ({ url }) => {
-    const id = url.pathname.split('/').pop() ?? '';
-    state.deletedIds.add(id);
-    return ok();
-  });
+  for (const msg of state.messages) {
+    app.api.setRoute('DELETE', `${at}/messages/${msg.id}`, () => {
+      state.deletedIds.add(msg.id);
+      return ok();
+    });
+  }
 
   app.api.setRoute('GET', `${at}/reports`, () => ok({ reports: state.reports }));
   app.api.setRoute('POST', '/api/reports', () => ok({}, 201));
