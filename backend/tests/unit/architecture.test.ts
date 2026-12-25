@@ -33,6 +33,8 @@ const owners: Record<string, string> = {
   activity_feed: 'progress',
   group_weeks: 'progress',
   share_links: 'progress',
+  group_challenges: 'groups',
+  group_focus: 'progress',
   domain_events: 'platform',
 };
 function violations(files: Record<string, string>) {

@@ -5,7 +5,7 @@ import {
   clientEventSchemas, deleteAccountSchema, createRoomSchema, leaveRoomSchema, loginSchema,
   registerSchema, updateProfileSchema, joinRoomSchema, memberCommandSchema,
   onboardingSchema, reportSchema, refreshSchema, messagesQuerySchema, roomsQuerySchema, previewQuerySchema,
-  createGroupSchema, updateGroupSchema, groupRoleSchema, groupOwnerSchema, groupInviteSchema, groupMemberParamsSchema,
+  createGroupSchema, updateGroupSchema, weeklyGoalSchema, challengeCodeSchema, groupRoleSchema, groupOwnerSchema, groupInviteSchema, groupMemberParamsSchema,
   createShareSchema, shareSchema,
 } from '../src/index.ts';
 
@@ -34,6 +34,10 @@ const http = [
   ['admin close', adminReasonSchema, { reason: 'd'.repeat(500) }, { reason: 'd'.repeat(501) }],
   ['create share', createShareSchema, ticks, { ...ticks, badges: [] }],
   ['share', shareSchema, share, { ...share, userId: 'x' }],
+  ['weekly goal', weeklyGoalSchema, { minutes: 30 }, { minutes: 29 }],
+  ['weekly goal off', weeklyGoalSchema, { minutes: null }, {}],
+  ['weekly goal limit', weeklyGoalSchema, { minutes: 2400 }, { minutes: 2401 }],
+  ['challenge code', challengeCodeSchema, { code: 'a' }, { code: '' }],
   ['delete account', deleteAccountSchema, { password: 'a' }, { password: '' }],
   ['onboarding', onboardingSchema, { topicIds: [crypto.randomUUID()], level: 'advanced' }, { topicIds: [] }],
   ['skip', onboardingSchema, { skip: true, timeZone: 'UTC' }, { skip: false }],

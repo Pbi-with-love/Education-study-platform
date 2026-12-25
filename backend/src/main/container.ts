@@ -51,6 +51,7 @@ export function createContainer(config: typeof settings, stream?: DestinationStr
   const io = createSocketServer({ corsOrigin, logger, authenticate: identity.authenticateSocket });
   const emitToUsers = createEmitToUsers(io);
   const groups = createGroupsModule({ pool, identity,
+    groupFocus: (groupId, from, to, tx) => progress.groupFocus(groupId, from, to, tx),
     room: {
       memberLeft: (groupId, userId, tx) => rooms.groupRoom.memberLeft(groupId, userId, tx),
       sync: (group, tx) => rooms.groupRoom.sync(group, tx),

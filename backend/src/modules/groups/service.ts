@@ -187,6 +187,16 @@ export function createGroupService({ repo, identity, notify, room }: GroupPorts 
     });
   }
 
+  /** Read before the delete, which takes the challenges along; the result runs after the commit. */
+  async function partnersOf(groupId: string, client: GroupClient) {
+    const partners: { id: string; audience: string[] }[] = [];
+    for (const { id } of (await client.challengePartners(groupId)).rows)
+      partners.push({ id, audience: (await client.members(id)).map(member => member.userId) });
+    return (without?: string) => {
+      for (const { id, audience } of partners) notify(audience.filter(member => member !== without), id);
+    };
+  }
+
   function leave(userId: string, groupId: string) {
     return asMember(userId, groupId, 'leave', async ({ client, tx, members, role, changed, later }) => {
       const result = leaveResult({ isOwner: role === 'owner', memberCount: members.length });
@@ -199,6 +209,8 @@ export function createGroupService({ repo, identity, notify, room }: GroupPorts 
         // Before the delete, which takes the group off the room.
         later(await room.close(groupId, tx));
         const invited = (await client.invitations(groupId)).rows.map(row => row.userId);
+        const tellPartners = await partnersOf(groupId, client);
+        later(() => tellPartners());
         await client.deleteGroup(groupId);
         changed(userId, ...invited);
       }
@@ -315,6 +327,8 @@ export function createGroupService({ repo, identity, notify, room }: GroupPorts 
         } else {
           rooms.push(await room.close(groupId, tx));
           gone = (await client.invitations(groupId)).rows.map(row => row.userId);
+          const tellPartners = await partnersOf(groupId, client);
+          rooms.push(() => tellPartners(userId));
           await client.deleteGroup(groupId);
         }
       }
@@ -343,6 +357,6 @@ export function createGroupService({ repo, identity, notify, room }: GroupPorts 
   }
 
   return { list, read, create, edit, setRole, remove, handOver, leave, makeLink, withdrawLink,
-    invite, endInvitation, preview, join, releaseUser, exportUser, requireMember };
+    invite, endInvitation, preview, join, releaseUser, exportUser, requireMember, asMember, announced };
 }
 export type GroupService = ReturnType<typeof createGroupService>;

@@ -62,6 +62,9 @@ export function createSessionsModule({
       tx?: Database) {
       return (tx ? repo.within(tx) : repo).togetherWeeks(sessionId, people, timeZone, minMinutes);
     },
+    sharedFocus(cycleId: string, people: { userId: string; since: Date }[], tx?: Database) {
+      return (tx ? repo.within(tx) : repo).sharedFocus(cycleId, people);
+    },
     ...sockets,
     async attendance() {
       await service.attendance();

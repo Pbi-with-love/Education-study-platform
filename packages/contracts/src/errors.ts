@@ -46,6 +46,8 @@ export type ErrorCode =
   | 'OWNER_MUST_HAND_OVER'
   | 'SHARE_NOT_FOUND'
   | 'SHARE_LIMIT'
+  | 'CHALLENGE_INVALID'
+  | 'CHALLENGE_RUNNING'
   | 'INTERNAL';
 
 export type AckResult<T = unknown> =
