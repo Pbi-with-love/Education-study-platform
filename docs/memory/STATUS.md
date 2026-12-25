@@ -3,6 +3,8 @@
 Topic: Education Online
 
 ## In progress
+- 058 review found an admin entry race. Neon fix and re-review pending.
+- 060 review task_5214d4af5ec0 active after implementation at 9cd069c. 1461 unit tests, lint, typecheck and build passed. E2E has one long-drop timeout outside the new room flow.
 - 060 frontend assigned to Neon alongside 058 with separate files and port 3160. Resume details in HANDOFF.md. User requests a shared checkpoint by 5% remaining quota.
 - 058 build 8071165 passed 1482/1482 units, lint, typecheck, build and browser tests (139 passed, 89 screenshot tests skipped). Neon captured 19 screenshots. Frozen paths unchanged. Independent Neon review task_329a31c8b8e5 pending.
 - 058 scope clarified with Neon. Session owns role changes. Mock CORS origins must match Playwright on port 3158 for the full suite.

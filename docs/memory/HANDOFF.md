@@ -1,10 +1,10 @@
 # Handover: what is left, in order
 Writer: the lead of the moment (Claude Opus or Astra). A new lead starts here. How to work: `docs/agents/astra-lead.md` (Codex flow) or `CLAUDE.md`.
 
-## State (2026-12-25, 15:35 Helsinki) — Codex lead
+## State (2026-12-25, 16:31 Helsinki) — Codex lead
 - Resume on the orchestrator branch with docs/agents/astra-lead.md for BE only and docs/agents/fe.md for FE. Never read a .env file. The user wants automatic continuation with at most three concurrent specs. Refresh this shared handoff and STATUS.md at 5% remaining quota or sooner. Record pending questions, worktrees, SHAs and next steps before yielding to the next Codex lead.
 - Orca local run `run_40eabee71d91`, original coordinator terminal `term_5309d41e-d597-4d0f-a845-3e66b80c230b`. When taking over, inspect `orca orchestration task-list --environment local --run run_40eabee71d91 --brief --json` and worker-list once, then use inbox for prior replies. Reuse existing tasks. Never start a duplicate worker or poll. Check git status and log first. The untracked screenshot directories 031 and integrate-1 through integrate-4 predate this work.
-- Latest merged code 381ae48. Docs since then include 060 and isolated Playwright instructions da7ebea. Active worktrees are siblings of ghostshark. 058-fe-live-fixes (independent Neon review task_329a31c8b8e5, port 3158), 060-fe-room-authors (Neon, ctx_0ae8a664a84c, task_d47dccb76313, port 3160). Wait for Orca messages, handle each result independently. No user approval needed for the listed next specs.
+- Latest merged code 381ae48. 058-fe-live-fixes needs the requested admin entry race fix and re-review. 060-fe-room-authors is built at 9cd069c and independent Neon review task_5214d4af5ec0 is active. User asked to continue work and checkpoint shared memory by 5% quota. Never read .env.
 - **Claude has stopped and holds nothing open. Astra is the lead from now on** (user, 14:3x: "codex will handle the rest"). Claude commits and merges nothing until the user calls it back.
 - Orchestrator branch `Pbi-with-love/r1-foundation`. `main` is older (8d0dc67); push only when the user asks.
 - 20 of 34 insights are complete. All specs up to 052, and 055, 055b, 056 and 057, are merged, except the three frontend specs below. The live check of 046, 047 and 057 passed.
@@ -28,7 +28,7 @@ Review 058 and 060 separately. Start 048 after 058 merges because both change no
 3. **053 weekly goal, challenge, ranking (fe):** `docs/specs/053-fe-challenge-and-ranking.md`. Insights E7, S8. After 048.
 4. **054 study profile, desk, share links (fe):** `docs/specs/054-fe-study-profile.md`. Insights S5, S9, E8, E20. After 053. The text "This is your page" (046) must name the desk.
 5. **059 backend merged** at 381ae48. Independent Astra PASS on 2cd1b6e (71 tests and live two-client check). Sol post-merge backend and contracts task task_08413bcc6f05 uses education_online_test_059 and dedicated Redis 6459/9. Passed at 381ae48. Backend 1373/1373, contracts 126/126, lint and typechecks clean. Both dedicated stores retained. No rerun needed.
-   - **060 frontend** docs/specs/060-fe-room-authors.md (da7ebea) consumes room:authors-cleared. Assigned independently of 058 using a temporary copy of browser tests. Review the original frozen paths and check the temporary copy changed origins only. After merge verify live with two isolated clients on dedicated local stores.
+   - **060 frontend** docs/specs/060-fe-room-authors.md (da7ebea) consumes room:authors-cleared. Build at 9cd069c with red 920ba119. Independent review active at task_5214d4af5ec0, dispatch ctx_f8ca52408912. All 1461 unit tests, lint, typecheck and build passed; E2E 138 passed and 89 skipped, one long-drop reconnect timeout. 12 screenshots under artifacts/screenshots/060.
 6. **Live check** of 048, 053 and 054, then `STATUS.md`. Now 20; expected 21 after 048, 23 after 053, 27 after 054. 27 is the ceiling: E4, E10, E13, E14, E15, E16 and E18 need material, keys or decisions that do not exist.
 
 The specs 048, 053 and 054 were written before 046, 047, 051 and 052 were built: check their facts against the code before the build.
