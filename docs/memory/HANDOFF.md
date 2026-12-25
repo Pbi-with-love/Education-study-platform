@@ -23,11 +23,8 @@ User allows up to three concurrent specs. Run 058 and 059 together, review each 
 2. **048 posts (fe):** `docs/specs/048-fe-posts.md`. Insight S15. Needs 045 and 047 (merged). An entry in "About me" with a post needs `postVersion` and its own text.
 3. **053 weekly goal, challenge, ranking (fe):** `docs/specs/053-fe-challenge-and-ranking.md`. Insights E7, S8. After 048.
 4. **054 study profile, desk, share links (fe):** `docs/specs/054-fe-study-profile.md`. Insights S5, S9, E8, E20. After 053. The text "This is your page" (046) must name the desk.
-5. **059 small backend round.** Spec `docs/specs/059-be-privacy.md` at 456701d, task `task_0a597716ad10` in the same Orca run as 058. Use a fresh Astra reviewer after Sol. Reserve local Redis 6459/9 and education_online_test_059 through review. After merge assign the room:authors-cleared client change to Neon with a separate spec and check live.
-   - Red ee12968, feature 96a6692, approved legacy correction 2cd1b6e. Independent Astra review task task_12ec1f73664c in 059-be-privacy. Await verdict before merge. Send any required fixes to ctx_c87bf4c1338d.
-   - `discussion/notes.ts`: someone who leaves a group and comes back shares the note again without being asked: clear the share flag on leaving.
-   - `social`: a suspended person I removed is missing from `GET /removed` until reinstated, so the suspension can be guessed.
-   - Account deleted while others are in the room: they see the old name until a reload (live event, then a small frontend change).
+5. **059 backend merged** at 381ae48. Independent Astra PASS on 2cd1b6e (71 tests and live two-client check). Sol post-merge backend and contracts task task_08413bcc6f05 uses education_online_test_059 and dedicated Redis 6459/9. Await results.
+   - **060 frontend** docs/specs/060-fe-room-authors.md (61f1822) consumes room:authors-cleared. After 058 merges with configurable test origins, dispatch Neon for 060 alongside 048, then verify live.
 6. **Live check** of 048, 053 and 054, then `STATUS.md`. Now 20; expected 21 after 048, 23 after 053, 27 after 054. 27 is the ceiling: E4, E10, E13, E14, E15, E16 and E18 need material, keys or decisions that do not exist.
 
 The specs 048, 053 and 054 were written before 046, 047, 051 and 052 were built: check their facts against the code before the build.
@@ -38,4 +35,4 @@ The specs 048, 053 and 054 were written before 046, 047, 051 and 052 were built:
 - Defaults in use until the user says otherwise: silent viewers see video; old messages stay without a name after an account is deleted; deleting a group deletes its open reports; 041's text "nobody else sees it" is not true for a note shared with the group.
 
 ## Numbers
-Next free migration 0029, next free spec 060 (058 and 059 are taken above).
+Next free migration 0029, next free spec 061.

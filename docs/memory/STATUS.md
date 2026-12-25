@@ -3,13 +3,14 @@
 Topic: Education Online
 
 ## In progress
-- 059 Sol completed at 2cd1b6e. Focused 65/65, social-account 6/6, related 115/115 after approved correction, backend and contracts lint and typecheck passed. Frozen paths unchanged. Independent Astra review pending.
+- 059 post-merge backend and contracts suites assigned to Sol. 060 frontend planned alongside 048 after 058 provides isolated test origins.
 - 058 Neon reports 27 new tests passing before the fixture fix. Typecheck flagged a missing roomId override for the room switch test. Helper fix approved, final gates pending.
-- 059 backend (456701d, task_0a597716ad10) assigned to Sol alongside 058. Review and frontend handling of room:authors-cleared pending. User limit is three concurrent specs.
 - 058 scope clarified with Neon. Session owns role changes. Mock CORS origins must match Playwright on port 3158 for the full suite.
 - 2026-12-25 — Astra took over at c1a772f. Spec 058 (d43c5f7) assigned to Neon and Hydrogen in task_7c75ff2edaa4. Verification pending. 20 of 34 insights complete.
 
 ## Done
+- 059 backend merged at 381ae48. Sol reported 65 focused and 115 related passes. Independent Astra PASS with 71 tests, lint, typechecks and live two-client deletion on 4159. Text retained and sender cleared on reload. Frontend live handling pending 060.
+- Later (059): batch discussion/index.ts per-room lookups and test concurrent sharing during departure.
 - 2026-12-21: spec 001 BE TypeScript refactor merged (939c4de). API contract unchanged; `/api/users/metrics` 500 fixed.
 - 2026-12-21: spec 002 FE TypeScript refactor merged (3c0b986). Live-BE check pending for the integrate step.
 - 2026-12-21: spec 004 BE remove AI and unused tables merged (351f879). BE has no AI/Prisma, 17 tables. `db:drop-unused` was removed by spec 014, so any of the 21 dropped tables still in a dev DB must now be dropped by hand.
@@ -90,6 +91,7 @@ Topic: Education Online
 - Later (057): `PasswordField` has both `aria-pressed` and a changing label (use one); the room title of the login picture is cut at 1024 px.
 
 ## In progress
+- 059 post-merge backend and contracts suites assigned to Sol. 060 frontend planned alongside 048 after 058 provides isolated test origins.
 - Final integrate (spec 011 FE).
 
 ## Blockers
