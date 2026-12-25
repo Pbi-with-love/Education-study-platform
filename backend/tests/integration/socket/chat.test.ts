@@ -18,7 +18,7 @@ test('trim and persist five discussion messages', async () => {
         body: 'hi ' + i,
         senderName: 'Ada',
         senderUserId: account.user.id,
-        questionId: null, senderAvatarUrl: account.user.avatarUrl,
+        questionId: null, mentions: [], senderAvatarUrl: account.user.avatarUrl,
         messageType: 'text',
         clientMessageId: null,
       });

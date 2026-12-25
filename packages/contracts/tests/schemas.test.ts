@@ -5,11 +5,14 @@ import {
   clientEventSchemas, deleteAccountSchema, createRoomSchema, leaveRoomSchema, loginSchema,
   registerSchema, updateProfileSchema, joinRoomSchema, memberCommandSchema,
   onboardingSchema, reportSchema, refreshSchema, messagesQuerySchema, roomsQuerySchema, previewQuerySchema,
-  createGroupSchema, updateGroupSchema, groupRoleSchema, groupOwnerSchema, groupInviteSchema, groupMemberParamsSchema,
+  groupMessageSchema, createGroupSchema, updateGroupSchema, groupRoleSchema, groupOwnerSchema, groupInviteSchema, groupMemberParamsSchema,
 } from '../src/index.ts';
 
 const credentials = { email: 'a', password: '12345678' };
 const http = [
+  ['group chat', groupMessageSchema, { body:'hi', clientMessageId:crypto.randomUUID(), mentionIds:[crypto.randomUUID()] }, { body:'hi' }],
+  ['group report', reportSchema, { groupId:crypto.randomUUID(),targetType:'user',targetId:crypto.randomUUID(),reason:'x' },
+    { groupId:crypto.randomUUID(),targetType:'question',targetId:crypto.randomUUID(),reason:'x' }],
   ['create group', createGroupSchema, { name: 'a', icon: 'book', color: 'blue' }, { name: ' ', icon: 'book', color: 'blue' }],
   ['edit group', updateGroupSchema, {}, { icon: 'skull' }],
   ['group role', groupRoleSchema, { role: 'moderator' }, { role: 'owner' }],
@@ -94,7 +97,7 @@ const events = {
   'question:ask': [{ ...room, body: 'q', isAnonymous: false }, { ...room, body: 'q' }],
   'question:vote': [{ ...room, questionId: session.sessionId, vote: false }, { ...room, questionId: 'bad', vote: true }],
   'question:accept': [{ ...room, questionId: session.sessionId, messageId: room.roomId }, { ...room, questionId: session.sessionId }],
-  'chat:send': [{ ...session, body: 'hi', questionId: room.roomId }, { ...session, body: '   ' }],
+  'chat:send': [{ ...session, body: 'hi', questionId: room.roomId, mentionIds: [room.roomId] }, { ...session, body: '   ' }],
   'reaction:send': [{ ...message, reaction: '🔥' }, { ...message, reaction: 'unknown' }],
   'reaction:remove': [{ ...message, reaction: '👍' }, message],
   'pomodoro:start': [{ ...room, durationMinutes: 0.05 }, { ...room, durationMinutes: 0 }],

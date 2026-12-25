@@ -41,7 +41,7 @@ test('snapshot equals ack and contains the last 50 messages with reactions', asy
   expect(messages.map((m: { body: string }) => m.body)).toEqual(Array.from({ length: 50 }, (_, i) => String(i + 2)));
   expect(messages[0].reactions).toEqual([]);
   expect(messages[49]).toEqual({ id: messageId, body: '51', messageType: 'text', createdAt: expect.any(String),
-    senderUserId: owner.user.id, senderName: 'Ada', questionId: null, senderAvatarUrl: owner.user.avatarUrl,
+    senderUserId: owner.user.id, senderName: 'Ada', questionId: null, mentions: [], senderAvatarUrl: owner.user.avatarUrl,
     reactions: [{ userId: owner.user.id, username: owner.user.username, reaction: '🔥' }] });
 });
 
