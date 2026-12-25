@@ -18,6 +18,7 @@ export function createApp({
   publicShareRoutes,
   notificationRoutes,
   noteRoutes,
+  socialRoutes,
 }: {
   logger: import('../platform/logger.ts').Logger;
   allowedOrigin: string;
@@ -35,6 +36,7 @@ export function createApp({
   publicShareRoutes: Router;
   notificationRoutes: Router;
   noteRoutes: Router;
+  socialRoutes: Router;
 }) {
   const app = express();
   app.use(traceRequests(logger));
@@ -87,6 +89,7 @@ export function createApp({
 
   app.use('/api/notifications', mount, authenticate, json, notificationRoutes);
   app.use('/api/notes', mount, authenticate, json, noteRoutes);
+  app.use('/api/social', mount, authenticate, json, socialRoutes);
 
   app.use(errorHandler(logger));
   return app;

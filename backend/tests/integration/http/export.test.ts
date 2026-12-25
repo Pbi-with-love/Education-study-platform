@@ -16,7 +16,8 @@ test('export requires authentication and starts with empty lists', async () => {
   const me = await register();
   const { body } = await api.get(path).set(me.auth).expect(200);
   expect(body.moderation.suspensions).toEqual([]);
-  expect(Object.keys(body).sort()).toEqual(['discussion', 'groups', 'identity', 'moderation', 'notifications', 'progress', 'rooms', 'sessions']);
+  expect(Object.keys(body).sort()).toEqual(['discussion', 'groups', 'identity', 'moderation', 'notifications', 'progress', 'rooms', 'sessions', 'social']);
+  expect(body.social).toEqual({sharing:[],following:[],removed:[],suggestions:{since:null,dismissed:[]},ranking:null});
   for (const key of ['discussion', 'groups', 'moderation', 'progress', 'rooms', 'sessions'])
     for (const value of Object.values(body[key])) expect(value).toEqual([]);
 });
@@ -30,6 +31,8 @@ test('attachment includes every own collection and excludes others, hashes, repo
   const uid = me.user.id, foreign = other.user.id;
   const topic = crypto.randomUUID();
   await db.query("INSERT INTO topics(id,name,slug) VALUES($1,'Export',$1::uuid::text)", [topic]);
+  const achievement = crypto.randomUUID();
+  await db.query("INSERT INTO achievements(id,code,name) VALUES($1,$1::uuid::text,'Export')",[achievement]);
   for (const [user, prefix] of [[uid,'self'],[foreign,'privateOther']]) {
     await db.query('UPDATE user_profiles SET display_name=$2,timezone=\'UTC\' WHERE user_id=$1', [user,prefix]);
     await db.query('INSERT INTO session_goals(session_id,user_id,position,body) VALUES($1,$2,1,$3)', [session,user,prefix+'goal']);
@@ -37,7 +40,7 @@ test('attachment includes every own collection and excludes others, hashes, repo
     await db.query('INSERT INTO questions(room_id,session_id,author_user_id,body,is_anonymous,deleted_at) VALUES($1,$2,$3,$4,true,clock_timestamp())', [id,session,user,prefix+'question']);
     await db.query('INSERT INTO user_daily_metrics(user_id,metric_date) VALUES($1,current_date) ON CONFLICT DO NOTHING',[user]);
     await db.query('INSERT INTO user_topic_progress(user_id,topic_id) VALUES($1,$2)',[user,topic]);
-    await db.query('INSERT INTO user_achievements(user_id,achievement_id) SELECT $1,id FROM achievements LIMIT 1 ON CONFLICT DO NOTHING',[user]);
+    await db.query('INSERT INTO user_achievements(user_id,achievement_id) VALUES($1,$2)',[user,achievement]);
     await db.query("INSERT INTO activity_feed(user_id,actor_user_id,activity_type,entity_type,summary) VALUES($1,$1,'session_studied','session',$2)",[user,prefix+'feed']);
     await db.query("INSERT INTO share_links(code,user_id,show_name,badge_codes,study_minutes,created_at) VALUES($1,$2,false,'{}',1,clock_timestamp())",[prefix+'share',user]);
     await db.query("INSERT INTO reports(room_id,reporter_user_id,reported_user_id,target_type,target_id,reason) VALUES($1,$2,$3,'user',$3,$4)",[id,user,user===uid ? foreign : uid,prefix+'reason']);

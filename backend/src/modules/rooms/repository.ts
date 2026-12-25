@@ -354,6 +354,16 @@ function methods(db: Database) {
          LEFT JOIN room_members rm ON rm.room_id=sr.id AND rm.user_id=$1
          WHERE sr.id=ANY($2)`, [userId, roomIds]);
     },
+    async reportConnections(userId: string, only?: string[] | null) {
+      const {rows} = await db.query<Id>(`
+        SELECT reported_user_id AS id FROM reports WHERE reporter_user_id=$1
+          AND reported_user_id IS NOT NULL AND NOT is_anonymous
+          AND ($2::uuid[] IS NULL OR reported_user_id=ANY($2))
+        UNION SELECT reporter_user_id FROM reports WHERE reported_user_id=$1
+          AND reporter_user_id IS NOT NULL AND NOT is_anonymous
+          AND ($2 IS NULL OR reporter_user_id=ANY($2))`, [userId,only]);
+      return rows.map(row => row.id);
+    },
     publicRoomIds() {
       return db.query<Id>(
         "SELECT id FROM study_rooms WHERE visibility='public' AND status IN ('active', 'archived')",

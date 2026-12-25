@@ -44,6 +44,27 @@ function noteMethods(db: Database) {
     async note(id: string) {
       return (await rows('WHERE n.id=$1', [id]))[0];
     },
+    async publicContributors(ids: string[]) {
+      return (await db.query<Id>(`SELECT DISTINCT "senderId" AS id FROM (
+        ${liveNotes} WHERE ${isPublic} AND n.owner_user_id=ANY($1)
+      ) visible`, [ids])).rows.map(row => row.id);
+    },
+    async publicNotesBy(people: {userId: string; since: string}[], before: {at: string; id: string} | null,
+      limit: number, suspended: string[]) {
+      return (await db.query<NoteRow & {feedId: string; at: string}>(`
+        SELECT x.* FROM jsonb_to_recordset($1) p("userId" uuid,since timestamptz)
+        CROSS JOIN LATERAL (
+          SELECT visible.*,key."feedId",to_char(t.public_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS at
+          FROM (
+            ${liveNotes} WHERE ${isPublic} AND n.owner_user_id=p."userId" AND n.public_at>=p.since
+              AND NOT m.sender_user_id=ANY($5)
+          ) visible JOIN notes t ON t.id=visible.id
+          CROSS JOIN LATERAL (SELECT md5(concat_ws(':','notes',t.owner_user_id,t.id)) COLLATE "C" AS "feedId") key
+          WHERE $2::timestamptz IS NULL OR (t.public_at,key."feedId")<($2,$3)
+          ORDER BY t.public_at DESC,key."feedId" DESC LIMIT $4
+        ) x ORDER BY x.at DESC,x."feedId" DESC LIMIT $4`,
+        [JSON.stringify(people),before?.at,before?.id,limit,suspended])).rows;
+    },
     async publicNote(id: string) {
       return (await rows(`WHERE n.id=$1 AND ${isPublic}`, [id]))[0];
     },

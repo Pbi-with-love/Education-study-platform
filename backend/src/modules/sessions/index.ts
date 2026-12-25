@@ -51,6 +51,11 @@ export function createSessionsModule({
     };
   }
   return {
+    completedFocus: repo.completedFocus,
+    studyDayParts(people: {userId: string; since: string}[], zone: string, rooms: string[], tx?: Database) {
+      return (tx ? repo.within(tx) : repo).studyDayParts(people,zone,rooms);
+    },
+    reachedGoals: repo.reachedGoals, liveSessionIds: repo.liveSessionIds,
     release,
     exportData: service.exportData,
     openRooms: service.openRooms,

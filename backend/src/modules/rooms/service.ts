@@ -560,9 +560,9 @@ export function createRoomService({
       if (!lurk && memberStatus !== 'active') throw new AppError('NOT_A_MEMBER');
       return room;
     },
-    async publicRoomIds() {
+    async publicRoomIds(tx?: Database) {
       // shortcut: loads all public room ids, revisit at thousands of rooms
-      return (await repo.publicRoomIds()).rows.map(({ id }) => id);
+      return (await (tx ? repo.within(tx) : repo).publicRoomIds()).rows.map(({ id }) => id);
     },
   };
 }

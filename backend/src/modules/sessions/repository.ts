@@ -1,4 +1,4 @@
-import type { Goal, RoomPhase, PomodoroState, PomodoroCycleType } from '@nexus/contracts';
+import type { DayPart, Goal, RoomPhase, PomodoroState, PomodoroCycleType } from '@nexus/contracts';
 import { transactional, type Pool, type Database } from '../../platform/db.ts';
 type Id = { id: string };
 
@@ -52,6 +52,72 @@ const togetherPairs = (end: string, where: string) => `person AS (
 
 function methods(db: Database) {
   return {
+    async completedFocus(people: {userId: string; since: string}[], from: Date, to: Date) {
+      // Assign overlapping time to the earliest cycle-end day, including across midnight.
+      return (await db.query<{userId: string; day: string; seconds: number}>(`
+        WITH daily AS (
+          SELECT p.user_id,(c.ended_at AT TIME ZONE 'UTC')::date AS day,
+            range_agg(tstzrange(greatest(p.joined_at,g.started_at),least(p.left_at,g.ended_at))) AS spans
+          FROM unnest($1::uuid[],$2::timestamptz[]) AS v(id,since)
+          JOIN session_participants p ON p.user_id=v.id AND p.joined_at>v.since
+          JOIN room_sessions s ON s.id=p.session_id AND s.ended_at IS NOT NULL
+          JOIN pomodoro_cycles c ON c.session_id=s.id AND c.cycle_type='focus' AND c.sync_status='completed'
+          JOIN pomodoro_segments g ON g.cycle_id=c.id
+          WHERE c.ended_at >= $3 AND c.ended_at < $4 AND p.left_at IS NOT NULL AND g.ended_at IS NOT NULL
+            AND greatest(p.joined_at,g.started_at)<least(p.left_at,g.ended_at)
+          GROUP BY p.user_id,day
+        ), unique_time AS (
+          SELECT user_id,day,spans - coalesce(range_agg(spans) OVER (
+            PARTITION BY user_id ORDER BY day ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING
+          ),'{}'::tstzmultirange) AS spans FROM daily
+        )
+        SELECT user_id AS "userId",day::text,extract(epoch FROM sum(upper(r)-lower(r)))::float8 AS seconds
+        FROM unique_time,unnest(spans) r GROUP BY user_id,day ORDER BY user_id,day`,
+        [people.map(p=>p.userId),people.map(p=>p.since),from,to])).rows;
+    },
+    async studyDayParts(people: {userId: string; since: string}[], zone: string, rooms: string[]) {
+      const {rows} = await db.query<{id: string; part: DayPart; days: number}>(`
+        WITH eligible AS (
+          SELECT id,greatest(consent,clock_timestamp()-interval '28 days') AS since
+          FROM unnest($1::uuid[],$2::timestamptz[]) AS inputs(id,consent)
+        ), stays AS (
+          SELECT p.user_id AS id,(p.joined_at+(p.left_at-p.joined_at)/2) AT TIME ZONE $3 AS middle
+          FROM eligible e JOIN session_participants p ON p.user_id=e.id
+          JOIN room_sessions s ON s.id=p.session_id
+          WHERE s.room_id=ANY($4) AND s.ended_at IS NOT NULL AND p.joined_at>e.since
+            AND p.left_at>=p.joined_at+interval '10 minutes'
+        )
+        SELECT id,CASE WHEN middle::time<'05:00' THEN 'night' WHEN middle::time<'12:00' THEN 'morning'
+          WHEN middle::time<'17:00' THEN 'afternoon' WHEN middle::time<'22:00' THEN 'evening'
+          ELSE 'night' END AS part,count(DISTINCT (middle-interval '5 hours')::date)::int AS days
+        FROM stays GROUP BY id,part`, [people.map(p=>p.userId),people.map(p=>p.since),zone,rooms]);
+      const result = new Map<string,Partial<Record<DayPart,number>>>();
+      for (const {id,part,days} of rows) result.set(id,{...result.get(id),[part]:days});
+      return result;
+    },
+    async liveSessionIds(ids: string[]) {
+      return (await db.query<Id>(`SELECT DISTINCT s.id FROM room_sessions s
+        JOIN session_participants p ON p.session_id=s.id WHERE s.ended_at IS NULL AND p.user_id=ANY($1)`,
+        [ids])).rows.map(row => row.id);
+    },
+    async reachedGoals(people: {userId: string; since: string}[], before: {at: string; id: string} | null,
+      limit: number, roomIds: string[]) {
+      return (await db.query<{userId: string; id: string; at: string; count: number}>(`
+        SELECT p."userId",x.* FROM jsonb_to_recordset($1) p("userId" uuid,since timestamptz)
+        CROSS JOIN LATERAL (
+          SELECT id,to_char(last_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS at,count
+          FROM (
+            SELECT md5(concat_ws(':','goals',g.user_id,g.session_id)) COLLATE "C" AS id,
+              max(g.first_done_at) AS last_at,count(*)::int AS count
+            FROM session_goals g JOIN room_sessions s ON s.id=g.session_id
+            WHERE g.user_id=p."userId" AND g.is_done AND g.first_done_at>=p.since
+              AND s.ended_at IS NOT NULL AND s.room_id=ANY($5)
+            GROUP BY g.user_id,g.session_id
+          ) grouped WHERE $2::timestamptz IS NULL OR (last_at,id)<($2,$3)
+          ORDER BY last_at DESC,id DESC LIMIT $4
+        ) x ORDER BY x.at DESC,x.id DESC LIMIT $4`,
+        [JSON.stringify(people),before?.at,before?.id,limit,roomIds])).rows;
+    },
     places(roomId: string, userId: string) {
       return db.query<{ count: number; inside: boolean }>(
         `SELECT COUNT(*)::int AS count, COUNT(*) FILTER (WHERE p.user_id = $2) > 0 AS inside

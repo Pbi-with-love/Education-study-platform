@@ -179,6 +179,6 @@ export function createNoteService(repo: DiscussionRepository, { identity, rooms,
     return row && row.status !== 'none' && row.senderId ? { pinnerId: row.ownerId, contributorId: row.senderId } : null;
   }
 
-  return { pin, update, consent, remove, mine, ofGroup, everyone, aboutMe, reported, asked };
+  return { pin, update, consent, remove, mine, ofGroup, everyone, aboutMe, reported, asked, publicNote };
 }
 export type NoteService = ReturnType<typeof createNoteService>;

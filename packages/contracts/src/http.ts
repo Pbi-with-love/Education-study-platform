@@ -600,3 +600,56 @@ export interface NotesAboutMeResponse {
   }[];
 }
 export interface NoteConsentResponse { ok: true; publicStatus: 'agreed' | 'declined' }
+
+export const activityKinds = ['sessions', 'goals', 'achievements', 'notes'] as const;
+export type ActivityKind = typeof activityKinds[number];
+export type Sharing = Record<ActivityKind, boolean>;
+export const sharingSchema = z.partialRecord(z.enum(activityKinds), z.boolean())
+  .refine(value => Object.keys(value).length > 0);
+export const socialQuerySchema = z.strictObject({
+  before: z.string().regex(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{6}Z_[a-f0-9]{32}$/)
+    .refine(value => z.iso.datetime({ precision: 6 }).safeParse(value.split('_')[0]).success && !value.startsWith('0000')).optional(),
+});
+export interface SocialProfile {
+  person: Person; isMe: boolean; isFollowing: boolean; followsMe: boolean; canFollow: boolean;
+  isRemoved: boolean; counts: { followers: number; following: number } | null; desk: null;
+}
+export interface FollowEntry { person: Person; since: string }
+export type FeedItem = { id: string; at: string; person: Person } & (
+  | { kind: 'sessions'; studyMinutes: number; focusMinutes: number; topic: { id: string; name: string } | null }
+  | { kind: 'goals'; count: number }
+  | { kind: 'achievements'; code: string; name: string; rarity: string }
+  | { kind: 'notes'; note: PublicNote; post: null }
+);
+export interface SharingResponse { ok: true; sharing: Sharing }
+export interface SocialProfileResponse { ok: true; profile: SocialProfile }
+export interface FollowListResponse { ok: true; people: FollowEntry[]; nextCursor: string | null }
+export interface SocialFeedResponse { ok: true; items: FeedItem[]; nextCursor: string | null }
+
+export type StudyLevel = z.infer<typeof studyLevel>;
+export type DayPart = 'morning' | 'afternoon' | 'evening' | 'night';
+export interface Buddy {
+  person: Person;
+  topics: { id: string; name: string }[];
+  level: StudyLevel | null;
+  dayPart: DayPart | null;
+}
+export interface Buddies {
+  on: boolean;
+  reason: 'off' | 'not_sharing' | 'no_topics' | 'none' | null;
+  people: Buddy[];
+  nextAt: string | null;
+}
+export const buddySwitchSchema = z.strictObject({ on: z.boolean() });
+export interface BuddiesResponse { ok: true; buddies: Buddies }
+export interface BuddySwitchResponse { ok: true; on: boolean }
+
+export const rankingSwitchSchema = z.strictObject({ on: z.boolean() });
+export interface Ranking {
+  on: boolean;
+  week: { startsAt: string; endsAt: string };
+  me: { minutes: number; place: 1 | 2 | 3 | null } | null;
+  top: { person: Person; isMe: boolean; minutes: number; place: 1 | 2 | 3 }[];
+}
+export interface RankingResponse { ok: true; ranking: Ranking }
+export interface RankingSwitchResponse { ok: true; on: boolean }

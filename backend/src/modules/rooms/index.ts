@@ -33,6 +33,9 @@ export function createRoomsModule({
     groupRoom, groupIdOf, groupRoomIds,
   } = service;
   return {
+    reportConnections(userId: string, tx?: Database, only?: string[] | null) {
+      return (tx ? repo.within(tx) : repo).reportConnections(userId,only);
+    },
     mentionable: service.mentionable,
     async bannedAmong(roomId: string, userIds: string[], tx: Database) {
       const { rows } = await repo.within(tx).mentionCandidates(roomId, userIds);
