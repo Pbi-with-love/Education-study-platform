@@ -55,5 +55,5 @@ export const MemberMenu: React.FC<MemberMenuProps> = ({
     onSelect: (triggerEl) => onAction(action, triggerEl),
   }));
 
-  return <ActionsMenu label={`Actions for ${target.name}`} items={[...viewPage, ...items]} disabled={disabled} />;
+  return <ActionsMenu label={`Actions for ${target.name}`} items={[...items, ...viewPage]} disabled={disabled} />;
 };

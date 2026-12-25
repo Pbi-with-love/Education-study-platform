@@ -5,9 +5,12 @@ import { FeedItem } from './FeedItem';
 import { LoadMore, RowsSkeleton } from './parts';
 import { feedText } from './rules';
 import { useFeed } from './state/useFeed';
+import { useLeavingRows } from './state/useLeavingRows';
 
 export function Feed({ myUserId }: { myUserId: string }) {
   const { query, items, reloadAll } = useFeed();
+  // A note that was taken back leaves the feed: the focus must not be lost with it.
+  const rows = useLeavingRows(items.map((item) => item.id));
 
   if (!query.data) {
     return query.isError ? (
@@ -27,7 +30,7 @@ export function Feed({ myUserId }: { myUserId: string }) {
   });
 
   return (
-    <div className="space-y-4">
+    <div ref={rows.panelRef} tabIndex={-1} data-people-panel className="space-y-4 rounded-2xl">
       {shown.length === 0 && !query.hasNextPage ? (
         <Card>
           <p className="text-sm text-fg-muted max-w-prose">
@@ -37,7 +40,17 @@ export function Feed({ myUserId }: { myUserId: string }) {
         </Card>
       ) : (
         shown.map(({ item, text }) => (
-          <FeedItem key={item.id} item={item} text={text} myUserId={myUserId} onChanged={reloadAll} />
+          <div key={item.id} data-row>
+            <FeedItem
+              item={item}
+              text={text}
+              myUserId={myUserId}
+              onChanged={() => {
+                rows.expect(item.id, '');
+                return reloadAll();
+              }}
+            />
+          </div>
         ))
       )}
       {query.isFetchNextPageError ? (
