@@ -194,15 +194,17 @@ test('every endpoint needs an account', async () => {
     await noCode(api[method](posts + path), 401, 'UNAUTHENTICATED');
 });
 
-test('a suspended author shows nothing; a suspended contributor is not quoted', async () => {
+test('a suspended author shows nothing; a suspended contributor is not visible as such', async () => {
   const s = await setup();
   const post = await made(s.author, [s.own, s.theirs]);
   await agree(s.other, s.theirs, 1).expect(200);
   const suspend = (id: string, status: string) => db.query('UPDATE users SET status=$2 WHERE id=$1', [id, status]);
+  const both = async () => [await read(s.author, post.id), await read(s.reader, post.id)];
+  const before = await both();
+  expect(before[1].quotes).toHaveLength(2);
   await suspend(s.other.user.id, 'suspended');
-  expect((await read(s.reader, post.id)).quotes.map((q: { id: string }) => q.id)).toEqual([s.own]);
+  expect(await both()).toEqual(before);
   await suspend(s.other.user.id, 'active');
-  expect((await read(s.reader, post.id)).quotes).toHaveLength(2);
   await suspend(s.author.user.id, 'suspended');
   await noCode(get(s.reader, post.id), 404, 'POST_NOT_FOUND');
   await noCode(mark(s.reader, post.id), 404, 'POST_NOT_FOUND');
