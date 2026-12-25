@@ -12,6 +12,7 @@ vi.mock('socket.io-client', () => ({
 }));
 
 import App from '../../src/App';
+import { Toaster } from '../../src/components/ui/sonner';
 import { LiveProvider, useLiveEvent, useLiveReconnect } from '../../src/features/live';
 import { setAccessToken } from '../../src/lib/http';
 import { installFetchStub } from '../helpers/fetch-stub';
@@ -296,11 +297,158 @@ describe('LiveProvider (<App />)', () => {
     act(() => {
       liveSock.connected = false;
       liveSock.trigger('disconnect', 'transport close');
+      window.dispatchEvent(new Event('online'));
     });
     expect(reconnects).toHaveBeenCalledTimes(1);
 
     // Unmount removes listeners
     unmount();
     expect(liveSock.totalListenerCount()).toBe(0);
+  });
+
+  it('direct change of user without logout closes old socket, drops old held notices, and delivers nothing of the old user', async () => {
+    setAccessToken('tok-user-a');
+    const seen: string[] = [];
+
+    function Listener() {
+      useLiveEvent('achievement:unlocked', (payload) => {
+        seen.push(payload.code);
+      });
+      return null;
+    }
+
+    const { rerender, unmount } = render(
+      <>
+        <LiveProvider currentUser={fixtureUser} held={true}>
+          <Listener />
+        </LiveProvider>
+        <Toaster />
+      </>,
+    );
+
+    const oldSock = pool.live;
+    expect(oldSock.connected).toBe(true);
+
+    // Hold a notice for user A while in focus
+    act(() => {
+      oldSock.trigger('achievement:unlocked', {
+        code: 'USER_A_HELD',
+        name: 'User A Held',
+        description: 'Held for user A.',
+        rarity: 'common',
+      });
+    });
+    expect(seen).toEqual(['USER_A_HELD']);
+    expect(screen.queryByText('User A Held')).not.toBeInTheDocument();
+
+    // Direct switch to user B without logging out first
+    setAccessToken('tok-user-b');
+    rerender(
+      <>
+        <LiveProvider currentUser={fixtureOtherUser} held={false}>
+          <Listener />
+        </LiveProvider>
+        <Toaster />
+      </>,
+    );
+
+    expect(oldSock.connected).toBe(false);
+    expect(oldSock.totalListenerCount()).toBe(0);
+    expect(pool.openSockets()).toHaveLength(1);
+    const newSock = pool.live;
+    expect(newSock).not.toBe(oldSock);
+    expect(newSock.auth).toEqual({ token: 'tok-user-b' });
+
+    // Old user's held notice must not show, and late events on oldSock must not arrive
+    expect(screen.queryByText('User A Held')).not.toBeInTheDocument();
+    act(() => {
+      oldSock.trigger('achievement:unlocked', {
+        code: 'LATE_OLD_USER',
+        name: 'Late Old User',
+        description: 'Should be ignored.',
+        rarity: 'common',
+      });
+    });
+    expect(seen).toEqual(['USER_A_HELD']);
+    expect(screen.queryByText('Late Old User')).not.toBeInTheDocument();
+
+    // New user receives events on newSock, including the same achievement code
+    act(() => {
+      newSock.trigger('achievement:unlocked', {
+        code: 'USER_A_HELD',
+        name: 'User B Award',
+        description: 'For user B.',
+        rarity: 'common',
+      });
+    });
+    expect(seen).toEqual(['USER_A_HELD', 'USER_A_HELD']);
+    expect(await screen.findByText('User B Award')).toBeInTheDocument();
+
+    unmount();
+  });
+
+  it('leaves the live connection open after a kick or room:closed', async () => {
+    const user = userEvent.setup();
+    stub = makeAppStub(true);
+    window.history.pushState(null, '', '/rooms/dsa-graph-sprint');
+
+    render(<App />);
+    await screen.findByRole('button', { name: /^Join room$/i });
+    const liveSock = pool.live;
+
+    // Enter room -> 2 open sockets
+    await enterThroughPreview(user);
+    await waitFor(() => expect(pool.room.pendingAcks.some((p) => p.event === 'room:join')).toBe(true));
+    await act(async () => {
+      pool.room.answerJoin(fixtureSnapshot);
+    });
+    expect(await screen.findByText('Live Chat')).toBeInTheDocument();
+    expect(pool.openSockets()).toHaveLength(2);
+
+    // Kicked from room -> room socket closes, live socket stays open
+    await act(async () => {
+      pool.room.trigger('member:removed', {
+        roomId: 'room-1',
+        userId: fixtureUser.id,
+        reason: 'kicked',
+      });
+    });
+    await waitFor(() => expect(pool.room.connected).toBe(false));
+    expect(pool.openSockets()).toEqual([liveSock]);
+    expect(liveSock.connected).toBe(true);
+
+    // Live connection still delivers achievements after kick
+    await act(async () => {
+      liveSock.trigger('achievement:unlocked', {
+        code: 'AFTER_KICK',
+        name: 'After Kick',
+        description: 'Still live.',
+        rarity: 'common',
+      });
+    });
+    expect(await screen.findByText('After Kick')).toBeInTheDocument();
+
+    // Re-enter room, then host closes room -> live socket still stays open
+    await user.click(screen.getAllByRole('button', { name: /Study Room/i })[0]);
+    await waitFor(() => expect(window.location.pathname).toBe('/rooms'));
+    await user.click(await screen.findByRole('button', { name: /^Join room$/i }));
+    await enterThroughPreview(user);
+    await waitFor(() => expect(pool.room.pendingAcks.some((p) => p.event === 'room:join')).toBe(true));
+    await act(async () => {
+      pool.room.answerJoin(fixtureSnapshot);
+    });
+    expect(await screen.findByText('Live Chat')).toBeInTheDocument();
+    expect(pool.openSockets()).toHaveLength(2);
+
+    await act(async () => {
+      pool.room.trigger('room:closed', {
+        roomId: 'room-1',
+        closedByUserId: fixtureOtherUser.id,
+        message: 'The room host has closed this room.',
+      });
+    });
+    await waitFor(() => expect(pool.room.connected).toBe(false));
+    expect(pool.openSockets()).toEqual([liveSock]);
+    expect(liveSock.connected).toBe(true);
   });
 });

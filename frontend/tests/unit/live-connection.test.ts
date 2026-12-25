@@ -43,11 +43,14 @@ describe('features/live/liveConnection', () => {
     return conn;
   }
 
-  function connectCurrent() {
+  function connectCurrent(stableMs = 10_000) {
     const s = latestSocket();
     s.connected = true;
     s.active = true;
     s.trigger('connect');
+    if (stableMs > 0) {
+      vi.advanceTimersByTime(stableMs);
+    }
     return s;
   }
 
@@ -286,6 +289,44 @@ describe('features/live/liveConnection', () => {
 
       conn.stop();
     });
+
+    it('resets handshakeRefreshed after a network failure so a later refused handshake refreshes again', async () => {
+      let refreshCount = 0;
+      refreshMock.mockImplementation(async () => {
+        refreshCount += 1;
+        token = `tok-fresh-${refreshCount}`;
+        return { accessToken: token };
+      });
+
+      const conn = setup('manual');
+      conn.start();
+      const sock = latestSocket();
+      expect(sock.connect).toHaveBeenCalledTimes(1);
+
+      // First refused handshake -> refreshes once and tries with tok-fresh-1
+      sock.active = false;
+      sock.trigger('connect_error', new Error('Socket authentication failed.'));
+      await vi.advanceTimersByTimeAsync(0);
+      expect(refreshMock).toHaveBeenCalledTimes(1);
+      expect(sock.auth).toEqual({ token: 'tok-fresh-1' });
+      expect(sock.connect).toHaveBeenCalledTimes(2);
+
+      // Network fails while trying to connect -> backs off 1 s and clears handshakeRefreshed
+      sock.active = true;
+      sock.trigger('connect_error', new Error('network'));
+      await vi.advanceTimersByTimeAsync(1_000);
+      expect(sock.connect).toHaveBeenCalledTimes(3);
+
+      // By now tok-fresh-1 has expired, so the next handshake is refused -> must refresh again, not stop
+      sock.active = false;
+      sock.trigger('connect_error', new Error('Socket authentication failed.'));
+      await vi.advanceTimersByTimeAsync(0);
+      expect(refreshMock).toHaveBeenCalledTimes(2);
+      expect(sock.auth).toEqual({ token: 'tok-fresh-2' });
+      expect(sock.connect).toHaveBeenCalledTimes(4);
+
+      conn.stop();
+    });
   });
 
   describe('closed by the server (disconnect: io server disconnect)', () => {
@@ -381,6 +422,59 @@ describe('features/live/liveConnection', () => {
       expect(refreshMock).toHaveBeenCalledTimes(3);
       expect(sock.auth).toEqual({ token: 'tok-after-500' });
       expect(sock.connect).toHaveBeenCalledTimes(2);
+
+      conn.stop();
+    });
+
+    it('uses backoff when the server accepts and closes before the connection is stable, and retries at once once stable', async () => {
+      let refreshCount = 0;
+      refreshMock.mockImplementation(async () => {
+        refreshCount += 1;
+        token = `tok-loop-${refreshCount}`;
+        return { accessToken: token };
+      });
+
+      const conn = setup('manual');
+      conn.start();
+      // Connected for 0 ms (not stable) -> immediate server close must wait 1 s
+      const sock = connectCurrent(0);
+      sock.connected = false;
+      sock.trigger('disconnect', 'io server disconnect');
+      await vi.advanceTimersByTimeAsync(999);
+      expect(refreshMock).toHaveBeenCalledTimes(0);
+      expect(sock.connect).toHaveBeenCalledTimes(1);
+
+      await vi.advanceTimersByTimeAsync(1);
+      expect(refreshMock).toHaveBeenCalledTimes(1);
+      expect(sock.connect).toHaveBeenCalledTimes(2);
+
+      // Accepted and closed immediately again -> waits 2 s
+      connectCurrent(0);
+      sock.connected = false;
+      sock.trigger('disconnect', 'io server disconnect');
+      await vi.advanceTimersByTimeAsync(1999);
+      expect(refreshMock).toHaveBeenCalledTimes(1);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(refreshMock).toHaveBeenCalledTimes(2);
+      expect(sock.connect).toHaveBeenCalledTimes(3);
+
+      // Accepted and closed immediately again -> waits 5 s
+      connectCurrent(0);
+      sock.connected = false;
+      sock.trigger('disconnect', 'io server disconnect');
+      await vi.advanceTimersByTimeAsync(4999);
+      expect(refreshMock).toHaveBeenCalledTimes(2);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(refreshMock).toHaveBeenCalledTimes(3);
+      expect(sock.connect).toHaveBeenCalledTimes(4);
+
+      // Stays connected for 10 s (stable) -> next server close retries at once (0 ms)
+      connectCurrent(10_000);
+      sock.connected = false;
+      sock.trigger('disconnect', 'io server disconnect');
+      await vi.advanceTimersByTimeAsync(0);
+      expect(refreshMock).toHaveBeenCalledTimes(4);
+      expect(sock.connect).toHaveBeenCalledTimes(5);
 
       conn.stop();
     });
