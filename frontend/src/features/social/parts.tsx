@@ -2,6 +2,10 @@ import { AlertCircle } from 'lucide-react';
 import { Button } from '../../components/ui/button';
 import { Card } from '../../components/ui/card';
 
+/** A router link that looks like a secondary button. */
+export const LINK_BUTTON =
+  'inline-flex min-h-11 items-center justify-center rounded-xl border border-control bg-surface-2 px-4 text-base font-bold text-fg hover:bg-surface-2-hover active:translate-y-px motion-reduce:active:translate-y-0 active:bg-surface-2-active';
+
 export function RowsSkeleton({ label }: { label: string }) {
   return (
     <Card>

@@ -187,6 +187,10 @@ function formatDateLabel(iso: string): string {
   return date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 }
 
+export function nextSuggestionsLine(nextAt: string | null): string | null {
+  return nextAt ? `New suggestions from ${formatDateLabel(nextAt)}.` : null;
+}
+
 /** Map empty-suggestions contract reason and nextAt timestamp to honest empty-state copy. */
 export function emptySuggestions(
   reason: Exclude<Buddies['reason'], null> | null,
@@ -220,7 +224,7 @@ export function emptySuggestions(
         text: 'Nobody to suggest right now.',
         actionLabel: null,
         actionTo: null,
-        nextLine: nextAt ? `New suggestions from ${formatDateLabel(nextAt)}.` : null,
+        nextLine: nextSuggestionsLine(nextAt),
       };
   }
 }

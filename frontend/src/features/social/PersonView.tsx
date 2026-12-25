@@ -2,6 +2,7 @@ import { Link } from 'react-router';
 import { Card } from '../../components/ui/card';
 import { errorText } from '../../lib/errors';
 import { LoadFailed } from '../progress';
+import { LINK_BUTTON } from './parts';
 import { PersonHeader } from './PersonHeader';
 import { usePerson } from './state/usePerson';
 
@@ -15,7 +16,7 @@ export function PersonView({ userId }: { userId: string }) {
         <p className="text-sm text-fg">We could not find this person.</p>
         <Link
           to="/people"
-          className="inline-flex min-h-11 items-center rounded-xl border border-control bg-surface-2 px-4 text-base font-bold text-fg hover:bg-surface-2-hover active:bg-surface-2-active"
+          className={LINK_BUTTON}
         >
           Back to People
         </Link>

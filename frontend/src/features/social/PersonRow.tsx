@@ -7,13 +7,16 @@ export function PersonRow({
   person,
   children,
   action,
+  isStacked = false,
 }: {
   person: Person;
   children?: ReactNode;
   action: ReactNode;
+  /** Two buttons go under the text on a phone. */
+  isStacked?: boolean;
 }) {
   return (
-    <li data-row className="flex items-center gap-3 py-3 first:pt-0 last:pb-0">
+    <li data-row className={`flex items-center gap-3 py-3 first:pt-0 last:pb-0 ${isStacked ? 'flex-wrap sm:flex-nowrap' : ''}`}>
       <PersonAvatar person={person} />
       <div className="min-w-0 flex-1">
         <p className="text-sm">
@@ -24,7 +27,7 @@ export function PersonRow({
         </p>
         {children}
       </div>
-      <div className="flex shrink-0 flex-wrap justify-end gap-2">{action}</div>
+      <div className={`flex shrink-0 flex-wrap justify-end gap-2 ${isStacked ? 'w-full sm:w-auto' : ''}`}>{action}</div>
     </li>
   );
 }

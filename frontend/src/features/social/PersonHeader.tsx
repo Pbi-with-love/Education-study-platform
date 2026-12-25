@@ -10,11 +10,9 @@ import { CopyLinkField, useCopyLink } from '../../components/ui/copy-link';
 import { ActionsMenu } from '../chat';
 import { PersonAvatar } from '../groups';
 import { counted } from '../progress';
+import { LINK_BUTTON } from './parts';
 import { menuFor, personAction, removeWarning } from './rules';
 import { useSocialCommand, type SocialCommand } from './state/useSocialCommand';
-
-const LINK_BUTTON =
-  'inline-flex min-h-11 items-center justify-center rounded-xl px-4 text-base font-bold border border-control bg-surface-2 text-fg hover:bg-surface-2-hover active:bg-surface-2-active';
 
 export function PersonHeader({ profile }: { profile: SocialProfile }) {
   const { person, counts } = profile;

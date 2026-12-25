@@ -6,7 +6,7 @@ import { Card } from '../../components/ui/card';
 import { ConfirmDialog } from '../../components/ui/confirm-dialog';
 import { errorText } from '../../lib/errors';
 import { LoadFailed } from '../progress';
-import { ActionError, LoadMore, RowsSkeleton } from './parts';
+import { ActionError, LINK_BUTTON, LoadMore, RowsSkeleton } from './parts';
 import { PersonRow } from './PersonRow';
 import { removeWarning } from './rules';
 import { useFollowList, useSharesNothing } from './state/useFollowList';
@@ -138,7 +138,7 @@ function Followers() {
                 <p className={EMPTY_TEXT}>People can follow you once you share something.</p>
                 <Link
                   to="/settings#sharing"
-                  className="inline-flex min-h-11 items-center rounded-xl border border-control bg-surface-2 px-4 text-base font-bold text-fg hover:bg-surface-2-hover active:bg-surface-2-active"
+                  className={LINK_BUTTON}
                 >
                   What I share
                 </Link>
