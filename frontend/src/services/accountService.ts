@@ -17,9 +17,10 @@ export function exportData(signal?: AbortSignal): Promise<unknown> {
   return http<unknown>('/api/users/me/export', { signal });
 }
 
-export function deleteAccount(password: string): Promise<{ ok: true }> {
+export function deleteAccount(password: string, signal?: AbortSignal): Promise<{ ok: true }> {
   return http<{ ok: true }>('/api/users/me', {
     method: 'DELETE',
     body: JSON.stringify({ password }),
+    signal,
   });
 }

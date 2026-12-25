@@ -3,10 +3,14 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Page, PageHeader } from '../components/layout/Page';
 import { Button } from '../components/ui/button';
 import { Card } from '../components/ui/card';
-import { OnboardingForm, type OnboardingDraft, type TopicOption } from '../features/onboarding';
+import {
+  OnboardingForm,
+  mergeTopicOptions,
+  persistOnboarding,
+  type OnboardingDraft,
+} from '../features/onboarding';
 import { LoadFailed } from '../features/progress';
 import { errorText } from '../lib/errors';
-import { saveOnboarding } from '../services/accountService';
 import { allTopicsQueryOptions, onboardingQueryOptions } from '../services/queries';
 
 export interface OnboardingProps {
@@ -23,33 +27,21 @@ export default function Onboarding({ onDone }: OnboardingProps) {
   const [isSkipping, setIsSkipping] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
 
-  const mergedTopics = useMemo<readonly TopicOption[] | null>(() => {
-    if (!topicsQuery.data) return null;
-    const base = topicsQuery.data.topics.map((topic) => ({
-      id: topic.id,
-      slug: topic.slug,
-      name: topic.name,
-    }));
-    const seen = new Set(base.map((topic) => topic.id));
-    const saved = onboardingQuery.data?.onboarding.topics ?? [];
-    const extra = saved.filter((topic) => !seen.has(topic.id));
-    return extra.length > 0 ? [...base, ...extra] : base;
-  }, [topicsQuery.data, onboardingQuery.data]);
+  const mergedTopics = useMemo(
+    () => mergeTopicOptions(topicsQuery.data?.topics, onboardingQuery.data?.onboarding.topics),
+    [topicsQuery.data, onboardingQuery.data],
+  );
 
   async function handleSave(draft: OnboardingDraft): Promise<void> {
     if (isSaving || isSkipping || !draft.level) return;
     setIsSaving(true);
     setErrorMessage('');
     try {
-      const res = await saveOnboarding({
+      await persistOnboarding(queryClient, {
         topicIds: draft.topicIds,
         level: draft.level,
         goal: draft.goal || undefined,
       });
-      await queryClient.cancelQueries({ queryKey: ['me', 'onboarding'] });
-      queryClient.setQueryData(['me', 'onboarding'], res);
-      void queryClient.invalidateQueries({ queryKey: ['me'] });
-      void queryClient.invalidateQueries({ queryKey: ['rooms'] });
       onDone();
     } catch (error) {
       setErrorMessage(errorText(error));
@@ -63,11 +55,7 @@ export default function Onboarding({ onDone }: OnboardingProps) {
     setIsSkipping(true);
     setErrorMessage('');
     try {
-      const res = await saveOnboarding({ skip: true });
-      await queryClient.cancelQueries({ queryKey: ['me', 'onboarding'] });
-      queryClient.setQueryData(['me', 'onboarding'], res);
-      void queryClient.invalidateQueries({ queryKey: ['me'] });
-      void queryClient.invalidateQueries({ queryKey: ['rooms'] });
+      await persistOnboarding(queryClient, { skip: true });
     } catch {
       // Navigate away even if skip fails so the user is not blocked.
     } finally {

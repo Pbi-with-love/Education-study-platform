@@ -54,7 +54,7 @@ const AchievementsSection: React.FC<AchievementsSectionProps> = ({ achievements 
                   </div>
                   <p className="text-sm text-fg-muted break-words">{badge.description}</p>
                 </div>
-                <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-col items-start gap-2">
                   <Badge variant={getRarityBadgeVariant(badge.rarity)}>{badge.rarity}</Badge>
                   {earnedLabel && <span className="text-xs text-fg-subtle">{earnedLabel}</span>}
                 </div>

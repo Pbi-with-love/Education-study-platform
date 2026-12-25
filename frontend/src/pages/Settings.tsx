@@ -3,11 +3,16 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Page, PageHeader } from '../components/layout/Page';
 import { Button } from '../components/ui/button';
 import { Card } from '../components/ui/card';
-import { OnboardingForm, type OnboardingDraft, type TopicOption } from '../features/onboarding';
+import {
+  OnboardingForm,
+  mergeTopicOptions,
+  persistOnboarding,
+  type OnboardingDraft,
+} from '../features/onboarding';
 import { LoadFailed } from '../features/progress';
 import { DataSection, DeleteAccountDialog } from '../features/settings';
 import { errorText } from '../lib/errors';
-import { exportData, saveOnboarding } from '../services/accountService';
+import { exportData } from '../services/accountService';
 import { allTopicsQueryOptions, onboardingQueryOptions } from '../services/queries';
 
 export interface SettingsProps {
@@ -45,7 +50,6 @@ export default function Settings({ onDeleteAccount }: SettingsProps) {
     return {
       form: errorText(error, {
         RATE_LIMITED: 'Too many tries. Wait 15 minutes and try again.',
-        LAST_ADMIN: 'You are the only admin. Make someone else an admin first.',
       }),
     };
   }
@@ -56,18 +60,10 @@ export default function Settings({ onDeleteAccount }: SettingsProps) {
     };
   }, []);
 
-  const mergedTopics = useMemo<readonly TopicOption[] | null>(() => {
-    if (!topicsQuery.data) return null;
-    const base = topicsQuery.data.topics.map((topic) => ({
-      id: topic.id,
-      slug: topic.slug,
-      name: topic.name,
-    }));
-    const seen = new Set(base.map((topic) => topic.id));
-    const saved = onboardingQuery.data?.onboarding.topics ?? [];
-    const extra = saved.filter((topic) => !seen.has(topic.id));
-    return extra.length > 0 ? [...base, ...extra] : base;
-  }, [topicsQuery.data, onboardingQuery.data]);
+  const mergedTopics = useMemo(
+    () => mergeTopicOptions(topicsQuery.data?.topics, onboardingQuery.data?.onboarding.topics),
+    [topicsQuery.data, onboardingQuery.data],
+  );
 
   const onboardingData = onboardingQuery.data?.onboarding;
   const onboardingFailed = onboardingQuery.data === undefined && onboardingQuery.isFetched;
@@ -87,15 +83,11 @@ export default function Settings({ onDeleteAccount }: SettingsProps) {
     setSaveError('');
     setSavedStatus('');
     try {
-      const res = await saveOnboarding({
+      await persistOnboarding(queryClient, {
         topicIds: draft.topicIds,
         level: draft.level,
         goal: draft.goal || undefined,
       });
-      await queryClient.cancelQueries({ queryKey: ['me', 'onboarding'] });
-      queryClient.setQueryData(['me', 'onboarding'], res);
-      void queryClient.invalidateQueries({ queryKey: ['me'] });
-      void queryClient.invalidateQueries({ queryKey: ['rooms'] });
       setSavedStatus('Saved.');
     } catch (error) {
       setSaveError(errorText(error));

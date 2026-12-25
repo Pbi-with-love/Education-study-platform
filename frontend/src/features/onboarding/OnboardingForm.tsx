@@ -1,4 +1,4 @@
-import { useId, useState, type FormEvent } from 'react';
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { Check, Loader2 } from 'lucide-react';
 import { Button } from '../../components/ui/button';
 import { Label } from '../../components/ui/label';
@@ -10,13 +10,10 @@ import {
   goalLength,
   type OnboardingDraft,
   type StudyLevel,
+  type TopicOption,
 } from './state';
 
-export interface TopicOption {
-  id: string;
-  slug: string;
-  name: string;
-}
+export type { TopicOption };
 
 export interface OnboardingFormProps {
   topics: readonly TopicOption[] | null;
@@ -51,6 +48,15 @@ export function OnboardingForm({
   const [draft, setDraft] = useState<OnboardingDraft>(initial);
   const limitId = useId();
   const goalId = useId();
+  const saveBtnRef = useRef<HTMLButtonElement | null>(null);
+  const wasSavingRef = useRef(false);
+
+  useEffect(() => {
+    if (wasSavingRef.current && !isSaving) {
+      saveBtnRef.current?.focus();
+    }
+    wasSavingRef.current = isSaving;
+  }, [isSaving]);
 
   const count = goalLength(draft.goal);
   const goalOverLimit = count > GOAL_MAX;
@@ -209,6 +215,7 @@ export function OnboardingForm({
 
       <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
         <Button
+          ref={saveBtnRef}
           type="submit"
           variant="default"
           disabled={!canSave(draft) || busy || topics === null}

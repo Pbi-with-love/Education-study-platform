@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import type { SkillNode } from '@nexus/contracts';
 import { Badge, getCategoryBadgeVariant } from '../../components/ui/badge';
 import { Card } from '../../components/ui/card';
@@ -6,16 +7,31 @@ import { counted, formatMinutes, topicBars } from './progress';
 export interface TopicMinutesProps {
   skills: readonly SkillNode[] | null;
   emptyText?: string;
+  title?: string;
+  icon?: ReactNode;
 }
 
 const DEFAULT_EMPTY_TEXT =
   'No topics yet. They appear after your first session in a room with a topic.';
 
 /** Card displaying studied topics with relative time bars and session counts. */
-export function TopicMinutes({ skills, emptyText = DEFAULT_EMPTY_TEXT }: TopicMinutesProps) {
+export function TopicMinutes({
+  skills,
+  emptyText = DEFAULT_EMPTY_TEXT,
+  title,
+  icon,
+}: TopicMinutesProps) {
+  const heading = title ? (
+    <h3 className="text-xl font-display font-bold text-fg flex items-center gap-2 mb-4">
+      {icon}
+      {title}
+    </h3>
+  ) : null;
+
   if (skills === null) {
     return (
       <Card>
+        {heading}
         <div aria-hidden="true" className="space-y-4">
           {Array.from({ length: 3 }, (_, i) => (
             <div key={i} className="space-y-2">
@@ -35,6 +51,7 @@ export function TopicMinutes({ skills, emptyText = DEFAULT_EMPTY_TEXT }: TopicMi
   if (skills.length === 0) {
     return (
       <Card>
+        {heading}
         <p className="text-sm text-fg-muted max-w-prose">{emptyText}</p>
       </Card>
     );
@@ -44,7 +61,8 @@ export function TopicMinutes({ skills, emptyText = DEFAULT_EMPTY_TEXT }: TopicMi
 
   return (
     <Card>
-      <div className="space-y-4">
+      {heading}
+      <div className="space-y-6">
         {bars.map((skill, i) => (
           <div key={skill.slug || i} className="space-y-2">
             <div className="flex items-start justify-between gap-3">
