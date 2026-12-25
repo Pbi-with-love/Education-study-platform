@@ -6,3 +6,8 @@ export { GroupForm } from './GroupForm';
 export { GroupList } from './GroupList';
 export { InvitationList } from './InvitationList';
 export { useGroupCommands, type CommandOutcome, type RunCommand } from './useGroupCommands';
+export { GroupHeader } from './GroupHeader';
+export { RoomCard } from './RoomCard';
+export { LastSession } from './LastSession';
+export { MemberList, type GroupMember } from './MemberList';
+export { GreyLine, PartFailed, type PartStatus } from './parts';

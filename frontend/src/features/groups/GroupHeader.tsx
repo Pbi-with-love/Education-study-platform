@@ -1,0 +1,52 @@
+import React from 'react';
+import type { Group, GroupRole, GroupStreakResponse } from '@nexus/contracts';
+import { ActionsMenu } from '../room';
+import { GroupLogo } from './GroupLogo';
+import { groupTools } from './rules';
+import { StreakLine } from './StreakLine';
+
+interface GroupHeaderProps {
+  group: Group;
+  role: GroupRole;
+  streak: GroupStreakResponse['streak'] | undefined;
+  streakFailed: boolean;
+  onRetryStreak: () => void;
+  onEdit: (trigger: HTMLButtonElement | null) => void;
+  onLeave: (trigger: HTMLButtonElement | null) => void;
+}
+
+export const GroupHeader: React.FC<GroupHeaderProps> = ({
+  group,
+  role,
+  streak,
+  streakFailed,
+  onRetryStreak,
+  onEdit,
+  onLeave,
+}) => (
+  <header className="mb-6 md:mb-8 grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1">
+    <GroupLogo icon={group.icon} color={group.color} size="md" className="row-span-2 sm:hidden" />
+    <GroupLogo icon={group.icon} color={group.color} size="lg" className="row-span-2 hidden sm:inline-flex" />
+    <h2 className="col-start-2 break-words text-2xl md:text-3xl font-display font-bold text-fg">
+      {group.name}
+    </h2>
+    <div className="col-start-3 row-start-1">
+      <ActionsMenu
+        label="Group menu"
+        items={[
+          ...(groupTools(role).canEdit
+            ? [{ id: 'edit', label: 'Edit group', opensDialog: true, onSelect: onEdit }]
+            : []),
+          { id: 'leave', label: 'Leave group', opensDialog: true, destructive: true, onSelect: onLeave },
+        ]}
+      />
+    </div>
+    <StreakLine
+      memberLine={`${group.members.length} of ${group.maxMembers} members`}
+      timeZone={group.timeZone}
+      streak={streak}
+      failed={streakFailed}
+      onRetry={onRetryStreak}
+    />
+  </header>
+);
