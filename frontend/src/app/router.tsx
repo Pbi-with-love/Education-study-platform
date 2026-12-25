@@ -17,6 +17,7 @@ import Landing from '../pages/Landing';
 import Login from '../pages/Login';
 import Notes from '../pages/Notes';
 import Onboarding from '../pages/Onboarding';
+import People from '../pages/People';
 import Person from '../pages/Person';
 import Profile from '../pages/Profile';
 import SessionSummary from '../pages/SessionSummary';
@@ -189,6 +190,7 @@ const ProfileRoute: React.FC = () => {
       onOpenSummary={(sessionId) => navigate(`/sessions/${encodeURIComponent(sessionId)}/summary`)}
       onOpenSettings={() => navigate('/settings')}
       onOpenNotes={() => navigate('/notes')}
+      onOpenPeople={() => navigate('/people')}
     />
   );
 };
@@ -353,6 +355,7 @@ export const AppRouter: React.FC = () => (
         <Route path="/groups" element={<GroupsRoute />} />
         <Route path="/groups/:groupId" element={<GroupRoute />} />
         <Route path="/notes" element={<NotesRoute />} />
+        <Route path="/people" element={<People />} />
         <Route path="/people/:userId" element={<PersonRoute />} />
         <Route path="/rooms" element={null} />
         <Route path="/rooms/:roomId" element={null} />

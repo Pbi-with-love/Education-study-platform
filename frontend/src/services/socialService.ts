@@ -128,26 +128,23 @@ export const socialFeedInfiniteQueryOptions = infiniteQueryOptions({
   getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
 });
 
-export const followingInfiniteQueryOptions = infiniteQueryOptions({
-  queryKey: SOCIAL_FOLLOWING_QUERY_KEY,
-  queryFn: ({ pageParam }) => getFollowing(pageParam),
-  initialPageParam: undefined as string | undefined,
-  getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
-});
+const followLists = {
+  following: { queryKey: SOCIAL_FOLLOWING_QUERY_KEY, get: getFollowing },
+  followers: { queryKey: SOCIAL_FOLLOWERS_QUERY_KEY, get: getFollowers },
+  removed: { queryKey: SOCIAL_REMOVED_QUERY_KEY, get: getRemovedFollowers },
+};
 
-export const followersInfiniteQueryOptions = infiniteQueryOptions({
-  queryKey: SOCIAL_FOLLOWERS_QUERY_KEY,
-  queryFn: ({ pageParam }) => getFollowers(pageParam),
-  initialPageParam: undefined as string | undefined,
-  getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
-});
+export type FollowListKind = keyof typeof followLists;
 
-export const removedInfiniteQueryOptions = infiniteQueryOptions({
-  queryKey: SOCIAL_REMOVED_QUERY_KEY,
-  queryFn: ({ pageParam }) => getRemovedFollowers(pageParam),
-  initialPageParam: undefined as string | undefined,
-  getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
-});
+export function followListQueryOptions(kind: FollowListKind) {
+  const { queryKey, get } = followLists[kind];
+  return infiniteQueryOptions({
+    queryKey,
+    queryFn: ({ pageParam }) => get(pageParam),
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
+  });
+}
 
 export function invalidateSocial(queryClient: QueryClient): Promise<void> {
   return queryClient.invalidateQueries({ queryKey: SOCIAL_QUERY_KEY });
