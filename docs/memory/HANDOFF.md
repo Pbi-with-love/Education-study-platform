@@ -2,10 +2,11 @@
 Writer: the lead of the moment (Claude Opus or Astra). A new lead starts here. How to work: `docs/agents/astra-lead.md` (Codex flow) or `CLAUDE.md`.
 
 ## State (2026-12-26) — R2 wave 1 dispatched
-Run run_0c7bdecce106 from cd4b34b. Merged 062, 064, 065, 066. 063 FE fix in review and 067 observer synchronization correction in progress. After merge run combined suites and live integration including 062/063.
+Run run_0c7bdecce106 from cd4b34b. Merged 062–066. Neon combined FE checks on de3d2dd task_a9d69ed55dfd ctx_a98ddf7e3d5e, port 3168. After 067 merge run combined BE checks and live integration including 062/063/067. Recheck FE if its inputs change.
+User authorised continuing R2 automatically after successful integration, five independent specs per wave starting at 068. Resolve failures before the next wave.
 - 067 BE rejoin — Base 50492b7, red 7c6b99f, candidate 2d42685 blocked by Terra observer race. Sol ctx_6dfe4260f73c task_eff98034dd0f authorized to correct observer setup only in 062/067 tests. Check corrected diff, five repeated runs and new Terra report before review. Decision B msg_7a9e86e352d4. Another ready same-member tab wins, even after legacy clear. Keep solo reconnect. Verify both 063 and 067 together live.
 - 062 BE presence — Sol ctx_7c54dbbe9665, red 464990f, candidate 5938455 verified by Terra. Independent Astra PASS task_b181342d063a. Merged at 7f2cc04. Check 063 against merged contracts before live integration.
-- 063 FE presence — Neon ctx_a6b535a725f0, red 821b49d, approved legacy label correction 0bdf8df, candidate 7fc096c. Astra FAIL task_bd6f6428ca8b. Neon added rejoin tests 50b11cc and typed emit fix 60c3aa1. Astra fix-only review task_cad97354cb40 ctx_dd9cf8e32b0b. Requires 067 server precedence for live checks.
+- 063 FE presence — Neon ctx_a6b535a725f0, red 821b49d, approved legacy label correction 0bdf8df, candidate 7fc096c. Astra FAIL task_bd6f6428ca8b. Neon added rejoin tests 50b11cc and typed emit fix 60c3aa1. Astra fix-only PASS task_cad97354cb40. Merged de3d2dd. Requires 067 server precedence for live checks.
 - 064 FE plan order — Neon ctx_28da558e8204, red 5f6fb5a, candidate 0a02c94. Independent Astra PASS task_3576b0fee971. Merged at 9025298. Combined live verification pending.
 - 065 FE help filters — original red 2f6f305, FAIL 6d146f4 lost unsent answers. Neon ctx_6d315520a487 added regression f571a7a5 and fix a76e7b7. Astra fix-only PASS task_b8f2e58b3b54. Merged ce2f3d9.
 - 066 FE session recap — Neon ctx_ae7f1e44b84e, initial red eed8b01, corrected baseline 72555a6 (approved clipboard setup move only), candidate 26fa81a. Independent Astra PASS task_57ad9ec2cb51. Merged at d097b43. Combined live verification pending.

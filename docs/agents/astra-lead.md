@@ -34,6 +34,8 @@ In the orchestrator worktree, start the lead with
    Require PASS on the exact candidate SHA before merging. On FAIL send the findings to the original Sol or Neon dispatch. Reverify changed work through Terra or Neon, then review only the fix. After two failed rounds escalate to the user.
 6. **Merge.** You do what `.claude/agents/shipper.md` says for `step=ship`, on the orchestrator branch, with `git merge --no-ff`. Passed branches go in together, then a Sol worker runs the full suites once on the result; all failures are repaired in one round.
 7. **Live check** (`step=integrate`): real frontend against the real backend, own ports, own local database. An insight counts only when all its specs are merged and its flow passed live.
+For R2, after the combined suites and live integration pass, continue automatically with the next five independent approved specs. Keep dependencies sequential and repair failures before advancing.
+
 8. After every step update `HANDOFF.md` (state, next task) and `STATUS.md`, and commit. Someone else must be able to go on from there.
 
 ## Review
