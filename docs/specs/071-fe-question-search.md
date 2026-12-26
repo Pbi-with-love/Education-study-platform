@@ -20,6 +20,7 @@ Search only loaded room content, never imply full server search. Keep controls c
 
 ## Scope
 - May edit: frontend/src/features/room/components/questions/QuestionsPanel.tsx, frontend/src/features/room/components/questions/QuestionSearch.tsx, frontend/src/features/room/state/questions.ts, frontend/tests/room/r2-071.test.tsx and frontend/e2e/r2-071.spec.ts.
+- Approved fix-only regression file frontend/tests/room/r2-071-unicode.test.tsx after fa94027. Freeze original tests. Check Greek ΚΟΣ in ΚΟΣΜΟΣ, sigma variants in questions and accepted answers, focus reveal and literal special characters. Include regression in focused checks.
 - Must not touch: sibling paths, existing tests, lockfiles, shared configs or unrelated features.
 
 ## Tests
