@@ -2,12 +2,12 @@
 Writer: the lead of the moment (Claude Opus or Astra). A new lead starts here. How to work: `docs/agents/astra-lead.md` (Codex flow) or `CLAUDE.md`.
 
 ## State (2026-12-26) — R2 wave 1 dispatched
-Orca accepted five separate worktrees from cd4b34b. 062 merged at 7f2cc04, 064 merged at 9025298, 065 returned to Neon for draft preservation, 063 updating legacy status test, 066 correcting mobile test setup. Review each verified candidate before merge. Check 062 and 063 together live before counting presence as complete.
+Orca accepted five separate worktrees from cd4b34b. 062 merged at 7f2cc04, 064 merged at 9025298, 065 returned to Neon for draft preservation, 063 updating legacy status test, 066 in independent review. Review each verified candidate before merge. Check 062 and 063 together live before counting presence as complete.
 - 062 BE presence — Sol ctx_7c54dbbe9665, red 464990f, candidate 5938455 verified by Terra. Independent Astra PASS task_b181342d063a. Merged at 7f2cc04. Check 063 against merged contracts before live integration.
 - 063 FE presence — Neon ctx_a6b535a725f0. Approved only the legacy button label correction in room-provider.test.tsx:180 after red 821b49d. Check correction separately at review.
 - 064 FE plan order — Neon ctx_28da558e8204, red 5f6fb5a, candidate 0a02c94. Independent Astra PASS task_3576b0fee971. Merged at 9025298. Combined live verification pending.
 - 065 FE help filters — Neon ctx_ebb65a0c6eb9, red 2f6f305, candidate 6d146f4. Astra FAIL task_3ebb7654535d on unsent answer loss. Neon follow-up ctx_6d315520a487 task_2a663e365a03. Review only the fix with new r2-065-drafts.test.tsx and original tests unchanged.
-- 066 FE session recap — Neon ctx_ae7f1e44b84e. Approved only moving the mobile clipboard rejection setup after navigation in a separate test commit following eed8b01. Review the setup-only diff and use corrected test SHA for integrity checks. Awaiting results.
+- 066 FE session recap — Neon ctx_ae7f1e44b84e, initial red eed8b01, corrected baseline 72555a6 (approved clipboard setup move only), candidate 26fa81a. Independent Astra review task_57ad9ec2cb51 (ctx_b48b66473f13) pending.
 
 - 2026-12-26 — [Codex workflow](../agents/astra-lead.md) updated for future work. Astra high on specs, Neon and Hydrogen on FE, Sol and Terra on BE, independent Astra review. R2 limit raised to five independent specs.
 - [R2 study space](R2-STUDY-SPACE.md) approved for implementation. Wave 1 run `run_0c7bdecce106` for 062–066. Base includes origin/main 5d71ff7. Handle every worker_done before memory updates. Independent of R1 insights.
