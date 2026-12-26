@@ -20,6 +20,7 @@ Existing pomodoro:start supports up to 180 minutes. Reuse it. This is the timed 
 
 ## Scope
 - May edit: frontend/src/features/room/constants.ts, frontend/src/features/room/components/RoomHeader.tsx, frontend/tests/room/r2-072.test.tsx and frontend/e2e/r2-072.spec.ts.
+- Approved test-only exception after 3c74371 in frontend/e2e/ui-components.spec.ts. Verify outdated count first, then check all five Pomodoro labels and touch targets. Preserve focus, axe and keyboard assertions. Commit separately and rerun both E2E files.
 - Must not touch: sibling paths, existing tests, lockfiles, shared configs or unrelated features.
 
 ## Tests
