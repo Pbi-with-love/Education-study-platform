@@ -4,7 +4,7 @@ Writer: the lead of the moment (Claude Opus or Astra). A new lead starts here. H
 ## State — R2 Wave 2 dispatched
 Keep all five current specs (068–072) running through completion. From Wave 3 onward, run at most three specs concurrently per wave.
 Run run_0c8bf66d9b39, base a858a1d. Handle every worker_done before memory updates. Independent Astra review, merge, combined suites and live checks. Close owned browsers after every run.
-- 068 private plan BE Sol ctx_592bba23f932 (0029 local only)
+- 068 private plan BE Sol ctx_592bba23f932 (0029 local only). Approved two test adjustments msg_0341af4ff63c after red 9aafe20 per spec. Verify original-to-corrected diff and await Terra.
 - 069 private plan Dashboard Neon ctx_4eaa54486573
 - 070 collapse people panel Neon ctx_28528440549a
 - 071 room question search Neon ctx_dfc741692c87

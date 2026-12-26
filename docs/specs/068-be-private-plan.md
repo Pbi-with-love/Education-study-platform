@@ -20,7 +20,8 @@ Use the existing progress boundary and an atomic versioned write. This is the on
 
 ## Scope
 - May edit: backend/src/modules/progress/, backend/migrations/0029_study-plan.sql, packages/contracts/src/{http,index}.ts, backend/tests/integration/http/study-plan-068.test.ts and packages/contracts/tests/study-plan-068.test.ts.
-- Must not touch: sibling paths, existing tests, lockfiles, shared configs or unrelated features.
+- Approved test-only exception after red 9aafe20 (msg_0341af4ff63c). Add only study_plans ownership by progress in backend/tests/unit/architecture.test.ts and enable session sharing for the synthetic owner before the follow in study-plan-068.test.ts. Preserve all assertions. Verify this diff separately, then freeze the corrected baseline.
+- Must not touch: sibling paths, other existing tests, lockfiles, shared configs or unrelated features.
 
 ## Tests
 Commit test(068) red first in backend/tests/integration/http/study-plan-068.test.ts and packages/contracts/tests/study-plan-068.test.ts. Record the expected failures for each criterion. Freeze tests then implement, verify and commit feat(068) separately.
