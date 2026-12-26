@@ -3,7 +3,7 @@
 Topic: Education Online
 
 ## In progress
-- 062 at 5938455 — Terra verified contracts 131/131 and backend 16/16, lint and typechecks clean. Astra review dispatched, no merge yet.
+- 062 at 5938455 — Terra verified contracts 131/131 and backend 16/16, lint and typechecks clean. Independent Astra PASS with matching rerun. Merged at 7f2cc04. Live check awaits 063.
 - R2 wave 1 authorised 2026-12-26, five parallel specs 062–066 dispatched from cd4b34b, all accepted by Orca. Separate from R1 insight totals.
 - 2026-12-26 — Updated Codex workflow and FE design checks. Documentation only, no live dispatch.
 - 2026-12-26 — [R2 product direction](R2-STUDY-SPACE.md) recorded only. No specs or workers started. Insights remain 27/34.
