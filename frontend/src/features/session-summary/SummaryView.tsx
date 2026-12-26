@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import {
   AlertCircle,
@@ -6,6 +6,7 @@ import {
   Check,
   Circle,
   Clock,
+  Copy,
   Info,
   LoaderCircle,
   MessageSquare,
@@ -13,8 +14,10 @@ import {
   Users,
 } from 'lucide-react';
 import type { SessionSummary } from '@nexus/contracts';
+import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
 import { Card } from '../../components/ui/card';
+import { Textarea } from '../../components/ui/textarea';
 import { formatDateLabel } from '../../lib/date';
 import { errorText } from '../../lib/errors';
 
@@ -49,6 +52,70 @@ export const SummaryView: React.FC<SummaryViewProps> = ({
   onRetry,
 }) => {
   const errorCode = getErrorCode(error);
+  const sessionId = summary?.sessionId ?? null;
+  const [isCopying, setIsCopying] = useState(false);
+  const [copyStatusCount, setCopyStatusCount] = useState<number | null>(null);
+  const [copyError, setCopyError] = useState<string | null>(null);
+  const copyAttemptRef = useRef(0);
+  const activeSessionIdRef = useRef<string | null>(sessionId);
+  activeSessionIdRef.current = sessionId;
+
+  useEffect(() => {
+    copyAttemptRef.current += 1;
+    setIsCopying(false);
+    setCopyStatusCount(null);
+    setCopyError(null);
+  }, [sessionId]);
+
+  const goals = summary?.me.goals ?? [];
+  const totalCount = goals.length;
+  const completedCount = goals.filter((goal) => goal.done).length;
+  const unfinishedGoals = goals.filter((goal) => !goal.done);
+  const allComplete = totalCount > 0 && unfinishedGoals.length === 0;
+  const unfinishedText = unfinishedGoals.map((goal) => goal.text).join('\n');
+
+  const handleCopyUnfinished = async () => {
+    if (!summary || unfinishedGoals.length === 0 || isCopying) return;
+
+    const attemptId = ++copyAttemptRef.current;
+    const targetSessionId = summary.sessionId;
+    const count = unfinishedGoals.length;
+
+    setIsCopying(true);
+    setCopyStatusCount(null);
+    setCopyError(null);
+
+    try {
+      if (typeof navigator === 'undefined' || !navigator.clipboard?.writeText) {
+        throw new Error('Clipboard unavailable');
+      }
+      await navigator.clipboard.writeText(unfinishedText);
+      if (
+        copyAttemptRef.current !== attemptId ||
+        activeSessionIdRef.current !== targetSessionId
+      ) {
+        return;
+      }
+      setCopyStatusCount(count);
+    } catch {
+      if (
+        copyAttemptRef.current !== attemptId ||
+        activeSessionIdRef.current !== targetSessionId
+      ) {
+        return;
+      }
+      setCopyError(
+        'Could not access the clipboard. Select the unfinished goals below and copy them manually.',
+      );
+    } finally {
+      if (
+        copyAttemptRef.current === attemptId &&
+        activeSessionIdRef.current === targetSessionId
+      ) {
+        setIsCopying(false);
+      }
+    }
+  };
 
   return (
     <>
@@ -158,16 +225,21 @@ export const SummaryView: React.FC<SummaryViewProps> = ({
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             <Card className="space-y-4">
-              <h3 className="text-xl font-display font-bold text-fg flex items-center gap-2">
-                <Target className="text-accent shrink-0" size={20} aria-hidden="true" />
-                My goals
-              </h3>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="text-xl font-display font-bold text-fg flex items-center gap-2">
+                  <Target className="text-accent shrink-0" size={20} aria-hidden="true" />
+                  My goals
+                </h3>
+                <Badge variant={allComplete ? 'success' : 'neutral'} className="tabular-nums">
+                  {completedCount} of {totalCount} completed
+                </Badge>
+              </div>
 
-              {summary.me.goals.length === 0 ? (
+              {totalCount === 0 ? (
                 <p className="text-sm text-fg-muted">You set no goals in this session.</p>
               ) : (
                 <ul className="divide-y divide-line">
-                  {summary.me.goals.map((goal) => (
+                  {goals.map((goal) => (
                     <li key={goal.id} className="py-3 first:pt-0 last:pb-0 flex items-start gap-3">
                       {goal.done ? (
                         <Check size={16} className="text-success shrink-0 mt-1" aria-hidden="true" />
@@ -175,10 +247,68 @@ export const SummaryView: React.FC<SummaryViewProps> = ({
                         <Circle size={16} className="text-fg-subtle shrink-0 mt-1" aria-hidden="true" />
                       )}
                       <span className="sr-only">{goal.done ? 'Completed' : 'Not completed'}</span>
-                      <span className="text-sm text-fg break-words min-w-0">{goal.text}</span>
+                      <span className="text-sm text-fg min-w-0 break-words [overflow-wrap:anywhere]">
+                        {goal.text}
+                      </span>
                     </li>
                   ))}
                 </ul>
+              )}
+
+              {allComplete && (
+                <p className="text-sm text-fg-muted flex items-center gap-2">
+                  <Check size={16} className="text-success shrink-0" aria-hidden="true" />
+                  <span>All personal goals completed.</span>
+                </p>
+              )}
+
+              {unfinishedGoals.length > 0 && (
+                <div className="space-y-3 pt-2">
+                  <Button
+                    type="button"
+                    variant="soft"
+                    onClick={handleCopyUnfinished}
+                    disabled={isCopying}
+                  >
+                    <Copy size={16} aria-hidden="true" />
+                    Copy unfinished goals
+                  </Button>
+
+                  {copyStatusCount !== null && (
+                    <div
+                      role="status"
+                      aria-live="polite"
+                      aria-atomic="true"
+                      className="bg-success-tint text-fg rounded-xl p-3 text-sm flex items-center gap-2"
+                    >
+                      <Check size={16} className="text-success shrink-0" aria-hidden="true" />
+                      <span>
+                        Copied {copyStatusCount} unfinished{' '}
+                        {copyStatusCount === 1 ? 'goal' : 'goals'}.
+                      </span>
+                    </div>
+                  )}
+
+                  {copyError && (
+                    <div className="bg-danger-tint rounded-xl p-4 space-y-3">
+                      <div role="alert" className="flex items-start gap-2 text-sm text-fg">
+                        <AlertCircle
+                          size={16}
+                          className="text-danger shrink-0 mt-1"
+                          aria-hidden="true"
+                        />
+                        <p className="min-w-0 break-words">{copyError}</p>
+                      </div>
+                      <Textarea
+                        readOnly
+                        aria-label="Unfinished goals to copy manually"
+                        value={unfinishedText}
+                        onFocus={(e) => e.currentTarget.select()}
+                        className="w-full min-w-0 break-words [overflow-wrap:anywhere] text-sm"
+                      />
+                    </div>
+                  )}
+                </div>
               )}
             </Card>
 
@@ -255,7 +385,7 @@ export const SummaryView: React.FC<SummaryViewProps> = ({
                         </span>
                       </div>
                       <span className="text-sm font-bold tabular-nums text-fg-muted shrink-0">
-                        {participant.focusMinutes} min
+                        {participant.focusMinutes} min focused
                       </span>
                     </li>
                   );
