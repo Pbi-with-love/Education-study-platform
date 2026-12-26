@@ -8,6 +8,10 @@ import type {
   RoomSnapshot,
   ServerToClientEvents,
 } from '@nexus/contracts';
+import type {
+  RoomJoinInput,
+  StudyPresence,
+} from '../types';
 import { errorText } from '../../../lib/errors';
 import type { HttpError } from '../../../lib/http';
 import type { TypedSocket } from '../../../lib/socket';
@@ -64,7 +68,14 @@ interface JoinParams {
   inviteCode?: string;
   mediaState: { isMicOn: boolean; isCameraOn: boolean };
   status: ParticipantStatus;
+  studyPresence?: StudyPresence;
 }
+
+type ExtendedClientPayload<E extends keyof ClientToServerEvents> =
+  Parameters<ClientToServerEvents[E]>[0] &
+  (E extends 'room:join' | 'participant:status'
+    ? { studyPresence?: StudyPresence }
+    : unknown);
 
 interface RoomConnectionOptions {
   getSocket: () => TypedSocket;
@@ -109,7 +120,7 @@ export interface RoomConnection {
   resume: () => void;
   send: <E extends keyof ClientToServerEvents>(
     event: E,
-    payload: Parameters<ClientToServerEvents[E]>[0],
+    payload: ExtendedClientPayload<E>,
     sendOptions?: { silent?: boolean },
   ) => Promise<SendResult>;
   getActiveSocket: () => TypedSocket | null;
@@ -315,16 +326,18 @@ export function createRoomConnection(options: RoomConnectionOptions): RoomConnec
     pendingCommands.add(cmd);
 
     // shortcut: socket.ts marks isScreenSharing optional in schema; mediaState omits it here
+    const joinPayload: RoomJoinInput = {
+      roomId: params.roomId,
+      sessionId: params.sessionId,
+      lurk: params.lurk,
+      ...(params.inviteCode ? { inviteCode: params.inviteCode } : {}),
+      mediaState: sentMedia,
+      status: params.status,
+      ...(params.studyPresence ? { studyPresence: params.studyPresence } : {}),
+    };
     socket.emit(
       'room:join',
-      {
-        roomId: params.roomId,
-        sessionId: params.sessionId,
-        lurk: params.lurk,
-        ...(params.inviteCode ? { inviteCode: params.inviteCode } : {}),
-        mediaState: sentMedia,
-        status: params.status,
-      },
+      joinPayload,
       (result: AckResult<RoomSnapshot>) => {
         if (settled) return;
         settled = true;
@@ -731,7 +744,7 @@ export function createRoomConnection(options: RoomConnectionOptions): RoomConnec
 
   function send<E extends keyof ClientToServerEvents>(
     event: E,
-    payload: Parameters<ClientToServerEvents[E]>[0],
+    payload: ExtendedClientPayload<E>,
     sendOptions?: { silent?: boolean },
   ): Promise<SendResult> {
     if (!active || !live || !socket) {
@@ -744,6 +757,7 @@ export function createRoomConnection(options: RoomConnectionOptions): RoomConnec
       });
     }
 
+    const currentSocket = socket;
     const silent = Boolean(sendOptions?.silent);
 
     return new Promise<SendResult>((resolve) => {
@@ -782,26 +796,29 @@ export function createRoomConnection(options: RoomConnectionOptions): RoomConnec
       };
       pendingCommands.add(cmd);
 
-      (socket as unknown as { emit: (ev: string, p: unknown, ack: (r: AckResult) => void) => void }).emit(
-        event,
-        payload,
-        (result: AckResult) => {
-          if (settled) return;
-          settled = true;
-          pendingCommands.delete(cmd);
-          clearTimeout(cmd.timer);
+      const ack = (result: AckResult) => {
+        if (settled) return;
+        settled = true;
+        pendingCommands.delete(cmd);
+        clearTimeout(cmd.timer);
 
-          if (!active) {
-            resolve(result);
-            return;
-          }
-
-          if (!result.ok && !silent) {
-            onToast(ackErrorText(result));
-          }
+        if (!active) {
           resolve(result);
-        },
-      );
+          return;
+        }
+
+        if (!result.ok && !silent) {
+          onToast(ackErrorText(result));
+        }
+        resolve(result);
+      };
+
+      const emit = currentSocket.emit as <K extends keyof ClientToServerEvents>(
+        ev: K,
+        p: Parameters<ClientToServerEvents[K]>[0],
+        cb: (res: AckResult) => void,
+      ) => TypedSocket;
+      emit.call(currentSocket, event, payload, ack);
     });
   }
 

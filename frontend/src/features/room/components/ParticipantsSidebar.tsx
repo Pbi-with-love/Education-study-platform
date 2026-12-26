@@ -3,16 +3,19 @@ import { Mic, MicOff, Users, Video, VideoOff } from 'lucide-react';
 import type { AuthUser, Goal, GoalInput, ParticipantStatus } from '@nexus/contracts';
 import { Badge } from '../../../components/ui/badge';
 import { Button } from '../../../components/ui/button';
-import { STATUS_CONFIG } from '../constants';
 import { goalRows } from '../state/goals';
 import type { MemberAction, Role } from '../state/moderation';
+import { resolveStudyPresence, toLegacyStatus } from '../state/presence';
 import type { CommandResult } from '../state/RoomProvider';
-import type { MobileTab, RoomParticipant } from '../types';
+import type { MobileTab, RoomParticipant, StudyPresence } from '../types';
 import { GoalForm } from './goals/GoalForm';
 import { GoalList } from './goals/GoalList';
 import { MemberMenu } from './moderation/MemberMenu';
+import { PresenceBadge } from './presence/PresenceBadge';
+import { StudyPresenceControls } from './presence/StudyPresenceControls';
 
 interface ParticipantsSidebarProps {
+  roomId?: string;
   currentUser: AuthUser;
   participants: RoomParticipant[];
   visibleCount: number;
@@ -20,6 +23,10 @@ interface ParticipantsSidebarProps {
   isHost: boolean;
   myRole: Role;
   myStatus: ParticipantStatus;
+  myPresence?: StudyPresence;
+  isUpdatingPresence?: boolean;
+  presenceError?: string;
+  onClearPresenceError?: () => void;
   busyMemberKey?: string | null;
   listRef?: React.RefObject<HTMLDivElement | null>;
   onMemberAction?: (
@@ -28,6 +35,7 @@ interface ParticipantsSidebarProps {
     triggerEl: HTMLButtonElement | null,
   ) => void;
   onSetStatus: (status: ParticipantStatus) => void;
+  onUpdatePresence?: (next: StudyPresence) => Promise<CommandResult>;
   isMicOn: boolean;
   isCameraOn: boolean;
   activeTab: MobileTab;
@@ -43,6 +51,7 @@ interface ParticipantsSidebarProps {
 }
 
 export const ParticipantsSidebar: React.FC<ParticipantsSidebarProps> = ({
+  roomId,
   currentUser,
   participants,
   visibleCount,
@@ -50,10 +59,15 @@ export const ParticipantsSidebar: React.FC<ParticipantsSidebarProps> = ({
   isHost,
   myRole,
   myStatus,
+  myPresence,
+  isUpdatingPresence,
+  presenceError,
+  onClearPresenceError,
   busyMemberKey,
   listRef,
   onMemberAction,
   onSetStatus,
+  onUpdatePresence,
   isMicOn,
   isCameraOn,
   activeTab,
@@ -68,6 +82,13 @@ export const ParticipantsSidebar: React.FC<ParticipantsSidebarProps> = ({
   onToggleGoal,
 }) => {
   const selfName = currentUser.displayName || currentUser.username;
+  const confirmedPresence = myPresence ?? resolveStudyPresence({ status: myStatus });
+  const handleUpdatePresence =
+    onUpdatePresence ??
+    (async (next: StudyPresence): Promise<CommandResult> => {
+      onSetStatus(toLegacyStatus(next));
+      return { ok: true };
+    });
   const [busyGoalIds, setBusyGoalIds] = useState<ReadonlySet<string>>(() => new Set());
   const busyGoalIdsRef = useRef<Set<string>>(new Set());
   const editGoalsButtonRef = useRef<HTMLButtonElement | null>(null);
@@ -143,26 +164,14 @@ export const ParticipantsSidebar: React.FC<ParticipantsSidebarProps> = ({
               </div>
             </div>
 
-            <div className="grid grid-cols-3 gap-2">
-              {(Object.entries(STATUS_CONFIG) as [ParticipantStatus, typeof STATUS_CONFIG[ParticipantStatus]][]).map(
-                ([key, cfg]) => (
-                  <button
-                    key={key}
-                    type="button"
-                    aria-pressed={myStatus === key}
-                    onClick={() => onSetStatus(key)}
-                    className={`min-h-11 px-1 py-1 rounded-xl text-xs font-bold flex flex-col items-center justify-center gap-1 border ${
-                      myStatus === key
-                        ? 'bg-surface-3 border-control text-fg hover:bg-surface-3-hover active:bg-surface-3-active'
-                        : 'bg-surface-2 border-transparent text-fg-muted hover:bg-surface-2-hover hover:text-fg active:bg-surface-1'
-                    }`}
-                  >
-                    <span aria-hidden="true">{cfg.icon}</span>
-                    <span>{cfg.label}</span>
-                  </button>
-                ),
-              )}
-            </div>
+            <StudyPresenceControls
+              key={roomId ?? 'default'}
+              confirmedPresence={confirmedPresence}
+              isUpdating={isUpdatingPresence}
+              serverError={presenceError}
+              onClearServerError={onClearPresenceError}
+              onUpdatePresence={handleUpdatePresence}
+            />
 
             <div className="flex items-center gap-4 text-xs">
               <span className={`inline-flex items-center gap-1 ${isMicOn ? 'text-fg' : 'text-fg-subtle'}`}>
@@ -209,7 +218,7 @@ export const ParticipantsSidebar: React.FC<ParticipantsSidebarProps> = ({
         )}
 
         {participants.map((p) => {
-          const statusCfg = STATUS_CONFIG[p.status] || STATUS_CONFIG.reading;
+          const presence = resolveStudyPresence(p);
           const name = p.displayName || p.username;
           const pGoals = present[p.userId];
           const roleLabel =
@@ -254,9 +263,7 @@ export const ParticipantsSidebar: React.FC<ParticipantsSidebarProps> = ({
 
               <div className="flex items-center gap-3 flex-wrap">
                 {p.connected ? (
-                  <Badge variant={statusCfg.variant}>
-                    {statusCfg.icon} {statusCfg.label}
-                  </Badge>
+                  <PresenceBadge availability={presence.availability} />
                 ) : (
                   <Badge variant="warning">Reconnecting...</Badge>
                 )}
@@ -265,6 +272,12 @@ export const ParticipantsSidebar: React.FC<ParticipantsSidebarProps> = ({
                   {p.isMicOn ? 'Mic' : 'Muted'}
                 </span>
               </div>
+
+              {p.connected && presence.activity && (
+                <p className="text-xs text-fg-muted truncate" title={presence.activity}>
+                  {presence.activity}
+                </p>
+              )}
 
               {pGoals && pGoals.length > 0 && <GoalList goals={pGoals} />}
             </div>

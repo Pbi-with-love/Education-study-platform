@@ -2,13 +2,16 @@ import React, { useEffect, useRef } from 'react';
 import { Mic, MicOff } from 'lucide-react';
 import type { ParticipantStatus } from '@nexus/contracts';
 import { Badge } from '../../../components/ui/badge';
-import { STATUS_CONFIG } from '../constants';
+import { resolveStudyPresence } from '../state/presence';
 import { useIsOlderTab } from '../state/RoomProvider';
+import type { StudyPresence } from '../types';
+import { PresenceBadge } from './presence/PresenceBadge';
 
 interface TileFrameProps {
   name: string;
   avatarUrl: string | null;
   showAvatar: boolean;
+  activity?: string;
   video: React.ReactNode;
   /** The right end of the name bar. */
   children: React.ReactNode;
@@ -19,6 +22,7 @@ export const TileFrame: React.FC<TileFrameProps> = ({
   name,
   avatarUrl,
   showAvatar,
+  activity,
   video,
   children,
 }) => (
@@ -33,6 +37,16 @@ export const TileFrame: React.FC<TileFrameProps> = ({
           <img src={avatarUrl || undefined} alt={name} className="size-full object-cover" />
         </div>
         <p className="text-xs text-fg-muted">Camera is off</p>
+      </div>
+    )}
+    {activity && (
+      <div className="pointer-events-none absolute top-2 left-2 right-2 flex">
+        <span
+          title={activity}
+          className="max-w-full truncate rounded-full bg-scrim px-2 py-1 text-xs font-normal text-fg"
+        >
+          {activity}
+        </span>
       </div>
     )}
     <div className="absolute bottom-0 inset-x-0 h-10 bg-scrim px-3 flex items-center justify-between gap-2">
@@ -52,6 +66,7 @@ interface VideoTileProps {
   isMicOn?: boolean;
   avatarUrl: string | null;
   status: ParticipantStatus;
+  studyPresence?: StudyPresence;
   connected?: boolean;
 }
 
@@ -63,6 +78,7 @@ export const VideoTile: React.FC<VideoTileProps> = ({
   isMicOn = false,
   avatarUrl,
   status,
+  studyPresence,
   connected = true,
 }) => {
   const videoRef = useRef<HTMLVideoElement | null>(null);
@@ -74,13 +90,14 @@ export const VideoTile: React.FC<VideoTileProps> = ({
     videoRef.current.srcObject = stream || null;
   }, [stream]);
 
-  const statusCfg = STATUS_CONFIG[status] || STATUS_CONFIG.reading;
+  const presence = resolveStudyPresence({ status, studyPresence });
 
   return (
     <TileFrame
       name={label}
       avatarUrl={avatarUrl}
       showAvatar={!stream || !isCameraOn}
+      activity={connected ? presence.activity : undefined}
       video={
         <video
           ref={videoRef}
@@ -92,9 +109,7 @@ export const VideoTile: React.FC<VideoTileProps> = ({
       }
     >
       {connected ? (
-        <Badge variant={statusCfg.variant} className="whitespace-nowrap">
-          {statusCfg.icon} {statusCfg.label}
-        </Badge>
+        <PresenceBadge availability={presence.availability} />
       ) : (
         <Badge variant="warning" className="whitespace-nowrap">
           Reconnecting...

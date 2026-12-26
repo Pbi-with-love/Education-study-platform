@@ -297,7 +297,12 @@ const StudyRoom: React.FC<StudyRoomProps> = ({
       visibleCount={roomCtx.visibleCount}
       connectedCount={roomCtx.connectedCount}
       myStatus={roomCtx.myStatus}
+      myPresence={roomCtx.myPresence}
+      isUpdatingPresence={roomCtx.isUpdatingPresence}
+      presenceError={roomCtx.presenceError}
+      onClearPresenceError={roomCtx.clearPresenceError}
       onSetStatus={(status) => void roomCtx.setStatus(status)}
+      onUpdatePresence={roomCtx.setStudyPresence}
       isMicOn={roomCtx.isMicOn}
       isCameraOn={roomCtx.isCameraOn}
       hasLocalStream={roomCtx.hasLocalStream}

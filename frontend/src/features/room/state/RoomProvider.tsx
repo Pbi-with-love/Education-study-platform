@@ -32,9 +32,10 @@ import { idsIn, type MentionCandidate } from '../../chat';
 import { VIEWERS_SEE_VIDEO } from '../constants';
 import { useLocalMedia } from '../media/useLocalMedia';
 import { useWebRtc } from '../media/useWebRtc';
-import type { RoomParticipant } from '../types';
+import type { RoomParticipant, StudyPresence } from '../types';
 import type { StayEndCause } from './afterStay';
 import { CAMERA_LIMIT_TEXT, canTurnCameraOn } from './entry';
+import { resolveStudyPresence, toLegacyStatus, validateActivity } from './presence';
 import { useFocusMode } from './useFocusMode';
 import { errorText } from '../../../lib/errors';
 import {
@@ -101,6 +102,10 @@ interface RoomContextValue {
   lastOlderAddedCount: number | null;
   chatLocked: boolean;
   myStatus: ParticipantStatus;
+  myPresence: StudyPresence;
+  isUpdatingPresence: boolean;
+  presenceError: string;
+  clearPresenceError: () => void;
   myRole: Role;
   isHost: boolean;
   canControl: boolean;
@@ -151,6 +156,7 @@ interface RoomContextValue {
   deleteQuestion: (questionId: string) => Promise<CommandResult>;
   setPhase: (phase: RoomPhase) => Promise<void>;
   setStatus: (status: ParticipantStatus) => Promise<void>;
+  setStudyPresence: (presence: StudyPresence) => Promise<CommandResult>;
   startPomodoro: (cycleType: PomodoroCycleType, durationMinutes: number) => Promise<void>;
   togglePomodoro: () => Promise<void>;
   cancelPomodoro: () => Promise<void>;
@@ -193,6 +199,8 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
   const [isJoiningRoom, setIsJoiningRoom] = useState<string | null>(null);
   const [isLeaving, setIsLeaving] = useState(false);
   const [isClosingRoom, setIsClosingRoom] = useState(false);
+  const [isUpdatingPresence, setIsUpdatingPresence] = useState(false);
+  const [presenceError, setPresenceError] = useState('');
   const [activeSocket, setActiveSocket] = useState<TypedSocket | null>(null);
   const [snapshotRebuild, setSnapshotRebuild] = useState<{
     seq: number;
@@ -227,6 +235,7 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
   );
   const stayGenRef = useRef(0);
   const stayInviteCodeRef = useRef<string | undefined>(undefined);
+  const presenceInFlightRef = useRef(false);
 
   const localMedia = useLocalMedia({
     canUseCamera: () =>
@@ -275,6 +284,7 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
   const visibleCount = useMemo(() => selectVisibleCount(state), [state]);
   const connectedCount = useMemo(() => selectConnectedCount(state), [state]);
   const myStatus: ParticipantStatus = me?.status ?? 'reading';
+  const myPresence = useMemo(() => resolveStudyPresence(me), [me]);
   const isOlderTab = useMemo(() => selectIsOlderTab(state), [state]);
 
   const webRtc = useWebRtc({
@@ -358,6 +368,9 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
     localMediaRef.current.stopLocalStream();
     setStreamsBySocketId({});
     setIsClosingRoom(false);
+    presenceInFlightRef.current = false;
+    setIsUpdatingPresence(false);
+    setPresenceError('');
     stayInviteCodeRef.current = undefined;
     setIsLoggedVisit(false);
   }, [abortOlderFetch]);
@@ -499,6 +512,9 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
             disconnectSocket();
             setStreamsBySocketId({});
             setIsClosingRoom(false);
+            presenceInFlightRef.current = false;
+            setIsUpdatingPresence(false);
+            setPresenceError('');
             stayInviteCodeRef.current = undefined;
             setIsLoggedVisit(false);
 
@@ -554,13 +570,17 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
           getJoinParams: () => {
             const s = stateRef.current;
             const selfEntry = selectMe(s);
+            const confirmedPresence = selfEntry?.studyPresence;
             return {
               roomId: stayRoomId,
               sessionId: s.sessionId ?? staySessionId ?? undefined,
               lurk,
               ...(lurk && inviteCode ? { inviteCode } : {}),
               mediaState: { ...localMediaRef.current.mediaStateRef.current },
-              status: selfEntry?.status ?? 'reading',
+              status: confirmedPresence
+                ? toLegacyStatus(confirmedPresence)
+                : (selfEntry?.status ?? 'reading'),
+              ...(confirmedPresence ? { studyPresence: confirmedPresence } : {}),
             };
           },
           getOutbox: () => stateRef.current.outbox,
@@ -996,6 +1016,64 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
     await connectionRef.current.send('participant:status', { roomId: s.room.id, status });
   }, []);
 
+  const clearPresenceError = useCallback(() => {
+    setPresenceError('');
+  }, []);
+
+  const setStudyPresence = useCallback(async (nextPresence: StudyPresence): Promise<CommandResult> => {
+    const s = stateRef.current;
+    const conn = connectionRef.current;
+    if (!s.room || !conn) {
+      return { ok: false, message: ROOM_MESSAGES.OFFLINE };
+    }
+    if (presenceInFlightRef.current) {
+      return { ok: false, message: '' };
+    }
+
+    let sanitizedActivity: string | undefined;
+    if (nextPresence.activity !== undefined) {
+      const validation = validateActivity(nextPresence.activity);
+      if (!validation.ok) {
+        setPresenceError(validation.error);
+        return { ok: false, message: validation.error };
+      }
+      sanitizedActivity = validation.value;
+    }
+
+    const studyPresence: StudyPresence =
+      sanitizedActivity !== undefined
+        ? { availability: nextPresence.availability, activity: sanitizedActivity }
+        : { availability: nextPresence.availability };
+    const status = toLegacyStatus(studyPresence);
+
+    presenceInFlightRef.current = true;
+    setIsUpdatingPresence(true);
+    setPresenceError('');
+    const myGen = stayGenRef.current;
+
+    try {
+      const res = await conn.send(
+        'participant:status',
+        { roomId: s.room.id, status, studyPresence },
+        { silent: true },
+      );
+      if (myGen !== stayGenRef.current) {
+        return { ok: false, message: '' };
+      }
+      if (!res.ok) {
+        const message = ackErrorText(res);
+        setPresenceError(message);
+        return { ok: false, code: res.code, message };
+      }
+      return { ok: true };
+    } finally {
+      if (myGen === stayGenRef.current) {
+        presenceInFlightRef.current = false;
+        setIsUpdatingPresence(false);
+      }
+    }
+  }, []);
+
   const startPomodoro = useCallback(
     async (cycleType: PomodoroCycleType, durationMinutes: number) => {
       const s = stateRef.current;
@@ -1077,6 +1155,10 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
     lastOlderAddedCount: state.lastOlderAddedCount,
     chatLocked,
     myStatus,
+    myPresence,
+    isUpdatingPresence,
+    presenceError,
+    clearPresenceError,
     myRole,
     isHost,
     canControl,
@@ -1119,6 +1201,7 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
     deleteQuestion,
     setPhase,
     setStatus,
+    setStudyPresence,
     startPomodoro,
     togglePomodoro,
     cancelPomodoro,

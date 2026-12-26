@@ -148,7 +148,7 @@ describe('spec 028: the rhythm of the room screen', () => {
       ],
     });
 
-    expect(screen.getByText('1 stuck, 2 coding, 1 reading')).toBeInTheDocument();
+    expect(screen.getByText('1 Need help, 3 Focusing')).toBeInTheDocument();
     expect(document.body).not.toHaveTextContent('Group is');
   });
 

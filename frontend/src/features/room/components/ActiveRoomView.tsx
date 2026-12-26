@@ -26,9 +26,10 @@ import {
   type Role,
 } from '../state/moderation';
 import { openCount } from '../state/questions';
+import { resolveStudyPresence } from '../state/presence';
 import { useRoom, type CommandResult } from '../state/RoomProvider';
 import type { ConnectionState, OutboxMessage, RoomMessage } from '../state/roomReducer';
-import type { MobileTab, RoomParticipant } from '../types';
+import type { MobileTab, RoomParticipant, StudyPresence } from '../types';
 import { useLoggedVisit } from '../state/RoomProvider';
 import { RoomHeader } from './RoomHeader';
 import { RoomDialogs, type RoomDialogState } from './RoomDialogs';
@@ -65,7 +66,12 @@ interface ActiveRoomViewProps {
   visibleCount: number;
   connectedCount: number;
   myStatus: ParticipantStatus;
+  myPresence?: StudyPresence;
+  isUpdatingPresence?: boolean;
+  presenceError?: string;
+  onClearPresenceError?: () => void;
   onSetStatus: (status: ParticipantStatus) => void;
+  onUpdatePresence?: (next: StudyPresence) => Promise<CommandResult>;
   isMicOn: boolean;
   isCameraOn: boolean;
   hasLocalStream: boolean;
@@ -126,7 +132,12 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
   visibleCount,
   connectedCount,
   myStatus,
+  myPresence,
+  isUpdatingPresence,
+  presenceError,
+  onClearPresenceError,
   onSetStatus,
+  onUpdatePresence,
   isMicOn,
   isCameraOn,
   hasLocalStream,
@@ -562,6 +573,7 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
         }`}
       >
         <ParticipantsSidebar
+          roomId={room.id}
           currentUser={currentUser}
           participants={participants}
           visibleCount={visibleCount}
@@ -569,12 +581,17 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
           isHost={isHost}
           myRole={myRole}
           myStatus={myStatus}
+          myPresence={myPresence}
+          isUpdatingPresence={isUpdatingPresence}
+          presenceError={presenceError}
+          onClearPresenceError={onClearPresenceError}
           busyMemberKey={access.busyKey}
           listRef={peopleListRef}
           onMemberAction={(action, target, triggerEl) =>
             void handleMemberAction(action, target, triggerEl)
           }
           onSetStatus={onSetStatus}
+          onUpdatePresence={onUpdatePresence}
           isMicOn={isMicOn}
           isCameraOn={isCameraOn}
           activeTab={activeTab}
@@ -616,6 +633,7 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
             hasLocalStream={hasLocalStream}
             isCameraOn={isCameraOn}
             isMicOn={isMicOn}
+            myPresence={myPresence ?? resolveStudyPresence({ status: myStatus })}
             participants={participants}
             connectedCount={connectedCount}
             roomPhase={roomPhase}

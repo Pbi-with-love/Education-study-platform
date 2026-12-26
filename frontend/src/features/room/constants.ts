@@ -1,9 +1,5 @@
-import type {
-  ParticipantStatus,
-  PomodoroCycleType,
-  ReactionType,
-  RoomPhase,
-} from '@nexus/contracts';
+import type { PomodoroCycleType, ReactionType, RoomPhase } from '@nexus/contracts';
+import type { StudyAvailability } from './types';
 
 export const rtcConfig: RTCConfiguration = {
   iceServers: [{ urls: 'stun:stun.l.google.com:19302' }],
@@ -38,26 +34,47 @@ export const PHASE_DESCRIPTIONS: Record<RoomPhase, string> = {
   SUMMARY: 'Wrap up and tick off your goals.',
 };
 
-export const STATUS_CONFIG: Record<
-  ParticipantStatus,
-  { icon: string; label: string; variant: 'accent' | 'neutral' | 'danger' }
+export type AvailabilityBadgeVariant = 'primary' | 'success' | 'danger' | 'accent' | 'neutral';
+
+export const AVAILABILITY_ORDER: readonly StudyAvailability[] = [
+  'focusing',
+  'available',
+  'need_help',
+  'away',
+  'break',
+];
+
+export const GROUP_STATUS_SUMMARY_ORDER: readonly StudyAvailability[] = [
+  'need_help',
+  'focusing',
+  'available',
+  'break',
+  'away',
+];
+
+export const AVAILABILITY_CONFIG: Record<
+  StudyAvailability,
+  { label: string; variant: AvailabilityBadgeVariant }
 > = {
-  coding: {
-    icon: '⌨',
-    label: 'Coding',
-    variant: 'accent',
-  },
-  reading: {
-    icon: '📖',
-    label: 'Reading',
-    variant: 'neutral',
-  },
-  stuck: {
-    icon: '🆘',
-    label: 'Stuck',
-    variant: 'danger',
-  },
+  focusing: { label: 'Focusing', variant: 'primary' },
+  available: { label: 'Available', variant: 'success' },
+  need_help: { label: 'Need help', variant: 'danger' },
+  break: { label: 'Taking a break', variant: 'accent' },
+  away: { label: 'Away', variant: 'neutral' },
 };
+
+export const ACTIVITY_PRESETS = [
+  'Reading',
+  'Practicing',
+  'Memorizing',
+  'Writing',
+  'Listening',
+  'Researching',
+  'Coding',
+] as const;
+
+export const ACTIVITY_MAX_LENGTH = 80;
+export const ACTIVITY_VISIBILITY_NOTE = 'Optional. Visible to everyone in this room.';
 
 export const CHAT_CONTEXTS: ReadonlyArray<{ emoji: string; label: string }> = [
   { emoji: '💬', label: 'Chat' },

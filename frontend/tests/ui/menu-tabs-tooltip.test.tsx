@@ -169,24 +169,28 @@ describe('UI Menu, Tabs, Tooltip, and aria-pressed (Spec 021)', () => {
     expect(screen.getByRole('button', { name: /^PROBLEM$/i })).toHaveAttribute('aria-pressed', 'false');
     expect(screen.getByRole('button', { name: /^SOLUTION$/i })).toHaveAttribute('aria-pressed', 'false');
 
-    // 2. My-status buttons (initial status is reading)
-    const codingBtn = screen.getByRole('button', { name: /Coding/i });
-    const readingBtn = screen.getByRole('button', { name: /Reading/i });
-    const stuckBtn = screen.getByRole('button', { name: /Stuck/i });
-    expect(readingBtn).toHaveAttribute('aria-pressed', 'true');
-    expect(codingBtn).toHaveAttribute('aria-pressed', 'false');
-    expect(stuckBtn).toHaveAttribute('aria-pressed', 'false');
+    // 2. My-status availability buttons (legacy initial status 'reading' falls back to Focusing)
+    const focusingBtn = screen.getByRole('button', { name: /^Focusing$/i });
+    const availableBtn = screen.getByRole('button', { name: /^Available$/i });
+    const needHelpBtn = screen.getByRole('button', { name: /^Need help$/i });
+    expect(focusingBtn).toHaveAttribute('aria-pressed', 'true');
+    expect(availableBtn).toHaveAttribute('aria-pressed', 'false');
+    expect(needHelpBtn).toHaveAttribute('aria-pressed', 'false');
 
-    await user.click(codingBtn);
+    await user.click(availableBtn);
     await act(async () => {
       fakeSocket.answerLastAck('participant:status', { ok: true });
       fakeSocket.trigger('participant:updated', {
         roomId: 'room-1',
-        participant: { ...fixtureSelfLiveParticipant, status: 'coding' },
+        participant: {
+          ...fixtureSelfLiveParticipant,
+          status: 'reading',
+          studyPresence: { availability: 'available' },
+        },
       });
     });
-    expect(codingBtn).toHaveAttribute('aria-pressed', 'true');
-    expect(readingBtn).toHaveAttribute('aria-pressed', 'false');
+    expect(availableBtn).toHaveAttribute('aria-pressed', 'true');
+    expect(focusingBtn).toHaveAttribute('aria-pressed', 'false');
 
     // 3. Chat context buttons (chat unlocked in DISCUSSION)
     const chatBtn = screen.getByTitle('Chat');

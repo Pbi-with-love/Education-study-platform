@@ -724,10 +724,10 @@ test.describe('Interaction feedback: cursor, hover, press, states (Spec 031d)', 
     const peopleBtn = page.getByRole('button', { name: /^People$/i });
     await peopleBtn.tap();
     await expect(page.getByText('Participants', { exact: true })).toBeVisible();
-    const readingBtn = page.getByRole('button', { name: /Reading/i });
-    await readingBtn.tap();
+    const availableBtn = page.getByRole('button', { name: /^Available$/i });
+    await availableBtn.tap();
     await waitForTransition(page);
-    const toggleTransform = await readingBtn.evaluate((el) => {
+    const toggleTransform = await availableBtn.evaluate((el) => {
       const s = window.getComputedStyle(el);
       return { transform: s.transform, translate: s.translate, scale: s.scale, rotate: s.rotate };
     });
@@ -878,7 +878,7 @@ test.describe('Interaction feedback: cursor, hover, press, states (Spec 031d)', 
     await expect(page.getByRole('button', { name: /^Leave$/i })).toBeVisible();
     await waitForTransition(page);
     await checkContrastHoverAndPress(page.getByRole('button', { name: /^Leave$/i }), 'Button destructive');
-    await checkContrastHoverAndPress(page.getByRole('button', { name: /Coding/i }), 'Room toggle');
+    await checkContrastHoverAndPress(page.getByRole('button', { name: /^Available$/i }), 'Room toggle');
 
     await page.getByTitle('Start Pomodoro').click();
     await expect(page.getByRole('menu')).toBeVisible();
