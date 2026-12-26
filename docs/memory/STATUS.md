@@ -3,6 +3,7 @@
 Topic: Education Online
 
 ## In progress
+- 067 Astra PASS, merged b11e518. Combined FE units 1645/1645, build, typecheck and lint passed. E2E 173 passed, 100 skipped, 1 desktop interaction timeout under investigation. BE full checks and live integration dispatched.
 - 063 merged de3d2dd after independent PASS (59 focused units, 3 Chromium tests using mocks). Combined FE verification dispatched. R2 continues five specs per wave after successful integration.
 - 063 fix 60c3aa1 passed 46 focused units and 3 mocked e2e per Neon. 067 candidate 2d42685 blocked after two Terra runs failed on observer ordering. Sol corrected observer synchronization at 37d9bef. Four regressions reproduced on pre-fix code, five consecutive 9/9 runs passed. Terra verified 131 contracts, 25 backend tests, both typechecks and lints. Astra review pending.
 - 067 dispatched to Sol for the server side of 063. Neon keeps the original solo reconnect test and adds two-tab coverage. Joint integration pending.
