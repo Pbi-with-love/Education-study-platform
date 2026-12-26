@@ -1170,9 +1170,9 @@ Status of every item below: removed (spec 004). The server no longer registers o
 - Field `room:joined.questions`, and the shape `AiRoomMessage`
 
 ## R2 062/063 — additive room study presence
-Status: implemented (BE 062 at 5938455). FE 063 implemented at 60c3aa1. Live integration pending 067.
+Status: implemented (BE 062 at 5938455). FE 063 implemented at 60c3aa1. Live integration pending.
 
 Keep all existing status fields and legacy events. Extend Participant (including LiveParticipant), room:join input and participant:status input with optional `studyPresence`. On participant:status a supplied object replaces the previous object in full. On room:join apply the 067 precedence rule below. Shape is `{ availability: 'focusing' | 'available' | 'need_help' | 'break' | 'away', activity?: string }`. Trim activity, require 1–80 UTF-16 units after trimming and reject control characters. Omitting activity clears it. Activity is visible to the room, never required. Do not persist it. No status-only update should invent an activity. For old peers send legacy status stuck for need_help, coding for Coding otherwise, reading for the rest. On legacy-only clients display stuck as Need help and otherwise Focusing, with no inferred activity. Omission on join inherits an existing live entry for the same room and user if present. A legacy status-only change clears stale studyPresence. Authoritative snapshots and participant:joined/updated carry studyPresence when set. Do not change the deprecated participant:status outbound shape.
 
-### 067 — room:join precedence (requested by 063)
+### 067 — room:join precedence (implemented at 37d9bef)
 After validation, if another ready participant socket exists for the same member in this room and session, its status and studyPresence win together over both join fields, including when studyPresence is absent. Otherwise keep 062 join behaviour, including solo recovery. A deliberate participant:status update still replaces or clears presence across tabs. No wire shape change.
