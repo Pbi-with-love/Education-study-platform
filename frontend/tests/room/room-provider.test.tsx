@@ -177,7 +177,7 @@ describe('features/room RoomProvider integration (<App />)', () => {
     // Exactly 2 video tiles (me + Maya), never 3
     expect(document.querySelectorAll('[data-slot="video-tile"]')).toHaveLength(2);
     // My status reflects the update from my other tab
-    expect(screen.getByRole('button', { name: /Stuck/i })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: /Need help/i })).toHaveAttribute('aria-pressed', 'true');
   });
 
   it('switches mic locally while offline and sends updated media on return', async () => {
