@@ -3,8 +3,9 @@
 Topic: Education Online
 
 ## In progress
+- 068 merged e7d0570 after independent PASS with 134 contracts and 53 backend tests. 069 paused on quota before feature commit. Scheduled resume after reset, see HANDOFF.
 - 069 — Refresh mock authenticated B before login. Approved fixture ordering correction only. Awaiting rerun.
-- 068 initial checks 134/134 contracts, 51/53 backend. Approved registering study_plans ownership and enabling session sharing in the follow fixture only. Sol and Terra passed 134/134 contracts, 53/53 backend tests, both typechecks and lints on 1d6a4d8. Independent Astra review pending.
+- 068 initial checks 134/134 contracts, 51/53 backend. Approved registering study_plans ownership and enabling session sharing in the follow fixture only. Sol and Terra passed 134/134 contracts, 53/53 backend tests, both typechecks and lints on 1d6a4d8. Independent Astra review passed for 068.
 - User decision: finish 068–072 in parallel. From Wave 3 onward, cap each wave at three concurrent specs.
 - Wave 2 dispatched 068–072, run run_0c8bf66d9b39 at a858a1d. Wave 1 interaction repair merged at 77102b1 after review and 15/15 targeted rechecks.
 - FE test-only 3e33df4 splits long interaction sweeps into public, navigation and room groups for both viewport sizes. Independent Astra PASS covering 12 desktop and 14 mobile audits. All six split groups passed. Full Playwright 176 passed, 100 skipped, 2 timeouts elsewhere. Traces showed slow operations and targeted rechecks passed.
