@@ -5,7 +5,7 @@ Writer: the lead of the moment (Claude Opus or Astra). A new lead starts here. H
 Keep all five current specs (068–072) running through completion. From Wave 3 onward, run at most three specs concurrently per wave.
 Run run_0c8bf66d9b39, base a858a1d. Handle every worker_done before memory updates. Independent Astra review, merge, combined suites and live checks. Close owned browsers after every run.
 - 068 private plan BE Sol ctx_592bba23f932 (0029 local only). Approved two test adjustments msg_0341af4ff63c after red 9aafe20 per spec. Corrected baseline ac5bf39, Terra verified 1d6a4d8. Independent Astra review task_08ab3a224390 ctx_971cf9b6333a pending. Live integration follows 069.
-- 069 private plan Dashboard Neon ctx_4eaa54486573
+- 069 private plan Dashboard Neon ctx_4eaa54486573. Approved only account-switch mock ordering after red 37c3a06 (msg_16a47ec77c1b). Verify correction separately at review.
 - 070 collapse people panel Neon ctx_28528440549a
 - 071 room question search Neon ctx_dfc741692c87
 - 072 exam sprint timers Neon ctx_9a58eddceab0

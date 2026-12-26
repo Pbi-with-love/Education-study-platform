@@ -3,6 +3,7 @@
 Topic: Education Online
 
 ## In progress
+- 069 — Refresh mock authenticated B before login. Approved fixture ordering correction only. Awaiting rerun.
 - 068 initial checks 134/134 contracts, 51/53 backend. Approved registering study_plans ownership and enabling session sharing in the follow fixture only. Sol and Terra passed 134/134 contracts, 53/53 backend tests, both typechecks and lints on 1d6a4d8. Independent Astra review pending.
 - User decision: finish 068–072 in parallel. From Wave 3 onward, cap each wave at three concurrent specs.
 - Wave 2 dispatched 068–072, run run_0c8bf66d9b39 at a858a1d. Wave 1 interaction repair merged at 77102b1 after review and 15/15 targeted rechecks.

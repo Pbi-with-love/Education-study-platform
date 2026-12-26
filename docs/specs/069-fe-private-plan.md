@@ -20,6 +20,7 @@ Use structural response types compatible with 068 until integration. No unsafe c
 
 ## Scope
 - May edit: frontend/src/pages/Dashboard.tsx, frontend/src/features/study-plan/, frontend/src/services/studyPlanService.ts, frontend/tests/room/r2-069.test.tsx and frontend/e2e/r2-069.spec.ts.
+- Approved test-only correction after 37c3a06 in frontend/e2e/r2-069.spec.ts. Keep refresh signed out until account B signs in and wait for login completion before navigation. Preserve logout, login and all isolation assertions. Commit separately and freeze the corrected baseline.
 - Must not touch: sibling paths, existing tests, lockfiles, shared configs or unrelated features.
 
 ## Tests
