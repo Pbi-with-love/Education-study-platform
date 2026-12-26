@@ -3,9 +3,9 @@ Writer: the lead of the moment (Claude Opus or Astra). A new lead starts here. H
 
 ## State (2026-12-26) — R2 wave 1 dispatched
 User requires Chrome cleanup after every test run. Both active browser workers notified. Verify owned sessions are closed before the next wave. Check free disk before creating new worktrees.
-Run run_0c7bdecce106. 062–067 merged through b11e518. Primary live flows passed. Full BE and desktop E2E follow-up outstanding.
+Run run_0c7bdecce106. 062–067 merged through b11e518. Primary live flows passed. Full BE passed. Await desktop E2E follow-up.
 - FE de3d2dd (067 only changed backend) — 1645 units, build, typecheck and lint passed. E2E 173 passed, 100 skipped, 1440 interaction sweep timeout. Neon ctx_cfcc8f7f2a6c diagnosing on 3168. Review any test correction independently before merge.
-- BE full checks b11e518 — Sol ctx_c1724ed49823, Redis 6470.
+- BE full checks b11e518 — PASS msg_25d07fead2d3, backend 1393/1393, contracts 131/131, typechecks and lints clean. Dedicated Redis 6470 stopped.
 - Real local integration b11e518 — PASS msg_d12aeea63918 including modern and legacy clears and solo recovery. Eight screenshots in ../r2-wave1-live-check/artifacts/screenshots/integrate-r2-wave1/. Extra all-complete live scenario timed out locating a second-room checkbox. Playwright CLI empty, ports 3171/4171/6471 closed.
 User authorised continuing R2 automatically after successful integration, five independent specs per wave starting at 068. Resolve failures before the next wave.
 - 067 BE rejoin — Base 50492b7, red 7c6b99f, production fix 2d42685, observer synchronization correction 37d9bef verified by Terra. Astra PASS task_e45c3ce0fc66, merged b11e518. Decision B msg_7a9e86e352d4. Another ready same-member tab wins, even after legacy clear. Keep solo reconnect. Verify both 063 and 067 together live.
