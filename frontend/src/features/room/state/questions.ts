@@ -60,3 +60,42 @@ export function answersOf(
     loadedCount: answers.length + (acceptedAnswer ? 1 : 0),
   };
 }
+
+/** Normalize and case-fold text (NFC, lowercase, Greek final sigma to medial sigma). */
+function foldSearchText(text: string): string {
+  return text.normalize('NFC').toLowerCase().replace(/\u03c2/g, '\u03c3');
+}
+
+/** Normalize a search query for loaded question matching. */
+export function normalizeQuestionQuery(query: string): string {
+  return foldSearchText(query.trim());
+}
+
+/** Return whether a question matches a pre-normalized query across body or accepted answer. */
+export function matchesQuestionQuery(
+  question: Question,
+  normalizedQuery: string,
+): boolean {
+  if (normalizedQuery === '') {
+    return true;
+  }
+  if (foldSearchText(question.body).includes(normalizedQuery)) {
+    return true;
+  }
+  if (question.acceptedAnswer !== null) {
+    return foldSearchText(question.acceptedAnswer.body).includes(normalizedQuery);
+  }
+  return false;
+}
+
+/** Filter questions by a raw query while preserving input order. */
+export function filterQuestionsByQuery(
+  questions: readonly Question[],
+  rawQuery: string,
+): Question[] {
+  const normalizedQuery = normalizeQuestionQuery(rawQuery);
+  if (normalizedQuery === '') {
+    return [...questions];
+  }
+  return questions.filter((q) => matchesQuestionQuery(q, normalizedQuery));
+}

@@ -2,13 +2,23 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import type { Question } from '@nexus/contracts';
 import type { MentionCandidate } from '../../../chat';
 import type { ContentAction, Role } from '../../state/moderation';
-import { answersOf, canAccept, canVote, sortQuestions } from '../../state/questions';
+import {
+  answersOf,
+  canAccept,
+  canVote,
+  filterQuestionsByQuery,
+  matchesQuestionQuery,
+  normalizeQuestionQuery,
+  sortQuestions,
+} from '../../state/questions';
 import type { CommandResult } from '../../state/RoomProvider';
 import type { OlderState, OutboxMessage, RoomMessage } from '../../state/roomReducer';
 import { AskForm } from './AskForm';
 import { QuestionCard } from './QuestionCard';
+import { QuestionSearch } from './QuestionSearch';
 
 interface QuestionsPanelProps {
+  roomId?: string;
   selfName: string;
   currentUserId?: string;
   mentionCandidates?: readonly MentionCandidate[];
@@ -66,6 +76,7 @@ function scrollAndFocusQuestion(
 }
 
 export const QuestionsPanel: React.FC<QuestionsPanelProps> = ({
+  roomId,
   selfName,
   currentUserId,
   mentionCandidates = [],
@@ -101,6 +112,12 @@ export const QuestionsPanel: React.FC<QuestionsPanelProps> = ({
   const [filter, setFilter] = useState<QuestionFilter>('all');
   const [pendingFocusId, setPendingFocusId] = useState<string | null>(null);
   const userScope = currentUserId ?? selfName;
+  const searchScope = `${roomId ?? ''}\0${userScope}`;
+  const [searchState, setSearchState] = useState<{ scope: string; query: string }>(() => ({
+    scope: searchScope,
+    query: '',
+  }));
+  const searchQuery = searchState.scope === searchScope ? searchState.query : '';
   const [draftState, setDraftState] = useState<{
     scope: string;
     byQuestionId: Record<string, string>;
@@ -111,6 +128,16 @@ export const QuestionsPanel: React.FC<QuestionsPanelProps> = ({
   const lastHandledFocusSeqRef = useRef<number | null>(null);
   const cardRefs = useRef<Record<string, HTMLElement | null>>({});
   const answersButtonRefs = useRef<Record<string, HTMLButtonElement | null>>({});
+
+  useEffect(() => {
+    setSearchState((prev) =>
+      prev.scope === searchScope ? prev : { scope: searchScope, query: '' },
+    );
+  }, [searchScope]);
+
+  function handleSearchChange(query: string): void {
+    setSearchState({ scope: searchScope, query });
+  }
 
   useEffect(() => {
     const validIds = new Set(questions.map((q) => q.id));
@@ -155,13 +182,18 @@ export const QuestionsPanel: React.FC<QuestionsPanelProps> = ({
   }
 
   const sortedQuestions = useMemo(() => sortQuestions(questions), [questions]);
+  const normalizedQuery = useMemo(() => normalizeQuestionQuery(searchQuery), [searchQuery]);
+  const searchedQuestions = useMemo(
+    () => filterQuestionsByQuery(sortedQuestions, searchQuery),
+    [sortedQuestions, searchQuery],
+  );
   const openQuestions = useMemo(
-    () => sortedQuestions.filter((q) => q.acceptedAnswer === null),
-    [sortedQuestions],
+    () => searchedQuestions.filter((q) => q.acceptedAnswer === null),
+    [searchedQuestions],
   );
   const resolvedQuestions = useMemo(
-    () => sortedQuestions.filter((q) => q.acceptedAnswer !== null),
-    [sortedQuestions],
+    () => searchedQuestions.filter((q) => q.acceptedAnswer !== null),
+    [searchedQuestions],
   );
 
   const visibleQuestions =
@@ -169,10 +201,10 @@ export const QuestionsPanel: React.FC<QuestionsPanelProps> = ({
       ? openQuestions
       : filter === 'resolved'
         ? resolvedQuestions
-        : sortedQuestions;
+        : searchedQuestions;
 
   const filterOptions: ReadonlyArray<{ key: QuestionFilter; label: string; count: number }> = [
-    { key: 'all', label: 'All', count: sortedQuestions.length },
+    { key: 'all', label: 'All', count: searchedQuestions.length },
     { key: 'open', label: 'Open', count: openQuestions.length },
     { key: 'resolved', label: 'Resolved', count: resolvedQuestions.length },
   ];
@@ -183,13 +215,22 @@ export const QuestionsPanel: React.FC<QuestionsPanelProps> = ({
     lastHandledFocusSeqRef.current = focusQuestionRequest.seq;
 
     const target = sortedQuestions.find((q) => q.id === focusQuestionRequest.id);
-    const isHidden =
+    const hiddenByFilter =
       target !== undefined &&
       ((filter === 'open' && target.acceptedAnswer !== null) ||
         (filter === 'resolved' && target.acceptedAnswer === null));
+    const hiddenBySearch =
+      target !== undefined &&
+      normalizedQuery !== '' &&
+      !matchesQuestionQuery(target, normalizedQuery);
 
-    if (isHidden) {
-      setFilter('all');
+    if (hiddenByFilter || hiddenBySearch) {
+      if (hiddenByFilter) {
+        setFilter('all');
+      }
+      if (hiddenBySearch) {
+        setSearchState((prev) => (prev.query === '' ? prev : { ...prev, query: '' }));
+      }
       setPendingFocusId(focusQuestionRequest.id);
       return;
     }
@@ -198,7 +239,7 @@ export const QuestionsPanel: React.FC<QuestionsPanelProps> = ({
       cardRefs.current[focusQuestionRequest.id],
       answersButtonRefs.current[focusQuestionRequest.id],
     );
-  }, [focusQuestionRequest, filter, sortedQuestions]);
+  }, [focusQuestionRequest, filter, normalizedQuery, sortedQuestions]);
 
   useEffect(() => {
     if (!pendingFocusId) return;
@@ -224,9 +265,15 @@ export const QuestionsPanel: React.FC<QuestionsPanelProps> = ({
   const emptyMessage =
     sortedQuestions.length === 0
       ? 'No questions yet.'
-      : filter === 'open'
-        ? 'No open questions.'
-        : 'No resolved questions yet.';
+      : normalizedQuery === ''
+        ? filter === 'open'
+          ? 'No open questions.'
+          : 'No resolved questions yet.'
+        : searchedQuestions.length === 0
+          ? 'No matching questions in this room.'
+          : filter === 'open'
+            ? 'No matching open questions.'
+            : 'No matching resolved questions.';
 
   return (
     <section
@@ -243,7 +290,16 @@ export const QuestionsPanel: React.FC<QuestionsPanelProps> = ({
           />
         )}
 
-        <div className="py-3 border-b border-line">
+        <div className="py-3 border-b border-line space-y-3">
+          <QuestionSearch
+            value={searchQuery}
+            onChange={handleSearchChange}
+            resultSummary={
+              normalizedQuery !== ''
+                ? `${searchedQuestions.length} matching ${searchedQuestions.length === 1 ? 'question' : 'questions'}`
+                : undefined
+            }
+          />
           <div
             role="group"
             aria-label="Filter questions"
