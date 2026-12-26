@@ -2,6 +2,7 @@
 Writer: the lead of the moment (Claude Opus or Astra). A new lead starts here. How to work: `docs/agents/astra-lead.md` (Codex flow) or `CLAUDE.md`.
 
 ## State — R2 Wave 2 dispatched
+Keep all five current specs (068–072) running through completion. From Wave 3 onward, run at most three specs concurrently per wave.
 Run run_0c8bf66d9b39, base a858a1d. Handle every worker_done before memory updates. Independent Astra review, merge, combined suites and live checks. Close owned browsers after every run.
 - 068 private plan BE Sol ctx_592bba23f932 (0029 local only)
 - 069 private plan Dashboard Neon ctx_4eaa54486573
@@ -13,7 +14,7 @@ Run run_0c8bf66d9b39, base a858a1d. Handle every worker_done before memory updat
 062–067 merged. FE 1645 units, build, typecheck and lint passed. 3e33df4 independent PASS merged 77102b1. Full E2E 176 passed, 100 skipped, 2 timeouts. Targeted verification msg_77f8447d2204 passed 15/15 at original limits with retries off. No single clean full run. Browser cleanup confirmed.
 - BE full checks b11e518 — PASS msg_25d07fead2d3, backend 1393/1393, contracts 131/131, typechecks and lints clean. Dedicated Redis 6470 stopped.
 - Real local integration b11e518 — PASS msg_d12aeea63918 including modern and legacy clears and solo recovery. Eight screenshots in ../r2-wave1-live-check/artifacts/screenshots/integrate-r2-wave1/. Extra all-complete live scenario timed out locating a second-room checkbox. Playwright CLI empty, ports 3171/4171/6471 closed.
-User authorised continuing R2 automatically after successful integration, five independent specs per wave starting at 068. Resolve failures before the next wave.
+User authorised continuing R2 automatically after successful integration, up to three independent specs per wave after Wave 2. Resolve failures before the next wave.
 - 067 BE rejoin — Base 50492b7, red 7c6b99f, production fix 2d42685, observer synchronization correction 37d9bef verified by Terra. Astra PASS task_e45c3ce0fc66, merged b11e518. Decision B msg_7a9e86e352d4. Another ready same-member tab wins, even after legacy clear. Keep solo reconnect. Verify both 063 and 067 together live.
 - 062 BE presence — Sol ctx_7c54dbbe9665, red 464990f, candidate 5938455 verified by Terra. Independent Astra PASS task_b181342d063a. Merged at 7f2cc04. Verified live with 063 and 067.
 - 063 FE presence — Neon ctx_a6b535a725f0, red 821b49d, approved legacy label correction 0bdf8df, candidate 7fc096c. Astra FAIL task_bd6f6428ca8b. Neon added rejoin tests 50b11cc and typed emit fix 60c3aa1. Astra fix-only PASS task_cad97354cb40. Merged de3d2dd. Live precedence verified.
@@ -21,7 +22,7 @@ User authorised continuing R2 automatically after successful integration, five i
 - 065 FE help filters — original red 2f6f305, FAIL 6d146f4 lost unsent answers. Neon ctx_6d315520a487 added regression f571a7a5 and fix a76e7b7. Astra fix-only PASS task_b8f2e58b3b54. Merged ce2f3d9.
 - 066 FE session recap — Neon ctx_ae7f1e44b84e, initial red eed8b01, corrected baseline 72555a6 (approved clipboard setup move only), candidate 26fa81a. Independent Astra PASS task_57ad9ec2cb51. Merged at d097b43. Primary live flow passed.
 
-- 2026-12-26 — [Codex workflow](../agents/astra-lead.md) updated for future work. Astra high on specs, Neon and Hydrogen on FE, Sol and Terra on BE, independent Astra review. R2 limit raised to five independent specs.
+- 2026-12-26 — [Codex workflow](../agents/astra-lead.md) updated for future work. Astra high on specs, Neon and Hydrogen on FE, Sol and Terra on BE, independent Astra review. Five parallel specs applied to Waves 1 and 2 only.
 - [R2 study space](R2-STUDY-SPACE.md) approved for implementation. Wave 1 run `run_0c7bdecce106` for 062–066. Base includes origin/main 5d71ff7. Handle every worker_done before memory updates. Independent of R1 insights.
 - **27 of 34 insights are complete, merged and seen live. The previous stop was lifted for R2 only.** The Claude round is complete.
 - Before the R2 memory update, `Pbi-with-love/r1-foundation` and `origin/main` both pointed to 5d71ff7 (includes 061). Production deployment remains unverified. All specs up to 060 are merged (048 f5668a4, 053 828dc09, 054 e995382 and 94e76e4, 060 de58de0).

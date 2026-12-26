@@ -19,7 +19,7 @@ In the orchestrator worktree, start the lead with
 1. Read `docs/memory/HANDOFF.md` first, then only what the next task needs. `git status` and `git log -5` must match its "State"; if a merge or a change by someone else is half done, ask the user.
 2. Take tasks from `HANDOFF.md` in their order. Nothing outside that list, and nothing from `docs/memory/IDEAS.md`, without the user's yes in the chat.
 3. **Spec, both areas.** Astra high explicitly uses `brainstorming` (fallback `~/.agents/skills/brainstorming/SKILL.md`) before writing or materially changing a spec. Check current behaviour and contracts. Agree on user outcomes, scope, alternatives and acceptance criteria. Record the chosen approach and open decisions. Resolve product choices with the user at this stage. Follow the skill's design approval and planning steps. Write the executable spec per `.claude/agents/spec-writer.md` and `docs/specs/TEMPLATE.md`, commit `spec(NNN)`. For FE describe flows, states, accessibility and constraints, leaving visual decisions to Neon. Split cross-area work into linked specs with one agreed contract and disjoint edit scopes. Workers execute the agreed spec without restarting brainstorming.
-4. **Build.** Use the Orca orchestration skill. Start up to five independent specs for R2 (three otherwise) in parallel, one new child worktree each. Serialize overlapping edits and dependencies. Choose one dispatch per spec, substituting the actual paths and names.
+4. **Build.** Use the Orca orchestration skill. Let the five active R2 Wave 2 specs (068–072) finish together. For subsequent waves start at most three independent specs in parallel, one new child worktree each. Serialize overlapping edits and dependencies. Choose one dispatch per spec, substituting the actual paths and names.
    ```sh
    # BE
    orca orchestration worker-start --environment local --spec "Codex flow. Area: be, role: implementer. Read docs/agents/astra-lead.md section Sol. Implement docs/specs/NNN-<slug>.md and start Terra." --worktree new-child --name "NNN-<slug>" --base-branch "$(git branch --show-current)" --agent codex --model gpt-6.2-sol --effort medium
@@ -34,7 +34,7 @@ In the orchestrator worktree, start the lead with
    Require PASS on the exact candidate SHA before merging. On FAIL send the findings to the original Sol or Neon dispatch. Reverify changed work through Terra or Neon, then review only the fix. After two failed rounds escalate to the user.
 6. **Merge.** You do what `.claude/agents/shipper.md` says for `step=ship`, on the orchestrator branch, with `git merge --no-ff`. Passed branches go in together, then a Sol worker runs the full suites once on the result; all failures are repaired in one round.
 7. **Live check** (`step=integrate`): real frontend against the real backend, own ports, own local database. An insight counts only when all its specs are merged and its flow passed live.
-For R2, after the combined suites and live integration pass, continue automatically with the next five independent approved specs. Keep dependencies sequential and repair failures before advancing.
+For R2, after the combined suites and live integration pass, continue automatically with up to three independent approved specs per wave starting with Wave 3. Keep dependencies sequential and repair failures before advancing.
 
 8. After every step update `HANDOFF.md` (state, next task) and `STATUS.md`, and commit. Someone else must be able to go on from there.
 
