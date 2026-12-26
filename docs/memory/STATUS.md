@@ -3,6 +3,7 @@
 Topic: Education Online
 
 ## In progress
+- 2026-12-26 — [R2 product direction](R2-STUDY-SPACE.md) recorded only. No specs or workers started. Insights remain 27/34.
 - 2026-12-25: 061 (backend module folders `routes/`, `services/`, `repositories/`, `policies/`, `cache/`; four long files split, no behaviour change) merged at 8c01700. Insights stay 27 of 34.
 - 2026-12-25: live integration check of 048, 053, 054 and 060 (with 059) passed at 53a6606: real backend, local database, accounts in separate browser contexts, 1440 and 375; screenshots in `artifacts/screenshots/integrate-8/`. Weekly time, challenge end, ranking sessions, account age, achievements and found items were set by SQL; no real focus timer was completed. No product fault found. Insights S15, E7, S8, S5, S9, E8 and E20 are now complete: **27 of 34**. E7 is counted without audience voting and AI judging (not built).
 - 2026-12-25: 054 (e995382), 053 (828dc09) and 048 (f5668a4) merged without conflicts. On the result: typecheck, lint, contracts 126/126, frontend units 1620/1620 in 183 files, build and backend architecture test 24/24 pass. Whole e2e on port 3158: 162 passed, 100 skipped, 3 failed. The two open points of that run (desk link pressed state, edit-profile baseline) are fixed by a6504ca, merged at 94e76e4: frontend typecheck and lint clean, units 1620/1620 in 183 files, e2e interaction, ui-look and study-profile 18 passed, 1 skipped on port 3158.

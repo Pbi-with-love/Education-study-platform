@@ -1,9 +1,10 @@
 # Handover: what is left, in order
 Writer: the lead of the moment (Claude Opus or Astra). A new lead starts here. How to work: `docs/agents/astra-lead.md` (Codex flow) or `CLAUDE.md`.
 
-## State (2026-12-25, evening): GOAL REACHED, STOPPED
+## State (2026-12-26): GOAL REACHED, STOPPED
+- [R2 study space](R2-STUDY-SPACE.md) saved for discussion. Wait for the user before starting any work. Independent of R1 insights.
 - **27 of 34 insights are complete, merged and seen live. The user's stop is reached: start no spec, round or worker until the user says so.** Claude Opus is the lead (`CLAUDE.md`, "Now"); nothing is running.
-- Orchestrator branch `Pbi-with-love/r1-foundation`, not pushed. `main` is older (8d0dc67). All specs up to 060 are merged (048 f5668a4, 053 828dc09, 054 e995382 and 94e76e4, 060 de58de0).
+- Before the R2 memory update, `Pbi-with-love/r1-foundation` and `origin/main` both pointed to 5d71ff7 (includes 061). Production deployment remains unverified. All specs up to 060 are merged (048 f5668a4, 053 828dc09, 054 e995382 and 94e76e4, 060 de58de0).
 - Last results: typecheck, lint and build pass; contracts 126 of 126; frontend units 1620 of 1620; backend 1373 of 1373 (at 381ae48, unchanged since). Last whole e2e run: 162 passed, 100 skipped, 3 failed; repaired, see task 1 for the newest run.
 - Live check of 048, 053, 054 and 060: no fault. Set by SQL there and so not seen live: focus time from a real timer, the end of a 7-day challenge, the surprise draw.
 - The insight E7 counts without audience voting and AI judging, which are not built.
@@ -18,8 +19,8 @@ Writer: the lead of the moment (Claude Opus or Astra). A new lead starts here. H
 5. Not possible now, they need material, keys or decisions: E4, E10, E13, E14, E15, E16, E18.
 
 ## Waiting for the user (do not start)
-- Push to `main`; migrations 0003 to 0028 on Supabase (`backend/migrations/README.md`, backup first); the new database password; the README rewrite (it does not name `npm run admin:grant -w backend -- <email>`).
+- Verify deployment and the status of migrations 0003 to 0028 on Supabase (`backend/migrations/README.md`, backup first); the new database password; the README rewrite (it does not name `npm run admin:grant -w backend -- <email>`).
 - Defaults in use until the user says otherwise: silent viewers see video; old messages stay without a name after an account is deleted; deleting a group deletes its open reports; 041's text "nobody else sees it" is not true for a note shared with the group.
 
 ## Numbers
-Next free migration 0029, next free spec 061.
+Next free migration 0029, next free spec 062.
