@@ -8,6 +8,21 @@ function send(socket: Socket, event: 'room:join' | 'room:leave' | 'participant:s
   return socket.timeout(3000).emitWithAck(event, payload);
 }
 
+async function announceReadingStatus(
+  host: Socket, guest: Socket, ids: { roomId: string }, userId: string, studyPresence: object,
+) {
+  const update = vi.fn();
+  guest.on('participant:updated', update);
+  try {
+    expect(await send(host, 'participant:status', { ...ids, status: 'reading', studyPresence })).toMatchObject({ ok: true });
+    await vi.waitFor(() => expect(update).toHaveBeenCalledWith({
+      roomId: ids.roomId, participant: expect.objectContaining({ userId, socketId: host.id, status: 'reading', studyPresence }),
+    }));
+  } finally {
+    guest.off('participant:updated', update);
+  }
+}
+
 test('joins announce study presence and inherit it only from a live tab of the same room and member', async () => {
   const { account, host, guest, ids } = await setup(false);
   const studyPresence = { availability: 'need_help', activity: 'Coding' };
@@ -105,7 +120,7 @@ test('status updates replace activity across same-room tabs, then clear it throu
 test('invalid input emits nothing and leaves the previous presence intact', async () => {
   const { account, host, guest, ids } = await setup();
   const studyPresence = { availability: 'away', activity: 'Reading' };
-  expect(await send(host, 'participant:status', { ...ids, status: 'reading', studyPresence })).toMatchObject({ ok: true });
+  await announceReadingStatus(host, guest, ids, account.user.id, studyPresence);
   const seen = vi.fn();
   guest.onAny(seen);
   const invalid = [
@@ -130,7 +145,7 @@ test('invalid input emits nothing and leaves the previous presence intact', asyn
 test('a same-member lurker cannot set presence on join or status update', async () => {
   const { account, host, guest, ids } = await setup();
   const studyPresence = { availability: 'break' };
-  expect(await send(host, 'participant:status', { ...ids, status: 'reading', studyPresence })).toMatchObject({ ok: true });
+  await announceReadingStatus(host, guest, ids, account.user.id, studyPresence);
   const tab = await connect(account.token);
   const changed = vi.fn();
   guest.on('participant:updated', changed).on('participant:status', changed);

@@ -254,12 +254,21 @@ export function createSocketHandlers(
         }
         const { roster, messages, state, resolve, goals, questions } = result;
         const before = viewers(roomId);
+        socket.data.sessionId = roster.sessionId;
         if (!lurk) {
-          const previous = connected(roomId).find((p) => p.userId === user.id);
-          setStatus(roomId, user.id, status ?? previous?.status ?? 'reading', studyPresence ?? previous?.studyPresence);
+          const peer = members(roomId).find(({ id, data }) =>
+            id !== socket.id && data.ready && !data.isLurker && data.sessionId === roster.sessionId &&
+            data.participant?.userId === user.id,
+          )?.data.participant;
+          const own = repeated ? socket.data.participant : undefined;
+          // A live peer's missing studyPresence is itself authoritative.
+          setStatus(roomId, user.id,
+            peer ? peer.status : status ?? own?.status ?? 'reading',
+            peer ? peer.studyPresence : studyPresence ?? own?.studyPresence,
+            roster.sessionId,
+          );
         }
         socket.data.ready = true;
-        socket.data.sessionId = roster.sessionId;
         announceViewers(roomId, before);
         const live = groupTiles(tabs(roomId), roster.stays, roster.roles);
         const snapshot: RoomSnapshot = {
@@ -329,11 +338,14 @@ export function createSocketHandlers(
     registerSignaling(socket, pipe);
   }
 
-  function setStatus(roomId: string, userId: string, status: Participant['status'], studyPresence?: StudyPresence) {
+  function setStatus(roomId: string, userId: string, status: Participant['status'],
+    studyPresence?: StudyPresence, sessionId?: string | null,
+  ) {
     const legacyStatus = !studyPresence ? status : studyPresence.availability === 'need_help' ? 'stuck'
       : studyPresence.activity === 'Coding' ? 'coding' : 'reading';
-    for (const { data: { participant } } of members(roomId)) {
-      if (participant?.userId !== userId) continue;
+    for (const { data } of members(roomId)) {
+      const { participant } = data;
+      if (participant?.userId !== userId || (sessionId !== undefined && data.sessionId !== sessionId)) continue;
       participant.status = legacyStatus;
       if (studyPresence) participant.studyPresence = studyPresence;
       else delete participant.studyPresence;
