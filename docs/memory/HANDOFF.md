@@ -2,12 +2,12 @@
 Writer: the lead of the moment (Claude Opus or Astra). A new lead starts here. How to work: `docs/agents/astra-lead.md` (Codex flow) or `CLAUDE.md`.
 
 ## State (2026-12-26) — R2 wave 1 dispatched
-Orca accepted five separate worktrees from cd4b34b. 062 merged at 7f2cc04, 064 merged at 9025298, 065 in independent review, 063 and 066 awaiting reports. Review each verified candidate before merge. Check 062 and 063 together live before counting presence as complete.
+Orca accepted five separate worktrees from cd4b34b. 062 merged at 7f2cc04, 064 merged at 9025298, 065 in independent review, 063 awaiting report, 066 correcting mobile test setup. Review each verified candidate before merge. Check 062 and 063 together live before counting presence as complete.
 - 062 BE presence — Sol ctx_7c54dbbe9665, red 464990f, candidate 5938455 verified by Terra. Independent Astra PASS task_b181342d063a. Merged at 7f2cc04. Check 063 against merged contracts before live integration.
 - 063 FE presence — Neon ctx_a6b535a725f0
 - 064 FE plan order — Neon ctx_28da558e8204, red 5f6fb5a, candidate 0a02c94. Independent Astra PASS task_3576b0fee971. Merged at 9025298. Combined live verification pending.
 - 065 FE help filters — Neon ctx_ebb65a0c6eb9, red 2f6f305, candidate 6d146f4. Independent Astra review task_3ebb7654535d (ctx_149f540bf2c2) pending.
-- 066 FE session recap — Neon ctx_ae7f1e44b84e
+- 066 FE session recap — Neon ctx_ae7f1e44b84e. Approved only moving the mobile clipboard rejection setup after navigation in a separate test commit following eed8b01. Review the setup-only diff and use corrected test SHA for integrity checks. Awaiting results.
 
 - 2026-12-26 — [Codex workflow](../agents/astra-lead.md) updated for future work. Astra high on specs, Neon and Hydrogen on FE, Sol and Terra on BE, independent Astra review. R2 limit raised to five independent specs.
 - [R2 study space](R2-STUDY-SPACE.md) approved for implementation. Wave 1 run `run_0c7bdecce106` for 062–066. Base includes origin/main 5d71ff7. Handle every worker_done before memory updates. Independent of R1 insights.
