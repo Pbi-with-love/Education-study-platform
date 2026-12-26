@@ -268,10 +268,10 @@ test.describe('Spec 066: Session recap personal goals and copy unfinished goals'
     await installSummaryMocks(page);
     await login(page);
 
+    await page.goto('/sessions/session-long/summary');
     await page.evaluate(() => {
       window.__clipboardMode = 'reject';
     });
-    await page.goto('/sessions/session-long/summary');
     await expect(page.getByText('1 of 2 completed')).toBeVisible();
     await expect(page.getByText(LONG_UNBROKEN_GOAL)).toBeVisible();
 
