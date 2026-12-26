@@ -5,11 +5,17 @@ import { mentionIdsSchema, type GroupMessage, type Notification } from './http.t
 import type { Goal, ChatMessage, Participant, PomodoroState, UnlockedAchievement } from './http.ts';
 
 const status = z.enum(['coding', 'reading', 'stuck']);
+const studyPresenceSchema = z.object({
+  availability: z.enum(['focusing', 'available', 'need_help', 'break', 'away']),
+  activity: z.string().refine(value => !/\p{Cc}/u.test(value), 'Invalid activity.')
+    .trim().min(1).refine(value => value.length <= 80, 'Activity is too long.').optional(),
+});
 const phase = z.enum(['PROBLEM', 'DISCUSSION', 'SOLUTION', 'SUMMARY']);
 const cycleType = z.enum(['focus', 'short_break', 'long_break']);
 const reaction = z.enum(['👍', '🤯', '❓', '🔥', '💯']);
 
 export type ParticipantStatus = z.infer<typeof status>;
+export type StudyPresence = z.infer<typeof studyPresenceSchema>;
 export type RoomPhase = z.infer<typeof phase>;
 export type PomodoroCycleType = z.infer<typeof cycleType>;
 export type ReactionType = z.infer<typeof reaction>;
@@ -56,12 +62,13 @@ export const clientEventSchemas = {
     inviteCode: inputText().max(64).optional(),
     mediaState: z.object({ ...media, isScreenSharing: z.boolean() }).partial().optional(),
     status: status.optional(),
+    studyPresence: studyPresenceSchema.optional(),
     lurk: z.boolean().optional(),
   }),
   'room:leave': room.extend({ sessionId: id.nullish() }),
   'room:close': room,
   'room:phase:set': room.extend({ phase }),
-  'participant:status': room.extend({ status }),
+  'participant:status': room.extend({ status, studyPresence: studyPresenceSchema.optional() }),
   'participant:media': room.extend(media),
   'participant:screen-share': room.extend({ isScreenSharing: z.boolean() }),
   'chat:send': room.extend({

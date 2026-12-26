@@ -1,6 +1,6 @@
 import { describeError, type Logger } from '../../../platform/logger.ts';
 import type { Database } from '../../../platform/db.ts';
-import type { Participant, RoomSnapshot, ServerToClientEvents } from '@nexus/contracts';
+import type { Participant, RoomSnapshot, ServerToClientEvents, StudyPresence } from '@nexus/contracts';
 import { AppError, type Pipeline } from '../../../platform/pipeline.ts';
 import type { RoomSocket, RoomServer } from '../../../platform/socket.ts';
 import type { Departure, QuestionPorts, SessionService } from '../services/service.ts';
@@ -170,7 +170,7 @@ export function createSocketHandlers(
     pipe.on('room:leave', 'viewer', () => leave(socket, false));
     pipe.disconnect(() => leave(socket, true));
 
-    pipe.on('room:join', 'viewer', async ({ roomId, mediaState, lurk = false, status, inviteCode }, { user }) => {
+    pipe.on('room:join', 'viewer', async ({ roomId, mediaState, lurk = false, status, studyPresence, inviteCode }, { user }) => {
       if (socket.data.roomId !== roomId || socket.data.isLurker !== lurk) await leave(socket, false);
       const entry = await sessions.socketRoom(roomId, user.id, lurk, inviteCode);
       if (!socket.connected) return;
@@ -187,12 +187,11 @@ export function createSocketHandlers(
         if (!socket.connected) return;
         let seen = false;
         if (!lurk) {
-          const previous = connected(roomId).find((p) => p.userId === user.id);
           socket.data.participant ??= {
             socketId: socket.id, userId: user.id, username: user.username, displayName: user.display_name,
             avatarUrl: user.avatar_url || defaultAvatarUrl(user.id), headline: user.headline, level: user.level,
             isMicOn: !!mediaState?.isMicOn, isCameraOn: !!mediaState?.isCameraOn,
-            isScreenSharing: !!mediaState?.isScreenSharing, status: status ?? previous?.status ?? 'reading',
+            isScreenSharing: !!mediaState?.isScreenSharing, status: 'reading',
           };
           let confirmed = await sessions.confirm!(roomId, user.id, entry.sessionId!);
           ensureMember();
@@ -255,9 +254,12 @@ export function createSocketHandlers(
         }
         const { roster, messages, state, resolve, goals, questions } = result;
         const before = viewers(roomId);
+        if (!lurk) {
+          const previous = connected(roomId).find((p) => p.userId === user.id);
+          setStatus(roomId, user.id, status ?? previous?.status ?? 'reading', studyPresence ?? previous?.studyPresence);
+        }
         socket.data.ready = true;
         socket.data.sessionId = roster.sessionId;
-        if (!lurk && status) setStatus(roomId, user.id, status);
         announceViewers(roomId, before);
         const live = groupTiles(tabs(roomId), roster.stays, roster.roles);
         const snapshot: RoomSnapshot = {
@@ -275,7 +277,7 @@ export function createSocketHandlers(
           participants: participants.filter((p) => p.userId !== user.id),
           phase: snapshot.phase, pomodoroState: snapshot.timer,
         });
-        if (!lurk && (!repeated || status)) {
+        if (!lurk && (!repeated || status || studyPresence)) {
           const participant = live.participants.find((p) => p.userId === user.id)!;
           if (seen) io.to(roomId).emit('participant:updated', { roomId, participant });
           else socket.to(roomId).emit('participant:joined', { roomId, participant });
@@ -306,9 +308,9 @@ export function createSocketHandlers(
       await pomodoro.setPhase(roomId, phase);
       io.to(roomId).emit('room:phase:changed', { roomId, phase });
     });
-    pipe.on('participant:status', 'member', async ({ status }, { roomId, user }) => {
-      setStatus(roomId, user.id, status);
-      io.to(roomId).emit('participant:status', { roomId, socketId: socket.id, userId: user.id, status });
+    pipe.on('participant:status', 'member', async ({ status, studyPresence }, { roomId, user }) => {
+      const legacyStatus = setStatus(roomId, user.id, status, studyPresence);
+      io.to(roomId).emit('participant:status', { roomId, socketId: socket.id, userId: user.id, status: legacyStatus });
       await memberChanged(roomId, user.id);
     });
     pipe.on('participant:media', 'member', async ({ isMicOn, isCameraOn }, { roomId, user }) => {
@@ -327,9 +329,16 @@ export function createSocketHandlers(
     registerSignaling(socket, pipe);
   }
 
-  function setStatus(roomId: string, userId: string, status: Participant['status']) {
-    for (const { data } of members(roomId))
-      if (data.participant?.userId === userId) data.participant.status = status;
+  function setStatus(roomId: string, userId: string, status: Participant['status'], studyPresence?: StudyPresence) {
+    const legacyStatus = !studyPresence ? status : studyPresence.availability === 'need_help' ? 'stuck'
+      : studyPresence.activity === 'Coding' ? 'coding' : 'reading';
+    for (const { data: { participant } } of members(roomId)) {
+      if (participant?.userId !== userId) continue;
+      participant.status = legacyStatus;
+      if (studyPresence) participant.studyPresence = studyPresence;
+      else delete participant.studyPresence;
+    }
+    return legacyStatus;
   }
 
   return {
