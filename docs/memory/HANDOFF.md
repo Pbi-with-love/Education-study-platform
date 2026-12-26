@@ -1,15 +1,13 @@
 # Handover: what is left, in order
 Writer: the lead of the moment (Claude Opus or Astra). A new lead starts here. How to work: `docs/agents/astra-lead.md` (Codex flow) or `CLAUDE.md`.
 
-## State — R2 Wave 2 waiting on Neon quota
-User requires waiting for Neon to resume before continuing. No substitute FE agent or new work while blocked.
-Keep all five current specs (068–072) running through completion. From Wave 3 onward, run at most three specs concurrently per wave.
-Run run_0c8bf66d9b39, base a858a1d. Handle every worker_done before memory updates. Independent Astra review, merge, combined suites and live checks. Close owned browsers after every run.
+## State — R2 Wave 2 resumed after quota recovery
+Run run_0c8bf66d9b39, base a858a1d. Finish current wave, then at most three specs per wave. Handle worker_done before memory updates. Independent Astra review, merge, combined suites and live checks. Close owned browsers after every run. On quota exhaustion wait for Neon.
 - 068 private plan BE independent PASS at 1d6a4d8, merged e7d0570. Migration 0029 local only. Live integration awaits 069.
-- 069 Neon ctx_4eaa54486573 paused on Antigravity quota msg_rest_ba60cfcd9570e1b52ca44245. Reset 2026-12-26 21:10:10 UTC. One-time automation Automation_3f28d7d53b748191aa776a165d02eed6 for 23:12 Helsinki to resume 069 only if still blocked. Reuse ../069-fe-private-plan with uncommitted Dashboard, study-plan/ and studyPlanService.ts. Do not reset. Neon amended 37c3a06 to ff61960 despite separate-commit instruction. Original retained locally in refs/orca/audit/069-original-red. Audit mock changes vs original, confirm frozen tests, run outstanding checks and require independent review.
-- 070 collapse people panel Neon ctx_28528440549a quota paused after red 10f6f6a. Preserve uncommitted changes in ../070-fe-fold-people. No CLI browsers or listener on 3170. Reset 21:26:52 UTC. Automation_bc7016e366a481919ca24594eca695f9 at 23:29 Helsinki for 070, 071 and 072 if still blocked.
-- 071 room question search Neon ctx_dfc741692c87, red 6170724, candidate fa94027. Astra FAIL msg_7ae13e24d67a. Fix dispatch ctx_a3d7a6bf952b quota paused. Greek ΚΟΣ must match ΚΟΣΜΟΣ in both fields and focus reveal. Review only the fix after Neon resumes.
-- 072 exam sprint timers Neon ctx_9a58eddceab0 quota paused after red e82366a. Preserve uncommitted RoomHeader.tsx and constants.ts. Both 071 and 072 reset 21:26:51 UTC.
+- 069 private plan Dashboard — previous dispatch ctx_4eaa54486573 stopped at stale quota dialog. Same task task_9fb58c3ad4e7 retried with Neon ctx_2c1fad0f7435 on original worktree. Uncommitted work preserved. Audit approved auth fixture changes from 37c3a06 (refs/orca/audit/069-original-red) to amended baseline ff61960. No more amends.
+- 070 collapse people panel — Neon ctx_28528440549a resumed. Approved only four selector corrections after 10f6f6a in separate test commit (msg_07f15a7cc227). Verify assertions preserved.
+- 071 room question search — Neon ctx_a3d7a6bf952b resumed. Original red 6170724, Astra FAIL fa94027 msg_7ae13e24d67a. Review only Unicode sigma fix and added regression.
+- 072 exam sprint timers — Neon ctx_9a58eddceab0 resumed from red e82366a. Await visual verification and report.
 
 ## Wave 1 results
 062–067 merged. FE 1645 units, build, typecheck and lint passed. 3e33df4 independent PASS merged 77102b1. Full E2E 176 passed, 100 skipped, 2 timeouts. Targeted verification msg_77f8447d2204 passed 15/15 at original limits with retries off. No single clean full run. Browser cleanup confirmed.

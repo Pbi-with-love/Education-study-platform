@@ -20,6 +20,7 @@ Keep collapse local to the current room view. Preserve mounted state. No global 
 
 ## Scope
 - May edit: frontend/src/features/room/components/ActiveRoomView.tsx, frontend/src/features/room/components/ParticipantsSidebar.tsx, frontend/src/features/room/components/focus/PeopleToggle.tsx, frontend/tests/room/r2-070.test.tsx and frontend/e2e/r2-070.spec.ts.
+- Approved test-only correction after 10f6f6a in the two scoped tests. Match Turn camera on, Manage room, Actions for Maya Chen and the intended fixture room Rejoin button. Preserve all assertions and commit separately before feature code.
 - Must not touch: sibling paths, existing tests, lockfiles, shared configs or unrelated features.
 
 ## Tests

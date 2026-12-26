@@ -3,7 +3,8 @@
 Topic: Education Online
 
 ## In progress
-- Wait for Neon per user. 069–072 quota paused. Resume attempts scheduled 23:12 (069) and 23:29 (070–072) Helsinki. 071 failed Unicode prefix review, no fix yet. No CLI browsers open.
+- Wave 2 resumed on user request. 069 restarted on same task and worktree, 070 approved selector-only corrections, 071 Unicode regression, 072 visual verification.
+- Earlier 069–072 quota pause. Resume attempts scheduled 23:12 (069) and 23:29 (070–072) Helsinki. 071 failed Unicode prefix review, no fix yet. No CLI browsers open.
 - 071 at fa94027 — Neon reports 1653 units and 2 focused E2E passed, lint and typechecks clean. Astra found the Greek sigma prefix issue.
 - 068 merged e7d0570 after independent PASS with 134 contracts and 53 backend tests. 069 paused on quota before feature commit. Scheduled resume after reset, see HANDOFF.
 - 069 — Refresh mock authenticated B before login. Approved fixture ordering correction only. Awaiting rerun.
