@@ -87,7 +87,7 @@ test.describe('Spec 070: Collapsible people sidebar on desktop', () => {
 
     // Call & moderation controls stay reachable
     await expect(page.getByRole('button', { name: /^Unmute microphone/i })).toBeVisible();
-    await expect(page.getByRole('button', { name: /^Manage$/i })).toBeVisible();
+    await expect(page.getByRole('button', { name: /^Manage room$/i })).toBeVisible();
     await assertClean(page, '1440 people collapsed');
 
     // Restore via keyboard Space and confirm drafts preserved
@@ -163,7 +163,7 @@ test.describe('Spec 070: Collapsible people sidebar on desktop', () => {
     // Tap People -> People sidebar becomes visible and usable
     await mobileNav.getByRole('button', { name: /^People$/i }).click();
     await expect(peoplePanel).toBeVisible();
-    await expect(page.getByRole('button', { name: /More actions for Maya Chen/i })).toBeVisible();
+    await expect(page.getByRole('button', { name: /^Actions for Maya Chen$/i })).toBeVisible();
     await assertClean(page, '375 mobile people');
 
     // Tap Video -> Video becomes visible and People hides

@@ -215,8 +215,9 @@ describe('spec 070: Desktop collapsible people sidebar', () => {
     // Leave room 1 and enter room 2
     await user.click(screen.getByRole('button', { name: /^Leave$/i }));
     await user.click(await screen.findByRole('button', { name: /Back to rooms/i }));
+    const continueHeading = await screen.findByRole('heading', { name: fixtureHistoryRoom.title });
     await user.click(
-      await screen.findByRole('button', { name: new RegExp(`Enter ${fixtureHistoryRoom.title}|Rejoin`, 'i') }),
+      within(continueHeading.closest('section')!).getByRole('button', { name: /^Rejoin$/i }),
     );
     const joinBtn = screen.queryByRole('button', { name: /^Join room$/i });
     if (joinBtn) {
@@ -259,15 +260,15 @@ describe('spec 070: Desktop collapsible people sidebar', () => {
 
     // Call controls & host Manage remain reachable while collapsed
     expect(screen.getByRole('button', { name: /^Unmute microphone/i })).toBeEnabled();
-    expect(screen.getByRole('button', { name: /^Turn on camera/i })).toBeEnabled();
-    expect(screen.getByRole('button', { name: /^Manage$/i })).toBeEnabled();
+    expect(screen.getByRole('button', { name: /^Turn camera on$/i })).toBeEnabled();
+    expect(screen.getByRole('button', { name: /^Manage room$/i })).toBeEnabled();
     expect(screen.getByRole('button', { name: /^Leave$/i })).toBeEnabled();
 
     // Mobile People tab restores sidebar visibility and removes inert
     await user.click(mobileTab('People', false));
     expect(mobileTab('People', true)).toBeInTheDocument();
     expect(document.getElementById(PEOPLE_PANEL_ID)).not.toHaveAttribute('inert');
-    expect(screen.getByRole('button', { name: /More actions for Maya Chen/i })).toBeEnabled();
+    expect(screen.getByRole('button', { name: /^Actions for Maya Chen$/i })).toBeEnabled();
 
     // Switching back to Video works cleanly
     await user.click(mobileTab('Video', false));
