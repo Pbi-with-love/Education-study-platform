@@ -4,7 +4,7 @@ Topic: Education Online
 
 ## In progress
 - 066 — Confirmed navigation resets the clipboard mock. Approved setup-only correction msg_88b9c1f42e6c, assertions unchanged. Verification pending.
-- 065 at 6d146f4 — Neon reports 1626/1626 units, 2/2 focused e2e, lint and typechecks clean. Five screenshots in ../065-fe-help-filters/artifacts/screenshots/065/. Astra review pending.
+- 065 at 6d146f4 — Neon reports 1626/1626 units, 2/2 focused e2e, lint and typechecks clean. Five screenshots in ../065-fe-help-filters/artifacts/screenshots/065/. Astra reproduced lost answer drafts on filter switches. FAIL sent to Neon, fix pending.
 - 064 at 0a02c94 — Neon reports 1624/1624 units, 2/2 focused e2e, lint and typechecks clean. Six screenshots in ../064-fe-plan-order/artifacts/screenshots/064/. Independent Astra PASS, 4 units and 2 e2e rerun, keyboard and touch verified at 375px. Merged at 9025298. Combined live check pending.
 - 062 at 5938455 — Terra verified contracts 131/131 and backend 16/16, lint and typechecks clean. Independent Astra PASS with matching rerun. Merged at 7f2cc04. Live check awaits 063.
 - R2 wave 1 authorised 2026-12-26, five parallel specs 062–066 dispatched from cd4b34b, all accepted by Orca. Separate from R1 insight totals.

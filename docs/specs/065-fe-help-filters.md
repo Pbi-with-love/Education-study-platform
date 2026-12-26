@@ -11,6 +11,7 @@ reads: [docs/memory/CONVENTIONS.md, docs/memory/CONTRACTS.md, docs/memory/ARCHIT
 Make the Help section of the future board usable today by separating open and resolved room questions.
 
 ## Acceptance criteria
+- [ ] Preserve unsent answer drafts per question through filter changes, empty results and live resolution. Clear on successful send. Keep drafts isolated by room and user.
 - [ ] Inside QuestionsPanel provide accessible All, Open and Resolved filters with live counts. Default All. Use acceptedAnswer to classify and keep existing ordering within each set. Distinguish no questions from no matches.
 - [ ] Incoming updates and resolution must refresh counts and results. A focus request for a hidden question reveals and focuses it, without repeatedly resetting user selection. Preserve ask draft, votes, anonymity, answer history and lurker limits.
 - [ ] Keep current Questions navigation and moderation. No new post types, fabricated content, persistence or server calls.
@@ -20,11 +21,11 @@ Use the existing session lifecycle and UI patterns. Keep changes incremental and
 
 
 ## Scope
-- May edit: frontend/src/features/room/components/questions/, frontend/tests/room/r2-065.test.tsx and frontend/e2e/r2-065.spec.ts.
+- May edit: frontend/src/features/room/components/questions/, frontend/tests/room/r2-065.test.tsx, frontend/tests/room/r2-065-drafts.test.tsx and frontend/e2e/r2-065.spec.ts.
 - Must not touch: sibling specs, other areas, shared config, lockfiles, existing snapshots or unrelated tests.
 
 ## Tests
-Commit test(065) red first covering each criterion in frontend/tests/room/r2-065.test.tsx and frontend/e2e/r2-065.spec.ts. Record expected failures. Preserve all tests from then on. Implement, verify and commit feat(065) separately.
+Commit test(065) red first covering each criterion in frontend/tests/room/r2-065.test.tsx, frontend/tests/room/r2-065-drafts.test.tsx and frontend/e2e/r2-065.spec.ts. Record expected failures. Preserve all tests from then on. Implement, verify and commit feat(065) separately.
 
 ## Contract changes
 None.
@@ -37,7 +38,7 @@ None blocking.
 
 ## Commands
 - From root in every shell: `export E2E_ORIGIN=http://127.0.0.1:3165`. Generate untracked config only: `sed 's/3100/3165/g' frontend/playwright.config.ts > frontend/playwright.065.config.ts`. Check port first. Use isolated mocked fixtures. Stop manual Vite before Playwright suite.
-- Test: `bash scripts/heavy.sh npm test -w frontend -- tests/room/r2-065.test.tsx --maxWorkers=2 && bash scripts/heavy.sh npm run typecheck -w frontend && bash scripts/heavy.sh npm run lint -w frontend && HEAVY_ALONE=1 bash scripts/heavy.sh npm run test:e2e -w frontend -- --config playwright.065.config.ts e2e/r2-065.spec.ts`
+- Test: `bash scripts/heavy.sh npm test -w frontend -- tests/room/r2-065.test.tsx tests/room/r2-065-drafts.test.tsx --maxWorkers=2 && bash scripts/heavy.sh npm run typecheck -w frontend && bash scripts/heavy.sh npm run lint -w frontend && HEAVY_ALONE=1 bash scripts/heavy.sh npm run test:e2e -w frontend -- --config playwright.065.config.ts e2e/r2-065.spec.ts`
 - Neon full unit gate: `HEAVY_ALONE=1 bash scripts/heavy.sh npm test -w frontend -- --maxWorkers=2`. Full combined e2e and build after integration.
 - Run: `cd frontend && VITE_API_BASE_URL=http://127.0.0.1:4999 npx vite --host 127.0.0.1 --port 3165 --strictPort`
 
