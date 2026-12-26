@@ -3,7 +3,7 @@
 Topic: Education Online
 
 ## In progress
-- 072 at 3c74371 — Neon reports 1649 units, 3 focused E2E, lint and typechecks passed, browser cleanup confirmed. Legacy Pomodoro count and touch-target test follow-up pending before review.
+- 072 at 3c74371 — Neon reports 1649 units, 3 focused E2E, lint and typechecks passed, browser cleanup confirmed. Legacy Pomodoro test corrected in 4bc8641. Both E2E files passed 6/6, lint and typechecks clean, browser closed. Independent Astra review pending.
 - Wave 2 resumed on user request. 069 restarted on same task and worktree, 070 approved selector-only corrections, 071 Unicode regression, 072 visual verification.
 - Earlier 069–072 quota pause. Resume attempts scheduled 23:12 (069) and 23:29 (070–072) Helsinki. 071 failed Unicode prefix review, no fix yet. No CLI browsers open.
 - 071 at fa94027 — Neon reports 1653 units and 2 focused E2E passed, lint and typechecks clean. Astra found the Greek sigma prefix issue.
