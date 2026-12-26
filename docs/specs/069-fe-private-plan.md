@@ -11,6 +11,8 @@ reads: [docs/memory/CONVENTIONS.md, docs/memory/CONTRACTS.md, docs/memory/ARCHIT
 Give learners a private, ordered plan on Dashboard that persists independently of shared session goals.
 
 ## Acceptance criteria
+- [ ] Never send an offline queued save from A with B credentials after a direct account switch. Verify zero such HTTP requests. Ignore stale versions and owner/session responses. A delayed GET cannot undo a confirmed save.
+- [ ] Prevent edits during pending writes or reloads, or retain newer edits. Keep the draft and conflict warning when reload fails. Match 068 validation including Cc, Zl and Zp.
 - [ ] Offer a compact My study plan entry, visibly private. Load on intentional open for authenticated users. Support adding, editing, removing, moving up/down, checking and reopening tasks, selecting one unfinished current task or none. Preserve stable IDs. Completing or removing the current item clears currentId.
 - [ ] Use the 068/069 contract and existing http and TanStack Query conventions. Use account-scoped cache keys. Provide explicit Save and Cancel, disable duplicate writes, preserve drafts on errors, and never let late loads or account switches leak or overwrite data. On 409 retain draft and offer deliberate reload with clear discard warning. No background overwrite.
 - [ ] Show accessible loading, retry, empty, saved and maximum states. Validate text and item limits. No local persistence, analytics payload, automatic sharing or room changes. Keep current Dashboard actions usable.
@@ -21,6 +23,7 @@ Use structural response types compatible with 068 until integration. No unsafe c
 ## Scope
 - May edit: frontend/src/pages/Dashboard.tsx, frontend/src/features/study-plan/, frontend/src/services/studyPlanService.ts, frontend/tests/room/r2-069.test.tsx and frontend/e2e/r2-069.spec.ts.
 - Approved test-only correction after 37c3a06 in frontend/e2e/r2-069.spec.ts. Keep refresh signed out until account B signs in and wait for login completion before navigation. Preserve logout, login and all isolation assertions. Commit separately and freeze the corrected baseline.
+- Approved after 7386fd7 for review regressions only, add frontend/tests/room/r2-069-races.test.tsx and frontend/e2e/r2-069-races.spec.ts. Freeze original tests and run both new files alongside the originals.
 - Must not touch: sibling paths, existing tests, lockfiles, shared configs or unrelated features.
 
 ## Tests
