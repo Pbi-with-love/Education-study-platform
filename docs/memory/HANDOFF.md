@@ -2,8 +2,9 @@
 Writer: the lead of the moment (Claude Opus or Astra). A new lead starts here. How to work: `docs/agents/astra-lead.md` (Codex flow) or `CLAUDE.md`.
 
 ## State (2026-12-26): GOAL REACHED, STOPPED
+- 2026-12-26 — [Codex workflow](../agents/astra-lead.md) updated for future work. Astra high on specs, Neon and Hydrogen on FE, Sol and Terra on BE, independent Astra review. No worker started.
 - [R2 study space](R2-STUDY-SPACE.md) saved for discussion. Wait for the user before starting any work. Independent of R1 insights.
-- **27 of 34 insights are complete, merged and seen live. The user's stop is reached: start no spec, round or worker until the user says so.** Claude Opus is the lead (`CLAUDE.md`, "Now"); nothing is running.
+- **27 of 34 insights are complete, merged and seen live. The user's stop is reached: start no spec, round or worker until the user says so.** The Claude round is complete.
 - Before the R2 memory update, `Pbi-with-love/r1-foundation` and `origin/main` both pointed to 5d71ff7 (includes 061). Production deployment remains unverified. All specs up to 060 are merged (048 f5668a4, 053 828dc09, 054 e995382 and 94e76e4, 060 de58de0).
 - Last results: typecheck, lint and build pass; contracts 126 of 126; frontend units 1620 of 1620; backend 1373 of 1373 (at 381ae48, unchanged since). Last whole e2e run: 162 passed, 100 skipped, 3 failed; repaired, see task 1 for the newest run.
 - Live check of 048, 053, 054 and 060: no fault. Set by SQL there and so not seen live: focus time from a real timer, the end of a 7-day challenge, the surprise draw.

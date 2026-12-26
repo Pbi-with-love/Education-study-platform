@@ -79,13 +79,13 @@ A worker reads only its spec, the spec's `reads:` files and its area rules. Work
 - Codex or Antigravity out (5-hour or weekly limit): Claude takes over at once, without asking, in the same worktree from the last commit. BE: `claude-sonnet-5-6` builds. FE: Opus 5.6 medium designs if there is no design note yet, `claude-sonnet-5-6` builds. Review stays with `reviewer`. New specs go back to Codex or Antigravity when their limit is reset.
 - Claude out too: pause. Everything stays committed (`wip(NNN)`), and work goes on after the reset.
 
-## Codex flow: Astra leads, Sol builds (user rule, 2026-12-25)
-- Backup for all Opus work: `gpt-6.3-astra` medium plans, writes specs and design notes and reviews; `gpt-6.2-sol` medium writes tests and code and runs the tests; a new Astra session reviews. Procedure: `docs/agents/astra-lead.md`.
+## Codex flow (2026-12-26)
+- When Astra leads, Astra high uses `brainstorming` for both areas. Neon designs and coordinates Hydrogen for FE. Sol owns BE TDD and implementation, Terra verifies, and a fresh Astra reviews each area. Procedure: `docs/agents/astra-lead.md`.
 - When Claude runs out, or the user says so: bring `docs/memory/HANDOFF.md` up to date, commit, and stop. The user starts Astra with the command in that file. Never two leads at once.
 - `docs/memory/HANDOFF.md` is the one list of what is left. Keep it current after every merge, not only at a handover.
 
-## Now: Claude leads, Codex builds, until 27 insights (user rule, 2026-12-25 17:3x; wins over every flow above)
-- Opus 5.6 medium (this session, `spec-writer`) thinks and writes the specs with the design in them. Codex `gpt-6.2-sol` medium writes tests and code, backend AND frontend, by `docs/agents/astra-lead.md` section "Sol". `reviewer` (Opus) reviews, `shipper` merges. Codex out: `claude-sonnet-5-6` goes on in the same worktree.
+## Historical Claude-led round through 27 insights (completed 2026-12-25)
+During that round Opus wrote specs and Sol built both areas. The Codex workflow above applies to future Astra-led work.
 - **Stop at 27 insights** (048, 053, 054 merged and seen live). Then no new spec, round or worker until the user says so.
 - Reached 2026-12-25 (27 of 34). The user then approved one more round: spec 061, folders inside the backend modules. After its merge: stop again.
 - Astra leads again only when the user says so or Claude runs out; then the section above applies.

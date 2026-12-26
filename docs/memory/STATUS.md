@@ -3,6 +3,7 @@
 Topic: Education Online
 
 ## In progress
+- 2026-12-26 — Updated Codex workflow and FE design checks. Documentation only, no live dispatch.
 - 2026-12-26 — [R2 product direction](R2-STUDY-SPACE.md) recorded only. No specs or workers started. Insights remain 27/34.
 - 2026-12-25: 061 (backend module folders `routes/`, `services/`, `repositories/`, `policies/`, `cache/`; four long files split, no behaviour change) merged at 8c01700. Insights stay 27 of 34.
 - 2026-12-25: live integration check of 048, 053, 054 and 060 (with 059) passed at 53a6606: real backend, local database, accounts in separate browser contexts, 1440 and 375; screenshots in `artifacts/screenshots/integrate-8/`. Weekly time, challenge end, ranking sessions, account age, achievements and found items were set by SQL; no real focus timer was completed. No product fault found. Insights S15, E7, S8, S5, S9, E8 and E20 are now complete: **27 of 34**. E7 is counted without audience voting and AI judging (not built).
