@@ -3,6 +3,7 @@
 Topic: Education Online
 
 ## In progress
+- R2 062–067 primary live flows passed on b11e518 with real local services and isolated accounts. Verified multi-tab clearing, solo recovery, goal order after reload, answer drafts and personal recap clipboard fallback. Extra all-complete scenario timed out on a checkbox. Browser and test servers closed. Full BE and desktop E2E follow-up pending.
 - Browser cleanup required after every run, including failure. No CLI session open at check across workspaces. Disk had 2.7 GiB available.
 - 067 Astra PASS, merged b11e518. Combined FE units 1645/1645, build, typecheck and lint passed. E2E 173 passed, 100 skipped, 1 desktop interaction timeout under investigation. BE full checks and live integration dispatched.
 - 063 merged de3d2dd after independent PASS (59 focused units, 3 Chromium tests using mocks). Combined FE verification dispatched. R2 continues five specs per wave after successful integration.

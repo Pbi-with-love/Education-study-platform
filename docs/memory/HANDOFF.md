@@ -3,17 +3,17 @@ Writer: the lead of the moment (Claude Opus or Astra). A new lead starts here. H
 
 ## State (2026-12-26) — R2 wave 1 dispatched
 User requires Chrome cleanup after every test run. Both active browser workers notified. Verify owned sessions are closed before the next wave. Check free disk before creating new worktrees.
-Run run_0c7bdecce106. 062–067 merged through b11e518. Integration in progress.
+Run run_0c7bdecce106. 062–067 merged through b11e518. Primary live flows passed. Full BE and desktop E2E follow-up outstanding.
 - FE de3d2dd (067 only changed backend) — 1645 units, build, typecheck and lint passed. E2E 173 passed, 100 skipped, 1440 interaction sweep timeout. Neon ctx_cfcc8f7f2a6c diagnosing on 3168. Review any test correction independently before merge.
 - BE full checks b11e518 — Sol ctx_c1724ed49823, Redis 6470.
-- Real local integration b11e518 — Neon ctx_ba28899a0329 on 3171/4171, Redis 6471. Verify evidence including tab clearing and solo recovery.
+- Real local integration b11e518 — PASS msg_d12aeea63918 including modern and legacy clears and solo recovery. Eight screenshots in ../r2-wave1-live-check/artifacts/screenshots/integrate-r2-wave1/. Extra all-complete live scenario timed out locating a second-room checkbox. Playwright CLI empty, ports 3171/4171/6471 closed.
 User authorised continuing R2 automatically after successful integration, five independent specs per wave starting at 068. Resolve failures before the next wave.
 - 067 BE rejoin — Base 50492b7, red 7c6b99f, production fix 2d42685, observer synchronization correction 37d9bef verified by Terra. Astra PASS task_e45c3ce0fc66, merged b11e518. Decision B msg_7a9e86e352d4. Another ready same-member tab wins, even after legacy clear. Keep solo reconnect. Verify both 063 and 067 together live.
-- 062 BE presence — Sol ctx_7c54dbbe9665, red 464990f, candidate 5938455 verified by Terra. Independent Astra PASS task_b181342d063a. Merged at 7f2cc04. Check 063 against merged contracts before live integration.
-- 063 FE presence — Neon ctx_a6b535a725f0, red 821b49d, approved legacy label correction 0bdf8df, candidate 7fc096c. Astra FAIL task_bd6f6428ca8b. Neon added rejoin tests 50b11cc and typed emit fix 60c3aa1. Astra fix-only PASS task_cad97354cb40. Merged de3d2dd. Requires 067 server precedence for live checks.
-- 064 FE plan order — Neon ctx_28da558e8204, red 5f6fb5a, candidate 0a02c94. Independent Astra PASS task_3576b0fee971. Merged at 9025298. Combined live verification pending.
+- 062 BE presence — Sol ctx_7c54dbbe9665, red 464990f, candidate 5938455 verified by Terra. Independent Astra PASS task_b181342d063a. Merged at 7f2cc04. Verified live with 063 and 067.
+- 063 FE presence — Neon ctx_a6b535a725f0, red 821b49d, approved legacy label correction 0bdf8df, candidate 7fc096c. Astra FAIL task_bd6f6428ca8b. Neon added rejoin tests 50b11cc and typed emit fix 60c3aa1. Astra fix-only PASS task_cad97354cb40. Merged de3d2dd. Live precedence verified.
+- 064 FE plan order — Neon ctx_28da558e8204, red 5f6fb5a, candidate 0a02c94. Independent Astra PASS task_3576b0fee971. Merged at 9025298. Primary live flow passed.
 - 065 FE help filters — original red 2f6f305, FAIL 6d146f4 lost unsent answers. Neon ctx_6d315520a487 added regression f571a7a5 and fix a76e7b7. Astra fix-only PASS task_b8f2e58b3b54. Merged ce2f3d9.
-- 066 FE session recap — Neon ctx_ae7f1e44b84e, initial red eed8b01, corrected baseline 72555a6 (approved clipboard setup move only), candidate 26fa81a. Independent Astra PASS task_57ad9ec2cb51. Merged at d097b43. Combined live verification pending.
+- 066 FE session recap — Neon ctx_ae7f1e44b84e, initial red eed8b01, corrected baseline 72555a6 (approved clipboard setup move only), candidate 26fa81a. Independent Astra PASS task_57ad9ec2cb51. Merged at d097b43. Primary live flow passed.
 
 - 2026-12-26 — [Codex workflow](../agents/astra-lead.md) updated for future work. Astra high on specs, Neon and Hydrogen on FE, Sol and Terra on BE, independent Astra review. R2 limit raised to five independent specs.
 - [R2 study space](R2-STUDY-SPACE.md) approved for implementation. Wave 1 run `run_0c7bdecce106` for 062–066. Base includes origin/main 5d71ff7. Handle every worker_done before memory updates. Independent of R1 insights.
