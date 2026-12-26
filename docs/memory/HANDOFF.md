@@ -2,7 +2,8 @@
 Writer: the lead of the moment (Claude Opus or Astra). A new lead starts here. How to work: `docs/agents/astra-lead.md` (Codex flow) or `CLAUDE.md`.
 
 ## State (2026-12-26) — R2 wave 1 dispatched
-Run run_0c7bdecce106 from cd4b34b. Merged 062, 064, 065, 066. 063 returned to Neon. After merge run combined suites and live integration including 062/063.
+Run run_0c7bdecce106 from cd4b34b. Merged 062, 064, 065, 066. 063 FE fix and 067 BE follow-up in parallel. After merge run combined suites and live integration including 062/063.
+- 067 BE rejoin — Sol ctx_ecedb499a228 task_b73c23dcdc05 from 50492b7. Decision B msg_7a9e86e352d4. Another ready same-member tab wins, even after legacy clear. Keep solo reconnect. Verify both 063 and 067 together live.
 - 062 BE presence — Sol ctx_7c54dbbe9665, red 464990f, candidate 5938455 verified by Terra. Independent Astra PASS task_b181342d063a. Merged at 7f2cc04. Check 063 against merged contracts before live integration.
 - 063 FE presence — Neon ctx_a6b535a725f0, red 821b49d, approved legacy label correction 0bdf8df, candidate 7fc096c. Astra FAIL task_bd6f6428ca8b. Neon ctx_3ca8b7639863 task_5654e92fb0d0 fixing stale activity on reconnect and unsafe join cast. Review fix only, check server precedence and solo recovery.
 - 064 FE plan order — Neon ctx_28da558e8204, red 5f6fb5a, candidate 0a02c94. Independent Astra PASS task_3576b0fee971. Merged at 9025298. Combined live verification pending.
@@ -31,4 +32,4 @@ Run run_0c7bdecce106 from cd4b34b. Merged 062, 064, 065, 066. 063 returned to Ne
 - Defaults in use until the user says otherwise: silent viewers see video; old messages stay without a name after an account is deleted; deleting a group deletes its open reports; 041's text "nobody else sees it" is not true for a note shared with the group.
 
 ## Numbers
-Next free migration 0029, next free spec 067 (062–066 reserved for R2).
+Next free migration 0029, next free spec 068.
