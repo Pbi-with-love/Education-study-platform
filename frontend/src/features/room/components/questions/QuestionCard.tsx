@@ -30,6 +30,8 @@ interface QuestionCardProps {
   onVote: (questionId: string, vote: boolean) => void;
   onAcceptAnswer: (questionId: string, messageId: string) => void;
   onSendAnswer: (questionId: string, body: string) => boolean;
+  answerDraft?: string;
+  onAnswerDraftChange?: (value: string) => void;
   onRetryMessage: (clientMessageId: string) => void;
   onDeleteMessage: (clientMessageId: string) => void;
   cardRef?: (el: HTMLElement | null) => void;
@@ -74,6 +76,8 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
   onVote,
   onAcceptAnswer,
   onSendAnswer,
+  answerDraft,
+  onAnswerDraftChange,
   onRetryMessage,
   onDeleteMessage,
   cardRef,
@@ -190,6 +194,8 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
             chatLocked={chatLocked}
             onAcceptAnswer={onAcceptAnswer}
             onSendAnswer={onSendAnswer}
+            answerDraft={answerDraft}
+            onAnswerDraftChange={onAnswerDraftChange}
             onRetryMessage={onRetryMessage}
             onDeleteMessage={onDeleteMessage}
             onRestoreFocus={() => localAnswersBtnRef.current?.focus()}

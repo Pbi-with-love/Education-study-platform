@@ -100,11 +100,59 @@ export const QuestionsPanel: React.FC<QuestionsPanelProps> = ({
 }) => {
   const [filter, setFilter] = useState<QuestionFilter>('all');
   const [pendingFocusId, setPendingFocusId] = useState<string | null>(null);
+  const userScope = currentUserId ?? selfName;
+  const [draftState, setDraftState] = useState<{
+    scope: string;
+    byQuestionId: Record<string, string>;
+  }>(() => ({ scope: userScope, byQuestionId: {} }));
+  const activeDrafts = draftState.scope === userScope ? draftState.byQuestionId : {};
   const [votingIds, setVotingIds] = useState<ReadonlySet<string>>(() => new Set());
   const votingIdsRef = useRef<Set<string>>(new Set());
   const lastHandledFocusSeqRef = useRef<number | null>(null);
   const cardRefs = useRef<Record<string, HTMLElement | null>>({});
   const answersButtonRefs = useRef<Record<string, HTMLButtonElement | null>>({});
+
+  useEffect(() => {
+    const validIds = new Set(questions.map((q) => q.id));
+    setDraftState((prev) => {
+      if (prev.scope !== userScope) {
+        return { scope: userScope, byQuestionId: {} };
+      }
+      const keys = Object.keys(prev.byQuestionId);
+      const hasStale = keys.some((id) => !validIds.has(id));
+      if (!hasStale) {
+        return prev;
+      }
+      const nextByQuestionId: Record<string, string> = {};
+      for (const id of keys) {
+        if (validIds.has(id)) {
+          nextByQuestionId[id] = prev.byQuestionId[id];
+        }
+      }
+      return { scope: prev.scope, byQuestionId: nextByQuestionId };
+    });
+  }, [userScope, questions]);
+
+  function handleAnswerDraftChange(questionId: string, value: string): void {
+    setDraftState((prev) => {
+      const base = prev.scope === userScope ? prev.byQuestionId : {};
+      if (value === '') {
+        if (!(questionId in base) && prev.scope === userScope) {
+          return prev;
+        }
+        const next = { ...base };
+        delete next[questionId];
+        return { scope: userScope, byQuestionId: next };
+      }
+      if (prev.scope === userScope && base[questionId] === value) {
+        return prev;
+      }
+      return {
+        scope: userScope,
+        byQuestionId: { ...base, [questionId]: value },
+      };
+    });
+  }
 
   const sortedQuestions = useMemo(() => sortQuestions(questions), [questions]);
   const openQuestions = useMemo(
@@ -270,6 +318,8 @@ export const QuestionsPanel: React.FC<QuestionsPanelProps> = ({
                   onVote={(id, vote) => void handleVote(id, vote)}
                   onAcceptAnswer={(qId, msgId) => void onAcceptAnswer(qId, msgId)}
                   onSendAnswer={onSendAnswer}
+                  answerDraft={activeDrafts[question.id] ?? ''}
+                  onAnswerDraftChange={(value) => handleAnswerDraftChange(question.id, value)}
                   onRetryMessage={onRetryMessage}
                   onDeleteMessage={onDeleteMessage}
                   cardRef={(el) => {
