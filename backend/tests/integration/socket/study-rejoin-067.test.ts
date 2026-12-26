@@ -20,6 +20,23 @@ function member(snapshot: RoomSnapshot, userId: string) {
   return tile!;
 }
 
+async function changePresence(
+  socket: Socket, observer: Socket, ids: { roomId: string }, userId: string, change: object, expected: object,
+) {
+  const updates = vi.fn<(update: { roomId: string; participant: LiveParticipant }) => void>();
+  observer.on('participant:updated', updates);
+  try {
+    expect(await send(socket, 'participant:status', { ...ids, ...change })).toMatchObject({ ok: true });
+    await vi.waitFor(() => {
+      expect(updates.mock.calls.map(([update]) => ({
+        roomId: update.roomId, userId: update.participant.userId, ...presence(update.participant),
+      }))).toContainEqual({ roomId: ids.roomId, userId, ...expected });
+    });
+  } finally {
+    observer.off('participant:updated', updates);
+  }
+}
+
 async function disconnect(socket: Socket, observer: Socket, userId: string) {
   const update = waitFor<{ participant: LiveParticipant }>(observer, 'participant:updated');
   socket.disconnect();
@@ -37,10 +54,11 @@ test.each([
   const { account, host, guest, ids } = await setup();
   const userId = account.user.id;
   const tab = await connect(account.token);
-  expect(await send(tab, 'room:join', ids)).toMatchObject({ ok: true });
-  expect(await send(host, 'participant:status', { ...ids, ...stale })).toMatchObject({ ok: true });
+  const [, joined] = await Promise.all([waitFor(guest, 'room:presence'), send(tab, 'room:join', ids)]);
+  expect(joined).toMatchObject({ ok: true });
+  await changePresence(host, guest, ids, userId, stale, stale);
   expect(presence(await disconnect(host, guest, userId))).toEqual(stale);
-  expect(await send(tab, 'participant:status', { ...ids, ...change })).toMatchObject({ ok: true });
+  await changePresence(tab, guest, ids, userId, change, expected);
 
   const returning = await connect(account.token);
   const [emitted, observed, ack] = await Promise.all([
@@ -101,7 +119,7 @@ test('solo recovery ignores lurkers, other rooms and users and keeps repeat and 
   const unrelated = { status: 'stuck', studyPresence: { availability: 'need_help', activity: 'Unrelated' } };
   expect(await send(otherTab, 'room:join', { roomId: other.id, ...unrelated })).toMatchObject({ ok: true });
   expect(await send(guest, 'participant:status', { ...ids, ...unrelated })).toMatchObject({ ok: true });
-  expect(await send(host, 'participant:status', { ...ids, ...stale })).toMatchObject({ ok: true });
+  await changePresence(host, guest, ids, account.user.id, stale, stale);
   expect((await disconnect(host, guest, account.user.id)).connected).toBe(false);
 
   const lurker = await connect(account.token);
