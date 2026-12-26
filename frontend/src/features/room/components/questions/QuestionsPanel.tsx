@@ -53,6 +53,18 @@ interface QuestionsPanelProps {
   ) => void;
 }
 
+type QuestionFilter = 'all' | 'open' | 'resolved';
+
+function scrollAndFocusQuestion(
+  card: HTMLElement | null | undefined,
+  btn: HTMLButtonElement | null | undefined,
+): void {
+  if (card && typeof card.scrollIntoView === 'function') {
+    card.scrollIntoView({ block: 'nearest' });
+  }
+  btn?.focus();
+}
+
 export const QuestionsPanel: React.FC<QuestionsPanelProps> = ({
   selfName,
   currentUserId,
@@ -86,22 +98,116 @@ export const QuestionsPanel: React.FC<QuestionsPanelProps> = ({
   onMessageAction,
   onPinAnswer,
 }) => {
+  const [filter, setFilter] = useState<QuestionFilter>('all');
+  const [pendingFocusId, setPendingFocusId] = useState<string | null>(null);
+  const userScope = currentUserId ?? selfName;
+  const [draftState, setDraftState] = useState<{
+    scope: string;
+    byQuestionId: Record<string, string>;
+  }>(() => ({ scope: userScope, byQuestionId: {} }));
+  const activeDrafts = draftState.scope === userScope ? draftState.byQuestionId : {};
   const [votingIds, setVotingIds] = useState<ReadonlySet<string>>(() => new Set());
   const votingIdsRef = useRef<Set<string>>(new Set());
+  const lastHandledFocusSeqRef = useRef<number | null>(null);
   const cardRefs = useRef<Record<string, HTMLElement | null>>({});
   const answersButtonRefs = useRef<Record<string, HTMLButtonElement | null>>({});
 
+  useEffect(() => {
+    const validIds = new Set(questions.map((q) => q.id));
+    setDraftState((prev) => {
+      if (prev.scope !== userScope) {
+        return { scope: userScope, byQuestionId: {} };
+      }
+      const keys = Object.keys(prev.byQuestionId);
+      const hasStale = keys.some((id) => !validIds.has(id));
+      if (!hasStale) {
+        return prev;
+      }
+      const nextByQuestionId: Record<string, string> = {};
+      for (const id of keys) {
+        if (validIds.has(id)) {
+          nextByQuestionId[id] = prev.byQuestionId[id];
+        }
+      }
+      return { scope: prev.scope, byQuestionId: nextByQuestionId };
+    });
+  }, [userScope, questions]);
+
+  function handleAnswerDraftChange(questionId: string, value: string): void {
+    setDraftState((prev) => {
+      const base = prev.scope === userScope ? prev.byQuestionId : {};
+      if (value === '') {
+        if (!(questionId in base) && prev.scope === userScope) {
+          return prev;
+        }
+        const next = { ...base };
+        delete next[questionId];
+        return { scope: userScope, byQuestionId: next };
+      }
+      if (prev.scope === userScope && base[questionId] === value) {
+        return prev;
+      }
+      return {
+        scope: userScope,
+        byQuestionId: { ...base, [questionId]: value },
+      };
+    });
+  }
+
   const sortedQuestions = useMemo(() => sortQuestions(questions), [questions]);
+  const openQuestions = useMemo(
+    () => sortedQuestions.filter((q) => q.acceptedAnswer === null),
+    [sortedQuestions],
+  );
+  const resolvedQuestions = useMemo(
+    () => sortedQuestions.filter((q) => q.acceptedAnswer !== null),
+    [sortedQuestions],
+  );
+
+  const visibleQuestions =
+    filter === 'open'
+      ? openQuestions
+      : filter === 'resolved'
+        ? resolvedQuestions
+        : sortedQuestions;
+
+  const filterOptions: ReadonlyArray<{ key: QuestionFilter; label: string; count: number }> = [
+    { key: 'all', label: 'All', count: sortedQuestions.length },
+    { key: 'open', label: 'Open', count: openQuestions.length },
+    { key: 'resolved', label: 'Resolved', count: resolvedQuestions.length },
+  ];
 
   useEffect(() => {
     if (!focusQuestionRequest) return;
-    const card = cardRefs.current[focusQuestionRequest.id];
-    const btn = answersButtonRefs.current[focusQuestionRequest.id];
-    if (card && typeof card.scrollIntoView === 'function') {
-      card.scrollIntoView({ block: 'nearest' });
+    if (focusQuestionRequest.seq === lastHandledFocusSeqRef.current) return;
+    lastHandledFocusSeqRef.current = focusQuestionRequest.seq;
+
+    const target = sortedQuestions.find((q) => q.id === focusQuestionRequest.id);
+    const isHidden =
+      target !== undefined &&
+      ((filter === 'open' && target.acceptedAnswer !== null) ||
+        (filter === 'resolved' && target.acceptedAnswer === null));
+
+    if (isHidden) {
+      setFilter('all');
+      setPendingFocusId(focusQuestionRequest.id);
+      return;
     }
-    btn?.focus();
-  }, [focusQuestionRequest]);
+
+    scrollAndFocusQuestion(
+      cardRefs.current[focusQuestionRequest.id],
+      answersButtonRefs.current[focusQuestionRequest.id],
+    );
+  }, [focusQuestionRequest, filter, sortedQuestions]);
+
+  useEffect(() => {
+    if (!pendingFocusId) return;
+    scrollAndFocusQuestion(
+      cardRefs.current[pendingFocusId],
+      answersButtonRefs.current[pendingFocusId],
+    );
+    setPendingFocusId(null);
+  }, [pendingFocusId]);
 
   async function handleVote(questionId: string, vote: boolean): Promise<void> {
     if (votingIdsRef.current.has(questionId)) return;
@@ -114,6 +220,13 @@ export const QuestionsPanel: React.FC<QuestionsPanelProps> = ({
       setVotingIds(new Set(votingIdsRef.current));
     }
   }
+
+  const emptyMessage =
+    sortedQuestions.length === 0
+      ? 'No questions yet.'
+      : filter === 'open'
+        ? 'No open questions.'
+        : 'No resolved questions yet.';
 
   return (
     <section
@@ -130,11 +243,47 @@ export const QuestionsPanel: React.FC<QuestionsPanelProps> = ({
           />
         )}
 
-        {sortedQuestions.length === 0 ? (
-          <p className="text-sm text-fg-muted py-4">No questions yet.</p>
+        <div className="py-3 border-b border-line">
+          <div
+            role="group"
+            aria-label="Filter questions"
+            className="flex flex-wrap items-center gap-1 rounded-2xl bg-surface-2 p-1"
+          >
+            {filterOptions.map((option) => {
+              const isActive = filter === option.key;
+              return (
+                <button
+                  key={option.key}
+                  type="button"
+                  aria-pressed={isActive}
+                  onClick={() => setFilter(option.key)}
+                  className={`inline-flex min-h-11 flex-1 items-center justify-center gap-1 rounded-xl px-2 py-2 text-sm font-bold whitespace-nowrap transition-colors duration-[var(--duration-interact)] ease-[var(--ease-interact)] ${
+                    isActive
+                      ? 'bg-surface-3 text-fg enabled:hover:bg-surface-3-hover enabled:active:bg-surface-3-active'
+                      : 'text-fg-muted enabled:hover:text-fg enabled:hover:bg-surface-2-hover enabled:active:bg-surface-1'
+                  }`}
+                >
+                  <span>{option.label}</span>{' '}
+                  <span
+                    className={`inline-flex items-center justify-center rounded-full px-2 h-6 text-xs font-normal tabular-nums ${
+                      isActive
+                        ? 'bg-primary-tint text-primary'
+                        : 'bg-surface-1 text-fg-muted'
+                    }`}
+                  >
+                    {option.count}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {visibleQuestions.length === 0 ? (
+          <p className="text-sm text-fg-muted py-4">{emptyMessage}</p>
         ) : (
           <div className="divide-y divide-line">
-            {sortedQuestions.map((question) => {
+            {visibleQuestions.map((question) => {
               const isOwn = askedIds.includes(question.id);
               const hasVoted = votedIds.includes(question.id);
               const { answers, loadedCount } = answersOf(
@@ -169,6 +318,8 @@ export const QuestionsPanel: React.FC<QuestionsPanelProps> = ({
                   onVote={(id, vote) => void handleVote(id, vote)}
                   onAcceptAnswer={(qId, msgId) => void onAcceptAnswer(qId, msgId)}
                   onSendAnswer={onSendAnswer}
+                  answerDraft={activeDrafts[question.id] ?? ''}
+                  onAnswerDraftChange={(value) => handleAnswerDraftChange(question.id, value)}
                   onRetryMessage={onRetryMessage}
                   onDeleteMessage={onDeleteMessage}
                   cardRef={(el) => {
