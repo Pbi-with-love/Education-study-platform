@@ -11,6 +11,7 @@ export interface StudyPlanItemRowProps {
   totalCount: number;
   isCurrent: boolean;
   isEditing: boolean;
+  disabled?: boolean;
   onStartEdit: (id: string) => void;
   onCancelEdit: () => void;
   onApplyEdit: (id: string, text: string) => void;
@@ -27,6 +28,7 @@ export const StudyPlanItemRow: React.FC<StudyPlanItemRowProps> = ({
   totalCount,
   isCurrent,
   isEditing,
+  disabled = false,
   onStartEdit,
   onCancelEdit,
   onApplyEdit,
@@ -46,6 +48,7 @@ export const StudyPlanItemRow: React.FC<StudyPlanItemRowProps> = ({
   }, [isEditing, item.text]);
 
   const handleApply = () => {
+    if (disabled) return;
     const result = validatePlanItemText(editText);
     if (!result.ok) {
       setEditError(result.error);
@@ -64,6 +67,7 @@ export const StudyPlanItemRow: React.FC<StudyPlanItemRowProps> = ({
           <input
             type="checkbox"
             checked={item.done}
+            disabled={disabled}
             onChange={() => onToggleDone(item.id)}
             aria-label={
               item.done
@@ -79,11 +83,13 @@ export const StudyPlanItemRow: React.FC<StudyPlanItemRowProps> = ({
             <Input
               aria-label="Edit task text"
               value={editText}
+              disabled={disabled}
               onChange={(e) => {
                 setEditText(e.target.value);
                 if (editError) setEditError(null);
               }}
               onKeyDown={(e) => {
+                if (disabled) return;
                 if (e.key === 'Escape') {
                   e.stopPropagation();
                   onCancelEdit();
@@ -101,10 +107,10 @@ export const StudyPlanItemRow: React.FC<StudyPlanItemRowProps> = ({
               </p>
             )}
             <div className="flex flex-wrap items-center gap-2">
-              <Button type="button" variant="secondary" onClick={handleApply}>
+              <Button type="button" variant="secondary" disabled={disabled} onClick={handleApply}>
                 Apply
               </Button>
-              <Button type="button" variant="ghost" onClick={onCancelEdit}>
+              <Button type="button" variant="ghost" disabled={disabled} onClick={onCancelEdit}>
                 Cancel edit
               </Button>
             </div>
@@ -130,7 +136,7 @@ export const StudyPlanItemRow: React.FC<StudyPlanItemRowProps> = ({
           type="button"
           variant={isCurrent ? 'soft' : 'secondary'}
           aria-pressed={isCurrent}
-          disabled={item.done}
+          disabled={item.done || disabled}
           aria-label={
             isCurrent
               ? `Clear "${item.text}" as current task`
@@ -146,7 +152,7 @@ export const StudyPlanItemRow: React.FC<StudyPlanItemRowProps> = ({
             type="button"
             variant="ghost"
             size="icon"
-            disabled={index === 0}
+            disabled={index === 0 || disabled}
             aria-label={`Move "${item.text}" up`}
             title="Move up"
             onClick={() => onMove(index, -1)}
@@ -157,7 +163,7 @@ export const StudyPlanItemRow: React.FC<StudyPlanItemRowProps> = ({
             type="button"
             variant="ghost"
             size="icon"
-            disabled={index === totalCount - 1}
+            disabled={index === totalCount - 1 || disabled}
             aria-label={`Move "${item.text}" down`}
             title="Move down"
             onClick={() => onMove(index, 1)}
@@ -168,6 +174,7 @@ export const StudyPlanItemRow: React.FC<StudyPlanItemRowProps> = ({
             type="button"
             variant="ghost"
             size="icon"
+            disabled={disabled}
             aria-label={`Edit "${item.text}"`}
             title="Edit"
             onClick={() => onStartEdit(item.id)}
@@ -178,6 +185,7 @@ export const StudyPlanItemRow: React.FC<StudyPlanItemRowProps> = ({
             type="button"
             variant="ghost"
             size="icon"
+            disabled={disabled}
             aria-label={`Remove "${item.text}"`}
             title="Remove"
             onClick={() => onRemove(item.id)}

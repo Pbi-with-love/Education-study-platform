@@ -11,15 +11,7 @@ export const EMPTY_STUDY_PLAN: StudyPlan = {
   currentId: null,
 };
 
-function hasControlChar(value: string): boolean {
-  for (let i = 0; i < value.length; i += 1) {
-    const code = value.charCodeAt(i);
-    if ((code >= 0 && code <= 0x1f) || code === 0x7f) {
-      return true;
-    }
-  }
-  return false;
-}
+const FORBIDDEN_TEXT_CHAR_RE = /[\p{Cc}\p{Zl}\p{Zp}]/u;
 
 /** Generates a lowercase RFC 4122 UUID v4 for new study plan items. */
 export function generatePlanItemId(): string {
@@ -53,17 +45,17 @@ export type TextValidationResult =
   | { ok: true; text: string }
   | { ok: false; error: string };
 
-/** Validates trimmed single-line task text (1-160 UTF-16 code units, no control chars). */
+/** Validates trimmed single-line task text (1-160 UTF-16 code units, no Cc/Zl/Zp chars). */
 export function validatePlanItemText(raw: string): TextValidationResult {
-  const trimmed = raw.trim();
-  if (trimmed.length === 0) {
-    return { ok: false, error: 'Task text is required.' };
-  }
-  if (hasControlChar(trimmed)) {
+  if (FORBIDDEN_TEXT_CHAR_RE.test(raw)) {
     return {
       ok: false,
       error: 'Task text must be a single line with no control characters.',
     };
+  }
+  const trimmed = raw.trim();
+  if (trimmed.length === 0) {
+    return { ok: false, error: 'Task text is required.' };
   }
   if (trimmed.length > MAX_TASK_TEXT_LENGTH) {
     return {

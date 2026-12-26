@@ -44,7 +44,7 @@ export const StudyPlanEntry: React.FC<StudyPlanEntryProps> = ({ currentUser }) =
         editingId={plan.editingId}
         onEditingIdChange={plan.setEditingId}
         onRetryLoad={plan.retryLoad}
-        onReloadLatest={() => void plan.reloadLatest()}
+        onReloadLatest={plan.reloadLatest}
         onSave={plan.handleSave}
         onCancel={plan.closeSheet}
         onAddItem={plan.addItem}

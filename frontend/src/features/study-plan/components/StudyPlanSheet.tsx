@@ -32,7 +32,7 @@ export interface StudyPlanSheetProps {
   editingId: string | null;
   onEditingIdChange: (id: string | null) => void;
   onRetryLoad: () => void;
-  onReloadLatest: () => void;
+  onReloadLatest: () => Promise<boolean>;
   onSave: () => void;
   onCancel: () => void;
   onAddItem: (text: string) => void;
@@ -86,18 +86,21 @@ export const StudyPlanSheet: React.FC<StudyPlanSheetProps> = ({
   }, [open]);
 
   const isAtMaxItems = draft.items.length >= MAX_PLAN_ITEMS;
+  const isBusy = isSaving || isReloading;
   const newTaskErrorId = 'study-plan-new-task-error';
   const maxItemsId = 'study-plan-max-items';
 
-  const handleReloadLatest = () => {
-    setNewTaskText('');
-    setNewTaskError(null);
-    onReloadLatest();
+  const handleReloadLatest = async () => {
+    const reloaded = await onReloadLatest();
+    if (reloaded) {
+      setNewTaskText('');
+      setNewTaskError(null);
+    }
   };
 
   const handleAddSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    if (isAtMaxItems) return;
+    if (isAtMaxItems || isBusy) return;
 
     const result = validatePlanItemText(newTaskText);
     if (!result.ok) {
@@ -163,8 +166,8 @@ export const StudyPlanSheet: React.FC<StudyPlanSheetProps> = ({
                   <Button
                     type="button"
                     variant="secondary"
-                    onClick={handleReloadLatest}
-                    disabled={isReloading}
+                    onClick={() => void handleReloadLatest()}
+                    disabled={isBusy}
                   >
                     {isReloading ? 'Reloading...' : 'Reload latest plan'}
                   </Button>
@@ -195,7 +198,7 @@ export const StudyPlanSheet: React.FC<StudyPlanSheetProps> = ({
                   <Input
                     id="study-plan-new-task"
                     value={newTaskText}
-                    disabled={isAtMaxItems}
+                    disabled={isAtMaxItems || isBusy}
                     placeholder="What do you want to study next?"
                     onChange={(e) => {
                       setNewTaskText(e.target.value);
@@ -214,7 +217,7 @@ export const StudyPlanSheet: React.FC<StudyPlanSheetProps> = ({
                   <Button
                     type="submit"
                     variant="secondary"
-                    disabled={isAtMaxItems}
+                    disabled={isAtMaxItems || isBusy}
                   >
                     Add task
                   </Button>
@@ -245,6 +248,7 @@ export const StudyPlanSheet: React.FC<StudyPlanSheetProps> = ({
                       totalCount={draft.items.length}
                       isCurrent={draft.currentId === item.id}
                       isEditing={editingId === item.id}
+                      disabled={isBusy}
                       onStartEdit={(id) => onEditingIdChange(id)}
                       onCancelEdit={() => onEditingIdChange(null)}
                       onApplyEdit={onApplyEdit}
@@ -265,7 +269,7 @@ export const StudyPlanSheet: React.FC<StudyPlanSheetProps> = ({
             type="button"
             variant="secondary"
             onClick={onCancel}
-            disabled={isSaving}
+            disabled={isBusy}
           >
             Cancel
           </Button>
@@ -273,7 +277,7 @@ export const StudyPlanSheet: React.FC<StudyPlanSheetProps> = ({
             type="button"
             variant="default"
             onClick={onSave}
-            disabled={isSaving || !isDirty || isLoading || isLoadError}
+            disabled={isBusy || !isDirty || isLoading || isLoadError}
           >
             {isSaving ? 'Saving...' : 'Save plan'}
           </Button>

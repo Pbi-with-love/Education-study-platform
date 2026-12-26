@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { AuthUser } from '@nexus/contracts';
+import { getAccessToken } from '../../../lib/http';
 import {
   getStudyPlan,
   updateStudyPlan,
@@ -17,6 +18,13 @@ import {
   toggleDraftItemDone,
   updateDraftItemText,
 } from './planDraft';
+
+interface SaveSubmission {
+  plan: StudyPlan;
+  ownerUserId: string;
+  sessionEpoch: number;
+  submittedToken: string | null;
+}
 
 function planQueryKey(userId: string | null) {
   return ['me', 'study-plan', userId] as const;
@@ -47,24 +55,10 @@ export function useStudyPlan(currentUser: AuthUser | null) {
   const [isReloading, setIsReloading] = useState(false);
 
   const activeUserIdRef = useRef<string | null>(userId);
-
-  useEffect(() => {
-    const previousUserId = activeUserIdRef.current;
-    activeUserIdRef.current = userId;
-    if (previousUserId !== userId) {
-      setIsOpen(false);
-      setHydratedUserId(null);
-      setHasHydratedSession(false);
-      setServerPlan(null);
-      setDraft(cloneStudyPlan(EMPTY_STUDY_PLAN));
-      setConflict(false);
-      setSaveError(null);
-      setSavedNotice(false);
-      setEditingId(null);
-      setIsReloading(false);
-      void queryClient.cancelQueries({ queryKey: ['me', 'study-plan'] });
-    }
-  }, [queryClient, userId]);
+  const sessionEpochRef = useRef(0);
+  const latestConfirmedVersionRef = useRef(-1);
+  const loadSeqRef = useRef(0);
+  const serverPlanRef = useRef<StudyPlan | null>(null);
 
   const planQuery = useQuery({
     queryKey: planQueryKey(userId),
@@ -73,10 +67,32 @@ export function useStudyPlan(currentUser: AuthUser | null) {
     retry: false,
     queryFn: async ({ signal }) => {
       const requestUserId = userId;
+      const requestEpoch = sessionEpochRef.current;
+      const requestSeq = ++loadSeqRef.current;
       const response = await getStudyPlan(signal);
-      if (activeUserIdRef.current !== requestUserId) {
+      if (
+        activeUserIdRef.current !== requestUserId ||
+        sessionEpochRef.current !== requestEpoch
+      ) {
         throw new Error('Account changed while loading study plan.');
       }
+      if (
+        requestSeq < loadSeqRef.current ||
+        response.plan.version < latestConfirmedVersionRef.current
+      ) {
+        if (serverPlanRef.current) {
+          return {
+            ok: true as const,
+            plan: cloneStudyPlan(serverPlanRef.current),
+          };
+        }
+        throw new Error('Stale study plan version.');
+      }
+      latestConfirmedVersionRef.current = Math.max(
+        latestConfirmedVersionRef.current,
+        response.plan.version,
+      );
+      serverPlanRef.current = cloneStudyPlan(response.plan);
       return response;
     },
   });
@@ -88,8 +104,14 @@ export function useStudyPlan(currentUser: AuthUser | null) {
     if (!planQuery.isSuccess || !planQuery.data) return;
     if (conflict) return;
     if (hasHydratedSession && isDirty) return;
+    if (planQuery.data.plan.version < latestConfirmedVersionRef.current) return;
 
     const next = cloneStudyPlan(planQuery.data.plan);
+    serverPlanRef.current = next;
+    latestConfirmedVersionRef.current = Math.max(
+      latestConfirmedVersionRef.current,
+      next.version,
+    );
     setServerPlan(next);
     setDraft(cloneStudyPlan(next));
     setHydratedUserId(userId);
@@ -106,29 +128,74 @@ export function useStudyPlan(currentUser: AuthUser | null) {
   ]);
 
   const saveMutation = useMutation({
-    mutationFn: async (planToSave: StudyPlan) => {
-      const requestUserId = activeUserIdRef.current;
-      const response = await updateStudyPlan(planToSave);
-      if (activeUserIdRef.current !== requestUserId) {
+    mutationFn: async (submission: SaveSubmission) => {
+      if (
+        activeUserIdRef.current !== submission.ownerUserId ||
+        sessionEpochRef.current !== submission.sessionEpoch ||
+        (submission.submittedToken !== null &&
+          getAccessToken() !== submission.submittedToken)
+      ) {
+        throw new Error('Account changed before saving study plan.');
+      }
+
+      const response = await updateStudyPlan(submission.plan);
+
+      if (
+        activeUserIdRef.current !== submission.ownerUserId ||
+        sessionEpochRef.current !== submission.sessionEpoch
+      ) {
         throw new Error('Account changed while saving study plan.');
       }
-      return { response, requestUserId };
+
+      await queryClient.cancelQueries({
+        queryKey: planQueryKey(submission.ownerUserId),
+      });
+
+      if (
+        activeUserIdRef.current !== submission.ownerUserId ||
+        sessionEpochRef.current !== submission.sessionEpoch
+      ) {
+        throw new Error('Account changed while saving study plan.');
+      }
+
+      if (response.plan.version < latestConfirmedVersionRef.current) {
+        throw new Error('Stale study plan version.');
+      }
+
+      loadSeqRef.current += 1;
+      latestConfirmedVersionRef.current = response.plan.version;
+      serverPlanRef.current = cloneStudyPlan(response.plan);
+
+      return { response, submission };
     },
-    onSuccess: ({ response, requestUserId }) => {
-      if (activeUserIdRef.current !== requestUserId) return;
+    onSuccess: ({ response, submission }) => {
+      if (
+        activeUserIdRef.current !== submission.ownerUserId ||
+        sessionEpochRef.current !== submission.sessionEpoch
+      ) {
+        return;
+      }
       const next = cloneStudyPlan(response.plan);
-      queryClient.setQueryData(planQueryKey(requestUserId), response);
+      queryClient.setQueryData(planQueryKey(submission.ownerUserId), response);
+      serverPlanRef.current = next;
+      latestConfirmedVersionRef.current = next.version;
       setServerPlan(next);
       setDraft(cloneStudyPlan(next));
-      setHydratedUserId(requestUserId);
+      setHydratedUserId(submission.ownerUserId);
       setHasHydratedSession(true);
       setConflict(false);
       setSaveError(null);
       setSavedNotice(true);
       setEditingId(null);
     },
-    onError: (error) => {
-      if (!activeUserIdRef.current || activeUserIdRef.current !== userId) return;
+    onError: (error, submission) => {
+      if (
+        !activeUserIdRef.current ||
+        activeUserIdRef.current !== submission.ownerUserId ||
+        sessionEpochRef.current !== submission.sessionEpoch
+      ) {
+        return;
+      }
       setSavedNotice(false);
       if (isConflictError(error)) {
         setConflict(true);
@@ -139,6 +206,33 @@ export function useStudyPlan(currentUser: AuthUser | null) {
       setSaveError(error);
     },
   });
+
+  const { reset: resetSaveMutation } = saveMutation;
+
+  useEffect(() => {
+    const previousUserId = activeUserIdRef.current;
+    activeUserIdRef.current = userId;
+    if (previousUserId !== userId) {
+      sessionEpochRef.current += 1;
+      latestConfirmedVersionRef.current = -1;
+      loadSeqRef.current += 1;
+      serverPlanRef.current = null;
+      setIsOpen(false);
+      setHydratedUserId(null);
+      setHasHydratedSession(false);
+      setServerPlan(null);
+      setDraft(cloneStudyPlan(EMPTY_STUDY_PLAN));
+      setConflict(false);
+      setSaveError(null);
+      setSavedNotice(false);
+      setEditingId(null);
+      setIsReloading(false);
+      resetSaveMutation();
+      void queryClient.cancelQueries({ queryKey: ['me', 'study-plan'] });
+    }
+  }, [queryClient, resetSaveMutation, userId]);
+
+  const isBusy = saveMutation.isPending || isReloading;
 
   const resetTransientToBaseline = useCallback(() => {
     setConflict(false);
@@ -160,10 +254,10 @@ export function useStudyPlan(currentUser: AuthUser | null) {
   }, [userId]);
 
   const closeSheet = useCallback(() => {
-    if (saveMutation.isPending) return;
+    if (isBusy) return;
     setIsOpen(false);
     resetTransientToBaseline();
-  }, [resetTransientToBaseline, saveMutation.isPending]);
+  }, [isBusy, resetTransientToBaseline]);
 
   const handleOpenChange = useCallback(
     (nextOpen: boolean) => {
@@ -180,15 +274,26 @@ export function useStudyPlan(currentUser: AuthUser | null) {
     void planQuery.refetch();
   }, [planQuery]);
 
-  const reloadLatest = useCallback(async () => {
+  const reloadLatest = useCallback(async (): Promise<boolean> => {
     const requestUserId = activeUserIdRef.current;
-    if (!requestUserId || isReloading) return;
+    const requestEpoch = sessionEpochRef.current;
+    if (!requestUserId || isReloading) return false;
     setIsReloading(true);
     try {
       const result = await planQuery.refetch();
-      if (activeUserIdRef.current !== requestUserId) return;
-      if (result.data) {
+      if (
+        activeUserIdRef.current !== requestUserId ||
+        sessionEpochRef.current !== requestEpoch
+      ) {
+        return false;
+      }
+      if (result.status === 'success' && !result.isError && result.data) {
+        if (result.data.plan.version < latestConfirmedVersionRef.current) {
+          return false;
+        }
         const next = cloneStudyPlan(result.data.plan);
+        serverPlanRef.current = next;
+        latestConfirmedVersionRef.current = next.version;
         setServerPlan(next);
         setDraft(cloneStudyPlan(next));
         setHydratedUserId(requestUserId);
@@ -197,61 +302,94 @@ export function useStudyPlan(currentUser: AuthUser | null) {
         setSaveError(null);
         setSavedNotice(false);
         setEditingId(null);
-      } else if (result.error) {
-        setSaveError(result.error);
+        return true;
       }
+      return false;
     } finally {
-      if (activeUserIdRef.current === requestUserId) {
+      if (
+        activeUserIdRef.current === requestUserId &&
+        sessionEpochRef.current === requestEpoch
+      ) {
         setIsReloading(false);
       }
     }
   }, [isReloading, planQuery]);
 
   const handleSave = useCallback(() => {
-    if (!userId || saveMutation.isPending || isReloading) return;
+    if (!userId || isBusy) return;
     if (!isDirty) return;
     setSavedNotice(false);
     setSaveError(null);
-    saveMutation.mutate(draft);
-  }, [draft, isDirty, isReloading, saveMutation, userId]);
+    const submission: SaveSubmission = {
+      plan: cloneStudyPlan(draft),
+      ownerUserId: userId,
+      sessionEpoch: sessionEpochRef.current,
+      submittedToken: getAccessToken(),
+    };
+    saveMutation.mutate(submission);
+  }, [draft, isBusy, isDirty, saveMutation, userId]);
 
-  const addItem = useCallback((text: string) => {
-    setSavedNotice(false);
-    setSaveError(null);
-    setDraft((prev) => addDraftItem(prev, text));
-  }, []);
+  const addItem = useCallback(
+    (text: string) => {
+      if (isBusy) return;
+      setSavedNotice(false);
+      setSaveError(null);
+      setDraft((prev) => addDraftItem(prev, text));
+    },
+    [isBusy],
+  );
 
-  const updateItemText = useCallback((id: string, text: string) => {
-    setSavedNotice(false);
-    setSaveError(null);
-    setDraft((prev) => updateDraftItemText(prev, id, text));
-    setEditingId(null);
-  }, []);
+  const updateItemText = useCallback(
+    (id: string, text: string) => {
+      if (isBusy) return;
+      setSavedNotice(false);
+      setSaveError(null);
+      setDraft((prev) => updateDraftItemText(prev, id, text));
+      setEditingId(null);
+    },
+    [isBusy],
+  );
 
-  const toggleDone = useCallback((id: string) => {
-    setSavedNotice(false);
-    setSaveError(null);
-    setDraft((prev) => toggleDraftItemDone(prev, id));
-  }, []);
+  const toggleDone = useCallback(
+    (id: string) => {
+      if (isBusy) return;
+      setSavedNotice(false);
+      setSaveError(null);
+      setDraft((prev) => toggleDraftItemDone(prev, id));
+    },
+    [isBusy],
+  );
 
-  const toggleCurrent = useCallback((id: string) => {
-    setSavedNotice(false);
-    setSaveError(null);
-    setDraft((prev) => toggleDraftItemCurrent(prev, id));
-  }, []);
+  const toggleCurrent = useCallback(
+    (id: string) => {
+      if (isBusy) return;
+      setSavedNotice(false);
+      setSaveError(null);
+      setDraft((prev) => toggleDraftItemCurrent(prev, id));
+    },
+    [isBusy],
+  );
 
-  const moveItem = useCallback((index: number, direction: -1 | 1) => {
-    setSavedNotice(false);
-    setSaveError(null);
-    setDraft((prev) => moveDraftItem(prev, index, direction));
-  }, []);
+  const moveItem = useCallback(
+    (index: number, direction: -1 | 1) => {
+      if (isBusy) return;
+      setSavedNotice(false);
+      setSaveError(null);
+      setDraft((prev) => moveDraftItem(prev, index, direction));
+    },
+    [isBusy],
+  );
 
-  const removeItem = useCallback((id: string) => {
-    setSavedNotice(false);
-    setSaveError(null);
-    setEditingId((prev) => (prev === id ? null : prev));
-    setDraft((prev) => removeDraftItem(prev, id));
-  }, []);
+  const removeItem = useCallback(
+    (id: string) => {
+      if (isBusy) return;
+      setSavedNotice(false);
+      setSaveError(null);
+      setEditingId((prev) => (prev === id ? null : prev));
+      setDraft((prev) => removeDraftItem(prev, id));
+    },
+    [isBusy],
+  );
 
   const isLoading =
     isOpen &&
