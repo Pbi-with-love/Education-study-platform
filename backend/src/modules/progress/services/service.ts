@@ -1,5 +1,6 @@
 import { randomInt as secureInt } from 'node:crypto';
-import { deskSchema, type DeskResponse, type GroupStreakResponse, type UnlockedAchievement } from '@nexus/contracts';
+import { deskSchema, type DeskResponse, type GroupStreakResponse, type StudyPlan, type StudyPlanResponse,
+  type UnlockedAchievement } from '@nexus/contracts';
 import { AppError } from '../../../platform/appError.ts';
 import { BADGE_ITEMS, SURPRISE_ITEMS, SURPRISE_ONE_IN, draw, ownedItems, places, slotsAllowed } from '../policies/desk.ts';
 import { recordEvents } from '../../../platform/events.ts';
@@ -273,6 +274,18 @@ export function createProgressService({
     return { ok: true, achievements: result.rows, open };
   }
 
+  async function getStudyPlan(userId: string): Promise<StudyPlanResponse> {
+    const plan = await repo.studyPlan(userId) ?? { version: 0, items: [], currentId: null };
+    return { ok: true, plan };
+  }
+
+  async function putStudyPlan(userId: string, plan: StudyPlan): Promise<StudyPlanResponse> {
+    if (!await repo.saveStudyPlan(userId, plan)) {
+      throw new AppError('INVALID_STATE', 'Your study plan changed. Reload it before saving again.', 409);
+    }
+    return { ok: true, plan: { ...plan, version: plan.version + 1 } };
+  }
+
   return {
     eventHandlers,
     rebuild,
@@ -285,6 +298,8 @@ export function createProgressService({
     getDesk,
     putDesk,
     visibleDesk,
+    getStudyPlan,
+    putStudyPlan,
   };
 }
 export type ProgressService = ReturnType<typeof createProgressService>;

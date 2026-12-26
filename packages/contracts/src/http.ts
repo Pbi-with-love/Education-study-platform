@@ -332,6 +332,25 @@ export const deskSchema = z.strictObject({
   isVisible: z.boolean().optional(),
   surprisesOn: z.boolean().optional(),
 }).refine(value => Object.keys(value).length > 0);
+
+const studyPlanItemId = z.uuidv4().refine(id => id === id.toLowerCase(), 'Use a lowercase item ID.');
+const studyPlanItemSchema = z.strictObject({
+  id: studyPlanItemId,
+  text: z.string().refine(value => !/[\p{Cc}\p{Zl}\p{Zp}]/u.test(value), 'Use single-line item text without control characters.')
+    .trim().refine(value => value.length >= 1 && value.length <= 160, 'Item text must be 1–160 UTF-16 units.'),
+  done: z.boolean(),
+});
+export const studyPlanSchema = z.strictObject({
+  version: z.int().nonnegative(),
+  items: z.array(studyPlanItemSchema).max(30),
+  currentId: studyPlanItemId.nullable(),
+}).refine(({ items }) => new Set(items.map(item => item.id)).size === items.length, 'Item IDs must be distinct.')
+  .refine(({ currentId, items }) => currentId === null || items.some(item => item.id === currentId && !item.done),
+    { path: ['currentId'], message: 'The current item must be an unfinished item in the plan.' });
+export const studyPlanResponseSchema = z.strictObject({ ok: z.literal(true), plan: studyPlanSchema });
+export type StudyPlan = z.infer<typeof studyPlanSchema>;
+export type StudyPlanResponse = z.infer<typeof studyPlanResponseSchema>;
+
 export interface UserFeedResponse { ok: boolean; feed: ActivityFeedItem[]; }
 export interface TrendingTopicsResponse { ok: boolean; topics: TrendingTopic[]; }
 
