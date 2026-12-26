@@ -37,6 +37,7 @@ import { ParticipantsSidebar } from './ParticipantsSidebar';
 import { VideoGrid } from './VideoGrid';
 import { ChatPanel } from './ChatPanel';
 import { MobileNav } from './MobileNav';
+import { PeopleToggle } from './focus/PeopleToggle';
 import { SideRail } from './focus/SideRail';
 import { GoalStrip } from './goals/GoalStrip';
 import { QuestionsPanel } from './questions/QuestionsPanel';
@@ -408,6 +409,7 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
   const isReconnecting = connection === 'reconnecting';
   const isLoggedVisit = useLoggedVisit();
   const [dismissedSessionId, setDismissedSessionId] = useState<string | null>(null);
+  const [peopleFolded, setPeopleFolded] = useState(false);
   const [isGoalFormOpen, setIsGoalFormOpen] = useState(false);
   const [goalFormFocusKey, setGoalFormFocusKey] = useState(0);
   const [rightTab, setRightTab] = useState<'chat' | 'questions'>('chat');
@@ -432,8 +434,14 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
 
   const panelRef = useRef<HTMLDivElement>(null);
   const railRefs = useRef<Partial<Record<'chat' | 'questions', HTMLButtonElement | null>>>({});
+  const peopleCollapseBtnRef = useRef<HTMLButtonElement | null>(null);
+  const peopleExpandBtnRef = useRef<HTMLButtonElement | null>(null);
   const viewRef = useRef({ activeTab, rightTab, onSelectMobileTab });
   viewRef.current = { activeTab, rightTab, onSelectMobileTab };
+
+  useEffect(() => {
+    setPeopleFolded(false);
+  }, [room.id]);
 
   useLayoutEffect(() => {
     if (!focusFolded) return;
@@ -455,7 +463,23 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
 
   function handleSelectMobileTab(tab: MobileTab): void {
     if (tab === 'chat' || tab === 'questions') openPanel();
+    if (tab === 'people') setPeopleFolded(false);
     onSelectMobileTab(tab);
+  }
+
+  function handleCollapsePeople(): void {
+    flushSync(() => {
+      setPeopleFolded(true);
+      if (activeTab === 'people') onSelectMobileTab('video');
+    });
+    peopleExpandBtnRef.current?.focus();
+  }
+
+  function handleExpandPeople(): void {
+    flushSync(() => {
+      setPeopleFolded(false);
+    });
+    peopleCollapseBtnRef.current?.focus();
   }
 
   function handleOpenFromRail(tab: 'chat' | 'questions'): void {
@@ -467,6 +491,7 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
   }
 
   function handleOpenGoalForm(): void {
+    setPeopleFolded(false);
     setIsGoalFormOpen(true);
     setGoalFormFocusKey((k) => k + 1);
     onSelectMobileTab('people');
@@ -567,12 +592,29 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
 
       <div
         className={`flex-1 min-h-0 grid grid-cols-1 grid-rows-[minmax(0,1fr)] overflow-hidden ${
-          focusFolded
-            ? 'lg:grid-cols-[216px_minmax(0,1fr)_72px] xl:grid-cols-[240px_minmax(0,1fr)_88px]'
-            : 'lg:grid-cols-[216px_minmax(0,1fr)_320px] xl:grid-cols-[240px_minmax(0,1fr)_344px]'
+          peopleFolded
+            ? focusFolded
+              ? 'lg:grid-cols-[72px_minmax(0,1fr)_72px] xl:grid-cols-[88px_minmax(0,1fr)_88px]'
+              : 'lg:grid-cols-[72px_minmax(0,1fr)_320px] xl:grid-cols-[88px_minmax(0,1fr)_344px]'
+            : focusFolded
+              ? 'lg:grid-cols-[216px_minmax(0,1fr)_72px] xl:grid-cols-[240px_minmax(0,1fr)_88px]'
+              : 'lg:grid-cols-[216px_minmax(0,1fr)_320px] xl:grid-cols-[240px_minmax(0,1fr)_344px]'
         }`}
       >
+        {peopleFolded && (
+          <PeopleToggle
+            visibleCount={visibleCount}
+            panelId="room-people-panel"
+            onExpand={handleExpandPeople}
+            buttonRef={peopleExpandBtnRef}
+          />
+        )}
+
         <ParticipantsSidebar
+          panelId="room-people-panel"
+          isFolded={peopleFolded}
+          onCollapse={handleCollapsePeople}
+          collapseButtonRef={peopleCollapseBtnRef}
           roomId={room.id}
           currentUser={currentUser}
           participants={participants}

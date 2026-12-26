@@ -10,6 +10,7 @@ import type { CommandResult } from '../state/RoomProvider';
 import type { MobileTab, RoomParticipant, StudyPresence } from '../types';
 import { GoalForm } from './goals/GoalForm';
 import { GoalList } from './goals/GoalList';
+import { PeopleCollapseButton } from './focus/PeopleToggle';
 import { MemberMenu } from './moderation/MemberMenu';
 import { PresenceBadge } from './presence/PresenceBadge';
 import { StudyPresenceControls } from './presence/StudyPresenceControls';
@@ -48,6 +49,10 @@ interface ParticipantsSidebarProps {
   onCloseGoalForm: () => void;
   onSetGoals: (goals: GoalInput[]) => Promise<CommandResult>;
   onToggleGoal: (goalId: string, done: boolean) => Promise<void>;
+  panelId?: string;
+  isFolded?: boolean;
+  onCollapse?: () => void;
+  collapseButtonRef?: React.Ref<HTMLButtonElement>;
 }
 
 export const ParticipantsSidebar: React.FC<ParticipantsSidebarProps> = ({
@@ -80,6 +85,10 @@ export const ParticipantsSidebar: React.FC<ParticipantsSidebarProps> = ({
   onCloseGoalForm,
   onSetGoals,
   onToggleGoal,
+  panelId,
+  isFolded = false,
+  onCollapse,
+  collapseButtonRef,
 }) => {
   const selfName = currentUser.displayName || currentUser.username;
   const confirmedPresence = myPresence ?? resolveStudyPresence({ status: myStatus });
@@ -121,16 +130,27 @@ export const ParticipantsSidebar: React.FC<ParticipantsSidebarProps> = ({
 
   return (
     <aside
-      className={`bg-surface-1 lg:border-r border-line flex flex-col min-h-0 min-w-0 overflow-hidden ${
-        activeTab === 'people' ? 'flex' : 'hidden lg:flex'
-      }`}
+      id={panelId}
+      inert={Boolean(isFolded && activeTab !== 'people')}
+      className={`bg-surface-1 lg:border-r border-line flex-col min-h-0 min-w-0 overflow-hidden ${
+        activeTab === 'people' ? 'flex' : 'hidden'
+      } ${isFolded ? 'lg:hidden' : 'lg:flex'}`}
     >
-      <div className="shrink-0 p-4 border-b border-line">
-        <p className="text-base font-bold text-fg flex items-center gap-2">
-          <Users size={18} className="text-accent shrink-0" aria-hidden="true" />
-          Participants
-        </p>
-        <p className="text-xs text-fg-muted mt-1">{visibleCount} visible in room</p>
+      <div className="shrink-0 p-4 border-b border-line flex items-start justify-between gap-2">
+        <div className="min-w-0">
+          <p className="text-base font-bold text-fg flex items-center gap-2">
+            <Users size={18} className="text-accent shrink-0" aria-hidden="true" />
+            Participants
+          </p>
+          <p className="text-xs text-fg-muted mt-1">{visibleCount} visible in room</p>
+        </div>
+        {onCollapse && panelId && (
+          <PeopleCollapseButton
+            panelId={panelId}
+            onCollapse={onCollapse}
+            buttonRef={collapseButtonRef}
+          />
+        )}
       </div>
 
       <div
