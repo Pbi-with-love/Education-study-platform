@@ -184,8 +184,15 @@ test.describe('shadcn/ui interactive & accessibility checks (Spec 021)', () => {
     await pomoTrigger.focus();
     await page.keyboard.press('ArrowDown');
     const items = page.getByRole('menuitem');
-    await expect(items).toHaveCount(3);
-    for (let i = 0; i < 3; i++) {
+    await expect(items).toHaveCount(5);
+    await expect(items).toHaveText([
+      'Focus (25m)',
+      'Short break (5m)',
+      'Long break (15m)',
+      'Study sprint (50m)',
+      'Exam sprint (90m)',
+    ]);
+    for (let i = 0; i < 5; i++) {
       const box = await items.nth(i).boundingBox();
       expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
     }
