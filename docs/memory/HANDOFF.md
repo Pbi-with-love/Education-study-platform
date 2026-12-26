@@ -2,6 +2,7 @@
 Writer: the lead of the moment (Claude Opus or Astra). A new lead starts here. How to work: `docs/agents/astra-lead.md` (Codex flow) or `CLAUDE.md`.
 
 ## State (2026-12-26) — R2 wave 1 dispatched
+User requires Chrome cleanup after every test run. Both active browser workers notified. Verify owned sessions are closed before the next wave. Check free disk before creating new worktrees.
 Run run_0c7bdecce106. 062–067 merged through b11e518. Integration in progress.
 - FE de3d2dd (067 only changed backend) — 1645 units, build, typecheck and lint passed. E2E 173 passed, 100 skipped, 1440 interaction sweep timeout. Neon ctx_cfcc8f7f2a6c diagnosing on 3168. Review any test correction independently before merge.
 - BE full checks b11e518 — Sol ctx_c1724ed49823, Redis 6470.

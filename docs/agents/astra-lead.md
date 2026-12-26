@@ -53,6 +53,7 @@ Follow `docs/agents/_shared.md`, `docs/agents/be.md` steps 1–7 and `be-astra-t
 Sol starts one read-only Terra per candidate in the current worktree with the spec, base, test and candidate SHAs. Wait for its report before sending a consolidated worker_done to Astra. Attach Terra's actual result and verified SHA. A missing, failed or stale verification blocks review. Send fixes through the same chain.
 
 ## Always
+- Apply the browser cleanup rule in `docs/agents/_shared.md` to lead probes, reviewers, FE workers and live integration. Include it in browser dispatches, including older worktrees. Check cleanup at handoff and before starting another wave.
 - Never read a `.env` file. Never touch a remote database: `backend/.env` points to it, so pass local `DATABASE_URL`, `REDIS_URL`, `TEST_DATABASE_URL` and `TEST_REDIS_URL` explicitly. Backend tests **flush** their Redis database: use 5 to 10 or 15, never 12, 13 or 14.
 - Push or open a pull request only when the user asks. Ports 3100 and 4100 belong to the user's demo.
 - Codex out of quota: commit `wip(NNN)`, write the state into `HANDOFF.md`, stop, and tell the user.
