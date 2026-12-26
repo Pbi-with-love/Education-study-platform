@@ -4,10 +4,10 @@ Writer: the lead of the moment (Claude Opus or Astra). A new lead starts here. H
 ## State — R2 Wave 2 resumed after quota recovery
 Run run_0c8bf66d9b39, base a858a1d. Finish current wave, then at most three specs per wave. Handle worker_done before memory updates. Independent Astra review, merge, combined suites and live checks. Close owned browsers after every run. On quota exhaustion wait for Neon.
 - 068 private plan BE independent PASS at 1d6a4d8, merged e7d0570. Migration 0029 local only. Live integration awaits 069.
-- 069 private plan Dashboard — previous dispatch ctx_4eaa54486573 stopped at stale quota dialog. Same task task_9fb58c3ad4e7 retried with Neon ctx_2c1fad0f7435 on original worktree. Uncommitted work preserved. Audit approved auth fixture changes from 37c3a06 (refs/orca/audit/069-original-red) to amended baseline ff61960. No more amends.
+- 069 private plan Dashboard — previous dispatch ctx_4eaa54486573 stopped at stale quota dialog. Same task task_9fb58c3ad4e7 retried with Neon ctx_2c1fad0f7435 on original worktree. Candidate 7386fd7. Independent Astra review task_a25c1c0e4f27 ctx_e7b8f962b3c8 pending. Audit approved auth fixture changes from 37c3a06 (refs/orca/audit/069-original-red) to amended baseline ff61960. No more amends.
 - 070 collapse people panel — Neon ctx_28528440549a resumed. Approved only four selector corrections after 10f6f6a in separate test commit (msg_07f15a7cc227). Verify assertions preserved.
-- 071 room question search — Neon ctx_a3d7a6bf952b resumed. Original red 6170724, Astra FAIL fa94027 msg_7ae13e24d67a. Review only Unicode sigma fix and added regression.
-- 072 exam timers — red e82366a, feature 3c74371. Neon verified legacy count failure and extended coverage to all five choices in 4bc8641. Independent Astra review task_200d13032435 ctx_4b250f97fac3 pending. Original report msg_736bee838b4e includes design and screenshots.
+- 071 room question search — Neon ctx_a3d7a6bf952b resumed. Original red 6170724, Astra FAIL fa94027 msg_7ae13e24d67a. Regression 40ee640, fix 2c59a90. Fix-only Astra review task_4a5804143e90 ctx_f147eda6c498 pending.
+- 072 exam timers — red e82366a, feature 3c74371. Neon verified legacy count failure and extended coverage to all five choices in 4bc8641. Astra PASS task_200d13032435. Merged 4ccf843. Original report msg_736bee838b4e includes design and screenshots.
 
 ## Wave 1 results
 062–067 merged. FE 1645 units, build, typecheck and lint passed. 3e33df4 independent PASS merged 77102b1. Full E2E 176 passed, 100 skipped, 2 timeouts. Targeted verification msg_77f8447d2204 passed 15/15 at original limits with retries off. No single clean full run. Browser cleanup confirmed.
