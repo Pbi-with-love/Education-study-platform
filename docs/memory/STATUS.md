@@ -3,6 +3,7 @@
 Topic: Education Online
 
 ## In progress
+- 071 at fa94027 — Neon reports 1653 units and 2 focused E2E passed, lint and typechecks clean. Astra review pending. 070 quota paused with uncommitted work preserved. Separate 069 and 070 resume tasks scheduled.
 - 068 merged e7d0570 after independent PASS with 134 contracts and 53 backend tests. 069 paused on quota before feature commit. Scheduled resume after reset, see HANDOFF.
 - 069 — Refresh mock authenticated B before login. Approved fixture ordering correction only. Awaiting rerun.
 - 068 initial checks 134/134 contracts, 51/53 backend. Approved registering study_plans ownership and enabling session sharing in the follow fixture only. Sol and Terra passed 134/134 contracts, 53/53 backend tests, both typechecks and lints on 1d6a4d8. Independent Astra review passed for 068.

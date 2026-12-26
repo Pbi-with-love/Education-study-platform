@@ -5,9 +5,9 @@ Writer: the lead of the moment (Claude Opus or Astra). A new lead starts here. H
 Keep all five current specs (068–072) running through completion. From Wave 3 onward, run at most three specs concurrently per wave.
 Run run_0c8bf66d9b39, base a858a1d. Handle every worker_done before memory updates. Independent Astra review, merge, combined suites and live checks. Close owned browsers after every run.
 - 068 private plan BE independent PASS at 1d6a4d8, merged e7d0570. Migration 0029 local only. Live integration awaits 069.
-- 069 Neon ctx_4eaa54486573 paused on Antigravity quota msg_rest_ba60cfcd9570e1b52ca44245. Reset 2026-12-26 21:10:10 UTC. One-time automation Automation_3f28d7d53b748191aa776a165d02eed6 for 23:12 Helsinki to resume only still-blocked FE work. Reuse ../069-fe-private-plan with uncommitted Dashboard, study-plan/ and studyPlanService.ts. Do not reset. Neon amended 37c3a06 to ff61960 despite separate-commit instruction. Original retained locally in refs/orca/audit/069-original-red. Audit mock changes vs original, confirm frozen tests, run outstanding checks and require independent review.
-- 070 collapse people panel Neon ctx_28528440549a
-- 071 room question search Neon ctx_dfc741692c87
+- 069 Neon ctx_4eaa54486573 paused on Antigravity quota msg_rest_ba60cfcd9570e1b52ca44245. Reset 2026-12-26 21:10:10 UTC. One-time automation Automation_3f28d7d53b748191aa776a165d02eed6 for 23:12 Helsinki to resume 069 only if still blocked. Reuse ../069-fe-private-plan with uncommitted Dashboard, study-plan/ and studyPlanService.ts. Do not reset. Neon amended 37c3a06 to ff61960 despite separate-commit instruction. Original retained locally in refs/orca/audit/069-original-red. Audit mock changes vs original, confirm frozen tests, run outstanding checks and require independent review.
+- 070 collapse people panel Neon ctx_28528440549a quota paused after red 10f6f6a. Preserve uncommitted changes in ../070-fe-fold-people. No CLI browsers or listener on 3170. Reset 21:26:52 UTC. Automation_bc7016e366a481919ca24594eca695f9 at 23:29 Helsinki for 070 only.
+- 071 room question search Neon ctx_dfc741692c87, red 6170724, candidate fa94027. Astra review task_0586e828dca1 ctx_b4508824b730 pending.
 - 072 exam sprint timers Neon ctx_9a58eddceab0
 
 ## Wave 1 results
