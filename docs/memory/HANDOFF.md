@@ -1,10 +1,16 @@
 # Handover: what is left, in order
 Writer: the lead of the moment (Claude Opus or Astra). A new lead starts here. How to work: `docs/agents/astra-lead.md` (Codex flow) or `CLAUDE.md`.
 
-## State (2026-12-26) — R2 wave 1 dispatched
-User requires Chrome cleanup after every test run. Both active browser workers notified. Verify owned sessions are closed before the next wave. Check free disk before creating new worktrees.
-Run run_0c7bdecce106. 062–067 merged through b11e518. Primary live flows passed. Full BE passed. Two other E2E timeouts under investigation.
-- FE de3d2dd — 1645 units, build, typecheck and lint passed. 3e33df4 split interaction sweeps reviewed PASS by Astra task_06ec6b3f7426. All six groups passed in full E2E (176 passed, 100 skipped, 2 timeouts at 30s). Neon ctx_92e80805e77a task_b1821d7e67ce checking traces and repeating redesign-room:1009 and study-profile:94 (768px) at original limits on 3168. Resolve before merging 3e33df4 and starting Wave 2. Browser cleanup confirmed after full suite. Disk 17 GiB free.
+## State — R2 Wave 2 dispatched
+Run run_0c8bf66d9b39, base a858a1d. Handle every worker_done before memory updates. Independent Astra review, merge, combined suites and live checks. Close owned browsers after every run.
+- 068 private plan BE Sol ctx_592bba23f932 (0029 local only)
+- 069 private plan Dashboard Neon ctx_4eaa54486573
+- 070 collapse people panel Neon ctx_28528440549a
+- 071 room question search Neon ctx_dfc741692c87
+- 072 exam sprint timers Neon ctx_9a58eddceab0
+
+## Wave 1 results
+062–067 merged. FE 1645 units, build, typecheck and lint passed. 3e33df4 independent PASS merged 77102b1. Full E2E 176 passed, 100 skipped, 2 timeouts. Targeted verification msg_77f8447d2204 passed 15/15 at original limits with retries off. No single clean full run. Browser cleanup confirmed.
 - BE full checks b11e518 — PASS msg_25d07fead2d3, backend 1393/1393, contracts 131/131, typechecks and lints clean. Dedicated Redis 6470 stopped.
 - Real local integration b11e518 — PASS msg_d12aeea63918 including modern and legacy clears and solo recovery. Eight screenshots in ../r2-wave1-live-check/artifacts/screenshots/integrate-r2-wave1/. Extra all-complete live scenario timed out locating a second-room checkbox. Playwright CLI empty, ports 3171/4171/6471 closed.
 User authorised continuing R2 automatically after successful integration, five independent specs per wave starting at 068. Resolve failures before the next wave.
@@ -37,4 +43,4 @@ User authorised continuing R2 automatically after successful integration, five i
 - Defaults in use until the user says otherwise: silent viewers see video; old messages stay without a name after an account is deleted; deleting a group deletes its open reports; 041's text "nobody else sees it" is not true for a note shared with the group.
 
 ## Numbers
-Next free migration 0029, next free spec 068.
+Next free migration 0030, next free spec 073.

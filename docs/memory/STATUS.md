@@ -3,7 +3,8 @@
 Topic: Education Online
 
 ## In progress
-- FE test-only 3e33df4 splits long interaction sweeps into public, navigation and room groups for both viewport sizes. Independent Astra PASS covering 12 desktop and 14 mobile audits. All six split groups passed. Full Playwright 176 passed, 100 skipped, 2 timeouts elsewhere. Trace analysis and targeted verification dispatched.
+- Wave 2 dispatched 068–072, run run_0c8bf66d9b39 at a858a1d. Wave 1 interaction repair merged at 77102b1 after review and 15/15 targeted rechecks.
+- FE test-only 3e33df4 splits long interaction sweeps into public, navigation and room groups for both viewport sizes. Independent Astra PASS covering 12 desktop and 14 mobile audits. All six split groups passed. Full Playwright 176 passed, 100 skipped, 2 timeouts elsewhere. Traces showed slow operations and targeted rechecks passed.
 - R2 062–067 primary live flows passed on b11e518 with real local services and isolated accounts. Verified multi-tab clearing, solo recovery, goal order after reload, answer drafts and personal recap clipboard fallback. Extra all-complete scenario timed out on a checkbox. Browser and test servers closed. Full BE passed at b11e518 (1393 tests in 200 files, 131 contract tests, both typechecks and lints clean). Desktop sweep now passes.
 - Browser cleanup required after every run, including failure. No CLI session open at check across workspaces. Disk had 2.7 GiB available.
 - 067 Astra PASS, merged b11e518. Combined FE units 1645/1645, build, typecheck and lint passed. E2E 173 passed, 100 skipped, 1 desktop interaction timeout under investigation. BE full checks and live integration dispatched.
