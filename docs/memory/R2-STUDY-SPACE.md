@@ -1,6 +1,6 @@
 # R2 — A shared study space for any subject
 
-Product direction approved by the user, 2026-12-26. Saved for discussion only. Wait for explicit permission before writing specs, prototyping or building. This is separate from the 34 insights. Priorities and details are proposals.
+Product direction approved by the user, 2026-12-26. User authorised implementation on 2026-12-26 with five parallel specs. Wave one covers availability and optional activity (062/063), ordering existing session goals (064), finding open help requests (065) and carrying unfinished goals out of the recap (066). These incremental slices reuse current flows and avoid a new persistence model until cross-room privacy and retention are settled. Full board categories, modes, layout and persistent plans remain later work. This is separate from the 34 insights. Priorities and details are proposals.
 
 Imagine a medical student revising anatomy, someone practising IELTS listening, a high school student solving equations and a programmer sharing one room. Each should be able to join, focus and feel accompanied without filling in a form, starting a conversation or choosing a subject.
 

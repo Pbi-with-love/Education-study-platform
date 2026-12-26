@@ -1,7 +1,7 @@
 # Ideas backlog
 **STOP: parking lot, not a to-do list.** No agent may spec, prototype or build anything here until the user approves that idea, by name, in the chat. Approved ideas carry "approved by the user, <date>".
 Owner: Opus (the user may add lines).
-- [R2 — Shared study space for any subject](R2-STUDY-SPACE.md). Direction approved by the user, 2026-12-26. Memory only, no implementation requested.
+- [R2 — Shared study space for any subject](R2-STUDY-SPACE.md). Direction approved by the user, 2026-12-26. Implementation authorised 2026-12-26. See R2 wave one in HANDOFF.
 
 - Rewrite the root `README.md` once R1 is merged: it still describes AI features, `.js` files and a layout that no longer exist, and the old product name.
 - After 029, the landing page may also name goals, questions and private rooms.

@@ -3,6 +3,7 @@
 Topic: Education Online
 
 ## In progress
+- R2 wave 1 authorised 2026-12-26, five parallel specs 062–066. Separate from R1 insight totals.
 - 2026-12-26 — Updated Codex workflow and FE design checks. Documentation only, no live dispatch.
 - 2026-12-26 — [R2 product direction](R2-STUDY-SPACE.md) recorded only. No specs or workers started. Insights remain 27/34.
 - 2026-12-25: 061 (backend module folders `routes/`, `services/`, `repositories/`, `policies/`, `cache/`; four long files split, no behaviour change) merged at 8c01700. Insights stay 27 of 34.
