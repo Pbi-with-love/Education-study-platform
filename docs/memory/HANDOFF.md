@@ -2,11 +2,11 @@
 Writer: the lead of the moment (Claude Opus or Astra). A new lead starts here. How to work: `docs/agents/astra-lead.md` (Codex flow) or `CLAUDE.md`.
 
 ## State (2026-12-26) — R2 wave 1 dispatched
-Run run_0c7bdecce106 from cd4b34b. Merged 062, 064, 066. Independent reviews pending for 063 and 065. After merge run combined suites and live integration including 062/063.
+Run run_0c7bdecce106 from cd4b34b. Merged 062, 064, 065, 066. 063 returned to Neon. After merge run combined suites and live integration including 062/063.
 - 062 BE presence — Sol ctx_7c54dbbe9665, red 464990f, candidate 5938455 verified by Terra. Independent Astra PASS task_b181342d063a. Merged at 7f2cc04. Check 063 against merged contracts before live integration.
-- 063 FE presence — Neon ctx_a6b535a725f0, red 821b49d, approved legacy label correction 0bdf8df, candidate 7fc096c. Astra review task_bd6f6428ca8b (ctx_6b15beff7dc5).
+- 063 FE presence — Neon ctx_a6b535a725f0, red 821b49d, approved legacy label correction 0bdf8df, candidate 7fc096c. Astra FAIL task_bd6f6428ca8b. Neon ctx_3ca8b7639863 task_5654e92fb0d0 fixing stale activity on reconnect and unsafe join cast. Review fix only, check server precedence and solo recovery.
 - 064 FE plan order — Neon ctx_28da558e8204, red 5f6fb5a, candidate 0a02c94. Independent Astra PASS task_3576b0fee971. Merged at 9025298. Combined live verification pending.
-- 065 FE help filters — original red 2f6f305, FAIL 6d146f4 lost unsent answers. Neon ctx_6d315520a487 added regression f571a7a5 and fix a76e7b7. Astra fix-only review task_b8f2e58b3b54 (ctx_74535534ec76).
+- 065 FE help filters — original red 2f6f305, FAIL 6d146f4 lost unsent answers. Neon ctx_6d315520a487 added regression f571a7a5 and fix a76e7b7. Astra fix-only PASS task_b8f2e58b3b54. Merged ce2f3d9.
 - 066 FE session recap — Neon ctx_ae7f1e44b84e, initial red eed8b01, corrected baseline 72555a6 (approved clipboard setup move only), candidate 26fa81a. Independent Astra PASS task_57ad9ec2cb51. Merged at d097b43. Combined live verification pending.
 
 - 2026-12-26 — [Codex workflow](../agents/astra-lead.md) updated for future work. Astra high on specs, Neon and Hydrogen on FE, Sol and Terra on BE, independent Astra review. R2 limit raised to five independent specs.

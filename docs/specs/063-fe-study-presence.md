@@ -22,6 +22,7 @@ Use structural optional fields compatible with the documented shape on the pre-0
 ## Scope
 - May edit: frontend/src/features/room/{constants.ts,types.ts,state/,components/{ActiveRoomView,ParticipantsSidebar,VideoGrid,VideoTile}.tsx,components/presence/}, frontend/src/pages/StudyRoom.tsx, frontend/src/features/{auth/StudyRoomIllustration,landing/LandingFeatures}.tsx. Only in red commit update obsolete status expectations in frontend/tests/{ui/menu-tabs-tooltip,room/review-round-1,room/room-rhythm}.test.tsx and frontend/e2e/{interaction,redesign-room}.spec.ts retaining equivalent coverage, frontend/tests/room/r2-063.test.tsx and frontend/e2e/r2-063.spec.ts.
 - Approved test scope extension after red 821b49d, before feat, separate commit only — frontend/tests/room/room-provider.test.tsx:180 may change /Stuck/i to /Need help/i. Preserve the legacy stuck payload and all other assertions. Verify this one-line diff separately, then freeze the corrected baseline.
+- Approved regression extension after 7fc096c — add frontend/e2e/r2-063-rejoin.spec.ts for two-tab activity clearing and solo recovery. Wait for actual rejoin and acknowledgement. Keep previous tests unchanged. Run alongside e2e/r2-063.spec.ts.
 - Must not touch: sibling specs, other areas, shared config, lockfiles, existing snapshots or unrelated tests.
 
 ## Tests
