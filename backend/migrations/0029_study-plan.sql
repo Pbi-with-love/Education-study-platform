@@ -1,0 +1,6 @@
+CREATE TABLE study_plans (
+  user_id UUID PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  version BIGINT NOT NULL CHECK (version BETWEEN 1 AND 9007199254740991),
+  items JSON NOT NULL,
+  current_id UUID
+);
