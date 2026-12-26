@@ -59,6 +59,8 @@ export function useStudyPlan(currentUser: AuthUser | null) {
   const latestConfirmedVersionRef = useRef(-1);
   const loadSeqRef = useRef(0);
   const serverPlanRef = useRef<StudyPlan | null>(null);
+  const conflictVersionRef = useRef<number | null>(null);
+  const lastFreshFetchRef = useRef<{ seq: number; version: number } | null>(null);
 
   const planQuery = useQuery({
     queryKey: planQueryKey(userId),
@@ -88,6 +90,10 @@ export function useStudyPlan(currentUser: AuthUser | null) {
         }
         throw new Error('Stale study plan version.');
       }
+      lastFreshFetchRef.current = {
+        seq: requestSeq,
+        version: response.plan.version,
+      };
       latestConfirmedVersionRef.current = Math.max(
         latestConfirmedVersionRef.current,
         response.plan.version,
@@ -179,6 +185,7 @@ export function useStudyPlan(currentUser: AuthUser | null) {
       queryClient.setQueryData(planQueryKey(submission.ownerUserId), response);
       serverPlanRef.current = next;
       latestConfirmedVersionRef.current = next.version;
+      conflictVersionRef.current = null;
       setServerPlan(next);
       setDraft(cloneStudyPlan(next));
       setHydratedUserId(submission.ownerUserId);
@@ -198,10 +205,12 @@ export function useStudyPlan(currentUser: AuthUser | null) {
       }
       setSavedNotice(false);
       if (isConflictError(error)) {
+        conflictVersionRef.current = submission.plan.version;
         setConflict(true);
         setSaveError(error);
         return;
       }
+      conflictVersionRef.current = null;
       setConflict(false);
       setSaveError(error);
     },
@@ -217,6 +226,8 @@ export function useStudyPlan(currentUser: AuthUser | null) {
       latestConfirmedVersionRef.current = -1;
       loadSeqRef.current += 1;
       serverPlanRef.current = null;
+      conflictVersionRef.current = null;
+      lastFreshFetchRef.current = null;
       setIsOpen(false);
       setHydratedUserId(null);
       setHasHydratedSession(false);
@@ -235,6 +246,7 @@ export function useStudyPlan(currentUser: AuthUser | null) {
   const isBusy = saveMutation.isPending || isReloading;
 
   const resetTransientToBaseline = useCallback(() => {
+    conflictVersionRef.current = null;
     setConflict(false);
     setSaveError(null);
     setSavedNotice(false);
@@ -245,6 +257,7 @@ export function useStudyPlan(currentUser: AuthUser | null) {
 
   const openSheet = useCallback(() => {
     if (!userId) return;
+    conflictVersionRef.current = null;
     setConflict(false);
     setSaveError(null);
     setSavedNotice(false);
@@ -278,6 +291,9 @@ export function useStudyPlan(currentUser: AuthUser | null) {
     const requestUserId = activeUserIdRef.current;
     const requestEpoch = sessionEpochRef.current;
     if (!requestUserId || isReloading) return false;
+    const beforeSeq = loadSeqRef.current;
+    const rejectedVersion =
+      conflictVersionRef.current ?? latestConfirmedVersionRef.current;
     setIsReloading(true);
     try {
       const result = await planQuery.refetch();
@@ -287,13 +303,18 @@ export function useStudyPlan(currentUser: AuthUser | null) {
       ) {
         return false;
       }
-      if (result.status === 'success' && !result.isError && result.data) {
-        if (result.data.plan.version < latestConfirmedVersionRef.current) {
-          return false;
-        }
+      if (
+        result.status === 'success' &&
+        !result.isError &&
+        result.data &&
+        lastFreshFetchRef.current !== null &&
+        lastFreshFetchRef.current.seq > beforeSeq &&
+        result.data.plan.version > rejectedVersion
+      ) {
         const next = cloneStudyPlan(result.data.plan);
         serverPlanRef.current = next;
         latestConfirmedVersionRef.current = next.version;
+        conflictVersionRef.current = null;
         setServerPlan(next);
         setDraft(cloneStudyPlan(next));
         setHydratedUserId(requestUserId);
