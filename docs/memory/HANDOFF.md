@@ -2,8 +2,8 @@
 Writer: the lead of the moment (Claude Opus or Astra). A new lead starts here. How to work: `docs/agents/astra-lead.md` (Codex flow) or `CLAUDE.md`.
 
 ## State (2026-12-26) — R2 wave 1 dispatched
-Orca accepted five separate worktrees from cd4b34b. No results yet. Review each verified candidate before merge. Check 062 and 063 together live before counting presence as complete.
-- 062 BE presence — Sol ctx_7c54dbbe9665
+Orca accepted five separate worktrees from cd4b34b. 062 in review, 063–066 awaiting reports. Review each verified candidate before merge. Check 062 and 063 together live before counting presence as complete.
+- 062 BE presence — Sol ctx_7c54dbbe9665, red 464990f, candidate 5938455 verified by Terra. Independent Astra review task_b181342d063a (ctx_ba1eb411b69e) pending.
 - 063 FE presence — Neon ctx_a6b535a725f0
 - 064 FE plan order — Neon ctx_28da558e8204
 - 065 FE help filters — Neon ctx_ebb65a0c6eb9
