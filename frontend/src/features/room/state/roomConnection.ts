@@ -9,7 +9,6 @@ import type {
   ServerToClientEvents,
 } from '@nexus/contracts';
 import type {
-  ParticipantStatusInput,
   RoomJoinInput,
   StudyPresence,
 } from '../types';
@@ -73,23 +72,10 @@ interface JoinParams {
 }
 
 type ExtendedClientPayload<E extends keyof ClientToServerEvents> =
-  E extends 'room:join'
-    ? RoomJoinInput
-    : E extends 'participant:status'
-      ? ParticipantStatusInput
-      : Parameters<ClientToServerEvents[E]>[0];
-
-function emitSocketWithAck<TData = unknown>(
-  sock: TypedSocket,
-  event: string,
-  payload: unknown,
-  ack: (result: AckResult<TData>) => void,
-): void {
-  const emitter = sock as unknown as {
-    emit: (ev: string, p: unknown, cb: (res: AckResult<TData>) => void) => void;
-  };
-  emitter.emit(event, payload, ack);
-}
+  Parameters<ClientToServerEvents[E]>[0] &
+  (E extends 'room:join' | 'participant:status'
+    ? { studyPresence?: StudyPresence }
+    : unknown);
 
 interface RoomConnectionOptions {
   getSocket: () => TypedSocket;
@@ -349,11 +335,10 @@ export function createRoomConnection(options: RoomConnectionOptions): RoomConnec
       status: params.status,
       ...(params.studyPresence ? { studyPresence: params.studyPresence } : {}),
     };
-    emitSocketWithAck<RoomSnapshot>(
-      socket,
+    socket.emit(
       'room:join',
       joinPayload,
-      (result) => {
+      (result: AckResult<RoomSnapshot>) => {
         if (settled) return;
         settled = true;
         pendingCommands.delete(cmd);
@@ -811,27 +796,29 @@ export function createRoomConnection(options: RoomConnectionOptions): RoomConnec
       };
       pendingCommands.add(cmd);
 
-      emitSocketWithAck(
-        currentSocket,
-        event,
-        payload,
-        (result) => {
-          if (settled) return;
-          settled = true;
-          pendingCommands.delete(cmd);
-          clearTimeout(cmd.timer);
+      const ack = (result: AckResult) => {
+        if (settled) return;
+        settled = true;
+        pendingCommands.delete(cmd);
+        clearTimeout(cmd.timer);
 
-          if (!active) {
-            resolve(result);
-            return;
-          }
-
-          if (!result.ok && !silent) {
-            onToast(ackErrorText(result));
-          }
+        if (!active) {
           resolve(result);
-        },
-      );
+          return;
+        }
+
+        if (!result.ok && !silent) {
+          onToast(ackErrorText(result));
+        }
+        resolve(result);
+      };
+
+      const emit = currentSocket.emit as <K extends keyof ClientToServerEvents>(
+        ev: K,
+        p: Parameters<ClientToServerEvents[K]>[0],
+        cb: (res: AckResult) => void,
+      ) => TypedSocket;
+      emit.call(currentSocket, event, payload, ack);
     });
   }
 
