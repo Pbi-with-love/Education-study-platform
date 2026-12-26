@@ -21,6 +21,7 @@ import {
   counted,
   formatMinutes,
 } from '../features/progress';
+import { StudyPlanEntry } from '../features/study-plan';
 import { errorText } from '../lib/errors';
 import {
   userAchievementsQueryOptions,
@@ -102,6 +103,7 @@ const Dashboard: React.FC<DashboardProps> = ({ currentUser, onFindRoom }) => {
       <PageHeader
         title="Weekly Wrap"
         description={`Welcome back${displayName ? `, ${displayName}` : ''}. Here are your study metrics.`}
+        action={<StudyPlanEntry currentUser={currentUser} />}
       />
 
       {isEmpty ? (
