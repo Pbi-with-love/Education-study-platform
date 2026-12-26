@@ -1,6 +1,6 @@
 import { inputText } from './text.ts';
 import { z } from 'zod';
-import type { ParticipantStatus, PomodoroCycleType } from './socket.ts';
+import type { ParticipantStatus, PomodoroCycleType, StudyPresence } from './socket.ts';
 
 const required = 'Email and password are required.';
 const titleRequired = 'Room title is required.';
@@ -131,6 +131,7 @@ export interface Participant {
   isCameraOn: boolean;
   isScreenSharing: boolean;
   status: ParticipantStatus;
+  studyPresence?: StudyPresence;
 }
 
 export interface PomodoroState {
