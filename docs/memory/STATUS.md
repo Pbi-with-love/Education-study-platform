@@ -3,6 +3,7 @@
 Topic: Education Online
 
 ## In progress
+- 063 fix 60c3aa1 passed 46 focused units and 3 mocked e2e per Neon, independent review pending. 067 candidate 2d42685 blocked after two Terra runs failed on observer ordering. Sol correcting setup in 062/067 tests and requesting fresh verification.
 - 067 dispatched to Sol for the server side of 063. Neon keeps the original solo reconnect test and adds two-tab coverage. Joint integration pending.
 - 063 — Neon reported 1625/1626 units. Approved legacy stuck → Need help label expectation only (msg_07ca5aed91e6). Rerun at 7fc096c passed 1626 units and 1 focused e2e. Astra FAIL on stale activity after another tab clears it and unsafe join cast. Sent to Neon for correction.
 - 066 — Confirmed navigation resets the clipboard mock. Approved setup-only correction msg_88b9c1f42e6c, assertions unchanged. Neon reports 1626/1626 units, 2/2 focused e2e, lint and typechecks clean at 26fa81a. Seven screenshots in ../066-fe-session-recap/artifacts/screenshots/066/. Astra confirmed setup-only correction, reran 6 units and 2 Chromium tests, PASS. Merged at d097b43. Combined verification pending.

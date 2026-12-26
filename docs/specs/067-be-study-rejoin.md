@@ -20,7 +20,8 @@ Only the server can distinguish cleared legacy presence from no other live tab. 
 
 ## Scope
 - May edit: backend/src/modules/sessions/routes/socket.ts and backend/tests/integration/socket/study-rejoin-067.test.ts
-- Must not touch: FE, shared types, existing tests or other files.
+- Approved exception after 2d42685 only for observer synchronization in study-rejoin-067.test.ts and backend/tests/integration/socket/study-presence-062.test.ts. Await preceding valid observer delivery before disconnect or negative checks. Preserve all assertions and verify the correction separately.
+- Must not touch: FE, shared types, other tests or other files.
 
 ## Tests
 Commit test(067) with the new regression file first. Show failing behaviour on the base, freeze tests, then commit fix(067) and have Terra independently verify that SHA.
