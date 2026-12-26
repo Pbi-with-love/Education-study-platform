@@ -8,6 +8,11 @@ import type {
   RoomSnapshot,
   ServerToClientEvents,
 } from '@nexus/contracts';
+import type {
+  ParticipantStatusInput,
+  RoomJoinInput,
+  StudyPresence,
+} from '../types';
 import { errorText } from '../../../lib/errors';
 import type { HttpError } from '../../../lib/http';
 import type { TypedSocket } from '../../../lib/socket';
@@ -64,6 +69,26 @@ interface JoinParams {
   inviteCode?: string;
   mediaState: { isMicOn: boolean; isCameraOn: boolean };
   status: ParticipantStatus;
+  studyPresence?: StudyPresence;
+}
+
+type ExtendedClientPayload<E extends keyof ClientToServerEvents> =
+  E extends 'room:join'
+    ? RoomJoinInput
+    : E extends 'participant:status'
+      ? ParticipantStatusInput
+      : Parameters<ClientToServerEvents[E]>[0];
+
+function emitSocketWithAck<TData = unknown>(
+  sock: TypedSocket,
+  event: string,
+  payload: unknown,
+  ack: (result: AckResult<TData>) => void,
+): void {
+  const emitter = sock as unknown as {
+    emit: (ev: string, p: unknown, cb: (res: AckResult<TData>) => void) => void;
+  };
+  emitter.emit(event, payload, ack);
 }
 
 interface RoomConnectionOptions {
@@ -109,7 +134,7 @@ export interface RoomConnection {
   resume: () => void;
   send: <E extends keyof ClientToServerEvents>(
     event: E,
-    payload: Parameters<ClientToServerEvents[E]>[0],
+    payload: ExtendedClientPayload<E>,
     sendOptions?: { silent?: boolean },
   ) => Promise<SendResult>;
   getActiveSocket: () => TypedSocket | null;
@@ -315,17 +340,20 @@ export function createRoomConnection(options: RoomConnectionOptions): RoomConnec
     pendingCommands.add(cmd);
 
     // shortcut: socket.ts marks isScreenSharing optional in schema; mediaState omits it here
-    socket.emit(
+    const joinPayload: RoomJoinInput = {
+      roomId: params.roomId,
+      sessionId: params.sessionId,
+      lurk: params.lurk,
+      ...(params.inviteCode ? { inviteCode: params.inviteCode } : {}),
+      mediaState: sentMedia,
+      status: params.status,
+      ...(params.studyPresence ? { studyPresence: params.studyPresence } : {}),
+    };
+    emitSocketWithAck<RoomSnapshot>(
+      socket,
       'room:join',
-      {
-        roomId: params.roomId,
-        sessionId: params.sessionId,
-        lurk: params.lurk,
-        ...(params.inviteCode ? { inviteCode: params.inviteCode } : {}),
-        mediaState: sentMedia,
-        status: params.status,
-      },
-      (result: AckResult<RoomSnapshot>) => {
+      joinPayload,
+      (result) => {
         if (settled) return;
         settled = true;
         pendingCommands.delete(cmd);
@@ -731,7 +759,7 @@ export function createRoomConnection(options: RoomConnectionOptions): RoomConnec
 
   function send<E extends keyof ClientToServerEvents>(
     event: E,
-    payload: Parameters<ClientToServerEvents[E]>[0],
+    payload: ExtendedClientPayload<E>,
     sendOptions?: { silent?: boolean },
   ): Promise<SendResult> {
     if (!active || !live || !socket) {
@@ -744,6 +772,7 @@ export function createRoomConnection(options: RoomConnectionOptions): RoomConnec
       });
     }
 
+    const currentSocket = socket;
     const silent = Boolean(sendOptions?.silent);
 
     return new Promise<SendResult>((resolve) => {
@@ -782,10 +811,11 @@ export function createRoomConnection(options: RoomConnectionOptions): RoomConnec
       };
       pendingCommands.add(cmd);
 
-      (socket as unknown as { emit: (ev: string, p: unknown, ack: (r: AckResult) => void) => void }).emit(
+      emitSocketWithAck(
+        currentSocket,
         event,
         payload,
-        (result: AckResult) => {
+        (result) => {
           if (settled) return;
           settled = true;
           pendingCommands.delete(cmd);

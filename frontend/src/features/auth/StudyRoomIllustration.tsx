@@ -1,5 +1,5 @@
 import React from 'react';
-import { BookOpen, Check, Code2, Lightbulb, PenTool } from 'lucide-react';
+import { Check, CheckCircle2, Coffee, HelpCircle, Target } from 'lucide-react';
 import { motion, useReducedMotion } from 'motion/react';
 
 /**
@@ -26,7 +26,7 @@ export const StudyRoomIllustration: React.FC = () => {
           <div className="flex items-center gap-2 min-w-0">
             <span className="size-2.5 rounded-full bg-primary shrink-0" />
             <span className="text-sm font-bold text-fg truncate">
-              Graph theory, evening session
+              Evening study session
             </span>
           </div>
           <div className="flex items-center gap-1 shrink-0">
@@ -48,25 +48,25 @@ export const StudyRoomIllustration: React.FC = () => {
           <div className="rounded-xl bg-primary-tint border border-primary p-4 flex flex-col justify-between gap-4">
             <div className="flex items-center justify-between gap-2">
               <div className="size-10 rounded-full bg-surface-1 flex items-center justify-center text-primary shrink-0">
-                <Code2 size={18} />
+                <Target size={18} />
               </div>
               <span className="px-2 py-1 rounded-full bg-surface-1 text-primary text-xs font-bold">
-                Coding
+                Focusing
               </span>
             </div>
             <p className="text-xs font-bold text-fg">
-              BFS traversal
+              Practice quiz
             </p>
           </div>
 
-          {/* Tile 2: Teal reading */}
+          {/* Tile 2: Teal break */}
           <div className="rounded-xl bg-accent-tint border border-line p-4 flex flex-col justify-between gap-4">
             <div className="flex items-center justify-between gap-2">
               <div className="size-10 rounded-full bg-surface-1 flex items-center justify-center text-accent shrink-0">
-                <BookOpen size={18} />
+                <Coffee size={18} />
               </div>
               <span className="px-2 py-1 rounded-full bg-surface-1 text-accent text-xs font-bold">
-                Reading
+                Taking a break
               </span>
             </div>
             <p className="text-xs font-bold text-fg">
@@ -74,33 +74,33 @@ export const StudyRoomIllustration: React.FC = () => {
             </p>
           </div>
 
-          {/* Tile 3: Warm sketching */}
+          {/* Tile 3: Warm question */}
           <div className="rounded-xl bg-surface-2 border border-line p-4 flex flex-col justify-between gap-4">
             <div className="flex items-center justify-between gap-2">
               <div className="size-10 rounded-full bg-primary-tint flex items-center justify-center text-primary shrink-0">
-                <PenTool size={18} />
+                <HelpCircle size={18} />
               </div>
               <span className="px-2 py-1 rounded-full bg-surface-1 text-fg-muted text-xs">
-                Notes
+                Need help
               </span>
             </div>
             <p className="text-xs text-fg-muted">
-              Edge cases
+              Essay outline
             </p>
           </div>
 
-          {/* Tile 4: Teal/success insight */}
+          {/* Tile 4: Teal/success available */}
           <div className="rounded-xl bg-success-tint border border-line p-4 flex flex-col justify-between gap-4">
             <div className="flex items-center justify-between gap-2">
               <div className="size-10 rounded-full bg-surface-1 flex items-center justify-center text-success shrink-0">
-                <Lightbulb size={18} />
+                <CheckCircle2 size={18} />
               </div>
               <span className="px-2 py-1 rounded-full bg-surface-1 text-success text-xs font-bold">
-                Ready
+                Available
               </span>
             </div>
             <p className="text-xs font-bold text-fg">
-              Proof outline
+              Reading notes
             </p>
           </div>
         </div>
@@ -158,7 +158,7 @@ export const StudyRoomIllustration: React.FC = () => {
               <Check size={12} />
             </span>
             <span className="text-xs text-fg-muted truncate">
-              Sketch BFS proof
+              Review vocabulary cards
             </span>
           </div>
           <div className="flex items-center gap-2">
@@ -166,7 +166,7 @@ export const StudyRoomIllustration: React.FC = () => {
               <Check size={12} />
             </span>
             <span className="text-xs font-bold text-fg truncate">
-              Finish problem set
+              Finish practice set
             </span>
           </div>
         </div>

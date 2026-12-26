@@ -2,7 +2,6 @@ import type {
   ChatMessage,
   ErrorCode,
   Goal,
-  LiveParticipant,
   NewChatMessage,
   PomodoroCycleType,
   PomodoroState,
@@ -13,7 +12,7 @@ import type {
   RoomSnapshot,
 } from '@nexus/contracts';
 import { PHASE_DESCRIPTIONS, PHASE_NAMES } from '../constants';
-import type { ReactionItem } from '../types';
+import type { LiveParticipantWithPresence, ReactionItem } from '../types';
 import { insertSent, mergeOlder, replaceBefore } from '../../chat';
 import { getMemberRemovedMessage, ROOM_MESSAGES } from './messages';
 import { myRole as computeMyRole, type Role } from './moderation';
@@ -37,8 +36,8 @@ export interface RoomMessage extends ChatMessage {
 }
 
 type QueuedRoomEvent =
-  | { type: 'EVENT_PARTICIPANT_JOINED'; payload: { roomId: string; participant: LiveParticipant } }
-  | { type: 'EVENT_PARTICIPANT_UPDATED'; payload: { roomId: string; participant: LiveParticipant } }
+  | { type: 'EVENT_PARTICIPANT_JOINED'; payload: { roomId: string; participant: LiveParticipantWithPresence } }
+  | { type: 'EVENT_PARTICIPANT_UPDATED'; payload: { roomId: string; participant: LiveParticipantWithPresence } }
   | { type: 'EVENT_PARTICIPANT_LEFT'; payload: { roomId: string; userId: string } }
   | { type: 'EVENT_PHASE_CHANGED'; payload: { roomId: string; phase: RoomPhase } }
   | { type: 'EVENT_CONTROLLER_CHANGED'; payload: { roomId: string; controllerUserId: string | null } }
@@ -147,7 +146,7 @@ export interface RoomState {
   phase: RoomPhase | null;
   timer: PomodoroState | null;
   clockOffsetMs: number;
-  participants: LiveParticipant[];
+  participants: LiveParticipantWithPresence[];
   seenNames: Record<string, string>;
   goalsByUserId: Record<string, Goal[]>;
   questions: Question[];
@@ -226,8 +225,8 @@ export function isNewSessionReturn(state: RoomState, snapshot: RoomSnapshot): bo
   );
 }
 
-function dedupeParticipants(list: LiveParticipant[]): LiveParticipant[] {
-  const byUser = new Map<string, LiveParticipant>();
+function dedupeParticipants(list: LiveParticipantWithPresence[]): LiveParticipantWithPresence[] {
+  const byUser = new Map<string, LiveParticipantWithPresence>();
   for (const p of list) {
     byUser.set(p.userId, p);
   }
@@ -1066,12 +1065,12 @@ export function roomReducer(state: RoomState, action: RoomAction): RoomState {
   return clearAuthors(dropDeleted(reduce(state, action)));
 }
 
-export function selectMe(state: RoomState): LiveParticipant | null {
+export function selectMe(state: RoomState): LiveParticipantWithPresence | null {
   if (!state.myUserId) return null;
   return state.participants.find((p) => p.userId === state.myUserId) ?? null;
 }
 
-export function selectOthers(state: RoomState): LiveParticipant[] {
+export function selectOthers(state: RoomState): LiveParticipantWithPresence[] {
   // A viewer has no own tile, so they also see the tab in which they take part.
   if (!state.myUserId || state.isLurking) return state.participants;
   return state.participants.filter((p) => p.userId !== state.myUserId);
