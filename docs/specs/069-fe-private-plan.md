@@ -52,3 +52,6 @@ One consolidated report with base, red and candidate SHAs, changed paths, verifi
 
 ## Failure semantics
 A nonzero final check or edited red tests fails the task. Report missing evidence explicitly.
+
+## Follow-up to review msg_0c0f3a373e54
+After a conflict, keep the draft and warning when reload returns an older or equal version or a cached fallback. Only a successful fresh response newer than the rejected draft can replace it. Add frontend/tests/room/r2-069-stale-reload.test.tsx in a separate failing test commit on 9811858. Cover both stale cases and subsequent successful recovery. Keep existing tests frozen and run all 069 suites.
