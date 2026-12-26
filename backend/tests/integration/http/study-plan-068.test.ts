@@ -108,6 +108,7 @@ test('exports the stored plan to its owner, keeps it out of shared reads and cas
   const { body: { link } } = await api.post('/api/users/shares').set(owner.auth).send({
     showName: true, badges: [], studyMinutes: true, focusMinutes: false, streakDays: false,
   }).expect(201);
+  await api.put('/api/social/sharing').set(owner.auth).send({ sessions: true }).expect(200);
   await api.put('/api/social/following/' + owner.user.id).set(other.auth).expect(200);
   for (const read of [
     api.get('/api/shares/' + link.code),
