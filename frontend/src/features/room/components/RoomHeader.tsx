@@ -186,13 +186,44 @@ export const RoomHeader: React.FC<RoomHeaderProps> = ({
                   </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="start" sideOffset={8} collisionPadding={16}>
-                  <DropdownMenuLabel className="text-xs font-bold text-fg-muted px-2 py-2">
-                    Start timer
-                  </DropdownMenuLabel>
-                  {POMODORO_PRESETS.map(([type, mins, label]) => (
-                    <DropdownMenuItem key={type} onSelect={() => onStartPomodoro(type, mins)}>
-                      {label}
-                    </DropdownMenuItem>
+                  {[
+                    { heading: 'Start timer', presets: POMODORO_PRESETS.slice(0, 3), divider: false },
+                    { heading: 'Longer focus', presets: POMODORO_PRESETS.slice(3), divider: true },
+                  ].map(({ heading, presets, divider }) => (
+                    <React.Fragment key={heading}>
+                      <DropdownMenuLabel
+                        className={
+                          divider
+                            ? 'text-xs font-bold text-fg-muted px-2 py-2 border-t border-line mt-1 pt-2'
+                            : 'text-xs font-bold text-fg-muted px-2 py-2'
+                        }
+                      >
+                        {heading}
+                      </DropdownMenuLabel>
+                      {presets.map(([type, mins, label]) => (
+                        <DropdownMenuItem
+                          key={`${type}-${mins}`}
+                          onSelect={() => onStartPomodoro(type, mins)}
+                          onKeyDown={(event) => {
+                            if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
+                            const menu = event.currentTarget.closest('[role="menu"]');
+                            if (!menu) return;
+                            const items = Array.from(
+                              menu.querySelectorAll<HTMLElement>(
+                                '[role="menuitem"]:not([data-disabled])',
+                              ),
+                            );
+                            const idx = items.indexOf(event.currentTarget);
+                            if (idx === -1 || items.length === 0) return;
+                            event.preventDefault();
+                            const delta = event.key === 'ArrowDown' ? 1 : -1;
+                            items[(idx + delta + items.length) % items.length]?.focus();
+                          }}
+                        >
+                          {label}
+                        </DropdownMenuItem>
+                      ))}
+                    </React.Fragment>
                   ))}
                 </DropdownMenuContent>
               </DropdownMenu>
