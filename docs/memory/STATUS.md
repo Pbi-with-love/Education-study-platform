@@ -3,8 +3,9 @@
 Topic: Education Online
 
 ## In progress
-- 070 at 2829690 — Neon reports 1651 units and 2 focused E2E passed, lint and typechecks clean. Six screenshots reviewed and browser closed. Independent Astra review pending.
-- 069 at 7386fd7 (1650 units and 1 focused E2E passed) and 071 Unicode fix 2c59a90 (15 units and 2 E2E passed) sent for independent review. Neon confirmed browser cleanup.
+- Wave 2 full BE and contracts verification started at 53581bd.
+- 070 at 2829690 — Neon reports 1651 units and 2 focused E2E passed, lint and typechecks clean. Astra PASS with 6 units, 2 Chromium tests and six screenshots. Merged 53581bd.
+- 069 at 7386fd7 (1650 units and 1 focused E2E passed) awaits independent review. 071 Unicode fix 2c59a90 passed independent review with 11 targeted units, 48 direct sigma combinations and 2 E2E. Merged 8eecd23. Neon confirmed browser cleanup.
 - 072 at 3c74371 — Neon reports 1649 units, 3 focused E2E, lint and typechecks passed, browser cleanup confirmed. Legacy Pomodoro test corrected in 4bc8641. Both E2E files passed 6/6, lint and typechecks clean, browser closed. Astra PASS with 4 focused units and 6 Chromium tests. Merged 4ccf843.
 - Wave 2 resumed on user request. 069 restarted on same task and worktree, 070 approved selector-only corrections, 071 Unicode regression, 072 visual verification.
 - Earlier 069–072 quota pause. Resume attempts scheduled 23:12 (069) and 23:29 (070–072) Helsinki. 071 failed Unicode prefix review, no fix yet. No CLI browsers open.

@@ -1,12 +1,13 @@
 # Handover: what is left, in order
 Writer: the lead of the moment (Claude Opus or Astra). A new lead starts here. How to work: `docs/agents/astra-lead.md` (Codex flow) or `CLAUDE.md`.
 
-## State — R2 Wave 2 resumed after quota recovery
+## State — R2 Wave 2, four of five merged
+Full BE and contracts verification dispatched at 53581bd to Sol task_460849cd53a4 ctx_7edb12e46e8b. After 069 merge run combined FE and real integration, repeat BE if inputs changed.
 Run run_0c8bf66d9b39, base a858a1d. Finish current wave, then at most three specs per wave. Handle worker_done before memory updates. Independent Astra review, merge, combined suites and live checks. Close owned browsers after every run. On quota exhaustion wait for Neon.
 - 068 private plan BE independent PASS at 1d6a4d8, merged e7d0570. Migration 0029 local only. Live integration awaits 069.
 - 069 private plan Dashboard — previous dispatch ctx_4eaa54486573 stopped at stale quota dialog. Same task task_9fb58c3ad4e7 retried with Neon ctx_2c1fad0f7435 on original worktree. Candidate 7386fd7. Independent Astra review task_a25c1c0e4f27 ctx_e7b8f962b3c8 pending. Audit approved auth fixture changes from 37c3a06 (refs/orca/audit/069-original-red) to amended baseline ff61960. No more amends.
-- 070 collapse people panel — Neon ctx_28528440549a resumed. Approved only four selector corrections after 10f6f6a in separate test commit (msg_07f15a7cc227). Corrected baseline 0b547c6, candidate 2829690. Independent Astra review task_7499b7d85179 ctx_2eec350781ea pending.
-- 071 room question search — Neon ctx_a3d7a6bf952b resumed. Original red 6170724, Astra FAIL fa94027 msg_7ae13e24d67a. Regression 40ee640, fix 2c59a90. Fix-only Astra review task_4a5804143e90 ctx_f147eda6c498 pending.
+- 070 collapse people panel — Neon ctx_28528440549a resumed. Approved only four selector corrections after 10f6f6a in separate test commit (msg_07f15a7cc227). Corrected baseline 0b547c6, candidate 2829690. Independent Astra PASS task_7499b7d85179, merged 53581bd.
+- 071 room question search — Neon ctx_a3d7a6bf952b resumed. Original red 6170724, Astra FAIL fa94027 msg_7ae13e24d67a. Regression 40ee640, fix 2c59a90. Fix-only Astra PASS task_4a5804143e90, merged 8eecd23.
 - 072 exam timers — red e82366a, feature 3c74371. Neon verified legacy count failure and extended coverage to all five choices in 4bc8641. Astra PASS task_200d13032435. Merged 4ccf843. Original report msg_736bee838b4e includes design and screenshots.
 
 ## Wave 1 results
