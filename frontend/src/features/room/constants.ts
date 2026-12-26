@@ -89,4 +89,6 @@ export const POMODORO_PRESETS: ReadonlyArray<readonly [PomodoroCycleType, number
   ['focus', 25, 'Focus (25m)'],
   ['short_break', 5, 'Short break (5m)'],
   ['long_break', 15, 'Long break (15m)'],
+  ['focus', 50, 'Study sprint (50m)'],
+  ['focus', 90, 'Exam sprint (90m)'],
 ];
