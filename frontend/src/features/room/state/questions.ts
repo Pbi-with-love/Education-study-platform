@@ -61,9 +61,14 @@ export function answersOf(
   };
 }
 
+/** Normalize and case-fold text (NFC, lowercase, Greek final sigma to medial sigma). */
+function foldSearchText(text: string): string {
+  return text.normalize('NFC').toLowerCase().replace(/\u03c2/g, '\u03c3');
+}
+
 /** Normalize a search query for loaded question matching. */
 export function normalizeQuestionQuery(query: string): string {
-  return query.trim().normalize('NFC').toLowerCase();
+  return foldSearchText(query.trim());
 }
 
 /** Return whether a question matches a pre-normalized query across body or accepted answer. */
@@ -74,14 +79,11 @@ export function matchesQuestionQuery(
   if (normalizedQuery === '') {
     return true;
   }
-  if (question.body.normalize('NFC').toLowerCase().includes(normalizedQuery)) {
+  if (foldSearchText(question.body).includes(normalizedQuery)) {
     return true;
   }
   if (question.acceptedAnswer !== null) {
-    return question.acceptedAnswer.body
-      .normalize('NFC')
-      .toLowerCase()
-      .includes(normalizedQuery);
+    return foldSearchText(question.acceptedAnswer.body).includes(normalizedQuery);
   }
   return false;
 }
