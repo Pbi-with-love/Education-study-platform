@@ -1,7 +1,14 @@
 # Handover: what is left, in order
 Writer: the lead of the moment (Claude Opus or Astra). A new lead starts here. How to work: `docs/agents/astra-lead.md` (Codex flow) or `CLAUDE.md`.
 
-## State (2026-12-26) — R2 authorised, wave 1
+## State (2026-12-26) — R2 wave 1 dispatched
+Orca accepted five separate worktrees from cd4b34b. No results yet. Review each verified candidate before merge. Check 062 and 063 together live before counting presence as complete.
+- 062 BE presence — Sol ctx_7c54dbbe9665
+- 063 FE presence — Neon ctx_a6b535a725f0
+- 064 FE plan order — Neon ctx_28da558e8204
+- 065 FE help filters — Neon ctx_ebb65a0c6eb9
+- 066 FE session recap — Neon ctx_ae7f1e44b84e
+
 - 2026-12-26 — [Codex workflow](../agents/astra-lead.md) updated for future work. Astra high on specs, Neon and Hydrogen on FE, Sol and Terra on BE, independent Astra review. R2 limit raised to five independent specs.
 - [R2 study space](R2-STUDY-SPACE.md) approved for implementation. Wave 1 run `run_0c7bdecce106` for 062–066. Base includes origin/main 5d71ff7. Handle every worker_done before memory updates. Independent of R1 insights.
 - **27 of 34 insights are complete, merged and seen live. The previous stop was lifted for R2 only.** The Claude round is complete.
