@@ -3,7 +3,7 @@
 Topic: Education Online
 
 ## In progress
-Wave 5 dispatched in run_0c8bf66d9b39. Require independent reviews, combined FE and live checks.
+**User stop instruction supersedes earlier automatic continuation.** Finish only Wave 5 specs 079, 080 and 081 in run_0c8bf66d9b39. Complete independent reviews, fixes, merges, combined FE and live verification. Close owned test browsers and servers. Update shared memory, report results and remaining issues to the user, then pause. Do not start Wave 6 or any additional spec until the user resumes.
 - 079 mobile Explore filters ctx_19d76d6b5c61 task_a59582b5c731 port 3185 base 0edf30e.
 - 080 avatar fallback ctx_baf0b61b352b task_c5f1af686213 port 3186 base 0edf30e.
 - 081 room header spacing ctx_1b4afe58f23a task_1db0df882109 port 3187 base 2d5be56.
@@ -15,7 +15,7 @@ User approved continuing the lobby redesign and automatic progress in waves of u
 - 076 Explore private plan. Initial review failed at 33f666b on unsolicited GET after account switch. Neon msg_847817fc368c regression 5828baa and fix 167028c passed targeted checks. Astra PASS msg_9bf2d600b9b1 including direct switch, 31 units and 8 browser checks. One navigation timed out at 30s and passed isolated in 8.2s with 120s limit. Merged 00f1115.
 - 077 Quick study. Initial 288968f failed contrast after End. Fix 4e4a5f0 and approved socket and API assertions b17aca8. Astra PASS msg_0eaafe35152e with 34 units and 8 E2E at default limits. Merged 5be7c7f.
 - 078 Discovery cards. Astra PASS msg_2298515bdf61 for 63179c4 with 31 units and 8 E2E. Merged c5b3963.
-Handle each report immediately, fresh Astra review per spec then merge, full FE gates and combined live checks including mobile composition. Serialize heavy checks and close owned browsers. Continue approved R2 scope after verification.
+Handle each report immediately, fresh Astra review per spec then merge, full FE gates and combined live checks including mobile composition. Serialize heavy checks and close owned browsers. Pause after Wave 5 and report.
 
 ## Wave 3 results
 Wave 3 merged 3/3 at 2e90f01. Full FE PASS msg_90ab02e1dfd0. Typecheck, lint, build, 1700/1700 units and 194/194 active Playwright tests passed with no retries, 100 optional screenshot tests skipped. Neither 074 contrast nor 075 timing issue reproduced. Cleanup confirmed. Live PASS msg_55b6b42d4539 at 2e90f01. All 14 checks passed with 3 synthetic accounts on local FE, BE, Postgres and Redis. No unexpected console or page errors. Browsers and services closed. Nine screenshots in ../r2-wave3-live-check/artifacts/screenshots/integrate-r2-wave3/. Minor notes at 375px include a mid-animation sheet capture and tight watcher text beside Invite. No backend or contract changes this wave.
