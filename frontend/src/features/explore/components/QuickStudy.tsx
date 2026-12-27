@@ -118,6 +118,7 @@ export const QuickStudy: React.FC = () => {
                 variant={durationMinutes === minutes ? 'soft' : 'secondary'}
                 aria-pressed={durationMinutes === minutes}
                 disabled={isLocked}
+                className="transition-none"
                 onClick={() => selectDuration(minutes)}
               >
                 {minutes} min
