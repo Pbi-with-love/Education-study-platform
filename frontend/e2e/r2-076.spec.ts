@@ -389,7 +389,8 @@ test.describe('Spec 076: Explore personal study desk, private plan and RejoinCar
     );
     await page.getByRole('button', { name: /Log out/i }).first().click();
     await expect(page).toHaveURL(/\/$/);
-    await page.goto('/login');
+    await page.getByRole('button', { name: 'Login to Continue' }).click();
+    await expect(page).toHaveURL(/\/login/);
 
     await page.getByLabel('Email').fill('maya@example.com');
     await page.getByLabel('Password').fill('password123');
