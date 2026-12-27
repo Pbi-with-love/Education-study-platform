@@ -49,3 +49,6 @@ One consolidated report with base, red and candidate SHAs, changed paths, verifi
 
 ## Failure semantics
 A nonzero final check or edited red tests fails the task. Report missing evidence explicitly.
+
+## Approved navigation correction
+After 1afd063 add only the Back to rooms click on Session Summary after Leave before rejoining in frontend/e2e/r2-075.spec.ts. Commit separately and preserve all assertions, including zero bookmarks on rejoin.
