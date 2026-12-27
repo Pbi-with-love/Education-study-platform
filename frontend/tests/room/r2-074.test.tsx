@@ -271,7 +271,7 @@ describe('Spec 074: quiet entry end-to-end app integration', () => {
     setPreference('camera', true);
     setPreference('microphone', true);
 
-    stub.setRoute('GET', '/api/rooms/dsa-graph-sprint/preview', {
+    stub.setRoute('GET', '/api/rooms/dsa-graph-sprint/preview?inviteCode=secret-code-74', {
       status: 200,
       body: fixturePreview({ preview: { visibility: 'private' } }),
     });
