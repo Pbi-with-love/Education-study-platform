@@ -446,6 +446,7 @@ describe('Spec 073: Private study plan in room People panel and shared focus ret
     expect(screen.getByRole('button', { name: /My study plan/i })).toHaveFocus();
 
     // Busy guard: Escape while saving must not close sheet or steal focus to opener
+    const openerBeforeBusy = screen.getByRole('button', { name: /My study plan/i });
     await user.keyboard('{Enter}');
     const busyDialog = await screen.findByRole('dialog', { name: /My study plan/i });
     await user.type(within(busyDialog).getByLabelText(/New task/i), 'Saving task');
@@ -457,7 +458,7 @@ describe('Spec 073: Private study plan in room People panel and shared focus ret
     });
     await user.keyboard('{Escape}');
     expect(screen.getByRole('dialog', { name: /My study plan/i })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /My study plan/i })).not.toHaveFocus();
+    expect(openerBeforeBusy).not.toHaveFocus();
 
     await act(async () => {
       releasePut();
@@ -472,9 +473,9 @@ describe('Spec 073: Private study plan in room People panel and shared focus ret
     expect(screen.getByRole('button', { name: /My study plan/i })).toHaveFocus();
 
     // Hidden opener guard: fold People panel (sets inert on aside) while sheet is open
+    const openerBeforeFold = screen.getByRole('button', { name: /My study plan/i });
     await user.keyboard('{Enter}');
     expect(await screen.findByRole('dialog', { name: /My study plan/i })).toBeInTheDocument();
-    const openerBeforeFold = screen.getByRole('button', { name: /My study plan/i });
     peopleView.rerender(
       <ParticipantsSidebar {...baseProps} activeTab="video" isFolded={true} />,
     );
