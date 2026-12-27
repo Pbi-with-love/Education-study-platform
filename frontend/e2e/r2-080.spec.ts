@@ -169,7 +169,10 @@ test.describe('Spec 080 — Topbar avatar local fallback', () => {
       username: 'minh_study',
       avatarUrl: 'http://127.0.0.1:4999/avatars/minh-fail.png',
     };
-    await page.locator('aside').getByRole('button', { name: /Log out/i }).click();
+    await page
+      .getByRole('navigation', { name: 'Primary navigation', exact: true })
+      .getByRole('button', { name: 'Log out', exact: true })
+      .click();
     await expect(page).toHaveURL(/\/$/);
     await page.getByRole('button', { name: /^Login$/i }).click();
     await page.getByPlaceholder('you@example.com').fill('minh@example.com');
