@@ -49,6 +49,7 @@ test.describe('Spec 079: FilterBar keyboard focus across 640/639 breakpoint tran
     await dialog.getByRole('button', { name: /^Start$/i }).click();
     await page.keyboard.press('Escape');
     await expect(dialog).toBeHidden();
+    await expect(quickStudy).toBeFocused();
     await expect(quickStudy).toContainText(/25:00|24:5\d/);
 
     const level = page.getByRole('combobox', { name: 'Level' });
