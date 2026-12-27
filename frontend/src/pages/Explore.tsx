@@ -1,8 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { AlertCircle, LoaderCircle } from 'lucide-react';
-import type { LastSessionRoom } from '@nexus/contracts';
-import { Page, PageHeader } from '../components/layout/Page';
+import type { AuthUser, LastSessionRoom } from '@nexus/contracts';
+import { Page } from '../components/layout/Page';
 import { Button } from '../components/ui/button';
 import { Card } from '../components/ui/card';
 import {
@@ -15,6 +15,7 @@ import {
   Pager,
   RejoinCard,
   RoomCard,
+  StudyDeskHeader,
   TrendingTopicsSection,
 } from '../features/explore';
 import { OnboardingCard, persistOnboarding } from '../features/onboarding';
@@ -29,6 +30,7 @@ import {
 } from '../services/queries';
 
 interface ExploreProps {
+  currentUser?: AuthUser | null;
   /** The query string of the address. Without it the filters live in the page. */
   search?: string;
   onSearchChange?: (search: string, replace: boolean) => void;
@@ -45,6 +47,7 @@ interface ExploreProps {
 const TYPING_DELAY_MS = 300;
 
 const Explore: React.FC<ExploreProps> = ({
+  currentUser = null,
   search: urlSearch,
   onSearchChange,
   onOpenRoom,
@@ -184,10 +187,7 @@ const Explore: React.FC<ExploreProps> = ({
 
   return (
     <Page>
-      <PageHeader
-        title="Explore the Network"
-        description="Discover active study nodes and trending knowledge clusters."
-      />
+      <StudyDeskHeader currentUser={currentUser} />
 
       {hasError && (
         <div className="bg-danger-tint text-danger rounded-2xl p-4 flex items-center gap-3 mb-6">
