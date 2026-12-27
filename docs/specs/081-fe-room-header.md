@@ -47,3 +47,6 @@ One consolidated report with base, red and candidate SHAs, changed paths, verifi
 
 ## Failure semantics
 A nonzero final check or edited red tests fails the task. Report missing evidence explicitly.
+
+## Independent review regression
+After be5667f add frontend/e2e/r2-081-pointer.spec.ts. At 320px separate timer and media controls. An unforced tap on Cancel Pomodoro must cancel once without unmuting or requesting media. Verify unobstructed 44px targets and prior watcher spacing. Commit the failing regression separately before the fix. Keep previous tests frozen.

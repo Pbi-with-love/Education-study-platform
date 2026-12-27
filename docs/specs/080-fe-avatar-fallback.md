@@ -51,3 +51,6 @@ A nonzero final check or edited red tests fails the task. Report missing evidenc
 
 ## Approved selector correction
 After a27058a, change only the logout locator in frontend/e2e/r2-080.spec.ts line 172 to the Log out button inside Primary navigation. Commit separately, preserve every assertion and freeze corrected tests.
+
+## Independent review regression
+After 214df3d add frontend/tests/room/r2-080-recovery.test.tsx for both URL and account round trips. Failed A, healthy B, then recovered A must retry and display A. Ignore late errors from earlier mounts. Verify in Chromium. Commit the failing regression separately before the fix. Keep previous tests frozen.
