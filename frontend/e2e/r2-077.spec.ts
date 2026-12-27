@@ -32,7 +32,13 @@ test.describe('Spec 077: Quick study on Explore', () => {
   }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await installMockApi(page);
-    await installFakeSocketIo(page);
+    const sockets = await installFakeSocketIo(page);
+    const roomMutationRequests: string[] = [];
+    page.on('request', (req) => {
+      if (req.method() !== 'GET' && /\/api\/rooms(\/|$|\?)/.test(req.url())) {
+        roomMutationRequests.push(`${req.method()} ${req.url()}`);
+      }
+    });
 
     await loginToExplore(page);
 
@@ -83,11 +89,10 @@ test.describe('Spec 077: Quick study on Explore', () => {
     await expect(dialog.getByRole('button', { name: /^Start$/i })).toBeVisible();
     await assertClean(page, '1440 quick study reset');
 
-    // Confirm no shared pomodoro socket action was emitted
-    const emitted = await page.evaluate(
-      () => (window as unknown as { __fakeSocketEmitted?: Array<{ event: string }> }).__fakeSocketEmitted ?? [],
-    );
-    expect(emitted.filter((e) => e.event.startsWith('pomodoro:'))).toEqual([]);
+    // Confirm Quick study never opened a room socket, joined a room, or sent room mutations
+    expect(sockets.getJoinCount()).toBe(0);
+    expect(sockets.getConnectionCount('room')).toBe(0);
+    expect(roomMutationRequests).toEqual([]);
   });
 
   test('natural completion with controlled clock, accessible status, restart, and leave/return reset', async ({
