@@ -55,3 +55,6 @@ After 1afd063 add only the Back to rooms click on Session Summary after Leave be
 
 ## Accessible bookmark controls
 After a9b3a1a, adjust only bookmark queries in the two 075 tests in a separate commit. Scope to the intended card and check the accessible description where the original matcher checked question text. Keep legacy Vote tests and all behavior assertions. Use distinct action names with aria-pressed and associate the question text via aria-describedby.
+
+## Reconnect regression
+After 30f9830 add only frontend/e2e/r2-075-reconnect.spec.ts in a separate red commit. At 375px exercise ActiveRoomView through socket drop and restore. Keep bookmarks on same-session reconnect. With a new session and reused question IDs require zero count, inactive filter and unpressed bookmark. Freeze prior tests. Extend edit scope to frontend/src/features/room/components/ActiveRoomView.tsx only to pass room.id and sessionId to QuestionsPanel. Scope bookmarks and their filter to room, session and user without remounting the panel. Preserve draft and search behaviour.
