@@ -2,6 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import type { RoomPreviewResponse } from '@nexus/contracts';
 import { fixturePreview } from '../tests/helpers/fixtures';
+import { waitForFiniteAnimations } from './helpers/animations';
 import { installFakeSocketIo } from './helpers/fake-socket-io';
 import { installMockApi } from './helpers/mock-api';
 import { E2E_ORIGIN } from './helpers/origin';
@@ -202,6 +203,7 @@ test.describe('Spec 074: Quiet member entry from RoomPreview', () => {
     await quietBtn.click();
     await expect(page.getByRole('alert')).toBeVisible();
     await expect(quietBtn).toBeEnabled();
+    await waitForFiniteAnimations(page);
     await assertClean(page, '375 preview after failed quiet join');
 
     // Retry succeeds with no device acquisition

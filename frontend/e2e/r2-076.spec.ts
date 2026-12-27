@@ -204,6 +204,7 @@ test.describe('Spec 076: Explore personal study desk, private plan and RejoinCar
     await dialog.getByLabel(/New task/i).fill('Draft thesis outline');
     await dialog.getByRole('button', { name: /Add task/i }).click();
     await dialog.getByRole('button', { name: /Save/i }).click();
+    await expect(dialog.getByRole('status')).toHaveText('Plan saved.');
     await expect(dialog.getByText('Draft thesis outline')).toBeVisible();
 
     await page.keyboard.press('Escape');
