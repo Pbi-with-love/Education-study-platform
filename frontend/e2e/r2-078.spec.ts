@@ -103,9 +103,12 @@ async function authenticateMock(page: Page) {
 }
 
 async function installDiscoveryFixtures(page: Page, rooms = DISCOVERY_ROOMS, topics = DISCOVERY_TOPICS) {
-  await page.route('http://127.0.0.1:4999/api/rooms*', (route) => {
+  await page.route(/^http:\/\/127\.0\.0\.1:4999\/api\/rooms(?:\/[^/]+\/preview)?(?:\?.*)?$/, (route) => {
+    if (route.request().method().toUpperCase() !== 'GET') {
+      return route.fallback();
+    }
     const url = new URL(route.request().url());
-    if (url.pathname.endsWith('/preview')) {
+    if (/^\/api\/rooms\/[^/]+\/preview$/.test(url.pathname)) {
       const slug = url.pathname.split('/').at(-2) ?? 'lo-fi-calculus-cafe';
       const found = rooms.find((r) => r.slug === slug) ?? rooms[0];
       return route.fulfill({
@@ -132,15 +135,15 @@ async function installDiscoveryFixtures(page: Page, rooms = DISCOVERY_ROOMS, top
         ),
       });
     }
-    if (url.pathname === '/api/rooms/knowledge-feed') {
-      return route.fallback();
+    if (url.pathname === '/api/rooms') {
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        headers: CORS_HEADERS,
+        body: JSON.stringify({ ...fixtureLobby, publicRooms: rooms, hasMore: false }),
+      });
     }
-    return route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      headers: CORS_HEADERS,
-      body: JSON.stringify({ ...fixtureLobby, publicRooms: rooms, hasMore: false }),
-    });
+    return route.fallback();
   });
 
   await page.route('http://127.0.0.1:4999/api/topics/trending', (route) =>

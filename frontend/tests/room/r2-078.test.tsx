@@ -241,7 +241,7 @@ describe('Spec 078 — TrendingTopicsSection discovery tiles', () => {
     const firstBtn = within(firstCard).getByRole('button', {
       name: 'Find rooms for Giải thuật & Cấu trúc dữ liệu nâng cao',
     });
-    expect(firstBtn).toHaveTextContent(/Explore/i);
+    expect(firstBtn).toHaveTextContent(/Find rooms/i);
 
     await user.click(firstBtn);
     expect(onTopicPlay).toHaveBeenCalledTimes(1);
@@ -264,7 +264,7 @@ describe('Spec 078 — TrendingTopicsSection discovery tiles', () => {
 
     expect(screen.getByRole('heading', { name: 'Matching Topics' })).toBeInTheDocument();
     const matchBtn = screen.getByRole('button', { name: 'Open study rooms for Biochemistry' });
-    expect(matchBtn).toHaveTextContent(/Explore/i);
+    expect(matchBtn).toHaveTextContent(/Open study rooms/i);
     await user.click(matchBtn);
     expect(onTopicPlay).toHaveBeenCalledWith('biochemistry');
 
