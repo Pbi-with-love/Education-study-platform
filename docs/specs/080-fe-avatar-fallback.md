@@ -48,3 +48,6 @@ One consolidated report with base, red and candidate SHAs, changed paths, verifi
 
 ## Failure semantics
 A nonzero final check or edited red tests fails the task. Report missing evidence explicitly.
+
+## Approved selector correction
+After a27058a, change only the logout locator in frontend/e2e/r2-080.spec.ts line 172 to the Log out button inside Primary navigation. Commit separately, preserve every assertion and freeze corrected tests.

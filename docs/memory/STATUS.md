@@ -5,7 +5,7 @@ Topic: Education Online
 ## In progress
 **User stop instruction supersedes earlier automatic continuation.** Finish only Wave 5 specs 079, 080 and 081 in run_0c8bf66d9b39. Complete independent reviews, fixes, merges, combined FE and live verification. Close owned test browsers and servers. Update shared memory, report results and remaining issues to the user, then pause. Do not start Wave 6 or any additional spec until the user resumes.
 - 079 mobile Explore filters ctx_19d76d6b5c61 task_a59582b5c731 port 3185 base 0edf30e.
-- 080 avatar fallback ctx_baf0b61b352b task_c5f1af686213 port 3186 base 0edf30e.
+- 080 avatar fallback ctx_baf0b61b352b task_c5f1af686213 port 3186 base 0edf30e. Red a27058a. Approved msg_f508bccb5080 one-line E2E logout selector correction via Primary navigation in separate commit.
 - 081 room header spacing ctx_1b4afe58f23a task_1db0df882109 port 3187 base 2d5be56.
 
 ## Wave 4 results
