@@ -19,6 +19,7 @@ import { StudyPlanItemRow } from './StudyPlanItemRow';
 export interface StudyPlanSheetProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  triggerRef?: React.RefObject<HTMLButtonElement | null>;
   draft: StudyPlan;
   isDirty: boolean;
   isLoading: boolean;
@@ -48,10 +49,37 @@ const PLAN_ERROR_OVERRIDES = {
   INVALID_INPUT: 'Please check your study plan tasks and try again.',
 };
 
+function isTriggerFocusable(
+  el: HTMLButtonElement | null | undefined,
+): el is HTMLButtonElement {
+  if (!el || !el.isConnected || el.disabled) return false;
+  for (let node: HTMLElement | null = el; node; node = node.parentElement) {
+    if (
+      node.hidden ||
+      node.hasAttribute('inert') ||
+      node.getAttribute('aria-hidden') === 'true'
+    ) {
+      return false;
+    }
+    const style = window.getComputedStyle(node);
+    if (style.display === 'none' || style.visibility === 'hidden') {
+      return false;
+    }
+  }
+  if (
+    typeof el.checkVisibility === 'function' &&
+    !el.checkVisibility({ checkOpacity: false, checkVisibilityCSS: true })
+  ) {
+    return false;
+  }
+  return true;
+}
+
 /** Right-side sheet editor for the user's private study plan. */
 export const StudyPlanSheet: React.FC<StudyPlanSheetProps> = ({
   open,
   onOpenChange,
+  triggerRef,
   draft,
   isDirty,
   isLoading,
@@ -115,7 +143,26 @@ export const StudyPlanSheet: React.FC<StudyPlanSheetProps> = ({
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent side="right" className="w-full sm:max-w-lg flex flex-col">
+      <SheetContent
+        side="right"
+        className="w-full sm:max-w-lg flex flex-col"
+        onEscapeKeyDown={(event) => {
+          if (isBusy) event.preventDefault();
+        }}
+        onPointerDownOutside={(event) => {
+          if (isBusy) event.preventDefault();
+        }}
+        onInteractOutside={(event) => {
+          if (isBusy) event.preventDefault();
+        }}
+        onCloseAutoFocus={(event) => {
+          event.preventDefault();
+          const trigger = triggerRef?.current;
+          if (isTriggerFocusable(trigger)) {
+            trigger.focus();
+          }
+        }}
+      >
         <SheetHeader className="pr-12">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <SheetTitle className="flex items-center gap-2">
