@@ -52,3 +52,6 @@ A nonzero final check or edited red tests fails the task. Report missing evidenc
 
 ## Approved navigation correction
 After 1afd063 add only the Back to rooms click on Session Summary after Leave before rejoining in frontend/e2e/r2-075.spec.ts. Commit separately and preserve all assertions, including zero bookmarks on rejoin.
+
+## Accessible bookmark controls
+After a9b3a1a, adjust only bookmark queries in the two 075 tests in a separate commit. Scope to the intended card and check the accessible description where the original matcher checked question text. Keep legacy Vote tests and all behavior assertions. Use distinct action names with aria-pressed and associate the question text via aria-describedby.
