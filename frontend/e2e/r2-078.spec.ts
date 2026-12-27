@@ -172,9 +172,9 @@ test.describe('Spec 078 — Explore discovery cards & topic tiles', () => {
 
     // Empty, singular occupied, full, and unknown room cues
     await expect(page.getByText(/Empty · 8 seats open/i)).toBeVisible();
-    await expect(page.getByText(/1 of 6 person online/i)).toBeVisible();
+    await expect(page.getByText(/1 person online · capacity 6/i)).toBeVisible();
     await expect(page.getByText(/5 seats open/i)).toBeVisible();
-    await expect(page.getByText(/Full · Preview or watch silently/i)).toBeVisible();
+    await expect(page.getByText(/Full · View room details/i)).toBeVisible();
     await expect(page.getByText(/Hosted by Nexus member · 10 of 10 people online/i)).toBeVisible();
 
     // Distinct atmospheres and no raw unknown type leaked

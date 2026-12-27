@@ -67,7 +67,7 @@ describe('Spec 078 — RoomCard discovery redesign', () => {
       />,
     );
 
-    expect(screen.getByText(/Hosted by Alex Rivera · 1 of 2 person online/)).toBeInTheDocument();
+    expect(screen.getByText(/Hosted by Alex Rivera · 1 person online · capacity 2/)).toBeInTheDocument();
     expect(screen.getByText(/1 seat open/i)).toBeInTheDocument();
     bar = container.querySelector<HTMLElement>('[data-slot="occupancy-bar"]');
     expect(bar).toHaveAttribute('data-occupancy-state', 'occupied');
@@ -89,7 +89,7 @@ describe('Spec 078 — RoomCard discovery redesign', () => {
     );
 
     expect(screen.getByText(/Hosted by Alex Rivera · 10 of 10 people online/)).toBeInTheDocument();
-    expect(screen.getByText(/Full · Preview or watch silently/i)).toBeInTheDocument();
+    expect(screen.getByText(/Full · View room details/i)).toBeInTheDocument();
     bar = container.querySelector<HTMLElement>('[data-slot="occupancy-bar"]');
     expect(bar).toHaveAttribute('data-occupancy-state', 'full');
     expect(bar?.style.width).toBe('100%');
