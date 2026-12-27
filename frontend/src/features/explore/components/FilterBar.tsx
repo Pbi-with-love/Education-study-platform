@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { SlidersHorizontal } from 'lucide-react';
 import type { TopicsResponse } from '@nexus/contracts';
 import { Badge } from '../../../components/ui/badge';
@@ -19,18 +19,23 @@ import { QuickStudy } from './QuickStudy';
 const MOBILE_QUERY = '(max-width: 639px)';
 const MOBILE_FILTERS_PANEL_ID = 'explore-mobile-filters';
 
-function useIsMobileViewport(): boolean {
+function useIsMobileViewport(onViewportChange?: (nextIsMobile: boolean) => void): boolean {
   const [isMobile, setIsMobile] = useState(() =>
     typeof window !== 'undefined' && typeof window.matchMedia === 'function'
       ? window.matchMedia(MOBILE_QUERY).matches
       : false,
   );
+  const onViewportChangeRef = useRef(onViewportChange);
+  onViewportChangeRef.current = onViewportChange;
 
   useEffect(() => {
     if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
     const mql = window.matchMedia(MOBILE_QUERY);
     setIsMobile(mql.matches);
-    const onChange = (event: MediaQueryListEvent) => setIsMobile(event.matches);
+    const onChange = (event: MediaQueryListEvent) => {
+      onViewportChangeRef.current?.(event.matches);
+      setIsMobile(event.matches);
+    };
     if (typeof mql.addEventListener === 'function') {
       mql.addEventListener('change', onChange);
       return () => mql.removeEventListener('change', onChange);
@@ -69,8 +74,31 @@ export const FilterBar: React.FC<FilterBarProps> = ({
   onFilterChange,
   onClear,
 }) => {
-  const isMobile = useIsMobileViewport();
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
+  const filtersPanelRef = useRef<HTMLDivElement>(null);
+  const filtersToggleRef = useRef<HTMLButtonElement>(null);
+  const topicTriggerRef = useRef<HTMLButtonElement>(null);
+  const moveFocusToTopicRef = useRef(false);
+
+  const isMobile = useIsMobileViewport((nextIsMobile) => {
+    if (nextIsMobile) {
+      if (filtersPanelRef.current?.contains(document.activeElement)) {
+        setMobileFiltersOpen(true);
+      }
+      return;
+    }
+    if (document.activeElement === filtersToggleRef.current) {
+      moveFocusToTopicRef.current = true;
+    }
+  });
+
+  useLayoutEffect(() => {
+    if (!isMobile && moveFocusToTopicRef.current) {
+      moveFocusToTopicRef.current = false;
+      topicTriggerRef.current?.focus();
+    }
+  }, [isMobile]);
+
   const activeSecondaryFilterCount = [filters.topic, filters.level, filters.state].filter(
     Boolean,
   ).length;
@@ -81,22 +109,23 @@ export const FilterBar: React.FC<FilterBarProps> = ({
         <QuickStudy />
       </div>
       {/* The top bar hides its search on phones; both edit the same q. */}
-      <div className="col-span-2 flex items-center gap-2 sm:hidden">
-        <Input
-          className="min-w-0 flex-1"
-          aria-label="Search rooms"
-          placeholder="Search rooms..."
-          maxLength={100}
-          value={search}
-          onChange={(event) => onSearchChange(event.target.value)}
-        />
-        {isMobile && (
+      {isMobile && (
+        <div className="col-span-2 flex items-center gap-2">
+          <Input
+            className="min-w-0 flex-1"
+            aria-label="Search rooms"
+            placeholder="Search rooms..."
+            maxLength={100}
+            value={search}
+            onChange={(event) => onSearchChange(event.target.value)}
+          />
           <Button
+            ref={filtersToggleRef}
             type="button"
             variant="secondary"
             aria-expanded={mobileFiltersOpen}
             aria-controls={MOBILE_FILTERS_PANEL_ID}
-            className="shrink-0 sm:hidden"
+            className="shrink-0"
             onClick={() => setMobileFiltersOpen((open) => !open)}
           >
             <SlidersHorizontal size={20} aria-hidden="true" />
@@ -107,13 +136,14 @@ export const FilterBar: React.FC<FilterBarProps> = ({
               </Badge>
             )}
           </Button>
-        )}
-      </div>
+        </div>
+      )}
       <div
+        ref={filtersPanelRef}
         id={MOBILE_FILTERS_PANEL_ID}
         hidden={isMobile && !mobileFiltersOpen}
         className={cn(
-          mobileFiltersOpen ? 'col-span-2 grid grid-cols-2 gap-3 pt-1' : 'hidden',
+          isMobile && !mobileFiltersOpen ? 'hidden' : 'col-span-2 grid grid-cols-2 gap-3 pt-1',
           'sm:contents',
         )}
       >
@@ -121,7 +151,11 @@ export const FilterBar: React.FC<FilterBarProps> = ({
           value={filters.topic ?? 'all'}
           onValueChange={(value) => onFilterChange({ topic: value === 'all' ? undefined : value })}
         >
-          <SelectTrigger aria-label="Topic" className="col-span-2 w-full sm:w-44">
+          <SelectTrigger
+            ref={topicTriggerRef}
+            aria-label="Topic"
+            className="col-span-2 w-full sm:w-44"
+          >
             <SelectValue />
           </SelectTrigger>
           <SelectContent position="popper" className="max-h-80">
