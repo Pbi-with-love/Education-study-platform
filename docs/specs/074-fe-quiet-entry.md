@@ -52,3 +52,6 @@ A nonzero final check or edited red tests fails the task. Report missing evidenc
 
 ## Approved test fixture correction
 After a9f6e75 only, correct the preview stub at line 274 to match the exact ?inviteCode=secret-code-74 query used by getRoomPreview. Separate test-only commit. Preserve all assertions and freeze corrected tests.
+
+## Pending entry regression
+After 9cbbcc6 add only frontend/tests/room/r2-074-pending.test.tsx in a separate failing test commit. Freeze existing tests. Disable both switches while joining, preserving denial rules. Verify pending status, unchanged preferences, no duplicate submit and recovery after failure. Run the new file with the original tests. At 375px delay the join response with only camera selected, verify keyboard behaviour and open Chat after success to confirm member access.
