@@ -1,9 +1,15 @@
-import React, { useLayoutEffect, useRef, useState } from 'react';
+import React, { useState } from 'react';
 import { User } from 'lucide-react';
 import type { AuthUser } from '@nexus/contracts';
 
 interface TopbarAvatarProps {
   user: AuthUser | null;
+}
+
+interface AvatarAttemptState {
+  key: string;
+  attemptId: number;
+  failed: boolean;
 }
 
 function getAvatarInitials(user: AuthUser | null): string {
@@ -24,14 +30,25 @@ function getAvatarInitials(user: AuthUser | null): string {
 export const TopbarAvatar: React.FC<TopbarAvatarProps> = ({ user }) => {
   const normalizedSrc = user?.avatarUrl?.trim() || null;
   const requestKey = `${user?.id ?? 'anon'}::${normalizedSrc ?? ''}`;
-  const [failedKey, setFailedKey] = useState<string | null>(null);
-  const activeKeyRef = useRef(requestKey);
+  const [state, setState] = useState<AvatarAttemptState>({
+    key: requestKey,
+    attemptId: 0,
+    failed: false,
+  });
 
-  useLayoutEffect(() => {
-    activeKeyRef.current = requestKey;
-  }, [requestKey]);
+  const isCurrentKey = state.key === requestKey;
+  const attemptId = isCurrentKey ? state.attemptId : state.attemptId + 1;
+  const isFailed = isCurrentKey && state.failed;
 
-  const showImage = normalizedSrc !== null && failedKey !== requestKey;
+  if (!isCurrentKey) {
+    setState({
+      key: requestKey,
+      attemptId,
+      failed: false,
+    });
+  }
+
+  const showImage = normalizedSrc !== null && !isFailed;
   const initials = showImage ? '' : getAvatarInitials(user);
 
   return (
@@ -41,13 +58,11 @@ export const TopbarAvatar: React.FC<TopbarAvatarProps> = ({ user }) => {
     >
       {showImage ? (
         <img
-          key={requestKey}
+          key={attemptId}
           src={normalizedSrc}
           alt="Account avatar"
           onError={() => {
-            if (activeKeyRef.current === requestKey) {
-              setFailedKey(requestKey);
-            }
+            setState((prev) => (prev.attemptId === attemptId ? { ...prev, failed: true } : prev));
           }}
           className="size-full object-cover"
         />
