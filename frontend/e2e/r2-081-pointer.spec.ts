@@ -29,35 +29,40 @@ function boxesOverlap(a: Box, b: Box): boolean {
   return horiz && vert;
 }
 
+const wsSentEventsByPage = new WeakMap<Page, string[]>();
+
 async function installTelemetrySpies(page: Page) {
+  const sentEvents: string[] = [];
+  wsSentEventsByPage.set(page, sentEvents);
+
+  const origRouteWs = page.routeWebSocket.bind(page);
+  page.routeWebSocket = ((url, handler) =>
+    origRouteWs(url, (ws) => {
+      const origOnMessage = ws.onMessage.bind(ws);
+      ws.onMessage = ((cb) =>
+        origOnMessage((raw) => {
+          const msg = typeof raw === 'string' ? raw : raw.toString('utf8');
+          const m = /^42\d*(\[[\s\S]*\])$/.exec(msg);
+          if (m) {
+            try {
+              const parsed = JSON.parse(m[1]!) as unknown[];
+              if (typeof parsed[0] === 'string') {
+                sentEvents.push(parsed[0]);
+              }
+            } catch {
+              // ignore non-JSON frames
+            }
+          }
+          return cb(raw);
+        })) as typeof ws.onMessage;
+      return handler(ws);
+    })) as typeof page.routeWebSocket;
+
   await page.addInitScript(() => {
     const win = window as unknown as {
-      __wsSentEvents: string[];
       __gumCalls: number;
     };
-    win.__wsSentEvents = [];
     win.__gumCalls = 0;
-
-    const origSend = WebSocket.prototype.send;
-    WebSocket.prototype.send = function (
-      this: WebSocket,
-      data: string | ArrayBufferLike | Blob | ArrayBufferView,
-    ) {
-      if (typeof data === 'string') {
-        const m = /^42\d*(\[[\s\S]*\])$/.exec(data);
-        if (m) {
-          try {
-            const parsed = JSON.parse(m[1]!) as unknown[];
-            if (typeof parsed[0] === 'string') {
-              win.__wsSentEvents.push(parsed[0]);
-            }
-          } catch {
-            // ignore non-JSON frames
-          }
-        }
-      }
-      return origSend.call(this, data);
-    };
 
     const md = navigator.mediaDevices;
     if (md && typeof md.getUserMedia === 'function') {
@@ -71,10 +76,7 @@ async function installTelemetrySpies(page: Page) {
 }
 
 async function getSentEventCount(page: Page, eventName: string): Promise<number> {
-  return page.evaluate((name) => {
-    const win = window as unknown as { __wsSentEvents?: string[] };
-    return (win.__wsSentEvents ?? []).filter((e) => e === name).length;
-  }, eventName);
+  return (wsSentEventsByPage.get(page) ?? []).filter((e) => e === eventName).length;
 }
 
 async function getGumCallCount(page: Page): Promise<number> {
