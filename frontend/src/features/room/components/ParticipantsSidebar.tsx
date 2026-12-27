@@ -3,6 +3,7 @@ import { Mic, MicOff, Users, Video, VideoOff } from 'lucide-react';
 import type { AuthUser, Goal, GoalInput, ParticipantStatus } from '@nexus/contracts';
 import { Badge } from '../../../components/ui/badge';
 import { Button } from '../../../components/ui/button';
+import { StudyPlanEntry } from '../../study-plan';
 import { goalRows } from '../state/goals';
 import type { MemberAction, Role } from '../state/moderation';
 import { resolveStudyPresence, toLegacyStatus } from '../state/presence';
@@ -234,6 +235,10 @@ export const ParticipantsSidebar: React.FC<ParticipantsSidebarProps> = ({
                 Set goals
               </Button>
             ) : null}
+
+            <div className="pt-3 border-t border-line">
+              <StudyPlanEntry currentUser={currentUser} layout="stacked" />
+            </div>
           </div>
         )}
 
