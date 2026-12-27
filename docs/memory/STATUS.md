@@ -4,7 +4,7 @@ Topic: Education Online
 
 ## In progress
 - Wave 2 FE msg_19eb150e44c5 at d431977. Typecheck, lint and build passed. Unit timeouts passed 28/28 on affected rerun. E2E 185 passed, 100 skipped, 2 failed. Group challenge rerun 4/4 passed. Dashboard 375 first section y244 exceeds 200 twice. FE browsers and server closed. Neon ctx_218020fb1161 task_d64b1a428e5b fixing layout on 0a09cd6 with frozen redesign.spec.ts:406. Require independent review, merge and verify before Wave 3.
-- Wave 2 merged 5/5 on Pbi-with-love/r1-foundation at d431977. Live integration task_3eea7529aa8d pending.
+- Wave 2 merged 5/5 on Pbi-with-love/r1-foundation at d431977. Live integration msg_87e0d59245cd PASS 7/7 at d431977, 32/32 focused FE tests, 134/134 contracts, zero page errors. Browsers and services closed. Wrong tab in 071 mobile screenshot, targeted verification ctx_fb3003a2b624 task_38bd13e0075f requested. Extra FE full run interrupted by host pause, 13 timeouts. BE test runner rejected live DB name, rely on separate Sol suite.
 - Wave 2 full backend 1400/1400 across 201 files and contracts 134/134 across 3 files passed first run at 53581bd. Both typechecks and lints passed. Local migration 0029 and cascading owner FK verified. Redis closed, dedicated test DB retained with zero connections.
 - 070 at 2829690 — Neon reports 1651 units and 2 focused E2E passed, lint and typechecks clean. Astra PASS with 6 units, 2 Chromium tests and six screenshots. Merged 53581bd.
 - 069 at 7386fd7 (1650 units and 1 focused E2E passed) failed independent review. Neon fixed cross-account queued writes, stale reads, draft loss and validation in 9811858. Astra re-review failed despite 10/10 units and 2/2 Chromium passing. GET v2 → edit → PUT 409 → reload v1 erased draft and warning. Neon verified d3ca78f in Chromium. Reload v1 and v2 retained draft and warning, fresh v3 replaced draft and cleared warning. 11/11 units, 2/2 E2E, lint and typecheck passed. Browser closed and port 3169 free. Independent Astra PASS task_7402b39c0013 including 375px keyboard and stale reload with cached v3. Merged d431977. Neon reports 10/10 focused units, 2/2 E2E, lint and typecheck passed, browsers closed. Full suite had one worker spawn timeout in ranking-switch, passed 3/3 in isolation. Merge blocked until verified. 071 Unicode fix 2c59a90 passed independent review with 11 targeted units, 48 direct sigma combinations and 2 E2E. Merged 8eecd23. Neon confirmed browser cleanup.
@@ -125,7 +125,7 @@ Topic: Education Online
 - Later (057): `PasswordField` has both `aria-pressed` and a changing label (use one); the room title of the login picture is cut at 1024 px.
 
 ## In progress
-- Wave 2 merged 5/5 on Pbi-with-love/r1-foundation at d431977. Live integration task_3eea7529aa8d pending.
+- Wave 2 merged 5/5 on Pbi-with-love/r1-foundation at d431977. Live integration msg_87e0d59245cd PASS 7/7 at d431977, 32/32 focused FE tests, 134/134 contracts, zero page errors. Browsers and services closed. Wrong tab in 071 mobile screenshot, targeted verification ctx_fb3003a2b624 task_38bd13e0075f requested. Extra FE full run interrupted by host pause, 13 timeouts. BE test runner rejected live DB name, rely on separate Sol suite.
 - 060 frontend planned alongside 048 after 058 provides isolated test origins.
 - Final integrate (spec 011 FE).
 
