@@ -233,8 +233,8 @@ test.describe('Spec 081: Narrow-width pointer hit-testing and unobstructed contr
 
     await expect(page.getByRole('button', { name: 'Start Pomodoro' })).toBeVisible();
     await expect(cancelBtn).toHaveCount(0);
-    await expect(page.getByRole('button', { name: 'Unmute microphone' })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Mute microphone' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Unmute microphone', exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Mute microphone', exact: true })).toHaveCount(0);
 
     expect(await getSentEventCount(page, 'pomodoro:cancel')).toBe(cancelCountBefore + 1);
     expect(await getSentEventCount(page, 'participant:media')).toBe(mediaEventsBefore);
