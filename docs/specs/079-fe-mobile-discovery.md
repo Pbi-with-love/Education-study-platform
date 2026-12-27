@@ -20,7 +20,10 @@ Address live finding msg_e6dd6cd80d9f locally using the Study lamp system. Prese
 
 ## Scope
 - May edit: frontend/src/features/explore/components/FilterBar.tsx, frontend/src/features/explore/components/RejoinCard.tsx, frontend/src/pages/Explore.tsx, frontend/src/features/onboarding/OnboardingCard.tsx, frontend/tests/room/r2-079.test.tsx and frontend/e2e/r2-079.spec.ts.
-- Must not touch: sibling paths, existing tests, snapshots, dependencies or backend.
+- Must not touch: sibling paths, existing tests except the approved setup change below, snapshots, dependencies or backend.
+
+## Approved regression setup change
+Neon reported 8/9 rhythm-explore checks at 67ede36 (msg_b63c1f35e085). The 375px touch flow expects secondary controls before opening Filters. Add only the Filters click after login in frontend/e2e/rhythm-explore.spec.ts in a separate commit. Preserve all assertions and frozen 89536cf tests. Rerun rhythm-explore and r2-079 together without retries.
 
 ## Tests
 Commit test(079) red first with new unit and E2E cases for these criteria. Freeze tests then implement with Hydrogen and commit feat(079) separately.
