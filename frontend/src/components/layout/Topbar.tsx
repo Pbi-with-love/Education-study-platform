@@ -5,6 +5,7 @@ import type { ScreenId } from '../../types/ui';
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
 import { Label } from '../ui/label';
+import { TopbarAvatar } from './TopbarAvatar';
 
 interface TopbarProps {
   title: string;
@@ -113,13 +114,7 @@ const Topbar: React.FC<TopbarProps> = ({
                 {currentUser?.username ? `@${currentUser.username}` : ''}
               </p>
             </div>
-            <div className="size-10 rounded-full bg-surface-3 border border-line overflow-hidden shrink-0">
-              <img
-                src={currentUser?.avatarUrl || 'https://api.dicebear.com/7.x/avataaars/svg?seed=guest'}
-                alt="avatar"
-                className="size-full object-cover"
-              />
-            </div>
+            <TopbarAvatar user={currentUser} />
           </div>
         </div>
       </div>
