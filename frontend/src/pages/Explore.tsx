@@ -90,6 +90,7 @@ const Explore: React.FC<ExploreProps> = ({
   const [isRejoining, setIsRejoining] = useState(false);
   const [onboardingDismissed, setOnboardingDismissed] = useState(false);
   const [isSkippingOnboarding, setIsSkippingOnboarding] = useState(false);
+  const [hasLoadedOnce, setHasLoadedOnce] = useState(false);
 
   const rooms = roomsQuery.data?.publicRooms ?? [];
   const page = filters.page ?? 1;
@@ -101,12 +102,18 @@ const Explore: React.FC<ExploreProps> = ({
     if (isStalePage) changeSearch(toSearch({ ...filters, page: undefined }), true);
   }, [isStalePage]);
 
-  const isFirstLoad =
-    (!roomsQuery.isFetched && !roomsQuery.isPlaceholderData) ||
-    !topicsQuery.isFetched ||
-    !feedQuery.isFetched ||
-    !onboardingQuery.isFetched ||
-    Boolean(rejoin && !lastSessionQuery.isFetched);
+  const initialDataReady =
+    (roomsQuery.isFetched || roomsQuery.isPlaceholderData) &&
+    topicsQuery.isFetched &&
+    feedQuery.isFetched &&
+    onboardingQuery.isFetched &&
+    (!rejoin || lastSessionQuery.isFetched);
+  useEffect(() => {
+    if (initialDataReady && !hasLoadedOnce) {
+      setHasLoadedOnce(true);
+    }
+  }, [initialDataReady, hasLoadedOnce]);
+  const isFirstLoad = !hasLoadedOnce && !initialDataReady;
   const hasError = [roomsQuery, topicsQuery, feedQuery].some(
     (query) => query.isFetched && query.data === undefined,
   );
@@ -196,7 +203,7 @@ const Explore: React.FC<ExploreProps> = ({
         </div>
       )}
 
-      <div className="space-y-8 md:space-y-12">
+      <div className="space-y-3 sm:space-y-8 md:space-y-12">
         {showRejoin && (
           <RejoinCard
             room={lastSession}
@@ -215,7 +222,7 @@ const Explore: React.FC<ExploreProps> = ({
         )}
 
         <section>
-          <div className="flex items-center gap-2 mb-4">
+          <div className="flex items-center gap-2 mb-2 sm:mb-4">
             <h3
               ref={headingRef}
               tabIndex={-1}

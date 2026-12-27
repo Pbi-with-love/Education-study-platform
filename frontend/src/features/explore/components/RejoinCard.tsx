@@ -34,53 +34,53 @@ export const RejoinCard: React.FC<RejoinCardProps> = ({
 
   return (
     <section aria-label="Rejoin">
-      <Card className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div className="min-w-0 flex-1 space-y-2">
-          <div className="flex flex-wrap items-center gap-2">
-            <svg
-              aria-hidden="true"
-              focusable="false"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.75"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              className="size-4 shrink-0 text-primary"
-            >
-              <path d="M5 19h14" />
-              <path d="M8 19v-2h5v2" />
-              <path d="M10.5 17V9l3-3 3.5 3.5-2.5 2.5" />
-              <path d="M16 4v5l2-1.5L20 9V4Z" className="text-accent" />
-            </svg>
-            <p className="text-xs text-fg-muted">Continue where you left off</p>
-            <Badge variant={STATE_VARIANT[room.state]}>
-              Status: {ROOM_STATE_LABELS[room.state]}
-            </Badge>
-          </div>
-          <h3 title={room.title} className="text-base font-bold text-fg break-words line-clamp-2">
-            {room.title}
-          </h3>
-          <p className="text-sm text-fg-muted break-words">{metaParts.join(' · ')}</p>
-          {!room.join.allowed && (
-            <p className="text-sm text-fg-muted">This room is full right now.</p>
-          )}
-          {errorMessage && (
-            <p role="alert" className="text-sm text-danger">
-              {errorMessage}
-            </p>
-          )}
+      <Card className="p-3 sm:p-4 md:p-6 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 sm:gap-x-4 sm:gap-y-2">
+        <div className="col-span-2 sm:col-span-1 min-w-0 flex flex-wrap items-center gap-2">
+          <svg
+            aria-hidden="true"
+            focusable="false"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.75"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            className="size-4 shrink-0 text-primary"
+          >
+            <path d="M5 19h14" />
+            <path d="M8 19v-2h5v2" />
+            <path d="M10.5 17V9l3-3 3.5 3.5-2.5 2.5" />
+            <path d="M16 4v5l2-1.5L20 9V4Z" className="text-accent" />
+          </svg>
+          <p className="text-xs text-fg-muted">Continue where you left off</p>
+          <Badge variant={STATE_VARIANT[room.state]}>
+            Status: {ROOM_STATE_LABELS[room.state]}
+          </Badge>
         </div>
+        <h3 title={room.title} className="col-span-2 sm:col-span-1 min-w-0 text-base font-bold text-fg break-words line-clamp-2">
+          {room.title}
+        </h3>
+        <p className="min-w-0 text-sm text-fg-muted break-words">{metaParts.join(' · ')}</p>
         <Button
           type="button"
           variant="soft"
-          className="shrink-0"
+          className="shrink-0 sm:col-start-2 sm:row-start-1 sm:row-span-3 sm:self-center"
           disabled={!room.join.allowed || isJoining}
           aria-busy={isJoining || undefined}
           onClick={() => onRejoin(room)}
         >
           {isJoining ? 'Rejoining...' : 'Rejoin'}
         </Button>
+        {!room.join.allowed && (
+          <p className="col-span-2 sm:col-span-1 min-w-0 text-sm text-fg-muted">
+            This room is full right now.
+          </p>
+        )}
+        {errorMessage && (
+          <p role="alert" className="col-span-2 sm:col-span-1 min-w-0 text-sm text-danger">
+            {errorMessage}
+          </p>
+        )}
       </Card>
     </section>
   );

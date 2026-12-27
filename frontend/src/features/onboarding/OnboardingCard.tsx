@@ -11,7 +11,7 @@ export interface OnboardingCardProps {
 export function OnboardingCard({ isSkipping, onChoose, onSkip }: OnboardingCardProps) {
   return (
     <section aria-label="Study preferences">
-      <Card className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <Card className="p-3 sm:p-4 md:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-4">
         <p className="text-sm text-fg max-w-prose">
           Tell us what you study and we put matching rooms first.
         </p>
