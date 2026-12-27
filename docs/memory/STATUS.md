@@ -4,9 +4,9 @@ Topic: Education Online
 
 ## In progress
 User approved continuing the lobby redesign and automatic progress in waves of up to three concurrent specs. Wave 4 targets /explore, the signed-in room search entry. Base 5138a96, run_0c8bf66d9b39. Three Neon dispatches with separate worktrees.
-- 076 personal header, private plan on demand and eligible room rejoin. ctx_f81363b7ef00 task_54c9c7d45d22 port 3180. Red 6d7b781.
+- 076 personal header, private plan on demand and eligible room rejoin. ctx_f81363b7ef00 task_54c9c7d45d22 port 3180. Red 6d7b781. Approved msg_79fdcb7a7fc9 separate logout navigation test correction via Landing sign-in without reload. Preserve account isolation assertions.
 - 077 Quick study solo timer (25/50/90 minutes on Explore only, no progress writes). ctx_5cae98c44a0c task_19663cb90361 port 3181. Red 111dc07.
-- 078 discovery room rows and topic cards using real counts. ctx_6f52d52e9125 task_c0c26cffd9d0 port 3182. Red d5e6f90. Approved msg_d1e9f291a63c separate correction for two visible action labels and the preview route mock. Preserve accessibility checks and prior commits.
+- 078 discovery room rows and topic cards using real counts. ctx_6f52d52e9125 task_c0c26cffd9d0 port 3182. Red d5e6f90. Approved msg_d1e9f291a63c separate correction for two visible action labels and the preview route mock. Corrected baseline 645c71b. Preserve accessibility checks and prior commits.
 Handle each report immediately, fresh Astra review per spec then merge, full FE gates and combined live checks including mobile composition. Serialize heavy checks and close owned browsers. Continue approved R2 scope after verification.
 
 ## Wave 3 results

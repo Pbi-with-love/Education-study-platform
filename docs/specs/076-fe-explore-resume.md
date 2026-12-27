@@ -49,3 +49,6 @@ One consolidated report with base, red and candidate SHAs, changed paths, verifi
 
 ## Failure semantics
 A nonzero final check or edited red tests fails the task. Report missing evidence explicitly.
+
+## Approved logout navigation correction
+After 6d7b781, correct only the logout step of frontend/e2e/r2-076.spec.ts in a separate test commit. Assert landing at /, click the sign-in action and retain the /login assertion. Keep the same app instance without reloading and preserve all cross-account checks.
