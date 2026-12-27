@@ -177,18 +177,24 @@ describe('Spec 075: Private session question bookmarks', () => {
     const callsBefore = stub.calls.length;
     const emitsBefore = fakeSocket.emitted.length;
 
-    // Distinct accessible name and pressed state on question bookmark button
+    // Distinct accessible name, pressed state, and accessible description on question bookmark button
     const card1 = qSection.querySelector<HTMLElement>('[data-question-id="q-1"]')!;
     const bookmarkBtn1 = within(card1).getByRole('button', {
-      name: /Bookmark question: How does Dijkstra handle negative weights\?/i,
+      name: /^Bookmark question$/i,
     });
     expect(bookmarkBtn1).toHaveAttribute('aria-pressed', 'false');
+    expect(bookmarkBtn1).toHaveAccessibleDescription(
+      'How does Dijkstra handle negative weights?',
+    );
 
     await user.click(bookmarkBtn1);
     const unmarkBtn1 = within(card1).getByRole('button', {
-      name: /Remove bookmark for question: How does Dijkstra handle negative weights\?/i,
+      name: /^Remove bookmark for question$/i,
     });
     expect(unmarkBtn1).toHaveAttribute('aria-pressed', 'true');
+    expect(unmarkBtn1).toHaveAccessibleDescription(
+      'How does Dijkstra handle negative weights?',
+    );
 
     // Vote button and Accept answer remain distinct and untouched
     const voteBtn1 = within(card1).getByRole('button', {
@@ -243,13 +249,13 @@ describe('Spec 075: Private session question bookmarks', () => {
     await user.click(
       within(qSection.querySelector<HTMLElement>('[data-question-id="q-open-high"]')!).getByRole(
         'button',
-        { name: /Bookmark question:/i },
+        { name: /^Bookmark question$/i },
       ),
     );
     await user.click(
       within(qSection.querySelector<HTMLElement>('[data-question-id="q-resolved"]')!).getByRole(
         'button',
-        { name: /Bookmark question:/i },
+        { name: /^Bookmark question$/i },
       ),
     );
 
@@ -301,14 +307,14 @@ describe('Spec 075: Private session question bookmarks', () => {
     const qSection = screen.getByRole('region', { name: 'Questions' });
 
     const card1 = qSection.querySelector<HTMLElement>('[data-question-id="q-final"]')!;
-    await user.click(within(card1).getByRole('button', { name: /Bookmark question:/i }));
+    await user.click(within(card1).getByRole('button', { name: /^Bookmark question$/i }));
     await user.click(within(qSection).getByRole('button', { name: /^Bookmarked\b.*1$/i }));
     expect(getQuestionIdsInOrder(qSection)).toEqual(['q-final']);
 
     // Unmark the final visible item
     const unmarkBtn = within(
       qSection.querySelector<HTMLElement>('[data-question-id="q-final"]')!,
-    ).getByRole('button', { name: /Remove bookmark for question:/i });
+    ).getByRole('button', { name: /^Remove bookmark for question$/i });
     await user.click(unmarkBtn);
 
     expect(getQuestionIdsInOrder(qSection)).toEqual([]);
@@ -350,7 +356,7 @@ describe('Spec 075: Private session question bookmarks', () => {
     await user.click(
       within(qSection.querySelector<HTMLElement>('[data-question-id="q-bookmarked"]')!).getByRole(
         'button',
-        { name: /Bookmark question:/i },
+        { name: /^Bookmark question$/i },
       ),
     );
     await user.click(within(qSection).getByRole('button', { name: /^Bookmarked\b.*1$/i }));
@@ -406,13 +412,13 @@ describe('Spec 075: Private session question bookmarks', () => {
     await user.click(
       within(qSection.querySelector<HTMLElement>('[data-question-id="q-keep"]')!).getByRole(
         'button',
-        { name: /Bookmark question:/i },
+        { name: /^Bookmark question$/i },
       ),
     );
     await user.click(
       within(qSection.querySelector<HTMLElement>('[data-question-id="q-delete"]')!).getByRole(
         'button',
-        { name: /Bookmark question:/i },
+        { name: /^Bookmark question$/i },
       ),
     );
     expect(within(qSection).getByRole('button', { name: /^Bookmarked\b.*2$/i })).toBeInTheDocument();
@@ -476,7 +482,7 @@ describe('Spec 075: Private session question bookmarks', () => {
 
     // Bookmark anonymous question -> author stays hidden
     const anonCard = qSection.querySelector<HTMLElement>('[data-question-id="q-shared-id"]')!;
-    await user.click(within(anonCard).getByRole('button', { name: /Bookmark question:/i }));
+    await user.click(within(anonCard).getByRole('button', { name: /^Bookmark question$/i }));
     expect(within(anonCard).getByText('Anonymous')).toBeInTheDocument();
     expect(within(qSection).getByRole('button', { name: /^Bookmarked\b.*1$/i })).toBeInTheDocument();
 
@@ -491,7 +497,7 @@ describe('Spec 075: Private session question bookmarks', () => {
     await user.click(
       within(qSection.querySelector<HTMLElement>('[data-question-id="q-shared-id"]')!).getByRole(
         'button',
-        { name: /Bookmark question:/i },
+        { name: /^Bookmark question$/i },
       ),
     );
     expect(within(qSection).getByRole('button', { name: /^Bookmarked\b.*1$/i })).toBeInTheDocument();
@@ -518,7 +524,7 @@ describe('Spec 075: Private session question bookmarks', () => {
     await user.click(
       within(qSection.querySelector<HTMLElement>('[data-question-id="q-other-id"]')!).getByRole(
         'button',
-        { name: /Bookmark question:/i },
+        { name: /^Bookmark question$/i },
       ),
     );
     await user.click(within(qSection).getByRole('button', { name: /^Bookmarked\b.*1$/i }));

@@ -131,11 +131,11 @@ test.describe('Spec 075: Private session question bookmarks', () => {
     // Mark two questions: q-open-1 and q-anon-1
     await qSection
       .locator('[data-question-id="q-open-1"]')
-      .getByRole('button', { name: /Bookmark question:/i })
+      .getByRole('button', { name: /^Bookmark question$/i })
       .click();
     await qSection
       .locator('[data-question-id="q-anon-1"]')
-      .getByRole('button', { name: /Bookmark question:/i })
+      .getByRole('button', { name: /^Bookmark question$/i })
       .click();
 
     const bookmarkedToggle = qSection.getByRole('button', { name: /^Bookmarked\b.*2$/i });
@@ -158,7 +158,7 @@ test.describe('Spec 075: Private session question bookmarks', () => {
     // Unmark the final visible item -> empty state and sensible focus on Show all questions
     await qSection
       .locator('[data-question-id="q-anon-1"]')
-      .getByRole('button', { name: /Remove bookmark for question:/i })
+      .getByRole('button', { name: /^Remove bookmark for question$/i })
       .click();
     const showAllBtn = qSection.getByRole('button', { name: /Show all questions/i });
     await expect(showAllBtn).toBeVisible();
@@ -234,7 +234,7 @@ test.describe('Spec 075: Private session question bookmarks', () => {
 
     await qSection
       .locator('[data-question-id="q-view-1"]')
-      .getByRole('button', { name: /Bookmark question:/i })
+      .getByRole('button', { name: /^Bookmark question$/i })
       .click();
     await qSection.getByRole('button', { name: /^Bookmarked\b.*1$/i }).click();
     await expect(qSection.locator('[data-question-id="q-view-1"]')).toBeVisible();
@@ -253,7 +253,7 @@ test.describe('Spec 075: Private session question bookmarks', () => {
     // Unmark on mobile -> empty state + show all
     await qSection
       .locator('[data-question-id="q-view-1"]')
-      .getByRole('button', { name: /Remove bookmark for question:/i })
+      .getByRole('button', { name: /^Remove bookmark for question$/i })
       .click();
     await expect(qSection.getByRole('button', { name: /Show all questions/i })).toBeVisible();
     await assertClean(page, '375 viewer empty bookmarked');
