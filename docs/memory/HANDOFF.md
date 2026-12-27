@@ -2,6 +2,8 @@
 Writer: the lead of the moment (Claude Opus or Astra). A new lead starts here. How to work: `docs/agents/astra-lead.md` (Codex flow) or `CLAUDE.md`.
 
 ## State — R2 Wave 4, Explore redesign
+The user asked Astra to brainstorm and implement web improvements autonomously until quota exhaustion. Keep at most three concurrent specs, no push, no .env reads, FE via Neon and Hydrogen. Keep shared memory current, especially at 5% remaining. If Neon exhausts quota wait for Neon. Handle each report before updating memory.
+After Wave 4 integration, prioritize three independent cross-subject improvements. Carry selected unfinished personal goals from recap into a private plan draft for explicit review and save. Offer editable room creation presets for reading, practice and discussion without changing privacy. Improve the phone room header around watcher count and Invite and keep call controls reachable. Confirm scopes against current code before writing specs.
 User approved continuing the lobby redesign and automatic progress in waves of up to three concurrent specs. Wave 4 targets /explore, the signed-in room search entry. Base 5138a96, run_0c8bf66d9b39. Three Neon dispatches with separate worktrees.
 - 076 personal header, private plan on demand and eligible room rejoin. ctx_f81363b7ef00 task_54c9c7d45d22 port 3180. Red 6d7b781. Approved msg_79fdcb7a7fc9 separate logout navigation test correction via Landing sign-in without reload. Preserve account isolation assertions.
 - 077 Quick study solo timer (25/50/90 minutes on Explore only, no progress writes). ctx_5cae98c44a0c task_19663cb90361 port 3181. Red 111dc07.
