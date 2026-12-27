@@ -11,6 +11,7 @@ import {
 } from '../../../components/ui/select';
 import { ROOM_STATE_LABELS } from '../../../lib/roomState';
 import type { RoomFilters } from '../filters';
+import { QuickStudy } from './QuickStudy';
 
 interface FilterBarProps {
   search: string;
@@ -42,6 +43,9 @@ export const FilterBar: React.FC<FilterBarProps> = ({
   const isUnknownTopic = filters.topic && !topics.some((topic) => topic.slug === filters.topic);
   return (
     <div className="grid grid-cols-2 gap-3 mb-4 sm:flex sm:flex-wrap sm:items-center">
+      <div className="col-span-2 pb-3 border-b border-line sm:border-b-0 sm:pb-0 sm:border-r sm:pr-3 sm:shrink-0">
+        <QuickStudy />
+      </div>
       {/* The top bar hides its search on phones; both edit the same q. */}
       <Input
         className="col-span-2 sm:hidden"
