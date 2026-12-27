@@ -34,6 +34,8 @@ interface RoomPreviewProps {
 
 const WATCH_TEXT =
   'The room sees that someone is watching, but not who. You cannot write, react, speak or turn on your camera, and it does not count as study time.';
+const QUIET_ENTRY_TEXT =
+  'Join with camera & mic off enters as a visible member for this visit without changing your saved camera and mic settings.';
 
 const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
@@ -75,7 +77,7 @@ export const RoomPreview: React.FC<RoomPreviewProps> = ({
 }) => {
   const [camera, setCamera] = useState(() => getPreference('camera', false));
   const [microphone, setMicrophone] = useState(() => getPreference('microphone', false));
-  const [pressed, setPressed] = useState<'join' | 'watch'>('join');
+  const [pressed, setPressed] = useState<'join' | 'quiet' | 'watch'>('join');
 
   function content(): React.ReactNode {
     if (failure === 'not-found') {
@@ -101,6 +103,13 @@ export const RoomPreview: React.FC<RoomPreviewProps> = ({
     }
 
     const { preview, join, silent, roomId } = data;
+    const showQuietJoin = camera || microphone;
+    const quietDescribedBy = [
+      'quiet-entry-note',
+      !join.allowed && join.code ? 'join-refusal' : null,
+    ]
+      .filter(Boolean)
+      .join(' ');
     if (!preview) {
       const code = join.code ?? silent.code;
       return (
@@ -159,8 +168,9 @@ export const RoomPreview: React.FC<RoomPreviewProps> = ({
             <Switch
               aria-label="Camera"
               checked={camera}
-              disabled={!join.allowed}
+              disabled={isJoining || !join.allowed}
               onCheckedChange={(value) => {
+                if (isJoining || !join.allowed) return;
                 setCamera(value);
                 setPreference('camera', value);
               }}
@@ -171,8 +181,9 @@ export const RoomPreview: React.FC<RoomPreviewProps> = ({
             <Switch
               aria-label="Microphone"
               checked={microphone}
-              disabled={!join.allowed}
+              disabled={isJoining || !join.allowed}
               onCheckedChange={(value) => {
+                if (isJoining || !join.allowed) return;
                 setMicrophone(value);
                 setPreference('microphone', value);
               }}
@@ -188,23 +199,40 @@ export const RoomPreview: React.FC<RoomPreviewProps> = ({
         )}
 
         <div className="space-y-3">
-          <div className="flex flex-col sm:flex-row gap-3">
+          <div className="flex flex-col sm:flex-row sm:flex-wrap gap-3">
             <Button
               type="button"
               disabled={isJoining || !join.allowed}
               aria-describedby={join.allowed ? undefined : 'join-refusal'}
               onClick={() => {
+                if (isJoining || !join.allowed) return;
                 setPressed('join');
                 onJoin(roomId, camera, microphone);
               }}
             >
               {isJoining && pressed === 'join' ? 'Joining...' : 'Join room'}
             </Button>
+            {showQuietJoin && (
+              <Button
+                type="button"
+                variant="soft"
+                disabled={isJoining || !join.allowed}
+                aria-describedby={quietDescribedBy}
+                onClick={() => {
+                  if (isJoining || !join.allowed) return;
+                  setPressed('quiet');
+                  onJoin(roomId, false, false);
+                }}
+              >
+                {isJoining && pressed === 'quiet' ? 'Joining quietly...' : 'Join with camera & mic off'}
+              </Button>
+            )}
             <Button
               type="button"
               variant="secondary"
               disabled={isJoining || !silent.allowed}
               onClick={() => {
+                if (isJoining || !silent.allowed) return;
                 setPressed('watch');
                 onWatch(roomId);
               }}
@@ -220,6 +248,11 @@ export const RoomPreview: React.FC<RoomPreviewProps> = ({
           {isLoggedVisit && (
             <p className="text-sm text-fg-muted">
               Your visit is already logged. You can watch until its 2 hours are over.
+            </p>
+          )}
+          {showQuietJoin && (
+            <p id="quiet-entry-note" className="text-xs text-fg-muted max-w-prose">
+              {QUIET_ENTRY_TEXT}
             </p>
           )}
           <p className="text-xs text-fg-muted">{WATCH_TEXT}</p>
