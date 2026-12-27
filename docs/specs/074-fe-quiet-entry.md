@@ -49,3 +49,6 @@ One consolidated report with base, red and candidate SHAs, changed paths, verifi
 
 ## Failure semantics
 A nonzero final check or edited red tests fails the task. Report missing evidence explicitly.
+
+## Approved test fixture correction
+After a9f6e75 only, correct the preview stub at line 274 to match the exact ?inviteCode=secret-code-74 query used by getRoomPreview. Separate test-only commit. Preserve all assertions and freeze corrected tests.

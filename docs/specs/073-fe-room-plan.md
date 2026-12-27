@@ -49,3 +49,6 @@ One consolidated report with base, red and candidate SHAs, changed paths, verifi
 
 ## Failure semantics
 A nonzero final check or edited red tests fails the task. Report missing evidence explicitly.
+
+## Approved test fixture correction
+After 471c192 only, capture the two People opener references before opening the modal for busy and hidden-opener checks. Radix hides background controls while open. Separate test-only commit. Preserve all assertions and freeze corrected tests.
