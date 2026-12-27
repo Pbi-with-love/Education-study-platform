@@ -773,6 +773,8 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
               }
             >
               <QuestionsPanel
+                roomId={room.id}
+                sessionId={sessionId}
                 selfName={currentUser.displayName || currentUser.username}
                 currentUserId={currentUser.id}
                 mentionCandidates={mentionCandidates}

@@ -26,6 +26,7 @@ import { QuestionSearch } from './QuestionSearch';
 
 interface QuestionsPanelProps {
   roomId?: string;
+  sessionId?: string | null;
   selfName: string;
   currentUserId?: string;
   mentionCandidates?: readonly MentionCandidate[];
@@ -86,6 +87,7 @@ function scrollAndFocusQuestion(
 
 export const QuestionsPanel: React.FC<QuestionsPanelProps> = ({
   roomId,
+  sessionId,
   selfName,
   currentUserId,
   mentionCandidates = [],
@@ -122,7 +124,7 @@ export const QuestionsPanel: React.FC<QuestionsPanelProps> = ({
   const [pendingFocusId, setPendingFocusId] = useState<string | null>(null);
   const userScope = currentUserId ?? selfName;
   const searchScope = `${roomId ?? ''}\0${userScope}`;
-  const bookmarkScope = `${roomId ?? ''}\0${userScope}`;
+  const bookmarkScope = `${roomId ?? ''}\0${sessionId ?? ''}\0${userScope}`;
   const [searchState, setSearchState] = useState<{ scope: string; query: string }>(() => ({
     scope: searchScope,
     query: '',
