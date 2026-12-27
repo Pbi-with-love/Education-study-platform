@@ -1,5 +1,6 @@
 import React from 'react';
-import type { LastSessionRoom } from '@nexus/contracts';
+import type { LastSessionRoom, RoomState } from '@nexus/contracts';
+import { Badge } from '../../../components/ui/badge';
 import { Button } from '../../../components/ui/button';
 import { Card } from '../../../components/ui/card';
 import { ROOM_STATE_LABELS } from '../../../lib/roomState';
@@ -11,41 +12,76 @@ interface RejoinCardProps {
   onRejoin: (room: LastSessionRoom) => void;
 }
 
+const STATE_VARIANT: Record<RoomState, 'primary' | 'accent' | 'neutral'> = {
+  focusing: 'primary',
+  break: 'accent',
+  open: 'neutral',
+};
+
 export const RejoinCard: React.FC<RejoinCardProps> = ({
   room,
   isJoining,
   errorMessage,
   onRejoin,
-}) => (
-  <section aria-label="Rejoin">
-    <Card className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-      <div className="min-w-0 space-y-1">
-        <p className="text-xs text-fg-muted">Continue where you left off</p>
-        <h3 className="text-base font-bold text-fg break-words line-clamp-2">{room.title}</h3>
-        <p className="text-sm text-fg-muted">
-          {room.topic ?? 'General'} · {ROOM_STATE_LABELS[room.state]} ·{' '}
-          {room.participantCount === 1
-            ? '1 person online'
-            : `${room.participantCount} people online`}
-        </p>
-        {!room.join.allowed && (
-          <p className="text-sm text-fg-muted">This room is full right now.</p>
-        )}
-        {errorMessage && (
-          <p role="alert" className="text-sm text-danger">
-            {errorMessage}
-          </p>
-        )}
-      </div>
-      <Button
-        type="button"
-        variant="soft"
-        className="shrink-0"
-        disabled={!room.join.allowed || isJoining}
-        onClick={() => onRejoin(room)}
-      >
-        Rejoin
-      </Button>
-    </Card>
-  </section>
-);
+}) => {
+  const metaParts = [
+    room.topic ?? 'General',
+    room.hostName ? `Hosted by ${room.hostName}` : null,
+    room.participantCount === 1
+      ? '1 person online'
+      : `${room.participantCount} people online`,
+  ].filter(Boolean);
+
+  return (
+    <section aria-label="Rejoin">
+      <Card className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="min-w-0 flex-1 space-y-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <svg
+              aria-hidden="true"
+              focusable="false"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.75"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              className="size-4 shrink-0 text-primary"
+            >
+              <path d="M5 19h14" />
+              <path d="M8 19v-2h5v2" />
+              <path d="M10.5 17V9l3-3 3.5 3.5-2.5 2.5" />
+              <path d="M16 4v5l2-1.5L20 9V4Z" className="text-accent" />
+            </svg>
+            <p className="text-xs text-fg-muted">Continue where you left off</p>
+            <Badge variant={STATE_VARIANT[room.state]}>
+              Status: {ROOM_STATE_LABELS[room.state]}
+            </Badge>
+          </div>
+          <h3 title={room.title} className="text-base font-bold text-fg break-words line-clamp-2">
+            {room.title}
+          </h3>
+          <p className="text-sm text-fg-muted break-words">{metaParts.join(' · ')}</p>
+          {!room.join.allowed && (
+            <p className="text-sm text-fg-muted">This room is full right now.</p>
+          )}
+          {errorMessage && (
+            <p role="alert" className="text-sm text-danger">
+              {errorMessage}
+            </p>
+          )}
+        </div>
+        <Button
+          type="button"
+          variant="soft"
+          className="shrink-0"
+          disabled={!room.join.allowed || isJoining}
+          aria-busy={isJoining || undefined}
+          onClick={() => onRejoin(room)}
+        >
+          {isJoining ? 'Rejoining...' : 'Rejoin'}
+        </Button>
+      </Card>
+    </section>
+  );
+};
