@@ -168,8 +168,9 @@ export const RoomPreview: React.FC<RoomPreviewProps> = ({
             <Switch
               aria-label="Camera"
               checked={camera}
-              disabled={!join.allowed}
+              disabled={isJoining || !join.allowed}
               onCheckedChange={(value) => {
+                if (isJoining || !join.allowed) return;
                 setCamera(value);
                 setPreference('camera', value);
               }}
@@ -180,8 +181,9 @@ export const RoomPreview: React.FC<RoomPreviewProps> = ({
             <Switch
               aria-label="Microphone"
               checked={microphone}
-              disabled={!join.allowed}
+              disabled={isJoining || !join.allowed}
               onCheckedChange={(value) => {
+                if (isJoining || !join.allowed) return;
                 setMicrophone(value);
                 setPreference('microphone', value);
               }}
