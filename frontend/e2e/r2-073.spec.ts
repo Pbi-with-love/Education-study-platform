@@ -124,6 +124,7 @@ test.describe('Spec 073: Private study plan inside room People and focus return'
     await assertNoOverflowAndAccessible(page, 'dashboard@375');
 
     // 2. Enter study room as a member at 1440x900
+    const getsBeforeRoomEntry = planGetCount;
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.getByRole('button', { name: /Study Room/i }).first().click();
     await expect(page.getByText('Open study rooms')).toBeVisible();
@@ -136,7 +137,7 @@ test.describe('Spec 073: Private study plan inside room People and focus return'
     await expect(roomPlanTriggers).toHaveCount(1);
     await expect(peoplePanel.getByText(/^Private$/i)).toBeVisible();
     // No automatic fetch on room entry
-    expect(planGetCount).toBe(1);
+    expect(planGetCount).toBe(getsBeforeRoomEntry);
 
     // Start editing shared goals and keep an unsaved draft
     await page.getByRole('button', { name: 'Set goals' }).click();
