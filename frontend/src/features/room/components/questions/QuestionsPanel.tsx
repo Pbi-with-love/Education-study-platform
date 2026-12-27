@@ -1,7 +1,14 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Bookmark } from 'lucide-react';
 import type { Question } from '@nexus/contracts';
+import { Button } from '../../../../components/ui/button';
 import type { MentionCandidate } from '../../../chat';
 import type { ContentAction, Role } from '../../state/moderation';
+import {
+  filterBookmarkedQuestions,
+  pruneBookmarkIds,
+  toggleBookmarkId,
+} from '../../state/questionBookmarks';
 import {
   answersOf,
   canAccept,
@@ -65,6 +72,8 @@ interface QuestionsPanelProps {
 
 type QuestionFilter = 'all' | 'open' | 'resolved';
 
+const EMPTY_BOOKMARK_IDS: ReadonlySet<string> = new Set();
+
 function scrollAndFocusQuestion(
   card: HTMLElement | null | undefined,
   btn: HTMLButtonElement | null | undefined,
@@ -113,11 +122,33 @@ export const QuestionsPanel: React.FC<QuestionsPanelProps> = ({
   const [pendingFocusId, setPendingFocusId] = useState<string | null>(null);
   const userScope = currentUserId ?? selfName;
   const searchScope = `${roomId ?? ''}\0${userScope}`;
+  const bookmarkScope = `${roomId ?? ''}\0${userScope}`;
   const [searchState, setSearchState] = useState<{ scope: string; query: string }>(() => ({
     scope: searchScope,
     query: '',
   }));
   const searchQuery = searchState.scope === searchScope ? searchState.query : '';
+  const [bookmarkState, setBookmarkState] = useState<{
+    scope: string;
+    ids: ReadonlySet<string>;
+    bookmarkedOnly: boolean;
+  }>(() => ({
+    scope: bookmarkScope,
+    ids: new Set(),
+    bookmarkedOnly: false,
+  }));
+  const validQuestionIds = useMemo(
+    () => new Set(questions.map((q) => q.id)),
+    [questions],
+  );
+  const rawBookmarkIds =
+    bookmarkState.scope === bookmarkScope ? bookmarkState.ids : EMPTY_BOOKMARK_IDS;
+  const activeBookmarkIds = useMemo(
+    () => pruneBookmarkIds(rawBookmarkIds, validQuestionIds),
+    [rawBookmarkIds, validQuestionIds],
+  );
+  const bookmarkedOnly =
+    bookmarkState.scope === bookmarkScope ? bookmarkState.bookmarkedOnly : false;
   const [draftState, setDraftState] = useState<{
     scope: string;
     byQuestionId: Record<string, string>;
@@ -128,12 +159,31 @@ export const QuestionsPanel: React.FC<QuestionsPanelProps> = ({
   const lastHandledFocusSeqRef = useRef<number | null>(null);
   const cardRefs = useRef<Record<string, HTMLElement | null>>({});
   const answersButtonRefs = useRef<Record<string, HTMLButtonElement | null>>({});
+  const bookmarkButtonRefs = useRef<Record<string, HTMLButtonElement | null>>({});
+  const bookmarkedToggleRef = useRef<HTMLButtonElement | null>(null);
+  const showAllButtonRef = useRef<HTMLButtonElement | null>(null);
+  const pendingBookmarkFocusRef = useRef<
+    { type: 'question'; questionId: string } | { type: 'empty' } | null
+  >(null);
 
   useEffect(() => {
     setSearchState((prev) =>
       prev.scope === searchScope ? prev : { scope: searchScope, query: '' },
     );
   }, [searchScope]);
+
+  useEffect(() => {
+    setBookmarkState((prev) => {
+      if (prev.scope !== bookmarkScope) {
+        return { scope: bookmarkScope, ids: new Set(), bookmarkedOnly: false };
+      }
+      const pruned = pruneBookmarkIds(prev.ids, validQuestionIds);
+      if (pruned === prev.ids) {
+        return prev;
+      }
+      return { ...prev, ids: pruned };
+    });
+  }, [bookmarkScope, validQuestionIds]);
 
   function handleSearchChange(query: string): void {
     setSearchState({ scope: searchScope, query });
@@ -187,13 +237,20 @@ export const QuestionsPanel: React.FC<QuestionsPanelProps> = ({
     () => filterQuestionsByQuery(sortedQuestions, searchQuery),
     [sortedQuestions, searchQuery],
   );
+  const bookmarkFilteredQuestions = useMemo(
+    () =>
+      bookmarkedOnly
+        ? filterBookmarkedQuestions(searchedQuestions, activeBookmarkIds)
+        : searchedQuestions,
+    [bookmarkedOnly, searchedQuestions, activeBookmarkIds],
+  );
   const openQuestions = useMemo(
-    () => searchedQuestions.filter((q) => q.acceptedAnswer === null),
-    [searchedQuestions],
+    () => bookmarkFilteredQuestions.filter((q) => q.acceptedAnswer === null),
+    [bookmarkFilteredQuestions],
   );
   const resolvedQuestions = useMemo(
-    () => searchedQuestions.filter((q) => q.acceptedAnswer !== null),
-    [searchedQuestions],
+    () => bookmarkFilteredQuestions.filter((q) => q.acceptedAnswer !== null),
+    [bookmarkFilteredQuestions],
   );
 
   const visibleQuestions =
@@ -201,13 +258,78 @@ export const QuestionsPanel: React.FC<QuestionsPanelProps> = ({
       ? openQuestions
       : filter === 'resolved'
         ? resolvedQuestions
-        : searchedQuestions;
+        : bookmarkFilteredQuestions;
 
   const filterOptions: ReadonlyArray<{ key: QuestionFilter; label: string; count: number }> = [
-    { key: 'all', label: 'All', count: searchedQuestions.length },
+    { key: 'all', label: 'All', count: bookmarkFilteredQuestions.length },
     { key: 'open', label: 'Open', count: openQuestions.length },
     { key: 'resolved', label: 'Resolved', count: resolvedQuestions.length },
   ];
+
+  function handleToggleBookmark(questionId: string): void {
+    const wasBookmarked = activeBookmarkIds.has(questionId);
+    if (bookmarkedOnly && wasBookmarked) {
+      const idx = visibleQuestions.findIndex((q) => q.id === questionId);
+      if (idx !== -1) {
+        const remaining = visibleQuestions.filter((q) => q.id !== questionId);
+        if (remaining.length > 0) {
+          const nextTarget = remaining[Math.min(idx, remaining.length - 1)];
+          pendingBookmarkFocusRef.current = { type: 'question', questionId: nextTarget.id };
+        } else {
+          pendingBookmarkFocusRef.current = { type: 'empty' };
+        }
+      }
+    }
+
+    setBookmarkState((prev) => {
+      const baseIds =
+        prev.scope === bookmarkScope
+          ? pruneBookmarkIds(prev.ids, validQuestionIds)
+          : EMPTY_BOOKMARK_IDS;
+      const baseOnly = prev.scope === bookmarkScope ? prev.bookmarkedOnly : false;
+      return {
+        scope: bookmarkScope,
+        ids: toggleBookmarkId(baseIds, questionId),
+        bookmarkedOnly: baseOnly,
+      };
+    });
+  }
+
+  function handleToggleBookmarkedOnly(): void {
+    setBookmarkState((prev) => {
+      const baseIds =
+        prev.scope === bookmarkScope
+          ? pruneBookmarkIds(prev.ids, validQuestionIds)
+          : EMPTY_BOOKMARK_IDS;
+      const baseOnly = prev.scope === bookmarkScope ? prev.bookmarkedOnly : false;
+      return {
+        scope: bookmarkScope,
+        ids: baseIds,
+        bookmarkedOnly: !baseOnly,
+      };
+    });
+  }
+
+  function handleShowAllQuestions(): void {
+    setBookmarkState((prev) =>
+      prev.scope === bookmarkScope
+        ? { ...prev, bookmarkedOnly: false }
+        : { scope: bookmarkScope, ids: new Set(), bookmarkedOnly: false },
+    );
+    setFilter('all');
+    setSearchState({ scope: searchScope, query: '' });
+  }
+
+  useEffect(() => {
+    const pending = pendingBookmarkFocusRef.current;
+    if (!pending) return;
+    pendingBookmarkFocusRef.current = null;
+    if (pending.type === 'question') {
+      bookmarkButtonRefs.current[pending.questionId]?.focus();
+    } else {
+      (showAllButtonRef.current ?? bookmarkedToggleRef.current)?.focus();
+    }
+  }, [visibleQuestions, bookmarkedOnly]);
 
   useEffect(() => {
     if (!focusQuestionRequest) return;
@@ -223,13 +345,24 @@ export const QuestionsPanel: React.FC<QuestionsPanelProps> = ({
       target !== undefined &&
       normalizedQuery !== '' &&
       !matchesQuestionQuery(target, normalizedQuery);
+    const hiddenByBookmark =
+      target !== undefined &&
+      bookmarkedOnly &&
+      !activeBookmarkIds.has(target.id);
 
-    if (hiddenByFilter || hiddenBySearch) {
+    if (hiddenByFilter || hiddenBySearch || hiddenByBookmark) {
       if (hiddenByFilter) {
         setFilter('all');
       }
       if (hiddenBySearch) {
         setSearchState((prev) => (prev.query === '' ? prev : { ...prev, query: '' }));
+      }
+      if (hiddenByBookmark) {
+        setBookmarkState((prev) =>
+          prev.scope === bookmarkScope && prev.bookmarkedOnly
+            ? { ...prev, bookmarkedOnly: false }
+            : prev,
+        );
       }
       setPendingFocusId(focusQuestionRequest.id);
       return;
@@ -239,7 +372,15 @@ export const QuestionsPanel: React.FC<QuestionsPanelProps> = ({
       cardRefs.current[focusQuestionRequest.id],
       answersButtonRefs.current[focusQuestionRequest.id],
     );
-  }, [focusQuestionRequest, filter, normalizedQuery, sortedQuestions]);
+  }, [
+    focusQuestionRequest,
+    filter,
+    normalizedQuery,
+    bookmarkedOnly,
+    activeBookmarkIds,
+    bookmarkScope,
+    sortedQuestions,
+  ]);
 
   useEffect(() => {
     if (!pendingFocusId) return;
@@ -274,6 +415,15 @@ export const QuestionsPanel: React.FC<QuestionsPanelProps> = ({
           : filter === 'open'
             ? 'No matching open questions.'
             : 'No matching resolved questions.';
+
+  const bookmarkedEmptyMessage =
+    activeBookmarkIds.size === 0
+      ? 'No bookmarked questions yet. Bookmark a question to return to it during this room session.'
+      : normalizedQuery !== ''
+        ? 'No bookmarked questions match this search.'
+        : filter === 'open'
+          ? 'No open bookmarked questions.'
+          : 'No resolved bookmarked questions.';
 
   return (
     <section
@@ -333,10 +483,58 @@ export const QuestionsPanel: React.FC<QuestionsPanelProps> = ({
               );
             })}
           </div>
+          <div className="space-y-2">
+            <button
+              ref={bookmarkedToggleRef}
+              type="button"
+              aria-pressed={bookmarkedOnly}
+              onClick={handleToggleBookmarkedOnly}
+              className={`inline-flex w-full min-h-11 flex-wrap items-center justify-between gap-2 rounded-xl px-3 py-2 text-sm font-bold transition-colors duration-[var(--duration-interact)] ease-[var(--ease-interact)] ${
+                bookmarkedOnly
+                  ? 'bg-primary-tint text-primary enabled:hover:bg-primary-tint-hover enabled:active:bg-primary-tint-active'
+                  : 'bg-surface-2 border border-control text-fg enabled:hover:bg-surface-2-hover enabled:hover:border-fg-muted enabled:active:bg-surface-2-active'
+              }`}
+            >
+              <span className="inline-flex items-center gap-2">
+                <Bookmark
+                  size={16}
+                  aria-hidden="true"
+                  fill={bookmarkedOnly ? 'currentColor' : 'none'}
+                />
+                <span>Bookmarked</span>
+              </span>{' '}
+              <span
+                className={`inline-flex items-center justify-center rounded-full px-2 h-6 text-xs font-normal tabular-nums ${
+                  bookmarkedOnly
+                    ? 'bg-surface-1 text-primary'
+                    : 'bg-surface-1 text-fg-muted'
+                }`}
+              >
+                {activeBookmarkIds.size}
+              </span>
+            </button>
+            <p className="text-xs text-fg-muted">
+              Private bookmarks stay only for this room session.
+            </p>
+          </div>
         </div>
 
         {visibleQuestions.length === 0 ? (
-          <p className="text-sm text-fg-muted py-4">{emptyMessage}</p>
+          bookmarkedOnly ? (
+            <div className="py-4 space-y-3">
+              <p className="text-sm text-fg-muted">{bookmarkedEmptyMessage}</p>
+              <Button
+                ref={showAllButtonRef}
+                type="button"
+                variant="secondary"
+                onClick={handleShowAllQuestions}
+              >
+                Show all questions
+              </Button>
+            </div>
+          ) : (
+            <p className="text-sm text-fg-muted py-4">{emptyMessage}</p>
+          )
         ) : (
           <div className="divide-y divide-line">
             {visibleQuestions.map((question) => {
@@ -383,6 +581,11 @@ export const QuestionsPanel: React.FC<QuestionsPanelProps> = ({
                   }}
                   answersButtonRef={(el) => {
                     answersButtonRefs.current[question.id] = el;
+                  }}
+                  isBookmarked={activeBookmarkIds.has(question.id)}
+                  onToggleBookmark={handleToggleBookmark}
+                  bookmarkButtonRef={(el) => {
+                    bookmarkButtonRefs.current[question.id] = el;
                   }}
                   myRole={myRole}
                   currentUserId={currentUserId}
