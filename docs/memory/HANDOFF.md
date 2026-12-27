@@ -3,9 +3,9 @@ Writer: the lead of the moment (Claude Opus or Astra). A new lead starts here. H
 
 ## State — R2 Wave 3 dispatched
 Wave 3 base 2fc5b55, run_0c8bf66d9b39. Three Neon dispatches, no further specs until reviewed, merged and verified together. Heavy browser runs serialized. Close owned browsers after use. Discuss lobby after Wave 3.
-- 073 private plan in People and focus return — ctx_ea9cddda6e46 task_ef7d93444216 port 3173. Red 471c192. Approved msg_30adede819b6 only two opener lookups before modal opens.
-- 074 join as a member with both devices off for one visit — ctx_6e8e472ca99d task_88b7ff1eac57 port 3174. Red a9f6e75. Approved msg_07b7055fc7fe exact inviteCode query in preview stub only. Both fixes require separate test commits, all assertions preserved.
-- 075 session-only question bookmarks — ctx_194fa7ef8dad task_6fbb053d9d94 port 3175.
+- 073 private plan in People and focus return — ctx_ea9cddda6e46 task_ef7d93444216 port 3173. Red 471c192. Approved msg_30adede819b6 only two opener lookups before modal opens (26112c3). Approved msg_700d01fc0b74 separate E2E correction for two Dashboard opens and unchanged GET count on room entry.
+- 074 join as a member with both devices off for one visit — ctx_6e8e472ca99d task_88b7ff1eac57 port 3174. Red a9f6e75. Approved msg_07b7055fc7fe exact inviteCode query in preview stub only (0135b1f). Both fixes require separate test commits, all assertions preserved.
+- 075 session-only question bookmarks — ctx_194fa7ef8dad task_6fbb053d9d94 port 3175. Red 1afd063.
 
 Wave 2 merged through d3cd35d. Live 7/7 on d431977. Only Dashboard header layout changed since live. Affected checks passed individually, no single clean full FE run. Next independent R2 slices are private plan in People, quiet member entry, and session question bookmarks. After Wave 3 discuss the lobby with the user before scope changes.
 

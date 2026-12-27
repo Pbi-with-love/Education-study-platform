@@ -52,3 +52,5 @@ A nonzero final check or edited red tests fails the task. Report missing evidenc
 
 ## Approved test fixture correction
 After 471c192 only, capture the two People opener references before opening the modal for busy and hidden-opener checks. Radix hides background controls while open. Separate test-only commit. Preserve all assertions and freeze corrected tests.
+
+After 26112c3, separate E2E test commit only. Keep the initial zero and first-open GET checks. Verify two GETs after two Dashboard opens before navigating away, then require an unchanged count after room entry. Preserve all other assertions.
