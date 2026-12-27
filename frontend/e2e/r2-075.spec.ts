@@ -181,6 +181,7 @@ test.describe('Spec 075: Private session question bookmarks', () => {
 
     // Leave room and rejoin -> bookmarks reset to 0
     await page.getByRole('button', { name: /^Leave$/i }).click();
+    await page.getByRole('button', { name: /Back to rooms/i }).click();
     await expect(page.getByText('DSA - Graph Sprint')).toBeVisible();
     await joinFromLobby(page);
     await expect(page.getByRole('button', { name: /^Leave$/i })).toBeVisible();
