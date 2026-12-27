@@ -49,3 +49,6 @@ One consolidated report with base, red and candidate SHAs, changed paths, verifi
 
 ## Failure semantics
 A nonzero final check or edited red tests fails the task. Report missing evidence explicitly.
+
+## Approved test correction
+After d5e6f90, commit only the two visible topic action expectations (Find rooms and Open study rooms) and the E2E mock routing correction in the existing 078 test files. Match GET room list and nested room preview, passing unrelated requests through. Preserve exact accessible names, axe and behaviour assertions. Freeze corrected tests.
