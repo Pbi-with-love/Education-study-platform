@@ -5,7 +5,7 @@ Topic: Education Online
 ## In progress
 **User stop instruction supersedes earlier automatic continuation.** Finish only Wave 5 specs 079, 080 and 081 in run_0c8bf66d9b39. Complete independent reviews, fixes, merges, combined FE and live verification. Close owned test browsers and servers. Update shared memory, report results and remaining issues to the user, then pause. Do not start Wave 6 or any additional spec until the user resumes.
 - 079 mobile Explore filters ctx_19d76d6b5c61 task_a59582b5c731 port 3185 base 0edf30e.
-- 080 avatar fallback ctx_baf0b61b352b task_c5f1af686213 port 3186 base 0edf30e. Red a27058a. Approved msg_f508bccb5080 one-line E2E logout selector correction via Primary navigation in separate commit.
+- 080 avatar fallback ctx_baf0b61b352b task_c5f1af686213 port 3186 base 0edf30e. Red a27058a. Approved msg_f508bccb5080 one-line E2E logout selector correction via Primary navigation in 721c836. Neon msg_bf24979a7d86 candidate 214df3d passed 6 focused units, 3 E2E and 5 redesign checks, lint and typecheck. Both full unit runs hit timeouts, affected reruns passed 31/31 and 77/77. Cleanup confirmed. Await independent Astra task_50ec6257d009 ctx_06cea5ec53b2.
 - 081 room header spacing ctx_1b4afe58f23a task_1db0df882109 port 3187 base 2d5be56. Neon msg_19cdcd2c3b4e red dd10b44 candidate be5667f. 1724 units passed on rerun, 081 and 072 E2E passed, cleanup confirmed. Await independent Astra task_6513e96b3b15 ctx_ea9fc796c09d.
 
 ## Wave 4 results
