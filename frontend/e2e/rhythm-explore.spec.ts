@@ -116,6 +116,7 @@ test.describe('Spec 028: Explore, preview, focus and break', () => {
     await page.setViewportSize(PHONE);
     const socket = await logIn(page);
 
+    await page.getByRole('button', { name: /^Filters/i }).click();
     const level = page.getByRole('combobox', { name: 'Level' });
     await expectTargets([
       level,
