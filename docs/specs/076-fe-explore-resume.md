@@ -52,3 +52,6 @@ A nonzero final check or edited red tests fails the task. Report missing evidenc
 
 ## Approved logout navigation correction
 After 6d7b781, correct only the logout step of frontend/e2e/r2-076.spec.ts in a separate test commit. Assert landing at /, click the sign-in action and retain the /login assertion. Keep the same app instance without reloading and preserve all cross-account checks.
+
+## Direct account switch regression
+After 33f666b add frontend/tests/room/r2-076-account-switch.test.tsx in a separate failing test commit. Freeze all prior tests. With A’s plan open, switch directly to B. Count request starts including aborted GETs. Require no additional plan request or stale content until B deliberately opens the plan, then verify B’s fetch. Reset the editor synchronously by account ID in StudyDeskHeader. Verify in Chromium as well.
