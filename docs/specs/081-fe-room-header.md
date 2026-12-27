@@ -50,3 +50,5 @@ A nonzero final check or edited red tests fails the task. Report missing evidenc
 
 ## Independent review regression
 After be5667f add frontend/e2e/r2-081-pointer.spec.ts. At 320px separate timer and media controls. An unforced tap on Cancel Pomodoro must cancel once without unmuting or requesting media. Verify unobstructed 44px targets and prior watcher spacing. Commit the failing regression separately before the fix. Keep previous tests frozen.
+
+Approved exception msg_6240bdd37a46 for 38a5782 line 237 only. Add exact: true to the negative Mute microphone locator in a separate commit because substring matching also selects Unmute microphone. Preserve all event, media and pointer assertions.
