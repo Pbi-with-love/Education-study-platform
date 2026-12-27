@@ -1,11 +1,17 @@
 # Handover: what is left, in order
 Writer: the lead of the moment (Claude Opus or Astra). A new lead starts here. How to work: `docs/agents/astra-lead.md` (Codex flow) or `CLAUDE.md`.
 
-## State — R2 Wave 4, Explore redesign
-Wave 4 base 5138a96, 3/3 merged at 00f1115 on Pbi-with-love/r1-foundation. Run run_0c8bf66d9b39, coordinator term_f3bfedac-e17d-438a-a964-d756ce49da3e. Combined FE msg_4ba8c82f00e7 typecheck, lint and build passed. Vitest 1720/1721, suspended rerun 20/20. E2E 200 passed, 100 skipped, 3 failed. 076 passed isolated. Neon msg_fafbf4b2bbd3 updated Explore snapshot 042ed4c and exact Invite locator 550970f. Both affected tests passed twice at original limits with retries off. Cleanup confirmed. Await independent Astra task_705579e8fe7e ctx_dd227b014606 on 550970f before merging. Await real local integration task_ed9dfde12429 ctx_1a17686f7884 (3184/4184/6484). Close owned test browsers and servers immediately after each check.
+## State — R2 Wave 5, UI improvements
+Wave 5 dispatched in run_0c8bf66d9b39. Require independent reviews, combined FE and live checks.
+- 079 mobile Explore filters ctx_19d76d6b5c61 task_a59582b5c731 port 3185 base 0edf30e.
+- 080 avatar fallback ctx_baf0b61b352b task_c5f1af686213 port 3186 base 0edf30e.
+- 081 room header spacing ctx_1b4afe58f23a task_1db0df882109 port 3187 base 2d5be56.
+
+## Wave 4 results
+Wave 4 base 5138a96, 3/3 merged at 00f1115 on Pbi-with-love/r1-foundation. Run run_0c8bf66d9b39, coordinator term_f3bfedac-e17d-438a-a964-d756ce49da3e. Combined FE msg_4ba8c82f00e7 typecheck, lint and build passed. Vitest 1720/1721, suspended rerun 20/20. E2E 200 passed, 100 skipped, 3 failed. 076 passed isolated. Neon msg_fafbf4b2bbd3 updated Explore snapshot 042ed4c and exact Invite locator 550970f. Both affected tests passed twice at original limits with retries off. Cleanup confirmed. Independent PASS msg_08b8872bef9a merged 00a0d45. Live PASS msg_e6dd6cd80d9f at 00f1115, 38/38 with four synthetic accounts, services closed. No clean full run after test corrections. Close owned test browsers and servers immediately after each check.
 User authorises lead-directed UI refactoring during validation. Inspect combined views on desktop and phone, choose improvements, send FE work to Neon and Hydrogen and verify before merge. Keep at most three specs in flight. Temporary loopback preview of Wave 4 in /private/tmp/nexus-wave4.7H11hU on port 3188 uses mock data and is independent of demo ports 3100/4100. Early snapshot only, predates 078 copy follow-up. Lead tested timer start and private plan opening, 375px overflow zero. Browser closed. At integrated visual review assign Neon to compact mobile filters so the first room is visible sooner, preserve search, filter state and accessibility. Verify avatar fallback with external images unavailable.
 The user asked Astra to brainstorm and implement web improvements autonomously until quota exhaustion. Keep at most three concurrent specs, no push, no .env reads, FE via Neon and Hydrogen. Keep shared memory current, especially at 5% remaining. If Neon exhausts quota wait for Neon. Handle each report before updating memory.
-After Wave 4 integration, prioritize three independent cross-subject improvements. Carry selected unfinished personal goals from recap into a private plan draft for explicit review and save. Offer editable room creation presets for reading, practice and discussion without changing privacy. Improve the phone room header around watcher count and Invite and keep call controls reachable. Confirm scopes against current code before writing specs.
+After Wave 5 consider two cross-subject improvements. Carry selected unfinished personal goals from recap into a private plan draft for explicit review and save. Offer editable room creation presets for reading, practice and discussion without changing privacy. Confirm scopes against current code before writing specs.
 User approved continuing the lobby redesign and automatic progress in waves of up to three concurrent specs. Wave 4 targets /explore, the signed-in room search entry. Base 5138a96, run_0c8bf66d9b39. Three Neon dispatches with separate worktrees.
 - 076 Explore private plan. Initial review failed at 33f666b on unsolicited GET after account switch. Neon msg_847817fc368c regression 5828baa and fix 167028c passed targeted checks. Astra PASS msg_9bf2d600b9b1 including direct switch, 31 units and 8 browser checks. One navigation timed out at 30s and passed isolated in 8.2s with 120s limit. Merged 00f1115.
 - 077 Quick study. Initial 288968f failed contrast after End. Fix 4e4a5f0 and approved socket and API assertions b17aca8. Astra PASS msg_0eaafe35152e with 34 units and 8 E2E at default limits. Merged 5be7c7f.
@@ -65,4 +71,4 @@ User authorised continuing R2 automatically after successful integration, up to 
 - Defaults in use until the user says otherwise: silent viewers see video; old messages stay without a name after an account is deleted; deleting a group deletes its open reports; 041's text "nobody else sees it" is not true for a note shared with the group.
 
 ## Numbers
-Next free migration 0030, next free spec 079.
+Next free migration 0030, next free spec 082.
