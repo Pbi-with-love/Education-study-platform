@@ -10,7 +10,7 @@ import {
   Users,
 } from 'lucide-react';
 import type { AuthUser } from '@nexus/contracts';
-import { Page, PageHeader } from '../components/layout/Page';
+import { Page } from '../components/layout/Page';
 import { Button } from '../components/ui/button';
 import { Card } from '../components/ui/card';
 import {
@@ -100,11 +100,17 @@ const Dashboard: React.FC<DashboardProps> = ({ currentUser, onFindRoom }) => {
         {isAnyPending ? 'Loading your progress.' : ''}
       </div>
 
-      <PageHeader
-        title="Weekly Wrap"
-        description={`Welcome back${displayName ? `, ${displayName}` : ''}. Here are your study metrics.`}
-        action={<StudyPlanEntry currentUser={currentUser} />}
-      />
+      <header className="mb-6 md:mb-8 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-2 sm:items-end sm:gap-x-4">
+        <h2 className="text-2xl md:text-3xl font-display font-bold text-fg">
+          Weekly Wrap
+        </h2>
+        <div className="sm:row-span-2 sm:self-end">
+          <StudyPlanEntry currentUser={currentUser} />
+        </div>
+        <p className="col-span-2 sm:col-span-1 text-sm text-fg-muted max-w-prose">
+          {`Welcome back${displayName ? `, ${displayName}` : ''}. Here are your study metrics.`}
+        </p>
+      </header>
 
       {isEmpty ? (
         <div className="space-y-8 md:space-y-12">

@@ -21,8 +21,14 @@ export const StudyPlanEntry: React.FC<StudyPlanEntryProps> = ({ currentUser }) =
   return (
     <>
       <div className="flex items-center gap-2">
-        <Badge variant="neutral">Private</Badge>
-        <Button type="button" variant="soft" onClick={plan.openSheet}>
+        <Badge variant="neutral" className="hidden sm:inline-flex">Private</Badge>
+        <Button
+          type="button"
+          variant="soft"
+          onClick={plan.openSheet}
+          aria-label="My study plan (Private)"
+          title="Private study plan"
+        >
           <Lock size={16} aria-hidden="true" />
           My study plan
         </Button>
