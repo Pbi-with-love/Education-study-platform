@@ -88,6 +88,7 @@ export const RoomHeader: React.FC<RoomHeaderProps> = ({
   onOpenManage,
 }) => {
   const { viewerCount, isOlderTab, focusEnabled, setFocusEnabled } = useRoom();
+  const topic = room.topic || 'General study';
   const description = isBreakLive(pomodoroState)
     ? BREAK_OPEN_TEXT
     : roomPhase
@@ -120,7 +121,7 @@ export const RoomHeader: React.FC<RoomHeaderProps> = ({
           >
             {room.title}
           </h3>
-          <div className="flex items-center gap-2 text-xs text-fg-muted min-w-0">
+          <div className="flex flex-wrap lg:flex-nowrap items-center gap-x-2 gap-y-1 text-xs text-fg-muted min-w-0">
             {isLurking && (
               <Badge variant="neutral">
                 <Eye size={14} aria-hidden="true" />
@@ -128,11 +129,18 @@ export const RoomHeader: React.FC<RoomHeaderProps> = ({
               </Badge>
             )}
             {viewerCount > 0 && (
-              <span className="shrink-0">
-                {viewerCount === 1 ? '1 person is watching' : `${viewerCount} people are watching`} ·
-              </span>
+              <>
+                <span className="min-w-0 max-w-full lg:shrink-0">
+                  {viewerCount === 1 ? '1 person is watching' : `${viewerCount} people are watching`}
+                </span>
+                <span aria-hidden="true" className="hidden lg:inline shrink-0">
+                  ·
+                </span>
+              </>
             )}
-            <span className="truncate">{room.topic || 'General study'}</span>
+            <span className="min-w-0 max-w-full truncate" title={topic}>
+              {topic}
+            </span>
           </div>
         </div>
 
@@ -276,7 +284,7 @@ export const RoomHeader: React.FC<RoomHeaderProps> = ({
             )}
           </div>
 
-          <div className="col-start-2 row-start-1 justify-self-end flex items-center gap-2">
+          <div className="col-start-2 row-start-1 justify-self-end flex items-center gap-2 shrink-0">
             <RoomActions
               isPrivate={room.visibility !== 'public'}
               isStaff={isStaff}
