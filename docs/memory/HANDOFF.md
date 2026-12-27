@@ -1,7 +1,12 @@
 # Handover: what is left, in order
 Writer: the lead of the moment (Claude Opus or Astra). A new lead starts here. How to work: `docs/agents/astra-lead.md` (Codex flow) or `CLAUDE.md`.
 
-## State — R2 Wave 3 preparation
+## State — R2 Wave 3 dispatched
+Wave 3 base 2fc5b55, run_0c8bf66d9b39. Three Neon dispatches, no further specs until reviewed, merged and verified together. Heavy browser runs serialized. Close owned browsers after use. Discuss lobby after Wave 3.
+- 073 private plan in People and focus return — ctx_ea9cddda6e46 task_ef7d93444216 port 3173.
+- 074 join as a member with both devices off for one visit — ctx_6e8e472ca99d task_88b7ff1eac57 port 3174.
+- 075 session-only question bookmarks — ctx_194fa7ef8dad task_6fbb053d9d94 port 3175.
+
 Wave 2 merged through d3cd35d. Live 7/7 on d431977. Only Dashboard header layout changed since live. Affected checks passed individually, no single clean full FE run. Next independent R2 slices are private plan in People, quiet member entry, and session question bookmarks. After Wave 3 discuss the lobby with the user before scope changes.
 
 ## Wave 2 results
@@ -48,4 +53,4 @@ User authorised continuing R2 automatically after successful integration, up to 
 - Defaults in use until the user says otherwise: silent viewers see video; old messages stay without a name after an account is deleted; deleting a group deletes its open reports; 041's text "nobody else sees it" is not true for a note shared with the group.
 
 ## Numbers
-Next free migration 0030, next free spec 073.
+Next free migration 0030, next free spec 076.
