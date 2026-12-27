@@ -14,7 +14,7 @@ export const StudyDeskHeader: React.FC<StudyDeskHeaderProps> = ({ currentUser })
     </h2>
     {currentUser ? (
       <div className="sm:row-span-2 sm:self-end shrink-0">
-        <StudyPlanEntry currentUser={currentUser} />
+        <StudyPlanEntry key={currentUser.id} currentUser={currentUser} />
       </div>
     ) : null}
     <p className="col-span-2 sm:col-span-1 text-sm text-fg-muted max-w-prose flex items-center gap-2">
