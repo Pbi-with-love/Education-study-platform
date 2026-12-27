@@ -54,3 +54,5 @@ A nonzero final check or edited red tests fails the task. Report missing evidenc
 
 ## Keyboard regression after dc56e8c
 For msg_c4f3faf94601 add only frontend/e2e/r2-079-focus.spec.ts as a failing regression commit before fixing FilterBar.tsx. At 640 to 639 with Level focused and disclosure previously closed, keep Level focused in an open panel or move focus to Filters. On expansion with Filters focused move focus to Topic. Preserve unrelated focus, running timers and prior tests. Verify both transitions in Chromium and rerun 079 and rhythm-explore.
+
+Approved additive check after msg_7fd528a77e72 reported 14/15 on repeated focus tests. In a separate test commit assert Quick study has regained focus after Escape before focusing Level in r2-079-focus.spec.ts. Preserve existing assertions and verify five repetitions without retries.
