@@ -2,6 +2,7 @@
 Writer: the lead of the moment (Claude Opus or Astra). A new lead starts here. How to work: `docs/agents/astra-lead.md` (Codex flow) or `CLAUDE.md`.
 
 ## State — R2 Wave 2, five of five merged, verification pending
+- Wave 2 FE msg_19eb150e44c5 at d431977. Typecheck, lint and build passed. Unit timeouts passed 28/28 on affected rerun. E2E 185 passed, 100 skipped, 2 failed. Group challenge rerun 4/4 passed. Dashboard 375 first section y244 exceeds 200 twice. FE browsers and server closed. Neon ctx_218020fb1161 task_d64b1a428e5b fixing layout on 0a09cd6 with frozen redesign.spec.ts:406. Require independent review, merge and verify before Wave 3.
 Sol PASS msg_e3070baf0a04 at 53581bd. Full backend 1400/1400 and contracts 134/134, typechecks and lints clean, local migration 0029 and cascading owner FK verified. Redis 6475 closed. Backend and contracts unchanged through d431977. Neon combined FE ctx_aa6e5a5d3966 task_ac73089247d1 (3176) and live integration ctx_0de3f8bc4a6f task_3eea7529aa8d (3177/4177/6477) dispatched at d431977. Require both results before Wave 3.
 Run run_0c8bf66d9b39, base a858a1d. Finish current wave, then at most three specs per wave. Handle worker_done before memory updates. Independent Astra review, merge, combined suites and live checks. Close owned browsers after every run. On quota exhaustion wait for Neon.
 - 068 private plan BE independent PASS at 1d6a4d8, merged e7d0570. Migration 0029 local only. Live integration awaits 069.
