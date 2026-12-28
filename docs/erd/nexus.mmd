@@ -1,0 +1,318 @@
+erDiagram
+    users {
+        uuid id PK
+        citext email UK
+    }
+    user_profiles {
+        uuid user_id PK, FK
+        varchar username UK
+    }
+    user_settings {
+        uuid user_id PK, FK
+    }
+    topics {
+        uuid id PK
+        varchar slug UK
+    }
+    user_topic_progress {
+        uuid id PK
+        uuid user_id FK
+        uuid topic_id FK
+    }
+    share_links {
+        varchar code PK
+        uuid user_id FK
+    }
+    study_rooms {
+        uuid id PK
+        uuid host_user_id FK
+        varchar slug UK
+        uuid group_id FK
+    }
+    room_members {
+        uuid id PK
+        uuid room_id FK
+        uuid user_id FK
+    }
+    room_topics {
+        uuid room_id PK, FK
+        uuid topic_id PK, FK
+    }
+    room_invites {
+        uuid id PK
+        uuid room_id FK
+        text code UK
+        uuid created_by FK
+    }
+    room_sessions {
+        uuid id PK
+        uuid room_id FK
+        uuid started_by_user_id FK
+    }
+    session_participants {
+        uuid id PK
+        uuid session_id FK
+        uuid user_id FK
+    }
+    session_goals {
+        uuid id PK
+        uuid session_id FK
+        uuid user_id FK
+    }
+    pomodoro_cycles {
+        uuid id PK
+        uuid room_id FK
+        uuid session_id FK
+        uuid started_by_user_id FK
+    }
+    pomodoro_segments {
+        uuid id PK
+        uuid cycle_id FK
+    }
+    room_messages {
+        uuid id PK
+        uuid room_id FK
+        uuid session_id FK
+        uuid sender_user_id FK
+        uuid thread_root_message_id FK
+        uuid question_id FK
+        uuid group_id FK
+    }
+    message_reactions {
+        uuid message_id PK, FK
+        uuid user_id PK, FK
+        varchar reaction_code PK
+    }
+    message_mentions {
+        uuid message_id PK, FK
+        uuid user_id PK, FK
+    }
+    questions {
+        uuid id PK
+        uuid room_id FK
+        uuid session_id FK
+        uuid author_user_id FK
+        uuid accepted_message_id FK
+    }
+    question_votes {
+        uuid question_id PK, FK
+        uuid user_id PK, FK
+    }
+    board_questions {
+        uuid id PK
+        uuid question_id FK, UK
+        uuid author_user_id FK
+        uuid topic_id FK
+    }
+    board_answers {
+        uuid id PK
+        uuid board_question_id FK
+        uuid author_user_id FK
+    }
+    study_groups {
+        uuid id PK
+        uuid owner_user_id FK
+        text invite_code UK
+        text challenge_code UK
+    }
+    group_members {
+        uuid group_id PK, FK
+        uuid user_id PK, FK
+    }
+    group_invitations {
+        uuid group_id PK, FK
+        uuid user_id PK, FK
+        uuid invited_by FK
+    }
+    user_follows {
+        uuid follower_user_id PK, FK
+        uuid followed_user_id PK, FK
+    }
+    buddy_lists {
+        uuid user_id PK, FK
+    }
+    buddy_suggestions {
+        uuid user_id PK, FK
+        uuid suggested_user_id PK, FK
+    }
+    activity_feed {
+        bigint id PK
+        uuid user_id FK
+        uuid actor_user_id FK
+    }
+    activity_sharing {
+        uuid user_id PK, FK
+        varchar kind PK
+    }
+    study_plans {
+        uuid user_id PK, FK
+    }
+    notes {
+        uuid id PK
+        uuid owner_user_id FK
+        uuid message_id FK
+        uuid post_id FK
+    }
+    posts {
+        uuid id PK
+        uuid author_user_id FK
+    }
+    post_marks {
+        uuid post_id PK, FK
+        uuid user_id PK, FK
+    }
+    achievements {
+        uuid id PK
+        varchar code UK
+    }
+    user_achievements {
+        uuid id PK
+        uuid user_id FK
+        uuid achievement_id FK
+    }
+    user_daily_metrics {
+        uuid user_id PK, FK
+        date metric_date PK
+    }
+    group_weeks {
+        uuid group_id PK, FK
+        date week_start PK
+    }
+    group_focus {
+        uuid cycle_id PK
+        uuid group_id FK
+    }
+    group_challenges {
+        uuid id PK
+        uuid challenger_group_id FK
+        uuid opponent_group_id FK
+    }
+    friend_ranking {
+        uuid user_id PK, FK
+    }
+    desks {
+        uuid user_id PK, FK
+    }
+    surprise_draws {
+        uuid user_id PK, FK
+        date day PK
+    }
+    domain_events {
+        bigint id PK
+    }
+    notifications {
+        uuid id PK
+        uuid user_id FK
+        uuid actor_user_id FK
+        uuid room_id FK
+        uuid group_id FK
+        uuid message_id FK
+        uuid question_id FK
+        uuid note_id FK
+        uuid board_question_id FK
+    }
+    reports {
+        uuid id PK
+        uuid room_id FK
+        uuid reporter_user_id FK
+        uuid reported_user_id FK
+        uuid handled_by FK
+        uuid group_id FK
+    }
+    admin_actions {
+        uuid id PK
+        uuid actor_user_id FK
+        uuid target_user_id FK
+        uuid report_id FK
+    }
+    users |o..o{ activity_feed : "actor_user_id"
+    users ||..o{ activity_feed : "user_id"
+    users ||--o{ activity_sharing : "user_id"
+    users |o..o{ admin_actions : "actor_user_id"
+    reports |o..o{ admin_actions : "report_id"
+    users |o..o{ admin_actions : "target_user_id"
+    users |o..o{ board_answers : "author_user_id"
+    board_questions ||..o{ board_answers : "board_question_id"
+    users |o..o{ board_questions : "author_user_id"
+    questions |o..o| board_questions : "question_id"
+    topics ||..o{ board_questions : "topic_id"
+    users ||--o| buddy_lists : "user_id"
+    users ||--o{ buddy_suggestions : "suggested_user_id"
+    users ||--o{ buddy_suggestions : "user_id"
+    users ||--o| desks : "user_id"
+    users ||--o| friend_ranking : "user_id"
+    study_groups ||..o{ group_challenges : "challenger_group_id"
+    study_groups ||..o{ group_challenges : "opponent_group_id"
+    study_groups ||..o{ group_focus : "group_id"
+    study_groups ||--o{ group_invitations : "group_id"
+    users |o..o{ group_invitations : "invited_by"
+    users ||--o{ group_invitations : "user_id"
+    study_groups ||--o{ group_members : "group_id"
+    users ||--o{ group_members : "user_id"
+    study_groups ||--o{ group_weeks : "group_id"
+    room_messages ||--o{ message_mentions : "message_id"
+    users ||--o{ message_mentions : "user_id"
+    room_messages ||--o{ message_reactions : "message_id"
+    users ||--o{ message_reactions : "user_id"
+    room_messages ||..o{ notes : "message_id"
+    users ||..o{ notes : "owner_user_id"
+    posts |o..o{ notes : "post_id"
+    users |o..o{ notifications : "actor_user_id"
+    board_questions |o..o{ notifications : "board_question_id"
+    study_groups |o..o{ notifications : "group_id"
+    room_messages |o..o{ notifications : "message_id"
+    notes |o..o{ notifications : "note_id"
+    questions |o..o{ notifications : "question_id"
+    study_rooms |o..o{ notifications : "room_id"
+    users ||..o{ notifications : "user_id"
+    study_rooms ||..o{ pomodoro_cycles : "room_id"
+    room_sessions |o..o{ pomodoro_cycles : "session_id"
+    users |o..o{ pomodoro_cycles : "started_by_user_id"
+    pomodoro_cycles ||..o{ pomodoro_segments : "cycle_id"
+    posts ||--o{ post_marks : "post_id"
+    users ||--o{ post_marks : "user_id"
+    users ||..o{ posts : "author_user_id"
+    questions ||--o{ question_votes : "question_id"
+    users ||--o{ question_votes : "user_id"
+    room_messages |o..o{ questions : "accepted_message_id"
+    users |o..o{ questions : "author_user_id"
+    study_rooms ||..o{ questions : "room_id"
+    room_sessions ||..o{ questions : "session_id"
+    study_groups |o..o{ reports : "group_id"
+    users |o..o{ reports : "handled_by"
+    users |o..o{ reports : "reported_user_id"
+    users |o..o{ reports : "reporter_user_id"
+    study_rooms |o..o{ reports : "room_id"
+    users |o..o{ room_invites : "created_by"
+    study_rooms ||..o{ room_invites : "room_id"
+    study_rooms ||..o{ room_members : "room_id"
+    users ||..o{ room_members : "user_id"
+    study_groups |o..o{ room_messages : "group_id"
+    questions |o..o{ room_messages : "question_id"
+    study_rooms |o..o{ room_messages : "room_id"
+    users |o..o{ room_messages : "sender_user_id"
+    room_sessions |o..o{ room_messages : "session_id"
+    room_messages |o..o{ room_messages : "thread_root_message_id"
+    study_rooms ||..o{ room_sessions : "room_id"
+    users |o..o{ room_sessions : "started_by_user_id"
+    study_rooms ||--o{ room_topics : "room_id"
+    topics ||--o{ room_topics : "topic_id"
+    room_sessions ||..o{ session_goals : "session_id"
+    users ||..o{ session_goals : "user_id"
+    room_sessions ||..o{ session_participants : "session_id"
+    users ||..o{ session_participants : "user_id"
+    users ||..o{ share_links : "user_id"
+    users ||..o{ study_groups : "owner_user_id"
+    users ||--o| study_plans : "user_id"
+    study_groups |o..o{ study_rooms : "group_id"
+    users |o..o{ study_rooms : "host_user_id"
+    users ||--o{ surprise_draws : "user_id"
+    achievements ||..o{ user_achievements : "achievement_id"
+    users ||..o{ user_achievements : "user_id"
+    users ||--o{ user_daily_metrics : "user_id"
+    users ||--o{ user_follows : "followed_user_id"
+    users ||--o{ user_follows : "follower_user_id"
+    users ||--o| user_profiles : "user_id"
+    users ||--o| user_settings : "user_id"
+    topics ||..o{ user_topic_progress : "topic_id"
+    users ||..o{ user_topic_progress : "user_id"
