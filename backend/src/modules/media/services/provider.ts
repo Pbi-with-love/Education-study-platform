@@ -24,3 +24,13 @@ export interface MediaProvider {
   removeParticipant(room: string, identity: string): Promise<void>;
   deleteRoom(room: string): Promise<void>;
 }
+
+export class MediaProviderError extends Error {
+  readonly code: 'INVALID_INPUT' | 'MEDIA_UNAVAILABLE';
+
+  constructor(code: MediaProviderError['code']) {
+    super(code === 'INVALID_INPUT' ? 'Invalid media provider input.' : 'Media provider unavailable.');
+    this.name = 'MediaProviderError';
+    this.code = code;
+  }
+}
