@@ -1,0 +1,53 @@
+---
+area: be
+depends_on: ["084"]
+parallel_with: []
+reads: [docs/memory/CONVENTIONS.md, docs/memory/CONTRACTS.md, docs/design/r3/README.md, docs/design/r3/multiplayer.md]
+---
+
+# Spec 085 — be-media-sources
+
+## Goal
+Replace peer signaling with authoritative publication limits and reconciled room state.
+
+## Acceptance criteria
+- [ ] Implement 085 commands. Before granting publication, lock by session and count pending, active and revoking slots. Race five cameras and two screens. Exactly four cameras and one screen at most, independent of microphones. Watch always READ_ONLY. Enforce at SFU via explicit allowed source sets, no screen audio or data. Check direct unauthorized publishing and duplicate tracks from independent clients. Reject unsafe behavior even if application flags disagree.
+- [ ] Expire unstarted reservations at 15 s with injected clock. Apply external results only for matching grant, epoch and revision. Compensate stale permission successes. On stop, denial, browser end, disconnect, partial grant reduction or timeout verify actual removal before reuse, including old JWT replay. Disable publish when empty. Reconcile from provider lists at startup, periodically and after anomalies. Authenticate any webhook on raw bytes, deduplicate and handle missing or reordered notifications. Never change study attendance from SFU events.
+- [ ] Derive media:state and snapshot flags from verified tracks. Test filters and stale events. Remove signaling.socket.ts relays, registration and client-authored participant mutations. Raw forged room:join flags, participant events and all six legacy signaling events cannot change state or reach peers. No fallback. If needed for intermediate typechecks, keep legacy TypeScript declarations only. Astra owns their removal in packages/contracts at 087 integration, with contract tests and review.
+
+## Decisions (Astra proposal)
+Provider grants limit declared sources. They cannot identify screen content intentionally sent as camera pixels. Test source isolation, not image classification.
+
+## Scope
+- May edit: backend/src/modules/{media,sessions}/, backend/src/main/ registration and corresponding backend tests.
+- Must not touch: other areas, preview, external design workspace, R2 backlog, 3D or scaling infrastructure. Sol owns corresponding packages/contracts/src and contract tests under the BE exception in CONVENTIONS.md. Coordinate via lead before editing them.
+
+## Tests (written test-first by the area worker)
+Commit `test(085)` red first in `backend/tests/integration/media/085.test.ts`. Include affected regression fixtures and contract cases in red. Freeze tests thereafter. Use existing runners. No skipped required evidence.
+
+## Contract changes
+Implement source and state from 082 and retire mesh.
+
+## Boundaries
+- Always use CodeGraph first if indexed, Ponytail, local loopback only, check ports first, one heavy job at a time. Follow astra-lead.md and area conventions.
+- Ask first via Orca for new dependencies, migrations, scope or contract changes. User permission required before installs. Lead coordinates shared schemas in packages/contracts for BE and root lockfile changes separately. No ad hoc workspace edits.
+- Never read .env, use Cloud or remote DB, edit tests after red, change memory/specs, push, merge or commit secrets.
+
+## Open questions
+082 blocks all later work on failed replay or isolation until user direction. No worker discretion on security failures. Escalate missing proof or unavailable tooling. See 082 for topology and replay gates.
+
+## Commands
+- In a clean child without dotenv files, use a dedicated local test DB. Export before running any commands
+```sh
+export DATABASE_URL=postgres://camlynh@127.0.0.1:5432/education_online_test_085 REDIS_URL=redis://127.0.0.1:6379/8
+export TEST_DATABASE_URL="$DATABASE_URL" TEST_REDIS_URL="$REDIS_URL"
+```
+- For SFU checks after installation approval run `livekit-server --dev --bind 127.0.0.1` on free local port 7880. Never accept remote URLs or log credentials. Run shared checks with `HEAVY_ALONE=1 bash scripts/heavy.sh npm test -w @nexus/contracts && npm run typecheck -w @nexus/contracts`.
+- Test: `HEAVY_ALONE=1 bash scripts/heavy.sh npm test -w backend -- tests/integration/media/085.test.ts --maxWorkers=1 && HEAVY_ALONE=1 bash scripts/heavy.sh npm run typecheck -w backend && HEAVY_ALONE=1 bash scripts/heavy.sh npm run lint -w backend`
+- Run: `HOST=127.0.0.1 PORT=4184 JWT_ACCESS_SECRET=local-test-access JWT_REFRESH_SECRET=local-test-refresh npm start -w backend`
+
+## Evidence required in worker_done (one consolidated report)
+Report files, base, red and candidate SHAs, per-worker results and lead rerun commands/counts, Terra verdict at candidate SHA and redacted provider evidence where applicable, cleanup, outstanding limits and assumptions.
+
+## Failure semantics
+Nonzero exit, changed frozen tests, missing proof or privacy failure blocks acceptance. No deployment of intermediate commits.
