@@ -7,6 +7,8 @@ import { AccessToken, RoomServiceClient } from 'livekit-server-sdk';
 import type { VideoGrant } from 'livekit-server-sdk';
 import { chromium } from 'playwright';
 import type { Browser, Page } from 'playwright';
+import { setupBrowserInbound, setupFixtureSignalInterruption } from './browser-inbound.ts';
+import { createInboundLedger } from './inbound-ledger.ts';
 import { setupSyntheticProofMedia, setupWatchProofBrowser } from './watch-browser.ts';
 
 const url = 'http://127.0.0.1:7880';
@@ -40,6 +42,8 @@ async function connect(browser: Browser, roomName: string, identity: string, per
   const context = await browser.newContext();
   const page = await context.newPage();
   await page.goto(url);
+  await page.addScriptTag({ content: `(${setupBrowserInbound.toString()})(${createInboundLedger.toString()})` });
+  await page.evaluate(setupFixtureSignalInterruption);
   await page.addScriptTag({ path: require.resolve('livekit-client') });
   await page.evaluate(setupWatchProofBrowser);
   await page.evaluate(setupSyntheticProofMedia);

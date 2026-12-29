@@ -1,9 +1,12 @@
-import type { RemoteTrack, RemoteTrackPublication, Room } from 'livekit-client';
+import type { RemoteTrackPublication, Room } from 'livekit-client';
 
 interface SourceEvidence {
-  bytes: number;
-  frames: number;
-  audioEnergy: number;
+  bytes: number | null;
+  frames: number | null;
+  audioEnergy: number | null;
+  receiverCount: number;
+  incompleteReceivers: number;
+  unattributedRtp?: number;
   colors: string[];
   subscriptions: number;
   permission: string;
@@ -35,15 +38,25 @@ export function setupWatchProofBrowser() {
   } as const;
   const keys = Object.keys(sources) as (keyof ReceiverEvidence)[];
   const empty = (): SourceEvidence => ({
-    bytes: 0, frames: 0, audioEnergy: 0, colors: [], subscriptions: 0, permission: 'unobserved',
+    bytes: null, frames: null, audioEnergy: null, receiverCount: 0, incompleteReceivers: 0,
+    colors: [], subscriptions: 0, permission: 'unobserved',
   });
   const evidence = { microphone: empty(), camera: empty(), screen: empty() };
-  const tracks = new Map<RemoteTrack, keyof ReceiverEvidence>();
+  const tracks = new Map<MediaStreamTrack, keyof ReceiverEvidence>();
+  let conflictingSource = false;
+  window.fixtureReconnectEvents = [];
+  for (const event of [RoomEvent.SignalReconnecting, RoomEvent.Reconnecting, RoomEvent.Reconnected]) {
+    room.on(event, () => { window.fixtureReconnectEvents.push(event); });
+  }
+  room.on(RoomEvent.TrackUnsubscribed, (track) => window.fixtureInbound.retire(track.mediaStreamTrack));
 
   room.on(RoomEvent.TrackSubscribed, (track, publication) => {
     const key = keys.find((candidate) => sources[candidate] === publication.source);
     if (!key) return;
-    tracks.set(track, key);
+    const priorSource = tracks.get(track.mediaStreamTrack);
+    if (priorSource && priorSource !== key) conflictingSource = true;
+    tracks.set(track.mediaStreamTrack, key);
+    window.fixtureInbound.resume(track.mediaStreamTrack);
     const observed = evidence[key];
     observed.subscriptions += 1;
     const element = track.attach();
@@ -63,20 +76,40 @@ export function setupWatchProofBrowser() {
   });
 
   window.sampleWatchProof = async () => {
+    if (conflictingSource) throw new Error('Native receiver was mapped to conflicting fixture sources');
     for (const key of keys) {
       const publisher = room.remoteParticipants.get('publisher');
       const publication = publisher?.getTrackPublication(sources[key]) as RemoteTrackPublication | undefined;
       if (publication) evidence[key].permission = publication.permissionStatus;
     }
-    for (const [track, key] of tracks) {
-      const stats = await track.getRTCStatsReport();
-      stats?.forEach((report) => {
-        if (report.type !== 'inbound-rtp') return;
-        const observed = evidence[key];
-        observed.bytes = Math.max(observed.bytes, report.bytesReceived ?? 0);
-        observed.frames = Math.max(observed.frames, report.framesDecoded ?? 0);
-        observed.audioEnergy = Math.max(observed.audioEnergy, report.totalAudioEnergy ?? 0);
-      });
+    const native = await window.fixtureInbound.sample();
+    const classified = new Set([...tracks.keys()].map((track) => track.id));
+    const sum = (values: (number | null)[]) => values.length && values.every((value) => value !== null)
+      ? values.reduce<number>((total, value) => total + (value ?? 0), 0) : null;
+    for (const key of keys) {
+      const receivers = native.receivers.filter(({ track }) => tracks.get(track) === key);
+      const source = evidence[key];
+      source.receiverCount = receivers.length;
+      source.incompleteReceivers = receivers.filter(({ last, finalMissing }) =>
+        finalMissing || last.bytes === null || last.frames === null).length;
+      source.bytes = sum(receivers.map(({ last }) => last.bytes));
+      source.frames = sum(receivers.map(({ last }) => last.frames));
+      source.audioEnergy = sum(receivers.map(({ last }) => last.energy));
+    }
+
+    // Only an observed receiving connection with a complete receiver inventory can evidence absence.
+    const { microphone, camera, screen } = evidence;
+    screen.unattributedRtp = native.inboundTrackIds.filter((id) => !classified.has(id)).length
+      + Number(native.unattributedRtp);
+    const flowing = new Set(native.currentTrackIds);
+    const activeSources = new Set([...tracks].filter(([track]) => flowing.has(track.id)).map(([, source]) => source));
+    if (screen.subscriptions === 0 && screen.receiverCount === 0
+      && native.complete && screen.unattributedRtp === 0
+      && activeSources.has('microphone') && activeSources.has('camera')
+      && (microphone.bytes ?? 0) > 0 && (camera.frames ?? 0) > 0
+      && microphone.incompleteReceivers === 0 && camera.incompleteReceivers === 0) {
+      screen.bytes = 0;
+      screen.frames = 0;
     }
     return evidence;
   };

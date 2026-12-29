@@ -1,3 +1,4 @@
+/// <reference lib="es2024.promise" />
 import { setTimeout } from 'node:timers/promises';
 import { TrackSource } from 'livekit-server-sdk';
 import type { ParticipantInfo } from 'livekit-server-sdk';
@@ -52,6 +53,7 @@ interface LifecycleEvidence {
 
 export function canEnableMedia(current: MediaGrant | undefined, observed: MediaGrant): boolean {
   return current !== undefined
+    && !!observed.instance
     && !current.cancelled
     && (current.role === 'seated' || current.role === 'watch')
     && current.identity === observed.identity
@@ -85,29 +87,42 @@ async function observePlayback(page: Page, received: (media: ReceiverEvidence) =
 }
 
 function hasMicAndCamera(media: ReceiverEvidence) {
-  return media.microphone.bytes > 0 && media.camera.colors.length > 1;
+  return (media.microphone.bytes ?? 0) > 0 && (media.camera.bytes ?? 0) > 0 && media.camera.colors.length > 1;
 }
 
 function hasAllMedia(media: ReceiverEvidence) {
-  return hasMicAndCamera(media) && media.screen.colors.length > 1;
+  return hasMicAndCamera(media) && (media.screen.bytes ?? 0) > 0 && media.screen.colors.length > 1;
 }
 
 export async function runMediaLifecycle(): Promise<LifecycleEvidence> {
   return withLocalMediaRoom(roomName, async ({ service, join, versions }) => {
-    const currentGrants = new Map<string, MediaGrant>();
+    const fixtureRoles = {
+      publisher: 'seated', seated: 'seated', cancelled: 'seated', stale: 'seated',
+      'kick-seat': 'seated', 'ban-seat': 'seated', watch: 'watch',
+    } as const;
+    const issuedGrants = new Map(Object.entries(fixtureRoles).map(([identity, role]): [string, MediaGrant] => [
+      identity, {
+        identity, role, grantId: `${identity}-grant`, tab: `${identity}-tab`,
+        instance: '', session: 'local-session', accessRevision: 1, epoch: 1,
+      },
+    ]));
+    const currentGrants = new Map([...issuedGrants].map(([identity, grant]) => [identity, { ...grant }]));
     const subscriptionUpdates: string[] = [];
     const initial: Record<string, Permission> = {};
     let previewEnabled = true;
 
-    async function joinCaller(identity: string, role: MediaGrant['role'] = 'seated') {
+    async function joinCaller(identity: keyof typeof fixtureRoles) {
+      const expected = issuedGrants.get(identity);
+      if (!expected) throw new Error('Fixture has no pre-issued grant');
       const page = await join(identity);
       const participant = await service.getParticipant(roomName, identity);
       initial[identity] = permissionOf(participant);
-      const observed: MediaGrant = {
-        identity, role, grantId: `${identity}-grant`, tab: `${identity}-tab`,
-        instance: participant.sid, session: 'local-session', accessRevision: 1, epoch: 1,
-      };
-      currentGrants.set(identity, { ...observed });
+      const observed = bindMediaGrant(currentGrants.get(identity), expected, participant);
+      const connectedSid = await page.evaluate(() => window.watchProofRoom.localParticipant.sid);
+      if (!observed || observed.instance !== connectedSid) {
+        throw new Error('Observed SFU participant did not match the pre-issued fixture');
+      }
+      currentGrants.set(identity, observed);
       return { page, observed };
     }
 
@@ -116,10 +131,27 @@ export async function runMediaLifecycle(): Promise<LifecycleEvidence> {
         && canEnableMedia(currentGrants.get(observed.identity), observed);
     }
 
-    async function enableAfterJoin(observed: MediaGrant) {
-      if (!registryAllows(observed)) return;
-      await service.updateParticipant(roomName, observed.identity, { permission: subscriber });
-      subscriptionUpdates.push(observed.identity);
+    async function enableAfterJoin(observed: MediaGrant,
+      completeUpdate = (request: Promise<ParticipantInfo>) => request) {
+      const { identity, instance } = observed;
+      const accepted = await completeMediaGrant(
+        () => registryAllows(observed),
+        async () => {
+          const updated = await completeUpdate(service.updateParticipant(roomName, identity, { permission: subscriber }));
+          if (updated.sid !== instance || !permissionOf(updated).canSubscribe) {
+            throw new Error('SFU did not enable the expected fixture participant');
+          }
+        },
+        async () => {
+          const participant = await service.getParticipant(roomName, identity);
+          if (participant.sid === instance) {
+            const restored = await service.updateParticipant(roomName, identity, { permission: denied });
+            if (permissionOf(restored).canSubscribe) throw new Error('SFU compensation did not disable subscription');
+          }
+        },
+      );
+      if (accepted) subscriptionUpdates.push(identity);
+      return accepted;
     }
 
     const publisher = await joinCaller('publisher');
@@ -142,8 +174,21 @@ export async function runMediaLifecycle(): Promise<LifecycleEvidence> {
     const control = await observePlayback(seated.page, hasAllMedia);
 
     const cancelled = await joinCaller('cancelled');
-    currentGrants.set('cancelled', { ...cancelled.observed, cancelled: true });
-    await enableAfterJoin(cancelled.observed);
+    const inFlight = Promise.withResolvers<void>();
+    const finishUpdate = Promise.withResolvers<void>();
+    const pending = enableAfterJoin(cancelled.observed, async (request) => {
+      inFlight.resolve();
+      const [updated] = await Promise.all([request, finishUpdate.promise]);
+      return updated;
+    });
+    try {
+      const started = await Promise.race([inFlight.promise.then(() => true), pending.then(() => false)]);
+      if (!started) throw new Error('Cancellation fixture never reached the SFU update');
+      currentGrants.set('cancelled', { ...cancelled.observed, cancelled: true });
+    } finally {
+      finishUpdate.resolve();
+    }
+    if (await pending) throw new Error('Late cancellation left the grant enabled');
 
     const stale = await joinCaller('stale');
     currentGrants.set('stale', { ...stale.observed, accessRevision: stale.observed.accessRevision + 1 });
@@ -160,7 +205,7 @@ export async function runMediaLifecycle(): Promise<LifecycleEvidence> {
       { action: 'preview lock', identity: 'watch', role: 'watch' },
     ] as const;
     for (const { action, identity, role } of scenarios) {
-      const { page, observed } = await joinCaller(identity, role);
+      const { page, observed } = await joinCaller(identity);
       await enableAfterJoin(observed);
       const before = await observePlayback(page, role === 'seated' ? hasAllMedia : hasMicAndCamera);
       const permissionBefore = permissionOf(await service.getParticipant(roomName, identity));
@@ -181,7 +226,11 @@ export async function runMediaLifecycle(): Promise<LifecycleEvidence> {
       const presentAfter = (await service.listParticipants(roomName))
         .some((participant) => participant.sid === observed.instance);
       const afterRemoval = await seated.page.evaluate(() => window.sampleWatchProof());
-      const after = await observePlayback(seated.page, ({ camera }) => camera.bytes > afterRemoval.camera.bytes);
+      const after = await observePlayback(seated.page, ({ camera }) => camera.bytes !== null
+        && afterRemoval.camera.bytes !== null && camera.bytes > afterRemoval.camera.bytes);
+      if (before.microphone.bytes === null || controlBytesBefore === null || after.camera.bytes === null) {
+        throw new Error('Removal control is missing native receive counters');
+      }
       removals.push({
         action, permissionBefore, receivedBytes: before.microphone.bytes,
         disconnect: String(await disconnect.jsonValue()),
@@ -193,17 +242,27 @@ export async function runMediaLifecycle(): Promise<LifecycleEvidence> {
     }
 
     const result = { initial, afterGrant, control, rejected, subscriptionUpdates, removals };
-    console.info('Trusted media lifecycle evidence', { ...versions, ...result });
+    console.info('Trusted media lifecycle evidence', { ...versions, ...result, lateCancellationCompensated: true });
     return result;
   });
 }
 
-export function bindMediaGrant(_current: MediaGrant | undefined, _expected: MediaGrant,
-  _participant: { identity: string; sid: string }): MediaGrant | undefined {
-  throw new Error('Pre-issued fixture binding is missing');
+export function bindMediaGrant(current: MediaGrant | undefined, expected: MediaGrant,
+  participant: { identity: string; sid: string }): MediaGrant | undefined {
+  if (!current || current.instance || expected.instance || participant.identity !== expected.identity) return undefined;
+  const bound = { ...current, instance: participant.sid };
+  return canEnableMedia(bound, { ...expected, instance: participant.sid }) ? bound : undefined;
 }
 
-export async function completeMediaGrant(_current: () => boolean, _enable: () => Promise<void>,
-  _compensate: () => Promise<void>): Promise<boolean> {
-  throw new Error('Post-update grant recheck is missing');
+export async function completeMediaGrant(current: () => boolean, enable: () => Promise<void>,
+  compensate: () => Promise<void>): Promise<boolean> {
+  if (!current()) return false;
+  let accepted = false;
+  try {
+    await enable();
+    accepted = current();
+    return accepted;
+  } finally {
+    if (!accepted) await compensate();
+  }
 }
