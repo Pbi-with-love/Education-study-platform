@@ -49,7 +49,7 @@ export function createSocketHandlers(
   });
 
   // The local adapter emits before a new membership can receive a broadcast.
-  if (watch) io.sockets.adapter.on('join-room', (roomId: string, socketId: string) => {
+  if (watch) io?.sockets.adapter.on('join-room', (roomId: string, socketId: string) => {
     const entry = registering.get(socketId);
     if (entry?.roomId === roomId &&
         (!entry.socket.connected || visits.get(entry.socket) !== entry.visit || !entry.visit.mayAttach))
