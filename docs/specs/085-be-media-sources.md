@@ -1,17 +1,17 @@
 ---
 area: be
-depends_on: ["084"]
+depends_on: ["084", "085a"]
 parallel_with: []
 reads: [docs/memory/CONVENTIONS.md, docs/memory/CONTRACTS.md, docs/design/r3/README.md, docs/design/r3/multiplayer.md]
 ---
 
-# Spec 085 — be-media-sources
+# Spec 085B (ID 085) — be-media-sources
 
 ## Goal
 Replace peer signaling with authoritative publication limits and reconciled room state.
 
 ## Acceptance criteria
-- [ ] Implement 085 commands. Before granting publication, lock by session and count pending, active and revoking slots. Race five cameras and two screens. Exactly four cameras and one screen at most, independent of microphones. Watch always READ_ONLY. Enforce at SFU via explicit allowed source sets, no screen audio or data. Check direct unauthorized publishing and duplicate tracks from independent clients. Reject unsafe behavior even if application flags disagree.
+- [ ] Implement 085 commands using the reviewed 085A policy with 084B access checks. Keep policy evaluation and reservation atomic. Before granting publication, lock by session and count pending, active and revoking slots. Race five cameras and two screens. Exactly four cameras and one screen at most, independent of microphones. Watch always READ_ONLY. Enforce at SFU via explicit allowed source sets, no screen audio or data. Check direct unauthorized publishing and duplicate tracks from independent clients. Reject unsafe behavior even if application flags disagree.
 - [ ] Expire unstarted reservations at 15 s with injected clock. Apply external results only for matching grant, epoch and revision. Compensate stale permission successes. On stop, denial, browser end, disconnect, partial grant reduction or timeout verify actual removal before reuse, including old JWT replay. Disable publish when empty. Reconcile from provider lists at startup, periodically and after anomalies. Authenticate any webhook on raw bytes, deduplicate and handle missing or reordered notifications. Never change study attendance from SFU events.
 - [ ] Rerun 082 against real source permissions including refreshed publisher credentials. For revoked grants both original and refreshed replays must receive 0 audio/video bytes, publish nothing and be disconnected or refused. On partial downgrade verify removed rights cannot return while legitimate remaining sources still work.
 - [ ] Derive media:state and snapshot flags from verified tracks. Test filters and stale events. Remove signaling.socket.ts relays, registration and client-authored participant mutations. Raw forged room:join flags, participant events and all six legacy signaling events cannot change state or reach peers. No fallback. If needed for intermediate typechecks, keep legacy TypeScript declarations only. Astra owns their removal in packages/contracts at 087 integration, with contract tests and review.

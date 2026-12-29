@@ -1,14 +1,14 @@
 ---
 area: be
-depends_on: ["083"]
-parallel_with: []
+depends_on: ["082", "083", "084a"]
+parallel_with: ["085a"]
 reads: [docs/memory/CONVENTIONS.md, docs/memory/CONTRACTS.md, docs/design/r3/README.md, docs/design/r3/multiplayer.md]
 ---
 
-# Spec 084 — be-media-access
+# Spec 084B (ID 084) — be-media-access
 
 ## Goal
-Issue receive-only grants on explicit request and remove access at the server throughout the room lifecycle.
+Compose the verified 084A provider with 083 room authorization. Issue receive-only grants on explicit request and remove access at the server throughout the room lifecycle.
 
 ## Acceptance criteria
 - [ ] Implement 084 contract and pipeline validation. In a separate media module inject a provider interface. Keep SDK grants, rooms, participant removal and reconciliation in its adapter. Confirm active socket, account, role, access revision and session under lock before and after external operations. Reject HTTP-only, stale, suspended, wrong tab, forged fields and invalid grants. One media tab per account. No auto takeover.
@@ -21,7 +21,7 @@ Issue receive-only grants on explicit request and remove access at the server th
 No new cache or secondary gateway. Keep one backend. Do not equate RemoveParticipant success with invalidation of JWTs.
 
 ## Scope
-- May edit: backend/src/modules/media/, access lifecycle hooks via owning modules, backend/src/{main,platform}/ wiring, backend/migrations/0031_media.sql and corresponding backend tests.
+- May edit: backend/src/modules/media/ except policies/source-slots.ts, access lifecycle hooks via owning modules, backend/src/{main,platform}/ wiring, backend/migrations/0031_media.sql and corresponding backend tests excluding tests/unit/085a.test.ts. This integration does not consume any source-slot policy. Only 085B wires that policy.
 - Must not touch: other areas, preview, external design workspace, R2 backlog, 3D or scaling infrastructure. Sol owns corresponding packages/contracts/src and contract tests under the BE exception in CONVENTIONS.md. Coordinate via lead before editing them.
 
 ## Tests (written test-first by the area worker)

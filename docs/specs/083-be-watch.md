@@ -1,7 +1,7 @@
 ---
 area: be
 depends_on: ["082"]
-parallel_with: []
+parallel_with: ["084a"]
 reads: [docs/memory/CONVENTIONS.md, docs/memory/CONTRACTS.md, docs/design/r3/README.md, docs/design/r3/multiplayer.md]
 ---
 
@@ -13,7 +13,7 @@ Make ordinary Watch visible only to the host by name and enforce preview changes
 ## Acceptance criteria
 - [ ] Implement 083 contract including shared schemas, persisted enabled-by-default flag and revision in a new rooms migration. Reuse entry policy on HTTP, socket, reconnect and changes. Preserve existing invite, group and audited admin rules. Disabled Watch fails closed even during join. Host controls only, reject controller-only or forged updates. Cover re-enable without automatic re-entry.
 - [ ] Serialize competing Sit and Watch across tabs per account in this backend. Reject different room or role until leave (INVALID_STATE). Count same-role tabs once until last exit. Keep unlimited duration, no seat, study credit or publish. Keep room timer independent.
-- [ ] Test host arrival after watchers, reconnect, role loss, name updates, duplicate tabs, unauthorized listeners inspecting raw events and snapshots. On lock or private change remove ordinary watchers, preserve seated users. Provide committed lifecycle hook for 084 and prevent admission races with revision checks.
+- [ ] Test host arrival after watchers, reconnect, role loss, name updates, duplicate tabs, unauthorized listeners inspecting raw events and snapshots. On lock or private change remove ordinary watchers, preserve seated users. Provide committed lifecycle hook for 084B and prevent admission races with revision checks.
 
 ## Decisions (Astra proposal)
 Default enabled preserves entry behavior. Private preview content with an invite does not grant Watch media.
