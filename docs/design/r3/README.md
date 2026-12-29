@@ -15,6 +15,12 @@ Hai concept đã xem là [sảnh](hall.png) và [bàn học](table.png). Đây l
 - Cache giảm tải cho PostgreSQL. Không cấp quyền từ dữ liệu đã cũ. Không báo lưu thành công khi dữ liệu chưa được ghi bền vững.
 - Ưu tiên giữ phiên học khi cảnh 3D gián đoạn. Người dùng phải biết thao tác nào bị tạm dừng, dữ liệu nào đã lưu và cách tiếp tục học.
 
+## Bản trải nghiệm để xem trước
+
+[Từ cửa thư viện đến buổi học](experience.md) gồm bố cục desktop và điện thoại, tìm bạn, giữ chỗ và gọi video. Trong ảnh mẫu, nhãn “3/6 seats” chỉ minh họa. Bản đề xuất dùng “3 online · up to 6” vì người mất kết nối tạm thời vẫn có thể giữ ghế.
+
+Hai quyết định riêng tư còn chờ duyệt là chỉ chia sẻ bàn công khai khi người học bật cho lượt đó và giới hạn Watch silently ở nội dung đọc. Lựa chọn thứ hai thay đổi quyền xem video của R2. Thành viên ngồi học với mic và camera tắt vẫn có thể tham gia cuộc gọi khi muốn.
+
 ## Điều kiện để trình duyệt
 
 1. Chốt luồng từ tìm bạn đến ngồi học, quyền hiển thị và trải nghiệm trên máy yếu.
