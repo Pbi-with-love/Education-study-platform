@@ -151,3 +151,14 @@ export function setupFixtureSignalInterruption() {
     socket.close(4000, 'local fixture interruption');
   };
 }
+
+interface ReceiverCoverage {
+  trackId: string;
+  retired: boolean;
+  idleProven: boolean;
+}
+
+export function unresolvedReceiverIds(_receivers: ReceiverCoverage[], attributed: ReadonlySet<string>,
+  inboundTrackIds: string[]) {
+  return inboundTrackIds.filter((id) => !attributed.has(id));
+}
