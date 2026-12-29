@@ -7,6 +7,7 @@ interface SourceEvidence {
   receiverCount: number;
   incompleteReceivers: number;
   unattributedRtp?: number;
+  unresolvedReceivers?: number;
   colors: string[];
   subscriptions: number;
   permission: string;
@@ -101,10 +102,18 @@ export function setupWatchProofBrowser() {
     const { microphone, camera, screen } = evidence;
     screen.unattributedRtp = native.inboundTrackIds.filter((id) => !classified.has(id)).length
       + Number(native.unattributedRtp);
+    const nativeCoverage = native.receivers.map(({ id, retired, idleProven }) => ({
+      trackId: id, retired, idleProven,
+    }));
+    const attributedReceivers = new Set(native.receivers.filter(({ track }) => tracks.has(track)).map(({ id }) => id));
+    const reportedReceivers = native.receivers.filter(({ history }) => history.bytes !== null
+      && history.frames !== null).map(({ id }) => id);
+    screen.unresolvedReceivers = window.fixtureInbound
+      .unresolvedReceiverIds(nativeCoverage, attributedReceivers, reportedReceivers).length;
     const flowing = new Set(native.currentTrackIds);
     const activeSources = new Set([...tracks].filter(([track]) => flowing.has(track.id)).map(([, source]) => source));
     if (screen.subscriptions === 0 && screen.receiverCount === 0
-      && native.complete && screen.unattributedRtp === 0
+      && native.complete && screen.unattributedRtp === 0 && screen.unresolvedReceivers === 0
       && activeSources.has('microphone') && activeSources.has('camera')
       && (microphone.bytes ?? 0) > 0 && (camera.frames ?? 0) > 0
       && microphone.incompleteReceivers === 0 && camera.incompleteReceivers === 0) {

@@ -10,6 +10,8 @@ interface ReceiverObservation {
   finalMissing: boolean;
   last: Counters;
   history: Counters;
+  idleProven: boolean;
+  receivingObserved: boolean;
 }
 
 interface NativeObservation {
@@ -26,6 +28,7 @@ declare global {
       sample: () => Promise<NativeObservation>;
       resume: (track: MediaStreamTrack) => void;
       retire: (track: MediaStreamTrack) => void;
+      unresolvedReceiverIds: typeof unresolvedReceiverIds;
     };
     fixtureReconnectEvents: string[];
     interruptFixtureSignal: () => void;
@@ -33,15 +36,19 @@ declare global {
 }
 
 // Installed before the SDK. It observes native receivers without controlling subscriptions.
-export function setupBrowserInbound(createLedger: typeof createInboundLedger) {
+export function setupBrowserInbound(createLedger: typeof createInboundLedger,
+  findUnresolved: typeof unresolvedReceiverIds) {
   const ledger = createLedger();
-  const receivers = new Map<MediaStreamTrack, { receiver: RTCRtpReceiver; observation: ReceiverObservation }>();
+  const receivers = new Map<MediaStreamTrack, {
+    connection: RTCPeerConnection; receiver: RTCRtpReceiver; observation: ReceiverObservation;
+  }>();
   const connections = new Set<RTCPeerConnection>();
+  const offeredPlaceholders = new Set<RTCRtpReceiver>();
   const inboundTrackIds = new Set<string>();
   let unattributedRtp = false;
   let pending: Promise<NativeObservation> | undefined;
 
-  const capture = async (receiver: RTCRtpReceiver, observation: ReceiverObservation) => {
+  const capture = async (connection: RTCPeerConnection, receiver: RTCRtpReceiver, observation: ReceiverObservation) => {
     if (observation.retired) return;
     const reports: InboundSample[] = [];
     try {
@@ -54,13 +61,24 @@ export function setupBrowserInbound(createLedger: typeof createInboundLedger) {
     } catch {
       // A receiver without an available report stays unknown.
     }
+    // Idle coverage requires a known preallocated slot and a native source check.
+    // Once media is observed, classification must come from the SDK and RTP counters.
+    observation.idleProven = false;
+    try {
+      observation.receivingObserved ||= !observation.track.muted || reports.length > 0
+        || receiver.getSynchronizationSources().length > 0 || receiver.getContributingSources().length > 0;
+      observation.idleProven = offeredPlaceholders.has(receiver) && !observation.receivingObserved
+        && !observation.retiring && observation.track.readyState === 'live' && connection.connectionState !== 'closed';
+    } catch {
+      // An unavailable native source inventory cannot qualify an idle slot.
+    }
     const kind = observation.track.kind === 'audio' ? 'audio' : 'video';
     ledger.sample(observation.id, kind, reports);
     const latest = ledger.read(observation.id);
     for (const metric of ['bytes', 'frames', 'energy'] as const) {
       if (latest[metric] !== null) observation.history[metric] = latest[metric];
     }
-    if (observation.track.readyState === 'ended' || observation.retiring) {
+    if (observation.track.readyState === 'ended' || observation.retiring || connection.connectionState === 'closed') {
       observation.finalMissing = latest.bytes === null || latest.frames === null;
       observation.retired = true;
       observation.last = { ...observation.history };
@@ -90,7 +108,8 @@ export function setupBrowserInbound(createLedger: typeof createInboundLedger) {
 
   const sample = () => {
     pending ??= Promise.all([
-      Promise.all([...receivers.values()].map(({ receiver, observation }) => capture(receiver, observation))),
+      Promise.all([...receivers.values()].map(({ connection, receiver, observation }) =>
+        capture(connection, receiver, observation))),
       Promise.all([...connections].map(inventory)),
     ]).then(([, inventories]) => ({
       receivers: [...receivers.values()].map(({ observation }) => observation),
@@ -102,10 +121,13 @@ export function setupBrowserInbound(createLedger: typeof createInboundLedger) {
 
   window.fixtureInbound = {
     sample,
+    unresolvedReceiverIds: findUnresolved,
     resume(track) {
       const entry = receivers.get(track);
       if (!entry) return;
       // The SFU can reuse a negotiated transceiver after unpublish.
+      entry.observation.receivingObserved = true;
+      entry.observation.idleProven = false;
       entry.observation.retiring = false;
       entry.observation.retired = false;
       void sample().then(() => sample());
@@ -113,6 +135,7 @@ export function setupBrowserInbound(createLedger: typeof createInboundLedger) {
     retire(track) {
       const entry = receivers.get(track);
       if (!entry || entry.observation.retired) return;
+      entry.observation.idleProven = false;
       entry.observation.retiring = true;
       void sample().then(() => sample());
     },
@@ -121,14 +144,36 @@ export function setupBrowserInbound(createLedger: typeof createInboundLedger) {
     construct(target, args, newTarget) {
       const connection = Reflect.construct(target, args, newTarget) as RTCPeerConnection;
       connections.add(connection);
-      connection.addEventListener('track', ({ receiver, track }) => {
-        if (receivers.has(track)) return;
+      const addTransceiver = connection.addTransceiver.bind(connection);
+      connection.addTransceiver = (trackOrKind, init) => {
+        const transceiver = addTransceiver(trackOrKind, init);
+        if (typeof trackOrKind === 'string' && init?.direction === 'recvonly') {
+          offeredPlaceholders.add(transceiver.receiver);
+        }
+        return transceiver;
+      };
+      connection.addEventListener('track', ({ receiver, track, streams }) => {
+        const existing = receivers.get(track);
+        if (existing) {
+          if (streams.length > 0) {
+            existing.observation.receivingObserved = true;
+            existing.observation.idleProven = false;
+          }
+          return;
+        }
         const id = String(receivers.size);
         const initial = ledger.read(id);
-        receivers.set(track, { receiver, observation: {
+        const observation = {
           track, id, retiring: false, retired: false, finalMissing: false, last: initial, history: { ...initial },
-        } });
+          idleProven: false, receivingObserved: streams.length > 0 || !track.muted,
+        };
+        receivers.set(track, { connection, receiver, observation });
         void sample().then(() => sample());
+        track.addEventListener('unmute', () => {
+          observation.receivingObserved = true;
+          observation.idleProven = false;
+          void sample().then(() => sample());
+        });
         track.addEventListener('ended', () => window.fixtureInbound.retire(track), { once: true });
       });
       return connection;
@@ -158,7 +203,14 @@ interface ReceiverCoverage {
   idleProven: boolean;
 }
 
-export function unresolvedReceiverIds(_receivers: ReceiverCoverage[], attributed: ReadonlySet<string>,
+export function unresolvedReceiverIds(receivers: ReceiverCoverage[], attributed: ReadonlySet<string>,
   inboundTrackIds: string[]) {
-  return inboundTrackIds.filter((id) => !attributed.has(id));
+  const reported = new Set(inboundTrackIds);
+  const unresolved = new Set(inboundTrackIds.filter((id) => !attributed.has(id)));
+  for (const { trackId, retired, idleProven } of receivers) {
+    if (attributed.has(trackId) && reported.has(trackId)) continue;
+    if (!retired && idleProven && !attributed.has(trackId) && !reported.has(trackId)) continue;
+    unresolved.add(trackId);
+  }
+  return [...unresolved];
 }
