@@ -43,9 +43,22 @@ export function createSocketHandlers(
 ) {
   const visits = new WeakMap<RoomSocket, RoomVisit>();
   const watchTraces = new WeakSet<RoomSocket>();
+  const registering = new Map<string, { socket: RoomSocket; roomId: string; visit: RoomVisit }>();
   const watch = watchDeps && createWatchHandlers({
-    ...watchDeps, io, members, visits, detach, viewers, announceViewers,
+    ...watchDeps, io, members, pending, visits, detach, viewers, announceViewers,
   });
+
+  // The local adapter emits before a new membership can receive a broadcast.
+  if (watch) io.sockets.adapter.on('join-room', (roomId: string, socketId: string) => {
+    const entry = registering.get(socketId);
+    if (entry?.roomId === roomId &&
+        (!entry.socket.connected || visits.get(entry.socket) !== entry.visit || !entry.visit.mayAttach))
+      void io.sockets.adapter.del(socketId, roomId);
+  });
+
+  function pending(roomId: string) {
+    return [...registering.values()].filter(entry => entry.roomId === roomId).map(entry => entry.socket);
+  }
 
   function detach(socket: RoomSocket, release = true) {
     const roomId = socket.data.roomId;
@@ -139,7 +152,7 @@ export function createSocketHandlers(
     io.to(roomId).emit('room:closed', {
       roomId, closedByUserId, message: closedByUserId ? 'The room host has closed this room.' : 'An admin has closed this room.',
     });
-    for (const socket of members(roomId)) {
+    for (const socket of new Set([...members(roomId), ...pending(roomId)])) {
       socket.data.closed = true;
       detach(socket);
     }
@@ -154,7 +167,7 @@ export function createSocketHandlers(
   function removeSockets(roomId: string, userId: string, reason: 'kicked' | 'banned' | 'left_group' | null, closed: Departure) {
     const before = viewers(roomId);
     const removed: string[] = [];
-    for (const socket of members(roomId)) {
+    for (const socket of new Set([...members(roomId), ...pending(roomId)])) {
       if (socket.data.user.id !== userId) continue;
       if (reason) socket.emit('member:removed', { roomId, userId, reason });
       if (socket.data.ready && socket.data.participant) removed.push(socket.id);
@@ -213,21 +226,44 @@ export function createSocketHandlers(
       const visit = existing ?? { release: watchDeps?.claim(user.id, roomId, lurk) ?? (() => {}) };
       visits.set(socket, visit);
       visit.inviteCode = inviteCode;
-      const ensureMember = () => {
-        if (socket.data.roomId !== roomId)
+      const ensureVisit = (expectedRoom: string | null = roomId) => {
+        if (!socket.connected || socket.data.revoked || visits.get(socket) !== visit ||
+            (expectedRoom && socket.data.roomId !== expectedRoom))
           throw new AppError(socket.data.closed ? 'ROOM_CLOSED' : 'NOT_IN_ROOM');
       };
+      let attached: Promise<void> | undefined;
       try {
         const entry = await sessions.socketRoom(roomId, user.id, lurk, inviteCode);
-        if (!socket.connected) return;
+        ensureVisit(null);
         visit.revision ??= entry.revision;
         const { sessionId, passViewer } = entry;
         Object.assign(socket.data, { roomId, sessionId, isLurker: lurk, passViewer, closed: false });
-        await socket.join(roomId);
-        ensureMember();
-        socket.data.passViewer = !!await sessions.recheckSocketMember(roomId, user.id, lurk, inviteCode);
-        ensureMember();
-        if (!socket.connected) return;
+        if (lurk && watchDeps && watch) {
+          const initialPass = await sessions.recheckSocketMember(roomId, user.id, true, inviteCode);
+          ensureVisit();
+          socket.data.passViewer = !!initialPass;
+          if (!repeated) {
+            await watchDeps.preview.inspect(roomId, async (preview, tx) => {
+              const pass = await watch.verify(socket, roomId, visit, preview, tx);
+              ensureVisit();
+              socket.data.passViewer = pass;
+              visit.mayAttach = true;
+              registering.set(socket.id, { socket, roomId, visit });
+              attached = Promise.resolve(socket.join(roomId));
+              // The revision lock protects synchronous enrollment. Adapter completion can outlive it.
+              void attached.catch(() => {});
+            });
+            ensureVisit();
+            await attached;
+            ensureVisit();
+          }
+        } else {
+          if (!repeated) await socket.join(roomId);
+          ensureVisit();
+          const pass = await sessions.recheckSocketMember(roomId, user.id, lurk, inviteCode);
+          ensureVisit();
+          socket.data.passViewer = !!pass;
+        }
         let seen = false;
         if (!lurk) {
           socket.data.participant ??= {
@@ -237,13 +273,13 @@ export function createSocketHandlers(
             isScreenSharing: !!mediaState?.isScreenSharing, status: 'reading',
           };
           let confirmed = await sessions.confirm!(roomId, user.id, entry.sessionId!);
-          ensureMember();
+          ensureVisit();
           if (!confirmed) {
             const retry = await sessions.socketRoom(roomId, user.id);
-            ensureMember();
+            ensureVisit();
             socket.data.sessionId = retry.sessionId;
             confirmed = await sessions.confirm!(roomId, user.id, retry.sessionId!);
-            ensureMember();
+            ensureVisit();
             if (!confirmed) throw new AppError('ROOM_CLOSED');
           }
           seen = confirmed.seen;
@@ -289,8 +325,7 @@ export function createSocketHandlers(
           do {
             result = await read();
             reads++;
-            ensureMember();
-            if (!socket.connected) return;
+            ensureVisit();
           } while (captured.size && reads < 3);
           const { roster, messages, state, resolve, goals, questions } = result;
           const finish = (previewEnabled: boolean, previewRevision: number, previewPending: boolean) => {
@@ -342,13 +377,14 @@ export function createSocketHandlers(
           };
           if (!watchDeps || !watch) return finish(true, 0, false);
           const snapshot = await watchDeps.preview.inspect(roomId, async (preview, tx) => {
-            await watch.verify(socket, roomId, preview, tx);
-            ensureMember();
-            if (!socket.connected) return;
+            const pass = lurk ? await watch.verify(socket, roomId, visit, preview, tx) : false;
+            ensureVisit();
+            socket.data.passViewer = pass;
             return finish(preview.enabled, preview.revision, preview.pending);
           });
-          if (snapshot) await watch.reconcile(roomId, socket);
-          ensureMember();
+          ensureVisit();
+          await watch.reconcile(roomId, socket);
+          ensureVisit();
           return snapshot;
         } finally {
           socket.offAnyOutgoing(changed);
@@ -365,7 +401,10 @@ export function createSocketHandlers(
         }
         throw error;
       } finally {
-        if (!socket.connected && visits.get(socket) === visit && !socket.data.roomId) detach(socket);
+        if (registering.get(socket.id)?.visit === visit) {
+          await attached?.catch(() => {});
+          if (registering.get(socket.id)?.visit === visit) registering.delete(socket.id);
+        }
       }
     });
 

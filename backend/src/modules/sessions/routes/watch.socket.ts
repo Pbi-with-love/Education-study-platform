@@ -9,15 +9,16 @@ import type { PresencePorts } from '../services/service.ts';
 type Preview = Rooms['previewControl'];
 type RoomState = Parameters<Parameters<Preview['inspect']>[1]>[0];
 type Watcher = Parameters<ServerToClientEvents['room:watchers']>[0]['watchers'][number];
-export type RoomVisit = { release: () => void; revision?: number; inviteCode?: string };
+export type RoomVisit = { release: () => void; revision?: number; inviteCode?: string; mayAttach?: boolean };
 type Retry = { socketId: string; visit: RoomVisit; roomId: string; enabled: boolean;
   expires: number; result?: PreviewState };
 
-export function createWatchHandlers({ io, preview, profiles, members, visits, detach, viewers, announceViewers, revoked }: {
+export function createWatchHandlers({ io, preview, profiles, members, pending, visits, detach, viewers, announceViewers, revoked }: {
   io: RoomServer;
   preview: Preview;
   profiles: PresencePorts['publicProfiles'];
   members: (roomId: string) => RoomSocket[];
+  pending: (roomId: string) => RoomSocket[];
   visits: WeakMap<RoomSocket, RoomVisit>;
   detach: (socket: RoomSocket) => void;
   viewers: (roomId: string) => number;
@@ -39,9 +40,9 @@ export function createWatchHandlers({ io, preview, profiles, members, visits, de
   }
 
   async function project(roomId: string, state: RoomState, tx: Database, replay?: RoomSocket) {
-    const { enabled, revision, pending } = state;
+    const { enabled, revision, pending: previewPending } = state;
     const previous = projections.get(roomId);
-    const tabs = members(roomId);
+    const tabs = new Set([...members(roomId), ...pending(roomId)]);
     const before = viewers(roomId);
     let ended = false;
     for (const tab of tabs) {
@@ -54,6 +55,7 @@ export function createWatchHandlers({ io, preview, profiles, members, visits, de
         const access = await preview.silentAccess(roomId, tab.data.user.id, visit.inviteCode, tx);
         if (visits.get(tab) !== visit || (!access.denial && access.passViewer === !!tab.data.passViewer)) continue;
       }
+      visit.mayAttach = false;
       if (tab.data.ready) {
         tab.emit('room:watch-ended', { roomId });
         detach(tab);
@@ -64,8 +66,8 @@ export function createWatchHandlers({ io, preview, profiles, members, visits, de
       }
     }
     announceViewers(roomId, before);
-    if (previous && (previous.preview.revision !== revision || previous.preview.pending !== pending))
-      io.to(roomId).emit('room:preview', { roomId, enabled, revision, pending });
+    if (previous && (previous.preview.revision !== revision || previous.preview.pending !== previewPending))
+      io.to(roomId).emit('room:preview', { roomId, enabled, revision, pending: previewPending });
 
     const watching = (tab: RoomSocket) => tab.data.ready && tab.data.isLurker && !tab.data.passViewer;
     const ids = [...new Set(members(roomId).filter(watching).map(tab => tab.data.user.id))].sort();
@@ -81,7 +83,7 @@ export function createWatchHandlers({ io, preview, profiles, members, visits, de
         previous.watchers[i]?.userId !== userId || previous.watchers[i]?.displayName !== displayName);
     const next = (previous?.revision ?? 0) + Number(changed);
     if (current.length) projections.set(roomId, {
-      preview: { enabled, revision, pending }, revision: next, hostUserId: state.hostUserId, watchers,
+      preview: { enabled, revision, pending: previewPending }, revision: next, hostUserId: state.hostUserId, watchers,
     });
     else projections.delete(roomId);
 
@@ -158,14 +160,12 @@ export function createWatchHandlers({ io, preview, profiles, members, visits, de
         tab => tab.data.roomId).filter((id): id is string => !!id)]);
       for (const roomId of rooms) await reconcile(roomId);
     },
-    async verify(tab: RoomSocket, roomId: string, state: RoomState, tx: Database) {
-      if (!tab.data.isLurker) return;
-      const visit = visits.get(tab)!;
+    async verify(tab: RoomSocket, roomId: string, visit: RoomVisit, state: RoomState, tx: Database) {
       const { passViewer, denial } = await preview.silentAccess(roomId, tab.data.user.id, visit.inviteCode, tx);
       if (denial) throw entryError(denial);
-      if (!passViewer && state.revision !== visit.revision)
+      if (!passViewer && (state.revision !== visit.revision || visit.mayAttach === false))
         throw new AppError('INVALID_STATE', 'Preview changed while joining.', 409);
-      tab.data.passViewer = passViewer;
+      return passViewer;
     },
   };
 }

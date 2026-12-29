@@ -13,6 +13,14 @@ export function attendanceMethods(db: Database) {
         JOIN session_participants p ON p.session_id=s.id WHERE s.ended_at IS NULL AND p.user_id=ANY($1)`,
         [ids])).rows.map(row => row.id);
     },
+    pendingSeatElsewhere(roomId: string, userId: string) {
+      return db.query(
+        `SELECT 1 FROM session_participants p JOIN room_sessions s ON s.id=p.session_id
+         WHERE p.user_id=$2 AND s.room_id<>$1 AND s.ended_at IS NULL
+           AND p.participation_role='viewer' AND p.left_at IS NULL AND p.last_seen_at=p.joined_at
+           AND p.last_seen_at>=clock_timestamp()-interval '30 seconds'
+         LIMIT 1`, [roomId, userId]);
+    },
     places(roomId: string, userId: string) {
       return db.query<{ count: number; inside: boolean }>(
         `SELECT COUNT(*)::int AS count, COUNT(*) FILTER (WHERE p.user_id = $2) > 0 AS inside
