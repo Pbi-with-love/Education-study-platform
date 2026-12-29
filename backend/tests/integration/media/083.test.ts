@@ -180,6 +180,11 @@ test('controller cannot change preview and a request is bound to the host tab an
   expect(await switchPreview(true, host, request)).toMatchObject({ code: 'INVALID_STATE' });
   await send(host, 'room:leave', ids);
   await send(tab, 'room:leave', ids);
+  await db.query(
+    `UPDATE session_participants
+     SET joined_at=joined_at-interval '121 seconds', last_seen_at=last_seen_at-interval '121 seconds',
+         left_at=left_at-interval '121 seconds'
+     WHERE session_id=$1 AND user_id=$2`, [ids.sessionId, owner.user.id]);
   expect(await send(seat, 'room:phase:set', { roomId, phase: 'SOLUTION' })).toMatchObject({ ok: true });
   expect(await switchPreview(false, seat)).toMatchObject({ code: 'NOT_HOST' });
 });
