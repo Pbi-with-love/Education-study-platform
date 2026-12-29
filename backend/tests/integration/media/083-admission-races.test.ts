@@ -4,6 +4,12 @@ import { expect, test, vi } from 'vitest';
 import { createRoom, register } from '../../helpers/fixtures.ts';
 import { connect, waitFor } from '../../helpers/socket.ts';
 
+function gate() {
+  let resolve!: () => void;
+  const promise = new Promise<void>(done => { resolve = done; });
+  return { promise, resolve };
+}
+
 type Client = Awaited<ReturnType<typeof connect>>;
 const send = (tab: Client, event: string, input: object) => tab.timeout(5000).emitWithAck(event, input);
 
@@ -27,7 +33,7 @@ async function fixture() {
 
 test('an unapproved Watch gets no broadcasts during delayed authorization or after rejection', async () => {
   const { ids, tab, switchPreview, chat } = await fixture();
-  const entered = Promise.withResolvers<void>(), release = Promise.withResolvers<void>();
+  const entered = gate(), release = gate();
   const original = pg.Client.prototype.query;
   let paused = false;
   const spy = vi.spyOn(pg.Client.prototype, 'query').mockImplementation(function (this: pg.Client, ...args: unknown[]) {
@@ -67,7 +73,7 @@ test('a detached repeat cannot reattach or disturb a newer account visit', async
   const { viewer, ids, tab, switchPreview, chat } = await fixture();
   const other = await createRoom(await register());
   expect(await send(tab, 'room:join', { ...ids, lurk: true })).toMatchObject({ ok: true });
-  const entered = Promise.withResolvers<void>(), release = Promise.withResolvers<void>();
+  const entered = gate(), release = gate();
   const targetClients = new WeakSet<pg.Client>();
   const original = pg.Client.prototype.query;
   let paused = false;
@@ -119,7 +125,7 @@ test('a detached repeat cannot reattach or disturb a newer account visit', async
 
 test('a late adapter attachment after Watch revocation delivers no room traffic', async () => {
   const { ids, tab, switchPreview, chat } = await fixture();
-  const entered = Promise.withResolvers<void>(), release = Promise.withResolvers<void>();
+  const entered = gate(), release = gate();
   const original = Socket.prototype.join;
   const spy = vi.spyOn(Socket.prototype, 'join').mockImplementation(async function (this: Socket, rooms) {
     if (this.id !== tab.id || rooms !== ids.roomId) return original.call(this, rooms);
