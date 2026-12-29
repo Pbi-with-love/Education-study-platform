@@ -2,8 +2,7 @@
 Writer: the lead of the moment (Claude Opus or Astra). A new lead starts here. How to work: `docs/agents/astra-lead.md` (Codex flow) or `CLAUDE.md`.
 
 ## R3 design in progress · 2026-12-29
-Experience report msg_dc7b97694e7f received in ghostshark. [UX proposal](../design/r3/experience.md) distinguishes connected users from retained seats. Per-visit friend visibility and removing viewer media access both await approval. Await final reports for resilience and multiplayer before consolidating.
-User resumed for [Virtual Library design](../design/r3/README.md) only. No app, infra, migration, prototype or implementation work before explicit approval. Colyseus, LiveKit from first release, 100 total concurrent users, database resilience. Astra xhigh design run run_3e2e17c3ac4f, coordinator term_f3e90ae9-240e-4550-a156-a839da8e2419. Resilience ctx_46e44bd7afd9, multiplayer ctx_37ff3372edf3, experience ctx_bedab7976c56. Orca selected hydra instead of ghostshark. Path corrections queued. Check reports against ghostshark 2c9da58 and combine the three design drafts for user review.
+All three Astra xhigh design reports received in ghostshark (run_3e2e17c3ac4f). [Review R3 round two](../design/r3/README.md). User wants 30s hard stop then manual retry, anonymous receive-only audio/video only in public preview-enabled rooms, default public table discovery with private setting, one seat, host exception deferred, four cameras, one media tab per account and screen share. Discuss bounded admission queue, viewer screen access and limits. Design only until explicit approval. No measurements yet.
 
 ## R2 Wave 5 complete and paused
 **Stop here per user request.** No new specs or Wave 6 until the user resumes. Run run_0c8bf66d9b39 finished Wave 5 work. All three specs merged locally on Pbi-with-love/r1-foundation through f4f6863, followed by test-only merge b89afde. No push or deploy.
