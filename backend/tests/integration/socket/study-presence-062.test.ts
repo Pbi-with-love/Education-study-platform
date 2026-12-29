@@ -1,7 +1,7 @@
 import { expect, test, vi } from 'vitest';
 import type { Socket } from 'socket.io-client';
 import { logs } from '../../helpers/boot.ts';
-import { createRoom, db } from '../../helpers/fixtures.ts';
+import { createRoom, db, register } from '../../helpers/fixtures.ts';
 import { connect, setup } from '../../helpers/socket.ts';
 
 function send(socket: Socket, event: 'room:join' | 'room:leave' | 'participant:status', payload: object) {
@@ -46,6 +46,7 @@ test('joins announce study presence and inherit it only from a live tab of the s
     expect.objectContaining({ userId: account.user.id, socketId: tab.id, status: 'coding', studyPresence: initial }),
   ]) } });
 
+  for (const seated of [host, tab]) expect(await send(seated, 'room:leave', ids)).toEqual({ ok: true });
   const otherRoom = await createRoom(account);
   const isolated = await connect(account.token);
   const other = await send(isolated, 'room:join', { roomId: otherRoom.id });
@@ -61,8 +62,9 @@ test('status updates replace activity across same-room tabs, then clear it throu
   const legacy = vi.fn();
   guest.on('participant:updated', update).on('participant:status', legacy);
   host.on('participant:updated', echo);
-  const otherRoom = await createRoom(account);
-  const isolated = await connect(account.token);
+  const observer = await register();
+  const otherRoom = await createRoom(observer);
+  const isolated = await connect(observer.token);
   const otherIds = { roomId: otherRoom.id };
   expect(await send(isolated, 'room:join', otherIds)).toMatchObject({ ok: true });
   const isolatedEvent = vi.fn();

@@ -151,8 +151,9 @@ test('the same user using an id in another room gets INVALID_INPUT', async () =>
   expect(await send(host, { ...ids, body: 'here', clientMessageId })).toMatchObject({ ok: true });
   const other = await createRoom(account);
   const there = { roomId: other.id, sessionId: other.activeSessionId };
-  await ask(host, 'room:join', there);
-  await ask(host, 'room:phase:set', { ...there, phase: 'DISCUSSION' });
+  expect(await ask(host, 'room:leave', ids)).toEqual({ ok: true });
+  expect(await ask(host, 'room:join', there)).toMatchObject({ ok: true });
+  expect(await ask(host, 'room:phase:set', { ...there, phase: 'DISCUSSION' })).toEqual({ ok: true });
   const events = vi.fn();
   host.on('chat:new', events);
   expect(await send(host, { ...there, body: 'here', clientMessageId })).toMatchObject({
