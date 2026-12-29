@@ -1,6 +1,9 @@
 # Handover: what is left, in order
 Writer: the lead of the moment (Claude Opus or Astra). A new lead starts here. How to work: `docs/agents/astra-lead.md` (Codex flow) or `CLAUDE.md`.
 
+## R3 design in progress · 2026-12-29
+User resumed for [Virtual Library design](../design/r3/README.md) only. No app, infra, migration, prototype or implementation work before explicit approval. Colyseus, LiveKit from first release, 100 total concurrent users, database resilience. Astra xhigh design run run_3e2e17c3ac4f, coordinator term_f3e90ae9-240e-4550-a156-a839da8e2419. Resilience ctx_46e44bd7afd9, multiplayer ctx_37ff3372edf3, experience ctx_bedab7976c56. Orca selected hydra instead of ghostshark. Path corrections queued. Check reports against ghostshark 2c9da58 and combine the three design drafts for user review.
+
 ## R2 Wave 5 complete and paused
 **Stop here per user request.** No new specs or Wave 6 until the user resumes. Run run_0c8bf66d9b39 finished Wave 5 work. All three specs merged locally on Pbi-with-love/r1-foundation through f4f6863, followed by test-only merge b89afde. No push or deploy.
 - Live PASS msg_87b97dd5f61e on f4f6863. 19/19 checks with local FE 3190, BE 4191 (Chromium blocked 4190), PostgreSQL education_online_live_r2wave5 migrations 0001–0029 and seed, dedicated Redis 6490. Five synthetic accounts, three rooms, no page errors. First room title bottom 645px above navigation at 748px, focus and timer preserved, avatar recovered on A-B-A, 320px cancel sent once without media access. 14 screenshots in ../r2-wave5-live-check/artifacts/screenshots/integrate-r2-wave5/ at 320, 375, 1024 and 1440.
