@@ -200,6 +200,8 @@ One deployable, modules that could be split later. Checked by `backend/tests/uni
 ### Clean code
 Small functions named after what they do; one reason to change per file; no duplicated rule (one policy function, called by HTTP and socket); no dead code, no commented-out code, no `any`; errors are thrown as typed `HttpError`/`AppError` with a `code`, not swallowed. No abstraction with a single user, except the module door and ports above.
 
+Loose coupling (user rule, 2026-12-29): the "Loose coupling" rule in `docs/agents/_shared.md` is part of this section, so the reviewer checks it too. FAIL when new logic breaks it; code from before the rule goes under "Later".
+
 ### Rules
 1. **Socket commands go through one pipeline:** Zod parse → the socket is in that room → role check → rate limit → service → ack `{ ok: true, data }` or `{ ok: false, code, message }`. Room and session come from `socket.data` (set by `room:join`), never trusted from the payload. Signalling events check that both sockets are in the same room.
 2. **HTTP and socket call the same service function.** Closing a room exists once.
