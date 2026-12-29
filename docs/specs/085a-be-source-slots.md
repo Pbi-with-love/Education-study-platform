@@ -1,7 +1,7 @@
 ---
 area: be
 depends_on: []
-parallel_with: ["084"]
+parallel_with: ["083", "084"]
 reads: [docs/memory/CONVENTIONS.md, docs/memory/CONTRACTS.md, docs/memory/ARCHITECTURE.md]
 ---
 

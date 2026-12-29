@@ -1,6 +1,10 @@
 # Architecture
 Owner: Opus. `shipper` updates it at Ship.
 
+## R3 media provider (084A)
+
+The isolated backend media module exposes provider types through its index. The LiveKit adapter signs restricted initial grants and maps provider management calls. There is no runtime registration yet. 084B owns room authorization, selection of opaque targets and application wiring.
+
 ## Stack (as of 2026-12-24, after spec 014)
 - npm workspaces (spec 013): `packages/*`, `backend`, `frontend`; Node >= 22.18; one root `package-lock.json`, `npm install` at the root. Root `test`, `typecheck`, `build` run in every workspace.
 - `packages/contracts` (`@nexus/contracts`): the one source of HTTP and socket shapes (Zod schemas in `src/http.ts`, `src/socket.ts`), loaded from TypeScript source with no build step. FE imports types only; BE parses every client socket event with them (spec 015); HTTP bodies and `:roomId`/`sessionId` params too (spec 015b). `src/errors.ts` has `ErrorCode` and `AckResult`.
