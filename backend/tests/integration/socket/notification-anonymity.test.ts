@@ -9,7 +9,7 @@ type Accounts = Awaited<ReturnType<typeof people>>;
 /** Host (0), two members and one who only watches (3). */
 async function scene(accounts: Accounts) {
   const s = await discussion(3, accounts);
-  await s.tabs[3].send('room:leave', { roomId: s.roomId });
+  expect(await s.tabs[3].send('room:leave', { roomId: s.roomId })).toEqual({ ok: true });
   expect((await s.tabs[3].send('room:join', { roomId: s.roomId, lurk: true })).ok).toBe(true);
   await settle(...s.tabs);
   for (const t of s.tabs) { t.all.length = 0; t.got.length = 0; }
@@ -77,7 +77,9 @@ test('with the asker and another person swapped, the others receive the same', a
     await settle(...s.tabs);
     const result = [];
     for (const i of [0, 3]) result.push(await everything(s.tabs[i], s));
-    return plain(result, users);
+    const evidence = plain(result, users);
+    for (const tab of s.tabs) expect(await tab.send('room:leave', { roomId: s.roomId })).toEqual({ ok: true });
+    return evidence;
   }
   // Exports hold what earlier runs left behind, so both orders start from a first run.
   await run(1);

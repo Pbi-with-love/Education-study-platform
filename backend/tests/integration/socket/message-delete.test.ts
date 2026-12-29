@@ -27,9 +27,11 @@ test.each(['message', 'question'])('%s roles, receivers, second ack and foreign 
   const target = await make(host, type);
   for (const [tab, code] of [[outsider, 'NOT_IN_ROOM'], [viewer, 'READ_ONLY'], [guest, 'NOT_YOUR_' + type.toUpperCase()]] as const)
     expect(await send(tab, event, target)).toMatchObject({ ok: false, code });
-  const foreign = await createRoom(account);
-  await send(outsider, 'room:join', { roomId: foreign.id, sessionId: foreign.activeSessionId });
-  expect(await send(outsider, event, { roomId: foreign.id, ...target })).toMatchObject({ code: type.toUpperCase() + '_NOT_FOUND' });
+  const foreignOwner = await register(), foreign = await createRoom(foreignOwner);
+  const foreignHost = await connect(foreignOwner.token);
+  expect(await send(foreignHost, 'room:join', { roomId: foreign.id, sessionId: foreign.activeSessionId }))
+    .toMatchObject({ ok: true });
+  expect(await send(foreignHost, event, { roomId: foreign.id, ...target })).toMatchObject({ code: type.toUpperCase() + '_NOT_FOUND' });
   const tabs = [host, guest, viewer];
   const logs = tabs.map(tab => {
     const log: unknown[] = [];

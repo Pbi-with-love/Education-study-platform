@@ -118,7 +118,8 @@ test('multiple rooms choose oldest moderator then visible stay, close viewer onl
     if (room===a) await api.patch(url+'/members/'+user.user.id).set(owner.auth).send({role:'moderator'}).expect(200);
     else expect((await (await connect(user.token)).emitWithAck('room:join',{roomId:room.id})).ok).toBe(true);
   }
-  expect((await (await connect(newer.token)).emitWithAck('room:join',{roomId:c.id,lurk:true})).ok).toBe(true);
+  const viewer = await register();
+  expect((await (await connect(viewer.token)).emitWithAck('room:join',{roomId:c.id,lurk:true})).ok).toBe(true);
   await api.post('/api/rooms/'+d.id+'/close').set(owner.auth).expect(200);
   await remove(owner).expect(200);
   for (const room of [a,b]) {
