@@ -121,3 +121,6 @@ One term per line: `Term` — meaning. Same names in specs, tests and code.
 - `Badge item` / `Surprise item` — a decoration for the desk that comes with a number of badges / that is found by a `Draw`; worth nothing else (spec 051).
 - `Draw` — the one chance per day to find a surprise item, after a completed focus timer (`surprise_draws`, spec 051).
 - `Share link` — a code that shows a visitor without an account the badges and numbers its owner ticked, as of the day it was made (`share_links`, spec 052); not an `Invite`.
+
+- `Watch` — ordinary silent attendance (lurker), counted publicly, named only to the current host, optional receive-only call.
+- `Media grant` — server authorization for one account, room session, role and connected tab. A `mediaEpoch` identifies the generation of that session's media room.
