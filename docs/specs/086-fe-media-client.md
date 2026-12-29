@@ -13,6 +13,7 @@ Build an isolated LiveKit client for the existing 2D room without activating a s
 ## Acceptance criteria
 - [ ] Only the room media adapter imports the SDK. No runtime registration until 087 replaces mesh. Connect only after Join video with current private ack. Both devices off even with remembered settings. Watch receive-only. Disable auto-subscribe, subscribe to allowed audio and visible video, resume blocked audio by gesture. At hidden duration >60 seconds unsubscribe all video including screen, keep audio and seat. Restore eligible visible tracks on return. Test 59, 60 and 61 s, new publications while hidden, teardown and rapid visibility changes.
 - [ ] Test mic-only permission, local-only camera preview then Share camera, cancel, busy or denied device, late permission success after leave, and Stop sharing from browser. Invoke display picker directly on gesture without system audio. Publish on enabled pending ack, stop on source-status expiry, render active only on confirmation. Stop capture immediately on disable or lost authority. Cancel pending sources, handle SOURCE_FULL and ignore stale acks.
+- [ ] Allow the SFU to connect with subscriptions initially denied. Wait for backend permission before subscribing. If 082 requires rotation, handle private media:rejoin only for an existing authorized call, with fresh grant and devices off. Test stale epochs and leave racing rotation.
 - [ ] On reconnect stop and unpublish, never auto-recapture. Stop all retries after 30 s including SDK attempts, immediately on removal or socket loss. Require valid fresh context and user retry, drop late results. Dispose tracks, listeners, timers and both connections when applicable. Test service failure without room leave. No SDK token persistence or logging.
 
 ## Decisions (Astra proposal)
@@ -30,11 +31,11 @@ Consume 082 contract only.
 
 ## Boundaries
 - Always use CodeGraph first if indexed, Ponytail, local loopback only, check ports first, one heavy job at a time. Follow astra-lead.md and area conventions.
-- Ask first via Orca for new dependencies, migrations, scope or contract changes. User permission required before installs. Lead coordinates shared schemas in packages/contracts for BE and root lockfile changes separately. No ad hoc workspace edits.
+- Approved installations are Homebrew livekit, backend livekit-server-sdk and frontend livekit-client. Astra coordinates both workspace manifests and root lockfile. Ask before any other install or scope change.
 - Never read .env, use Cloud or remote DB, edit tests after red, change memory/specs, push, merge or commit secrets.
 
 ## Open questions
-082 blocks all later work on failed replay or isolation until user direction. No worker discretion on security failures. Escalate missing proof or unavailable tooling. See 082 for topology and replay gates.
+Apply the approved 082 local proof in CONTRACTS.md. Escalate revocation design only if both approaches fail. Cloud checks gate release only.
 
 ## Commands
 - Test: `HEAVY_ALONE=1 bash scripts/heavy.sh npm test -w frontend -- tests/unit/086.test.ts --maxWorkers=1 && HEAVY_ALONE=1 bash scripts/heavy.sh npm run typecheck -w frontend && HEAVY_ALONE=1 bash scripts/heavy.sh npm run lint -w frontend`

@@ -13,6 +13,7 @@ Replace peer signaling with authoritative publication limits and reconciled room
 ## Acceptance criteria
 - [ ] Implement 085 commands. Before granting publication, lock by session and count pending, active and revoking slots. Race five cameras and two screens. Exactly four cameras and one screen at most, independent of microphones. Watch always READ_ONLY. Enforce at SFU via explicit allowed source sets, no screen audio or data. Check direct unauthorized publishing and duplicate tracks from independent clients. Reject unsafe behavior even if application flags disagree.
 - [ ] Expire unstarted reservations at 15 s with injected clock. Apply external results only for matching grant, epoch and revision. Compensate stale permission successes. On stop, denial, browser end, disconnect, partial grant reduction or timeout verify actual removal before reuse, including old JWT replay. Disable publish when empty. Reconcile from provider lists at startup, periodically and after anomalies. Authenticate any webhook on raw bytes, deduplicate and handle missing or reordered notifications. Never change study attendance from SFU events.
+- [ ] Rerun 082 against real source permissions including refreshed publisher credentials. For revoked grants both original and refreshed replays must receive 0 audio/video bytes, publish nothing and be disconnected or refused. On partial downgrade verify removed rights cannot return while legitimate remaining sources still work.
 - [ ] Derive media:state and snapshot flags from verified tracks. Test filters and stale events. Remove signaling.socket.ts relays, registration and client-authored participant mutations. Raw forged room:join flags, participant events and all six legacy signaling events cannot change state or reach peers. No fallback. If needed for intermediate typechecks, keep legacy TypeScript declarations only. Astra owns their removal in packages/contracts at 087 integration, with contract tests and review.
 
 ## Decisions (Astra proposal)
@@ -30,11 +31,11 @@ Implement source and state from 082 and retire mesh.
 
 ## Boundaries
 - Always use CodeGraph first if indexed, Ponytail, local loopback only, check ports first, one heavy job at a time. Follow astra-lead.md and area conventions.
-- Ask first via Orca for new dependencies, migrations, scope or contract changes. User permission required before installs. Lead coordinates shared schemas in packages/contracts for BE and root lockfile changes separately. No ad hoc workspace edits.
+- Approved installations are Homebrew livekit, backend livekit-server-sdk and frontend livekit-client. Astra coordinates both workspace manifests and root lockfile. Ask before any other install or scope change.
 - Never read .env, use Cloud or remote DB, edit tests after red, change memory/specs, push, merge or commit secrets.
 
 ## Open questions
-082 blocks all later work on failed replay or isolation until user direction. No worker discretion on security failures. Escalate missing proof or unavailable tooling. See 082 for topology and replay gates.
+Apply the approved 082 local proof in CONTRACTS.md. Escalate revocation design only if both approaches fail. Cloud checks gate release only.
 
 ## Commands
 - In a clean child without dotenv files, use a dedicated local test DB. Export before running any commands
@@ -42,7 +43,7 @@ Implement source and state from 082 and retire mesh.
 export DATABASE_URL=postgres://camlynh@127.0.0.1:5432/education_online_test_085 REDIS_URL=redis://127.0.0.1:6379/8
 export TEST_DATABASE_URL="$DATABASE_URL" TEST_REDIS_URL="$REDIS_URL"
 ```
-- For SFU checks after installation approval run `livekit-server --dev --bind 127.0.0.1` on free local port 7880. Never accept remote URLs or log credentials. Run shared checks with `HEAVY_ALONE=1 bash scripts/heavy.sh npm test -w @nexus/contracts && npm run typecheck -w @nexus/contracts`.
+- For SFU checks run `livekit-server --dev --bind 127.0.0.1` on free local port 7880. Never accept remote URLs or log credentials. Run shared checks with `HEAVY_ALONE=1 bash scripts/heavy.sh npm test -w @nexus/contracts && npm run typecheck -w @nexus/contracts`.
 - Test: `HEAVY_ALONE=1 bash scripts/heavy.sh npm test -w backend -- tests/integration/media/085.test.ts --maxWorkers=1 && HEAVY_ALONE=1 bash scripts/heavy.sh npm run typecheck -w backend && HEAVY_ALONE=1 bash scripts/heavy.sh npm run lint -w backend`
 - Run: `HOST=127.0.0.1 PORT=4184 JWT_ACCESS_SECRET=local-test-access JWT_REFRESH_SECRET=local-test-refresh npm start -w backend`
 

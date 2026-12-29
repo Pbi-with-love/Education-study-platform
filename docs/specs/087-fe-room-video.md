@@ -31,11 +31,11 @@ Consume 082 contract and finish cutover.
 
 ## Boundaries
 - Always use CodeGraph first if indexed, Ponytail, local loopback only, check ports first, one heavy job at a time. Follow astra-lead.md and area conventions.
-- Ask first via Orca for new dependencies, migrations, scope or contract changes. User permission required before installs. Lead coordinates shared schemas in packages/contracts for BE and root lockfile changes separately. No ad hoc workspace edits.
+- Approved installations are Homebrew livekit, backend livekit-server-sdk and frontend livekit-client. Astra coordinates both workspace manifests and root lockfile. Ask before any other install or scope change.
 - Never read .env, use Cloud or remote DB, edit tests after red, change memory/specs, push, merge or commit secrets.
 
 ## Open questions
-082 blocks all later work on failed replay or isolation until user direction. No worker discretion on security failures. Escalate missing proof or unavailable tooling. See 082 for topology and replay gates.
+Apply the approved 082 local proof in CONTRACTS.md. Escalate revocation design only if both approaches fail. Cloud checks gate release only.
 
 ## Commands
 - Browser test `HEAVY_ALONE=1 bash scripts/heavy.sh npm run test:e2e -w frontend -- e2e/087.spec.ts --workers=1`. Build separately with `HEAVY_ALONE=1 bash scripts/heavy.sh npm run build -w frontend`.
@@ -43,7 +43,7 @@ Consume 082 contract and finish cutover.
 ## Playwright
 Use playwright-cli session r3-087 on http://127.0.0.1:3184 with local BE and local dev SFU. Close all owned sessions and verify cleanup even on failure. Save untracked captures to artifacts/screenshots/087/ at 1440, 1024, 375 and 320 px.
 1. Enter and rejoin with remembered devices. Verify no capture, Join video, preview, cancel, share, hide for 61 s, return, stop and leave call. Check keyboard and phone layout.
-2. Host, member and Watch in separate contexts. Check names, count, audio and camera, shared screen exclusion, lock, kick and stale reconnect. Pair with 082 independent proof.
+2. Host, member and Watch in separate contexts. Check names, count, audio and camera, shared screen exclusion, lock, kick and stale reconnect. Repeat 082 independent proof at final integration including ban and preview lock. Replay original and SFU-refreshed JWTs, assert 0 audio/video bytes, no publication and forced disconnect or refusal. Confirm continued call for authorized users after any rotation. Cloud revoke_token_ts remains a separate release gate.
 3. Interrupt SFU during timer and chat. Verify seat and study state survive, retry with devices off, then Leave and verify recap rules.
 - Test: `HEAVY_ALONE=1 bash scripts/heavy.sh npm test -w frontend -- tests/room/087.test.tsx --maxWorkers=1 && HEAVY_ALONE=1 bash scripts/heavy.sh npm run typecheck -w frontend && HEAVY_ALONE=1 bash scripts/heavy.sh npm run lint -w frontend`
 - Run: `cd frontend && VITE_API_BASE_URL=http://127.0.0.1:4184 npx vite --host 127.0.0.1 --port 3184 --strictPort`
