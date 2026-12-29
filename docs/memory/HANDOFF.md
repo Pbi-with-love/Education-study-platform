@@ -2,7 +2,7 @@
 Writer: the lead of the moment (Claude Opus or Astra). A new lead starts here. How to work: `docs/agents/astra-lead.md` (Codex flow) or `CLAUDE.md`.
 
 ## R3 step 2 · Astra lead · 2026-12-29
-**083 in progress.** Sol ctx_48f02dffaa63 resumed after the credit alert, red caf2b0f, controller grace fixture 8dd43cc. Full backend run exposed two old fixtures mixing Sit and Watch. Astra msg_779395f51e61 approved setup-only changes for the timer start vs last leave race and the 130-question replay. Preserve all assertions and both DB contenders. Require isolated fixture diff, full serial rerun, Terra and fresh review. No merge.
+**083 in progress.** Sol ctx_48f02dffaa63 resumed after the credit alert, red caf2b0f, controller grace fixture 8dd43cc. Full backend run exposed two old fixtures mixing Sit and Watch. Astra msg_779395f51e61 approved setup-only changes for the timer start vs last leave race and the 130-question replay. Preserve all assertions and both DB contenders. Timer and replay setup commit fbf0104. Astra msg_8ccb5abef37d approved four more setup-only exceptions for HTTP delete-account room C, socket message-delete foreign host and repeated question and notification anonymity scenes. Keep assertions, comparison identities and unjoined outsider coverage. Require isolated fixture diff, full serial rerun, Terra and fresh review. No merge.
 
 User requested continuous work and a single consolidated review. Proceed with isolated 083 Watch implementation on the approved contract while 082 remains open. Retain the dependency for integration. One heavy job at a time, Terra verification and fresh Astra review per candidate. Continue approved independent work without waiting for user review between specs.
 
