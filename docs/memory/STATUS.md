@@ -3,7 +3,7 @@
 Topic: Education Online
 
 ## R3 design in progress · 2026-12-29
-All three Astra xhigh design reports received in ghostshark (run_3e2e17c3ac4f). [Review R3 round two](../design/r3/README.md). User wants 30s hard stop then manual retry, anonymous receive-only audio/video only in public preview-enabled rooms, default public table discovery with private setting, one seat, host exception deferred, four cameras, one media tab per account and screen share. Discuss bounded admission queue, viewer screen access and limits. Design only until explicit approval. No measurements yet.
+All three Astra xhigh reports received (run_3e2e17c3ac4f). Read the [R3 plan and decisions A–F](../design/r3/README.md) first. Watch in public preview-enabled rooms has no time limit, receives audio and cameras only, and always identifies viewers to the host alone among participants. Leave before changing table or role across tabs. Allow idle study without prompts, expire dead connections, stop reconnect at 30s until manual Retry. Remember favorite zone and authorized Rejoin, no saved coordinates. Original modular Blender assets. Next Astra xhigh design review covers proposed ERD, sequences, infrastructure, admission queue, screen isolation and capacity. No benchmarks yet. Design only until explicit user approval.
 
 ## R2 Wave 5 complete and paused
 **Stop here per user request.** No new specs or Wave 6 until the user resumes. Run run_0c8bf66d9b39 finished Wave 5 work. All three specs merged locally on Pbi-with-love/r1-foundation through f4f6863, followed by test-only merge b89afde. No push or deploy.

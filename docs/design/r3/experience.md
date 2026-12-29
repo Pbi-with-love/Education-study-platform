@@ -59,7 +59,7 @@ Nexus        Friends   Avatar    Reading Hall         [List]
                                  │ Mic and camera off.      │
 [View]     [Preview]             │ [Sit down]               │
                                  │ [Watch silently]         │
-                                 │ Listen and watch only.   │
+                                 │ Host sees your name.     │
                                  └──────────────────────────┘
 ~~~
 
@@ -96,7 +96,7 @@ Phòng riêng, phòng nhóm và người xem không để lại dấu hiệu tro
 **Một bàn ứng với một phòng học.** “3 online · up to 6” cho biết ba thành viên đang kết nối và sức chứa danh nghĩa là sáu. `participantCount` đếm người trực tuyến, còn kiểm tra chỗ dựa vào lượt tham gia chưa đóng. Một người vừa mất mạng có thể vẫn giữ ghế. Vì vậy không hứa còn ba chỗ. Khi xem trước, chỉ hiện **Full** nếu chính máy chủ trả `ROOM_FULL` cho người này. Kiểm tra lượt cũ khi quay lại. Giữ phòng 2–20 chỗ hiện có, thêm cụm ghế cùng bàn khi đông. **People** luôn liệt kê đủ thành viên.
 
 1. **Xem trước.** Biển bàn, kết quả và Friends đều mở `/rooms/:slug`. Hiện môn, chủ phòng, quyền truy cập, nhịp học và trạng thái mic/camera. Chưa tham gia, không giữ ghế, không cho xem chat, danh sách thành viên hay video. Nếu `preview` rỗng, chỉ hiện lý do và nút quay lại. Back trả đúng bộ lọc, vị trí cuộn và tiêu điểm.
-2. **Chọn vai trò.** Sit down dùng `join.allowed`, hiện tên trong phòng, mic và camera tắt. Watch silently chỉ hiện khi `silent.allowed`, phòng công khai và cho xem trước. Sau khi chọn mới nhận tiếng và hình, không phát, không có ghế hay phút học. Phòng riêng và phòng tắt xem trước không có Watch ngay cả với link mời. Rời trước khi đổi vai trò.
+2. **Chọn vai trò.** Sit down dùng `join.allowed`, hiện tên trong phòng, mic và camera tắt. Watch silently chỉ hiện khi `silent.allowed`, phòng công khai và cho xem trước. Sau khi chọn mới nhận tiếng và hình, không phát, không có ghế hay phút học. Phòng riêng và phòng tắt xem trước không có Watch ngay cả với link mời. Trước khi xem, báo **“The host can see your name. You can hear audio and see cameras only.”** Không giới hạn thời gian xem khi còn quyền. Nếu đang ở bàn khác hoặc muốn đổi vai trò, yêu cầu Leave rồi chờ xác nhận. Hủy thì giữ nguyên bàn cũ.
 3. **Chờ xác nhận.** Khóa gửi lặp, ghi **“Joining English Club…”**. Theo luồng hiện có, HTTP join có thể đã mở lượt tham gia trước khi Socket.IO trả bản trạng thái đầy đủ (snapshot) cho `room:join`. Chỉ chuyển sang tư thế ngồi khi máy chủ xác nhận đúng phòng, phiên, tài khoản và vai trò. Hệ thống xếp ghế trống, giữ ghế cũ nếu lượt học còn hiệu lực. Không để cùng một người vừa đi vừa ngồi hoặc chiếm hai ghế vì mở hai tab.
 4. **Nếu ghế cuối vừa có người.** Giữ bản xem trước, báo **“That seat was taken”**, làm mới một lần. Cho chọn **Other tables** cùng môn hoặc Watch nếu còn quyền. Không tự chuyển sang xem. Nếu chưa rõ kết quả, hiện **“Checking your seat…”**, đối chiếu với máy chủ trước khi thử tiếp. Khi hủy, chỉ giải phóng chỗ chờ của lần vào này, bỏ qua phản hồi muộn.
 
@@ -148,11 +148,11 @@ Giữ **Focus Mode** tự động theo nhịp phòng như hiện tại (thu cộ
 | Thời điểm | Cách giao diện giải thích và thực thi lựa chọn |
 |---|---|
 | Sảnh hoặc xem trước | Chỉ hiện thông tin được phép. Không cấp token hay mở thiết bị. |
-| Watch silently | Cho nghe và xem ẩn danh với người trong phòng. Chỉ hiển thị tổng số. Khi chủ phòng khóa xem, dừng nhận và thoát Watch. |
-| Ngồi hoặc Rejoin | Bắt đầu bằng avatar, không dùng lại lựa chọn bật cũ. **Join video** giải thích “Anonymous viewers can watch when preview is enabled. Your mic and camera stay off.” Chọn xong mới kết nối để nghe và xem trong đúng phiên. Nếu trình duyệt chặn âm thanh, có **Play audio**. |
+| Watch silently | Chủ phòng luôn có danh sách tên người đang xem. Người khác chỉ thấy tổng số. Không hiển thị màn hình chia sẻ cho Watch. Khi chủ phòng khóa xem, dừng nhận và thoát Watch. |
+| Ngồi hoặc Rejoin | Bắt đầu bằng avatar, không dùng lại lựa chọn bật cũ. **Join video** giải thích “Viewers can hear you and see your camera when preview is enabled. Your mic and camera stay off.” Chọn xong mới kết nối để nghe và xem trong đúng phiên. Nếu trình duyệt chặn âm thanh, có **Play audio**. |
 | Muốn phát | Các nút riêng **Turn on mic** và **Preview camera**. Chỉ xin quyền đúng thiết bị vừa chọn. Hình xem thử chỉ mình thấy cho tới **Share camera**. Ghi rõ thành viên vào cuộc gọi sau cũng có thể nghe và xem. Chỉ báo đang phát sau xác nhận. Tắt, hủy hoặc rời thì dừng thu tương ứng, kể cả khi hộp xin quyền trả lời muộn. |
 | Hết chỗ video, từ chối quyền hoặc thiết bị bận | Đề xuất máy chủ giới hạn bốn suất camera mỗi bàn, tính cả suất đang chờ bật. Người thứ năm thấy **“No camera slots available · Keep listening”**. Giữ ghế và học tiếp. Hiện Retry ngay bên thiết bị lỗi, không lặp hộp xin quyền. |
-| Khi đang phát | Hiện số người xem ẩn danh, trạng thái thiết bị, Leave call và Leave. Chỉ một tab do người dùng chọn được tham gia media. Thu hồi tab cũ trước khi chuyển. Share screen cho một người mỗi bàn, nút Stop sharing luôn hiện. Ưu tiên nội dung chia sẻ trên điện thoại. |
+| Khi đang phát | Hiện số người đang xem, trạng thái thiết bị, Leave call và Leave. Chỉ một tab do người dùng chọn được tham gia media. Thu hồi tab cũ trước khi chuyển. Share screen cho một người mỗi bàn, nút Stop sharing luôn hiện. Ưu tiên nội dung chia sẻ trên điện thoại. |
 
 Máy chủ xác minh lại thành viên và phiên, cấp quyền nhận, phát theo nguồn được phép và thu hồi khi mất quyền. Không dùng việc ẩn nút làm cơ chế bảo vệ. Tắt tự nhận mọi track, chỉ nhận video đang hiển thị. Cần thử riêng việc dùng lại token sau khi bị loại vì cách thu hồi của LiveKit Cloud và bản tự vận hành khác nhau. Xem [quyền LiveKit](https://docs.livekit.io/frontends/reference/tokens-grants/), [phát](https://docs.livekit.io/transport/media/publish/), [nhận có chọn lọc](https://docs.livekit.io/transport/media/subscribe/), [quyền thiết bị của W3C](https://www.w3.org/TR/mediacapture-streams/#dom-mediadevices-getusermedia) và [chặn phát tự động](https://developer.mozilla.org/en-US/docs/Web/Media/Guides/Autoplay).
 
@@ -182,6 +182,8 @@ Dùng lại Explore và phòng hiện có. 2D không cần WebGL hay kết nối
 | Đang xem im lặng hoặc trong phòng riêng, phòng nhóm | Giữ nguyên vai trò và phạm vi truy cập. | Không xuất hiện thêm nhân vật hay nhãn trong sảnh. |
 
 **Quick study** vẫn là đồng hồ cá nhân trên Explore, không điểm danh hay cộng tiến độ. Đổi cách xem và lọc không dừng đồng hồ. Báo trước khi mở Preview vì rời Explore kết thúc lượt cá nhân. Xem [076](../../specs/076-fe-explore-resume.md), [077](../../specs/077-fe-quick-study.md) và [079](../../specs/079-fe-mobile-discovery.md).
+
+**Học lâu và quay lại.** Không hỏi xác nhận khi người học để yên tab, chuyển nền hay kết thúc Pomodoro. Nếu trình duyệt ngừng liên lạc thì áp dụng hạn kết nối như mất mạng. Khi mở lại, gợi ý khu yêu thích và Rejoin sau khi kiểm quyền, nếu không thì về sảnh. Xem [plan B, E và F](README.md) cho quy tắc treo tab, vị trí và tài sản 3D.
 
 **Khả năng tiếp cận.** Giữ hệ [Study lamp](../../../frontend/docs/style-guide.md), nền điều khiển đặc màu than, chữ kem, nút chính màu vàng nhạt, xanh lá và gỗ dành cho cảnh. Dùng Work Sans 16 px cho nút, 14 px cho nội dung, Bricolage Grotesque 20 px cho tên bàn, số đồng hồ thẳng cột. Vùng chạm ít nhất 44 × 44 px, cách nhau 8 px, viền tiêu điểm 2 px. Dùng chữ kèm biểu tượng cho trạng thái. Mục tiêu tương phản 4,5:1 cho chữ và 3:1 cho điều khiển. Nút và danh sách có tên truy cập được, không phụ thuộc điểm ảnh trong cảnh. Trình đọc màn hình báo đổi pha, lỗi và nối lại một lần, không đọc từng giây hay bước chân. Với giảm chuyển động, ưu tiên 2D, cho phép 3D với góc cố định và chuyển cảnh tức thời. Đối chiếu [WCAG 2.2 về phím tắt](https://www.w3.org/TR/WCAG22/#character-key-shortcuts) và [thao tác kéo](https://www.w3.org/TR/WCAG22/#dragging-movements).
 
