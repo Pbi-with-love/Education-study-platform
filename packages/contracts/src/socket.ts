@@ -67,6 +67,12 @@ export const clientEventSchemas = {
   }),
   'room:leave': room.extend({ sessionId: id.nullish() }),
   'room:close': room,
+  'room:preview:set': z.strictObject({
+    ...room.shape,
+    requestId: z.uuid().toLowerCase()
+      .refine(value => value !== 'ffffffff-ffff-ffff-ffff-ffffffffffff' && value !== '00000000-0000-0000-0000-000000000000'),
+    enabled: z.boolean(),
+  }),
   'room:phase:set': room.extend({ phase }),
   'participant:status': room.extend({ status, studyPresence: studyPresenceSchema.optional() }),
   'participant:media': room.extend(media),
@@ -99,7 +105,7 @@ export const clientEventSchemas = {
 export type ClientToServerEvents = {
   [K in keyof typeof clientEventSchemas]: (
     payload: z.input<typeof clientEventSchemas[K]>,
-    ack?: (result: AckResult<K extends 'room:join' ? RoomSnapshot : unknown>) => void,
+    ack?: (result: AckResult<K extends 'room:join' ? RoomSnapshot : K extends 'room:preview:set' ? PreviewState : unknown>) => void,
   ) => void;
 };
 
@@ -128,6 +134,11 @@ export interface Question {
 }
 export interface MyQuestions { askedIds: string[]; votedIds: string[] }
 
+export interface PreviewState {
+  enabled: boolean;
+  revision: number;
+  pending: boolean;
+}
 export interface RoomSnapshot {
   questions: Question[];
   myQuestions: MyQuestions;
@@ -140,6 +151,9 @@ export interface RoomSnapshot {
   timer: PomodoroState | null;
   participants: LiveParticipant[];
   viewerCount: number;
+  previewEnabled: boolean;
+  previewRevision: number;
+  previewPending: boolean;
   messages: (ChatMessage & {
     reactions: { reaction: string; userId: string; username: string }[];
   })[];
@@ -174,6 +188,10 @@ export interface ServerToClientEvents {
   'participant:updated': (payload: { roomId: string; participant: LiveParticipant }) => void;
   'participant:left': (payload: { roomId: string; userId: string }) => void;
   'room:viewers': (payload: { roomId: string; count: number }) => void;
+  'room:preview': (payload: { roomId: string } & PreviewState) => void;
+  'room:watch-ended': (payload: { roomId: string }) => void;
+  'room:watchers': (payload: { roomId: string; revision: number;
+    watchers: { userId: string; displayName: string }[] }) => void;
   'member:removed': (payload: { roomId: string; userId: string; reason: 'kicked' | 'banned' | 'left_group' }) => void;
   'room:joined': (payload: {
     roomId: string;

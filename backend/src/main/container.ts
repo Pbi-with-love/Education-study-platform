@@ -116,6 +116,7 @@ export function createContainer(config: typeof settings, stream?: DestinationStr
   const ticker = createTicker(logger);
   ticker.add('timer', 1000, sessions.timer);
   ticker.add('attendance', 10_000, sessions.attendance);
+  ticker.add('watch', 1000, sessions.refreshWatch);
   ticker.add('events', 1000, async () => {
     await processEvents(pool, logger, eventHandlers);
     await notifications.deliverBoard();
@@ -123,13 +124,16 @@ export function createContainer(config: typeof settings, stream?: DestinationStr
   const queues = new Set<() => Promise<void>>();
   io.on('connection', (socket) => {
     const check = rooms.roleGuard(socket);
+    const hideWatchIdentity = (value: string) => sessions.isWatchTrace(socket) ? undefined : value;
+    const socketLogger = logger.child({}, { serializers: { userId: hideWatchIdentity, socketId: hideWatchIdentity } });
     const pipe = createPipeline<Access>(socket, async (level, event) => {
-      if (socket.data.passViewer && level !== 'viewer') throw new AppError('READ_ONLY');
+      if (socket.data.passViewer && level !== 'viewer')
+        throw new AppError(event === 'room:preview:set' ? 'NOT_HOST' : 'READ_ONLY');
       if (level !== 'controller') return check(level, event);
       const isController = await sessions.controller(socket.data.roomId!) === socket.data.user.id;
       const code = canSend(level, { isHost: false, isLurker: false, isController });
       if (code) throw new AppError(code, 'Someone else controls the room right now.', 403);
-    }, logger);
+    }, socketLogger);
     rooms.registerSocket(pipe);
     sessions.registerSocket(socket, pipe);
     discussion.registerSocket(pipe);

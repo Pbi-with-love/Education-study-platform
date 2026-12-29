@@ -10,6 +10,8 @@ import type { createGoalService } from '../services/goals.ts';
 import type { createPomodoroService } from '../services/pomodoro.ts';
 import { registerSignaling } from './signaling.socket.ts';
 import { groupTiles } from '../policies/tiles.ts';
+import { createWatchHandlers, type RoomVisit } from './watch.socket.ts';
+import type { createAdmission } from '../services/admission.ts';
 
 type ReplayEvent = 'message:deleted' | 'question:deleted' | 'goal:updated' | 'question:updated' | 'question:mine' | 'session:ended';
 type Change = { [K in ReplayEvent]: [K, Parameters<ServerToClientEvents[K]>[0]] }[ReplayEvent];
@@ -20,7 +22,7 @@ type HandlerDeps = {
   pomodoro: ReturnType<typeof createPomodoroService>;
 };
 
-function detach(socket: RoomSocket) {
+function clearRoom(socket: RoomSocket) {
   if (socket.data.roomId) void socket.leave(socket.data.roomId);
   Object.assign(socket.data, {
     roomId: null, sessionId: null, isLurker: false, passViewer: false, participant: undefined, ready: false,
@@ -29,11 +31,31 @@ function detach(socket: RoomSocket) {
 
 export function createSocketHandlers(
   io: RoomServer,
-  sessions: Pick<SessionService, 'socketRoom' | 'recheckSocketMember'> &
+  sessions: Pick<SessionService, 'recheckSocketMember'> &
+    { socketRoom: (...args: Parameters<SessionService['socketRoom']>) =>
+      Promise<Pick<Awaited<ReturnType<SessionService['socketRoom']>>, 'roomId' | 'sessionId'> &
+        { revision?: number; passViewer?: boolean }> } &
     { roomQuestions?: QuestionPorts['roomQuestions'] } &
     Partial<ReturnType<typeof createGoalService>> & Partial<Pick<SessionService, 'confirm' | 'leave' | 'roster' | 'messages' | 'controls'>>,
   pomodoro: HandlerDeps['pomodoro'], logger?: Logger,
+  watchDeps?: Pick<Parameters<typeof createWatchHandlers>[0], 'preview' | 'profiles' | 'revoked'> &
+    { claim: ReturnType<typeof createAdmission> },
 ) {
+  const visits = new WeakMap<RoomSocket, RoomVisit>();
+  const watchTraces = new WeakSet<RoomSocket>();
+  const watch = watchDeps && createWatchHandlers({
+    ...watchDeps, io, members, visits, detach, viewers, announceViewers,
+  });
+
+  function detach(socket: RoomSocket, release = true) {
+    const roomId = socket.data.roomId;
+    const visit = visits.get(socket);
+    if (roomId) watch?.forget(socket, roomId);
+    visits.delete(socket);
+    clearRoom(socket);
+    if (release) visit?.release();
+    else return visit?.release;
+  }
 
   function members(roomId: string) {
     // shortcut: one server process, store a join time when a second one runs.
@@ -91,6 +113,10 @@ export function createSocketHandlers(
       data.ready && data.isLurker && !data.passViewer && data.user.id === userId);
   }
 
+  function updateWatch(roomId: string) {
+    return watch?.reconcile(roomId);
+  }
+
   function viewers(roomId: string) {
     return groupTiles(tabs(roomId), [], new Map()).viewerCount;
   }
@@ -117,6 +143,7 @@ export function createSocketHandlers(
       socket.data.closed = true;
       detach(socket);
     }
+    void updateWatch(roomId)?.catch(error => logger?.error({ err: describeError(error) }, '[room:watch]'));
   }
 
   function legacyLeft(roomId: string, socketId: string) {
@@ -136,7 +163,8 @@ export function createSocketHandlers(
     for (const id of removed) legacyLeft(roomId, id);
     announceViewers(roomId, before);
     announce(roomId, closed);
-    void refresh(roomId).catch(error => logger?.error({ err: describeError(error) }, '[room:controller]'));
+    void Promise.all([updateWatch(roomId), refresh(roomId)])
+      .catch(error => logger?.error({ err: describeError(error) }, '[room:membership]'));
   }
 
   async function memberChanged(roomId: string, userId: string) {
@@ -153,35 +181,50 @@ export function createSocketHandlers(
     const before = drop && ready
       ? groupTiles([...tabs(roomId), participant ?? { userId: user.id }], [], new Map()).viewerCount
       : viewers(roomId);
-    detach(socket);
-    if (!ready) return;
-    if (participant) legacyLeft(roomId, socket.id);
-    if (participant && sessionId) {
-      if (drop) await sessions.confirm!(roomId, user.id, sessionId, true);
-      else await sessions.leave!(roomId, user.id);
-      if (drop || connected(roomId).some((p) => p.userId === user.id))
-        await memberChanged(roomId, user.id);
+    const release = detach(socket, drop);
+    try {
+      if (!ready) return;
+      if (participant) legacyLeft(roomId, socket.id);
+      if (participant && sessionId) {
+        if (drop) await sessions.confirm!(roomId, user.id, sessionId, true);
+        else await sessions.leave!(roomId, user.id);
+        if (drop || connected(roomId).some((p) => p.userId === user.id))
+          await memberChanged(roomId, user.id);
+      }
+      announceViewers(roomId, before);
+      await Promise.all([updateWatch(roomId), refresh(roomId)]);
+    } finally {
+      release?.();
     }
-    announceViewers(roomId, before);
-    await refresh(roomId);
   }
 
   function registerSocket(socket: RoomSocket, pipe: Pipeline<Access>) {
     pipe.on('room:leave', 'viewer', () => leave(socket, false));
     pipe.disconnect(() => leave(socket, true));
+    watch?.register(socket, pipe);
 
     pipe.on('room:join', 'viewer', async ({ roomId, mediaState, lurk = false, status, studyPresence, inviteCode }, { user }) => {
-      if (socket.data.roomId !== roomId || socket.data.isLurker !== lurk) await leave(socket, false);
-      const entry = await sessions.socketRoom(roomId, user.id, lurk, inviteCode);
-      if (!socket.connected) return;
+      if (lurk || socket.data.isLurker) watchTraces.add(socket);
+      else watchTraces.delete(socket);
       const repeated = socket.data.ready;
+      if (socket.data.roomId && (socket.data.roomId !== roomId || !!socket.data.isLurker !== lurk))
+        throw new AppError('INVALID_STATE', 'Leave your current room and role before joining another.', 409);
+      const existing = visits.get(socket);
+      const visit = existing ?? { release: watchDeps?.claim(user.id, roomId, lurk) ?? (() => {}) };
+      visits.set(socket, visit);
+      visit.inviteCode = inviteCode;
       const ensureMember = () => {
         if (socket.data.roomId !== roomId)
           throw new AppError(socket.data.closed ? 'ROOM_CLOSED' : 'NOT_IN_ROOM');
       };
       try {
+        const entry = await sessions.socketRoom(roomId, user.id, lurk, inviteCode);
+        if (!socket.connected) return;
+        visit.revision ??= entry.revision;
+        const { sessionId, passViewer } = entry;
+        Object.assign(socket.data, { roomId, sessionId, isLurker: lurk, passViewer, closed: false });
         await socket.join(roomId);
-        Object.assign(socket.data, { ...entry, isLurker: lurk, closed: false });
+        ensureMember();
         socket.data.passViewer = !!await sessions.recheckSocketMember(roomId, user.id, lurk, inviteCode);
         ensureMember();
         if (!socket.connected) return;
@@ -240,8 +283,8 @@ export function createSocketHandlers(
           ]);
           return { roster, messages, state, resolve, goals, questions };
         };
-        let result;
         try {
+          let result;
           let reads = 0;
           do {
             result = await read();
@@ -249,57 +292,80 @@ export function createSocketHandlers(
             ensureMember();
             if (!socket.connected) return;
           } while (captured.size && reads < 3);
+          const { roster, messages, state, resolve, goals, questions } = result;
+          const finish = (previewEnabled: boolean, previewRevision: number, previewPending: boolean) => {
+            socket.offAnyOutgoing(changed);
+            const before = viewers(roomId);
+            socket.data.sessionId = roster.sessionId;
+            if (!lurk) {
+              const peer = members(roomId).find(({ id, data }) =>
+                id !== socket.id && data.ready && !data.isLurker && data.sessionId === roster.sessionId &&
+                data.participant?.userId === user.id,
+              )?.data.participant;
+              const own = repeated ? socket.data.participant : undefined;
+              // A live peer's missing studyPresence is itself authoritative.
+              setStatus(roomId, user.id,
+                peer ? peer.status : status ?? own?.status ?? 'reading',
+                peer ? peer.studyPresence : studyPresence ?? own?.studyPresence,
+                roster.sessionId,
+              );
+            }
+            socket.data.ready = true;
+            announceViewers(roomId, before);
+            const live = groupTiles(tabs(roomId), roster.stays, roster.roles);
+            const snapshot: RoomSnapshot = {
+              roomId, sessionId: roster.sessionId, groupId: roster.groupId, isLurker: lurk, ...live,
+              previewEnabled, previewRevision, previewPending, ...state, messages, goals, ...questions, controllerUserId: resolve(roomId, tabs(roomId)),
+            };
+            const participants = connected(roomId);
+            socket.emit('room:snapshot', snapshot);
+            for (const [event, payload] of captured.values()) {
+              if (event === 'session:ended' && payload.sessionId !== snapshot.sessionId) continue;
+              socket.emit(event as keyof ServerToClientEvents, payload as never);
+            }
+            socket.emit('room:joined', {
+              roomId, sessionId: roster.sessionId!, isLurker: lurk, selfSocketId: socket.id,
+              participants: participants.filter((p) => p.userId !== user.id),
+              phase: snapshot.phase, pomodoroState: snapshot.timer,
+            });
+            if (!lurk && (!repeated || status || studyPresence)) {
+              const participant = live.participants.find((p) => p.userId === user.id)!;
+              if (seen) io.to(roomId).emit('participant:updated', { roomId, participant });
+              else socket.to(roomId).emit('participant:joined', { roomId, participant });
+              if (!repeated) {
+                socket.to(roomId).emit('room:user-joined', { roomId, participant: socket.data.participant! });
+                io.to(roomId).emit('room:presence', { roomId, participants });
+              }
+            }
+            publish(roomId, snapshot.controllerUserId);
+            return snapshot;
+          };
+          if (!watchDeps || !watch) return finish(true, 0, false);
+          const snapshot = await watchDeps.preview.inspect(roomId, async (preview, tx) => {
+            await watch.verify(socket, roomId, preview, tx);
+            ensureMember();
+            if (!socket.connected) return;
+            return finish(preview.enabled, preview.revision, preview.pending);
+          });
+          if (snapshot) await watch.reconcile(roomId, socket);
+          ensureMember();
+          return snapshot;
         } finally {
           socket.offAnyOutgoing(changed);
         }
-        const { roster, messages, state, resolve, goals, questions } = result;
-        const before = viewers(roomId);
-        socket.data.sessionId = roster.sessionId;
-        if (!lurk) {
-          const peer = members(roomId).find(({ id, data }) =>
-            id !== socket.id && data.ready && !data.isLurker && data.sessionId === roster.sessionId &&
-            data.participant?.userId === user.id,
-          )?.data.participant;
-          const own = repeated ? socket.data.participant : undefined;
-          // A live peer's missing studyPresence is itself authoritative.
-          setStatus(roomId, user.id,
-            peer ? peer.status : status ?? own?.status ?? 'reading',
-            peer ? peer.studyPresence : studyPresence ?? own?.studyPresence,
-            roster.sessionId,
-          );
-        }
-        socket.data.ready = true;
-        announceViewers(roomId, before);
-        const live = groupTiles(tabs(roomId), roster.stays, roster.roles);
-        const snapshot: RoomSnapshot = {
-          roomId, sessionId: roster.sessionId, groupId: roster.groupId, isLurker: lurk, ...live,
-          ...state, messages, goals, ...questions, controllerUserId: resolve(roomId, tabs(roomId)),
-        };
-        const participants = connected(roomId);
-        socket.emit('room:snapshot', snapshot);
-        for (const [event, payload] of captured.values()) {
-          if (event === 'session:ended' && payload.sessionId !== snapshot.sessionId) continue;
-          socket.emit(event as keyof ServerToClientEvents, payload as never);
-        }
-        socket.emit('room:joined', {
-          roomId, sessionId: roster.sessionId!, isLurker: lurk, selfSocketId: socket.id,
-          participants: participants.filter((p) => p.userId !== user.id),
-          phase: snapshot.phase, pomodoroState: snapshot.timer,
-        });
-        if (!lurk && (!repeated || status || studyPresence)) {
-          const participant = live.participants.find((p) => p.userId === user.id)!;
-          if (seen) io.to(roomId).emit('participant:updated', { roomId, participant });
-          else socket.to(roomId).emit('participant:joined', { roomId, participant });
-          if (!repeated) {
-            socket.to(roomId).emit('room:user-joined', { roomId, participant: socket.data.participant! });
-            io.to(roomId).emit('room:presence', { roomId, participants });
+      } catch (error) {
+        if (visits.get(socket) === visit) {
+          const wasReady = socket.data.ready;
+          const before = wasReady ? viewers(roomId) : 0;
+          detach(socket);
+          if (wasReady) {
+            announceViewers(roomId, before);
+            await updateWatch(roomId);
           }
         }
-        publish(roomId, snapshot.controllerUserId);
-        return snapshot;
-      } catch (error) {
-        if (socket.data.roomId === roomId) detach(socket);
         throw error;
+      } finally {
+        if (!socket.connected && visits.get(socket) === visit && !socket.data.roomId) detach(socket);
       }
     });
 
@@ -355,9 +421,12 @@ export function createSocketHandlers(
 
   return {
     registerSocket, watching, visible, announce, removeSockets, announceClosed, controller, refreshAll,
+    reconcileWatch: updateWatch,
+    isWatchTrace: (socket: RoomSocket) => watchTraces.has(socket),
+    refreshWatch: async () => { await watch?.refresh(); },
     async memberChanged(roomId: string, userId: string) {
       await memberChanged(roomId, userId);
-      await refresh(roomId);
+      await Promise.all([updateWatch(roomId), refresh(roomId)]);
     },
     async timer() {
       for (const row of await pomodoro.complete())

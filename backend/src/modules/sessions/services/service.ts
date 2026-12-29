@@ -229,12 +229,14 @@ export function createSessionService({
   async function socketRoom(roomId: string, userId: string, lurk = false, code?: string) {
     if (!lurk) await sweep(roomId);
     const result = await repo.transaction(async (client, tx) => {
-      const room = await rooms.requireSocketMember(roomId, userId, tx, lurk, code);
-      if (lurk) return { closed: await closeStays(roomId, tx, 'leave', userId), sessionId: null };
-      return { sessionId: await enter(client, tx, roomId, userId, room.title, false) };
+      const { room, passViewer } = await rooms.requireSocketMember(roomId, userId, tx, lurk, code);
+      const revision = room.preview_revision ?? 0;
+      if (lurk) return { closed: passViewer ? undefined : await closeStays(roomId, tx, 'leave', userId),
+        sessionId: null, revision, passViewer };
+      return { sessionId: await enter(client, tx, roomId, userId, room.title, false), revision, passViewer };
     });
     if (result.closed) presence!.announce(roomId, result.closed);
-    return { roomId, sessionId: result.sessionId };
+    return { roomId, sessionId: result.sessionId, revision: result.revision, passViewer: result.passViewer };
   }
 
   async function joinRoomById(userId: string, roomId: string, code?: string, silent = false) {

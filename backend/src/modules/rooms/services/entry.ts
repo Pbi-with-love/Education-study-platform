@@ -15,6 +15,7 @@ export function entryError(denial: ErrorCode) {
   if (denial === 'INVITE_INVALID') return new AppError(denial, 'This invite is no longer valid.', 403);
   if (denial === 'INVITE_REQUIRED')
     return new AppError(denial, 'You need an invite to join this room.', 403);
+  if (denial === 'INVALID_STATE') return new AppError(denial, 'Room preview is disabled.', 403);
   if (denial === 'ROOM_FULL') return new AppError(denial, 'This room is full.', 409);
   if (denial === 'NOT_A_MEMBER') return new AppError(denial, undefined, 403);
   return new AppError(denial);
@@ -41,7 +42,8 @@ export function createEntry({
   }
   async function decideEntry(room: RoomRow | undefined, who: Parameters<typeof policy.canEnter>[1], tx?: Database) {
     const denial = policy.canEnter(room, who);
-    if (room && who.silent && (denial === 'BANNED' || denial === 'INVITE_REQUIRED' || denial === 'INVITE_INVALID')
+    if (room && who.silent && (denial === 'BANNED' || denial === 'INVITE_REQUIRED' ||
+      denial === 'INVITE_INVALID' || denial === 'INVALID_STATE')
         && await hasPass?.(who.userId,room.id,tx))
       return { denial: policy.canEnter(room,{...who,hasPass:true}), passViewer: true };
     return { denial, passViewer: false };
@@ -53,9 +55,9 @@ export function createEntry({
     const room = (await client.preview(roomId)).rows[0];
     const who = await entrant(client, room, userId, code, tx);
     const places = silent ? { inside: false, insideCount: 0 } : await sessions.places(roomId, userId, tx);
-    const { denial } = await decideEntry(room, { ...who, ...places, silent }, tx);
+    const { denial, passViewer } = await decideEntry(room, { ...who, ...places, silent }, tx);
     if (denial) throw entryError(denial);
-    return { room, memberStatus: who.memberStatus };
+    return { room, memberStatus: who.memberStatus, passViewer };
   }
   async function admitMember(userId: string, roomId: string, tx: Database, code?: string, silent = false) {
     const { room } = await checkEntry(userId, roomId, tx, code, silent);
@@ -64,10 +66,13 @@ export function createEntry({
     const host = (await identity.publicProfiles([room.host_user_id], tx)).get(room.host_user_id);
     return mapRoom({ ...room, host_name: nameHost(room.host_user_id, host) });
   }
-  async function silentAccess(roomId: string, userId: string, code?: string) {
-    const room = (await repo.findRoom(roomId)).rows[0];
-    const who = await entrant(repo, room, userId, code);
-    return decideEntry(room, { ...who, silent: true, inside: false, insideCount: 0 });
+  async function silentAccess(roomId: string, userId: string, code?: string, tx?: Database, existingMemberRead = false) {
+    const client = tx ? repo.within(tx) : repo;
+    const room = (await client.findRoom(roomId)).rows[0];
+    const who = await entrant(client, room, userId, code, tx);
+    const mayRead = existingMemberRead && room && (who.memberStatus === 'active' || policy.isHost(room, userId));
+    return decideEntry(mayRead ? { ...room, preview_enabled: true } : room,
+      { ...who, silent: true, inside: false, insideCount: 0 }, tx);
   }
   async function authorize(
     client: ReturnType<RoomRepository['within']>,
@@ -87,7 +92,7 @@ export function createEntry({
     entrant, decideEntry, checkEntry, admitMember, silentAccess, authorize,
     // Without `withPass`, an admin's pass of 055b opens nothing.
     async readAccess(roomId: string, userId: string, code?: string, withPass = true) {
-      const { denial, passViewer } = await silentAccess(roomId,userId,code);
+      const { denial, passViewer } = await silentAccess(roomId, userId, code, undefined, true);
       return !withPass && passViewer ? 'INVITE_REQUIRED' : denial;
     },
     async recheckSocketMember(roomId: string, userId: string, lurk = false, code?: string): Promise<boolean | void> {
@@ -104,9 +109,9 @@ export function createEntry({
       if (access.member_status !== 'active') throw new AppError('NOT_A_MEMBER');
     },
     async requireSocketMember(roomId: string, userId: string, tx: Database, lurk = false, code?: string) {
-      const { memberStatus, room } = await checkEntry(userId, roomId, tx, lurk ? code : undefined, lurk);
+      const { memberStatus, room, passViewer } = await checkEntry(userId, roomId, tx, lurk ? code : undefined, lurk);
       if (!lurk && memberStatus !== 'active') throw new AppError('NOT_A_MEMBER');
-      return room;
+      return { room, passViewer };
     },
   };
 }
