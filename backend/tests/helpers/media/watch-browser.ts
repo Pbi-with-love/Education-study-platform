@@ -79,7 +79,7 @@ export function setupWatchProofBrowser() {
   };
 }
 
-export async function publishWatchProofMedia() {
+export async function publishWatchProofMedia({ seated, watch }: { seated: string[]; watch: string[] }) {
   const { Track } = window.LivekitClient;
   const { localParticipant } = window.watchProofRoom;
   localParticipant.setTrackSubscriptionPermissions(false, []);
@@ -124,7 +124,7 @@ export async function publishWatchProofMedia() {
   });
 
   localParticipant.setTrackSubscriptionPermissions(false, [
-    { participantIdentity: 'seated', allowAll: true },
-    { participantIdentity: 'watch', allowedTrackSids: [mic.trackSid, camera.trackSid] },
+    ...seated.map((participantIdentity) => ({ participantIdentity, allowAll: true })),
+    ...watch.map((participantIdentity) => ({ participantIdentity, allowedTrackSids: [mic.trackSid, camera.trackSid] })),
   ]);
 }
