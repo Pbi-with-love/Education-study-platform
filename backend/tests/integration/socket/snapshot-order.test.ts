@@ -204,7 +204,7 @@ test('two ends within the last read still tell the client that the snapshot sess
 });
 
 test('last read retains all 130 questions and the latest vote in last arrival order', async () => {
-  const room = await setup();
+  const room = await setup(false);
   const { host, guest, ids } = room;
   const { rows } = await db.query<{ id: string }>(`INSERT INTO questions(room_id,session_id,body,is_anonymous)
     SELECT $1,$2,i::text,true FROM generate_series(1,130)i RETURNING id`, [ids.roomId, ids.sessionId]);
