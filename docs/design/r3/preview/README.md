@@ -1,6 +1,8 @@
 # Approved 3D preview (reference)
 
-Snapshot of 2026-12-29: the hall, table, avatars and interface the user approved, plus Shift to walk faster (added afterwards, not yet approved). Skins and new hairstyles are still being designed and are not here.
+Snapshot of 2026-12-29, all approved by the user: hall, table, avatars, interface, Shift to walk faster (1.6 and 2.8 m/s), 8 skins, 12 hairstyles, 12 hair colours.
+
+Known weak spots: black hair reads as dark brown in the warm light, the winter jacket and astronaut suit press about 3 cm into the chair back, the afro has a soft grey fringe from behind.
 
 This is a design prototype with fake data. Use it to compare looks and behaviour, and as the source for the 3D code in step 3 of the [plan](../README.md). Do not import it from the app, and do not edit it. The working copy is `~/Documents/Anh_Tai/nexus-r3-design/`, where the Blender scripts and NOTES.md also live.
 
@@ -11,7 +13,7 @@ This is a design prototype with fake data. Use it to compare looks and behaviour
 | `preview/src/avatar.js`, `outfit.js` | People, clips, clothes |
 | `preview/src/ui.js`, `ui.css` | Interface: rebuild it with the app's React components |
 | `preview/src/cast.json` | Fake tables and people, to be replaced by the API |
-| `glb/` | Models, baked light, palette |
+| `glb/` | Models, baked light, palette. `skin_*` and `hair_*` load only when worn |
 
 Run: `cd preview && npm ci && node serve.mjs 4180`, then http://127.0.0.1:4180/preview/ (port 4173 belongs to the design copy). Checks: `node tests/flow.mjs` (writes pictures to `tmp/`: delete it, do not commit it).
 

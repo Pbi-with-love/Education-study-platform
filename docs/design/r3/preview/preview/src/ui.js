@@ -1,24 +1,26 @@
 // The Study lamp overlay in plain HTML. Fake data, no network. scene.js knows nothing about it; it only calls hooks.on.
 import { icon } from './icons.js';
-import { OPTIONS } from './outfit.js';
+import { OPTIONS, WARD } from './outfit.js';
 const ROOMS = {
   T1: { subject: 'Languages', people: ['Minh', 'Linh', 'Mai'], online: 3, phase: 'Focus', left: '24:38 left', host: 'Minh' }, T2: { subject: 'Languages', people: [], online: 1, phase: 'Focus', left: '12:05 left', host: 'Vy' },
   T3: { subject: 'Languages', people: [], online: 0, phase: 'Not started', left: '', host: 'Ngoc' }, T4: { subject: 'Languages', people: [], online: 1, phase: 'Break', left: '3:40 left', host: 'Tam' },
   T5: { subject: 'Languages', people: [], online: 2, phase: 'Focus', left: '8:12 left', host: 'Hana' }, T6: { subject: 'Languages', people: [], online: 1, phase: 'Focus', left: '31:20 left', host: 'Lan' },
   T7: { subject: 'Languages', people: [], online: 1, phase: 'Focus', left: '17:49 left', host: 'Khoa' }, T8: { subject: 'Any subject', people: [], online: 0, phase: 'Not started', left: '', host: 'Nexus' }
 };
-const LABEL = { skin: 'Skin', face: 'Face', body: 'Body', hair: 'Hair', hairColor: 'Hair colour', top: 'Top', topColor: 'Top colour', bottom: 'Bottoms', bottomColor: 'Bottoms colour', acc: 'Extras' };
-const NAME = { A: 'Bright', B: 'Freckles', C: 'Calm', hair_black: 'Black', hair_brown: 'Brown', hair_chest: 'Chestnut', hair_grey: 'Grey', Wide: 'Wide leg', Vest: 'Shirt and vest', rust: 'Rust', sage: 'Sage', forest: 'Forest', ecru: 'Cream', mustard: 'Mustard', blue: 'Blue', berry: 'Berry', charcoal: 'Charcoal', taupe: 'Taupe', denim: 'Denim', olive: 'Olive' };
-const HEX = { 1: '#F2C6A0', 2: '#E3AC80', 3: '#C58A5E', 4: '#96603F', 5: '#6B4230', hair_black: '#2B2220', hair_brown: '#5B3A29', hair_chest: '#8A5230', hair_grey: '#A9A39B', rust: '#A8452C', sage: '#7E9A5B', forest: '#2C5240', ecru: '#E0CDA9', mustard: '#C99530', blue: '#4F7390', berry: '#8E3547', charcoal: '#45414A', taupe: '#A48F73', denim: '#4C6078', olive: '#6F7048' };
+const LABEL = { skin: 'Skin tone', face: 'Face', body: 'Body', top: 'Top', topColor: 'Top colour', bottom: 'Bottoms', bottomColor: 'Bottoms colour' }, TABS = { skins: 'Skins', clothes: 'Clothes', hair: 'Hair', body: 'Body' };
+const NAME = { A: 'Bright', B: 'Freckles', C: 'Calm', Wide: 'Wide leg', Vest: 'Shirt and vest', rust: 'Rust', sage: 'Sage', forest: 'Forest', ecru: 'Cream', mustard: 'Mustard', blue: 'Blue', berry: 'Berry', charcoal: 'Charcoal', taupe: 'Taupe', denim: 'Denim', olive: 'Olive' };
+const HEX = { 1: '#F2C6A0', 2: '#E3AC80', 3: '#C58A5E', 4: '#96603F', 5: '#6B4230', rust: '#A8452C', sage: '#7E9A5B', forest: '#2C5240', ecru: '#E0CDA9', mustard: '#C99530', blue: '#4F7390', berry: '#8E3547', charcoal: '#45414A', taupe: '#A48F73', denim: '#4C6078', olive: '#6F7048' };
+for (const [k, [name, hex]] of Object.entries(WARD.hairColor)) { NAME[k] = name; HEX[k] = '#' + hex; }
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const btn = (act, label, { kind = 'secondary', ic, cls = '', attrs = '' } = {}) => `<button type="button" class="btn ${kind} ${cls}" data-act="${act}" ${attrs}>${ic ? icon(ic) : ''}<span>${label}</span></button>`;
 const iconBtn = (act, label, ic, cls = '') => `<button type="button" class="btn secondary icon ${cls}" data-act="${act}" aria-label="${label}" title="${label}">${icon(ic)}</button>`;
 
+export const FULL = { w: 208, h: 240, eye: [0, .92, 3.3], look: [0, .755, 0], fov: 30 }; // whole figure, for the outfit cards
 export async function start(S, hooks, q) {
   const app = $('#app'), stage = $('#stage'), C = S.C, still = q.has('still'); let mode = 'hall', selected = null, person = null, panel = null, opener = null, draft = null, calm = null, filter = '', subject = 'All', clock = 24 * 60 + 38, joining = false, room = { t: 'T1', call: false, fold: false, focus: false, mic: false, cam: false, pair: 0, tab: 'People' };
   const media = matchMedia('(prefers-reduced-motion: reduce)'); hooks.reduced = () => calm ?? media.matches;
-  let mine = structuredClone(S.outfit); const pic = {}; for (const n of ['minh', 'linh', 'mai']) pic[n] = S.portrait(C.outfits[n]); pic.an = S.portrait(mine);
-  const face = (n, s = 40) => `<img class="face" src="${pic[n.toLowerCase()] ?? pic.an}" width="${s}" height="${s}" alt="">`, time = () => `${clock / 60 | 0}:${String(clock % 60).padStart(2, '0')}`, count = t => `${ROOMS[t].online} online · up to 6`;
+  let mine = structuredClone(S.outfit); const pic = {}, snap = (n, o) => { pic[n] = S.portrait(o); if (!S.ready(o)) S.need(o).then(() => snap(n, o), () => {}); for (const i of document.querySelectorAll(`img[data-face=${n}]`)) i.src = pic[n]; }; for (const n of ['minh', 'linh', 'mai']) snap(n, C.outfits[n]); snap('an', mine);
+  const face = (n, s = 40) => `<img class="face" data-face="${pic[n.toLowerCase()] ? n.toLowerCase() : 'an'}" src="${pic[n.toLowerCase()] ?? pic.an}" width="${s}" height="${s}" alt="">`, time = () => `${clock / 60 | 0}:${String(clock % 60).padStart(2, '0')}`, count = t => `${ROOMS[t].online} online · up to 6`;
 
   stage.insertAdjacentHTML('beforebegin', `
     <div class="hall-ui" id="top">
@@ -73,9 +75,34 @@ export async function start(S, hooks, q) {
   // ---------- avatar editor, live on the avatar in the scene
   let chair = null;
   function pose(p) { chair?.removeFromParent(); chair = null; const me = S.me; if (p === 'sit') { chair = S.hall.chairMesh(); chair.position.copy(me.root.position); chair.rotation.y = me.root.rotation.y; S.scene.add(chair); me.wear({ ...draft, acc: draft.acc.filter(a => a !== 'Backpack') }, ['Prop_Book']); me.play('SitRead', { fade: 0 }); } else { if (draft) me.wear(draft, []); else me.hold([]); if (/^Sit/.test(me.clip)) me.play('Stand', { fade: 0 }); } }
-  const opts = k => OPTIONS[k].map((v, i) => { const on = k === 'acc' ? draft.acc.includes(v) : (draft[k] ?? (k === 'body' ? 'Regular' : OPTIONS[k][0])) === v, sw = HEX[v] && k !== 'acc', name = k === 'skin' ? `Tone ${v}` : NAME[v] ?? v; return `<label class="${sw ? 'swatch' : 'opt'}" ${sw ? `title="${name}"` : ''}><input type="${k === 'acc' ? 'checkbox' : 'radio'}" name="${k}" value="${v}" ${on ? 'checked' : ''}><span ${sw ? `style="--c:${HEX[v]}"` : ''}>${sw ? `<span class="sr">${name}</span>` : name}</span></label>`; }).join('');
-  PANELS.edit = () => head('Edit avatar', 'People in rooms you join see this outfit.') + `<div class="edit"><fieldset><legend>Preview</legend><div class="opts"><label class="opt"><input type="radio" name="pose" value="stand" checked><span>Standing</span></label><label class="opt"><input type="radio" name="pose" value="sit"><span>Sitting</span></label></div></fieldset>${Object.keys(LABEL).map(k => `<fieldset><legend>${LABEL[k]}</legend><div class="opts">${opts(k)}</div></fieldset>`).join('')}</div><footer>${btn('save', 'Save', { kind: 'default', cls: 'lg' })}${btn('cancel', 'Cancel', { cls: 'lg' })}</footer>`;
-  function edit() { draft = structuredClone(mine); draft.acc ??= []; const o = opener; open('edit'); opener = o; S.go('face'); }
+  const nameOf = (k, v) => k === 'skin' ? `Tone ${v}` : NAME[v] ?? v, now = k => draft[k] ?? { body: 'Regular', hairColor: 'hair_black', face: 'A' }[k];
+  const choice = (k, v, on, { type = 'radio', off = false, dot = HEX[v] && k !== 'acc', name = nameOf(k, v) } = {}) => `<label class="${dot ? 'swatch' : 'opt'}" ${dot ? `title="${name}"` : ''}><input type="${type}" name="${k}" value="${v}" ${on ? 'checked' : ''} ${off ? 'disabled' : ''}><span ${dot ? `style="--c:${HEX[v]}"` : ''}>${dot ? `<span class="sr">${name}</span>` : name}</span></label>`;
+  const group = (legend, body, id = '') => `<fieldset ${id ? `data-g="${id}"` : ''}><legend>${legend}</legend>${body}</fieldset>`, chosen = (k, v) => HEX[v] ? ` <span class="is">${nameOf(k, v)}</span>` : '';
+  const opts = k => group(LABEL[k] + chosen(k, now(k)), `<div class="opts">${OPTIONS[k].map(v => choice(k, v, now(k) === v)).join('')}</div>`, k);
+  const card = (k, v, on, src, name) => `<label class="pick"><input type="radio" name="${k}" value="${v}" ${on ? 'checked' : ''}><span><img src="${src}" width="104" height="${k === 'set' ? 120 : 104}" alt="" loading="lazy">${name}</span></label>`;
+  let tab = 'skins', own = '', good = null, turn = 0;
+  const tones = (k, none) => ['Natural', 'Bold'].map((g, i) => `${none && !i ? `<div class="opts">${choice(k, '', !draft[k], { name: 'None' })}</div>` : ''}<div class="opts" role="group" aria-label="${g} colours">${OPTIONS.hairColor.filter(v => WARD.hairColor[v][3] === g).map(v => choice(k, v, (k === 'tips' ? draft.tips : now(k)) === v)).join('')}</div>`).join('');
+  const TAB = {
+    skins: () => { const J = WARD.sets[draft.set]; return group('Full outfits', `<div class="picks">${card('set', '', !J, own, 'My clothes')}${Object.entries(WARD.sets).map(([k, v]) => card('set', k, draft.set === k, `thumbs/skin_${k}_${draft.set === k ? draft.way ?? 0 : 0}.webp`, v.name)).join('')}</div>`)
+      + (J ? `<div class="more"><p><b>${J.name}</b> ${J.note}.${J.why ? ' ' + J.why : ''}</p>${J.cuts ? group('Style', `<div class="opts">${J.cuts.map(([n], i) => choice('cut', i, (draft.cut ?? 0) === i, { dot: false, name: n })).join('')}</div>`) : ''}${group('Colour', `<div class="opts">${J.ways.map(([n, , hex], i) => choice('way', i, (draft.way ?? 0) === i, { dot: false, name: `<i style="--c:#${hex}"></i>${n}` })).join('')}</div>`)}</div>` : ''); },
+    clothes: () => { const J = WARD.sets[draft.set]; return (J ? `<p class="note">You are wearing ${J.name}. Pick a top or bottoms to go back to your own clothes.</p>` : '') + ['top', 'topColor', 'bottom', 'bottomColor'].map(opts).join('') + group('Extras', `<div class="opts">${OPTIONS.acc.map(v => choice('acc', v, draft.acc.includes(v) && !J?.off.includes(v), { type: 'checkbox', off: J?.off.includes(v) })).join('')}</div>${J?.why ? `<p class="note">${J.why}</p>` : ''}`); },
+    hair: () => group('Hairstyle', `<div class="picks">${OPTIONS.hair.map(v => card('hair', v, draft.hair === v, `thumbs/hair_${v}.webp`, WARD.hair[v])).join('')}</div>`) + group('Hair colour' + chosen('hairColor', now('hairColor')), tones('hairColor')) + group('Dyed tips' + (draft.tips ? chosen('tips', draft.tips) : ''), tones('tips', true)),
+    body: () => ['skin', 'face', 'body'].map(opts).join('')
+  };
+  PANELS.edit = () => head('Edit avatar', 'People in rooms you join see this outfit.') + `<div class="edit"><fieldset><legend>Preview</legend><div class="opts"><label class="opt"><input type="radio" name="pose" value="stand" checked><span>Standing</span></label><label class="opt"><input type="radio" name="pose" value="sit"><span>Sitting</span></label></div></fieldset><div class="tabs"><div class="seg" role="group" aria-label="What to change">${Object.entries(TABS).map(([k, n]) => `<button type="button" data-act="edittab" data-s="${k}" aria-pressed="${k === tab}">${n}</button>`).join('')}</div></div><div id="edittab" class="edit">${TAB[tab]()}</div></div><footer>${btn('save', 'Save', { kind: 'default', cls: 'lg' })}${btn('cancel', 'Cancel', { cls: 'lg' })}</footer>`;
+  function repaint() { // draws the tab again and keeps focus and scroll where they were
+    const f = document.activeElement, key = f?.closest?.('#edittab') && f.name ? `#edittab [name=${f.name}][value="${f.value}"]` : null, p = $('#panel'), y = p.scrollTop; $('#edittab').innerHTML = TAB[tab](); for (const b of $$('[data-act=edittab]')) b.setAttribute('aria-pressed', b.dataset.s === tab); p.scrollTop = y; if (key) $(key)?.focus({ preventScroll: true });
+  }
+  const sitting = () => $('[name=pose]:checked')?.value === 'sit', shownDraft = () => sitting() ? { ...draft, acc: draft.acc.filter(a => a !== 'Backpack') } : draft;
+  async function tryOn() { // the last outfit stays on until the new files are here; if they never come, it stays for good
+    const mineTurn = ++turn; clearTimeout(tryOn.slow); tryOn.slow = setTimeout(() => say('Getting that look ready.', 0), 400); const ok = await S.wear(shownDraft()); if (mineTurn !== turn) return ok; clearTimeout(tryOn.slow); if (/^(Getting that|That) look/.test($('#toast').textContent)) quiet(); if (!draft) return ok;
+    if (ok) good = structuredClone(draft); else { draft = structuredClone(good); S.wear(shownDraft()); repaint(); say('That look could not be loaded, so you kept the last one. Check your connection and try again.', 7000); } return ok;
+  }
+  function change(k, v) {
+    if (k === 'acc') draft.acc = [...$$('[name=acc]:checked').map(x => x.value), ...draft.acc.filter(a => WARD.sets[draft.set]?.off.includes(a))]; else if (k === 'set') { draft.set = v || undefined; draft.way = draft.cut = 0; } else if (k === 'tips') draft.tips = v || undefined; else draft[k] = ['skin', 'way', 'cut'].includes(k) ? +v : v;
+    if (/^(top|bottom)/.test(k)) draft.set = undefined; repaint(); if (k === 'set' && v) $('.more').scrollIntoView({ block: 'nearest' }); return tryOn();
+  }
+  function edit() { draft = structuredClone(mine); draft.acc ??= []; good = structuredClone(draft); own = S.portrait({ ...draft, set: undefined }, FULL); const o = opener; open('edit'); opener = o; S.go('face'); }
   // ---------- search
   function hideResults() { $('#results').hidden = true; $('#find').setAttribute('aria-expanded', 'false'); }
   function results(v) {
@@ -110,7 +137,8 @@ export async function start(S, hooks, q) {
   const deep = () => { room.focus = true; room.call = room.mic = room.cam = false; close(false); refresh(); say('Deep focus is on. Mic and camera are off.'); };
   const ACT = {
     nav: () => open('nav'), friends: () => open('friends'), avatar: () => open('avatar'), edit, plan: () => open('plan'), chat: () => open('chat'), more: () => open('more'), view: () => open('view'), close: () => close(), cancel: () => { const d = draft; draft = null; if (d) { pose('stand'); S.wear(mine); } close(); S.go('hall'); },
-    save: () => { mine = { ...draft }; pose('stand'); S.me.play('Stand', { fade: 0 }); S.wear(mine); draft = null; pic.an = S.portrait(mine); $('.portrait').innerHTML = face('an', 44); close(); S.go('hall'); say('Avatar saved.'); },
+    save: async () => { if (!S.ready(draft) && !await tryOn()) return; if (!draft) return; mine = structuredClone(draft); pose('stand'); S.me.play('Stand', { fade: 0 }); S.wear(mine); draft = null; snap('an', mine); close(); S.go('hall'); say('Avatar saved.'); },
+    edittab: b => { tab = b.dataset.s; repaint(); $('#panel').scrollTop = Math.min($('#panel').scrollTop, $('.tabs').offsetTop); },
     quick: () => { selected = 'T8'; person = null; open('preview'); }, list: () => { close(false); opener = null; show('list'); }, '3d': () => { close(false); opener = null; show('hall'); }, '2d': () => { close(false); show('room2d'); }, '3dtable': () => { close(false); show('table'); },
     preview: () => { if (selected) open('preview'); }, goto: e => { const o = opener; selected = e.dataset.t; person = e.dataset.p ?? null; if (panel) { close(false); opener = o; } $('#find').value = ''; open('preview', $('#find')); }, sit, watch: () => { close(); say('The host can see your name. You can hear audio and see cameras only. Watching is not part of this preview.', 7000); }, later: () => say('This is not part of the preview.'),
     recenter: () => { S.recenter(); if (panel) close(); else stage.focus(); }, left: () => S.turn(.5), rightturn: () => S.turn(-.5), clear: () => { $('#find').value = ''; hideResults(); $('#find').focus(); }, clearlist: () => { filter = ''; subject = 'All'; drawList(); $('#lf').focus(); }, subject: e => { subject = e.dataset.s; drawList(); $(`[data-s="${subject}"]`).focus(); }, tab: e => { room.tab = e.dataset.s; drawRoom(); $(`#flat [data-s="${room.tab}"]`).focus(); },
@@ -118,7 +146,7 @@ export async function start(S, hooks, q) {
     focus: () => room.focus ? (room.focus = false, refresh()) : room.call ? ask('Leave the call and focus?', 'Leave call and focus', deep) : deep(), askyes: () => ask.done(true), askno: () => ask.done(false)
   };
   app.addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (b && !b.disabled) { e.preventDefault(); ACT[b.dataset.act]?.(b); } else if (!e.target.closest('.search')) hideResults(); });
-  app.addEventListener('change', e => { const t = e.target; if (t.id === 'calm') { calm = t.checked; return; } if (t.id === 'vis') { $('#visnote').textContent = t.value === 'Public' ? 'Anyone in Nexus can find my public table.' : 'Only people at my table can see where I am.'; return; } if (panel !== 'edit') return; if (t.name === 'pose') return pose(t.value); if (t.name === 'acc') draft.acc = $$('[name=acc]:checked').map(x => x.value); else draft[t.name] = t.name === 'skin' ? +t.value : t.value; const sitting = $('[name=pose]:checked').value === 'sit'; S.wear(sitting ? { ...draft, acc: draft.acc.filter(a => a !== 'Backpack') } : draft); });
+  app.addEventListener('change', e => { const t = e.target; if (t.id === 'calm') { calm = t.checked; return; } if (t.id === 'vis') { $('#visnote').textContent = t.value === 'Public' ? 'Anyone in Nexus can find my public table.' : 'Only people at my table can see where I am.'; return; } if (panel !== 'edit') return; if (t.name === 'pose') return pose(t.value); change(t.name, t.value); });
   app.addEventListener('input', e => { if (e.target.id === 'find') results(e.target.value); if (e.target.id === 'lf') { filter = e.target.value; drawList(); } if (e.target.id === 'ff') $$('#panel [data-n]').forEach(l => { l.hidden = !l.dataset.n.includes(e.target.value.toLowerCase()); }); });
   $('.search').addEventListener('submit', e => { e.preventDefault(); $('#results .hit')?.click(); });
   // ---------- keyboard
@@ -127,7 +155,7 @@ export async function start(S, hooks, q) {
   addEventListener('keydown', e => {
     if (e.key === 'Escape') { if (ask.done) return ask.done(false); if (!$('#results').hidden) return ACT.clear(); if (panel) return panel === 'edit' ? ACT.cancel() : close(); S.halt(); S.keys.clear(); return; }
     if (ask.done && e.key === 'Tab') { const b = $$('#ask button'), i = b.indexOf(document.activeElement); e.preventDefault(); b[(i + (e.shiftKey ? b.length - 1 : 1)) % b.length].focus(); return; } if (typing(e) || e.metaKey || e.ctrlKey || e.altKey || mode !== 'hall') return;
-    if (e.key === '/') { e.preventDefault(); $('#find').focus(); return; } if (![stage, document.body].includes(document.activeElement)) return; const k = KEY[e.code]; if (k) { e.preventDefault(); S.keys.add(k); } shift(e); if (!k && e.code === 'KeyE' && selected && !joining) { e.preventDefault(); open('preview', stage); }
+    if (e.key === '/') { e.preventDefault(); $('#find').focus(); return; } if (document.activeElement.closest('input, textarea, select, #panel, #ask, #results')) return; const k = KEY[e.code]; if (k) { e.preventDefault(); S.keys.add(k); } shift(e); if (!k && e.code === 'KeyE' && selected && !joining) { e.preventDefault(); open('preview', stage); }
   });
   addEventListener('keyup', e => { const k = KEY[e.code]; if (k) S.keys.delete(k); shift(e); }); addEventListener('blur', () => S.keys.clear()); stage.addEventListener('blur', () => S.keys.clear());
   // ---------- pointer: tap walks or picks, drag turns

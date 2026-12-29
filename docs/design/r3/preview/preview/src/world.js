@@ -29,8 +29,11 @@ export function probed(mat, rim = 0) {
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform vec3 uProbe;\n#ifdef USE_INSTANCING\nattribute vec3 aProbe;\n#endif\nvarying vec3 vProbe;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvProbe = uProbe;\n#ifdef USE_INSTANCING\nvProbe *= aProbe;\n#endif');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vProbe;')
-      .replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>\nirradiance *= vProbe * vec3(${LIGHT.amb}); radiance *= vProbe;`);
-    if (rim) s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', `outgoingLight += vProbe * (diffuseColor.rgb * .7 + .06) * vec3(1., .86, .66) * ${rim.toFixed(2)} * pow(1. - saturate(dot(normalize(vViewPosition), normal)), 2.5);\n#include <opaque_fragment>`);
+      .replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>\nirradiance *= vProbe * vec3(${LIGHT.amb}); radiance *= vProbe${rim ? ' * (gl_FrontFacing ? 1. : 1. - .75 * vCloth)' : ''};`); // the inside of a skirt mirrors little of the room and has no bright edge
+    if (rim) { s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float cloth;\nvarying float vCloth;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvCloth = cloth;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vCloth;'); } // 1 on skins, 0 on everything else
+    // a smoothed normal may point away from the viewer near an outline; mirrored back, it no longer lights up as a pale patch
+    if (rim) s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n{ vec3 v = normalize(vViewPosition); normal = normalize(normal - 2. * min(0., dot(normal, v)) * v); }');
+    if (rim) s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', `outgoingLight += (gl_FrontFacing ? 1. : 1. - vCloth) * vProbe * (diffuseColor.rgb * .7 + .06) * vec3(1., .86, .66) * ${rim.toFixed(2)} * pow(1. - saturate(dot(normalize(vViewPosition), normal)), 2.5);\n#include <opaque_fragment>`);
   };
   m.customProgramCacheKey = () => 'probed' + rim; return m;
 }
