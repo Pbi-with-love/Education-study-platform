@@ -197,3 +197,13 @@ export async function runMediaLifecycle(): Promise<LifecycleEvidence> {
     return result;
   });
 }
+
+export function bindMediaGrant(_current: MediaGrant | undefined, _expected: MediaGrant,
+  _participant: { identity: string; sid: string }): MediaGrant | undefined {
+  throw new Error('Pre-issued fixture binding is missing');
+}
+
+export async function completeMediaGrant(_current: () => boolean, _enable: () => Promise<void>,
+  _compensate: () => Promise<void>): Promise<boolean> {
+  throw new Error('Post-update grant recheck is missing');
+}

@@ -166,3 +166,17 @@ export async function runServerRoutingProof(): Promise<{ singleRoom: Pair; selec
   });
   return { singleRoom: single.initial, selected };
 }
+
+interface MediaProgress {
+  audioBytes: number | null;
+  videoBytes: number | null;
+  videoFrames: number | null;
+}
+
+export function hasFreshMedia(_before: MediaProgress, _after: MediaProgress): boolean {
+  throw new Error('Per-phase media progression is missing');
+}
+
+export function isSameSdkReconnect(_before: string, _after: string, _events: string[]): boolean {
+  throw new Error('SDK reconnect verification is missing');
+}
