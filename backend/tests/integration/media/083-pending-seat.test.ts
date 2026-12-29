@@ -22,7 +22,7 @@ test('pending HTTP seat excludes Watch in another room over HTTP and sockets unt
   expect((await join(b.id, true).expect(409)).body.code).toBe('INVALID_STATE');
   expect(await enter(b.id, true)).toMatchObject({ code: 'INVALID_STATE' });
   await api.get(path(b.id) + '/preview').set(guest.auth).expect(200);
-  await api.post(path(a.id) + '/leave').set(guest.auth).expect(200);
+  await api.post(path(a.id) + '/leave').set(guest.auth).send({ sessionId: a.activeSessionId }).expect(200);
   await join(b.id, true).expect(200);
   expect(await enter(b.id, true)).toMatchObject({ ok: true, data: { isLurker: true } });
   expect((await db.query('SELECT 1 FROM session_participants WHERE session_id=$1 AND user_id=$2',
