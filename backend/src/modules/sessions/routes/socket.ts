@@ -390,7 +390,9 @@ export function createSocketHandlers(
           socket.offAnyOutgoing(changed);
         }
       } catch (error) {
-        if (visits.get(socket) === visit) {
+        // The disconnect command follows queued writes from an already admitted seated tab.
+        const draining = repeated && !lurk && !socket.connected && !socket.data.revoked;
+        if (visits.get(socket) === visit && !draining) {
           const wasReady = socket.data.ready;
           const before = wasReady ? viewers(roomId) : 0;
           detach(socket);
