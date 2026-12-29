@@ -7,7 +7,7 @@ import { AccessToken, RoomServiceClient } from 'livekit-server-sdk';
 import type { VideoGrant } from 'livekit-server-sdk';
 import { chromium } from 'playwright';
 import type { Browser, Page } from 'playwright';
-import { setupWatchProofBrowser } from './watch-browser.ts';
+import { setupSyntheticProofMedia, setupWatchProofBrowser } from './watch-browser.ts';
 
 const url = 'http://127.0.0.1:7880';
 const apiKey = 'devkey';
@@ -42,6 +42,7 @@ async function connect(browser: Browser, roomName: string, identity: string, per
   await page.goto(url);
   await page.addScriptTag({ path: require.resolve('livekit-client') });
   await page.evaluate(setupWatchProofBrowser);
+  await page.evaluate(setupSyntheticProofMedia);
   const credential = new AccessToken(apiKey, apiSecret, { identity });
   credential.addGrant({
     canSubscribe: false, canPublish: false, canPublishData: false, ...permissions,
@@ -57,7 +58,9 @@ async function connect(browser: Browser, roomName: string, identity: string, per
   return page;
 }
 
-interface LocalMediaRoom {
+export interface LocalMediaRoom {
+  name: string;
+  provision: (name: string) => Promise<LocalMediaRoom>;
   service: RoomServiceClient;
   join: (identity: string, permissions?: Parameters<typeof connect>[3]) => Promise<Page>;
   versions: { sfu: string; browser: string; jsSdk: string; serverSdk: string };
@@ -73,22 +76,25 @@ export async function withLocalMediaRoom<T>(roomName: string, run: (room: LocalM
   const exited = new Promise<void>((resolve) => sfu.once('close', resolve));
   const service = new RoomServiceClient(url, apiKey, apiSecret);
   let browser: Browser | undefined;
-  let roomCreated = false;
+  const rooms: string[] = [];
   try {
     await waitForLocalSfu(sfu);
-    await service.createRoom({ name: roomName });
-    roomCreated = true;
     browser = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required', '--mute-audio'] });
     const activeBrowser = browser;
-    return await run({
-      service,
-      join: (identity, permissions) => connect(activeBrowser, roomName, identity, permissions),
-      versions: {
-        sfu: version, browser: browser.version(),
-        jsSdk: packageVersion('livekit-client'),
-        serverSdk: packageVersion('livekit-server-sdk'),
-      },
-    });
+    const versions = {
+      sfu: version, browser: browser.version(),
+      jsSdk: packageVersion('livekit-client'),
+      serverSdk: packageVersion('livekit-server-sdk'),
+    };
+    async function provision(name: string): Promise<LocalMediaRoom> {
+      await service.createRoom({ name });
+      rooms.push(name);
+      return {
+        name, provision, service, versions,
+        join: (identity, permissions) => connect(activeBrowser, name, identity, permissions),
+      };
+    }
+    return await run(await provision(roomName));
   } finally {
     try {
       if (browser) {
@@ -100,7 +106,7 @@ export async function withLocalMediaRoom<T>(roomName: string, run: (room: LocalM
       }
     } finally {
       try {
-        if (roomCreated) await service.deleteRoom(roomName);
+        await Promise.all(rooms.map((name) => service.deleteRoom(name)));
       } finally {
         const deadline = globalThis.setTimeout(() => sfu.kill('SIGKILL'), 2000);
         sfu.kill('SIGTERM');

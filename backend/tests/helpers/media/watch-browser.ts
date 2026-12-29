@@ -9,13 +9,16 @@ interface SourceEvidence {
   permission: string;
 }
 
-export type ReceiverEvidence = Record<'microphone' | 'camera' | 'screen', SourceEvidence>;
+export type SyntheticSource = 'microphone' | 'camera' | 'screen';
+export type ReceiverEvidence = Record<SyntheticSource, SourceEvidence>;
 
 declare global {
   interface Window {
     LivekitClient: typeof import('livekit-client');
     watchProofRoom: Room;
     sampleWatchProof: () => Promise<ReceiverEvidence>;
+    publishSyntheticProofMedia: (sources: SyntheticSource[], restarted?: boolean) => Promise<Partial<Record<SyntheticSource, string>>>;
+    stopSyntheticScreen: () => Promise<void>;
   }
 }
 
@@ -79,20 +82,28 @@ export function setupWatchProofBrowser() {
   };
 }
 
-export async function publishWatchProofMedia({ seated, watch }: { seated: string[]; watch: string[] }) {
+export function setupSyntheticProofMedia() {
   const { Track } = window.LivekitClient;
   const { localParticipant } = window.watchProofRoom;
-  localParticipant.setTrackSubscriptionPermissions(false, []);
+  let screenTimer: number | undefined;
 
-  const audio = new AudioContext();
-  await audio.resume();
-  const oscillator = audio.createOscillator();
-  const gain = audio.createGain();
-  const output = audio.createMediaStreamDestination();
-  oscillator.connect(gain).connect(output);
-  oscillator.start();
+  const tone = async () => {
+    const audio = new AudioContext();
+    await audio.resume();
+    const oscillator = audio.createOscillator();
+    const gain = audio.createGain();
+    const output = audio.createMediaStreamDestination();
+    oscillator.connect(gain).connect(output);
+    oscillator.start();
+    window.setInterval(() => {
+      const nextFrequency = oscillator.frequency.value === 440 ? 660 : 440;
+      oscillator.frequency.setValueAtTime(nextFrequency, audio.currentTime);
+      gain.gain.setValueAtTime(nextFrequency === 440 ? 0.1 : 0.25, audio.currentTime);
+    }, 120);
+    return output.stream.getAudioTracks()[0];
+  };
 
-  const video = (colors: string[]) => {
+  const colorCards = (colors: string[]) => {
     const canvas = document.createElement('canvas');
     canvas.width = 160;
     canvas.height = 120;
@@ -103,28 +114,44 @@ export async function publishWatchProofMedia({ seated, watch }: { seated: string
       pixels.fillRect(0, 0, canvas.width, canvas.height);
     };
     draw();
-    window.setInterval(draw, 120);
-    return canvas.captureStream(12).getVideoTracks()[0];
+    return { track: canvas.captureStream(12).getVideoTracks()[0], timer: window.setInterval(draw, 120) };
   };
 
-  window.setInterval(() => {
-    const nextFrequency = oscillator.frequency.value === 440 ? 660 : 440;
-    oscillator.frequency.setValueAtTime(nextFrequency, audio.currentTime);
-    gain.gain.setValueAtTime(nextFrequency === 440 ? 0.1 : 0.25, audio.currentTime);
-  }, 120);
+  window.publishSyntheticProofMedia = async (sources, restarted = false) => {
+    const published: Partial<Record<SyntheticSource, string>> = {};
+    for (const source of sources) {
+      if (source === 'microphone') {
+        published.microphone = (await localParticipant.publishTrack(await tone(), { source: Track.Source.Microphone })).trackSid;
+        continue;
+      }
+      const colors = source === 'camera' ? ['#ff0000', '#00ff00']
+        : restarted ? ['#ff00ff', '#00ffff'] : ['#0000ff', '#ffff00'];
+      const { track, timer } = colorCards(colors);
+      if (source === 'screen') screenTimer = timer;
+      const publication = await localParticipant.publishTrack(track, {
+        source: source === 'screen' ? Track.Source.ScreenShare : Track.Source.Camera, simulcast: false,
+      });
+      published[source] = publication.trackSid;
+    }
+    return published;
+  };
 
-  const mic = await localParticipant.publishTrack(output.stream.getAudioTracks()[0], {
-    source: Track.Source.Microphone,
-  });
-  const camera = await localParticipant.publishTrack(video(['#ff0000', '#00ff00']), {
-    source: Track.Source.Camera, simulcast: false,
-  });
-  await localParticipant.publishTrack(video(['#0000ff', '#ffff00']), {
-    source: Track.Source.ScreenShare, simulcast: false,
-  });
+  window.stopSyntheticScreen = async () => {
+    const screen = localParticipant.getTrackPublication(Track.Source.ScreenShare)?.track;
+    if (!screen) throw new Error('Synthetic screen is not published');
+    await localParticipant.unpublishTrack(screen, true);
+    window.clearInterval(screenTimer);
+  };
+}
 
+export async function publishWatchProofMedia({ seated, watch }: { seated: string[]; watch: string[] }) {
+  const { localParticipant } = window.watchProofRoom;
+  localParticipant.setTrackSubscriptionPermissions(false, []);
+  const tracks = await window.publishSyntheticProofMedia(['microphone', 'camera', 'screen']);
+  if (!tracks.microphone || !tracks.camera) throw new Error('Synthetic mic or camera did not publish');
+  const allowedTrackSids = [tracks.microphone, tracks.camera];
   localParticipant.setTrackSubscriptionPermissions(false, [
     ...seated.map((participantIdentity) => ({ participantIdentity, allowAll: true })),
-    ...watch.map((participantIdentity) => ({ participantIdentity, allowedTrackSids: [mic.trackSid, camera.trackSid] })),
+    ...watch.map((participantIdentity) => ({ participantIdentity, allowedTrackSids })),
   ]);
 }
