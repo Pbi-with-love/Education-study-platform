@@ -32,6 +32,7 @@ test('every command enforces payload, room and role before effects', async () =>
     'goal:set': [{ ...room, goals: [{ text: 'a' }] }, 'member'],
     'goal:toggle': [{ ...room, goalId: crypto.randomUUID() as string, done: true }, 'member'],
     'room:close': [room, 'host'],
+    'room:preview:set': [{ ...room, requestId: crypto.randomUUID(), enabled: false }, 'host'],
     'room:phase:set': [{ ...room, phase: 'SOLUTION' }, 'controller'],
     'pomodoro:start': [ids, 'controller'],
     'pomodoro:pause': [room, 'controller'],
@@ -121,6 +122,10 @@ test('every command enforces payload, room and role before effects', async () =>
     for (const event of Object.keys(rows) as Event[]) {
       const [payload, level] = rows[event];
       if (event === 'room:join' || level === 'controller' || level === 'host' || (lurk && level === 'member')) continue;
+      if (lurk && (event.startsWith('webrtc:') || event.startsWith('screen-share:'))) {
+        expect(await guest.timeout(2000).emitWithAck(event, payload)).toMatchObject({ code: 'READ_ONLY' });
+        continue;
+      }
       expect(await guest.timeout(2000).emitWithAck(event, payload), event).toEqual(
         event === 'chat:send' ? { ok: true, data: expect.objectContaining({ body: 'hi', clientMessageId: null }) } : { ok: true },
       );

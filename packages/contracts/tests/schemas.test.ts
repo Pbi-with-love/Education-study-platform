@@ -140,6 +140,8 @@ const events = {
   'goal:set': [{ ...room, goals: [{ text: 'a' }] }, { ...room, goals: [{ id: 'bad', text: 'a' }] }],
   'goal:toggle': [{ ...room, goalId: session.sessionId, done: true }, { ...room, goalId: session.sessionId, done: 1 }],
   'room:close': [room, { roomId: '' }],
+  'room:preview:set': [{ ...room, requestId: '4b9cbb1b-fec5-4359-9de3-48f709374505', enabled: false },
+    { ...room, requestId: 'invalid', enabled: false }],
   'room:phase:set': [{ ...room, phase: 'PROBLEM' }, { ...room, phase: 'unknown' }],
   'participant:status': [{ ...room, status: 'reading' }, { ...room, status: 'unknown' }],
   'participant:media': [{ ...room, isMicOn: false, isCameraOn: true }, { ...room, isMicOn: false }],
@@ -249,4 +251,13 @@ test('summary, silent socket invite and explore queries', () => {
   expect(roomsQuerySchema.parse({ ...filters, q: ' a ', page: '100' })).toEqual({ ...filters, q: 'a', page: 100 });
   expect(roomsQuerySchema.parse({})).toEqual({ page: 1 });
   expect(roomsQuerySchema.safeParse({ page: '101' }).success).toBe(false);
+});
+
+
+test('preview commands require a UUID and boolean and refuse unknown fields', () => {
+  const schema = clientEventSchemas['room:preview:set'];
+  const valid = { ...room, requestId: '4b9cbb1b-fec5-4359-9de3-48f709374505', enabled: true };
+  for (const input of [{ ...valid, hostUserId: room.roomId }, { ...valid, enabled: 'true' },
+    { ...valid, requestId: undefined }, { ...valid, requestId: 'ffffffff-ffff-ffff-ffff-ffffffffffff' }])
+    expect(schema.safeParse(input).success).toBe(false);
 });

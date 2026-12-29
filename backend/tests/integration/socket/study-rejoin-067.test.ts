@@ -124,6 +124,7 @@ test('solo recovery ignores lurkers, other rooms and users and keeps repeat and 
 
   const lurker = await connect(account.token);
   expect(await send(lurker, 'room:join', { ...ids, lurk: true, ...unrelated })).toMatchObject({ ok: true });
+  await lurker.emitWithAck('room:leave', ids);
   const tab = await connect(account.token);
   const join = async (extra = {}) => {
     const ack = await send(tab, 'room:join', { ...ids, ...extra });

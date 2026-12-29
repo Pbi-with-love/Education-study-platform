@@ -95,6 +95,8 @@ test('only the last visible tab can leave', async () => {
 test('one statement renews every visible room, skips viewers and failure prevents sweeping', async () => {
   const a = await fixture();
   const b = await fixture();
+  await ask(a.guest, 'room:join', a.ids);
+  await ask(a.guest, 'room:leave', a.ids);
   await ask(a.guest, 'room:join', { ...a.ids, lurk: true });
   const viewer = (await stays(a.ids.roomId))[1];
   expect(viewer.left_at).toBeTruthy();

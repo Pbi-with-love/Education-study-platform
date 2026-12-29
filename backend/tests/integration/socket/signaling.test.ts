@@ -1,13 +1,13 @@
 import { test, expect } from 'vitest';
+import { register } from '../../helpers/fixtures.ts';
 import { setup, expectNoEvent, waitFor, connect } from '../../helpers/socket.ts';
 test('only the target receives SDP and ICE', async () => {
   const {
-    account,
     host,
     guest,
     ids: { roomId },
   } = await setup();
-  const observer = await connect(account.token);
+  const observer = await connect((await register()).token);
   observer.emit('room:join', { roomId, sessionId: crypto.randomUUID(), lurk: true });
   await waitFor(observer, 'room:joined');
   for (const prefix of ['webrtc', 'screen-share'])

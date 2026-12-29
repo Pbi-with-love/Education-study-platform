@@ -142,7 +142,7 @@ test('invalid input emits nothing and leaves the previous presence intact', asyn
   expect(latest.data.participants).toContainEqual(expect.objectContaining({ userId: account.user.id, status: 'reading', studyPresence }));
 });
 
-test('a same-member lurker cannot set presence on join or status update', async () => {
+test('a same-member tab cannot switch to Watch or overwrite seated presence', async () => {
   const { account, host, guest, ids } = await setup();
   const studyPresence = { availability: 'break' };
   await announceReadingStatus(host, guest, ids, account.user.id, studyPresence);
@@ -151,9 +151,9 @@ test('a same-member lurker cannot set presence on join or status update', async 
   guest.on('participant:updated', changed).on('participant:status', changed);
   const attempt = { ...ids, status: 'stuck', studyPresence: { availability: 'need_help' } };
   const joined = await send(tab, 'room:join', { ...attempt, lurk: true });
-  expect(await send(tab, 'participant:status', attempt)).toMatchObject({ ok: false, code: 'READ_ONLY' });
+  expect(await send(tab, 'participant:status', attempt)).toMatchObject({ ok: false, code: 'NOT_IN_ROOM' });
   expect(changed).not.toHaveBeenCalled();
-  expect(joined).toMatchObject({ ok: true, data: { isLurker: true, participants: expect.arrayContaining([
-    expect.objectContaining({ socketId: host.id, studyPresence }),
-  ]) } });
+  expect(joined).toMatchObject({ ok: false, code: 'INVALID_STATE' });
+  const retained = await send(host, 'room:join', ids);
+  expect(retained.data.participants).toContainEqual(expect.objectContaining({ socketId: host.id, studyPresence }));
 });

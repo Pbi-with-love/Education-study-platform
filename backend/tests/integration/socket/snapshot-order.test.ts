@@ -4,7 +4,7 @@ import { db } from '../../helpers/fixtures.ts';
 import { setup, waitFor } from '../../helpers/socket.ts';
 
 test.each(['updates', 'end'])('a blocked snapshot cannot undo delivered %s', async mode => {
-  const { host, guest, ids } = await setup();
+  const { host, guest, ids } = await setup(false);
   const send = (event: string, data = {}) => host.timeout(5000).emitWithAck(event, { ...ids, ...data });
   await guest.timeout(5000).emitWithAck('room:join', { ...ids, lurk: true });
   await send('goal:set', { goals: [{ text: 'old' }] });
@@ -144,7 +144,7 @@ async function interruptThreeReads({ guest, ids }: Awaited<ReturnType<typeof set
 }
 
 test('viewer rejoining across two session ends gets no replay from the ended sessions', async () => {
-  const room = await setup();
+  const room = await setup(false);
   const { host, guest, account, ids } = room;
   const { api } = await import('../../helpers/fixtures.ts');
   const path = '/api/rooms/' + ids.roomId;
@@ -176,7 +176,7 @@ test('viewer rejoining across two session ends gets no replay from the ended ses
 });
 
 test('two ends within the last read still tell the client that the snapshot session ended', async () => {
-  const room = await setup();
+  const room = await setup(false);
   const { host, guest, account, ids } = room;
   const { api } = await import('../../helpers/fixtures.ts');
   const path = '/api/rooms/' + ids.roomId;

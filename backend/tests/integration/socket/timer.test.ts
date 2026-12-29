@@ -185,6 +185,7 @@ test.each(['leave','stale','kick','close','due','paused'])('session end by %s', 
   await api.post(path + '/join').set(member.auth).expect(200);
   const guest = await connect(member.token);
   await r.ask('room:join', {}, guest);
+  await r.ask('room:leave');
   await r.ask('room:join', { lurk: true });
   await r.ask('room:phase:set', { phase: 'SOLUTION' });
   await r.command('start');
@@ -222,6 +223,7 @@ test.each(['leave','stale','kick','close','due','paused'])('session end by %s', 
     expect(phases).toEqual([{ roomId: r.roomId, phase: 'PROBLEM' }]);
     for (const event of ['room:phase:set','pomodoro:start'])
       expect(await r.ask(event, { phase: 'SOLUTION' })).toMatchObject({ code: 'INVALID_STATE' });
+    await r.ask('room:leave');
     expect((await r.ask('room:join')).data).toMatchObject({ phase: 'PROBLEM', timer: null });
   }
 });
