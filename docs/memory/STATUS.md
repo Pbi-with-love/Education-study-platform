@@ -3,7 +3,7 @@
 Topic: Education Online
 
 ## R3 step 2 · Astra lead · 2026-12-29
-**083 in progress.** Sol ctx_48f02dffaa63 in ../083-be-watch, branch sol-083-approved, red caf2b0f. Orca reported a worker credit limit with reset 2026-12-29 20:45:46 UTC and no scheduled resume. A later escalation reported five cases passing and the controller fixture blocked. Astra sent msg_99bf76ba8937 permitting only fixture timing setup after both host sockets leave, matching the two-minute grace in CONTRACTS.md line 374. Require a separate fixture commit, all assertions preserved, Terra verification and fresh review. Check actual dispatch state before retrying. No merge.
+**083 in progress.** Sol ctx_48f02dffaa63 resumed after the credit alert, red caf2b0f, controller grace fixture 8dd43cc. Full backend run exposed two old fixtures mixing Sit and Watch. Astra msg_779395f51e61 approved setup-only changes for the timer start vs last leave race and the 130-question replay. Preserve all assertions and both DB contenders. Require isolated fixture diff, full serial rerun, Terra and fresh review. No merge.
 
 User requested continuous work and a single consolidated review. Proceed with isolated 083 Watch implementation on the approved contract while 082 remains open. Retain the dependency for integration. One heavy job at a time, Terra verification and fresh Astra review per candidate. Continue approved independent work without waiting for user review between specs.
 
