@@ -28,7 +28,7 @@ Lần đầu, ngay cạnh lối vào có dòng **“Others see an unnamed avatar
     3 online · up to 6 │         │
     [Preview]          │   An    │
                        └─────────┘
-[E] Reading Hall     WASD Move   E Preview   Recenter        [List view]
+[E] Reading Hall     WASD Move   Shift Faster   E Preview   Recenter        [List view]
 ~~~
 
 - **A–B.** Nexus mở điều hướng quen thuộc, bao gồm Dashboard, Rooms và Profile. Tìm theo tên bàn, mô tả hoặc môn. Trong kết quả, tách **Tables** và **Friends**. Từ khóa tìm bạn chỉ lọc trong danh sách được phép xem, không đưa vào URL tìm phòng. Nếu có bàn gần đây hợp lệ, hiện **Rejoin quietly** kèm tên bàn và lời nhắc sẽ hiện tên, tắt mic và camera. Đây là hành động chủ động một chạm, ẩn khi đang trong phòng.
@@ -39,7 +39,7 @@ Lần đầu, ngay cạnh lối vào có dòng **“Others see an unnamed avatar
 
 | Ý định | Chuột và bàn phím | Cảm ứng |
 |---|---|---|
-| Đi, nhìn quanh | Bấm sàn để đi hoặc dùng WASD/phím mũi tên khi vùng 3D có tiêu điểm. Kéo nền để xoay ngang, bấm Recenter để về trục thảm. | Chạm sàn để đi, chạm lại để đổi đích. Vuốt ngang trên cảnh để xoay. Có nút xoay trái, phải và đặt lại góc trong View. |
+| Đi, nhìn quanh | Bấm sàn để đi hoặc dùng WASD/phím mũi tên khi vùng 3D có tiêu điểm. Đi thường 1,6 m/giây, giữ **Shift** để đi nhanh 2,8 m/giây. Kéo nền để xoay ngang, bấm Recenter để về trục thảm. | Chạm sàn để đi, chạm lại để đổi đích. Đẩy cần hết cỡ để đi nhanh. Vuốt ngang trên cảnh để xoay. Có nút xoay trái, phải và đặt lại góc trong View. |
 | Chọn bàn | Bấm biển hoặc ghế mở Preview. Khi đến gần, E mở đúng bàn có biển. Phím / trong cảnh chuyển đến ô tìm. | Chạm biển hoặc ghế mở cùng bản xem trước. Khi đích chồng nhau, hiện tên các bàn gần nhất để chọn. |
 | Dừng và thoát | Esc dừng đi hoặc đóng lớp trên cùng. Tab rời cảnh. Enter chọn kết quả. Không bắt phím khi nhập chữ. | Mở bảng thì dừng đi. Nút Back đóng bảng trước, trả về đúng góc nhìn. Không cần giữ, kéo hay dùng hai ngón để tìm bàn. |
 

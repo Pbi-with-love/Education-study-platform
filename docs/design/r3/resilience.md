@@ -1,5 +1,7 @@
 # Nexus Virtual Library · Giữ phiên học khi máy chủ gặp sự cố
 
+> **Để dành cho bước 5.** Theo [plan bản 2](README.md), bản đầu chạy một máy chủ, không thêm cache Redis và không có hàng đợi vé. Trong bản đầu vẫn áp dụng: dữ liệu nào không được cache (mục 3), tranh ghế (mục 4, bước 1 và 2), hạn nối lại 30 giây, đồng hồ và sự kiện (mục 5), giới hạn pool (mục 6), cách xử lý khi Redis hoặc PostgreSQL lỗi (mục 7).
+
 **Đề xuất để duyệt · 29/12/2026 · Nền R2 tại `2c9da58`**
 
 Phạm vi theo [thiết kế chung](README.md). Các con số dưới đây là giả định để tính tải và mục tiêu thử nghiệm. Chưa đo tải, diễn tập sự cố hay thay đổi hệ thống.

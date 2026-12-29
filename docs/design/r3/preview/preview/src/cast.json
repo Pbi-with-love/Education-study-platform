@@ -1,0 +1,43 @@
+{
+  "views": {
+    "hero":        { "eye": [0.28, -10.62, 1.90], "look": [-0.58, 2.0, 0.60], "fov": 45 },
+    "hero_phone":  { "eye": [0.28, -10.62, 2.05], "look": [-1.30, 0.0, 0.75], "fov": 62 },
+    "table":       { "eye": [0.14, -8.02, 3.02], "look": [-2.68, -5.58, 0.60], "fov": 38.5, "aspect": 1.2 },
+    "table_phone": { "eye": [0.00, -8.60, 3.55], "look": [-2.74, -5.52, 0.62], "fov": 45, "aspect": 0.84 }
+  },
+  "hidePlants": { "table": [[-2.05, -8.22]] },
+  "subject": "Languages",
+  "tables": { "T1": "English Club", "T2": "IELTS Reading", "T3": "French for Two", "T4": "Kanji a Day", "T5": "Spanish Hour", "T6": "Deutsch A2", "T7": "Korean Basics", "T8": "Quiet Table" },
+  "outfits": {
+    "an":   { "skin": 1, "face": "A", "hair": "Tousled", "top": "Sweater", "topColor": "rust", "bottom": "Trousers", "bottomColor": "charcoal", "acc": ["Headphones"] },
+    "minh": { "skin": 2, "face": "C", "hair": "Curly", "top": "Hoodie", "topColor": "sage", "bottom": "Trousers", "bottomColor": "denim", "acc": ["Glasses"] },
+    "mai":  { "skin": 1, "face": "B", "hair": "Bob", "hairColor": "hair_brown", "top": "Vest", "topColor": "forest", "bottom": "Wide", "bottomColor": "taupe", "shoes": "shoe_grey", "body": "Slim" },
+    "linh": { "skin": 4, "face": "A", "hair": "Bun", "top": "Sweater", "topColor": "ecru", "bottom": "Wide", "bottomColor": "charcoal" },
+    "bao":  { "skin": 2, "face": "A", "hair": "Crop", "top": "Cardigan", "topColor": "forest", "bottom": "Trousers", "bottomColor": "charcoal", "acc": ["Beanie"], "body": "Broad" },
+    "hana": { "skin": 5, "face": "B", "hair": "Curly", "top": "Cardigan", "topColor": "mustard", "bottom": "Wide", "bottomColor": "denim", "body": "Broad" },
+    "vy":   { "skin": 3, "face": "A", "hair": "Long", "hairColor": "hair_chest", "top": "Hoodie", "topColor": "blue", "bottom": "Wide", "bottomColor": "charcoal", "shoes": "shoe_grey" },
+    "duc":  { "skin": 1, "face": "C", "hair": "Crop", "top": "Sweater", "topColor": "ecru", "bottom": "Trousers", "bottomColor": "denim", "acc": ["Backpack"], "packColor": "forest" },
+    "ngoc": { "skin": 2, "face": "B", "hair": "Bob", "top": "Cardigan", "topColor": "berry", "bottom": "Wide", "bottomColor": "taupe", "shoes": "shoe_grey" },
+    "tam":  { "skin": 3, "face": "C", "hair": "Crop", "hairColor": "hair_grey", "top": "Vest", "topColor": "blue", "bottom": "Trousers", "bottomColor": "olive", "acc": ["Glasses"], "body": "Slim" },
+    "lan":  { "skin": 1, "face": "A", "hair": "Bun", "hairColor": "hair_brown", "top": "Hoodie", "topColor": "berry", "bottom": "Trousers", "bottomColor": "denim" }
+  },
+  "people": [
+    { "who": "an", "main": true, "at": [-0.10, -6.30, 180], "clip": "Stand", "t": 0.0, "bag": true, "only": "hero" },
+    { "who": "an", "main": true, "seat": ["T1", 5], "clip": "SitWrite", "t": 0.9, "add": ["Prop_Pen"], "only": "table" },
+    { "who": "minh", "name": "Minh", "seat": ["T1", 2], "clip": "SitRead", "t": 0.4, "add": ["Prop_Book"] },
+    { "who": "mai", "name": "Mai", "seat": ["T1", 0], "clip": "SitType", "t": 0.9 },
+    { "who": "linh", "name": "Linh", "seat": ["T1", 3], "clip": "SitType", "t": 2.0 },
+    { "who": "ngoc", "at": [0.74, -1.6, 0], "clip": "Walk", "t": 0.1, "path": [[0.74, 9.2], [0.74, -9.0]] },
+    { "who": "duc", "at": [-0.40, 3.4, 180], "clip": "Walk", "t": 0.55, "path": [[-0.40, -8.2], [-0.40, 14.0]] },
+    { "who": "vy", "seat": ["T2", 1], "clip": "SitType", "t": 1.7 },
+    { "who": "tam", "seat": ["T4", 0], "clip": "SitRead", "t": 2.9, "add": ["Prop_Book"] },
+    { "who": "hana", "seat": ["T5", 0], "clip": "SitType", "t": 1.2 },
+    { "who": "bao", "seat": ["T5", 2], "clip": "SitRead", "t": 2.2, "add": ["Prop_Book"] },
+    { "who": "lan", "seat": ["T6", 1], "clip": "SitWrite", "t": 1.5, "add": ["Prop_Pen"] },
+    { "who": "tam", "seat": ["T7", 2], "clip": "SitRead", "t": 0.9, "add": ["Prop_Book"], "swap": { "topColor": "mustard", "hair": "Tousled", "hairColor": "hair_black", "skin": 2, "acc": [] } }
+  ],
+  "hung": [
+    { "part": "Prop_Bag", "seat": ["T1", 5], "only": "table" },
+    { "part": "Prop_Bag", "at": [-1.42, -6.20, 0.0, 236], "swap": { "pack": "pack_tan", "pack_dk": "strap" }, "only": "hero" }
+  ]
+}

@@ -1,8 +1,11 @@
 # Handover: what is left, in order
 Writer: the lead of the moment (Claude Opus or Astra). A new lead starts here. How to work: `docs/agents/astra-lead.md` (Codex flow) or `CLAUDE.md`.
 
-## R3 design in progress · 2026-12-29
-All three Astra xhigh reports received (run_3e2e17c3ac4f). Read the [R3 plan and decisions A–F](../design/r3/README.md) first. Watch in public preview-enabled rooms has no time limit, receives audio and cameras only, and always identifies viewers to the host alone among participants. Leave before changing table or role across tabs. Allow idle study without prompts, expire dead connections, stop reconnect at 30s until manual Retry. Remember favorite zone and authorized Rejoin, no saved coordinates. Original modular Blender assets. Next Astra xhigh design review covers proposed ERD, sequences, infrastructure, admission queue, screen isolation and capacity. No benchmarks yet. Design only until explicit user approval.
+## R3 step 2 · Astra lead · 2026-12-29
+User authorized only step 2 before step 1 on Pbi-with-love/r1-foundation. Astra is preparing specs from 082 for LiveKit in existing 2D rooms. Stop for explicit spec approval before implementation, installation or worker dispatch. One heavy job at a time. Preview is read-only. Leave external design workspace untouched. No push, no remote DB.
+
+## R3 plan v2, step 0 (Blender design) approved, skins and hair being added · 2026-12-29
+The user asked Claude to revise the R3 plan. [Plan v2](../design/r3/README.md) wins over the older drafts beside it: design and measure the 3D first, one backend and one Colyseus process, LiveKit in the current rooms, then the hall, then walking. Second gateway, shared cache, ticket queue and standby DB wait for measured need (step 5), so the earlier "next Astra xhigh review" of queue, ERD and capacity is on hold. Decisions A–F stand. An Opus 5.6 xhigh agent builds the [art brief](../design/r3/art-brief.md) in Blender outside the repo, in `~/Documents/Anh_Tai/nexus-r3-design/`. The user approved the scene, avatar and interface design on 2026-12-29 and asked for more outfits (skins), hairstyles and hair colours, see the last section of the brief; that addition still needs approval. Step 1 has not started (start with `NOTES.md` in that folder; frame time on real devices is not measured yet). R2 (Wave 6) stays paused.
 
 ## R2 Wave 5 complete and paused
 **Stop here per user request.** No new specs or Wave 6 until the user resumes. Run run_0c8bf66d9b39 finished Wave 5 work. All three specs merged locally on Pbi-with-love/r1-foundation through f4f6863, followed by test-only merge b89afde. No push or deploy.

@@ -1,56 +1,67 @@
-# Nexus Virtual Library · Bản thiết kế chờ duyệt
+# Nexus Virtual Library · Plan R3
 
-Ngày 29/12/2026 · Chỉ thiết kế · Nền tảng R2 tại `2c9da58`
+Bản 2 · 29/12/2026 · Chỉ plan và design. Chưa viết code ứng dụng cho tới khi người dùng duyệt design.
 
-## Trải nghiệm đã thống nhất
+File này thắng khi các bản nháp bên dưới nói khác. Chi tiết: [trải nghiệm](experience.md), [người đi lại và cuộc gọi](multiplayer.md), [sự cố](resilience.md), [đề bài mỹ thuật](art-brief.md).
 
-Giữ landing hiện tại. Sau đăng nhập, người học có thể đi trong một thư viện ấm áp, nhìn thấy những người đang đi và đang ngồi, tìm bạn, tìm bàn theo môn và ngồi học cùng nhau. Người học tự chọn hình dáng avatar và trang trí góc học tập. Việc tìm bạn phải tôn trọng quyền riêng tư và thời gian tập trung.
+## Mục tiêu
 
-Hai concept đã xem là [sảnh](hall.png) và [bàn học](table.png). Đây là ảnh tham khảo. Chất lượng WebGL cần được đo trên thiết bị thật sau khi được duyệt.
+Sau đăng nhập, người học bước vào một thư viện ấm áp, thấy người đang đi và đang ngồi học, tìm bạn hoặc bàn theo môn, rồi ngồi xuống học cùng nhau. 2D luôn làm được mọi việc mà 3D làm được. Bản đầu có đủ thư viện 3D, người đi lại bằng Colyseus và gọi video bằng LiveKit, cho 100 người đồng thời.
 
-## Quyết định và phạm vi
+**Coi là hỏng nếu** cảnh đẹp nhưng giật trên máy thường, hoặc người học mất phiên vì 3D lỗi, hoặc lộ người đang ở phòng kín.
 
-- Dùng Colyseus cho người đi lại trong thư viện và LiveKit cho media ngay từ phiên bản đầu. Phòng học hiện có vẫn quản lý quyền, chat, thời gian học và tiến độ.
-- Thiết kế cho 100 người đồng thời trên toàn hệ thống. Phải kiểm tra riêng trường hợp mọi người cùng vào một sảnh và trường hợp nhiều bàn gọi video cùng lúc.
-- Cache giảm tải cho PostgreSQL. Không cấp quyền từ dữ liệu đã cũ. Không báo lưu thành công khi dữ liệu chưa được ghi bền vững.
-- Ưu tiên giữ phiên học khi cảnh 3D gián đoạn. Người dùng phải biết thao tác nào bị tạm dừng, dữ liệu nào đã lưu và cách tiếp tục học.
+**Không làm trong R3:** phần còn lại của R2, âm thanh theo khoảng cách, chat ngoài bàn, nhiều sảnh, tự vận hành LiveKit.
 
-## Bản trải nghiệm để xem trước
+## Cách làm đã cân nhắc
 
-[Từ cửa thư viện đến buổi học](experience.md) gồm bố cục desktop và điện thoại, tìm bạn, giữ chỗ và gọi video. Trong ảnh mẫu, nhãn “3/6 seats” chỉ minh họa. Bản đề xuất dùng “3 online · up to 6” vì người mất kết nối tạm thời vẫn có thể giữ ghế.
-
-## Plan R3 đã thống nhất
-
-- [Colyseus và LiveKit](multiplayer.md) cho 100 người toàn hệ thống. Mỗi tài khoản một ghế và một tab media. Hoãn ngoại lệ host. Tối đa bốn camera mỗi bàn. Có chia sẻ màn hình ngay bản đầu, đề xuất một nguồn mỗi bàn.
-- Vị trí bàn mặc định Public, Private ẩn liên kết cá nhân. Phòng riêng luôn được ưu tiên. Công khai vị trí không cấp quyền xem media.
-- Watch chỉ dành cho phòng công khai cho phép xem trước. Người xem chỉ nhận mic và camera. Chủ phòng luôn thấy danh tính, thành viên thường chỉ thấy số lượng. Báo rõ trước khi xem hoặc bật thiết bị.
-- [Cache và phục hồi](resilience.md) dùng hai gateway, bộ nhớ cục bộ và Redis cho dữ liệu được phép dùng lại. PostgreSQL quyết định quyền và xác nhận lưu. Ngân sách 98 câu SQL/giây khi ổn định là dự toán cần đo lại với người xem.
-- Đề xuất hàng đợi vé tạm ưu tiên người đã quay lại. Hết 30 giây phải kết thúc lần tự nối, kể cả chờ DB. Người dùng chọn Retry hoặc Leave. Lượt học hết hạn theo nhịp cuối tại máy chủ nên có thể hết trước hạn phía trình duyệt.
-
-## Chốt A–F ngày 29/12/2026
-
-Áp dụng cho cả 3D và 2D. Khi viết spec, ưu tiên các quyết định này nếu bản nháp cũ khác nội dung.
-
-| Mục | Hành vi cần giữ | Cách kiểm tra sau khi được duyệt triển khai |
+| Cách | Được | Mất |
 |---|---|---|
-| A · Màn hình | Hoãn quyền xem màn hình cho Watch. Thành viên ngồi vẫn chia sẻ với nhau. | Người xem nghe mic và thấy camera nhưng không nhận được track màn hình kể cả khi tự yêu cầu. |
-| B · Treo tab | Cho phép học lâu không thao tác. Không hỏi “Still studying?” hay đẩy ra khi hết Pomodoro. Chỉ kiểm kết nối còn sống. | Để yên qua nhiều chu kỳ, sau đó đóng tab cuối, thử cả tắt máy đột ngột. Kiểm tra socket, media, avatar, vé chờ và ghế đều được thu hồi. |
-| C · Watch | Không giới hạn thời gian khi chủ phòng cho phép và phiên còn mở. Không có mốc 10 phút. Không có tùy chọn ẩn danh với chủ phòng. Không phát, không chiếm ghế, không tính phút. | Chủ phòng thấy ai đang xem ngay khi vào và sau reconnect. Đổi chủ phải chuyển quyền xem danh sách. Khóa preview hoặc chuyển riêng tư phải ngắt Watch. |
-| D · Đổi bàn | Một tài khoản chỉ tham gia một bàn với một vai trò. Phải rời trước khi đổi, kể cả ngồi A và muốn xem B. | Hai tab ở hai gateway tranh Sit và Watch chỉ một bên thành công. Tắt cuộc gọi không thay cho rời bàn. |
-| E · Quay lại | Nhớ khu yêu thích và gợi ý Rejoin bàn gần nhất còn quyền. Không lưu lâu dài tọa độ hoặc đường đi. | Khi không còn quyền, về sảnh, không lộ tên bàn kín. Không tự ngồi hay bật media. |
-| F · Mỹ thuật | Asset gốc dựng bằng Blender, xuất GLB với texture nén. Avatar dùng chung bộ xương, thay trang phục và phụ kiện. Ghép cảnh từ bàn, kệ, cây và đèn theo mô-đun. | Duyệt mẫu sảnh, bàn, avatar đi và ngồi, góc trang trí, ánh sáng ấm và chất lượng trên điện thoại trước khi nhân rộng. |
+| Xây đủ hạ tầng dự phòng trước, 3D sau (bản 1) | Chịu lỗi tốt ngay từ đầu | Tốn công nhất trước khi biết 3D có đẹp và mượt không |
+| **Design và đo 3D trước, một máy chủ, thêm dự phòng khi số đo cần (chọn)** | Rủi ro lớn nhất lộ ra sớm, mỗi bước dùng được riêng | Khởi động lại máy chủ làm mọi người nối lại một lần |
+| Chỉ làm sảnh 2D minh họa | Rẻ nhất | Không đúng trải nghiệm người dùng muốn |
 
-## Việc thiết kế tiếp theo cho Astra xhigh
+## Thứ tự làm
 
-1. Hợp nhất sơ đồ hạ tầng, ERD đề xuất và sơ đồ tuần tự cho Sit, Watch, đổi vai trò, thu hồi media và reconnect. Phân biệt dữ liệu bền với trạng thái tự hết hạn. Chưa tạo migration.
-2. Đối chiếu phương án hàng đợi trong [resilience.md](resilience.md) với trường hợp mất một gateway, Redis hoặc PostgreSQL. Đưa chi phí media liên tục và tải người xem vào dự toán. Chưa có benchmark.
-3. Trình duyệt riêng các đề xuất còn mở gồm mặc định preview cho phòng cũ, số người xem đồng thời mỗi bàn, số nguồn chia sẻ, phương án cách ly màn hình, hàng đợi và ngân sách hạ tầng. Không áp giới hạn thời lượng để thay cho giới hạn đồng thời.
+Mỗi bước chỉ bắt đầu khi bước trước đạt và người dùng đồng ý.
 
-## Điều kiện để trình duyệt
+| Bước | Làm gì | Đạt khi |
+|---|---|---|
+| **0 · Design** (cảnh, avatar và giao diện đã được duyệt 29/12/2026, đang thêm skin và tóc) | Dựng sảnh, bàn học, avatar và đồ vật trong Blender theo [đề bài](art-brief.md), kèm trang xem thử three.js đứng riêng | Người dùng duyệt |
+| **1 · Đo** | Chạy cảnh đã duyệt với 24 avatar giả lập trên một điện thoại Android tầm trung và một laptop đồ họa tích hợp | P95 mỗi khung ≤ 33 ms, tải đầu ≤ 4 MB. Không đạt thì giảm chi tiết trước, không đi tiếp |
+| **2 · LiveKit trong phòng 2D hiện có** | Thay mesh, tối đa 4 camera, 1 màn hình mỗi bàn, thu hồi quyền | Kiểm bằng máy nhận độc lập. Có ích kể cả khi bỏ 3D |
+| **3 · Sảnh 3D, người ngồi** | Bàn và ghế lấy từ API phòng, xem trước, ngồi xuống, avatar tùy chỉnh, chuyển 2D | Ngồi xuống tới lúc có snapshot p95 ≤ 2 giây |
+| **4 · Colyseus, người đi lại** | Một sảnh, một tiến trình, lọc 24 người gần nhất | 100 kết nối giả lập trong một sảnh, 0 câu SQL do bước chân. **Phát hành bản đầu** |
+| **5 · Dự phòng** | Gateway thứ hai, Redis adapter, cache chung, hàng đợi vé, DB dự phòng | Chỉ làm khi chạm một ngưỡng bên dưới |
 
-1. Chốt luồng từ tìm bạn đến ngồi học, quyền hiển thị và trải nghiệm trên máy yếu.
-2. Xác định bên có quyền quyết định cho mỗi thao tác. Kiểm tra tranh chấp ghế cuối, nhiều tab, thu hồi quyền và chuyển instance.
-3. Tính ngân sách truy vấn lúc cache lạnh, khi Redis mất kết nối và khi 100 người kết nối lại. Mô tả cách khôi phục khi PostgreSQL gián đoạn.
-4. Phân biệt mục tiêu hiệu năng với kết quả đã đo. Ghi rõ chi phí vận hành và lựa chọn còn cần chủ sản phẩm quyết định.
+**Ngưỡng mở bước 5**, chỉ cần một: khởi động lại máy chủ làm người học mất ghế (quá 25 giây), SQL trung bình trên 120 câu/giây trong 5 phút, độ trễ vòng lặp backend p95 trên 50 ms, hoặc cần cập nhật mà không ngắt ai.
 
-Chỉ bắt đầu triển khai sau khi người dùng duyệt thiết kế tổng hợp.
+## Đơn giản hóa so với bản 1
+
+- **Một backend và một tiến trình Colyseus.** Danh sách người online tiếp tục ở RAM như R2. Không cần bầu chủ sảnh, xác nhận tab trong PostgreSQL hay kênh giữa các máy. Timer đã nằm trong DB và ghế giữ 30 giây nên một lần khởi động lại nhanh không làm mất phiên.
+- **Ghế vẫn chốt trong PostgreSQL.** Ràng buộc một tài khoản một ghế và một người một ghế nằm ở DB. Vai trò Watch giữ ở RAM của backend, kiểm cùng chỗ với Sit.
+- **Không thêm cache Redis.** Theo số của bản 1, cache danh sách chỉ giảm khoảng 6,7 xuống 4 câu SQL/giây. Đổi nhịp tải lại từ 5 lên 30 giây có lợi hơn nhiều. Gộp các yêu cầu trùng đang chạy trong backend là đủ.
+- **Không có hàng đợi vé.** Client chờ ngẫu nhiên rồi thử lại, backend nhận tối đa 6 tab/giây, tab đầu của mỗi người trước. 100 người cần khoảng 17 giây. Giảm số câu SQL mỗi lần nối lại từ mức dự trù 52 xuống 20 trước khi tăng tốc độ nhận. Vẫn dừng ở 30 giây rồi hiện Retry hoặc Leave.
+- **Tách màn hình khỏi Watch:** thử quyền nhận theo từng track của LiveKit trước. Nếu máy nhận độc lập vẫn lấy được màn hình thì dùng phòng LiveKit thứ hai như bản 1.
+
+## Chi phí
+
+Bắt đầu bằng gói LiveKit miễn phí: 5.000 phút và 50 GB mỗi tháng, khoảng 20 giờ gọi cho một bàn bốn người. Hết mức thì yêu cầu mới bị từ chối, không tự tính tiền. Chỉ kết nối khi bấm **Join video**. Tab ẩn quá 60 giây thì ngừng nhận hình, vẫn giữ tiếng và ghế. Cảnh báo ở 70% và 90%. Hỏi người dùng trước khi trả phí. Ở mức 60 người gọi, ước tính 311 USD/tháng với 2 giờ/ngày và khoảng 1.400 USD/tháng với 8 giờ/ngày.
+
+## Quyết định A–F của người dùng
+
+| Mục | Hành vi cần giữ | Cách kiểm tra |
+|---|---|---|
+| A · Màn hình | Thành viên ngồi chia sẻ với nhau. Watch chưa được xem màn hình. | Người xem không nhận được track màn hình kể cả khi tự yêu cầu. |
+| B · Treo tab | Không hỏi “Still studying?”, không đẩy ra khi hết Pomodoro. Chỉ kiểm kết nối còn sống. | Để yên nhiều chu kỳ, rồi đóng tab cuối và thử tắt máy đột ngột. Socket, media, avatar và ghế đều được thu hồi. |
+| C · Watch | Không giới hạn thời gian khi chủ phòng cho phép. Chủ phòng luôn thấy tên người xem, người khác thấy số lượng. Không phát, không chiếm ghế, không tính phút. | Chủ phòng thấy ai đang xem ngay khi vào và sau reconnect. Khóa preview hoặc chuyển riêng tư thì ngắt Watch. |
+| D · Đổi bàn | Một tài khoản, một bàn, một vai trò. Phải rời trước khi đổi. | Hai tab tranh Sit và Watch, chỉ một bên thành công. |
+| E · Quay lại | Nhớ khu yêu thích, gợi ý Rejoin bàn gần nhất còn quyền. Không lưu tọa độ. | Mất quyền thì về sảnh, không lộ tên bàn kín, không tự bật media. |
+| F · Mỹ thuật | Asset gốc dựng bằng Blender, xuất GLB, texture nén. Avatar chung bộ xương, thay trang phục. Cảnh ghép mô-đun. | Duyệt mẫu ở bước 0 trước khi nhân rộng. |
+
+## Chờ người dùng chốt
+
+Không chặn bước 0. Tới khi có câu trả lời thì giữ nguyên quyết định hiện tại.
+
+1. **C:** đề xuất Watch mặc định tắt, chủ phòng tự bật, và người đang phát camera cũng thấy tên người xem. Lý do: chủ phòng vắng thì không ai biết người lạ nào đang xem.
+2. **Hiện tên tại bàn:** đang mặc định Public với mọi người trong Nexus. Đề xuất mặc định chỉ bạn bè.
+3. **D:** đề xuất một nút **Leave and sit here** thay cho hai bước.

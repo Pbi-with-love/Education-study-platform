@@ -1,5 +1,7 @@
 # Thư viện 3D · Người đi lại, chỗ ngồi và cuộc gọi tại bàn
 
+> **Plan bản 2 thắng.** Bản đầu chạy một backend và một tiến trình Colyseus theo [README](README.md). Các phần sau để dành cho bước 5: tiến trình dự phòng và bầu chủ sảnh (mục 3, bước 1 và phần Room chết ở bước 4), xác nhận tab và vai trò Watch trong PostgreSQL (mục 4, bước 4 và 5), toàn bộ đoạn hai BE. Phòng LiveKit riêng cho màn hình chỉ dùng khi quyền theo track không đủ.
+
 **Đề xuất để duyệt cho R3 · 29/12/2026 · Nền mã R2 tại `2c9da58`**
 
 Phạm vi đã chọn gồm Colyseus và LiveKit ngay từ bản đầu, 100 người đồng thời trên toàn hệ thống. Các giới hạn, giao thức mới, chi phí và mốc kiểm thử dưới đây là đề xuất. Chưa có triển khai hay số đo tải.
@@ -89,7 +91,7 @@ sequenceDiagram
 
 ### Chuyển động và tầm nhìn (AOI)
 
-Máy chủ mô phỏng 20 bước/giây trên mặt sàn, gửi thay đổi tối đa 10 lần/giây. Client gửi hướng tối đa 10 lần/giây, dự đoán vị trí của mình rồi sửa theo số thứ tự đã nhận. Nội suy người khác với bộ đệm thử 100–150 ms. Giới hạn tốc độ đề xuất 3 m/s, kiểm va chạm kệ và tường trên cùng phiên bản bản đồ, dừng sau 300 ms không có lệnh. Bỏ số thứ tự cũ, tọa độ tự khai, lệnh khi đã ngồi và gói vượt hạn mức. Chỉ giữ hướng mới nhất khi nghẽn. Nếu bộ đệm mạng tăng kéo dài, hạ nhịp rồi nối lại bằng snapshot.
+Máy chủ mô phỏng 20 bước/giây trên mặt sàn, gửi thay đổi tối đa 10 lần/giây. Client gửi hướng tối đa 10 lần/giây, dự đoán vị trí của mình rồi sửa theo số thứ tự đã nhận. Nội suy người khác với bộ đệm thử 100–150 ms. Đi thường 1,6 m/s, đi nhanh 2,8 m/s, client gửi kèm cờ đi nhanh, máy chủ chặn ở 3 m/s, kiểm va chạm kệ và tường trên cùng phiên bản bản đồ, dừng sau 300 ms không có lệnh. Bỏ số thứ tự cũ, tọa độ tự khai, lệnh khi đã ngồi và gói vượt hạn mức. Chỉ giữ hướng mới nhất khi nghẽn. Nếu bộ đệm mạng tăng kéo dài, hạ nhịp rồi nối lại bằng snapshot.
 
 - Chia mặt sàn thành ô 4 m. Xét người cùng tầng trong 12 m, giữ đến 15 m để tránh nhấp nháy. Lọc quyền trước khi xếp khoảng cách. Giới hạn 24 người khác trong [StateView](https://docs.colyseus.io/state/view), ưu tiên tối đa 8 người ngồi và 16 người đi, cho mượn phần trống giữa hai nhóm. Giữ bạn đang tìm nếu họ cho phép và ở trong vùng. Người xa chỉ đóng góp vào số chỗ công khai. Đo riêng chi phí mã hóa từng view.
 - Avatar gồm mã trang phục và phụ kiện hợp lệ từ danh mục đã duyệt, có phiên bản và hình mặc định. Chỉ gửi khi xuất hiện hoặc đổi trang phục. Vật trang trí gắn với góc học áp dụng quyền riêng của chủ. Người ngồi lấy tư thế từ `seatId`, không gửi tọa độ mỗi bước. Dù đã đóng WSS sảnh để tiết kiệm pin, người đang học vẫn hiện qua bản chiếu ghế. Khi ghế được xác nhận, gỡ người đi và dựng người ngồi trong cùng bản cập nhật. Khi vào phòng kín hoặc chỉ xem, gỡ người đi mà không tiết lộ đích. Khi rời, xin lại kết nối sảnh và xuất hiện ở lối đi trống gần bàn công khai hoặc cửa chính.
