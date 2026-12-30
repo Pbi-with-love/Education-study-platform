@@ -891,9 +891,15 @@ export function createMediaAccess({ repo, provider, checkAccess, previewConfirme
       if (provider) return repo.within(tx).mark(roomId, kinds);
     },
     async drain() {
-      await Promise.all([...boards.values()].flatMap(board => [
-        board.nextPass ?? board.pass, board.rotation, ...[...board.grants].map(grant => grant.cleaning),
-      ]));
+      for (;;) {
+        const pending = [
+          ...[...boards.values()].flatMap(board => [board.nextPass ?? board.pass, board.rotation]),
+          ...[...grants.values()].map(grant => grant.cleaning),
+        ].filter(work => work !== undefined);
+        if (!pending.length) return;
+        // A room check can start a rotation or grant cleanup before it settles.
+        await Promise.allSettled(pending);
+      }
     },
     async reconcile() {
       if (!provider) return;
