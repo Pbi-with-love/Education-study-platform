@@ -25,13 +25,13 @@ Each module runs in its own fixture. Only 088D will mount them together. No sibl
 - 088C exports HallOverlay at its public index. It accepts a React scene slot, selection by room ID, filtered tables, friends with optional permitted table references, preview and action state. Emit onSelect(roomId), onPreview(roomId), onSit(roomId), onWatch(roomId), onEditAvatar(), onViewChange(view) and onPanelChange(open). Use an explicit hall or list view. All fixture data is synthetic. No network contracts change.
 
 ## Scope and decisions
-May edit only frontend/src/features/hall-avatar/, frontend/tests/fixtures/088B/, frontend/tests/unit/088B.test.tsx and artifacts/screenshots/088B/. Use the existing Study lamp components and tokens. No production wiring, edits or imports of preview, external design workspace, new dependencies, backend, media, app routes, other tests, memory or contracts. No Cloud, dotenv, remote DB, installs, merge or push.
+May edit only frontend/src/features/hall-avatar/, frontend/tests/fixtures/088B/, frontend/tests/unit/088B.test.tsx, frontend/tests/unit/088B-review.test.tsx (regressions requested by the lead, frozen at 94ffc63) and artifacts/screenshots/088B/. Use the existing Study lamp components and tokens. No production wiring, edits or imports of preview, external design workspace, new dependencies, backend, media, app routes, other tests, memory or contracts. No Cloud, dotenv, remote DB, installs, merge or push.
 
 ## Tests and verification
 1. Neon xhigh writes meaningful failing tests first. Commit test(088B) and freeze. Use fe-design, ui-ux-pro-max, design-taste-frontend and relevant CloudAI-X Three.js skills. Hydrogen high implements via swarm. Compare baseline and final typecheck for known unrelated legacy media issues. No new errors.
 2. Run the following from the worktree root. Use a free loopback port and serialize all heavy work across worktrees.
 ```sh
-HEAVY_ALONE=1 bash scripts/heavy.sh npm test -w frontend -- tests/unit/088B.test.tsx --maxWorkers=1
+HEAVY_ALONE=1 bash scripts/heavy.sh npm test -w frontend -- tests/unit/088B.test.tsx tests/unit/088B-review.test.tsx --maxWorkers=1
 HEAVY_ALONE=1 bash scripts/heavy.sh npm run typecheck -w frontend
 HEAVY_ALONE=1 bash scripts/heavy.sh npm run lint -w frontend
 HEAVY_ALONE=1 bash scripts/heavy.sh npm test -w frontend -- --maxWorkers=1
