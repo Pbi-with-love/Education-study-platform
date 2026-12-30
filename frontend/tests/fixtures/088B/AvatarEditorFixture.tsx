@@ -89,6 +89,7 @@ export function AvatarEditorFixture() {
   const initial = useRef(readInitialOptions()).current;
   const [open, setOpen] = useState(initial.initialOpen);
   const [saveMode, setSaveMode] = useState<SaveMode>(initial.saveMode);
+  const [saving, setSaving] = useState(false);
   const [previewMode, setPreviewMode] = useState<PreviewMode>(initial.previewMode);
   const [confirmed, setConfirmed] = useState<AvatarAppearance>(initial.appearance);
   const [statusMessage, setStatusMessage] = useState<string>('');
@@ -105,18 +106,23 @@ export function AvatarEditorFixture() {
 
   const handleSave = useCallback(
     async (next: AvatarAppearance): Promise<AvatarAppearance> => {
-      if (saveMode === 'slow') {
-        await new Promise((resolve) => setTimeout(resolve, 900));
+      setSaving(true);
+      try {
+        if (saveMode === 'slow') {
+          await new Promise((resolve) => setTimeout(resolve, 900));
+        }
+        if (saveMode === 'fail') {
+          throw new Error('Fixture simulated save error');
+        }
+        const saved = cloneAppearance(next);
+        setConfirmed(saved);
+        setStatusMessage('Saved local fixture appearance.');
+        shouldRestoreFocusRef.current = true;
+        setOpen(false);
+        return saved;
+      } finally {
+        setSaving(false);
       }
-      if (saveMode === 'fail') {
-        throw new Error('Fixture simulated save error');
-      }
-      const saved = cloneAppearance(next);
-      setConfirmed(saved);
-      setStatusMessage('Saved local fixture appearance.');
-      shouldRestoreFocusRef.current = true;
-      setOpen(false);
-      return saved;
     },
     [saveMode],
   );
@@ -144,6 +150,7 @@ export function AvatarEditorFixture() {
               ref={triggerRef}
               type="button"
               variant={open ? 'secondary' : 'default'}
+              disabled={saving}
               onClick={() => setOpen((prev) => !prev)}
             >
               {open ? 'Close editor' : 'Edit avatar'}

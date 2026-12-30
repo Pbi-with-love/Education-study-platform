@@ -263,6 +263,7 @@ export function AvatarEditor({
   };
 
   const handleCancel = useCallback(() => {
+    if (savingRef.current) return;
     const reverted = cloneAppearance(confirmed);
     setDraft(reverted);
     setSaveError(null);
@@ -825,7 +826,7 @@ export function AvatarEditor({
           <Button type="button" variant="default" size="lg" disabled={saving} onClick={handleSave}>
             {saving ? 'Saving…' : 'Save'}
           </Button>
-          <Button type="button" variant="secondary" size="lg" onClick={handleCancel}>
+          <Button type="button" variant="secondary" size="lg" disabled={saving} onClick={handleCancel}>
             Cancel
           </Button>
         </footer>
