@@ -1239,9 +1239,12 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
     setIsDeepFocus(false);
   }, []);
 
-  const setVisibleRemoteUsers = useCallback((userIds: readonly string[]) => {
-    mediaClientRef.current?.setVisibleRemoteUsers(userIds);
-  }, []);
+  const setVisibleRemoteUsers = useCallback(
+    (userIds: readonly string[]) => {
+      client?.setVisibleRemoteUsers(userIds);
+    },
+    [client],
+  );
 
   const bindLocalVideo = useCallback((_el: HTMLVideoElement | null) => {}, []);
 
