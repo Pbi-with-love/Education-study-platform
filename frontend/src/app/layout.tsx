@@ -3,6 +3,7 @@ import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { matchPath, useLocation, useNavigate, useOutlet, useSearchParams } from 'react-router';
 import Sidebar from '../components/layout/Sidebar';
 import Topbar from '../components/layout/Topbar';
+import { Button } from '../components/ui/button';
 import { GroupChatProvider } from '../features/groups';
 import { LiveProvider } from '../features/live';
 import { NotificationBell } from '../features/notifications';
@@ -93,7 +94,7 @@ const AppShellContent: React.FC<{ skipLobbyRedirectRef: React.MutableRefObject<b
   skipLobbyRedirectRef,
 }) => {
   const { currentUser, handleLogout } = useSession();
-  const { room } = useRoom();
+  const { room, callState, leaveCall, isLurking } = useRoom();
   const location = useLocation();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -312,6 +313,59 @@ const AppShellContent: React.FC<{ skipLobbyRedirectRef: React.MutableRefObject<b
               </div>
             )}
           </div>
+
+          {showChrome && !isRoomsRoute && Boolean(effectiveActiveRoomId) && room && (
+            <div
+              role="region"
+              aria-label="Active study room bar"
+              className="sticky bottom-0 z-30 bg-surface-1 border-t border-line px-4 py-2 flex flex-wrap items-center justify-between gap-2"
+            >
+              <div className="min-w-0 flex items-center gap-3">
+                <span className="text-sm font-bold text-fg truncate" title={room.title}>
+                  {room.title}
+                </span>
+                <span className="text-xs text-fg-muted shrink-0">
+                  {(() => {
+                    if (callState?.status === 'connected') {
+                      const parts = ['In call'];
+                      if (callState.sources.microphone.status === 'active') parts.push('Mic on');
+                      if (callState.sources.camera.status === 'active') parts.push('Cam on');
+                      if (callState.sources.screen_share.status === 'active') {
+                        parts.push('Sharing screen');
+                      }
+                      return parts.join(' · ');
+                    }
+                    if (callState?.status === 'joining' || callState?.status === 'reconnecting') {
+                      return 'Connecting to call';
+                    }
+                    return isLurking ? 'Watching' : 'Seated';
+                  })()}
+                </span>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                {callState?.status === 'connected' && (
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    onClick={() => void leaveCall()}
+                  >
+                    Leave call
+                  </Button>
+                )}
+                <Button
+                  type="button"
+                  variant="default"
+                  onClick={() =>
+                    void navigate(
+                      `/rooms/${encodeURIComponent(effectiveActiveRoomSlug ?? effectiveActiveRoomId!)}`,
+                    )
+                  }
+                >
+                  Return
+                </Button>
+              </div>
+            </div>
+          )}
         </div>
       </div>
     </AppShellContext.Provider>

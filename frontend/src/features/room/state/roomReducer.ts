@@ -74,6 +74,18 @@ type QueuedRoomEvent =
     }
   | { type: 'EVENT_SESSION_ENDED'; payload: { roomId: string; sessionId: string } }
   | { type: 'EVENT_VIEWERS'; payload: { roomId: string; count: number } }
+  | {
+      type: 'EVENT_PREVIEW';
+      payload: { roomId: string; enabled: boolean; revision: number; pending: boolean };
+    }
+  | {
+      type: 'EVENT_WATCHERS';
+      payload: {
+        roomId: string;
+        revision: number;
+        watchers: { userId: string; displayName: string }[];
+      };
+    }
   | { type: 'EVENT_MESSAGE_DELETED'; payload: { roomId: string; messageId: string } }
   | { type: 'EVENT_QUESTION_DELETED'; payload: { roomId: string; questionId: string } }
   | { type: 'EVENT_AUTHORS_CLEARED'; payload: { roomId: string; messageIds: string[] } };
@@ -165,6 +177,11 @@ export interface RoomState {
   // What the live region reads: the last few changes, so that two in one moment are both heard.
   statusLog: { id: number; text: string }[];
   viewerCount: number;
+  previewEnabled: boolean;
+  previewRevision: number;
+  previewPending: boolean;
+  watchers: { userId: string; displayName: string }[];
+  watchersRevision: number;
   mySocketId: string | null;
   deletedIds: ReadonlySet<string>;
   clearedAuthorIds: ReadonlySet<string>;
@@ -204,6 +221,11 @@ export const initialRoomState: RoomState = {
   statusText: ROOM_MESSAGES.DEFAULT_LOBBY,
   statusLog: [],
   viewerCount: 0,
+  previewEnabled: true,
+  previewRevision: 0,
+  previewPending: false,
+  watchers: [],
+  watchersRevision: 0,
   mySocketId: null,
   deletedIds: EMPTY_DELETED_IDS,
   clearedAuthorIds: EMPTY_CLEARED_AUTHOR_IDS,
@@ -533,6 +555,32 @@ function applyLiveEvent(state: RoomState, action: QueuedRoomEvent): RoomState {
       return { ...state, viewerCount: action.payload.count };
     }
 
+    case 'EVENT_PREVIEW': {
+      const { enabled, revision, pending } = action.payload;
+      if (revision < state.previewRevision) return state;
+      return {
+        ...state,
+        previewEnabled: enabled,
+        previewRevision: revision,
+        previewPending: pending,
+      };
+    }
+
+    case 'EVENT_WATCHERS': {
+      const { revision, watchers } = action.payload;
+      if (revision < state.watchersRevision) return state;
+      if (!selectIsHost(state)) {
+        return state.watchers.length === 0 && state.watchersRevision === revision
+          ? state
+          : { ...state, watchers: [], watchersRevision: revision };
+      }
+      return {
+        ...state,
+        watchers,
+        watchersRevision: revision,
+      };
+    }
+
     case 'EVENT_SESSION_ENDED': {
       return {
         ...state,
@@ -798,6 +846,9 @@ function reduce(state: RoomState, action: RoomAction): RoomState {
         lastOlderAddedCount: null,
         controllerUserId: snapshot.controllerUserId,
         viewerCount: snapshot.viewerCount ?? 0,
+        previewEnabled: snapshot.previewEnabled ?? true,
+        previewRevision: snapshot.previewRevision ?? 0,
+        previewPending: snapshot.previewPending ?? false,
         mySocketId: socketId ?? state.mySocketId,
         eventQueue: [],
       };
@@ -1062,7 +1113,11 @@ function reduce(state: RoomState, action: RoomAction): RoomState {
 }
 
 export function roomReducer(state: RoomState, action: RoomAction): RoomState {
-  return clearAuthors(dropDeleted(reduce(state, action)));
+  const next = clearAuthors(dropDeleted(reduce(state, action)));
+  if (next.watchers.length > 0 && !selectIsHost(next)) {
+    return { ...next, watchers: [] };
+  }
+  return next;
 }
 
 export function selectMe(state: RoomState): LiveParticipantWithPresence | null {

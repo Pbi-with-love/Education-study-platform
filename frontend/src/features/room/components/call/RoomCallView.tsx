@@ -437,7 +437,7 @@ export const RoomCallView: React.FC<RoomCallViewProps> = ({
                     <Button
                       type="button"
                       variant={isDeepFocus ? 'default' : 'soft'}
-                      className="px-2 xl:px-4 text-sm xl:text-base"
+                      className="px-2 xl:px-4 text-xs xl:text-base"
                       aria-pressed={Boolean(isDeepFocus)}
                       disabled={Boolean(disabledControls?.deepFocus)}
                       onClick={() => callbacks.onToggleDeepFocus?.(!isDeepFocus)}
@@ -449,7 +449,7 @@ export const RoomCallView: React.FC<RoomCallViewProps> = ({
                     <Button
                       type="button"
                       variant={media.isMicOn ? 'secondary' : 'ghost'}
-                      className="px-2 xl:px-4 text-sm xl:text-base"
+                      className="px-2 xl:px-4 text-xs xl:text-base"
                       aria-pressed={media.isMicOn}
                       disabled={micDisabled}
                       onClick={handleMicClick}
@@ -465,7 +465,7 @@ export const RoomCallView: React.FC<RoomCallViewProps> = ({
                     <Button
                       type="button"
                       variant={media.isCameraOn ? 'secondary' : 'ghost'}
-                      className="px-2 xl:px-4 text-sm xl:text-base"
+                      className="px-2 xl:px-4 text-xs xl:text-base"
                       aria-pressed={media.isCameraOn}
                       disabled={cameraDisabled}
                       onClick={handleCamClick}
@@ -481,7 +481,7 @@ export const RoomCallView: React.FC<RoomCallViewProps> = ({
                     <Button
                       type="button"
                       variant="ghost"
-                      className="px-2 xl:px-4 text-sm xl:text-base"
+                      className="px-2 xl:px-4 text-xs xl:text-base"
                       disabled={Boolean(disabledControls?.plan)}
                       onClick={() => callbacks.onOpenPlan?.()}
                     >
@@ -500,7 +500,7 @@ export const RoomCallView: React.FC<RoomCallViewProps> = ({
                   <Button
                     type="button"
                     variant="ghost"
-                    className="px-2 xl:px-4 text-sm xl:text-base"
+                    className="px-2 xl:px-4 text-xs xl:text-base"
                     disabled={Boolean(disabledControls?.chat)}
                     onClick={() => callbacks.onOpenChat?.()}
                   >
@@ -515,7 +515,7 @@ export const RoomCallView: React.FC<RoomCallViewProps> = ({
                     <Button
                       type="button"
                       variant="ghost"
-                      className="px-2 xl:px-4 text-sm xl:text-base"
+                      className="px-2 xl:px-4 text-xs xl:text-base"
                       disabled={Boolean(disabledControls?.more)}
                     >
                       <MoreHorizontal size={16} aria-hidden="true" />
@@ -523,7 +523,7 @@ export const RoomCallView: React.FC<RoomCallViewProps> = ({
                     </Button>,
                   )}
 
-                {renderLeaveRoomButton('px-3 xl:px-4 text-sm xl:text-base')}
+                {renderLeaveRoomButton('px-2 xl:px-4 text-xs xl:text-base')}
               </div>
             </div>
           </div>

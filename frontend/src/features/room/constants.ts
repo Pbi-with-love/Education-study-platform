@@ -1,10 +1,6 @@
 import type { PomodoroCycleType, ReactionType, RoomPhase } from '@nexus/contracts';
 import type { StudyAvailability } from './types';
 
-export const rtcConfig: RTCConfiguration = {
-  iceServers: [{ urls: 'stun:stun.l.google.com:19302' }],
-};
-
 export const PHASES: RoomPhase[] = ['PROBLEM', 'DISCUSSION', 'SOLUTION', 'SUMMARY'];
 
 export const PHASE_NAMES: Record<RoomPhase, string> = {
@@ -16,9 +12,6 @@ export const PHASE_NAMES: Record<RoomPhase, string> = {
 
 export const LOCKED_CHAT_TEXT = 'Chat opens in the next phase or in a break.';
 export const BREAK_OPEN_TEXT = 'Break. Chat is open.';
-
-// A display choice of the client, not a privacy barrier: the server does not enforce it.
-export const VIEWERS_SEE_VIDEO: boolean = true;
 
 export const PHASE_COLORS: Record<RoomPhase, string> = {
   PROBLEM: 'bg-warning-tint text-phase-problem',

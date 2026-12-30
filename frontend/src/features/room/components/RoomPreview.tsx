@@ -4,8 +4,6 @@ import type { RoomPreviewResponse } from '@nexus/contracts';
 import { Badge } from '../../../components/ui/badge';
 import { Button } from '../../../components/ui/button';
 import { Card } from '../../../components/ui/card';
-import { Switch } from '../../../components/ui/switch';
-import { getPreference, setPreference } from '../../../lib/preferences';
 import { adminViewText } from '../../../lib/privacyTexts';
 import { ROOM_STATE_LABELS } from '../../../lib/roomState';
 import { PHASE_NAMES } from '../constants';
@@ -32,10 +30,9 @@ interface RoomPreviewProps {
   isLoggedVisit?: boolean;
 }
 
+const JOIN_MEDIA_NOTE = 'Mic and camera stay off until you join video.';
 const WATCH_TEXT =
-  'The room sees that someone is watching, but not who. You cannot write, react, speak or turn on your camera, and it does not count as study time.';
-const QUIET_ENTRY_TEXT =
-  'Join with camera & mic off enters as a visible member for this visit without changing your saved camera and mic settings.';
+  'The host can see your name. You can hear audio and see cameras only. You cannot write, react, or share your mic, camera, or screen.';
 
 const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
@@ -75,9 +72,7 @@ export const RoomPreview: React.FC<RoomPreviewProps> = ({
   onAdminEnter,
   isLoggedVisit = false,
 }) => {
-  const [camera, setCamera] = useState(() => getPreference('camera', false));
-  const [microphone, setMicrophone] = useState(() => getPreference('microphone', false));
-  const [pressed, setPressed] = useState<'join' | 'quiet' | 'watch'>('join');
+  const [pressed, setPressed] = useState<'join' | 'watch'>('join');
 
   function content(): React.ReactNode {
     if (failure === 'not-found') {
@@ -103,13 +98,6 @@ export const RoomPreview: React.FC<RoomPreviewProps> = ({
     }
 
     const { preview, join, silent, roomId } = data;
-    const showQuietJoin = camera || microphone;
-    const quietDescribedBy = [
-      'quiet-entry-note',
-      !join.allowed && join.code ? 'join-refusal' : null,
-    ]
-      .filter(Boolean)
-      .join(' ');
     if (!preview) {
       const code = join.code ?? silent.code;
       return (
@@ -162,34 +150,9 @@ export const RoomPreview: React.FC<RoomPreviewProps> = ({
           <p className="text-xs text-fg-muted">{adminViewText('this room')}</p>
         )}
 
-        <div className="border-t border-line pt-4 space-y-1">
-          <div className="flex min-h-11 items-center justify-between gap-4">
-            <span className="text-sm font-bold text-fg">Camera</span>
-            <Switch
-              aria-label="Camera"
-              checked={camera}
-              disabled={isJoining || !join.allowed}
-              onCheckedChange={(value) => {
-                if (isJoining || !join.allowed) return;
-                setCamera(value);
-                setPreference('camera', value);
-              }}
-            />
-          </div>
-          <div className="flex min-h-11 items-center justify-between gap-4">
-            <span className="text-sm font-bold text-fg">Microphone</span>
-            <Switch
-              aria-label="Microphone"
-              checked={microphone}
-              disabled={isJoining || !join.allowed}
-              onCheckedChange={(value) => {
-                if (isJoining || !join.allowed) return;
-                setMicrophone(value);
-                setPreference('microphone', value);
-              }}
-            />
-          </div>
-        </div>
+        <p id="join-media-note" className="border-t border-line pt-4 text-sm text-fg-muted">
+          {JOIN_MEDIA_NOTE}
+        </p>
 
         {errorMessage && (
           <div role="alert" className="rounded-xl bg-danger-tint text-danger px-4 py-3 flex gap-2 text-sm">
@@ -203,30 +166,15 @@ export const RoomPreview: React.FC<RoomPreviewProps> = ({
             <Button
               type="button"
               disabled={isJoining || !join.allowed}
-              aria-describedby={join.allowed ? undefined : 'join-refusal'}
+              aria-describedby={join.allowed ? 'join-media-note' : 'join-refusal'}
               onClick={() => {
                 if (isJoining || !join.allowed) return;
                 setPressed('join');
-                onJoin(roomId, camera, microphone);
+                onJoin(roomId, false, false);
               }}
             >
               {isJoining && pressed === 'join' ? 'Joining...' : 'Join room'}
             </Button>
-            {showQuietJoin && (
-              <Button
-                type="button"
-                variant="soft"
-                disabled={isJoining || !join.allowed}
-                aria-describedby={quietDescribedBy}
-                onClick={() => {
-                  if (isJoining || !join.allowed) return;
-                  setPressed('quiet');
-                  onJoin(roomId, false, false);
-                }}
-              >
-                {isJoining && pressed === 'quiet' ? 'Joining quietly...' : 'Join with camera & mic off'}
-              </Button>
-            )}
             <Button
               type="button"
               variant="secondary"
@@ -248,11 +196,6 @@ export const RoomPreview: React.FC<RoomPreviewProps> = ({
           {isLoggedVisit && (
             <p className="text-sm text-fg-muted">
               Your visit is already logged. You can watch until its 2 hours are over.
-            </p>
-          )}
-          {showQuietJoin && (
-            <p id="quiet-entry-note" className="text-xs text-fg-muted max-w-prose">
-              {QUIET_ENTRY_TEXT}
             </p>
           )}
           <p className="text-xs text-fg-muted">{WATCH_TEXT}</p>

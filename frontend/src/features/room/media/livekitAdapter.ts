@@ -20,6 +20,7 @@ export interface MediaRemoteTrackPublication {
   readonly kind: 'audio' | 'video';
   readonly source: LiveKitTrackSource | 'unknown';
   readonly isSubscribed: boolean;
+  readonly mediaStreamTrack?: MediaStreamTrack | null;
 }
 
 export interface MediaLocalPermissions {
@@ -105,13 +106,20 @@ function toSdkTrackSource(source: LiveKitTrackSource): Track.Source {
 function mapRemotePublication(
   publication: RemoteTrackPublication,
   participant: RemoteParticipant,
+  track?: unknown,
 ): MediaRemoteTrackPublication {
+  const mediaStreamTrack = publication.isSubscribed
+    ? ((track as { mediaStreamTrack?: MediaStreamTrack } | null)?.mediaStreamTrack ??
+      publication.track?.mediaStreamTrack ??
+      null)
+    : null;
   return {
     trackSid: publication.trackSid,
     participantIdentity: participant.identity,
     kind: publication.kind === Track.Kind.Audio ? 'audio' : 'video',
     source: mapTrackSource(publication.source),
     isSubscribed: publication.isSubscribed,
+    mediaStreamTrack,
   };
 }
 
@@ -166,8 +174,8 @@ export function createLiveKitRoomAdapter(
   const onTrackUnpublished = (pub: RemoteTrackPublication, participant: RemoteParticipant) => {
     emit('trackUnpublished', mapRemotePublication(pub, participant));
   };
-  const onTrackSubscribed = (_track: unknown, pub: RemoteTrackPublication, participant: RemoteParticipant) => {
-    emit('trackSubscribed', mapRemotePublication(pub, participant));
+  const onTrackSubscribed = (track: unknown, pub: RemoteTrackPublication, participant: RemoteParticipant) => {
+    emit('trackSubscribed', mapRemotePublication(pub, participant, track));
   };
   const onTrackUnsubscribed = (_track: unknown, pub: RemoteTrackPublication, participant: RemoteParticipant) => {
     emit('trackUnsubscribed', mapRemotePublication(pub, participant));
