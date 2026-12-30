@@ -174,4 +174,5 @@ export interface RoomCallViewProps {
   layout?: 'auto' | 'desktop' | 'phone';
   titleRef?: React.Ref<HTMLHeadingElement>;
   moreTriggerRef?: React.Ref<HTMLButtonElement>;
+  deepFocusButtonRef?: React.Ref<HTMLButtonElement>;
 }

@@ -1,4 +1,4 @@
-import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { flushSync } from 'react-dom';
 import {
@@ -181,21 +181,40 @@ const MediaTrackVideo: React.FC<{
   );
 };
 
-const RemoteAudioTrack: React.FC<{ track: MediaStreamTrack }> = ({ track }) => {
+const RemoteAudioTrack: React.FC<{
+  track: MediaStreamTrack;
+  playbackCallbacks: Set<() => void>;
+  onPlaybackBlocked: (trackId: string, blocked: boolean) => void;
+}> = ({ track, playbackCallbacks, onPlaybackBlocked }) => {
   const audioRef = useRef<HTMLAudioElement | null>(null);
 
   useEffect(() => {
     const el = audioRef.current;
-    if (!el) return;
-    if (typeof MediaStream !== 'undefined') {
-      el.srcObject = new MediaStream([track]);
-    }
-    return () => {
-      el.srcObject = null;
+    if (!el || typeof MediaStream === 'undefined') return;
+    el.srcObject = new MediaStream([track]);
+    let attempt = 0;
+    const play = async () => {
+      const currentAttempt = ++attempt;
+      let blocked = false;
+      try {
+        await el.play();
+      } catch {
+        blocked = true;
+      }
+      if (currentAttempt === attempt) onPlaybackBlocked(track.id, blocked);
     };
-  }, [track]);
 
-  return <audio ref={audioRef} autoPlay className="hidden" />;
+    playbackCallbacks.add(play);
+    void play();
+    return () => {
+      attempt += 1;
+      playbackCallbacks.delete(play);
+      el.srcObject = null;
+      onPlaybackBlocked(track.id, false);
+    };
+  }, [track, playbackCallbacks, onPlaybackBlocked]);
+
+  return <audio ref={audioRef} className="hidden" />;
 };
 
 function mapCallError(errorCode: string | null | undefined): CallErrorView | null {
@@ -252,9 +271,10 @@ const DEVICE_ERROR_CONFIG: Record<
 
 function mapDeviceError(
   sources: Record<DeviceSourceKey, { errorCode: string | null }> | undefined,
+  sourceOrder: readonly DeviceSourceKey[] = ['microphone', 'camera', 'screen_share'],
 ): CallErrorView | null {
   if (!sources) return null;
-  for (const key of ['microphone', 'camera', 'screen_share'] as const) {
+  for (const key of sourceOrder) {
     const errorCode = sources[key].errorCode;
     if (errorCode === 'denied' || errorCode === 'busy' || errorCode === 'unavailable') {
       const { source, messages } = DEVICE_ERROR_CONFIG[key];
@@ -377,6 +397,72 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
   const [rightTab, setRightTab] = useState<'chat' | 'questions'>(() =>
     activeTab === 'questions' ? 'questions' : 'chat',
   );
+  const [playbackCallbacks] = useState(() => new Set<() => void>());
+  const [blockedAudioIds, setBlockedAudioIds] = useState<Set<string>>(() => new Set());
+  const handleAudioPlaybackBlocked = useCallback((trackId: string, blocked: boolean) => {
+    setBlockedAudioIds((prev) => {
+      const has = prev.has(trackId);
+      if (blocked === has) return prev;
+      const next = new Set(prev);
+      if (blocked) next.add(trackId);
+      else next.delete(trackId);
+      return next;
+    });
+  }, []);
+
+  const [deviceErrorOrder, setDeviceErrorOrder] = useState<DeviceSourceKey[]>([
+    'microphone',
+    'camera',
+    'screen_share',
+  ]);
+  const prevSourceErrorsRef = useRef<Record<DeviceSourceKey, string | null>>({
+    microphone: null,
+    camera: null,
+    screen_share: null,
+  });
+  const bumpDeviceErrorOrder = useCallback((key: DeviceSourceKey) => {
+    setDeviceErrorOrder((prev) =>
+      prev[0] === key ? prev : [key, ...prev.filter((k) => k !== key)],
+    );
+  }, []);
+
+  useEffect(() => {
+    const sources = callState?.sources;
+    if (!sources) return;
+    for (const key of ['microphone', 'camera', 'screen_share'] as const) {
+      const nextCode = sources[key].errorCode;
+      const prevCode = prevSourceErrorsRef.current[key];
+      if (
+        (nextCode === 'denied' || nextCode === 'busy' || nextCode === 'unavailable') &&
+        prevCode !== nextCode
+      ) {
+        bumpDeviceErrorOrder(key);
+      }
+      prevSourceErrorsRef.current[key] = nextCode ?? null;
+    }
+  }, [
+    callState?.sources,
+    callState?.sources?.microphone.errorCode,
+    callState?.sources?.camera.errorCode,
+    callState?.sources?.screen_share.errorCode,
+    bumpDeviceErrorOrder,
+  ]);
+
+  const prevDeepFocusRef = useRef(Boolean(isDeepFocus));
+  const exitFocusButtonRef = useRef<HTMLButtonElement | null>(null);
+  const deepFocusButtonRef = useRef<HTMLButtonElement | null>(null);
+
+  useEffect(() => {
+    const prev = prevDeepFocusRef.current;
+    const next = Boolean(isDeepFocus);
+    prevDeepFocusRef.current = next;
+    if (!prev && next) {
+      exitFocusButtonRef.current?.focus();
+    } else if (prev && !next) {
+      (deepFocusButtonRef.current ?? roomTitleRef.current)?.focus();
+    }
+  }, [isDeepFocus]);
+
   const roomTitleRef = useRef<HTMLHeadingElement | null>(null);
   const moreButtonRef = useRef<HTMLButtonElement | null>(null);
   const peopleListRef = useRef<HTMLDivElement | null>(null);
@@ -718,15 +804,17 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
   })();
 
   const callError =
-    mapCallError(callState?.errorCode) ??
+    (callState?.status === 'revoked' && !callState.revocationPending
+      ? { message: 'Your call access ended.', retryable: false }
+      : mapCallError(callState?.errorCode)) ??
     (!isLurking && callState?.status === 'connected'
-      ? mapDeviceError(callState.sources)
+      ? mapDeviceError(callState.sources, deviceErrorOrder)
       : null);
 
   const callView: CallLifecycleView = {
     status: mappedCallStatus,
     inCallCount: callState?.inCallCount ?? 0,
-    audioPlaybackBlocked: callState?.audioPlaybackBlocked ?? false,
+    audioPlaybackBlocked: Boolean(callState?.audioPlaybackBlocked) || blockedAudioIds.size > 0,
     pendingDisconnect: callState?.revocationPending ?? false,
     anotherTabActive: callState?.anotherTabActive ?? false,
     error: callError,
@@ -1335,9 +1423,16 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
   );
 
   return (
-    <div className="h-[calc(100dvh-var(--topbar-h)-64px)] md:h-[calc(100dvh-var(--topbar-h))] flex flex-col overflow-hidden bg-surface">
+    <div
+      className="h-[calc(100dvh-var(--topbar-h)-64px)] md:h-[calc(100dvh-var(--topbar-h))] flex flex-col overflow-hidden bg-surface"
+    >
       {callState?.remoteAudioTracks?.map((track) => (
-        <RemoteAudioTrack key={track.id} track={track} />
+        <RemoteAudioTrack
+          key={track.id}
+          track={track}
+          playbackCallbacks={playbackCallbacks}
+          onPlaybackBlocked={handleAudioPlaybackBlocked}
+        />
       ))}
 
       {isDeepFocus ? (
@@ -1374,6 +1469,7 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
             <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-3">
               <StudyPlanEntry currentUser={currentUser} />
               <Button
+                ref={exitFocusButtonRef}
                 type="button"
                 variant="default"
                 onClick={() => void exitDeepFocus?.()}
@@ -1425,17 +1521,33 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
             extraMoreItems={extraMoreItems}
             titleRef={roomTitleRef}
             moreTriggerRef={moreButtonRef}
+            deepFocusButtonRef={deepFocusButtonRef}
             callbacks={{
               onJoinCall: () => void joinCall?.(),
               onCancelJoin: () => cancelJoinCall?.(),
               onLeaveCall: () => void leaveCall?.(),
-              onPlayAudio: () => void playCallAudio?.(),
-              onToggleMic: (next) => void toggleCallMic?.(next),
-              onPreviewCamera: () => void previewCamera?.(),
+              onPlayAudio: () => {
+                playbackCallbacks.forEach((play) => play());
+                void playCallAudio?.();
+              },
+              onToggleMic: (next) => {
+                if (next) bumpDeviceErrorOrder('microphone');
+                void toggleCallMic?.(next);
+              },
+              onPreviewCamera: () => {
+                bumpDeviceErrorOrder('camera');
+                void previewCamera?.();
+              },
               onCancelCameraPreview: () => cancelCameraPreview?.(),
-              onShareCamera: () => void shareCamera?.(),
+              onShareCamera: () => {
+                bumpDeviceErrorOrder('camera');
+                void shareCamera?.();
+              },
               onStopCamera: () => void stopCamera?.(),
-              onShareScreen: () => void startScreenShare?.(),
+              onShareScreen: () => {
+                bumpDeviceErrorOrder('screen_share');
+                void startScreenShare?.();
+              },
               onStopScreenShare: () => void stopScreenShare?.(),
               onKeepListening: () => dismissCameraSlotFull?.(),
               onRetry: () => void joinCall?.(),
@@ -1461,7 +1573,12 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
       )}
 
       <Dialog open={deepFocusConfirmOpen} onOpenChange={setDeepFocusConfirmOpen}>
-        <DialogContent>
+        <DialogContent
+          onCloseAutoFocus={(event) => {
+            event.preventDefault();
+            (exitFocusButtonRef.current ?? deepFocusButtonRef.current ?? roomTitleRef.current)?.focus();
+          }}
+        >
           <div className="space-y-2">
             <DialogTitle className="text-xl font-bold text-fg">
               Leave the call and focus?

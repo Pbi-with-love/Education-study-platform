@@ -775,6 +775,8 @@ function reduce(state: RoomState, action: RoomAction): RoomState {
         // Old changes are not read again, nor shown inside the reconnect banner.
         statusLog: [],
         eventQueue: [],
+        watchers: [],
+        watchersRevision: 0,
         heldMessageIds:
           state.connection === 'reconnecting'
             ? state.heldMessageIds
@@ -846,6 +848,8 @@ function reduce(state: RoomState, action: RoomAction): RoomState {
         lastOlderAddedCount: null,
         controllerUserId: snapshot.controllerUserId,
         viewerCount: snapshot.viewerCount ?? 0,
+        watchers: [],
+        watchersRevision: 0,
         previewEnabled: snapshot.previewEnabled ?? true,
         previewRevision: snapshot.previewRevision ?? 0,
         previewPending: snapshot.previewPending ?? false,

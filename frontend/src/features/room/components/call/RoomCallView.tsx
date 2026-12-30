@@ -189,6 +189,7 @@ export const RoomCallView: React.FC<RoomCallViewProps> = ({
   layout = 'auto',
   titleRef,
   moreTriggerRef,
+  deepFocusButtonRef,
 }) => {
   const [desktopMatch, setDesktopMatch] = useState<boolean>(getInitialDesktopMatch);
   const [peopleSheetOpen, setPeopleSheetOpen] = useState(false);
@@ -259,7 +260,7 @@ export const RoomCallView: React.FC<RoomCallViewProps> = ({
         <Button
           type="button"
           variant="default"
-          disabled={Boolean(disabledControls?.joinCall)}
+          disabled={Boolean(disabledControls?.joinCall || call.pendingDisconnect)}
           onClick={() => callbacks.onJoinCall?.()}
         >
           Join video
@@ -366,25 +367,24 @@ export const RoomCallView: React.FC<RoomCallViewProps> = ({
   };
 
   const progressPercent = timer ? getClampedProgressPercent(timer.progress) : null;
-  const hasBanners =
-    call.status === 'idle' ||
-    call.status === 'connecting' ||
+  const hasAlert =
+    call.status === 'error' ||
+    Boolean(call.error) ||
     Boolean(call.pendingDisconnect) ||
     Boolean(call.anotherTabActive) ||
     call.status === 'unavailable' ||
-    call.status === 'error' ||
-    Boolean(call.error) ||
     (call.status === 'connected' && Boolean(call.audioPlaybackBlocked)) ||
     (canPublish && Boolean(media.cameraSlotFull));
+  const hasBanners = hasAlert || call.status === 'idle' || call.status === 'connecting';
 
   return (
     <>
       {activeLayout === 'desktop' ? (
         <div
-          className={`h-full min-h-0 grid ${
+          className={`h-full min-h-0 grid grid-cols-1 grid-rows-[minmax(0,1fr)_auto] xl:grid-rows-1 ${
             isCallColumnFolded
-              ? 'grid-cols-[minmax(0,1fr)_72px]'
-              : 'grid-cols-[minmax(0,1fr)_304px]'
+              ? 'xl:grid-cols-[minmax(0,1fr)_72px]'
+              : 'xl:grid-cols-[minmax(0,1fr)_304px]'
           } bg-surface`}
         >
           <div className="min-w-0 min-h-0 flex flex-col bg-surface">
@@ -437,11 +437,25 @@ export const RoomCallView: React.FC<RoomCallViewProps> = ({
 
             {renderStopSharingBanner(false)}
 
+            {isCallColumnFolded && hasAlert && (
+              <div className="max-h-44 shrink-0 overflow-y-auto px-4 pb-2">
+                <CallStatusBanners
+                  role={role}
+                  call={call}
+                  media={media}
+                  watch={watch}
+                  disabledControls={disabledControls}
+                  callbacks={callbacks}
+                />
+              </div>
+            )}
+
             <div className="shrink-0 px-4 pb-4 pt-2 flex justify-center">
               <div className="bg-surface-1 border border-line rounded-2xl p-2 flex flex-wrap items-center justify-center gap-1 xl:gap-2 max-w-full">
                 {canPublish ? (
                   <>
                     <Button
+                      ref={deepFocusButtonRef}
                       type="button"
                       variant={isDeepFocus ? 'default' : 'soft'}
                       className="px-2 xl:px-4 text-xs xl:text-base"
@@ -536,9 +550,9 @@ export const RoomCallView: React.FC<RoomCallViewProps> = ({
             </div>
           </div>
 
-          <aside className="bg-surface-1 border-l border-line min-h-0 flex flex-col">
+          <aside className="bg-surface-1 border-t xl:border-t-0 xl:border-l border-line max-h-64 xl:max-h-none min-h-0 flex flex-col">
             {isCallColumnFolded ? (
-              <div className="flex-1 min-h-0 py-4 px-2 flex flex-col items-center gap-4">
+              <div className="flex-1 min-h-0 px-4 py-2 flex items-center gap-4 xl:flex-col xl:px-2 xl:py-4">
                 <Button
                   type="button"
                   variant="ghost"
@@ -570,28 +584,30 @@ export const RoomCallView: React.FC<RoomCallViewProps> = ({
               </div>
             ) : (
               <>
-                <div className="p-4 pb-3 flex items-center justify-between gap-2">
-                  <h2 className="font-display text-xl font-bold text-fg truncate">
-                    Study together
-                  </h2>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    aria-label="Fold call panel"
-                    title="Fold call panel"
-                    aria-expanded={true}
-                    onClick={() => callbacks.onFoldChange?.(true)}
-                  >
-                    <PanelRightClose size={18} aria-hidden="true" />
-                  </Button>
-                </div>
+                <div className="flex shrink-0 flex-wrap items-center justify-between gap-x-4 border-b border-line px-4 py-2 xl:block xl:px-0 xl:py-0">
+                  <div className="flex min-w-0 items-center justify-between gap-2 xl:p-4 xl:pb-3">
+                    <h2 className="truncate font-display text-xl font-bold text-fg">
+                      Study together
+                    </h2>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      aria-label="Fold call panel"
+                      title="Fold call panel"
+                      aria-expanded={true}
+                      onClick={() => callbacks.onFoldChange?.(true)}
+                    >
+                      <PanelRightClose size={18} aria-hidden="true" />
+                    </Button>
+                  </div>
 
-                <div className="px-4 pb-3 flex items-center justify-between gap-2 border-b border-line">
-                  <span className="text-sm text-fg-muted tabular-nums">
-                    {call.inCallCount} in call
-                  </span>
-                  {renderCallLifecycleAction()}
+                  <div className="flex items-center justify-between gap-2 xl:px-4 xl:pb-3">
+                    <span className="text-sm text-fg-muted tabular-nums">
+                      {call.inCallCount} in call
+                    </span>
+                    {renderCallLifecycleAction()}
+                  </div>
                 </div>
 
                 <div className="flex-1 min-h-0 overflow-y-auto p-3 space-y-2">
@@ -603,6 +619,16 @@ export const RoomCallView: React.FC<RoomCallViewProps> = ({
                     disabledControls={disabledControls}
                     callbacks={callbacks}
                   />
+
+                  {showSharedScreen && sharedScreen && (
+                    <SharedScreenCard sharedScreen={sharedScreen} />
+                  )}
+
+                  <div className="grid grid-cols-2 gap-2 xl:grid-cols-1">
+                    {participants.map((participant) => (
+                      <CallTile key={participant.userId} participant={participant} />
+                    ))}
+                  </div>
 
                   {canShowShareScreenItem && (
                     <Button
@@ -617,16 +643,6 @@ export const RoomCallView: React.FC<RoomCallViewProps> = ({
                     </Button>
                   )}
 
-                  {showSharedScreen && sharedScreen && (
-                    <SharedScreenCard sharedScreen={sharedScreen} />
-                  )}
-
-                  <div className="space-y-2">
-                    {participants.map((participant) => (
-                      <CallTile key={participant.userId} participant={participant} />
-                    ))}
-                  </div>
-
                   <WatchSection
                     role={role}
                     watch={watch}
@@ -639,7 +655,7 @@ export const RoomCallView: React.FC<RoomCallViewProps> = ({
           </aside>
         </div>
       ) : (
-        <div className="h-full min-h-0 flex flex-col overflow-hidden bg-surface">
+        <div className="h-full min-h-0 flex flex-col bg-surface">
           <header className="shrink-0 bg-surface-1 border-b border-line px-3 py-2 space-y-2">
             <div className="flex items-start justify-between gap-2 min-w-0">
               <div className="min-w-0 flex-1">
@@ -682,84 +698,89 @@ export const RoomCallView: React.FC<RoomCallViewProps> = ({
             </div>
           </header>
 
-          <div className="flex-1 min-h-0 overflow-y-auto flex flex-col">{studyArea}</div>
-
-          {hasBanners && (
-            <div className="shrink-0 px-3 pt-2 space-y-2">
-              <CallStatusBanners
-                role={role}
-                call={call}
-                media={media}
-                watch={watch}
-                disabledControls={disabledControls}
-                callbacks={callbacks}
-              />
-            </div>
-          )}
-
-          {renderStopSharingBanner(true)}
-
-          <div className="shrink-0 px-3 py-2 space-y-2 bg-surface border-t border-line">
-            {showSharedScreen && sharedScreen ? (
-              <SharedScreenCard sharedScreen={sharedScreen} compact />
-            ) : (
-              (() => {
-                const { visible } = selectPhoneVisibleTiles(participants, 0, 2);
-                if (visible.length === 0) return null;
-                return (
-                  <div className="grid grid-cols-2 gap-2">
-                    {visible.map((participant) => (
-                      <CallTile key={participant.userId} participant={participant} compact />
-                    ))}
-                  </div>
-                );
-              })()
+          <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+            {showSharedScreen && sharedScreen && (
+              <div className="shrink-0 px-3 pt-2">
+                <SharedScreenCard sharedScreen={sharedScreen} compact />
+              </div>
+            )}
+            {hasBanners && (
+              <div className="shrink-0 px-3 pt-2 space-y-2">
+                <CallStatusBanners
+                  role={role}
+                  call={call}
+                  media={media}
+                  watch={watch}
+                  disabledControls={disabledControls}
+                  callbacks={callbacks}
+                />
+              </div>
             )}
 
-            {(() => {
-              const showMorePeople =
-                participants.length > 2 || showSharedScreen || isHost;
-              const showDeepFocus = canPublish;
-              if (!showMorePeople && !showDeepFocus) return null;
+            <div className="shrink-0 px-3 py-2 space-y-2 bg-surface border-t border-line">
+              {!showSharedScreen && (
+                (() => {
+                  const { visible } = selectPhoneVisibleTiles(participants, 0, 2);
+                  if (visible.length === 0) return null;
+                  return (
+                    <div className="grid grid-cols-2 gap-2">
+                      {visible.map((participant) => (
+                        <CallTile key={participant.userId} participant={participant} compact />
+                      ))}
+                    </div>
+                  );
+                })()
+              )}
 
-              return (
-                <div
-                  className={`grid ${
-                    showMorePeople && showDeepFocus ? 'grid-cols-2' : 'grid-cols-1'
-                  } gap-2`}
-                >
-                  {showMorePeople && (
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      className="w-full min-w-0 px-2 text-sm"
-                      onClick={() => setPeopleSheetOpen(true)}
-                    >
-                      <Users size={16} aria-hidden="true" />
-                      <span className="truncate">More people</span>
-                    </Button>
-                  )}
-                  {showDeepFocus && (
-                    <Button
-                      type="button"
-                      variant={isDeepFocus ? 'default' : 'soft'}
-                      className="w-full min-w-0 px-2 text-sm"
-                      aria-pressed={Boolean(isDeepFocus)}
-                      disabled={Boolean(disabledControls?.deepFocus)}
-                      onClick={() => callbacks.onToggleDeepFocus?.(!isDeepFocus)}
-                    >
-                      <Moon size={16} aria-hidden="true" />
-                      <span className="truncate">Deep focus</span>
-                    </Button>
-                  )}
-                </div>
-              );
-            })()}
+              {(() => {
+                const showMorePeople =
+                  participants.length > 2 || showSharedScreen || isHost;
+                const showDeepFocus = canPublish;
+                if (!showMorePeople && !showDeepFocus) return null;
+
+                return (
+                  <div
+                    className={`grid ${
+                      showMorePeople && showDeepFocus ? 'grid-cols-2' : 'grid-cols-1'
+                    } gap-2`}
+                  >
+                    {showMorePeople && (
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        className="w-full min-w-0 px-2 text-sm"
+                        onClick={() => setPeopleSheetOpen(true)}
+                      >
+                        <Users size={16} aria-hidden="true" />
+                        <span className="truncate">More people</span>
+                      </Button>
+                    )}
+                    {showDeepFocus && (
+                      <Button
+                        ref={deepFocusButtonRef}
+                        type="button"
+                        variant={isDeepFocus ? 'default' : 'soft'}
+                        className="w-full min-w-0 px-2 text-sm"
+                        aria-pressed={Boolean(isDeepFocus)}
+                        disabled={Boolean(disabledControls?.deepFocus)}
+                        onClick={() => callbacks.onToggleDeepFocus?.(!isDeepFocus)}
+                      >
+                        <Moon size={16} aria-hidden="true" />
+                        <span className="truncate">Deep focus</span>
+                      </Button>
+                    )}
+                  </div>
+                );
+              })()}
+            </div>
+            <div className="flex min-h-40 flex-1 flex-col">{studyArea}</div>
           </div>
 
-          <div className="shrink-0 bg-surface-1 border-t border-line px-1 py-1">
+          <div className="shrink-0 bg-surface-1 border-t border-line pb-1">
+            {renderStopSharingBanner(true)}
+
             {canPublish ? (
-              <div className="grid grid-cols-5 gap-1">
+              <div className="grid grid-cols-5 gap-1 px-1 pt-1">
                 <button
                   type="button"
                   aria-pressed={media.isMicOn}
