@@ -93,6 +93,7 @@ export function HallScene({
   const lifecycleRef = useRef<SceneLifecycle | null>(null);
   const pointerDragRef = useRef<PointerDragState | null>(null);
   const joystickDragRef = useRef<JoystickDragState | null>(null);
+  const hasThumbOffsetRef = useRef(false);
 
   const onPhaseChangeRef = useRef(onPhaseChange);
   onPhaseChangeRef.current = onPhaseChange;
@@ -114,6 +115,39 @@ export function HallScene({
   const reportPhase = useCallback((next: HallPhase, errorMessage?: string) => {
     setPhase(next);
     onPhaseChangeRef.current?.(next, errorMessage);
+  }, []);
+
+  const cancelActiveGestures = useCallback(() => {
+    const pointerDrag = pointerDragRef.current;
+    if (pointerDrag) {
+      pointerDragRef.current = null;
+      try {
+        if (canvasRef.current?.hasPointerCapture?.(pointerDrag.id)) {
+          canvasRef.current.releasePointerCapture(pointerDrag.id);
+        }
+      } catch {
+        // Ignore if pointer capture was already released or element detached.
+      }
+    }
+
+    const joystickDrag = joystickDragRef.current;
+    if (joystickDrag) {
+      joystickDragRef.current = null;
+      try {
+        if (joystickRef.current?.hasPointerCapture?.(joystickDrag.id)) {
+          joystickRef.current.releasePointerCapture(joystickDrag.id);
+        }
+      } catch {
+        // Ignore if pointer capture was already released or element detached.
+      }
+    }
+
+    if (hasThumbOffsetRef.current) {
+      hasThumbOffsetRef.current = false;
+      setThumbOffset({ x: 0, y: 0 });
+    }
+    activeRuntimeRef.current?.setJoystick(0, 0);
+    activeRuntimeRef.current?.clearInput(true);
   }, []);
 
   // Observe container size so layout adapts to the hall container, not only window width.
@@ -151,13 +185,26 @@ export function HallScene({
     activeRuntimeRef.current?.setReducedMotion(isReducedMotion);
   }, [isReducedMotion]);
 
-  // Clear walk input whenever the mobile View sheet opens.
+  // Clear walk input and active gestures whenever the mobile View sheet opens.
   useEffect(() => {
     if (viewSheetOpen) {
-      activeRuntimeRef.current?.clearInput(true);
-      setThumbOffset({ x: 0, y: 0 });
+      cancelActiveGestures();
     }
-  }, [viewSheetOpen]);
+  }, [viewSheetOpen, cancelActiveGestures]);
+
+  const showReadyHud = phase === 'ready' && !hideControls;
+  const showJoystick = showReadyHud && isCompact;
+
+  // Cancel any active joystick gesture when the compact joystick unmounts (e.g. 375 -> 1024 resize).
+  useEffect(() => {
+    if (!showJoystick) {
+      cancelActiveGestures();
+      return;
+    }
+    return () => {
+      cancelActiveGestures();
+    };
+  }, [showJoystick, cancelActiveGestures]);
 
   // Main lazy runtime lifecycle.
   useEffect(() => {
@@ -168,6 +215,7 @@ export function HallScene({
     const abortController = new AbortController();
     let unmounted = false;
     let hasStarted = false;
+    let contextLostDuringLoad = false;
 
     const startOrResume = () => {
       const rt = activeRuntimeRef.current;
@@ -187,8 +235,7 @@ export function HallScene({
         activeRuntimeRef.current?.pause();
       },
       onClearInput: () => {
-        activeRuntimeRef.current?.clearInput(true);
-        setThumbOffset({ x: 0, y: 0 });
+        cancelActiveGestures();
       },
     });
     lifecycleRef.current = lifecycle;
@@ -196,6 +243,7 @@ export function HallScene({
     const token = lifecycle.beginLoad();
     setPhase('loading');
     setViewSheetOpen(false);
+    hasThumbOffsetRef.current = false;
     setThumbOffset({ x: 0, y: 0 });
 
     const load = async () => {
@@ -214,10 +262,14 @@ export function HallScene({
           onPhaseChange: (nextPhase, errorMessage) => {
             if (unmounted || !lifecycle.isCurrent(token)) return;
             if (nextPhase === 'context-lost') {
+              if (!activeRuntimeRef.current) {
+                contextLostDuringLoad = true;
+              }
               lifecycle.setContextLost(true);
+              cancelActiveGestures();
               reportPhase('context-lost', errorMessage);
             } else if (nextPhase === 'ready') {
-              if (activeRuntimeRef.current) {
+              if (activeRuntimeRef.current && !contextLostDuringLoad) {
                 lifecycle.setContextLost(false);
                 reportPhase('ready', errorMessage);
               }
@@ -233,7 +285,6 @@ export function HallScene({
         }
 
         activeRuntimeRef.current = rt;
-        lifecycle.markReady(token);
         rt.setReducedMotion(isReducedMotionRef.current);
 
         const debugHandle: HallSceneHandle = {
@@ -243,6 +294,14 @@ export function HallScene({
         };
         onDebugHandleRef.current?.(debugHandle);
 
+        const lost = contextLostDuringLoad || rt.getSnapshot().phase === 'context-lost';
+        if (lost) {
+          lifecycle.setContextLost(true);
+          reportPhase('context-lost', 'WebGL context lost');
+          return;
+        }
+
+        lifecycle.markReady(token);
         reportPhase('ready');
 
         if (document.hidden) {
@@ -263,12 +322,18 @@ export function HallScene({
     };
 
     const handleWindowBlur = () => {
-      activeRuntimeRef.current?.clearInput(true);
-      setThumbOffset({ x: 0, y: 0 });
+      cancelActiveGestures();
+    };
+
+    const handleDocumentFocusIn = (event: FocusEvent) => {
+      if (event.target instanceof Node && !stageRef.current?.contains(event.target)) {
+        cancelActiveGestures();
+      }
     };
 
     document.addEventListener('visibilitychange', handleVisibilityChange);
     window.addEventListener('blur', handleWindowBlur);
+    document.addEventListener('focusin', handleDocumentFocusIn);
 
     void load();
 
@@ -277,6 +342,8 @@ export function HallScene({
       abortController.abort();
       document.removeEventListener('visibilitychange', handleVisibilityChange);
       window.removeEventListener('blur', handleWindowBlur);
+      document.removeEventListener('focusin', handleDocumentFocusIn);
+      cancelActiveGestures();
       lifecycle.dispose();
       if (lifecycleRef.current === lifecycle) {
         lifecycleRef.current = null;
@@ -287,7 +354,7 @@ export function HallScene({
       }
       onDebugHandleRef.current?.(null);
     };
-  }, [layout, avatar, assetBaseUrl, runtimeLoader, retryCount, reportPhase]);
+  }, [layout, avatar, assetBaseUrl, runtimeLoader, retryCount, reportPhase, cancelActiveGestures]);
 
   const handleRetry = useCallback(() => {
     setRetryCount((c) => c + 1);
@@ -368,9 +435,8 @@ export function HallScene({
   }, []);
 
   const handleStageBlur = useCallback(() => {
-    activeRuntimeRef.current?.clearInput(true);
-    setThumbOffset({ x: 0, y: 0 });
-  }, []);
+    cancelActiveGestures();
+  }, [cancelActiveGestures]);
 
   const handleCanvasPointerDown = useCallback(
     (e: React.PointerEvent<HTMLCanvasElement>) => {
@@ -402,18 +468,26 @@ export function HallScene({
     }
   }, []);
 
-  const handleCanvasPointerUp = useCallback((e: React.PointerEvent<HTMLCanvasElement>) => {
-    const drag = pointerDragRef.current;
-    pointerDragRef.current = null;
-    if (!drag || drag.id !== e.pointerId) return;
+  const handleCanvasPointerUp = useCallback(
+    (e: React.PointerEvent<HTMLCanvasElement>) => {
+      const drag = pointerDragRef.current;
+      pointerDragRef.current = null;
+      if (e.currentTarget.hasPointerCapture?.(e.pointerId)) {
+        try {
+          e.currentTarget.releasePointerCapture(e.pointerId);
+        } catch {
+          // Ignore if pointer capture was already released.
+        }
+      }
+      if (phase !== 'ready' || viewSheetOpen) return;
+      if (!drag || drag.id !== e.pointerId) return;
 
-    if (e.currentTarget.hasPointerCapture?.(e.pointerId)) {
-      e.currentTarget.releasePointerCapture(e.pointerId);
-    }
-    if (!drag.dragging) {
-      activeRuntimeRef.current?.walkToClientPoint(e.clientX, e.clientY);
-    }
-  }, []);
+      if (!drag.dragging) {
+        activeRuntimeRef.current?.walkToClientPoint(e.clientX, e.clientY);
+      }
+    },
+    [phase, viewSheetOpen],
+  );
 
   const clearCanvasPointer = useCallback((e: React.PointerEvent<HTMLCanvasElement>) => {
     if (pointerDragRef.current?.id === e.pointerId) {
@@ -429,7 +503,11 @@ export function HallScene({
     const dy = clientY - rect.top - rect.height / 2;
     const dist = Math.hypot(dx, dy);
     const scale = dist > JOYSTICK_RADIUS_PX ? JOYSTICK_RADIUS_PX / dist : 1;
-    setThumbOffset({ x: dx * scale, y: dy * scale });
+    const isNonZero = dx !== 0 || dy !== 0;
+    if (isNonZero || hasThumbOffsetRef.current) {
+      hasThumbOffsetRef.current = isNonZero;
+      setThumbOffset({ x: dx * scale, y: dy * scale });
+    }
     const [vx, vy] = computeJoystickVector(dx, dy, JOYSTICK_RADIUS_PX);
     activeRuntimeRef.current?.setJoystick(vx, vy);
   }, []);
@@ -456,13 +534,18 @@ export function HallScene({
     if (joystickDragRef.current?.id !== e.pointerId) return;
     joystickDragRef.current = null;
     if (e.currentTarget.hasPointerCapture?.(e.pointerId)) {
-      e.currentTarget.releasePointerCapture(e.pointerId);
+      try {
+        e.currentTarget.releasePointerCapture(e.pointerId);
+      } catch {
+        // Ignore if pointer capture was already released.
+      }
     }
-    setThumbOffset({ x: 0, y: 0 });
+    if (hasThumbOffsetRef.current) {
+      hasThumbOffsetRef.current = false;
+      setThumbOffset({ x: 0, y: 0 });
+    }
     activeRuntimeRef.current?.setJoystick(0, 0);
   }, []);
-
-  const showReadyHud = phase === 'ready' && !hideControls;
 
   const errorCopy =
     phase === 'context-lost'

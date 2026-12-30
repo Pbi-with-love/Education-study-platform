@@ -27,8 +27,10 @@ import type {
   CreateHallRuntimeOptions,
   HallDebugSnapshot,
   HallPhase,
+  HallPlaces,
   HallRuntime,
   MoveKey,
+  MovementState,
   Vec2,
 } from './types';
 import { ensureCustomToneMapping, loadHallWorld, type LoadedHallWorld } from './worldLoader';
@@ -119,10 +121,16 @@ export async function createHallRuntime(options: CreateHallRuntimeOptions): Prom
   let labelsMesh: THREE.Mesh | null = null;
   let ringMesh: THREE.Mesh | null = null;
   let resizeObserver: ResizeObserver | null = null;
+  let nav: ReturnType<typeof createHallNavigation> | null = null;
+  let places: HallPlaces | null = null;
   const timer = new THREE.Timer();
   let timerConnected = false;
 
   let disposed = false;
+  let contextLost = false;
+  let contextLostNotified = false;
+  let initialized = false;
+  let movement: MovementState | null = null;
   let phase: HallPhase = 'loading';
   let running = false;
   let paused = false;
@@ -131,9 +139,61 @@ export async function createHallRuntime(options: CreateHallRuntimeOptions): Prom
   let width = Math.max(1, stage.clientWidth || (typeof window !== 'undefined' ? window.innerWidth : 1024));
   let height = Math.max(1, stage.clientHeight || (typeof window !== 'undefined' ? window.innerHeight : 720));
 
+  const raycaster = new THREE.Raycaster();
+  const pointerNdc = new THREE.Vector2();
+  const tableBox = new THREE.Box3();
+  const hitPoint = new THREE.Vector3();
+  const floorPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+  let tickHandler: (() => void) | null = null;
+
+  const isContextLostNow = (): boolean =>
+    contextLost || Boolean(renderer.getContext?.()?.isContextLost?.());
+
+  const enterContextLost = (notifyIfNeeded: boolean): void => {
+    contextLost = true;
+    phase = 'context-lost';
+    paused = true;
+    running = false;
+    renderer.setAnimationLoop(null);
+    if (movement) {
+      resetMovementInput(movement, { clearRoute: true });
+    }
+    if (notifyIfNeeded && !contextLostNotified) {
+      contextLostNotified = true;
+      onPhaseChange('context-lost', 'WebGL context lost');
+    }
+  };
+
+  const onContextLost = (event: Event): void => {
+    event.preventDefault();
+    if (disposed) return;
+    contextLostNotified = true;
+    enterContextLost(false);
+    onPhaseChange('context-lost', 'WebGL context lost');
+  };
+
+  const onContextRestored = (): void => {
+    if (disposed || !initialized || phase !== 'context-lost') return;
+    contextLost = false;
+    contextLostNotified = false;
+    phase = 'ready';
+    paused = false;
+    onPhaseChange('ready');
+  };
+
+  canvas.addEventListener('webglcontextlost', onContextLost);
+  canvas.addEventListener('webglcontextrestored', onContextRestored);
+
+  const tick = (): void => {
+    if (disposed || paused || isContextLostNow()) return;
+    tickHandler?.();
+  };
+
   const cleanupPartial = (): void => {
     if (disposed) return;
     disposed = true;
+    canvas.removeEventListener('webglcontextlost', onContextLost);
+    canvas.removeEventListener('webglcontextrestored', onContextRestored);
     resizeObserver?.disconnect();
     if (timerConnected) {
       timer.disconnect();
@@ -153,6 +213,149 @@ export async function createHallRuntime(options: CreateHallRuntimeOptions): Prom
     renderer.dispose();
   };
 
+  const createRuntimeHandle = (): HallRuntime => ({
+    start() {
+      if (disposed || running || !initialized || phase === 'context-lost' || isContextLostNow()) {
+        return;
+      }
+      running = true;
+      paused = false;
+      timer.reset();
+      renderer.setAnimationLoop(tick);
+    },
+    pause() {
+      if (disposed) return;
+      paused = true;
+      running = false;
+      renderer.setAnimationLoop(null);
+    },
+    resume() {
+      if (disposed || running || !initialized || phase === 'context-lost' || isContextLostNow()) {
+        return;
+      }
+      paused = false;
+      running = true;
+      timer.reset();
+      renderer.setAnimationLoop(tick);
+    },
+    dispose() {
+      cleanupPartial();
+    },
+    setKey(key: MoveKey, down: boolean) {
+      if (!movement) return;
+      if (down) movement.keys.add(key);
+      else movement.keys.delete(key);
+    },
+    clearInput(clearRoute = false) {
+      if (!movement) return;
+      resetMovementInput(movement, { clearRoute });
+    },
+    setJoystick(x: number, y: number) {
+      if (!movement) return;
+      movement.stick = [x, y];
+    },
+    turn(deltaYaw: number) {
+      if (!movement) return;
+      movement.yaw += deltaYaw;
+    },
+    recenter() {
+      if (!movement) return;
+      movement.yaw = 0;
+    },
+    walkToClientPoint(clientX: number, clientY: number): boolean {
+      if (disposed || phase !== 'ready' || isContextLostNow() || !movement || !nav || !places) {
+        return false;
+      }
+      const rect = canvas.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) return false;
+
+      pointerNdc.set(
+        ((clientX - rect.left) / rect.width) * 2 - 1,
+        1 - ((clientY - rect.top) / rect.height) * 2,
+      );
+      raycaster.setFromCamera(pointerNdc, camera);
+
+      let nearestObstacleDist = Infinity;
+      for (const [tx, ty] of Object.values(places.tables)) {
+        tableBox.min.set(tx - 1.25, 0, -ty - 0.95);
+        tableBox.max.set(tx + 1.25, 0.8, -ty + 0.95);
+        const hit = raycaster.ray.intersectBox(tableBox, hitPoint);
+        if (hit) {
+          nearestObstacleDist = Math.min(nearestObstacleDist, hit.distanceTo(camera.position));
+        }
+      }
+
+      const floorHit = raycaster.ray.intersectPlane(floorPlane, hitPoint);
+      if (!floorHit) return false;
+      if (floorHit.distanceTo(camera.position) >= nearestObstacleDist) return false;
+
+      const targetX = floorHit.x;
+      const targetY = -floorHit.z;
+      if (!nav.free(targetX, targetY, 0.05)) return false;
+
+      const route = setWalkRoute(movement, nav, [targetX, targetY]);
+      if (route.length === 0) return false;
+
+      const dest = route[route.length - 1];
+      if (ringMesh) {
+        ringMesh.position.copy(blenderToThree(dest[0], dest[1], floorElevation(dest[0]) + 0.012));
+        ringMesh.visible = true;
+      }
+      return true;
+    },
+    setReducedMotion(reduced: boolean) {
+      reducedMotion = reduced;
+    },
+    getSnapshot(): HallDebugSnapshot {
+      return {
+        phase,
+        pos: movement ? [movement.pos[0], movement.pos[1]] : [layout.spawn[0], layout.spawn[1]],
+        yaw: movement?.yaw ?? 0,
+        speed: movement?.speed ?? 0,
+        moving: movement?.moving ?? false,
+        activeRouteLength: movement?.route.length ?? 0,
+        frameCount,
+        running,
+        drawCalls: renderer.info.render.calls,
+        triangles: renderer.info.render.triangles,
+        geometries: renderer.info.memory.geometries,
+        textures: renderer.info.memory.textures,
+        width,
+        height,
+        reducedMotion,
+      };
+    },
+    simulateContextLoss() {
+      if (disposed) return;
+      const gl = renderer.getContext();
+      const ext = gl.getExtension('WEBGL_lose_context');
+      if (ext) {
+        ext.loseContext();
+      } else {
+        canvas.dispatchEvent(new Event('webglcontextlost', { cancelable: true }));
+      }
+    },
+    projectFloorPoint(x: number, y: number) {
+      const rect = canvas.getBoundingClientRect();
+      const projected = blenderToThree(x, y, floorElevation(x)).project(camera);
+      const visible =
+        projected.z >= -1 &&
+        projected.z <= 1 &&
+        Math.abs(projected.x) <= 1 &&
+        Math.abs(projected.y) <= 1;
+      return {
+        x: rect.left + ((projected.x + 1) / 2) * rect.width,
+        y: rect.top + ((1 - projected.y) / 2) * rect.height,
+        visible,
+      };
+    },
+  });
+
+  const returnLostRuntime = (): HallRuntime => {
+    enterContextLost(true);
+    return createRuntimeHandle();
+  };
+
   const throwIfAborted = (): void => {
     if (signal?.aborted) {
       cleanupPartial();
@@ -162,15 +365,19 @@ export async function createHallRuntime(options: CreateHallRuntimeOptions): Prom
 
   try {
     throwIfAborted();
+    if (isContextLostNow()) return returnLostRuntime();
+
     world = await loadHallWorld(renderer, scene, baseUrl, signal);
     throwIfAborted();
+    if (isContextLostNow()) return returnLostRuntime();
 
     avatarFactory = await loadAvatarFactory(world, baseUrl, signal);
     throwIfAborted();
+    if (isContextLostNow()) return returnLostRuntime();
 
-    const places = world.places;
-    const nav = createHallNavigation(places);
-    const movement = createMovementState(layout.spawn);
+    places = world.places;
+    nav = createHallNavigation(places);
+    movement = createMovementState(layout.spawn);
 
     localAvatar = avatarFactory.createAvatar(avatarAppearance);
     localAvatar.root.position.copy(
@@ -227,20 +434,24 @@ export async function createHallRuntime(options: CreateHallRuntimeOptions): Prom
 
     labelsMesh = await createHallLabels(labelEntries);
     throwIfAborted();
+    if (isContextLostNow()) return returnLostRuntime();
     scene.add(labelsMesh);
 
     ringMesh = createTargetRing();
     scene.add(ringMesh);
 
+    const activeNav = nav;
+    const activePlaces = places;
+    const activeMovement = movement;
     const spawn2d: Vec2 = [layout.spawn[0], layout.spawn[1]];
     const currentViewPreset = () => (width < 600 ? layout.views.heroPhone : layout.views.hero);
 
     let currentCam: CameraPose = computeFollowCamera(
-      movement.pos,
-      movement.yaw,
+      activeMovement.pos,
+      activeMovement.yaw,
       currentViewPreset(),
       spawn2d,
-      nav,
+      activeNav,
     );
 
     const applyCameraPose = (pose: CameraPose): void => {
@@ -263,11 +474,11 @@ export async function createHallRuntime(options: CreateHallRuntimeOptions): Prom
 
     const snapCamera = (): void => {
       currentCam = computeFollowCamera(
-        movement.pos,
-        movement.yaw,
+        activeMovement.pos,
+        activeMovement.yaw,
         currentViewPreset(),
         spawn2d,
-        nav,
+        activeNav,
       );
       applyCameraPose(currentCam);
       world?.cull(camera, width < 600 ? 0.5 : 0.55);
@@ -278,10 +489,10 @@ export async function createHallRuntime(options: CreateHallRuntimeOptions): Prom
 
     if (typeof ResizeObserver !== 'undefined') {
       resizeObserver = new ResizeObserver(() => {
-        if (disposed) return;
+        if (disposed || paused || isContextLostNow()) return;
         syncSize();
         snapCamera();
-        if (!paused && phase === 'ready') {
+        if (phase === 'ready') {
           renderer.info.reset();
           renderer.render(scene, camera);
         }
@@ -289,8 +500,10 @@ export async function createHallRuntime(options: CreateHallRuntimeOptions): Prom
       resizeObserver.observe(stage);
     }
 
+    if (isContextLostNow()) return returnLostRuntime();
     await renderer.compileAsync(scene, camera);
     throwIfAborted();
+    if (isContextLostNow()) return returnLostRuntime();
 
     if (typeof document !== 'undefined') {
       timer.connect(document);
@@ -298,18 +511,13 @@ export async function createHallRuntime(options: CreateHallRuntimeOptions): Prom
     }
 
     const contactMatrix = new THREE.Matrix4();
-    const raycaster = new THREE.Raycaster();
-    const pointerNdc = new THREE.Vector2();
-    const tableBox = new THREE.Box3();
-    const hitPoint = new THREE.Vector3();
-    const floorPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
     let lastCutKey = '';
     let wasMovingLastFrame = false;
 
     const renderFrame = (dt: number): void => {
       if (!world || !localAvatar || !contactsMesh || !ringMesh) return;
 
-      const stepResult = stepMovement(movement, nav, dt);
+      const stepResult = stepMovement(activeMovement, activeNav, dt);
       const [ax, ay] = stepResult.pos;
       localAvatar.root.position.set(ax, floorElevation(ax), -ay);
       localAvatar.root.rotation.y = stepResult.heading;
@@ -325,7 +533,7 @@ export async function createHallRuntime(options: CreateHallRuntimeOptions): Prom
       }
 
       localAvatar.mixer.update(dt);
-      ringMesh.visible = movement.route.length > 0;
+      ringMesh.visible = activeMovement.route.length > 0;
 
       contactMatrix
         .makeScale(0.62, 1, 0.62)
@@ -339,19 +547,19 @@ export async function createHallRuntime(options: CreateHallRuntimeOptions): Prom
       contactsMesh.instanceMatrix.needsUpdate = true;
 
       const targetCam = computeFollowCamera(
-        movement.pos,
-        movement.yaw,
+        activeMovement.pos,
+        activeMovement.yaw,
         currentViewPreset(),
         spawn2d,
-        nav,
+        activeNav,
       );
       currentCam = stepCamera(currentCam, targetCam, stepResult.deltaPos, dt, reducedMotion);
       applyCameraPose(currentCam);
 
       const cutList = findCutawayPlants(
         [camera.position.x, -camera.position.z],
-        movement.pos,
-        places.plants,
+        activeMovement.pos,
+        activePlaces.plants,
       );
       const cutKey = cutList.map(([px, py]) => `${px},${py}`).join(';');
       if (cutKey !== lastCutKey) {
@@ -365,170 +573,22 @@ export async function createHallRuntime(options: CreateHallRuntimeOptions): Prom
       frameCount += 1;
     };
 
-    const tick = (): void => {
-      if (disposed || paused) return;
+    tickHandler = (): void => {
       timer.update();
       const dt = clampFrameDelta(timer.getDelta(), paused);
       renderFrame(dt);
     };
 
+    if (isContextLostNow()) return returnLostRuntime();
+
     // Render initial frame so scene metrics and pixels are ready immediately.
     renderFrame(0);
+    if (isContextLostNow()) return returnLostRuntime();
 
-    const onContextLost = (event: Event): void => {
-      event.preventDefault();
-      if (disposed) return;
-      phase = 'context-lost';
-      paused = true;
-      running = false;
-      renderer.setAnimationLoop(null);
-      resetMovementInput(movement, { clearRoute: true });
-      onPhaseChange('context-lost', 'WebGL context lost');
-    };
-
-    const onContextRestored = (): void => {
-      if (disposed) return;
-      if (phase === 'context-lost') {
-        phase = 'ready';
-        paused = false;
-        onPhaseChange('ready');
-      }
-    };
-
-    canvas.addEventListener('webglcontextlost', onContextLost);
-    canvas.addEventListener('webglcontextrestored', onContextRestored);
-
+    initialized = true;
     phase = 'ready';
 
-    return {
-      start() {
-        if (disposed || running || phase === 'context-lost') return;
-        running = true;
-        paused = false;
-        timer.reset();
-        renderer.setAnimationLoop(tick);
-      },
-      pause() {
-        if (disposed) return;
-        paused = true;
-        running = false;
-        renderer.setAnimationLoop(null);
-      },
-      resume() {
-        if (disposed || running || phase === 'context-lost') return;
-        paused = false;
-        running = true;
-        timer.reset();
-        renderer.setAnimationLoop(tick);
-      },
-      dispose() {
-        if (disposed) return;
-        canvas.removeEventListener('webglcontextlost', onContextLost);
-        canvas.removeEventListener('webglcontextrestored', onContextRestored);
-        cleanupPartial();
-      },
-      setKey(key: MoveKey, down: boolean) {
-        if (down) movement.keys.add(key);
-        else movement.keys.delete(key);
-      },
-      clearInput(clearRoute = false) {
-        resetMovementInput(movement, { clearRoute });
-      },
-      setJoystick(x: number, y: number) {
-        movement.stick = [x, y];
-      },
-      turn(deltaYaw: number) {
-        movement.yaw += deltaYaw;
-      },
-      recenter() {
-        movement.yaw = 0;
-      },
-      walkToClientPoint(clientX: number, clientY: number): boolean {
-        if (disposed || phase !== 'ready') return false;
-        const rect = canvas.getBoundingClientRect();
-        if (rect.width <= 0 || rect.height <= 0) return false;
-
-        pointerNdc.set(
-          ((clientX - rect.left) / rect.width) * 2 - 1,
-          1 - ((clientY - rect.top) / rect.height) * 2,
-        );
-        raycaster.setFromCamera(pointerNdc, camera);
-
-        let nearestObstacleDist = Infinity;
-        for (const [tx, ty] of Object.values(places.tables)) {
-          tableBox.min.set(tx - 1.25, 0, -ty - 0.95);
-          tableBox.max.set(tx + 1.25, 0.8, -ty + 0.95);
-          const hit = raycaster.ray.intersectBox(tableBox, hitPoint);
-          if (hit) {
-            nearestObstacleDist = Math.min(nearestObstacleDist, hit.distanceTo(camera.position));
-          }
-        }
-
-        const floorHit = raycaster.ray.intersectPlane(floorPlane, hitPoint);
-        if (!floorHit) return false;
-        if (floorHit.distanceTo(camera.position) >= nearestObstacleDist) return false;
-
-        const targetX = floorHit.x;
-        const targetY = -floorHit.z;
-        if (!nav.free(targetX, targetY, 0.05)) return false;
-
-        const route = setWalkRoute(movement, nav, [targetX, targetY]);
-        if (route.length === 0) return false;
-
-        const dest = route[route.length - 1];
-        if (ringMesh) {
-          ringMesh.position.copy(blenderToThree(dest[0], dest[1], floorElevation(dest[0]) + 0.012));
-          ringMesh.visible = true;
-        }
-        return true;
-      },
-      setReducedMotion(reduced: boolean) {
-        reducedMotion = reduced;
-      },
-      getSnapshot(): HallDebugSnapshot {
-        return {
-          phase,
-          pos: [movement.pos[0], movement.pos[1]],
-          yaw: movement.yaw,
-          speed: movement.speed,
-          moving: movement.moving,
-          activeRouteLength: movement.route.length,
-          frameCount,
-          running,
-          drawCalls: renderer.info.render.calls,
-          triangles: renderer.info.render.triangles,
-          geometries: renderer.info.memory.geometries,
-          textures: renderer.info.memory.textures,
-          width,
-          height,
-          reducedMotion,
-        };
-      },
-      simulateContextLoss() {
-        if (disposed) return;
-        const gl = renderer.getContext();
-        const ext = gl.getExtension('WEBGL_lose_context');
-        if (ext) {
-          ext.loseContext();
-        } else {
-          canvas.dispatchEvent(new Event('webglcontextlost', { cancelable: true }));
-        }
-      },
-      projectFloorPoint(x: number, y: number) {
-        const rect = canvas.getBoundingClientRect();
-        const projected = blenderToThree(x, y, floorElevation(x)).project(camera);
-        const visible =
-          projected.z >= -1 &&
-          projected.z <= 1 &&
-          Math.abs(projected.x) <= 1 &&
-          Math.abs(projected.y) <= 1;
-        return {
-          x: rect.left + ((projected.x + 1) / 2) * rect.width,
-          y: rect.top + ((1 - projected.y) / 2) * rect.height,
-          visible,
-        };
-      },
-    };
+    return createRuntimeHandle();
   } catch (err) {
     cleanupPartial();
     if (!(err instanceof HallUnsupportedError) && !signal?.aborted) {
