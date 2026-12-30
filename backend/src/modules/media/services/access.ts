@@ -32,6 +32,7 @@ type Board = {
 };
 type Endpoint = MediaTarget & {
   sid?: string;
+  pendingSid?: string;
   expires?: number;
   attempted: boolean;
   renewalGrantId?: string;
@@ -488,7 +489,10 @@ export function createMediaAccess({ repo, provider, checkAccess, previewConfirme
       if (!isCurrentInstance(participants, participant) || deadline === undefined) return;
 
       endpoint.attempted = true;
-      if (endpoint.renewalGrantId === grant.id) endpoint.renewalGrantId = undefined;
+      // Rechecking the same unfinished instance leaves the replacement admission available.
+      if (endpoint.renewalGrantId === grant.id && endpoint.pendingSid !== participant.sid)
+        endpoint.renewalGrantId = undefined;
+      endpoint.pendingSid = participant.sid;
       await provider!.setPermissions({ room, kind, identity, role }, { canSubscribe: true, sources: [] });
       assertAccess(grant, endpoint);
 
@@ -498,6 +502,7 @@ export function createMediaAccess({ repo, provider, checkAccess, previewConfirme
       if (!isCurrentInstance(confirmed, participant) || deadline <= now())
         throw unavailable();
       endpoint.sid = participant.sid;
+      endpoint.pendingSid = undefined;
     } catch (error) {
       await onPermissionFailure(grant, endpoint, error);
     }
