@@ -142,27 +142,28 @@ export function AvatarEditorFixture() {
       {!initial.clean ? (
         <div
           data-testid="fixture-bar"
-          className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-line bg-surface-1 px-4 py-2 text-xs"
+          className="flex shrink-0 flex-wrap items-center justify-between gap-1 border-b border-line bg-surface-1 px-2 py-1 text-xs sm:gap-2 sm:px-4 sm:py-2"
         >
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="font-bold text-primary">088B Fixture</span>
+          <div className="flex flex-wrap items-center gap-1 sm:gap-2">
+            <span className="hidden font-bold text-primary sm:inline">088B Fixture</span>
             <Button
               ref={triggerRef}
               type="button"
               variant={open ? 'secondary' : 'default'}
               disabled={saving}
+              className="px-2 text-sm sm:px-4 sm:text-base"
               onClick={() => setOpen((prev) => !prev)}
             >
               {open ? 'Close editor' : 'Edit avatar'}
             </Button>
 
             <label className="inline-flex items-center gap-2 text-fg-muted">
-              <span>Save</span>
+              <span className="sr-only sm:not-sr-only">Save</span>
               <select
                 aria-label="Fixture save mode"
                 value={saveMode}
                 onChange={(e) => setSaveMode(e.target.value as SaveMode)}
-                className="min-h-11 rounded-xl border border-control bg-surface-2 px-3 text-sm text-fg"
+                className="min-h-11 rounded-xl border border-control bg-surface-2 px-2 text-sm text-fg sm:px-3"
               >
                 <option value="ok">OK</option>
                 <option value="fail">Fail</option>
@@ -171,12 +172,12 @@ export function AvatarEditorFixture() {
             </label>
 
             <label className="inline-flex items-center gap-2 text-fg-muted">
-              <span>Preview</span>
+              <span className="sr-only sm:not-sr-only">Preview</span>
               <select
                 aria-label="Fixture preview mode"
                 value={previewMode}
                 onChange={(e) => setPreviewMode(e.target.value as PreviewMode)}
-                className="min-h-11 rounded-xl border border-control bg-surface-2 px-3 text-sm text-fg"
+                className="min-h-11 rounded-xl border border-control bg-surface-2 px-2 text-sm text-fg sm:px-3"
               >
                 <option value="auto">Auto (3D)</option>
                 <option value="static">Static (2D)</option>
@@ -184,12 +185,13 @@ export function AvatarEditorFixture() {
             </label>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-1 sm:gap-2">
             {Object.keys(PRESETS).map((key) => (
               <Button
                 key={key}
                 type="button"
                 variant="ghost"
+                className="px-2 text-xs sm:px-4 sm:text-base"
                 onClick={() => {
                   setConfirmed(cloneAppearance(PRESETS[key]));
                   setStatusMessage(`Loaded preset: ${key}`);

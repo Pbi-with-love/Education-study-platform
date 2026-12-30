@@ -139,6 +139,8 @@ export function AvatarEditor({
   const [packError, setPackError] = useState<string | null>(null);
   const [webglFallback, setWebglFallback] = useState(false);
 
+  const optionsRef = useRef<HTMLDivElement | null>(null);
+  const alertRef = useRef<HTMLDivElement | null>(null);
   const stageContainerRef = useRef<HTMLDivElement | null>(null);
   const stageRef = useRef<AvatarStageController | null>(null);
   const mountedRef = useRef(true);
@@ -328,16 +330,28 @@ export function AvatarEditor({
     ([, entry]) => entry[3] === 'Bold',
   );
 
-  const activeError = saveError ?? packError;
+  const activeError = saveError ?? (isStaticMode ? null : packError);
+
+  useEffect(() => {
+    const options = optionsRef.current;
+    if (options) options.scrollTop = alertRef.current?.offsetHeight ?? 0;
+  }, [tab]);
+
+  useEffect(() => {
+    const options = optionsRef.current;
+    if (activeError && options && !options.contains(document.activeElement)) {
+      options.scrollTop = 0;
+    }
+  }, [activeError]);
 
   return (
     <section
       aria-labelledby={headingId}
       className="flex h-full min-h-0 w-full flex-col overflow-hidden bg-surface text-fg lg:flex-row"
     >
-      {/* Preview stage */}
+      {/* Leave room for the options panel when the editor is short. */}
       <div
-        className="relative flex h-1/2 min-h-64 w-full shrink-0 flex-col overflow-hidden bg-surface lg:h-full lg:flex-1"
+        className="relative flex h-[min(50%,max(9.25rem,calc(100%_-_22rem)))] w-full shrink-0 flex-col overflow-hidden bg-surface lg:h-full lg:flex-1"
         style={isStaticMode ? { backgroundColor: STAGE_BG } : undefined}
       >
         <div className="relative min-h-0 w-full flex-1">
@@ -349,7 +363,7 @@ export function AvatarEditor({
         </div>
 
         {/* Pose bar (below canvas on mobile, bottom-centered with turntable on desktop) */}
-        <div className="flex shrink-0 items-center justify-center gap-2 px-2 py-1 lg:pointer-events-none lg:absolute lg:inset-x-0 lg:bottom-3 lg:z-10 lg:flex-row lg:p-0">
+        <div className={`flex shrink-0 items-center justify-center gap-2 px-2 py-1 lg:pointer-events-none lg:absolute lg:inset-x-0 lg:bottom-3 lg:z-10 lg:flex-row lg:p-0 ${isStaticMode ? '' : 'max-sm:pr-16'}`}>
           <fieldset className="pointer-events-auto flex items-center gap-1 rounded-2xl border border-line bg-surface-1 p-1">
             <legend className="sr-only">Pose</legend>
             {POSES.map((item) => (
@@ -373,7 +387,7 @@ export function AvatarEditor({
             <div
               role="group"
               aria-label="Turntable view controls"
-              className="pointer-events-auto absolute right-2 top-1/2 flex -translate-y-1/2 flex-col gap-2 rounded-2xl border border-line bg-surface-1 p-1 lg:static lg:translate-y-0 lg:flex-row"
+              className="pointer-events-auto absolute right-2 top-1/2 flex -translate-y-1/2 flex-col gap-1 rounded-2xl border border-line bg-surface-1 p-0.5 lg:static lg:translate-y-0 lg:flex-row lg:gap-2 lg:p-1"
             >
               <Button
                 type="button"
@@ -412,7 +426,7 @@ export function AvatarEditor({
 
       {/* Right / bottom editor panel */}
       <div className="flex min-h-0 flex-1 flex-col rounded-t-2xl border-t border-line bg-surface-1 lg:w-96 lg:flex-none lg:rounded-none lg:border-t-0 lg:border-l">
-        <header className="shrink-0 border-b border-line px-4 py-3">
+        <header className="shrink-0 border-b border-line px-4 py-2 lg:py-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 id={headingId} className="font-display text-xl font-bold text-fg">
               Edit avatar
@@ -424,31 +438,12 @@ export function AvatarEditor({
           </p>
         </header>
 
-        {activeError && (saveError || !isStaticMode) ? (
-          <div className="mx-4 mt-3 shrink-0 rounded-xl border border-line bg-danger-tint p-3 text-sm text-fg">
-            <div role="alert" className="flex items-start gap-2">
-              <AlertCircle className="mt-1 size-4 shrink-0 text-danger" aria-hidden="true" />
-              <span>{activeError}</span>
-            </div>
-            {!saveError ? (
-              <Button
-                type="button"
-                variant="secondary"
-                className="mt-2"
-                onClick={() => void syncStageAppearance(draft)}
-              >
-                Retry preview
-              </Button>
-            ) : null}
-          </div>
-        ) : null}
-
         <Tabs
           value={tab}
           onValueChange={(next) => setTab(next as EditorTab)}
           className="flex min-h-0 flex-1 flex-col"
         >
-          <div className="shrink-0 border-b border-line bg-surface-1 px-3 py-2">
+          <div className="shrink-0 border-b border-line bg-surface-1 px-3 py-1 lg:py-2">
             <TabsList className="grid w-full grid-cols-4">
               <TabsTrigger value="skins" className="px-2 sm:px-4">
                 Skins
@@ -466,9 +461,34 @@ export function AvatarEditor({
           </div>
 
           <div
+            ref={optionsRef}
             data-testid="avatar-editor-scroll"
-            className="min-h-0 flex-1 overflow-y-auto p-4 scroll-pt-4 scroll-pb-4"
+            className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 scroll-pt-4 scroll-pb-4"
+            onFocusCapture={({ target }) => {
+              if (target instanceof HTMLInputElement) {
+                target.labels?.[0]?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+              }
+            }}
           >
+            {activeError ? (
+              <div ref={alertRef} className="mb-4 rounded-xl border border-line bg-danger-tint p-3 text-sm text-fg">
+                <div role="alert" className="flex items-start gap-2">
+                  <AlertCircle className="mt-1 size-4 shrink-0 text-danger" aria-hidden="true" />
+                  <span>{activeError}</span>
+                </div>
+                {!saveError ? (
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    className="mt-2"
+                    onClick={() => void syncStageAppearance(draft)}
+                  >
+                    Retry preview
+                  </Button>
+                ) : null}
+              </div>
+            ) : null}
+
             <TabsContent value="skins" className="space-y-6">
               <fieldset className="space-y-3">
                 <legend className="text-sm font-bold text-fg">Full outfits</legend>
@@ -821,7 +841,7 @@ export function AvatarEditor({
 
         <footer
           data-testid="avatar-editor-actions"
-          className="sticky bottom-0 z-10 grid shrink-0 grid-cols-2 gap-2 border-t border-line bg-surface-1 p-4"
+          className="sticky bottom-0 z-10 grid shrink-0 grid-cols-2 gap-2 border-t border-line bg-surface-1 px-4 py-2 lg:py-4"
         >
           <Button type="button" variant="default" size="lg" disabled={saving} onClick={handleSave}>
             {saving ? 'Saving…' : 'Save'}
