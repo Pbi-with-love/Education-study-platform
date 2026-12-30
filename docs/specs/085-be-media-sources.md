@@ -25,9 +25,9 @@ Provider grants limit declared sources. They cannot identify screen content inte
 
 ### Accepted exposure after a partial downgrade (user decision, 2026-12-30, option B)
 - Applies only while the caller keeps an active grant and loses one source: turning a source off, an unstarted reservation expiring, or a preview lock that keeps the screen connection.
-- LiveKit cannot cancel one issued credential. A caller who deliberately replays an older one from a second client can publish the withdrawn source until the next media job (every 1 s). Seated callers can see or hear it. Watch can receive microphone or camera, never screen. Source limits can be exceeded for that moment.
+- LiveKit cannot cancel one issued credential. A caller who deliberately replays an older one from a second client can publish the withdrawn source until the backend checks the room: on the LiveKit webhook, or at the latest at the next media job (every 1 s). Seated callers can see or hear it. Watch can receive microphone or camera, never screen. Source limits can be exceeded for that moment.
 - Then the backend must end that caller's grant and delete the affected room, so the credential cannot be used again. Remaining callers get media:rejoin. Seats, timer and chat are unaffected.
-- Live tests allow at most 2 s. Measured 0.2 to 0.8 s locally. A slow provider or media job can extend it. Do not raise the limit without the user.
+- Live tests allow at most 2 s. Measured 0.1 to 0.8 s locally with the job alone. With the webhook the replay was refused before it finished connecting in 14 of 14 local runs. That is not a guarantee. A slow provider or media job can extend it. Do not raise the limit without the user.
 - Not accepted: any exposure after kick, ban, leaving the call or any other full revocation. These stay at 0 bytes and no publication. Preview lock still removes all Watch access at once.
 - Rejected option A, a new room for every withdrawn source, because every ordinary camera-off would reconnect the whole table.
 
