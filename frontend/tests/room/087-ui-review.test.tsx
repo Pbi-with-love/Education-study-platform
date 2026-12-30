@@ -103,7 +103,7 @@ vi.mock('../../src/features/room/media/livekitAdapter', async (importOriginal) =
 });
 
 import { setAccessToken } from '../../src/lib/http';
-import { answerJoin, dropAndReturn, emit, installAppStub, renderAt, ROOM_PATH } from '../helpers/app';
+import { answerJoin, emit, installAppStub, renderAt, ROOM_PATH } from '../helpers/app';
 import { enterThroughPreview } from '../helpers/entry';
 import { fixtureOtherLiveParticipant, fixtureSelfLiveParticipant } from '../helpers/fixtures';
 import { mockMedia } from '../helpers/media';
@@ -266,7 +266,15 @@ describe('Spec 087 UI & state review regressions (Astra msg_b17d5f63ffb4)', () =
     });
 
     // Reconnect and receive a fresh revision 1 watcher list -> must not be dropped by old revision 5
-    await dropAndReturn(pool.room, {
+    pool.room.connectMode = 'auto';
+    await act(async () => {
+      pool.room.connected = true;
+      pool.room.trigger('connect');
+    });
+    await waitFor(() =>
+      expect(pool.room.pendingAcks.some((p) => p.event === 'room:join')).toBe(true),
+    );
+    await answerJoin(pool.room, {
       sessionId: 'session-1',
       viewerCount: 1,
       participants: [
