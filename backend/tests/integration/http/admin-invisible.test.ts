@@ -17,7 +17,9 @@ test('only register login refresh and me disclose system role during hosting, jo
     const ids = {roomId:room.id,sessionId:room.activeSessionId};
     for (const tab of [b,a]) {
       tab.onAny((event,data)=>outputs.push([event,data]));
-      outputs.push(await tab.emitWithAck('room:join',ids));
+      const joined = await tab.emitWithAck('room:join',ids);
+      outputs.push(joined);
+      expect(joined).toMatchObject({ ok: true });
     }
     await (owner===who?a:b).emitWithAck('room:phase:set',{...ids,phase:'DISCUSSION'});
     const sent = waitFor(b,'chat:new');
@@ -26,6 +28,7 @@ test('only register login refresh and me disclose system role during hosting, jo
     await api.patch(path+'/members/'+member.user.id).set(owner.auth).send({role:'moderator'}).expect(200);
     for (const url of [path+'/access','/api/users/profile','/api/rooms'])
       outputs.push((await api.get(url).set(owner.auth).expect(200)).body);
+    for (const tab of [a,b]) expect(await tab.emitWithAck('room:leave',ids)).toEqual({ ok: true });
   }
   expect(JSON.stringify(outputs)).not.toMatch(/"admin"|"role":"user"/);
 });

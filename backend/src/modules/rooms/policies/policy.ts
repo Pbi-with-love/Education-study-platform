@@ -10,7 +10,7 @@ export function isOpen(room: { status: string } | undefined) {
 export type Access = 'controller' | 'viewer' | 'member' | 'host';
 
 export function canEnter(
-  room: { status: string; visibility: string; host_user_id: string; max_capacity: number } | undefined,
+  room: { status: string; visibility: string; host_user_id: string; max_capacity: number; preview_enabled?: boolean } | undefined,
   { userId, memberStatus, isGroupMember, invite, inside, insideCount, silent, hasPass }: {
     userId: string;
     isGroupMember: boolean;
@@ -26,6 +26,7 @@ export function canEnter(
   if (!isOpen(room)) return 'ROOM_CLOSED';
   if (silent && hasPass) return null;
   if (memberStatus === 'banned') return 'BANNED';
+  if (silent && room.preview_enabled === false) return 'INVALID_STATE';
   if (isHost(room, userId)) return null;
   if (room.visibility !== 'public' && memberStatus !== 'active' && !isGroupMember) {
     if (invite === 'none') return 'INVITE_REQUIRED';

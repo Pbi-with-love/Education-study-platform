@@ -226,22 +226,33 @@ export function createSessionService({
     return session.id;
   }
 
+  async function checkPendingSeat(client: ReturnType<SessionRepository['within']>, roomId: string, userId: string) {
+    if ((await client.pendingSeatElsewhere(roomId, userId)).rowCount)
+      throw new AppError('INVALID_STATE', 'Leave your current room and role before joining another.', 409);
+  }
+
   async function socketRoom(roomId: string, userId: string, lurk = false, code?: string) {
     if (!lurk) await sweep(roomId);
     const result = await repo.transaction(async (client, tx) => {
-      const room = await rooms.requireSocketMember(roomId, userId, tx, lurk, code);
-      if (lurk) return { closed: await closeStays(roomId, tx, 'leave', userId), sessionId: null };
-      return { sessionId: await enter(client, tx, roomId, userId, room.title, false) };
+      const { room, passViewer } = await rooms.requireSocketMember(roomId, userId, tx, lurk, code);
+      const revision = room.preview_revision ?? 0;
+      if (lurk) {
+        await checkPendingSeat(client, roomId, userId);
+        return { closed: passViewer ? undefined : await closeStays(roomId, tx, 'leave', userId),
+          sessionId: null, revision, passViewer };
+      }
+      return { sessionId: await enter(client, tx, roomId, userId, room.title, false), revision, passViewer };
     });
     if (result.closed) presence!.announce(roomId, result.closed);
-    return { roomId, sessionId: result.sessionId };
+    return { roomId, sessionId: result.sessionId, revision: result.revision, passViewer: result.passViewer };
   }
 
   async function joinRoomById(userId: string, roomId: string, code?: string, silent = false) {
     if (!silent) await sweep(roomId);
     return repo.transaction(async (client, tx) => {
       const room = await rooms.admitMember(userId, roomId, tx, code, silent);
-      if (!silent) await enter(client, tx, roomId, userId, room.title, true);
+      if (silent) await checkPendingSeat(client, roomId, userId);
+      else await enter(client, tx, roomId, userId, room.title, true);
       const live = (await client.state(roomId)).rows[0];
       const sessionId = live.session_id;
       const messages = await recentMessages(roomId, tx);

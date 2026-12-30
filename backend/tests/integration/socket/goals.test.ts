@@ -149,6 +149,7 @@ test.each(['leave','kick','stale','close'])('viewer sees session end exactly onc
   const path = '/api/rooms/' + ids.roomId;
   const guestId = (await db.query('SELECT user_id FROM session_participants WHERE session_id=$1 AND user_id<>$2',
     [ids.sessionId, account.user.id])).rows[0].user_id;
+  await ask(host, 'room:leave', ids);
   await ask(host, 'room:join', { ...ids, lurk: true });
   const events: unknown[] = [];
   host.on('session:ended', event => events.push(event));

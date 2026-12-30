@@ -27,13 +27,19 @@ async function fixture() {
 }
 
 test.each(['kick', 'ban'])('%s removes only the target in this room, including lurkers', async (action) => {
-  const { host, target, ids, userId, remove, closed } = await fixture();
+  const { host, target, ids, userId, remove, closed, url } = await fixture();
   const observer = await connect(host.token);
-  const tabs = await Promise.all([0, 1, 2].map(() => connect(target.token)));
+  const watcher = await register();
+  await api.post(url + '/join').set(watcher.auth).expect(200);
+  await api.post(url + '/leave').set(watcher.auth).send({ sessionId: ids.sessionId }).expect(200);
+  const watch = await connect(watcher.token);
+  const seated = await Promise.all([connect(target.token), connect(target.token)]);
+  const tabs = [...seated, watch];
   for (const socket of [observer, ...tabs])
-    expect(await ask(socket, 'room:join', { ...ids, lurk: socket === tabs[2] })).toMatchObject({ ok: true });
-  const room = await createRoom(target);
-  const other = await connect(target.token);
+    expect(await ask(socket, 'room:join', { ...ids, lurk: socket === watch })).toMatchObject({ ok: true });
+  const otherOwner = await register();
+  const room = await createRoom(otherOwner);
+  const other = await connect(otherOwner.token);
   const elsewhere = { roomId: room.id, sessionId: room.activeSessionId };
   expect(await ask(other, 'room:join', elsewhere)).toMatchObject({ ok: true });
   const leak = vi.fn();
@@ -52,6 +58,13 @@ test.each(['kick', 'ban'])('%s removes only the target in this room, including l
 
   await remove(action).expect(200);
   await closed();
+  expect(await ask(watch, 'participant:status', { ...ids, status: 'reading' })).toMatchObject({ code: 'READ_ONLY' });
+  expect(removed[2]).not.toHaveBeenCalled();
+  for (const event of removed.slice(0, 2)) {
+    expect(event).toHaveBeenCalledTimes(1);
+    expect(event).toHaveBeenCalledWith({ roomId: ids.roomId, userId, reason: action === 'kick' ? 'kicked' : 'banned' });
+  }
+  await api.patch(url + '/members/' + watcher.user.id).set(host.auth).send({ action }).expect(200);
   await ask(observer, 'room:phase:set', { ...ids, phase: 'DISCUSSION' });
   const message = { ...ids, body: 'after removal' };
   expect(await ask(observer, 'chat:send', message)).toMatchObject({ ok: true });
@@ -60,7 +73,8 @@ test.each(['kick', 'ban'])('%s removes only the target in this room, including l
     expect(tab.connected).toBe(true);
     expect(removed[i]).toHaveBeenCalledTimes(1);
     expect(removed[i]).toHaveBeenCalledWith({
-      roomId: ids.roomId, userId, reason: action === 'kick' ? 'kicked' : 'banned',
+      roomId: ids.roomId, userId: tab === watch ? watcher.user.id : userId,
+      reason: action === 'kick' ? 'kicked' : 'banned',
     });
   }
   expect(await ask(other, 'room:leave', elsewhere)).toMatchObject({ ok: true });

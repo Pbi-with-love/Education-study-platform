@@ -36,7 +36,7 @@ test.each(['leaves', 'is removed by the owner', 'is removed by a moderator'])(
     const { owner, group, member, ids, enter, session } = await fixture();
     const moderator = await addMember(group.id, owner, 'moderator');
     const observer = await enter(owner);
-    const tabs = [await enter(member), await enter(member), await enter(member, true)];
+    const tabs = [await enter(member), await enter(member), await enter(member)];
     await api.patch('/api/rooms/' + ids.roomId + '/members/' + member.user.id).set(owner.auth)
       .send({ role: 'moderator' }).expect(200);
     const removed = tabs.map(tab => { const event = vi.fn(); tab.on('member:removed', event); return event; });

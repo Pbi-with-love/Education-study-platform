@@ -9,6 +9,8 @@ export interface RoomRow extends Id {
   room_type: string;
   difficulty_level: string;
   visibility: string;
+  preview_enabled?: boolean;
+  preview_revision?: number;
   max_capacity: number;
   status: string;
   host_user_id: string;
@@ -199,6 +201,10 @@ export function roomMethods(db: Database) {
          LEFT JOIN topics t ON t.id=rt.topic_id
          WHERE sr.id=$1 OR sr.slug=$2`, byId ? [key, null] : [null, key],
       );
+    },
+    setPreview(roomId: string, enabled: boolean) {
+      return db.query<RoomRow>(
+        'UPDATE study_rooms SET preview_enabled=$2 WHERE id=$1 RETURNING *', [roomId, enabled]);
     },
     findRoom(roomId: string) {
       return db.query<RoomRow>(`SELECT * FROM study_rooms WHERE id = $1 LIMIT 1`, [roomId]);

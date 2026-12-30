@@ -7,9 +7,10 @@ const rooms = '/api/rooms';
 test('busy rooms outrank newest rooms, history keeps eight', async () => {
   await db.query("UPDATE study_rooms SET visibility='private'");
   const host = await register(),
+    otherHost = await register(),
     guest = await register();
   const list: {id:string,activeSessionId:string}[] = [];
-  for (let i = 0; i < 14; i++) list.push(await createRoom(host));
+  for (let i = 0; i < 14; i++) list.push(await createRoom(i === 1 ? otherHost : host));
   await db.query('UPDATE session_participants SET left_at=now() WHERE session_id=ANY($1)', [
     list.slice(2).map((r) => r.activeSessionId),
   ]);
@@ -23,7 +24,7 @@ test('busy rooms outrank newest rooms, history keeps eight', async () => {
     guest.user.id,
     list[0].activeSessionId,
   ]);
-  for (const [user, room] of [[host, list[0]], [guest, list[0]], [host, list[1]]] as const) {
+  for (const [user, room] of [[host, list[0]], [guest, list[0]], [otherHost, list[1]]] as const) {
     const socket = await connect(user.token);
     expect(await socket.timeout(5000).emitWithAck('room:join', {
       roomId: room.id, sessionId: room.activeSessionId,

@@ -1,7 +1,7 @@
 import { expect, test, vi } from 'vitest';
 import type { Socket } from 'socket.io-client';
 import type { LiveParticipant, RoomSnapshot } from '@nexus/contracts';
-import { createRoom, db } from '../../helpers/fixtures.ts';
+import { createRoom, db, register } from '../../helpers/fixtures.ts';
 import { connect, setup, waitFor } from '../../helpers/socket.ts';
 
 const stale = { status: 'coding', studyPresence: { availability: 'focusing', activity: 'Coding' } };
@@ -114,8 +114,9 @@ test('a live update during the snapshot read wins over stale reconnect input', a
 
 test('solo recovery ignores lurkers, other rooms and users and keeps repeat and explicit update behavior', async () => {
   const { account, host, guest, ids } = await setup();
-  const other = await createRoom(account);
-  const otherTab = await connect(account.token);
+  const otherOwner = await register();
+  const other = await createRoom(otherOwner);
+  const otherTab = await connect(otherOwner.token);
   const unrelated = { status: 'stuck', studyPresence: { availability: 'need_help', activity: 'Unrelated' } };
   expect(await send(otherTab, 'room:join', { roomId: other.id, ...unrelated })).toMatchObject({ ok: true });
   expect(await send(guest, 'participant:status', { ...ids, ...unrelated })).toMatchObject({ ok: true });
@@ -124,6 +125,7 @@ test('solo recovery ignores lurkers, other rooms and users and keeps repeat and 
 
   const lurker = await connect(account.token);
   expect(await send(lurker, 'room:join', { ...ids, lurk: true, ...unrelated })).toMatchObject({ ok: true });
+  await lurker.emitWithAck('room:leave', ids);
   const tab = await connect(account.token);
   const join = async (extra = {}) => {
     const ack = await send(tab, 'room:join', { ...ids, ...extra });

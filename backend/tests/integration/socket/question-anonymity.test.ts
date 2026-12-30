@@ -102,7 +102,7 @@ test('swap only asker, compare ordered observer events, snapshots and HTTP', asy
         lobby.history.filter(current),await get('/api/rooms/knowledge-feed'),await get('/api/users/feed')]);
     }
     const ids = new Map<string,number>();
-    return JSON.parse(JSON.stringify(result,(key,value) => {
+    const evidence = JSON.parse(JSON.stringify(result,(key,value) => {
       if (key === 'serverTime' || typeof value === 'string' && /^\d{4}-\d\d-\d\dT/.test(value)) return 'time';
       if (typeof value === 'string' && !users.includes(value) && (/^[\da-f-]{36}$/.test(value) || /socketId|slug/i.test(key))) {
         if (!ids.has(value)) ids.set(value,ids.size);
@@ -110,6 +110,8 @@ test('swap only asker, compare ordered observer events, snapshots and HTTP', asy
       }
       return value;
     }));
+    for (const tab of tabs) expect(await tab.send('room:leave')).toEqual({ ok: true });
+    return evidence;
   }
   expect(await run(1)).toEqual(await run(2));
 });

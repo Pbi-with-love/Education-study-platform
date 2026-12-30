@@ -135,7 +135,15 @@ test('segment failure rolls back only its cycle and the next tick retries', asyn
 test.each(['starts','pause vs timer','start vs leave'])('locked race: %s', async race => {
   const r = await room();
   const tab = await connect(r.owner.token);
-  await r.ask('room:join', { lurk: race === 'start vs leave' }, tab);
+  let leaving = r.host;
+  if (race === 'start vs leave') {
+    const member = await register();
+    await api.post('/api/rooms/' + r.roomId + '/join').set(member.auth).expect(200);
+    leaving = await connect(member.token);
+    expect(await r.ask('room:join', {}, leaving)).toMatchObject({ ok: true });
+    expect(await r.ask('room:leave')).toEqual({ ok: true });
+  }
+  expect(await r.ask('room:join', { lurk: race === 'start vs leave' }, tab)).toMatchObject({ ok: true });
   const due = race === 'pause vs timer';
   if (due) {
     await r.command('start');
@@ -148,7 +156,7 @@ test.each(['starts','pause vs timer','start vs leave'])('locked race: %s', async
     await lock.query(due ? 'SELECT id FROM pomodoro_cycles WHERE room_id=$1 FOR NO KEY UPDATE'
       : 'SELECT id FROM room_sessions WHERE room_id=$1 FOR NO KEY UPDATE', [r.roomId]);
     const first = due ? r.command('pause') : r.command('start', tab);
-    const second = due ? runJob('timer') : race === 'starts' ? r.command('start') : r.ask('room:leave');
+    const second = due ? runJob('timer') : race === 'starts' ? r.command('start') : r.ask('room:leave', {}, leaving);
     try {
       await vi.waitFor(async () => expect((await db.query(`SELECT pid FROM pg_stat_activity
         WHERE datname=current_database() AND wait_event_type='Lock'`)).rows.length).toBeGreaterThanOrEqual(2), 2500);
@@ -185,6 +193,7 @@ test.each(['leave','stale','kick','close','due','paused'])('session end by %s', 
   await api.post(path + '/join').set(member.auth).expect(200);
   const guest = await connect(member.token);
   await r.ask('room:join', {}, guest);
+  await r.ask('room:leave');
   await r.ask('room:join', { lurk: true });
   await r.ask('room:phase:set', { phase: 'SOLUTION' });
   await r.command('start');
@@ -222,6 +231,7 @@ test.each(['leave','stale','kick','close','due','paused'])('session end by %s', 
     expect(phases).toEqual([{ roomId: r.roomId, phase: 'PROBLEM' }]);
     for (const event of ['room:phase:set','pomodoro:start'])
       expect(await r.ask(event, { phase: 'SOLUTION' })).toMatchObject({ code: 'INVALID_STATE' });
+    await r.ask('room:leave');
     expect((await r.ask('room:join')).data).toMatchObject({ phase: 'PROBLEM', timer: null });
   }
 });
