@@ -1,20 +1,20 @@
 ---
 area: fe
-depends_on: ["087"]
+depends_on: ["087", "088A"]
 parallel_with: []
 reads: [docs/design/r3/README.md, docs/design/r3/experience.md, docs/design/r3/preview/README.md, docs/memory/CONVENTIONS.md, docs/memory/CONTRACTS.md, frontend/docs/style-guide.md]
 ---
 
 # Spec 088 — Three.js hall and seated study in React
 
-**Draft for review only.** The user approved preparation alongside LiveKit. Runtime work requires step 1 and step 2 acceptance, resolved contract dependencies below and explicit step 3 approval. Plan v2 governs. Step 0 includes the approved avatar update.
+**Integration draft.** User authorized isolated 088A implementation now and deferred step 1 measurement. The following gates apply to full integration only. The user approved preparation alongside LiveKit. Runtime work requires step 1 and step 2 acceptance, resolved contract dependencies below and explicit step 3 approval. Plan v2 governs. Step 0 includes the approved avatar update.
 
 ## Goal
 Find a real table in the library, preview it, sit down and keep studying across 3D and List view. Walking is local in step 3. Other people appear only from authorized seated data. Networked walking belongs to step 4.
 
 ## Entry gates
 - Record the approved scene revision, device models, OS, browser, viewport, cold transfer and frame-time distribution on a mid-range Android phone and an integrated-graphics laptop with 24 simulated avatars. Each must meet p95 frame time ≤33 ms and initial transfer ≤4 MB. Measure both devices again after integration. If either misses, reduce detail and remeasure before proceeding. No desktop emulation substitute.
-- Confirm 087 cutover, the app asset source and dependency approval before installation. No benchmark or implementation is authorized by this draft.
+- Confirm 087 cutover, the app asset source and dependency approval before installation. See 088A for the approved isolated implementation.
 
 ## Acceptance criteria
 - [ ] Open the hall from Explore. Keep search, filters, selected table and Quick study in the existing React flow. Warn before opening Preview if navigation ends Quick study. Load the scene on demand. A saved List preference loads no renderer or GLBs. A failed load, unsupported WebGL or context loss leaves a usable List with focus on the selected result or search. Never force a return to 3D.
