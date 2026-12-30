@@ -2,7 +2,7 @@ import { expect, test, vi } from 'vitest';
 import { createRoom, register } from '../../helpers/fixtures.ts';
 import { connect, setup } from '../../helpers/socket.ts';
 
-test('all six signaling events reject foreign, idle and invalid recipients without delivery', async () => {
+test('legacy signaling is ignored for all recipients, including a seated peer', async () => {
   const { host, guest, ids: { roomId } } = await setup();
   const foreignOwner = await register();
   const foreignRoom = await createRoom(foreignOwner);
@@ -25,10 +25,7 @@ test('all six signaling events reject foreign, idle and invalid recipients witho
       const data = action === 'ice-candidate'
         ? { candidate: { candidate: 'ice' } }
         : { description: { type: action, sdp: 'sdp' } };
-      for (const [recipient, targetSocketId] of [['foreign', foreign.id], ['idle', idle.id], ['invalid', roomId]]) {
-        const ack = await host.timeout(2000).emitWithAck(event, { roomId, targetSocketId, ...data });
-        expect(ack, event + ' to ' + recipient).toMatchObject({ ok: false, code: 'PEER_NOT_FOUND' });
-      }
+      for (const tab of tabs) host.emit(event, { roomId, targetSocketId: tab.id, ...data });
     }
   }
 

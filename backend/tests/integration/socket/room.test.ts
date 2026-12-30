@@ -51,7 +51,7 @@ test('visible joins, silent lurkers, host phase, leave and disconnect', async ()
       userId: str,
       username: str,
       avatarUrl: str,
-      isMicOn: true,
+      isMicOn: false,
     },
   });
   expect(await presence).toEqual({ roomId, participants: [participant, (await notice).participant] });

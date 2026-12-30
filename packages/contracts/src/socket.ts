@@ -22,21 +22,18 @@ export type ReactionType = z.infer<typeof reaction>;
 
 const id = z.guid();
 const room = z.object({ roomId: id.toLowerCase() });
-const media = { isMicOn: z.boolean(), isCameraOn: z.boolean() };
 const reactionEvent = room.extend({ messageId: id, reaction });
-const signal = room.extend({ targetSocketId: inputText().min(1).max(64) });
-const description = z.object({
-  type: z.enum(['offer', 'answer', 'pranswer', 'rollback']),
-  sdp: inputText().optional(),
-});
-const candidate = z.object({
-  candidate: inputText().optional(),
-  sdpMid: inputText().nullish(),
-  sdpMLineIndex: z.number().nullish(),
-  usernameFragment: inputText().nullish(),
-});
-const descriptionEvent = signal.extend({ description });
-const candidateEvent = signal.extend({ candidate });
+const requestId = z.uuid().toLowerCase()
+  .refine(value => value !== 'ffffffff-ffff-ffff-ffff-ffffffffffff' && value !== '00000000-0000-0000-0000-000000000000');
+const mediaJoin = z.strictObject({ ...room.shape, requestId });
+const mediaLeave = mediaJoin.extend({ grantId: requestId, mediaEpoch: z.int().positive() });
+
+export type MediaCredential = { url: string; token: string; expiresAt: string };
+export type MediaJoin = MediaCredential & { screen?: MediaCredential; grantId: string; mediaEpoch: number };
+export type MediaLeave = { status: 'pending' | 'stopped'; revision: number };
+type MediaGrant = { roomId: string; grantId: string; mediaEpoch: number };
+type CommandData = { 'room:join': RoomSnapshot; 'room:preview:set': PreviewState;
+  'media:join': MediaJoin; 'media:leave': MediaLeave };
 
 const goal = z.object({
   id: id.toLowerCase().optional(),
@@ -60,7 +57,6 @@ export const clientEventSchemas = {
   'room:join': room.extend({
     sessionId: id.optional(),
     inviteCode: inputText().max(64).optional(),
-    mediaState: z.object({ ...media, isScreenSharing: z.boolean() }).partial().optional(),
     status: status.optional(),
     studyPresence: studyPresenceSchema.optional(),
     lurk: z.boolean().optional(),
@@ -69,14 +65,13 @@ export const clientEventSchemas = {
   'room:close': room,
   'room:preview:set': z.strictObject({
     ...room.shape,
-    requestId: z.uuid().toLowerCase()
-      .refine(value => value !== 'ffffffff-ffff-ffff-ffff-ffffffffffff' && value !== '00000000-0000-0000-0000-000000000000'),
+    requestId,
     enabled: z.boolean(),
   }),
+  'media:join': mediaJoin,
+  'media:leave': mediaLeave,
   'room:phase:set': room.extend({ phase }),
   'participant:status': room.extend({ status, studyPresence: studyPresenceSchema.optional() }),
-  'participant:media': room.extend(media),
-  'participant:screen-share': room.extend({ isScreenSharing: z.boolean() }),
   'chat:send': room.extend({
     sessionId: id,
     body: inputText().trim().min(1).max(4000),
@@ -94,24 +89,15 @@ export const clientEventSchemas = {
   'pomodoro:pause': room,
   'pomodoro:resume': room,
   'pomodoro:cancel': room,
-  'webrtc:offer': descriptionEvent,
-  'webrtc:answer': descriptionEvent,
-  'webrtc:ice-candidate': candidateEvent,
-  'screen-share:offer': descriptionEvent,
-  'screen-share:answer': descriptionEvent,
-  'screen-share:ice-candidate': candidateEvent,
 };
 
 export type ClientToServerEvents = {
   [K in keyof typeof clientEventSchemas]: (
     payload: z.input<typeof clientEventSchemas[K]>,
-    ack?: (result: AckResult<K extends 'room:join' ? RoomSnapshot : K extends 'room:preview:set' ? PreviewState : unknown>) => void,
+    ack?: (result: AckResult<K extends keyof CommandData ? CommandData[K] : unknown>) => void,
   ) => void;
 };
 
-type Source = { roomId: string; sourceSocketId: string };
-type DescriptionEvent = (payload: Source & { description: z.infer<typeof description> }) => void;
-type CandidateEvent = (payload: Source & { candidate: z.infer<typeof candidate> }) => void;
 
 export type LiveParticipant = Omit<Participant, 'socketId'> & {
   role: 'host' | 'moderator' | 'member';
@@ -170,6 +156,8 @@ export type NewChatMessage = ChatMessage & {
 };
 
 export interface ServerToClientEvents {
+  'media:revoked': (payload: MediaGrant & { pending: boolean }) => void;
+  'media:rejoin': (payload: MediaGrant & { nextMediaEpoch: number }) => void;
   'message:deleted': (payload: { roomId: string; messageId: string }) => void;
   'question:deleted': (payload: { roomId: string; questionId: string }) => void;
   'question:updated': (payload: { roomId: string; question: Question }) => void;
@@ -213,8 +201,6 @@ export interface ServerToClientEvents {
     userId: string;
     status: ParticipantStatus;
   }) => void;
-  'participant:media': (payload: { roomId: string; participant: Participant }) => void;
-  'participant:screen-share': (payload: { roomId: string; participant: Participant }) => void;
   'chat:new': (payload: NewChatMessage) => void;
   'reaction:new': (payload: {
     roomId: string;
@@ -237,10 +223,4 @@ export interface ServerToClientEvents {
     message: string;
   }) => void;
   'room:close:error': (payload: { roomId: string; message: string }) => void;
-  'webrtc:offer': DescriptionEvent;
-  'webrtc:answer': DescriptionEvent;
-  'webrtc:ice-candidate': CandidateEvent;
-  'screen-share:offer': DescriptionEvent;
-  'screen-share:answer': DescriptionEvent;
-  'screen-share:ice-candidate': CandidateEvent;
 }

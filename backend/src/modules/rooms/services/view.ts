@@ -2,6 +2,7 @@ import type { RoomState, RoomPhase, PomodoroState } from '@nexus/contracts';
 import type { RoomRepository, RoomRow, LiveRooms } from '../repositories/repository.ts';
 import type { Database } from '../../../platform/db.ts';
 import type { Identity } from '../../identity/index.ts';
+import type { MediaAccess } from '../../media/index.ts';
 import type { Groups } from '../../groups/index.ts';
 import crypto from 'node:crypto';
 export type ClosedStays = { ended: boolean; users: string[] };
@@ -26,6 +27,7 @@ export type RoomSessions = {
 };
 export type RoomDeps = {
   repo: RoomRepository;
+  media?: Pick<MediaAccess, 'markModeration' | 'moderation' | 'markPreview' | 'previewPending' | 'userLeft'>;
   groups: Pick<Groups, 'members' | 'isMember' | 'lock' | 'group' | 'requireMember' | 'placesFor'>;
   hasPass?: (userId: string, roomId: string, tx?: Database) => Promise<boolean>;
   identity: Pick<Identity, 'checkEntryAccount' | 'requireAccount' | 'publicProfiles' | 'topicIds'>;

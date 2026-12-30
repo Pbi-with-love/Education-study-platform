@@ -32,8 +32,8 @@ test('anonymous viewer count, reconnect and every write is read only', async () 
       for (const [event,payload] of Object.entries({
         'goal:set':{goals:[{text:'a'}]},'goal:toggle':{goalId:questionId,done:true},'room:close':{},
         'room:phase:set':{phase:'SOLUTION'},'pomodoro:start':ids,'pomodoro:pause':{},'pomodoro:resume':{},'pomodoro:cancel':{},
-        'participant:status':{status:'coding'},'participant:media':{isMicOn:true,isCameraOn:false},
-        'participant:screen-share':{isScreenSharing:true},'question:ask':{body:'q',isAnonymous:true},
+        'participant:status':{status:'coding'},
+        'question:ask':{body:'q',isAnonymous:true},
         'question:vote':{questionId,vote:true},'chat:send':{...ids,body:'hi'},'question:accept':{questionId,messageId},
         'message:delete':{messageId},'question:delete':{questionId},'reaction:send':{messageId,reaction:'🔥'},
         'reaction:remove':{messageId,reaction:'🔥'},

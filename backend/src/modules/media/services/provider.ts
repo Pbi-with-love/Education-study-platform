@@ -1,3 +1,5 @@
+import type { MediaKind } from '../policies/access.ts';
+
 export type MediaSource = 'microphone' | 'camera' | 'screen_share';
 
 export interface MediaParticipant {
@@ -8,7 +10,7 @@ export interface MediaParticipant {
 
 export interface MediaTarget {
   room: string;
-  kind: 'main' | 'screen';
+  kind: MediaKind;
   identity: string;
   role: 'seated' | 'watch';
 }
@@ -20,6 +22,7 @@ export interface MediaProvider {
     canSubscribe: boolean;
     sources: readonly MediaSource[];
   }): Promise<void>;
+  roomExists(room: string): Promise<boolean>;
   listParticipants(room: string): Promise<MediaParticipant[]>;
   removeParticipant(room: string, identity: string): Promise<void>;
   deleteRoom(room: string): Promise<void>;

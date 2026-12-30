@@ -2,7 +2,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { join, dirname, relative } from 'node:path';
 import { test, expect } from 'vitest';
 
-const order = ['identity', 'groups', 'rooms', 'sessions', 'discussion', 'progress', 'admin', 'notifications', 'social'];
+const order = ['media', 'identity', 'groups', 'rooms', 'sessions', 'discussion', 'progress', 'admin', 'notifications', 'social'];
 const owners: Record<string, string> = {
   admin_actions: 'admin',
   users: 'identity',
@@ -45,6 +45,9 @@ const owners: Record<string, string> = {
   user_follows: 'social', activity_sharing: 'social',
   friend_ranking: 'social',
   buddy_lists: 'social', buddy_suggestions: 'social',
+  media_epochs: 'media',
+  media_provider_rooms: 'media',
+  media_provider_participants: 'media',
   domain_events: 'platform',
 };
 const folders = ['routes', 'services', 'repositories', 'policies', 'cache'];

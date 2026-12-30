@@ -21,4 +21,10 @@ export const config = Object.freeze({
   host: env.HOST || '127.0.0.1',
   corsOrigin: env.CORS_ORIGIN || 'http://localhost:3000',
   nodeEnv: env.NODE_ENV,
+  media: env.LIVEKIT_URL ? {
+    url: env.LIVEKIT_URL,
+    apiKey: env.LIVEKIT_API_KEY ?? '',
+    apiSecret: env.LIVEKIT_API_SECRET ?? '',
+    roomAutoCreate: env.LIVEKIT_ROOM_AUTO_CREATE,
+  } : undefined,
 });

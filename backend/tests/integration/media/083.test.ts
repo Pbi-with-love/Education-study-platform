@@ -68,10 +68,6 @@ test('host switch persists, ejects all Watch tabs, keeps seats and timer, and ne
   await join(watch, true);
   const other = await connect(viewer.token);
   await join(other, true);
-  expect(await send(watch, 'participant:media', { roomId, isMicOn: true, isCameraOn: true }))
-    .toMatchObject({ code: 'READ_ONLY' });
-  expect(await send(watch, 'webrtc:offer', { roomId, targetSocketId: seat.id, description: { type: 'offer' } }))
-    .toMatchObject({ code: 'READ_ONLY' });
   await send(host, 'pomodoro:start', ids);
   expect(await switchPreview(false, seat)).toMatchObject({ code: 'NOT_HOST' });
   expect(await send(host, 'room:preview:set', { roomId, requestId: crypto.randomUUID(), enabled: false, host: true }))
