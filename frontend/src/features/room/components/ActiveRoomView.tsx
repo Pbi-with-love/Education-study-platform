@@ -1188,7 +1188,7 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
             {timerView && (
               <div className="py-2 space-y-1">
                 <p
-                  className={`font-mono text-4xl font-bold tabular-nums ${
+                  className={`font-mono text-3xl font-bold tabular-nums ${
                     timerView.paused
                       ? 'text-fg-muted'
                       : timerView.kind === 'focus'
@@ -1288,7 +1288,7 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
       <Dialog open={deepFocusConfirmOpen} onOpenChange={setDeepFocusConfirmOpen}>
         <DialogContent>
           <div className="space-y-2">
-            <DialogTitle className="text-lg font-bold text-fg">
+            <DialogTitle className="text-xl font-bold text-fg">
               Leave the call and focus?
             </DialogTitle>
             <p className="text-sm text-fg-muted">
@@ -1320,7 +1320,7 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
       <Dialog open={isPlanDialogOpen} onOpenChange={setIsPlanDialogOpen}>
         <DialogContent>
           <div className="space-y-4">
-            <DialogTitle className="text-lg font-bold text-fg">My study plan</DialogTitle>
+            <DialogTitle className="text-xl font-bold text-fg">My study plan</DialogTitle>
             <StudyPlanEntry currentUser={currentUser} layout="stacked" />
           </div>
         </DialogContent>
