@@ -1,11 +1,12 @@
+import type { MediaSource } from '@nexus/contracts';
 import type { MediaKind } from '../policies/access.ts';
+import type { PublicationObservation } from '../policies/publication.ts';
 
-export type MediaSource = 'microphone' | 'camera' | 'screen_share';
+export type { MediaSource };
 
-export interface MediaParticipant {
+export interface MediaParticipant extends PublicationObservation {
   sid: string;
   identity: string;
-  tracks: { sid: string; source: MediaSource | null }[];
 }
 
 export interface MediaTarget {
