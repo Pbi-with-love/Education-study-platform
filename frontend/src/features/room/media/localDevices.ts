@@ -248,6 +248,10 @@ export function createLocalDeviceController(options: LocalDeviceControllerOption
     const isStale = () =>
       disposed || !canCapture || role !== 'seated' || token !== (source === 'mic' ? micToken : cameraToken);
 
+    if (isStale()) {
+      return { ok: false, reason: 'cancelled' };
+    }
+
     let stream: LocalMediaStreamLike;
     try {
       stream = await mediaDevices.getUserMedia(
@@ -316,6 +320,28 @@ export function createLocalDeviceController(options: LocalDeviceControllerOption
     }
     notify();
 
+    const isHoldingMatched = () =>
+      source === 'mic'
+        ? micHandle?.track === matched && mic.status === 'ready' && mic.track === matched
+        : cameraHandle?.track === matched &&
+          (camera.status === 'previewing' || camera.status === 'shared') &&
+          camera.previewTrack === matched;
+
+    if (isStale()) {
+      return { ok: false, reason: 'cancelled' };
+    }
+    if (matched.readyState === 'ended' || !isHoldingMatched()) {
+      if (
+        (source === 'mic' && micHandle?.track === matched) ||
+        (source === 'camera' && cameraHandle?.track === matched)
+      ) {
+        if (clearSource(source)) {
+          notify();
+        }
+      }
+      return { ok: false, reason: 'ended' };
+    }
+
     return { ok: true, track: matched };
   }
 
@@ -352,6 +378,14 @@ export function createLocalDeviceController(options: LocalDeviceControllerOption
         return { ok: false, reason: 'not_previewing' };
       }
       const track = camera.previewTrack;
+      if (track.readyState === 'ended' || cameraHandle?.track !== track) {
+        if (clearSource('camera')) {
+          notify();
+        }
+        return { ok: false, reason: 'ended' };
+      }
+
+      const token = cameraToken;
       camera = {
         status: 'shared',
         previewTrack: track,
@@ -359,6 +393,28 @@ export function createLocalDeviceController(options: LocalDeviceControllerOption
         error: null,
       };
       notify();
+
+      if (disposed || !canCapture || role !== 'seated' || cameraToken !== token) {
+        return { ok: false, reason: 'cancelled' };
+      }
+      if (
+        track.readyState === 'ended' ||
+        cameraHandle?.track !== track ||
+        camera.status !== 'shared' ||
+        camera.sharedTrack !== track
+      ) {
+        if (
+          cameraHandle?.track === track ||
+          camera.previewTrack === track ||
+          camera.sharedTrack === track
+        ) {
+          if (clearSource('camera')) {
+            notify();
+          }
+        }
+        return { ok: false, reason: 'ended' };
+      }
+
       options.onCameraShare?.(track);
       return { ok: true, track };
     },

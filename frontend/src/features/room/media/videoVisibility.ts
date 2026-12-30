@@ -92,29 +92,45 @@ export function createVideoVisibilityPolicy(options: VideoVisibilityPolicyOption
     }
   }
 
+  function applyEntrySubscription(entry: TrackedPublication): void {
+    const nextSubscribed = shouldSubscribeRemotePublication(entry, videoSuppressed);
+    if (entry.subscribed !== nextSubscribed) {
+      entry.subscribed = nextSubscribed;
+      onSubscriptionChange?.(entry.id, nextSubscribed, entry.source);
+    }
+  }
+
   function reconcileAll(): void {
     for (const entry of publications.values()) {
-      const nextSubscribed = shouldSubscribeRemotePublication(entry, videoSuppressed);
-      if (entry.subscribed !== nextSubscribed) {
-        entry.subscribed = nextSubscribed;
-        onSubscriptionChange?.(entry.id, nextSubscribed, entry.source);
-      }
+      applyEntrySubscription(entry);
     }
+  }
+
+  function reconcileElapsedSuppression(): {
+    suppressedNow: boolean;
+    elapsedMs: number | null;
+  } {
+    if (disposed || !hidden || hiddenSinceMs === null || videoSuppressed) {
+      return { suppressedNow: false, elapsedMs: null };
+    }
+    const elapsedMs = now() - hiddenSinceMs;
+    if (elapsedMs <= thresholdMs) {
+      return { suppressedNow: false, elapsedMs };
+    }
+    clearSuppressionTimer();
+    videoSuppressed = true;
+    reconcileAll();
+    return { suppressedNow: true, elapsedMs };
   }
 
   function scheduleRemainingTimer(delayMs: number): void {
     clearSuppressionTimer();
     timerHandle = timers.setTimeout(() => {
       timerHandle = null;
-      if (disposed || !hidden || hiddenSinceMs === null) return;
-      const elapsed = now() - hiddenSinceMs;
-      if (elapsed <= thresholdMs) {
-        scheduleRemainingTimer(thresholdMs + 1 - elapsed);
-        return;
-      }
-      if (!videoSuppressed) {
-        videoSuppressed = true;
-        reconcileAll();
+      if (disposed || !hidden || hiddenSinceMs === null || videoSuppressed) return;
+      const { suppressedNow, elapsedMs } = reconcileElapsedSuppression();
+      if (!suppressedNow && elapsedMs !== null) {
+        scheduleRemainingTimer(thresholdMs + 1 - elapsedMs);
       }
     }, delayMs);
   }
@@ -150,11 +166,10 @@ export function createVideoVisibilityPolicy(options: VideoVisibilityPolicyOption
   }
 
   function updateEntry(entry: TrackedPublication): void {
-    const nextSubscribed = shouldSubscribeRemotePublication(entry, videoSuppressed);
-    if (entry.subscribed !== nextSubscribed) {
-      entry.subscribed = nextSubscribed;
-      onSubscriptionChange?.(entry.id, nextSubscribed, entry.source);
+    if (reconcileElapsedSuppression().suppressedNow) {
+      return;
     }
+    applyEntrySubscription(entry);
   }
 
   return {
@@ -185,6 +200,7 @@ export function createVideoVisibilityPolicy(options: VideoVisibilityPolicyOption
           existing.eligible === input.eligible &&
           existing.visible === visible
         ) {
+          reconcileElapsedSuppression();
           return;
         }
         existing.source = input.source;
@@ -213,7 +229,10 @@ export function createVideoVisibilityPolicy(options: VideoVisibilityPolicyOption
     setPublicationEligibility(id: string, eligible: boolean): void {
       if (disposed) return;
       const entry = publications.get(id);
-      if (!entry || entry.eligible === eligible) return;
+      if (!entry || entry.eligible === eligible) {
+        reconcileElapsedSuppression();
+        return;
+      }
       entry.eligible = eligible;
       updateEntry(entry);
     },
@@ -221,7 +240,10 @@ export function createVideoVisibilityPolicy(options: VideoVisibilityPolicyOption
     setPublicationVisibility(id: string, visible: boolean): void {
       if (disposed) return;
       const entry = publications.get(id);
-      if (!entry || entry.visible === visible) return;
+      if (!entry || entry.visible === visible) {
+        reconcileElapsedSuppression();
+        return;
+      }
       entry.visible = visible;
       updateEntry(entry);
     },
