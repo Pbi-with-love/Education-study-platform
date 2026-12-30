@@ -48,7 +48,7 @@ export interface MediaRoomConnection {
   connect(url: string, token: string, options: { autoSubscribe: false }): Promise<void>;
   disconnect(): Promise<void>;
   publishTrack(track: LocalMediaTrackLike, source: LiveKitTrackSource): Promise<void>;
-  unpublishTrack(source: LiveKitTrackSource): Promise<void>;
+  unpublishTrack(source: LiveKitTrackSource, track?: LocalMediaTrackLike): Promise<void>;
   unpublishAllLocalTracks(): Promise<void>;
   setSubscribed(participantIdentity: string, trackSid: string, subscribed: boolean): void;
   getRemotePublications?(): readonly MediaRemoteTrackPublication[];
@@ -178,7 +178,11 @@ export function createLiveKitRoomAdapter(
   const onLocalTrackUnpublished = (pub: LocalTrackPublication) => {
     const mapped = mapTrackSource(pub.source);
     if (mapped !== 'unknown') {
-      publishedTracks.delete(mapped);
+      const current = publishedTracks.get(mapped);
+      const pubTrack = pub.track?.mediaStreamTrack;
+      if (current && (!pubTrack || current === (pubTrack as unknown as LocalMediaTrackLike))) {
+        publishedTracks.delete(mapped);
+      }
       emit('localTrackUnpublished', mapped);
     }
   };
@@ -227,11 +231,18 @@ export function createLiveKitRoomAdapter(
       });
     },
 
-    async unpublishTrack(source: LiveKitTrackSource): Promise<void> {
-      const track = publishedTracks.get(source);
-      publishedTracks.delete(source);
-      if (track) {
+    async unpublishTrack(source: LiveKitTrackSource, track?: LocalMediaTrackLike): Promise<void> {
+      if (track !== undefined) {
+        if (publishedTracks.get(source) === track) {
+          publishedTracks.delete(source);
+        }
         await room.localParticipant.unpublishTrack(track as unknown as MediaStreamTrack, true);
+        return;
+      }
+      const currentTrack = publishedTracks.get(source);
+      publishedTracks.delete(source);
+      if (currentTrack) {
+        await room.localParticipant.unpublishTrack(currentTrack as unknown as MediaStreamTrack, true);
       }
     },
 
