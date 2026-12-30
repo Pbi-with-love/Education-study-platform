@@ -14,8 +14,8 @@ import { answerJoin, installAppStub, renderAt, ROOM_PATH } from '../helpers/app'
 import { fixtureJoinResponse, fixturePreview } from '../helpers/fixtures';
 import { mockMedia } from '../helpers/media';
 
-const QUIET_BUTTON = 'Join with camera & mic off';
-const QUIET_PENDING = 'Joining quietly...';
+const JOIN_BUTTON = 'Join room';
+const JOIN_PENDING = 'Joining...';
 
 function deferred<T>() {
   let resolve!: (value: T) => void;
@@ -25,7 +25,7 @@ function deferred<T>() {
   return { promise, resolve };
 }
 
-describe('Spec 074: lock device switches while joining (unit)', () => {
+describe('Spec 074 (087 quiet-by-default): lock join controls while joining (unit)', () => {
   beforeEach(() => {
     window.localStorage.clear();
     clearPreferences();
@@ -36,7 +36,7 @@ describe('Spec 074: lock device switches while joining (unit)', () => {
     clearPreferences();
   });
 
-  it('disables both switches while isJoining, keeps Joining quietly visible, blocks preference writes and repeat submits, and recovers on failure', async () => {
+  it('disables Join room and Watch silently while isJoining, omits legacy device switches, blocks preference writes and repeat submits, and recovers on failure', async () => {
     const user = userEvent.setup();
     setPreference('camera', true);
     setPreference('microphone', false);
@@ -56,50 +56,39 @@ describe('Spec 074: lock device switches while joining (unit)', () => {
 
     const { rerender } = render(<RoomPreview {...baseProps} />);
 
-    const camSwitch = screen.getByRole('switch', { name: 'Camera' });
-    const micSwitch = screen.getByRole('switch', { name: 'Microphone' });
-    expect(camSwitch).toBeChecked();
-    expect(camSwitch).toBeEnabled();
-    expect(micSwitch).not.toBeChecked();
-    expect(micSwitch).toBeEnabled();
+    expect(screen.queryByRole('switch', { name: 'Camera' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('switch', { name: 'Microphone' })).not.toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: QUIET_BUTTON }));
+    await user.click(screen.getByRole('button', { name: JOIN_BUTTON }));
     expect(onJoin).toHaveBeenCalledTimes(1);
     expect(onJoin).toHaveBeenCalledWith('room-1', false, false);
 
     // Transition into pending join state
     rerender(<RoomPreview {...baseProps} isJoining={true} />);
 
-    const pendingBtn = screen.getByRole('button', { name: QUIET_PENDING });
+    const pendingBtn = screen.getByRole('button', { name: JOIN_PENDING });
     expect(pendingBtn).toBeDisabled();
-    expect(screen.getByRole('switch', { name: 'Camera' })).toBeDisabled();
-    expect(screen.getByRole('switch', { name: 'Microphone' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Watch silently' })).toBeDisabled();
 
     const setItemSpy = vi.spyOn(Storage.prototype, 'setItem');
-    await user.click(screen.getByRole('switch', { name: 'Camera' }));
-    await user.click(screen.getByRole('switch', { name: 'Microphone' }));
     await user.click(pendingBtn);
 
-    // Pending label stays visible, switches stay unchanged, no preference writes, no repeat submit
-    expect(screen.getByRole('button', { name: QUIET_PENDING })).toBeInTheDocument();
-    expect(screen.getByRole('switch', { name: 'Camera' })).toBeChecked();
-    expect(screen.getByRole('switch', { name: 'Microphone' })).not.toBeChecked();
+    // Pending label stays visible, no preference writes, no repeat submit
+    expect(screen.getByRole('button', { name: JOIN_PENDING })).toBeInTheDocument();
     expect(setItemSpy).not.toHaveBeenCalled();
     expect(getPreference('camera', false)).toBe(true);
     expect(getPreference('microphone', true)).toBe(false);
     expect(onJoin).toHaveBeenCalledTimes(1);
     setItemSpy.mockRestore();
 
-    // Recovery after failure re-enables switches and actions
+    // Recovery after failure re-enables actions
     rerender(<RoomPreview {...baseProps} isJoining={false} errorMessage="Join failed." />);
     expect(screen.getByRole('alert')).toHaveTextContent('Join failed.');
-    expect(screen.getByRole('switch', { name: 'Camera' })).toBeEnabled();
-    expect(screen.getByRole('switch', { name: 'Microphone' })).toBeEnabled();
-    expect(screen.getByRole('button', { name: QUIET_BUTTON })).toBeEnabled();
-    expect(screen.getByRole('button', { name: 'Join room' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: JOIN_BUTTON })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Watch silently' })).toBeEnabled();
   });
 
-  it('keeps both switches disabled when join.allowed is false even after isJoining returns false', () => {
+  it('keeps Join room disabled when join.allowed is false even after isJoining returns false', () => {
     setPreference('camera', true);
     setPreference('microphone', false);
 
@@ -117,13 +106,14 @@ describe('Spec 074: lock device switches while joining (unit)', () => {
       />,
     );
 
-    expect(screen.getByRole('switch', { name: 'Camera' })).toBeDisabled();
-    expect(screen.getByRole('switch', { name: 'Microphone' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: QUIET_BUTTON })).toBeDisabled();
+    expect(screen.queryByRole('switch', { name: 'Camera' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('switch', { name: 'Microphone' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: JOIN_BUTTON })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Watch silently' })).toBeEnabled();
   });
 });
 
-describe('Spec 074: held join POST locks device switches until resolved or failed (integration)', () => {
+describe('Spec 074 (087 quiet-by-default): held join POST locks actions until resolved or failed (integration)', () => {
   let stub: ReturnType<typeof installAppStub>;
   let media: ReturnType<typeof mockMedia>;
 
@@ -143,7 +133,7 @@ describe('Spec 074: held join POST locks device switches until resolved or faile
     stub.restore();
   });
 
-  it('locks switches while join POST is held open with only camera selected, recovers on failure, and succeeds on retry', async () => {
+  it('locks join while POST is held open, recovers on failure, and succeeds on retry with zero device acquisition', async () => {
     const user = userEvent.setup();
     setPreference('camera', true);
     setPreference('microphone', false);
@@ -158,25 +148,16 @@ describe('Spec 074: held join POST locks device switches until resolved or faile
 
     renderAt(ROOM_PATH);
 
-    const quietBtn = await screen.findByRole('button', { name: QUIET_BUTTON });
-    await user.click(quietBtn);
+    const joinBtn = await screen.findByRole('button', { name: JOIN_BUTTON });
+    await user.click(joinBtn);
 
-    const pendingBtn = await screen.findByRole('button', { name: QUIET_PENDING });
+    const pendingBtn = await screen.findByRole('button', { name: JOIN_PENDING });
     expect(pendingBtn).toBeDisabled();
 
-    const camSwitch = screen.getByRole('switch', { name: 'Camera' });
-    const micSwitch = screen.getByRole('switch', { name: 'Microphone' });
-    expect(camSwitch).toBeDisabled();
-    expect(micSwitch).toBeDisabled();
-
     const setItemSpy = vi.spyOn(Storage.prototype, 'setItem');
-    await user.click(camSwitch);
-    await user.click(micSwitch);
     await user.click(pendingBtn);
 
-    expect(screen.getByRole('button', { name: QUIET_PENDING })).toBeInTheDocument();
-    expect(camSwitch).toBeChecked();
-    expect(micSwitch).not.toBeChecked();
+    expect(screen.getByRole('button', { name: JOIN_PENDING })).toBeInTheDocument();
     expect(setItemSpy).not.toHaveBeenCalled();
     expect(
       stub.calls.filter((c) => c.method === 'POST' && c.path === '/api/rooms/room-1/join'),
@@ -192,12 +173,10 @@ describe('Spec 074: held join POST locks device switches until resolved or faile
     });
 
     expect(await screen.findByRole('alert')).toBeInTheDocument();
-    await waitFor(() => expect(screen.getByRole('switch', { name: 'Camera' })).toBeEnabled());
-    expect(screen.getByRole('switch', { name: 'Microphone' })).toBeEnabled();
-    expect(screen.getByRole('button', { name: QUIET_BUTTON })).toBeEnabled();
+    await waitFor(() => expect(screen.getByRole('button', { name: JOIN_BUTTON })).toBeEnabled());
 
     // Retry succeeds with no device acquisition and preferences unchanged
-    await user.click(screen.getByRole('button', { name: QUIET_BUTTON }));
+    await user.click(screen.getByRole('button', { name: JOIN_BUTTON }));
     await answerJoin(fakeSocket, { isLurker: false });
     expect(await screen.findByText('Live Chat')).toBeInTheDocument();
     expect(media.getUserMedia).not.toHaveBeenCalled();

@@ -7,6 +7,11 @@ import { createFakeSocketPool } from '../helpers/fake-socket';
 
 const pool = createFakeSocketPool();
 vi.mock('socket.io-client', () => ({ io: () => pool.io() }));
+vi.mock('../../src/features/room/media/livekitAdapter', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../src/features/room/media/livekitAdapter')>();
+  const { createFakeLiveKitAdapter } = await import('../helpers/fake-livekit');
+  return { ...actual, createLiveKitRoomAdapter: createFakeLiveKitAdapter };
+});
 
 import { setAccessToken } from '../../src/lib/http';
 import {
@@ -68,8 +73,33 @@ describe('spec 028: Focus Mode', () => {
   }
 
   async function micOn() {
-    await user.click(screen.getByRole('button', { name: /^Unmute microphone/i }));
-    await screen.findByRole('button', { name: /^Mute microphone/i });
+    await user.click(screen.getByRole('button', { name: /^Join video$/i }));
+    await waitFor(() =>
+      expect(pool.room.pendingAcks.some((p) => p.event === 'media:join')).toBe(true),
+    );
+    await act(async () => {
+      pool.room.answerAck('media:join', {
+        ok: true,
+        data: {
+          url: 'ws://127.0.0.1:7880',
+          token: 'lk-focus-tok',
+          expiresAt: '2026-12-30T23:59:59.000Z',
+          grantId: '11111111-1111-4111-8111-111111111111',
+          mediaEpoch: 1,
+        },
+      });
+    });
+    await user.click(await screen.findByRole('button', { name: /^Mic off$/i }));
+    await waitFor(() =>
+      expect(pool.room.pendingAcks.some((p) => p.event === 'media:source')).toBe(true),
+    );
+    await act(async () => {
+      pool.room.answerAck('media:source', {
+        ok: true,
+        data: { status: 'active', revision: 1 },
+      });
+    });
+    await screen.findByRole('button', { name: /^Mic on$/i });
     pool.room.emitted.length = 0;
   }
 
@@ -85,10 +115,10 @@ describe('spec 028: Focus Mode', () => {
     expect(within(bar).getByRole('button', { name: 'Chat' })).toHaveAttribute('aria-expanded', 'false');
     expect(within(bar).getByRole('button', { name: 'Questions' })).toHaveAttribute('aria-expanded', 'false');
     expect(focusSwitch()).toBeChecked();
-    expect(screen.getByRole('button', { name: /^Unmute microphone/i })).toBeInTheDocument();
-    expect(sent(pool.room, 'participant:media')).toEqual([
-      expect.objectContaining({ isMicOn: false }),
-    ]);
+    expect(screen.getByRole('button', { name: /^Mic off$/i })).toBeInTheDocument();
+    expect(sent(pool.room, 'media:source')).toContainEqual(
+      expect.objectContaining({ source: 'microphone', enabled: false }),
+    );
     expect(region()).toHaveTextContent(SAID_WITH_MIC);
   });
 

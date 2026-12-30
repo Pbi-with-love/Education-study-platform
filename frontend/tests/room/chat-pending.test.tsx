@@ -289,7 +289,7 @@ describe('Pending chat messages, Leave without quiz, and WebRTC first offer (Spe
     expect(screen.getByText('Not sent')).toBeInTheDocument();
 
     // Leave ends stay and clears outbox -> opens summary -> Back to rooms
-    await user.click(screen.getByRole('button', { name: /^Leave$/i }));
+    await user.click(screen.getByRole('button', { name: /^Leave room$/i }));
     await waitFor(() => expect(window.location.pathname).toBe('/sessions/session-1/summary'));
     await user.click(await screen.findByRole('button', { name: /Back to rooms/i }));
     await waitFor(() => expect(window.location.pathname).toBe('/rooms'));
@@ -309,7 +309,7 @@ describe('Pending chat messages, Leave without quiz, and WebRTC first offer (Spe
     const user = userEvent.setup();
     await enterRoom(user);
 
-    await user.click(screen.getByRole('button', { name: /^Leave$/i }));
+    await user.click(screen.getByRole('button', { name: /^Leave room$/i }));
 
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     await waitFor(() => expect(window.location.pathname).toBe('/sessions/session-1/summary'));

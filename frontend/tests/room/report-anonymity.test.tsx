@@ -107,7 +107,8 @@ describe('Spec 029: anonymous question reports and deletions reveal nothing', ()
       },
     });
 
-    await user.click(screen.getByRole('button', { name: 'Manage room' }));
+    await user.click(screen.getByRole('button', { name: /^More$/i }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Manage room' }));
     const dialog = await screen.findByRole('dialog', { name: 'Manage room' });
     await user.click(within(dialog).getByRole('tab', { name: 'Reports' }));
 

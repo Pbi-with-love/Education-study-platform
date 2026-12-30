@@ -6,6 +6,11 @@ import { createFakeSocket } from '../helpers/fake-socket';
 
 const fakeSocket = createFakeSocket();
 vi.mock('socket.io-client', () => ({ io: () => fakeSocket }));
+vi.mock('../../src/features/room/media/livekitAdapter', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../src/features/room/media/livekitAdapter')>();
+  const { createFakeLiveKitAdapter } = await import('../helpers/fake-livekit');
+  return { ...actual, createLiveKitRoomAdapter: createFakeLiveKitAdapter };
+});
 
 import { setAccessToken } from '../../src/lib/http';
 import { ROOM_PATH, enterRoom, installAppStub, renderAt } from '../helpers/app';
@@ -165,7 +170,25 @@ describe('the suspended screen', () => {
     const media = mockMedia();
     try {
       await enterRoom(user, fakeSocket);
-      await user.click(screen.getByRole('button', { name: 'Turn camera on' }));
+      await user.click(screen.getByRole('button', { name: /^Cam off$/i }));
+      // Camera is gated behind Join video; clicking Join video -> preview -> Share camera starts track
+      await user.click(screen.getByRole('button', { name: /^Join video$/i }));
+      await waitFor(() =>
+        expect(fakeSocket.pendingAcks.some((p) => p.event === 'media:join')).toBe(true),
+      );
+      await act(async () => {
+        fakeSocket.answerAck('media:join', {
+          ok: true,
+          data: {
+            url: 'ws://127.0.0.1:7880',
+            token: 'lk-tok',
+            expiresAt: '2026-12-30T23:59:59.000Z',
+            grantId: '11111111-1111-4111-8111-111111111111',
+            mediaEpoch: 1,
+          },
+        });
+      });
+      await user.click(screen.getByRole('button', { name: /^Cam off$/i }));
       await waitFor(() => expect(media.tracks).not.toHaveLength(0));
       stub.setRoute('POST', '/api/auth/refresh', refused());
       await act(async () => {

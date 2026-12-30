@@ -123,7 +123,7 @@ describe('UI Achievement Toast via Sonner (Spec 021)', () => {
     expect(await screen.findByText('First Room')).toBeInTheDocument();
 
     // Leave and rejoin with a second achievement unlock
-    fireEvent.click(screen.getByRole('button', { name: /^Leave$/i }));
+    fireEvent.click(screen.getByRole('button', { name: /^Leave room$/i }));
     await screen.findByText('Create a new room');
 
     fireEvent.click(screen.getByRole('button', { name: /^Join room$/i }));

@@ -3,11 +3,24 @@ import { vi } from 'vitest';
 export interface FakeTrack {
   kind: 'audio' | 'video';
   enabled: boolean;
+  readyState: 'live' | 'ended';
   stop: ReturnType<typeof vi.fn>;
+  addEventListener: ReturnType<typeof vi.fn>;
+  removeEventListener: ReturnType<typeof vi.fn>;
 }
 
 export function makeTrack(kind: 'audio' | 'video'): FakeTrack {
-  return { kind, enabled: true, stop: vi.fn() };
+  const track: FakeTrack = {
+    kind,
+    enabled: true,
+    readyState: 'live',
+    stop: vi.fn(() => {
+      track.readyState = 'ended';
+    }),
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+  };
+  return track;
 }
 
 export function makeStream(tracks: FakeTrack[]): MediaStream {

@@ -7,6 +7,11 @@ import { createFakeSocket } from '../helpers/fake-socket';
 
 const fakeSocket = createFakeSocket();
 vi.mock('socket.io-client', () => ({ io: () => fakeSocket }));
+vi.mock('../../src/features/room/media/livekitAdapter', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../src/features/room/media/livekitAdapter')>();
+  const { createFakeLiveKitAdapter } = await import('../helpers/fake-livekit');
+  return { ...actual, createLiveKitRoomAdapter: createFakeLiveKitAdapter };
+});
 
 import { createRoomConnection } from '../../src/features/room/state/roomConnection';
 import type { RoomAction } from '../../src/features/room/state/roomReducer';
@@ -183,9 +188,27 @@ describe('Spec 030 review round 1: missing coverage tests', () => {
       configurable: true,
       value: {
         getUserMedia: vi.fn(async () => ({
-          getTracks: () => [{ kind: 'video', enabled: true, stop: stopTrack }],
+          getTracks: () => [
+            {
+              kind: 'video',
+              enabled: true,
+              readyState: 'live',
+              stop: stopTrack,
+              addEventListener: vi.fn(),
+              removeEventListener: vi.fn(),
+            },
+          ],
           getAudioTracks: () => [],
-          getVideoTracks: () => [{ kind: 'video', enabled: true, stop: stopTrack }],
+          getVideoTracks: () => [
+            {
+              kind: 'video',
+              enabled: true,
+              readyState: 'live',
+              stop: stopTrack,
+              addEventListener: vi.fn(),
+              removeEventListener: vi.fn(),
+            },
+          ],
         })),
       },
     });
@@ -196,9 +219,32 @@ describe('Spec 030 review round 1: missing coverage tests', () => {
     });
 
     await enterRoom(user, fakeSocket);
-    // Turn camera on so a live track is active
-    await user.click(screen.getByRole('button', { name: /Turn camera on/i }));
+    // Start a camera preview track inside an active call so a live track is active
+    await user.click(screen.getByRole('button', { name: /^Join video$/i }));
+    await waitFor(() =>
+      expect(fakeSocket.pendingAcks.some((p) => p.event === 'media:join')).toBe(true),
+    );
+    await act(async () => {
+      fakeSocket.answerAck('media:join', {
+        ok: true,
+        data: {
+          url: 'ws://127.0.0.1:7880',
+          token: 'lk-tok',
+          expiresAt: '2026-12-30T23:59:59.000Z',
+          grantId: '11111111-1111-4111-8111-111111111111',
+          mediaEpoch: 1,
+        },
+      });
+    });
+    await user.click(screen.getByRole('button', { name: /^Cam off$/i }));
     await waitFor(() => expect(navigator.mediaDevices.getUserMedia).toHaveBeenCalled());
+    await user.click(await screen.findByRole('button', { name: /^Share camera$/i }));
+    await waitFor(() =>
+      expect(fakeSocket.pendingAcks.some((p) => p.event === 'media:source')).toBe(true),
+    );
+    await act(async () => {
+      fakeSocket.answerAck('media:source', { ok: true, data: { status: 'active', revision: 1 } });
+    });
 
     await user.click(screen.getByRole('button', { name: 'Settings' }));
     await user.click(await screen.findByRole('button', { name: 'Delete account...' }));

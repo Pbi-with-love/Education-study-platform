@@ -554,7 +554,7 @@ describe('Spec 071: Loaded question search inside QuestionsPanel', () => {
     expect(searchInput).toHaveValue('graph');
 
     // Leave room and rejoin
-    await user.click(screen.getByRole('button', { name: /^Leave$/i }));
+    await user.click(screen.getByRole('button', { name: /^Leave room$/i }));
     expect(await screen.findByText('DSA - Graph Sprint')).toBeInTheDocument();
 
     await joinFromLobby(user);
