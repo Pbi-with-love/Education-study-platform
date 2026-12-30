@@ -107,6 +107,8 @@ Table study_rooms {
   created_at "timestamp with time zone" [not null, default: `CURRENT_TIMESTAMP`]
   updated_at "timestamp with time zone" [not null, default: `CURRENT_TIMESTAMP`]
   group_id "uuid"
+  preview_enabled "boolean" [not null, default: `true`]
+  preview_revision "integer" [not null, default: `0`]
 }
 
 Table room_members {
@@ -216,6 +218,32 @@ TableGroup Sessions_and_focus {
   session_goals
   pomodoro_cycles
   pomodoro_segments
+}
+
+Table media_epochs {
+  session_id "uuid" [pk, not null]
+  epoch "integer" [not null]
+}
+
+Table media_provider_rooms {
+  name "uuid" [pk, not null]
+  room_id "uuid" [not null]
+  session_id "uuid" [not null]
+  kind "text" [not null]
+  retiring "boolean" [not null, default: `false`]
+  preview_revocation "boolean" [not null, default: `false`]
+}
+
+Table media_provider_participants {
+  identity "uuid" [pk, not null]
+  room_name "uuid" [not null]
+  retiring "boolean" [not null, default: `false`]
+}
+
+TableGroup Media_calls {
+  media_epochs
+  media_provider_rooms
+  media_provider_participants
 }
 
 Table room_messages {
@@ -661,6 +689,8 @@ Ref: users.id < group_invitations.user_id [delete: cascade, update: no action]
 Ref: study_groups.id < group_members.group_id [delete: cascade, update: no action]
 Ref: users.id < group_members.user_id [delete: cascade, update: no action]
 Ref: study_groups.id < group_weeks.group_id [delete: cascade, update: no action]
+Ref: room_sessions.id - media_epochs.session_id [delete: cascade, update: no action]
+Ref: media_provider_rooms.name < media_provider_participants.room_name [delete: cascade, update: no action]
 Ref: room_messages.id < message_mentions.message_id [delete: cascade, update: no action]
 Ref: users.id < message_mentions.user_id [delete: cascade, update: no action]
 Ref: room_messages.id < message_reactions.message_id [delete: cascade, update: no action]

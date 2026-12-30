@@ -297,6 +297,49 @@ group_weeks_group_id_fkey  FOREIGN KEY (group_id) REFERENCES study_groups(id) ON
 group_weeks_pkey  PRIMARY KEY (group_id, week_start)
 ```
 
+## media_epochs
+
+| Column | Type | Nullable | Default or identity |
+|---|---|---|---|
+| `session_id` | `uuid` | No | — |
+| `epoch` | `integer` | No | — |
+
+```text
+media_epochs_epoch_check  CHECK ((epoch > 0))
+media_epochs_pkey  PRIMARY KEY (session_id)
+media_epochs_session_id_fkey  FOREIGN KEY (session_id) REFERENCES room_sessions(id) ON DELETE CASCADE
+```
+
+## media_provider_participants
+
+| Column | Type | Nullable | Default or identity |
+|---|---|---|---|
+| `identity` | `uuid` | No | — |
+| `room_name` | `uuid` | No | — |
+| `retiring` | `boolean` | No | `false` |
+
+```text
+media_provider_participants_pkey  PRIMARY KEY (identity)
+media_provider_participants_room_name_fkey  FOREIGN KEY (room_name) REFERENCES media_provider_rooms(name) ON DELETE CASCADE
+```
+
+## media_provider_rooms
+
+| Column | Type | Nullable | Default or identity |
+|---|---|---|---|
+| `name` | `uuid` | No | — |
+| `room_id` | `uuid` | No | — |
+| `session_id` | `uuid` | No | — |
+| `kind` | `text` | No | — |
+| `retiring` | `boolean` | No | `false` |
+| `preview_revocation` | `boolean` | No | `false` |
+
+```text
+media_provider_rooms_kind_check  CHECK ((kind = ANY (ARRAY['main'::text, 'screen'::text])))
+media_provider_rooms_pkey  PRIMARY KEY (name)
+CREATE INDEX media_provider_rooms_room ON public.media_provider_rooms USING btree (room_id)
+```
+
 ## message_mentions
 
 | Column | Type | Nullable | Default or identity |
@@ -809,6 +852,8 @@ study_plans_version_check  CHECK (((version >= 1) AND (version <= '9007199254740
 | `created_at` | `timestamp with time zone` | No | `CURRENT_TIMESTAMP` |
 | `updated_at` | `timestamp with time zone` | No | `CURRENT_TIMESTAMP` |
 | `group_id` | `uuid` | Yes | — |
+| `preview_enabled` | `boolean` | No | `true` |
+| `preview_revision` | `integer` | No | `0` |
 
 ```text
 study_rooms_difficulty_level_check  CHECK (((difficulty_level IS NULL) OR ((difficulty_level)::text = ANY ((ARRAY['beginner'::character varying, 'intermediate'::character varying, 'advanced'::character varying])::text[]))))
@@ -817,6 +862,7 @@ study_rooms_group_is_private  CHECK (((group_id IS NULL) OR ((visibility)::text 
 study_rooms_host_user_id_fkey  FOREIGN KEY (host_user_id) REFERENCES users(id) ON DELETE SET NULL
 study_rooms_max_capacity_check  CHECK ((max_capacity > 0))
 study_rooms_pkey  PRIMARY KEY (id)
+study_rooms_preview_revision_check  CHECK ((preview_revision >= 0))
 study_rooms_room_type_check  CHECK (((room_type)::text = ANY ((ARRAY['focus'::character varying, 'discussion'::character varying, 'mixed'::character varying, 'private'::character varying, 'chill'::character varying])::text[])))
 study_rooms_slug_key  UNIQUE (slug)
 study_rooms_status_check  CHECK (((status)::text = ANY ((ARRAY['active'::character varying, 'paused'::character varying, 'archived'::character varying])::text[])))
@@ -825,6 +871,7 @@ CREATE INDEX idx_study_rooms_host_user_id ON public.study_rooms USING btree (hos
 CREATE INDEX idx_study_rooms_status_visibility ON public.study_rooms USING btree (status, visibility)
 CREATE INDEX study_rooms_by_group ON public.study_rooms USING btree (group_id) WHERE (group_id IS NOT NULL)
 CREATE UNIQUE INDEX study_rooms_one_active_per_group ON public.study_rooms USING btree (group_id) WHERE ((status)::text = 'active'::text)
+CREATE TRIGGER room_preview_revision BEFORE UPDATE OF preview_enabled, visibility ON public.study_rooms FOR EACH ROW EXECUTE FUNCTION revise_room_preview()
 CREATE TRIGGER trg_study_rooms_set_updated_at BEFORE UPDATE ON public.study_rooms FOR EACH ROW EXECUTE FUNCTION set_updated_at()
 ```
 

@@ -69,6 +69,16 @@ erDiagram
         uuid id PK
         uuid cycle_id FK
     }
+    media_epochs {
+        uuid session_id PK, FK
+    }
+    media_provider_rooms {
+        uuid name PK
+    }
+    media_provider_participants {
+        uuid identity PK
+        uuid room_name FK
+    }
     room_messages {
         uuid id PK
         uuid room_id FK
@@ -250,6 +260,8 @@ erDiagram
     study_groups ||--o{ group_members : "group_id"
     users ||--o{ group_members : "user_id"
     study_groups ||--o{ group_weeks : "group_id"
+    room_sessions ||--o| media_epochs : "session_id"
+    media_provider_rooms ||..o{ media_provider_participants : "room_name"
     room_messages ||--o{ message_mentions : "message_id"
     users ||--o{ message_mentions : "user_id"
     room_messages ||--o{ message_reactions : "message_id"
