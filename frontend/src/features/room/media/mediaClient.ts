@@ -1,0 +1,1006 @@
+import type {
+  AckResult,
+  MediaJoin,
+  MediaSource,
+  MediaSourceResult,
+  MediaState,
+} from '@nexus/contracts';
+import {
+  createLiveKitRoomAdapter,
+  type LiveKitConnectionKind,
+  type MediaRemoteTrackPublication,
+  type MediaRoomConnection,
+} from './livekitAdapter';
+import {
+  createLocalDeviceController,
+  type LocalMediaStreamLike,
+  type LocalMediaTrackLike,
+  type MediaDevicesLike,
+} from './localDevices';
+import {
+  createVideoVisibilityPolicy,
+  type RemotePublicationSource,
+  type VisibilitySourceLike,
+  type VisibilityTimersLike,
+} from './videoVisibility';
+
+const RETRY_TIMEOUT_MS = 30_000;
+
+export interface DisplayMediaDevicesLike {
+  getDisplayMedia(constraints: { video: boolean; audio: boolean }): Promise<LocalMediaStreamLike>;
+}
+
+export interface MediaSocketLike {
+  readonly connected: boolean;
+  emit(
+    event: string,
+    payload: Record<string, unknown>,
+    ack: (result: AckResult<unknown>) => void,
+  ): void;
+  on(event: string, listener: (...args: unknown[]) => void): void;
+  off(event: string, listener: (...args: unknown[]) => void): void;
+}
+
+export type RoomMediaClientStatus =
+  | 'idle'
+  | 'joining'
+  | 'connected'
+  | 'reconnecting'
+  | 'timed_out'
+  | 'revoked'
+  | 'failed';
+
+export interface RoomMediaSourceState {
+  readonly status: 'off' | 'requesting' | 'previewing' | 'pending' | 'active';
+  readonly errorCode: string | null;
+}
+
+export interface RoomMediaClientState {
+  readonly status: RoomMediaClientStatus;
+  readonly grantId: string | null;
+  readonly mediaEpoch: number | null;
+  readonly seatIntact: boolean;
+  readonly errorCode: string | null;
+  readonly revocationPending: boolean;
+  readonly canSubscribeAv: boolean;
+  readonly canSubscribeScreen: boolean;
+  readonly audioPlaybackBlocked: boolean;
+  readonly sources: {
+    readonly microphone: RoomMediaSourceState;
+    readonly camera: RoomMediaSourceState;
+    readonly screen_share: RoomMediaSourceState;
+  };
+}
+
+export interface RoomMediaActionResult {
+  readonly ok: boolean;
+  readonly errorCode?: string;
+}
+
+export interface CreateRoomMediaClientOptions {
+  readonly roomId: string;
+  readonly sessionId: string;
+  readonly userId: string;
+  readonly role: 'seated' | 'watch';
+  readonly socket: MediaSocketLike;
+  readonly createConnection?: (
+    kind: LiveKitConnectionKind,
+    opts: { maxRetryDurationMs: number; shouldRetry: () => boolean },
+  ) => MediaRoomConnection;
+  readonly mediaDevices?: MediaDevicesLike | null;
+  readonly displayMedia?: DisplayMediaDevicesLike | null;
+  readonly visibilitySource?: VisibilitySourceLike;
+  readonly now?: () => number;
+  readonly timers?: VisibilityTimersLike;
+  readonly createRequestId?: () => string;
+  readonly rememberedSettings?: { micOn?: boolean; cameraOn?: boolean };
+}
+
+interface PeerMediaMapping {
+  identity: string;
+  screenIdentity?: string;
+  sources: Set<MediaSource>;
+  lastRevision: number;
+}
+
+interface TrackedPublicationRecord {
+  readonly policyId: string;
+  readonly connKind: LiveKitConnectionKind;
+  readonly publication: MediaRemoteTrackPublication;
+}
+
+const DEFAULT_TIMERS: VisibilityTimersLike = {
+  setTimeout: (cb, delayMs) => globalThis.setTimeout(cb, delayMs),
+  clearTimeout: (handle) => globalThis.clearTimeout(handle as ReturnType<typeof setTimeout>),
+};
+
+export function createRoomMediaClient(options: CreateRoomMediaClientOptions) {
+  const {
+    roomId,
+    sessionId,
+    userId,
+    role,
+    socket,
+    displayMedia = null,
+    visibilitySource,
+    now,
+    timers = DEFAULT_TIMERS,
+  } = options;
+
+  const createConnection = options.createConnection ?? createLiveKitRoomAdapter;
+  const createRequestId =
+    options.createRequestId ?? (() => globalThis.crypto.randomUUID().toLowerCase());
+
+  const localDevices = createLocalDeviceController({
+    mediaDevices: options.mediaDevices,
+  });
+
+  let disposed = false;
+  let status: RoomMediaClientStatus = 'idle';
+  let grantId: string | null = null;
+  let mediaEpoch: number | null = null;
+  let seatIntact = true;
+  let errorCode: string | null = null;
+  let revocationPending = false;
+  let canSubscribeAv = false;
+  let canSubscribeScreen = false;
+  let audioPlaybackBlocked = false;
+
+  const sources: Record<MediaSource, RoomMediaSourceState> = {
+    microphone: { status: 'off', errorCode: null },
+    camera: { status: 'off', errorCode: null },
+    screen_share: { status: 'off', errorCode: null },
+  };
+
+  let callGeneration = 0;
+  let retriesStopped = false;
+  let retryTimerHandle: unknown = null;
+
+  let avConnection: MediaRoomConnection | null = null;
+  let screenConnection: MediaRoomConnection | null = null;
+  const staleConnections = new Set<MediaRoomConnection>();
+  let avUnsubs: Array<() => void> = [];
+  let screenUnsubs: Array<() => void> = [];
+
+  let screenTrack: LocalMediaTrackLike | null = null;
+  let screenTrackEndedListener: (() => void) | null = null;
+
+  const pendingSourceTokens: Record<MediaSource, number> = {
+    microphone: 0,
+    camera: 0,
+    screen_share: 0,
+  };
+  const lastSourceRevision: Record<MediaSource, number> = {
+    microphone: 0,
+    camera: 0,
+    screen_share: 0,
+  };
+
+  const peersByUserId = new Map<string, PeerMediaMapping>();
+  const publicationsByPolicyId = new Map<string, TrackedPublicationRecord>();
+  let visibleRemoteUserIds = new Set<string>();
+
+  const visibilityPolicy = createVideoVisibilityPolicy({
+    now,
+    timers,
+    visibilitySource,
+    onSubscriptionChange: (policyId, subscribed) => {
+      const record = publicationsByPolicyId.get(policyId);
+      if (!record) return;
+      const conn = record.connKind === 'av' ? avConnection : screenConnection;
+      conn?.setSubscribed(record.publication.participantIdentity, record.publication.trackSid, subscribed);
+    },
+  });
+
+  function clearRetryTimer(): void {
+    if (retryTimerHandle !== null) {
+      timers.clearTimeout(retryTimerHandle);
+      retryTimerHandle = null;
+    }
+  }
+
+  function emitSocket<T>(
+    event: string,
+    payload: Record<string, unknown>,
+  ): Promise<AckResult<T>> {
+    return new Promise((resolve) => {
+      socket.emit(event, payload, (result) => {
+        resolve(result as AckResult<T>);
+      });
+    });
+  }
+
+  function detachScreenTrack(stopTrack = true): void {
+    if (screenTrack && screenTrackEndedListener) {
+      screenTrack.removeEventListener('ended', screenTrackEndedListener);
+    }
+    if (stopTrack && screenTrack) {
+      screenTrack.stop();
+    }
+    screenTrack = null;
+    screenTrackEndedListener = null;
+  }
+
+  function stopSourceCapture(source: MediaSource): void {
+    pendingSourceTokens[source] += 1;
+    if (source === 'microphone') {
+      localDevices.stopSource('mic');
+    } else if (source === 'camera') {
+      localDevices.stopSource('camera');
+    } else {
+      detachScreenTrack(true);
+    }
+    sources[source] = { status: 'off', errorCode: null };
+  }
+
+  function stopAllCaptures(): void {
+    stopSourceCapture('microphone');
+    stopSourceCapture('camera');
+    stopSourceCapture('screen_share');
+  }
+
+  function clearRemoteTracking(): void {
+    for (const policyId of publicationsByPolicyId.keys()) {
+      visibilityPolicy.removePublication(policyId);
+    }
+    publicationsByPolicyId.clear();
+    peersByUserId.clear();
+  }
+
+  function teardownConnections(disposeConnections: boolean): void {
+    for (const unsub of avUnsubs) unsub();
+    avUnsubs = [];
+    for (const unsub of screenUnsubs) unsub();
+    screenUnsubs = [];
+
+    const oldAv = avConnection;
+    const oldScreen = screenConnection;
+    avConnection = null;
+    screenConnection = null;
+
+    if (oldAv) {
+      oldAv.stopRetries();
+      if (disposeConnections) {
+        oldAv.dispose();
+      } else {
+        staleConnections.add(oldAv);
+        void oldAv.disconnect();
+      }
+    }
+    if (oldScreen) {
+      oldScreen.stopRetries();
+      if (disposeConnections) {
+        oldScreen.dispose();
+      } else {
+        staleConnections.add(oldScreen);
+        void oldScreen.disconnect();
+      }
+    }
+    if (disposeConnections) {
+      for (const conn of staleConnections) {
+        conn.dispose();
+      }
+      staleConnections.clear();
+    }
+
+    canSubscribeAv = false;
+    canSubscribeScreen = false;
+    audioPlaybackBlocked = false;
+  }
+
+  function findPeerForPublication(
+    connKind: LiveKitConnectionKind,
+    participantIdentity: string,
+  ): { userId: string; mapping: PeerMediaMapping } | null {
+    for (const [peerUserId, mapping] of peersByUserId.entries()) {
+      if (connKind === 'av' && mapping.identity === participantIdentity) {
+        return { userId: peerUserId, mapping };
+      }
+      if (
+        connKind === 'screen' &&
+        mapping.screenIdentity !== undefined &&
+        mapping.screenIdentity === participantIdentity
+      ) {
+        return { userId: peerUserId, mapping };
+      }
+    }
+    return null;
+  }
+
+  function resolvePolicySource(
+    connKind: LiveKitConnectionKind,
+    pub: MediaRemoteTrackPublication,
+  ): RemotePublicationSource {
+    if (pub.kind === 'audio' || pub.source === 'microphone') return 'audio';
+    if (connKind === 'screen' || pub.source === 'screen_share') return 'screen';
+    return 'camera';
+  }
+
+  function computePublicationEligibility(
+    connKind: LiveKitConnectionKind,
+    pub: MediaRemoteTrackPublication,
+  ): { eligible: boolean; visible: boolean } {
+    const conn = connKind === 'av' ? avConnection : screenConnection;
+    if (!conn || !conn.permissions.canSubscribe) {
+      return { eligible: false, visible: false };
+    }
+    if (connKind === 'screen' && role === 'watch') {
+      return { eligible: false, visible: false };
+    }
+    if (connKind === 'av' && pub.source === 'screen_share') {
+      return { eligible: false, visible: false };
+    }
+
+    const peer = findPeerForPublication(connKind, pub.participantIdentity);
+    if (!peer) {
+      return { eligible: false, visible: false };
+    }
+
+    const visible = visibleRemoteUserIds.has(peer.userId);
+    if (connKind === 'screen') {
+      return { eligible: peer.mapping.sources.has('screen_share'), visible };
+    }
+    if (pub.kind === 'audio' || pub.source === 'microphone') {
+      return { eligible: peer.mapping.sources.has('microphone'), visible };
+    }
+    return { eligible: peer.mapping.sources.has('camera'), visible };
+  }
+
+  function syncPublication(record: TrackedPublicationRecord): void {
+    const { eligible, visible } = computePublicationEligibility(record.connKind, record.publication);
+    visibilityPolicy.upsertPublication({
+      id: record.policyId,
+      source: resolvePolicySource(record.connKind, record.publication),
+      eligible,
+      visible,
+    });
+  }
+
+  function reconcileAllPublications(filterKind?: LiveKitConnectionKind): void {
+    for (const record of publicationsByPolicyId.values()) {
+      if (!filterKind || record.connKind === filterKind) {
+        syncPublication(record);
+      }
+    }
+  }
+
+  function startRetryTimeout(gen: number): void {
+    if (retryTimerHandle !== null) return;
+    retryTimerHandle = timers.setTimeout(() => {
+      retryTimerHandle = null;
+      if (disposed || gen !== callGeneration) return;
+      retriesStopped = true;
+      stopAllCaptures();
+      clearRemoteTracking();
+      teardownConnections(false);
+      localDevices.leave();
+      status = 'timed_out';
+      errorCode = 'RETRY_TIMEOUT';
+      seatIntact = true;
+    }, RETRY_TIMEOUT_MS);
+  }
+
+  function wireConnectionEvents(
+    conn: MediaRoomConnection,
+    connKind: LiveKitConnectionKind,
+    gen: number,
+  ): Array<() => void> {
+    const unsubs: Array<() => void> = [];
+
+    unsubs.push(
+      conn.on('participantPermissionsChanged', (perms) => {
+        if (disposed || gen !== callGeneration) return;
+        if (connKind === 'av') {
+          canSubscribeAv = perms.canSubscribe;
+        } else {
+          canSubscribeScreen = perms.canSubscribe;
+        }
+        reconcileAllPublications(connKind);
+      }),
+    );
+
+    unsubs.push(
+      conn.on('audioPlaybackStatusChanged', (canPlayback) => {
+        if (disposed || gen !== callGeneration || connKind !== 'av') return;
+        audioPlaybackBlocked = !canPlayback;
+      }),
+    );
+
+    unsubs.push(
+      conn.on('trackPublished', (pub) => {
+        if (disposed || gen !== callGeneration) return;
+        const policyId = `${connKind}:${pub.trackSid}`;
+        const record: TrackedPublicationRecord = { policyId, connKind, publication: pub };
+        publicationsByPolicyId.set(policyId, record);
+        syncPublication(record);
+      }),
+    );
+
+    unsubs.push(
+      conn.on('trackUnpublished', (pub) => {
+        if (disposed || gen !== callGeneration) return;
+        const policyId = `${connKind}:${pub.trackSid}`;
+        publicationsByPolicyId.delete(policyId);
+        visibilityPolicy.removePublication(policyId);
+      }),
+    );
+
+    unsubs.push(
+      conn.on('reconnecting', () => {
+        if (disposed || gen !== callGeneration) return;
+        stopAllCaptures();
+        localDevices.handleReconnect();
+        void avConnection?.unpublishAllLocalTracks();
+        void screenConnection?.unpublishAllLocalTracks();
+        status = 'reconnecting';
+        startRetryTimeout(gen);
+      }),
+    );
+
+    unsubs.push(
+      conn.on('reconnected', () => {
+        if (disposed || gen !== callGeneration) return;
+        if (connKind === 'av') {
+          clearRetryTimer();
+          status = 'connected';
+          errorCode = null;
+          localDevices.enter({ role, inCall: true });
+        }
+      }),
+    );
+
+    return unsubs;
+  }
+
+  async function issueJoinRequest(gen: number): Promise<RoomMediaActionResult> {
+    const requestId = createRequestId();
+    const ack = await emitSocket<MediaJoin>('media:join', { roomId, requestId });
+
+    if (disposed || gen !== callGeneration) {
+      return { ok: false, errorCode: 'cancelled' };
+    }
+
+    if (!ack.ok || !ack.data) {
+      status = 'failed';
+      errorCode = ack.ok ? 'INVALID_STATE' : ack.code;
+      seatIntact = true;
+      return { ok: false, errorCode };
+    }
+
+    const data = ack.data;
+    grantId = data.grantId;
+    mediaEpoch = data.mediaEpoch;
+    lastSourceRevision.microphone = 0;
+    lastSourceRevision.camera = 0;
+    lastSourceRevision.screen_share = 0;
+    retriesStopped = false;
+    revocationPending = false;
+    errorCode = null;
+
+    const av = createConnection('av', {
+      maxRetryDurationMs: RETRY_TIMEOUT_MS,
+      shouldRetry: () => !disposed && !retriesStopped && gen === callGeneration,
+    });
+    avConnection = av;
+    avUnsubs = wireConnectionEvents(av, 'av', gen);
+
+    let screen: MediaRoomConnection | null = null;
+    if (role === 'seated' && data.screen) {
+      screen = createConnection('screen', {
+        maxRetryDurationMs: RETRY_TIMEOUT_MS,
+        shouldRetry: () => !disposed && !retriesStopped && gen === callGeneration,
+      });
+      screenConnection = screen;
+      screenUnsubs = wireConnectionEvents(screen, 'screen', gen);
+    }
+
+    try {
+      await av.connect(data.url, data.token, { autoSubscribe: false });
+      if (disposed || gen !== callGeneration) {
+        teardownConnections(false);
+        return { ok: false, errorCode: 'cancelled' };
+      }
+
+      if (screen && data.screen) {
+        await screen.connect(data.screen.url, data.screen.token, { autoSubscribe: false });
+        if (disposed || gen !== callGeneration) {
+          teardownConnections(false);
+          return { ok: false, errorCode: 'cancelled' };
+        }
+      }
+    } catch {
+      teardownConnections(false);
+      if (disposed || gen !== callGeneration) {
+        return { ok: false, errorCode: 'cancelled' };
+      }
+      status = 'failed';
+      errorCode = 'CONNECT_FAILED';
+      seatIntact = true;
+      return { ok: false, errorCode: 'CONNECT_FAILED' };
+    }
+
+    canSubscribeAv = av.permissions.canSubscribe;
+    canSubscribeScreen = screen?.permissions.canSubscribe ?? false;
+    audioPlaybackBlocked = !av.canPlaybackAudio;
+    localDevices.enter({ role, inCall: true });
+    status = 'connected';
+    return { ok: true };
+  }
+
+  function stopCallOnTerminalEvent(nextStatus: RoomMediaClientStatus, nextSeatIntact: boolean): void {
+    callGeneration += 1;
+    retriesStopped = true;
+    clearRetryTimer();
+    stopAllCaptures();
+    clearRemoteTracking();
+    teardownConnections(false);
+    localDevices.leave();
+    status = nextStatus;
+    seatIntact = nextSeatIntact;
+  }
+
+  // Socket event handlers
+  const onMediaState = (raw: unknown) => {
+    if (disposed) return;
+    const payload = raw as MediaState;
+    if (
+      payload.roomId !== roomId ||
+      payload.sessionId !== sessionId ||
+      mediaEpoch === null ||
+      payload.mediaEpoch !== mediaEpoch
+    ) {
+      return;
+    }
+    const existing = peersByUserId.get(payload.userId);
+    if (existing && payload.revision <= existing.lastRevision) {
+      return;
+    }
+    peersByUserId.set(payload.userId, {
+      identity: payload.identity,
+      screenIdentity: payload.screenIdentity,
+      sources: new Set(payload.sources),
+      lastRevision: payload.revision,
+    });
+    reconcileAllPublications();
+  };
+
+  const onMediaSourceStatus = (raw: unknown) => {
+    if (disposed) return;
+    const payload = raw as {
+      roomId: string;
+      grantId: string;
+      mediaEpoch: number;
+      source: MediaSource;
+      status: 'pending' | 'active' | 'stopped';
+      revision?: number;
+    };
+    if (
+      payload.roomId !== roomId ||
+      payload.grantId !== grantId ||
+      payload.mediaEpoch !== mediaEpoch
+    ) {
+      return;
+    }
+    if (typeof payload.revision === 'number') {
+      if (payload.revision <= lastSourceRevision[payload.source]) {
+        return;
+      }
+      lastSourceRevision[payload.source] = payload.revision;
+    }
+    if (payload.status === 'active') {
+      const current = sources[payload.source];
+      if (current.status === 'pending' || current.status === 'active') {
+        sources[payload.source] = { status: 'active', errorCode: null };
+      }
+      return;
+    }
+    if (payload.status === 'stopped') {
+      stopSourceCapture(payload.source);
+      const conn = payload.source === 'screen_share' ? screenConnection : avConnection;
+      void conn?.unpublishTrack(payload.source);
+    }
+  };
+
+  const onMediaRejoin = (raw: unknown) => {
+    if (disposed) return;
+    const payload = raw as {
+      roomId: string;
+      grantId: string;
+      mediaEpoch: number;
+      nextMediaEpoch: number;
+    };
+    if (status !== 'connected' && status !== 'reconnecting') return;
+    if (
+      payload.roomId !== roomId ||
+      payload.grantId !== grantId ||
+      payload.mediaEpoch !== mediaEpoch ||
+      payload.nextMediaEpoch <= payload.mediaEpoch
+    ) {
+      return;
+    }
+
+    clearRetryTimer();
+    stopAllCaptures();
+    clearRemoteTracking();
+    teardownConnections(false);
+    localDevices.leave();
+
+    grantId = null;
+    mediaEpoch = null;
+    status = 'joining';
+    callGeneration += 1;
+    void issueJoinRequest(callGeneration);
+  };
+
+  const onMediaRevoked = (raw: unknown) => {
+    if (disposed) return;
+    const payload = raw as {
+      roomId: string;
+      grantId: string;
+      mediaEpoch: number;
+      pending: boolean;
+    };
+    if (
+      payload.roomId !== roomId ||
+      payload.grantId !== grantId ||
+      payload.mediaEpoch !== mediaEpoch
+    ) {
+      return;
+    }
+    revocationPending = payload.pending;
+    if (status !== 'revoked') {
+      stopCallOnTerminalEvent('revoked', true);
+    }
+  };
+
+  const onMemberRemoved = (raw: unknown) => {
+    if (disposed) return;
+    const payload = raw as { roomId: string; userId: string };
+    if (payload.roomId !== roomId || payload.userId !== userId) return;
+    stopCallOnTerminalEvent('failed', false);
+  };
+
+  const onRoomClosed = (raw: unknown) => {
+    if (disposed) return;
+    const payload = raw as { roomId: string };
+    if (payload.roomId !== roomId) return;
+    stopCallOnTerminalEvent('failed', seatIntact);
+  };
+
+  const onWatchEnded = (raw: unknown) => {
+    if (disposed) return;
+    const payload = raw as { roomId: string };
+    if (payload.roomId !== roomId) return;
+    stopCallOnTerminalEvent('failed', seatIntact);
+  };
+
+  const onSocketDisconnect = () => {
+    if (disposed) return;
+    stopCallOnTerminalEvent('failed', seatIntact);
+  };
+
+  socket.on('media:state', onMediaState);
+  socket.on('media:source-status', onMediaSourceStatus);
+  socket.on('media:rejoin', onMediaRejoin);
+  socket.on('media:revoked', onMediaRevoked);
+  socket.on('member:removed', onMemberRemoved);
+  socket.on('room:closed', onRoomClosed);
+  socket.on('room:watch-ended', onWatchEnded);
+  socket.on('disconnect', onSocketDisconnect);
+
+  async function authorizeAndPublish(
+    source: MediaSource,
+    track: LocalMediaTrackLike,
+    conn: MediaRoomConnection | null,
+    gen: number,
+  ): Promise<RoomMediaActionResult> {
+    if (!grantId || mediaEpoch === null || !conn) {
+      stopSourceCapture(source);
+      return { ok: false, errorCode: 'INVALID_STATE' };
+    }
+
+    const token = ++pendingSourceTokens[source];
+    sources[source] = { status: 'pending', errorCode: null };
+
+    const ack = await emitSocket<MediaSourceResult>('media:source', {
+      roomId,
+      grantId,
+      mediaEpoch,
+      requestId: createRequestId(),
+      source,
+      enabled: true,
+    });
+
+    if (
+      disposed ||
+      gen !== callGeneration ||
+      token !== pendingSourceTokens[source] ||
+      status !== 'connected'
+    ) {
+      return { ok: false, errorCode: 'cancelled' };
+    }
+
+    if (!ack.ok) {
+      stopSourceCapture(source);
+      sources[source] = { status: 'off', errorCode: ack.code };
+      return { ok: false, errorCode: ack.code };
+    }
+
+    if (typeof ack.data?.revision === 'number') {
+      lastSourceRevision[source] = Math.max(lastSourceRevision[source], ack.data.revision);
+    }
+
+    await conn.publishTrack(track, source);
+    if (
+      disposed ||
+      gen !== callGeneration ||
+      token !== pendingSourceTokens[source] ||
+      status !== 'connected'
+    ) {
+      void conn.unpublishTrack(source);
+      return { ok: false, errorCode: 'cancelled' };
+    }
+
+    sources[source] = {
+      status: ack.data?.status === 'active' ? 'active' : 'pending',
+      errorCode: null,
+    };
+    return { ok: true };
+  }
+
+  return {
+    getState(): RoomMediaClientState {
+      return {
+        status,
+        grantId,
+        mediaEpoch,
+        seatIntact,
+        errorCode,
+        revocationPending,
+        canSubscribeAv,
+        canSubscribeScreen,
+        audioPlaybackBlocked,
+        sources: {
+          microphone: { ...sources.microphone },
+          camera: { ...sources.camera },
+          screen_share: { ...sources.screen_share },
+        },
+      };
+    },
+
+    async joinCall(input: { userGesture: boolean }): Promise<RoomMediaActionResult> {
+      if (disposed || !input.userGesture) {
+        return { ok: false };
+      }
+      if (status === 'joining') {
+        return { ok: false, errorCode: 'INVALID_STATE' };
+      }
+
+      clearRetryTimer();
+      stopAllCaptures();
+      clearRemoteTracking();
+      teardownConnections(false);
+      localDevices.leave();
+
+      status = 'joining';
+      errorCode = null;
+      revocationPending = false;
+      callGeneration += 1;
+      return issueJoinRequest(callGeneration);
+    },
+
+    async leaveCall(): Promise<void> {
+      if (disposed) return;
+      const prevGrantId = grantId;
+      const prevEpoch = mediaEpoch;
+
+      callGeneration += 1;
+      retriesStopped = true;
+      clearRetryTimer();
+      stopAllCaptures();
+      clearRemoteTracking();
+      teardownConnections(false);
+      localDevices.leave();
+
+      grantId = null;
+      mediaEpoch = null;
+      status = 'idle';
+      errorCode = null;
+      revocationPending = false;
+
+      if (prevGrantId && prevEpoch !== null && socket.connected) {
+        void emitSocket('media:leave', {
+          roomId,
+          grantId: prevGrantId,
+          mediaEpoch: prevEpoch,
+          requestId: createRequestId(),
+        });
+      }
+    },
+
+    async enableMic(input: { userGesture: boolean }): Promise<RoomMediaActionResult> {
+      if (disposed || role !== 'seated' || status !== 'connected' || !input.userGesture) {
+        return { ok: false };
+      }
+      const gen = callGeneration;
+      sources.microphone = { status: 'requesting', errorCode: null };
+      const res = await localDevices.requestMic({ userGesture: input.userGesture });
+      if (!res.ok) {
+        const code = res.reason === 'error' ? res.error.code : res.reason;
+        sources.microphone = { status: 'off', errorCode: code };
+        return { ok: false, errorCode: code };
+      }
+      if (disposed || gen !== callGeneration || status !== 'connected') {
+        localDevices.stopSource('mic');
+        sources.microphone = { status: 'off', errorCode: 'cancelled' };
+        return { ok: false, errorCode: 'cancelled' };
+      }
+      return authorizeAndPublish('microphone', res.track, avConnection, gen);
+    },
+
+    async previewCamera(input: { userGesture: boolean }): Promise<RoomMediaActionResult> {
+      if (disposed || role !== 'seated' || status !== 'connected' || !input.userGesture) {
+        return { ok: false };
+      }
+      const gen = callGeneration;
+      sources.camera = { status: 'requesting', errorCode: null };
+      const res = await localDevices.requestCameraPreview({ userGesture: input.userGesture });
+      if (!res.ok) {
+        const code = res.reason === 'error' ? res.error.code : res.reason;
+        sources.camera = { status: 'off', errorCode: code };
+        return { ok: false, errorCode: code };
+      }
+      if (disposed || gen !== callGeneration || status !== 'connected') {
+        localDevices.stopSource('camera');
+        sources.camera = { status: 'off', errorCode: 'cancelled' };
+        return { ok: false, errorCode: 'cancelled' };
+      }
+      sources.camera = { status: 'previewing', errorCode: null };
+      return { ok: true };
+    },
+
+    cancelCameraPreview(): void {
+      if (disposed) return;
+      localDevices.stopSource('camera');
+      sources.camera = { status: 'off', errorCode: null };
+    },
+
+    async shareCamera(input: { userGesture: boolean }): Promise<RoomMediaActionResult> {
+      if (disposed || role !== 'seated' || status !== 'connected' || !input.userGesture) {
+        return { ok: false };
+      }
+      const gen = callGeneration;
+      const res = localDevices.shareCamera({ userGesture: input.userGesture });
+      if (!res.ok) {
+        const code = res.reason === 'error' ? res.error.code : res.reason;
+        sources.camera = { status: 'off', errorCode: code };
+        return { ok: false, errorCode: code };
+      }
+      return authorizeAndPublish('camera', res.track, avConnection, gen);
+    },
+
+    async startScreenShare(input: { userGesture: boolean }): Promise<RoomMediaActionResult> {
+      if (
+        disposed ||
+        role !== 'seated' ||
+        status !== 'connected' ||
+        !input.userGesture ||
+        !displayMedia ||
+        !screenConnection
+      ) {
+        return { ok: false };
+      }
+
+      const gen = callGeneration;
+      const token = ++pendingSourceTokens.screen_share;
+      sources.screen_share = { status: 'requesting', errorCode: null };
+
+      let stream: LocalMediaStreamLike;
+      try {
+        // Invoke display picker synchronously inside the user gesture before any socket emit.
+        stream = await displayMedia.getDisplayMedia({ video: true, audio: false });
+      } catch {
+        if (gen === callGeneration && token === pendingSourceTokens.screen_share) {
+          sources.screen_share = { status: 'off', errorCode: 'denied' };
+        }
+        return { ok: false, errorCode: 'denied' };
+      }
+
+      const videoTrack = stream.getTracks().find((t) => t.kind === 'video');
+      for (const track of stream.getTracks()) {
+        if (track !== videoTrack) {
+          track.stop();
+        }
+      }
+
+      if (
+        !videoTrack ||
+        disposed ||
+        gen !== callGeneration ||
+        token !== pendingSourceTokens.screen_share ||
+        status !== 'connected'
+      ) {
+        videoTrack?.stop();
+        if (gen === callGeneration && token === pendingSourceTokens.screen_share) {
+          sources.screen_share = { status: 'off', errorCode: 'cancelled' };
+        }
+        return { ok: false, errorCode: 'cancelled' };
+      }
+
+      detachScreenTrack(true);
+      screenTrack = videoTrack;
+      screenTrackEndedListener = () => {
+        if (screenTrack !== videoTrack) return;
+        detachScreenTrack(false);
+        sources.screen_share = { status: 'off', errorCode: null };
+        void screenConnection?.unpublishTrack('screen_share');
+        if (!disposed && gen === callGeneration && grantId && mediaEpoch !== null && socket.connected) {
+          void emitSocket('media:source', {
+            roomId,
+            grantId,
+            mediaEpoch,
+            requestId: createRequestId(),
+            source: 'screen_share',
+            enabled: false,
+          });
+        }
+      };
+      videoTrack.addEventListener('ended', screenTrackEndedListener);
+
+      return authorizeAndPublish('screen_share', videoTrack, screenConnection, gen);
+    },
+
+    async cancelPendingSource(source: MediaSource): Promise<void> {
+      if (disposed) return;
+      stopSourceCapture(source);
+      const conn = source === 'screen_share' ? screenConnection : avConnection;
+      void conn?.unpublishTrack(source);
+      if (grantId && mediaEpoch !== null && socket.connected) {
+        void emitSocket('media:source', {
+          roomId,
+          grantId,
+          mediaEpoch,
+          requestId: createRequestId(),
+          source,
+          enabled: false,
+        });
+      }
+    },
+
+    setVisibleRemoteUsers(userIds: readonly string[]): void {
+      if (disposed) return;
+      visibleRemoteUserIds = new Set(userIds);
+      reconcileAllPublications();
+    },
+
+    async resumeAudio(input: { userGesture: boolean }): Promise<boolean> {
+      if (disposed || !input.userGesture || !avConnection) {
+        return false;
+      }
+      await avConnection.startAudio();
+      audioPlaybackBlocked = !avConnection.canPlaybackAudio;
+      return true;
+    },
+
+    dispose(): void {
+      if (disposed) return;
+      disposed = true;
+      callGeneration += 1;
+      retriesStopped = true;
+      clearRetryTimer();
+      stopAllCaptures();
+      clearRemoteTracking();
+      localDevices.dispose();
+      visibilityPolicy.dispose();
+      teardownConnections(true);
+      socket.off('media:state', onMediaState);
+      socket.off('media:source-status', onMediaSourceStatus);
+      socket.off('media:rejoin', onMediaRejoin);
+      socket.off('media:revoked', onMediaRevoked);
+      socket.off('member:removed', onMemberRemoved);
+      socket.off('room:closed', onRoomClosed);
+      socket.off('room:watch-ended', onWatchEnded);
+      socket.off('disconnect', onSocketDisconnect);
+    },
+  };
+}
