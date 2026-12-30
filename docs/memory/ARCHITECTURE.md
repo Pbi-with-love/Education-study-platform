@@ -13,7 +13,11 @@ The standalone editor in `frontend/src/features/hall-avatar/` previews the share
 
 The standalone React scene in `frontend/src/features/hall/` loads Three.js r188 lazily and uses the Blender assets in `frontend/public/hall/`. The fixture at `frontend/tests/fixtures/088A/` uses a local layout. The application still opens the existing 2D room. Spec 088D owns integration.
 
-## R3 media provider (084A)
+## R3 media publication (085B)
+
+The backend now manages source reservations, permissions and track reconciliation. Source state comes from the media provider. The frontend adapter stays inactive through 086 until 087 replaces mesh. See spec 085 Decisions for the approved partial withdrawal exception.
+
+## R3 media provider (084A, historical)
 
 The isolated backend media module exposes provider types through its index. The LiveKit adapter signs restricted initial grants and maps provider management calls. There is no runtime registration yet. 084B owns room authorization, selection of opaque targets and application wiring.
 
