@@ -67,7 +67,6 @@ describe('Spec 027b: chat return (repeat + page walk)', () => {
         roomId: ROOM_ID,
         sessionId: state.sessionId ?? SESSION_ID,
         lurk: false,
-        mediaState: { isMicOn: false, isCameraOn: false },
         status: 'reading',
       }),
       getOutbox: () => state.outbox,

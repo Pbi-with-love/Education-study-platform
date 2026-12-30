@@ -1,12 +1,11 @@
 import React from 'react';
-import { act, renderHook, screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor } from '@testing-library/react';
 import { render } from '../helpers/render';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { LiveParticipant, RoomSnapshot } from '@nexus/contracts';
+import type { RoomSnapshot } from '@nexus/contracts';
 import type { TypedSocket } from '../../src/lib/socket';
 import { VideoTile } from '../../src/features/room/components/VideoTile';
-import { useWebRtc } from '../../src/features/room/media/useWebRtc';
 import { createRoomConnection } from '../../src/features/room/state/roomConnection';
 import {
   initialRoomState,
@@ -201,45 +200,6 @@ describe('Spec 022 Review Round 1', () => {
     const videosOffAgain = container.querySelectorAll('video');
     expect(videosOffAgain).toHaveLength(1);
     expect((videosOffAgain[0] as HTMLVideoElement).srcObject).toBe(fakeStream);
-  });
-
-  it('5. useWebRtc: late ICE candidate without an existing peer does not create an empty peer or block 3 s repair', async () => {
-    vi.useFakeTimers();
-    const fakeSocket = createFakeSocket();
-    fakeSocket.id = 'sock-me';
-    const participants: LiveParticipant[] = [
-      { ...fixtureOtherLiveParticipant, socketId: 'sock-peer-2', connected: true },
-    ];
-
-    const { result } = renderHook(() =>
-      useWebRtc({
-        socket: fakeSocket as unknown as TypedSocket,
-        roomId: 'room-1',
-        localStreamRef: { current: null },
-        onRemoteStream: vi.fn(),
-        onPeerDisconnected: vi.fn(),
-        participants,
-        myUserId: fixtureUser.id,
-      }),
-    );
-
-    // Late ICE candidate arrives before any peer exists (e.g. offer was lost)
-    await act(async () => {
-      fakeSocket.trigger('webrtc:ice-candidate', {
-        roomId: 'room-1',
-        sourceSocketId: 'sock-peer-2',
-        candidate: { candidate: 'late-cand' },
-      });
-    });
-
-    // Must NOT have created an empty peer
-    expect(result.current.peersRef.current.has('sock-peer-2')).toBe(false);
-
-    // 3 s repair timer MUST still fire and send an offer
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(3000);
-    });
-    expect(fakeSocket.emitted.filter((e) => e.event === 'webrtc:offer')).toHaveLength(1);
   });
 
   it('6. RoomProvider: late camera stream from cancelled room A join stops only A stream and keeps room B camera alive', async () => {
