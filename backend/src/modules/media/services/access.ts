@@ -824,7 +824,7 @@ export function createMediaAccess({ repo, provider, checkAccess, previewConfirme
     return board.pass = reconcileBoard(board).finally(() => { board.pass = undefined; });
   }
 
-  // One pass at a time, because an overlapping one would mistake a half-finished admission for a replay.
+  // One pass at a time: overlapping ones would repeat every check and could read a half-finished admission.
   // Everyone who asks meanwhile shares the single pass that follows.
   function checkBoard(board: Board) {
     if (!board.pass) return board.nextPass ?? startPass(board);

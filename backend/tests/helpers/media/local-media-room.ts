@@ -89,11 +89,12 @@ export interface LocalMediaRoom {
   versions: { sfu: string; browser: string; jsSdk: string; serverSdk: string };
 }
 
-export async function withLocalMediaRoom<T>(roomName: string, run: (room: LocalMediaRoom) => Promise<T>) {
+export async function withLocalMediaRoom<T>(roomName: string, run: (room: LocalMediaRoom) => Promise<T>, webhookUrl?: string) {
   const version = execFileSync('livekit-server', ['--version'], { encoding: 'utf8' }).trim();
   const sfu = spawn('livekit-server', [
     '--dev', '--bind', '127.0.0.1', '--node-ip', '127.0.0.1', '--udp-port', '7882',
-    '--config-body', 'rtc:\n  tcp_port: 0\n  enable_loopback_candidate: true\n  ips:\n    includes: [127.0.0.1/32]\nroom:\n  auto_create: false',
+    '--config-body', 'rtc:\n  tcp_port: 0\n  enable_loopback_candidate: true\n  ips:\n    includes: [127.0.0.1/32]\nroom:\n  auto_create: false'
+      + (webhookUrl ? `\nwebhook:\n  api_key: ${apiKey}\n  urls: ['${webhookUrl}']` : ''),
   ], { env: { PATH: process.env.PATH }, stdio: 'ignore' });
   sfu.on('error', () => { /* waitForLocalSfu reports a missing process */ });
   const exited = new Promise<void>((resolve) => sfu.once('close', resolve));
