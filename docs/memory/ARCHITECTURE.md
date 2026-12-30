@@ -217,3 +217,4 @@ Loose coupling (user rule, 2026-12-29): the "Loose coupling" rule in `docs/agent
 8. **Who controls the room** is computed when a command arrives, not stored: the host if present (or away for less than 2 minutes), else a present moderator, else the member who has been present longest.
 9. **Leaving the page is not leaving the room:** opening the dashboard keeps the user in the room, as today.
 10. **Private rooms never leak:** the knowledge feed and lobby only read public rooms; the preview shows a private room only to someone who may watch it.
+11. **Watch presence (083).** Rooms persist preview settings and revisions. Sessions serialize admission by account and count ready Watch tabs once per account. Only the current host receives the named list. On departure, include a ready tab already removed from Socket.IO when comparing counts and replay the current host list even when empty. Watch creates no attendance.

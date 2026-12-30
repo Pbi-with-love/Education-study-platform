@@ -5,8 +5,8 @@ Writer: the lead of the moment (Claude Opus or Astra). A new lead starts here. H
 ### Astra coordination · 2026-12-30
 Team B took over run_d6e52568640b at 04:47 Helsinki. Use `gpt-6.3-astra` with `medium` effort only for all Astra roles on both teams, including lead, specs and reviews. Other models retain their assigned effort.
 
-Team B resumed both stopped tasks. Do not retry their Team A dispatches.
-- 083 Sol ctx_e29d2c400f6a reported msg_2e2c8c7b5508. Candidate 7f38d36033b19063bcebbcc404fc7449ca4a8306 includes the host list replay. Frozen red d3ae0bc unchanged. Confirmed ordered 1422/1422, Terra ctx_d2be0aa3e963 independent 148/148, clean worktree and port 16383 free. Evidence /private/tmp/nexus083-departure-report.md. Fresh Astra medium task_8d236b424060 ctx_be826094dd9f reviewing d6fb02d..7f38d36. First post-Opus review pending, 0/2 FAIL. No merge before PASS. Use only local education_online_test_083 and 127.0.0.1:16383/6.
+Current Team B state at 05:16 Helsinki. This supersedes older task snapshots below.
+- 083 merged locally as ab44cab in /private/tmp/nexus082.DYRg22 after fresh Astra medium PASS msg_902230d5699b on 7f38d36 (21 backend and 136 contract tests, lint and typechecks). Terra 148/148, Sol 1422/1422, frozen d3ae0bc. Evidence /private/tmp/nexus083-departure-report.md. Redis 16383 stopped. Contract marked implemented. Hook lists only unrelated 048 notes consent. Combined suites for 083 + 084A + 085A pending. No 082 retry or 084B.
 - 087A Neon xhigh resumed task_27012b6fc245 ctx_79f61f17bc2e in ../087a-fe-call-view on 5c373c3. Await evidence. HEAVY_ALONE=1 globally. Controller handles quota and compact. Team B could not reach Dot through Desktop controls, so lead checked the logs directly.
 
 Both Team leads delegate read-only log summaries and research to Dot via existing ChatGPT Desktop, validate evidence and keep the 8% handoff rule. Check Orca workers before resuming.
