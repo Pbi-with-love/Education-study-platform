@@ -1112,6 +1112,15 @@ export function createRoomMediaClient(options: CreateRoomMediaClientOptions) {
       if (disposed || role !== 'seated' || status !== 'connected' || !input.userGesture) {
         return { ok: false };
       }
+      if (sources.camera.status === 'pending' || sources.camera.status === 'active') {
+        return { ok: false, errorCode: 'already_active' };
+      }
+      if (sources.camera.status === 'requesting') {
+        return { ok: false, errorCode: 'already_requesting' };
+      }
+      if (sources.camera.status !== 'previewing') {
+        return { ok: false, errorCode: 'not_previewing' };
+      }
       const gen = callGeneration;
       const res = localDevices.shareCamera({ userGesture: input.userGesture });
       if (!res.ok) {
@@ -1132,6 +1141,12 @@ export function createRoomMediaClient(options: CreateRoomMediaClientOptions) {
         !screenConnection
       ) {
         return { ok: false };
+      }
+      if (sources.screen_share.status === 'requesting') {
+        return { ok: false, errorCode: 'already_requesting' };
+      }
+      if (sources.screen_share.status === 'pending' || sources.screen_share.status === 'active') {
+        return { ok: false, errorCode: 'already_active' };
       }
 
       const gen = callGeneration;
