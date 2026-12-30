@@ -624,7 +624,7 @@ export const RoomCallView: React.FC<RoomCallViewProps> = ({
                     <SharedScreenCard sharedScreen={sharedScreen} />
                   )}
 
-                  <div className="grid grid-cols-2 gap-2 xl:grid-cols-1">
+                  <div className="grid grid-cols-[repeat(2,minmax(0,16rem))] gap-2 xl:grid-cols-1">
                     {participants.map((participant) => (
                       <CallTile key={participant.userId} participant={participant} />
                     ))}
@@ -773,7 +773,7 @@ export const RoomCallView: React.FC<RoomCallViewProps> = ({
                 );
               })()}
             </div>
-            <div className="flex min-h-40 flex-1 flex-col">{studyArea}</div>
+            <div className="flex min-h-46 flex-1 flex-col">{studyArea}</div>
           </div>
 
           <div className="shrink-0 bg-surface-1 border-t border-line pb-1">

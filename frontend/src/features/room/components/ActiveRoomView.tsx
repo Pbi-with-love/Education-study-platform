@@ -29,6 +29,7 @@ import { Card, CardTitle } from '../../../components/ui/card';
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogTitle,
 } from '../../../components/ui/dialog';
 import {
@@ -1583,9 +1584,9 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
             <DialogTitle className="text-xl font-bold text-fg">
               Leave the call and focus?
             </DialogTitle>
-            <p className="text-sm text-fg-muted">
-              Entering Deep focus will disconnect you from the call and turn off your mic and camera.
-            </p>
+            <DialogDescription>
+              Entering Deep focus ends the call and turns off your mic, camera, and screen share.
+            </DialogDescription>
           </div>
           <div className="mt-4 flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
             <Button
