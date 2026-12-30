@@ -6,7 +6,7 @@ One lead at a time. Always use `medium` reasoning effort for every Astra role, i
 |---|---|
 | Brainstorm and write both FE and BE specs, coordinate, merge | Astra `gpt-6.3-astra` medium |
 | FE research, design, tests and visual sign-off | Neon `gemini-4-neon-medium` |
-| FE implementation | Hydrogen `gemini-4-hydrogen-high` via Neon |
+| FE implementation | Hydrogen `gemini-4-hydrogen-medium` via Neon |
 | BE red tests, implementation and refactoring | Sol `gpt-6.2-sol` medium |
 | BE independent verification | Terra `gpt-6.1-terra`, read-only |
 | Independent review of each area | Fresh Astra `gpt-6.3-astra` medium |

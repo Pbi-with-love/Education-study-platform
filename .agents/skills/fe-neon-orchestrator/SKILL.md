@@ -10,7 +10,7 @@ description: >-
 # FE lead procedure
 The hard rules are in `docs/agents/_shared.md`. The steps and the report format are in `docs/agents/fe.md`. Follow them in order.
 
-Order: tests, then **design yourself** with `fe-design`, then **always** run implementation through `/swarm` (see `docs/agents/fe.md` steps 3 and 4). Every implementer worker is added with `model: gemini-4-hydrogen-high`. You are the coordinator and reports come back on the message board. Use workspace mode `share` for disjoint files, and `branch` only if build outputs clash (then merge the branches into your worktree yourself). In `share` mode each worker still has its own workspace copy, so run the full suite only after you gather their work.
+Order: tests, then **design yourself** with `fe-design`, then **always** run implementation through `/swarm` (see `docs/agents/fe.md` steps 3 and 4). Every implementer worker is added with `model: gemini-4-hydrogen-medium`. You are the coordinator and reports come back on the message board. Use workspace mode `share` for disjoint files, and `branch` only if build outputs clash (then merge the branches into your worktree yourself). In `share` mode each worker still has its own workspace copy, so run the full suite only after you gather their work.
 
 Every subagent (swarm worker) prompt you write must contain:
 - the test names or files it must turn green, with the test paths marked **READ-ONLY**
