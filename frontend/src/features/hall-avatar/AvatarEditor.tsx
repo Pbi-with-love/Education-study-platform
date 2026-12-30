@@ -387,7 +387,7 @@ export function AvatarEditor({
             <div
               role="group"
               aria-label="Turntable view controls"
-              className="pointer-events-auto absolute right-2 top-1/2 flex -translate-y-1/2 flex-col gap-1 rounded-2xl border border-line bg-surface-1 p-0.5 lg:static lg:translate-y-0 lg:flex-row lg:gap-2 lg:p-1"
+              className="pointer-events-auto absolute right-2 top-1/2 flex -translate-y-1/2 flex-col gap-1 rounded-2xl border border-line bg-surface-1 px-1 lg:static lg:translate-y-0 lg:flex-row lg:gap-2 lg:py-1"
             >
               <Button
                 type="button"
