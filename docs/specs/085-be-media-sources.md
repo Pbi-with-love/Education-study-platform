@@ -13,7 +13,7 @@ Replace peer signaling with authoritative publication limits and reconciled room
 ## Acceptance criteria
 - [ ] Implement 085 commands using the reviewed 085A policy with 084B access checks. Keep policy evaluation and reservation atomic. Before granting publication, lock by session and count pending, active and revoking slots. Race five cameras and two screens. Exactly four cameras and one screen at most, independent of microphones. Watch always READ_ONLY. Enforce at SFU via explicit allowed source sets, no screen audio or data. Check direct unauthorized publishing and duplicate tracks from independent clients. Reject unsafe behavior even if application flags disagree.
 - [ ] Expire unstarted reservations at 15 s with injected clock. Apply external results only for matching grant, epoch and revision. Compensate stale permission successes. On stop, denial, browser end, disconnect, partial grant reduction or timeout verify actual removal before reuse, including old JWT replay. Disable publish when empty. Reconcile from provider lists at startup, periodically and after anomalies. Authenticate any webhook on raw bytes, deduplicate and handle missing or reordered notifications. Never change study attendance from SFU events.
-- [ ] Rerun 082 against real source permissions including refreshed publisher credentials. For revoked grants both original and refreshed replays must receive 0 audio/video bytes, publish nothing and be disconnected or refused. On partial downgrade verify removed rights cannot return while legitimate remaining sources still work.
+- [ ] Rerun 082 against real source permissions including refreshed publisher credentials. For revoked grants both original and refreshed replays must receive 0 audio/video bytes, publish nothing and be disconnected or refused. On partial downgrade the live connection must not regain the removed right, and legitimate remaining sources still work. An older credential replayed after a partial downgrade is limited by the accepted exposure in Decisions.
 - [ ] Derive media:state and snapshot flags from verified tracks. Test filters and stale events. Remove signaling.socket.ts relays, registration and client-authored participant mutations. Raw forged room:join flags, participant events and all six legacy signaling events cannot change state or reach peers. No fallback. If needed for intermediate typechecks, keep legacy TypeScript declarations only. Astra owns their removal in packages/contracts at 087 integration, with contract tests and review.
 
 - [ ] Add distinct regression cases for Deep focus using media:leave while retaining the seat, and a seated caller leaving while another seat keeps the session open. Verify the departing user loses media and the remaining user keeps study state. Verify revoking a live microphone, camera and screen individually stops each stream at every receiving client.
@@ -22,6 +22,14 @@ Replace peer signaling with authoritative publication limits and reconciled room
 
 ## Decisions (Astra proposal)
 Provider grants limit declared sources. They cannot identify screen content intentionally sent as camera pixels. Test source isolation, not image classification.
+
+### Accepted exposure after a partial downgrade (user decision, 2026-12-30, option B)
+- Applies only while the caller keeps an active grant and loses one source: turning a source off, an unstarted reservation expiring, or a preview lock that keeps the screen connection.
+- LiveKit cannot cancel one issued credential. A caller who deliberately replays an older one from a second client can publish the withdrawn source until the next media job (every 1 s). Seated callers can see or hear it. Watch can receive microphone or camera, never screen. Source limits can be exceeded for that moment.
+- Then the backend must end that caller's grant and delete the affected room, so the credential cannot be used again. Remaining callers get media:rejoin. Seats, timer and chat are unaffected.
+- Live tests allow at most 2 s. Measured 0.2 to 0.8 s locally. A slow provider or media job can extend it. Do not raise the limit without the user.
+- Not accepted: any exposure after kick, ban, leaving the call or any other full revocation. These stay at 0 bytes and no publication. Preview lock still removes all Watch access at once.
+- Rejected option A, a new room for every withdrawn source, because every ordinary camera-off would reconnect the whole table.
 
 ## Scope
 - May edit: backend/src/modules/{media,sessions}/, backend/src/main/ registration and corresponding backend tests.
