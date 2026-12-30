@@ -150,6 +150,32 @@ async function contained(sfu: LocalMediaRoom, tokens: Record<string, string>, re
   return attempts.length;
 }
 
+// Uses a genuine credential from before the reduction and reports how long an authorized receiver had its track.
+async function replayStale(sfu: LocalMediaRoom, receiver: Page, source: MediaSource, jwt: string, room: string) {
+  const before = await received(receiver, source);
+  const exposure = receiver.evaluate(() => new Promise<number>(resolve => {
+    const { RoomEvent } = window.LivekitClient;
+    let since: number | undefined;
+    const end = () => { if (since !== undefined) resolve(Math.round(performance.now() - since)); };
+    window.watchProofRoom.on(RoomEvent.TrackSubscribed, () => { since = performance.now(); });
+    window.watchProofRoom.on(RoomEvent.TrackUnsubscribed, end);
+    window.watchProofRoom.on(RoomEvent.Disconnected, end);
+    setTimeout(() => resolve(since === undefined ? 0 : -1), 10000);
+  }));
+  const client = await sfu.openClient();
+  const entry = await client.evaluate(async jwt => {
+    try { await window.watchProofRoom.connect('http://127.0.0.1:7880', jwt, { maxRetries: 0 }); return 'admitted'; } catch { return 'refused'; }
+  }, jwt);
+  const outcome = entry === 'admitted' ? await force(client, source) : entry;
+  const exposedMs = await exposure;
+  const after = await received(receiver, source);
+  const evidence = { entry, outcome, exposedMs, bytes: after.bytes - before.bytes, subscriptions: after.subscriptions - before.subscriptions,
+    clientState: await state(client), roomRetired: !(await sfu.service.listRooms([room])).length };
+  console.info('085 stale credential', JSON.stringify({ source, ...evidence }));
+  return evidence;
+}
+const nothing = { bytes: 0, subscriptions: 0 };
+
 test.each(['kick', 'ban', 'leaving the call'] as const)(
   '%s leaves an active publisher with credentials that neither receive nor publish', async action => {
     await withLocalMediaRoom('anchor-' + crypto.randomUUID(), async sfu => {
@@ -319,5 +345,39 @@ test('after the camera is withdrawn the same connection cannot bring it back and
     await growing(host.screen, 'screen_share');
     for (const page of [host.main, host.screen, target.main, target.screen]) expect(await state(page)).toBe('connected');
     console.info('085 partial reduction', JSON.stringify({ outcome }));
+  });
+}, 90000);
+
+test('a credential issued before the camera was withdrawn cannot bring the camera back', async () => {
+  await withLocalMediaRoom('anchor-' + crypto.randomUUID(), async sfu => {
+    const f = await fixture(sfu, 2);
+    const [host, target] = await Promise.all([0, 1].map(index => f.enter(index)));
+    await f.enable(target, 'microphone');
+    await f.enable(target, 'camera');
+    await growing(host.main, 'camera');
+    const stale = await publishingCredential(target.main, [TrackSource.MICROPHONE, TrackSource.CAMERA]);
+    expect(await f.command(target, 'camera', false)).toMatchObject({ ok: true, data: { status: 'stopped' } });
+    await pause(300);
+    expect(await replayStale(sfu, host.main, 'camera', stale, await roomOf(target.call, 'main'))).toMatchObject(nothing);
+  });
+}, 90000);
+
+test('a preview lock that keeps the screen connection still withdraws its right to share', async () => {
+  await withLocalMediaRoom('anchor-' + crypto.randomUUID(), async sfu => {
+    const f = await fixture(sfu, 2, true);
+    const [host, target] = await Promise.all([f.enter(0), f.enter(1), f.enter(2, ['main'])]);
+    await f.enable(target, 'screen_share');
+    await growing(host.screen, 'screen_share');
+    const stale = await publishingCredential(target.screen, [TrackSource.SCREEN_SHARE]);
+    const screen = await roomOf(target.call, 'screen');
+    expect(await send(host.tab, 'room:preview:set', { roomId: f.roomId, ...request(), enabled: false })).toMatchObject({ ok: true });
+    await vi.waitFor(async () => expect(await published(sfu, screen)).toEqual({}), observe);
+    await pause(300);
+    const settled = await received(host.screen, 'screen_share');
+    expect(await state(target.screen)).toBe('connected');
+    const outcome = await force(target.screen, 'screen_share');
+    expect(outcome).not.toBe('published');
+    expect(await received(host.screen, 'screen_share')).toEqual(settled);
+    expect(await replayStale(sfu, host.screen, 'screen_share', stale, screen)).toMatchObject(nothing);
   });
 }, 90000);
