@@ -138,7 +138,9 @@ export function createSocketHandlers(
 
   function announceViewers(roomId: string, before: number) {
     const count = viewers(roomId);
-    if (count !== before) io.to(roomId).emit('room:viewers', { roomId, count });
+    if (count === before) return false;
+    io.to(roomId).emit('room:viewers', { roomId, count });
+    return true;
   }
 
   function announce(roomId: string, closed: Departure) {
@@ -190,7 +192,7 @@ export function createSocketHandlers(
   }
 
   async function leave(socket: RoomSocket, drop: boolean) {
-    const { roomId, sessionId, participant, user, ready } = socket.data;
+    const { roomId, sessionId, participant, user, ready, isLurker, passViewer } = socket.data;
     if (!roomId) return;
     // Include a ready tab already removed by Socket.IO, deduplicated by account.
     const before = ready
@@ -206,8 +208,10 @@ export function createSocketHandlers(
         if (drop || connected(roomId).some((p) => p.userId === user.id))
           await memberChanged(roomId, user.id);
       }
-      announceViewers(roomId, before);
-      await Promise.all([updateWatch(roomId), refresh(roomId)]);
+      // The public count may have included a Watch tab before the host list did.
+      const countChanged = announceViewers(roomId, before);
+      const replay = countChanged && isLurker && !passViewer ? 'host' : undefined;
+      await Promise.all([watch?.reconcile(roomId, replay), refresh(roomId)]);
     } finally {
       release?.();
     }

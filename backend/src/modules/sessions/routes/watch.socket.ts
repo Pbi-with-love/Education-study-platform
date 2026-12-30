@@ -39,7 +39,7 @@ export function createWatchHandlers({ io, preview, profiles, members, pending, v
     socket.emit('room:watchers', { roomId, revision: last + 1, watchers: [] });
   }
 
-  async function project(roomId: string, state: RoomState, tx: Database, replay?: RoomSocket) {
+  async function project(roomId: string, state: RoomState, tx: Database, replay?: RoomSocket | 'host') {
     const { enabled, revision, pending: previewPending } = state;
     const previous = projections.get(roomId);
     const tabs = new Set([...members(roomId), ...pending(roomId)]);
@@ -90,7 +90,7 @@ export function createWatchHandlers({ io, preview, profiles, members, pending, v
     for (const tab of current) {
       if (tab.data.user.id !== state.hostUserId || tab.data.passViewer) {
         forget(tab, roomId);
-      } else if (changed || !hostViews.has(tab) || replay === tab) {
+      } else if (changed || !hostViews.has(tab) || replay === tab || replay === 'host') {
         hostViews.set(tab, next);
         tab.emit('room:watchers', { roomId, revision: next, watchers });
       }
@@ -98,7 +98,7 @@ export function createWatchHandlers({ io, preview, profiles, members, pending, v
     return ended || (previous !== undefined && previous.preview.revision !== revision && (!enabled || !state.isPublic));
   }
 
-  async function reconcile(roomId: string, replay?: RoomSocket) {
+  async function reconcile(roomId: string, replay?: RoomSocket | 'host') {
     try {
       const change = await preview.inspect(roomId, async (state, tx) =>
         ({ revoked: await project(roomId, state, tx, replay), revision: state.revision }));
