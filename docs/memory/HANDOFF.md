@@ -6,7 +6,7 @@ Writer: the lead of the moment (Claude Opus or Astra). A new lead starts here. H
 Team B took over run_d6e52568640b at 04:47 Helsinki. Use `gpt-6.3-astra` with `medium` effort only for all Astra roles on both teams, including lead, specs and reviews. Other models retain their assigned effort.
 
 Active work · 084B and 086A in parallel. User approved both on 2026-12-30.
-- 084B Sol msg_2cc5fb51e5e9 and Terra msg_253aa76975a3 verified f5bbe07 on a6fd036. Only test change after 8d0c78e was the approved DISCUSSION setup. 8/8 lifecycle, 130/130 contracts, lint and typechecks passed. Independent live SFU evidence remains outstanding. Fresh Astra round 1 ctx_ca67669bbfed dispatched. No merge or 085B yet.
+- 084B Sol msg_2cc5fb51e5e9 and Terra msg_253aa76975a3 verified f5bbe07 on a6fd036. Only test change after 8d0c78e was the approved DISCUSSION setup. 8/8 lifecycle, 130/130 contracts, lint and typechecks passed. Independent live SFU evidence remains outstanding. Astra round 1 FAIL msg_fc9242ca621f on f5bbe07. Sol follow-up ctx_1e3be6e4df56 covers accidental active-tab cancellation, preserving seated screen during preview lock, architecture checks (33/35), and lifecycle regressions. Require fresh Terra and Astra review. A second review FAIL triggers Opus 5.6 high diagnosis. No merge or 085B yet.
 - 086A Neon xhigh ctx_a33f4b3f32e2 dispatched on d6c0386.
 - 086A starts independently on fake devices and timers only. Neon xhigh and Hydrogen high. No live wiring. 085B waits for 084B, 086 waits for both 085B and 086A, then 087. Serialize all heavy tasks across worktrees.
 
