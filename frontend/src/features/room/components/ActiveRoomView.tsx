@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { flushSync } from 'react-dom';
 import {
@@ -29,7 +29,6 @@ import { Card, CardTitle } from '../../../components/ui/card';
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogTitle,
 } from '../../../components/ui/dialog';
 import {
@@ -391,6 +390,7 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
   const isAdminVisit = isAdminVisitProp ?? contextAdminVisit;
   const isStaff = myRole === 'host' || myRole === 'moderator';
   const [dialog, setDialog] = useState<RoomDialogState>(null);
+  const deepFocusDescriptionId = useId();
   const [deepFocusConfirmOpen, setDeepFocusConfirmOpen] = useState(false);
   const [isPlanDialogOpen, setIsPlanDialogOpen] = useState(false);
   const [isCallColumnFolded, setIsCallColumnFolded] = useState(false);
@@ -1575,6 +1575,7 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
 
       <Dialog open={deepFocusConfirmOpen} onOpenChange={setDeepFocusConfirmOpen}>
         <DialogContent
+          aria-describedby={deepFocusDescriptionId}
           onCloseAutoFocus={(event) => {
             event.preventDefault();
             (exitFocusButtonRef.current ?? deepFocusButtonRef.current ?? roomTitleRef.current)?.focus();
@@ -1584,9 +1585,9 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
             <DialogTitle className="text-xl font-bold text-fg">
               Leave the call and focus?
             </DialogTitle>
-            <DialogDescription>
+            <p id={deepFocusDescriptionId} className="text-sm text-fg-muted">
               Entering Deep focus ends the call and turns off your mic, camera, and screen share.
-            </DialogDescription>
+            </p>
           </div>
           <div className="mt-4 flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
             <Button
