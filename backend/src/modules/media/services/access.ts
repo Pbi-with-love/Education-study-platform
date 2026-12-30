@@ -9,6 +9,11 @@ import type { MediaParticipant, MediaProvider, MediaTarget } from './provider.ts
 type Kind = MediaTarget['kind'];
 const kinds = ['main', 'screen'] as const;
 const unavailable = () => new AppError('MEDIA_UNAVAILABLE');
+class RotationPending extends AppError {
+  constructor() {
+    super('MEDIA_UNAVAILABLE');
+  }
+}
 export type CheckMediaAccess = (tab: RoomSocket, roomId: string, tx: Database) => Promise<Admission>;
 
 type Lane = { name: string; creating?: Promise<void>; deleting?: Promise<void>; created: boolean };
@@ -25,7 +30,7 @@ type Board = {
   closed: boolean;
   previewPending: boolean;
 };
-type Endpoint = MediaTarget & { sid?: string; attempted: boolean };
+type Endpoint = MediaTarget & { sid?: string; expires?: number; attempted: boolean };
 type Grant = {
   board: Board;
   tab: RoomSocket;
@@ -121,14 +126,28 @@ export function createMediaAccess({ repo, provider, checkAccess, previewConfirme
     if (!current(grant)) throw new AppError('INVALID_STATE', 'This media grant is no longer active.', 409);
   }
 
-  function check(grant: Grant) {
+  function continuingGrant(grant: Grant, endpoint: Endpoint) {
+    const active = byUser.get(grant.tab.data.user.id);
+    if (active?.visit !== grant.visit || active.board !== grant.board || active.removed || active.board.closed ||
+        !active.endpoints.includes(endpoint) || active.board.retiring.has(endpoint.kind) ||
+        active.board.lanes.get(endpoint.kind)?.name !== endpoint.room) return;
+    return active;
+  }
+
+  function assertAccess(grant: Grant, endpoint?: Endpoint) {
+    if (!endpoint) return assertGrant(grant);
+    assertTab(grant.tab, grant.board.roomId, grant.visit);
+    if (!continuingGrant(grant, endpoint)) throw unavailable();
+  }
+
+  function check(grant: Grant, endpoint?: Endpoint) {
     return repo.transaction(async (store, tx) => {
-      assertGrant(grant);
+      assertAccess(grant, endpoint);
       const access = await checkAccess(grant.tab, grant.board.roomId, tx);
-      const ids = grant.endpoints.map(endpoint => endpoint.identity);
-      if (!sameAdmission(grant.admission, access) || await store.pending(grant.board.roomId) ||
-          await store.pendingParticipants(ids)) throw unavailable();
-      assertGrant(grant);
+      const ids = (endpoint ? [endpoint] : grant.endpoints).map(value => value.identity);
+      if (await store.pending(grant.board.roomId, endpoint?.kind)) throw new RotationPending();
+      if (!sameAdmission(grant.admission, access) || await store.pendingParticipants(ids)) throw unavailable();
+      assertAccess(grant, endpoint);
     });
   }
 
@@ -141,8 +160,8 @@ export function createMediaAccess({ repo, provider, checkAccess, previewConfirme
       const active = byUser.get(tab.data.user.id);
       if (active) {
         if (active.tab !== tab) throw new AppError('MEDIA_IN_USE');
-        if (active.visit !== visit || !current(active)) throw unavailable();
-        return active;
+        if (active.visit !== visit || active.removed || !sameAdmission(active.admission, admission)) throw unavailable();
+        if (current(active)) return active;
       }
       let board = boards.get(roomId);
       if (board && (board.closed || board.retiring.size || board.removals.size ||
@@ -162,14 +181,21 @@ export function createMediaAccess({ repo, provider, checkAccess, previewConfirme
       }
       assertTab(tab, roomId, visit);
       if (board.closed || board.retiring.size || board.removals.size) throw unavailable();
-      const grant: Grant = { board, tab, visit, admission, id: newId(), epoch: board.epoch, endpoints: needed.map(kind => ({
-        room: (reserved.get(kind) ?? board.lanes.get(kind))!.name, kind, identity: newId(), role: admission.role === 'watch' ? 'watch' : 'seated',
-        attempted: false,
-      })) };
-      await store.reserveParticipants(grant.endpoints);
+      const carried = active?.endpoints ?? [];
+      if (carried.length && await store.pendingParticipants(carried.map(endpoint => endpoint.identity))) throw unavailable();
+      const endpoints = needed.map(kind => {
+        const room = (reserved.get(kind) ?? board.lanes.get(kind))!.name;
+        return carried.find(endpoint => endpoint.kind === kind && endpoint.room === room) ?? {
+          room, kind, identity: newId(), role: admission.role === 'watch' ? 'watch' : 'seated', attempted: false,
+        } satisfies Endpoint;
+      });
+      const grant: Grant = { board, tab, visit, admission, id: newId(), epoch: board.epoch, endpoints };
+      await store.reserveParticipants(endpoints.filter(endpoint => !carried.includes(endpoint)));
       assertTab(tab, roomId, visit);
-      if (board.closed || board.retiring.size || board.removals.size) throw unavailable();
+      if (board.closed || board.retiring.size || board.removals.size || (active && active.removed)) throw unavailable();
       for (const [kind, lane] of reserved) board.lanes.set(kind, lane);
+      // The new AV grant takes ownership of the same unaffected participant instance.
+      if (active) stop(active, 'stopped', false);
       boards.set(roomId, board);
       byUser.set(tab.data.user.id, grant);
       board.grants.add(grant);
@@ -197,6 +223,8 @@ export function createMediaAccess({ repo, provider, checkAccess, previewConfirme
       assertGrant(grant);
       const expires = Math.min(Date.parse(main.expiresAt), screen ? Date.parse(screen.expiresAt) : Infinity);
       if (!Number.isFinite(expires) || expires <= now()) throw unavailable();
+      grant.endpoints[0].expires = Date.parse(main.expiresAt);
+      if (screen) grant.endpoints[1].expires = Date.parse(screen.expiresAt);
       grant.expires = expires;
       return grant.data = { ...main, ...(screen && { screen }), grantId: grant.id, mediaEpoch: grant.epoch };
     } catch (error) {
@@ -238,10 +266,10 @@ export function createMediaAccess({ repo, provider, checkAccess, previewConfirme
     return { roomId: grant.board.roomId, grantId: grant.id, mediaEpoch: grant.epoch };
   }
 
-  function stop(grant: Grant, status: MediaLeave['status']) {
+  function stop(grant: Grant, status: MediaLeave['status'], notify = true) {
     if (grant.removed?.status === status) return;
     grant.removed = { status, revision: ++revision };
-    if (grant.expires !== undefined) grant.tab.emit('media:revoked', { ...payload(grant), pending: status === 'pending' });
+    if (notify && grant.expires !== undefined) grant.tab.emit('media:revoked', { ...payload(grant), pending: status === 'pending' });
     if (status === 'pending') return;
     grant.data = undefined;
     if (byUser.get(grant.tab.data.user.id) === grant) byUser.delete(grant.tab.data.user.id);
@@ -306,12 +334,14 @@ export function createMediaAccess({ repo, provider, checkAccess, previewConfirme
         assertTab(grant.tab, grant.board.roomId, grant.visit);
         const access = await checkAccess(grant.tab, grant.board.roomId, tx);
         assertTab(grant.tab, grant.board.roomId, grant.visit);
-        if (byUser.has(grant.tab.data.user.id) || grant.board.closed || grant.board.epoch !== nextMediaEpoch || grant.board.retiring.size ||
-            !sameAdmission(grant.admission, access) || !grant.board.survivors.has(grant)) return;
+        const active = byUser.get(grant.tab.data.user.id);
+        if (!sameAdmission(grant.admission, access)) throw unavailable();
+        if ((active && active !== grant) || grant.board.closed || grant.board.epoch !== nextMediaEpoch || grant.board.retiring.size ||
+            !grant.board.survivors.has(grant)) return;
         grant.tab.emit('media:rejoin', { ...payload(grant), nextMediaEpoch });
       });
     } catch {
-      // The room visit or membership can change before we check the survivor.
+      if (byUser.get(grant.tab.data.user.id) === grant) void cancel(grant);
     } finally {
       grant.board.survivors.delete(grant);
     }
@@ -328,27 +358,39 @@ export function createMediaAccess({ repo, provider, checkAccess, previewConfirme
     });
   }
 
+  function unaffected(board: Board, grant: Grant) {
+    return grant.endpoints.filter(endpoint => !board.retiring.has(endpoint.kind));
+  }
+
+  function abandonedEndpoints(board: Board) {
+    return [...board.grants].flatMap(grant => board.survivors.has(grant) ? [] : unaffected(board, grant));
+  }
+
   function cleanBoard(board: Board) {
     const deleting = startDeletions(board);
     return board.rotation ??= (async () => {
       try {
-        const retained = [...board.grants].flatMap(grant =>
-          grant.endpoints.filter(endpoint => !board.retiring.has(endpoint.kind)));
-        const result = await Promise.allSettled([...deleting.map(item => item.done), ...retained.map(removeConfirmed)]);
+        const abandoned = abandonedEndpoints(board);
+        const result = await Promise.allSettled([...deleting.map(item => item.done), ...abandoned.map(removeConfirmed)]);
         for (const { lane } of deleting) lane.deleting = undefined;
         if (result.some(entry => entry.status === 'rejected')) return;
         const next = await repo.transaction(async (store) => {
           await store.forget(deleting.map(({ lane }) => lane.name));
-          await store.forgetParticipants(retained.map(endpoint => endpoint.identity));
+          await store.forgetParticipants(abandoned.map(endpoint => endpoint.identity));
           return board.closed ? board.epoch : store.advance(board.sessionId);
         });
         for (const { kind } of deleting) board.lanes.delete(kind);
-        if ([...board.retiring].some(kind => board.lanes.has(kind))) return;
+        if ([...board.retiring].some(kind => board.lanes.has(kind)) ||
+            abandonedEndpoints(board).some(endpoint => !abandoned.includes(endpoint))) return;
         const wasPreviewPending = board.previewPending;
+        for (const grant of board.grants) {
+          const retained = board.survivors.has(grant) ? unaffected(board, grant) : [];
+          if (retained.length) grant.endpoints = retained;
+          else stop(grant, 'stopped');
+        }
         board.retiring.clear();
         board.previewPending = false;
         board.epoch = next;
-        for (const grant of board.grants) stop(grant, 'stopped');
         if (board.closed) boards.delete(board.roomId);
         else await Promise.all([...board.survivors].map(grant => renew(grant, next)));
         if (wasPreviewPending) previewConfirmed(board.roomId);
@@ -366,45 +408,47 @@ export function createMediaAccess({ repo, provider, checkAccess, previewConfirme
       if (!started && !board.closed && grant.tab.data.user.id !== excluded && grant.expires !== undefined && !grant.removed)
         board.survivors.add(grant);
       if (board.closed || grant.tab.data.user.id === excluded) board.survivors.delete(grant);
-      stop(grant, 'pending');
+      if (!board.survivors.has(grant) || !unaffected(board, grant).length) stop(grant, 'pending');
     }
     return cleanBoard(board);
   }
 
   async function reconcileParticipant(board: Board, kind: Kind, lane: Lane, participant: MediaParticipant) {
-    if (board.retiring.size || board.closed) return;
-    const grant = [...board.grants].find(candidate => current(candidate) &&
+    if (board.retiring.has(kind) || board.closed) return;
+    const grant = [...board.grants].find(candidate => !candidate.removed &&
       candidate.endpoints.some(endpoint => endpoint.kind === kind && endpoint.identity === participant.identity));
     const endpoint = grant?.endpoints.find(value => value.kind === kind);
-    if (!grant || !endpoint || grant.expires === undefined) {
+    if (!grant || !endpoint || endpoint.expires === undefined) {
       await removeConfirmed({ room: lane.name, kind, identity: participant.identity, role: 'seated' }).catch(() => {
         void rotate(board, [kind]);
       });
       return;
     }
     if (endpoint.sid === participant.sid && !participant.tracks.length) return;
-    if (endpoint.attempted || participant.tracks.length || grant.expires <= now()) {
+    if (endpoint.attempted || participant.tracks.length || endpoint.expires <= now()) {
       await cancel(grant);
       return;
     }
     const { room, identity, role } = endpoint;
     try {
-      await check(grant);
+      await check(grant, endpoint);
       const stillPresent = (await provider!.listParticipants(room))
         .some(entry => entry.identity === identity && entry.sid === participant.sid && !entry.tracks.length);
-      await check(grant);
-      assertGrant(grant);
-      if (!stillPresent || grant.expires <= now()) return;
+      await check(grant, endpoint);
+      assertAccess(grant, endpoint);
+      if (!stillPresent || endpoint.expires <= now()) return;
       endpoint.attempted = true;
       await provider!.setPermissions({ room, kind, identity, role }, { canSubscribe: true, sources: [] });
       const confirmed = (await provider!.listParticipants(room))
         .some(entry => entry.identity === identity && entry.sid === participant.sid && !entry.tracks.length);
-      await check(grant);
+      await check(grant, endpoint);
       if (!confirmed) throw unavailable();
       endpoint.sid = participant.sid;
-    } catch {
-      // Cancellation can already be deleting this lane while the SDK update is still running.
-      if (current(grant)) void cancel(grant);
+    } catch (error) {
+      // A committed lane rotation owns deletion even before its in-memory callback runs.
+      if (error instanceof RotationPending) return;
+      const owner = continuingGrant(grant, endpoint);
+      if (owner) void cancel(owner);
       else void removeConfirmed(endpoint).catch(() => {});
     }
   }
@@ -415,7 +459,7 @@ export function createMediaAccess({ repo, provider, checkAccess, previewConfirme
       return;
     }
     await Promise.all([...board.removals].map(cleanGrant));
-    await Promise.all([...board.grants].filter(grant => current(grant) && grant.expires !== undefined)
+    await Promise.all([...board.grants].filter(grant => !grant.removed && grant.expires !== undefined)
       .map(async grant => {
         if (grant.expires! <= now()) {
           grant.data = undefined;
@@ -424,10 +468,13 @@ export function createMediaAccess({ repo, provider, checkAccess, previewConfirme
             return;
           }
         }
+        const epoch = board.epoch;
         try {
-          await check(grant);
-        } catch {
-          void cancel(grant);
+          if (current(grant)) await check(grant);
+          else await Promise.all(grant.endpoints.map(endpoint => check(grant, endpoint)));
+        } catch (error) {
+          if (!(error instanceof RotationPending) && epoch === board.epoch && !board.survivors.has(grant))
+            void cancel(grant);
         }
       }));
     if (board.retiring.size) return;

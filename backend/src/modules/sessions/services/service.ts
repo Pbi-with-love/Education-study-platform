@@ -79,9 +79,7 @@ export function createSessionService({
     const visible = reason === 'leave' || reason === 'stale'
       ? presence!.visible(roomId).map((tab) => tab.userId) : [];
     const { rows } = await client.closeStays(session.id, userId, reason === 'stale', visible);
-    const affected = new Set(rows.map(row => row.user_id));
-    if (userId) affected.add(userId);
-    for (const id of affected) await media?.markUser(tx, roomId, id);
+    for (const { user_id } of rows) await media?.markUser(tx, roomId, user_id);
     const users = rows.filter(row => row.seen).map(row => row.user_id);
     if (!rows.length && reason !== 'close') return { ended: false, users };
     const events: SessionEvent[] = rows.map((row) => ({

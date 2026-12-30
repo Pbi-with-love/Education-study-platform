@@ -1,3 +1,5 @@
+export type MediaKind = 'main' | 'screen';
+
 export type Admission = {
   sessionId: string;
   revision: number;

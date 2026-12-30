@@ -1,15 +1,13 @@
 import { transactional, type Database, type Pool } from '../../../platform/db.ts';
-import type { MediaTarget } from '../services/provider.ts';
-
-type Kind = MediaTarget['kind'];
+import type { MediaKind } from '../policies/access.ts';
 
 function methods(db: Database) {
   return {
-    async reserve(roomId: string, sessionId: string, kind: Kind, name: string) {
+    async reserve(roomId: string, sessionId: string, kind: MediaKind, name: string) {
       await db.query('INSERT INTO media_provider_rooms (name,room_id,session_id,kind) VALUES ($1,$2,$3,$4)',
         [name, roomId, sessionId, kind]);
     },
-    async reserveParticipants(endpoints: readonly MediaTarget[]) {
+    async reserveParticipants(endpoints: readonly { identity: string; room: string }[]) {
       await db.query(`INSERT INTO media_provider_participants (identity,room_name)
         SELECT * FROM unnest($1::uuid[], $2::uuid[])`,
       [endpoints.map(endpoint => endpoint.identity), endpoints.map(endpoint => endpoint.room)]);
@@ -20,8 +18,9 @@ function methods(db: Database) {
         ON CONFLICT (session_id) DO UPDATE SET epoch=media_epochs.epoch+1 RETURNING epoch`, [sessionId]);
       return rows[0].epoch;
     },
-    async pending(roomId: string) {
-      return !!(await db.query('SELECT 1 FROM media_provider_rooms WHERE room_id=$1 AND retiring LIMIT 1', [roomId])).rowCount;
+    async pending(roomId: string, kind?: MediaKind) {
+      return !!(await db.query(`SELECT 1 FROM media_provider_rooms
+        WHERE room_id=$1 AND ($2::text IS NULL OR kind=$2) AND retiring LIMIT 1`, [roomId, kind ?? null])).rowCount;
     },
     async pendingParticipants(ids: string[]) {
       return !!(await db.query('SELECT 1 FROM media_provider_participants WHERE identity=ANY($1) AND retiring LIMIT 1', [ids])).rowCount;
@@ -34,7 +33,7 @@ function methods(db: Database) {
         'SELECT name,room_id,preview_revocation FROM media_provider_rooms');
       return rows;
     },
-    async mark(roomId: string, kinds: readonly Kind[], preview = false) {
+    async mark(roomId: string, kinds: readonly MediaKind[], preview = false) {
       await db.query(`UPDATE media_provider_rooms SET retiring=true, preview_revocation=preview_revocation OR $3
         WHERE room_id=$1 AND kind=ANY($2)`, [roomId, kinds, preview]);
     },
