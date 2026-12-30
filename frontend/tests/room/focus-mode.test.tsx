@@ -128,7 +128,7 @@ describe('spec 028: Focus Mode', () => {
     expect(rail()).toBeInTheDocument();
     expect(region()).toHaveTextContent(SAID_WITHOUT_MIC);
     expect(region()).not.toHaveTextContent('mic');
-    expect(sent(pool.room, 'participant:media')).toHaveLength(0);
+    expect(sent(pool.room, 'media:source')).toHaveLength(0);
   });
 
   it('shows no switch without a timer and does not fold on a break', async () => {
@@ -214,7 +214,7 @@ describe('spec 028: Focus Mode', () => {
     await emit(pool.live, 'achievement:unlocked', award('HELD_LEAVE', 'Held Leave'));
     expect(screen.queryByText('Held Leave')).not.toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: /^Leave$/i }));
+    await user.click(screen.getByRole('button', { name: /^Leave room$/i }));
 
     expect(await screen.findByText('Held Leave')).toBeInTheDocument();
   });
@@ -259,8 +259,8 @@ describe('spec 028: Focus Mode', () => {
 
     expect(rail()).not.toBeInTheDocument();
     expect(region()).toHaveTextContent('Focus is over.');
-    expect(screen.getByRole('button', { name: /^Unmute microphone/i })).toBeInTheDocument();
-    expect(sent(pool.room, 'participant:media')).toHaveLength(0);
+    expect(screen.getByRole('button', { name: /^Mic off$/i })).toBeInTheDocument();
+    expect(sent(pool.room, 'media:source')).toHaveLength(0);
   });
 
   it('says that chat is open when the focus runs into a break', async () => {
@@ -285,12 +285,12 @@ describe('spec 028: Focus Mode', () => {
     await sendTimer(pool.room, { ...timer, remainingMs: 60_000 });
     await emit(pool.room, 'room:phase:changed', { roomId: 'room-1', phase: 'SOLUTION' });
     expect(rail()).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /^Mute microphone/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Mic on$/i })).toBeInTheDocument();
 
     await endTimer(pool.room);
     await sendTimer(pool.room, runningTimer('focus', { endsAt: Date.now() + 50 * 60_000 }));
     expect(rail()).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /^Unmute microphone/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Mic off$/i })).toBeInTheDocument();
   });
 
   it('does nothing again after a reconnect in the same focus, and folds for another one', async () => {
@@ -301,13 +301,13 @@ describe('spec 028: Focus Mode', () => {
 
     await dropAndReturn(pool.room, { timer });
     expect(rail()).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /^Mute microphone/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Mic on$/i })).toBeInTheDocument();
 
     await dropAndReturn(pool.room, {
       timer: runningTimer('focus', { endsAt: Date.now() + 50 * 60_000 }),
     });
     expect(rail()).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /^Unmute microphone/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Mic off$/i })).toBeInTheDocument();
   });
 
   it('switched off: unfolds at once, sends nothing, ignores the next focus and is remembered', async () => {
@@ -347,7 +347,7 @@ describe('spec 028: Focus Mode', () => {
     try {
       await enter({ timer: runningTimer('focus') });
       await user.click(focusSwitch());
-      await user.click(screen.getByRole('button', { name: /^Leave$/i }));
+      await user.click(screen.getByRole('button', { name: /^Leave room$/i }));
       await user.click(await screen.findByRole('button', { name: /Back to rooms/i }));
 
       await joinFromLobby(user);
@@ -366,32 +366,47 @@ describe('spec 028: Focus Mode', () => {
     await enter({ timer: runningTimer('focus') }, true);
 
     expect(rail()).toBeInTheDocument();
-    expect(sent(pool.room, 'participant:media')).toHaveLength(0);
+    expect(sent(pool.room, 'media:source')).toHaveLength(0);
     expect(screen.queryByRole('button', { name: /microphone/i })).not.toBeInTheDocument();
     await endTimer(pool.room);
     await waitFor(() => expect(rail()).not.toBeInTheDocument());
   });
 
-  it('switches off a mic chosen on the preview when permission arrives during the focus', async () => {
+  it('switches off a pending mic when permission arrives during the focus', async () => {
     media.restore();
     media = mockMedia({ hold: true });
-    renderAt(ROOM_PATH);
-    await user.click(await screen.findByRole('switch', { name: 'Microphone' }));
-    await enterThroughPreview(user);
-    await answerJoin(pool.room, { timer: runningTimer('focus') });
+    await enter();
+    await user.click(screen.getByRole('button', { name: /^Join video$/i }));
+    await waitFor(() =>
+      expect(pool.room.pendingAcks.some((p) => p.event === 'media:join')).toBe(true),
+    );
+    await act(async () => {
+      pool.room.answerAck('media:join', {
+        ok: true,
+        data: {
+          url: 'ws://127.0.0.1:7880',
+          token: 'lk-focus-hold-tok',
+          expiresAt: '2026-12-30T23:59:59.000Z',
+          grantId: '11111111-1111-4111-8111-111111111112',
+          mediaEpoch: 1,
+        },
+      });
+    });
+    await user.click(await screen.findByRole('button', { name: /^Mic off$/i }));
     await waitFor(() => expect(media.pending).toHaveLength(1));
+
+    await sendTimer(pool.room, runningTimer('focus'));
 
     await act(async () => {
       media.pending[0].grant();
     });
 
     await waitFor(() => expect(media.tracks[0].stop).toHaveBeenCalled());
-    expect(screen.getByRole('button', { name: /^Unmute microphone/i })).toBeInTheDocument();
-    expect(sent(pool.room, 'participant:media')).not.toContainEqual(
-      expect.objectContaining({ isMicOn: true }),
+    expect(screen.getByRole('button', { name: /^Mic off$/i })).toBeInTheDocument();
+    expect(sent(pool.room, 'media:source')).not.toContainEqual(
+      expect.objectContaining({ source: 'microphone', enabled: true }),
     );
 
-    // put the remembered choice back
     window.localStorage.clear();
   });
 });

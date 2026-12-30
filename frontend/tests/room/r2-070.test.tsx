@@ -213,7 +213,7 @@ describe('spec 070: Desktop collapsible people sidebar', () => {
     expect(showPeopleBtn()).toBeInTheDocument();
 
     // Leave room 1 and enter room 2
-    await user.click(screen.getByRole('button', { name: /^Leave$/i }));
+    await user.click(screen.getByRole('button', { name: /^Leave room$/i }));
     await user.click(await screen.findByRole('button', { name: /Back to rooms/i }));
     const continueHeading = await screen.findByRole('heading', { name: fixtureHistoryRoom.title });
     await user.click(
@@ -259,10 +259,13 @@ describe('spec 070: Desktop collapsible people sidebar', () => {
     expect(showPeopleBtn()).toBeInTheDocument();
 
     // Call controls & host Manage remain reachable while collapsed
-    expect(screen.getByRole('button', { name: /^Unmute microphone/i })).toBeEnabled();
-    expect(screen.getByRole('button', { name: /^Turn camera on$/i })).toBeEnabled();
-    expect(screen.getByRole('button', { name: /^Manage room$/i })).toBeEnabled();
-    expect(screen.getByRole('button', { name: /^Leave$/i })).toBeEnabled();
+    expect(screen.getByRole('button', { name: /^Join video$/i })).toBeEnabled();
+    expect(screen.getByRole('button', { name: /^Mic off$/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Cam off$/i })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /^More$/i }));
+    expect(await screen.findByRole('menuitem', { name: /^Manage room$/i })).toBeInTheDocument();
+    await user.keyboard('{Escape}');
+    expect(screen.getByRole('button', { name: /^Leave room$/i })).toBeEnabled();
 
     // Mobile People tab restores sidebar visibility and removes inert
     await user.click(mobileTab('People', false));
