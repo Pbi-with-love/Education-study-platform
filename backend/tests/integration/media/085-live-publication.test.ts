@@ -181,7 +181,13 @@ async function replayStale(sfu: LocalMediaRoom, receiver: Page, source: MediaSou
   console.info('085 stale credential', JSON.stringify({ source, ...evidence }));
   return evidence;
 }
-const nothing = { bytes: 0, subscriptions: 0 };
+// Accepted by the user on 2026-12-30 (spec 085, Decisions): about one tick of the media job, never longer than this.
+const exposureLimitMs = 2000;
+function expectBriefAndFinal({ exposedMs, clientState, roomRetired }: Awaited<ReturnType<typeof replayStale>>) {
+  expect(exposedMs).toBeGreaterThanOrEqual(0);
+  expect(exposedMs).toBeLessThan(exposureLimitMs);
+  expect({ clientState, roomRetired }).toEqual({ clientState: 'disconnected', roomRetired: true });
+}
 
 test.each(['kick', 'ban', 'leaving the call'] as const)(
   '%s leaves an active publisher with credentials that neither receive nor publish', async action => {
@@ -355,21 +361,28 @@ test('after the camera is withdrawn the same connection cannot bring it back and
   });
 }, 90000);
 
-test('a credential issued before the camera was withdrawn cannot bring the camera back', async () => {
+test.each(['a seated caller', 'Watch'] as const)('a credential issued before the camera was withdrawn reaches %s only briefly and works once', async receiver => {
   await withLocalMediaRoom('anchor-' + crypto.randomUUID(), async sfu => {
-    const f = await fixture(sfu, 2);
-    const [host, target] = await Promise.all([0, 1].map(index => f.enter(index)));
+    const f = await fixture(sfu, 2, true);
+    const [host, target, watch] = await Promise.all([f.enter(0), f.enter(1), f.enter(2, ['main'])]);
+    const observer = receiver === 'Watch' ? watch : host;
     await f.enable(target, 'microphone');
     await f.enable(target, 'camera');
-    await growing(host.main, 'camera');
+    await growing(observer.main, 'camera');
     const stale = await publishingCredential(target.main, [TrackSource.MICROPHONE, TrackSource.CAMERA]);
     expect(await f.command(target, 'camera', false)).toMatchObject({ ok: true, data: { status: 'stopped' } });
     await pause(300);
-    expect(await replayStale(sfu, host.main, 'camera', stale, await roomOf(target.call, 'main'))).toMatchObject(nothing);
+    const renewal = waitFor(host.tab, 'media:rejoin');
+    expectBriefAndFinal(await replayStale(sfu, observer.main, 'camera', stale, await roomOf(target.call, 'main')));
+    await renewal;
+    await contained(sfu, { stale });
+    const nextHost = await f.enter(0);
+    await f.enable(nextHost, 'camera');
+    await f.study(target.tab);
   });
 }, 90000);
 
-test('a preview lock that keeps the screen connection still withdraws its right to share', async () => {
+test('after a preview lock the kept screen connection cannot share and an older credential works only briefly, once', async () => {
   await withLocalMediaRoom('anchor-' + crypto.randomUUID(), async sfu => {
     const f = await fixture(sfu, 2, true);
     const [host, target] = await Promise.all([f.enter(0), f.enter(1), f.enter(2, ['main'])]);
@@ -385,6 +398,8 @@ test('a preview lock that keeps the screen connection still withdraws its right 
     const outcome = await force(target.screen, 'screen_share');
     expect(outcome).toBe('ignored by the SFU');
     expect(await received(host.screen, 'screen_share')).toEqual(settled);
-    expect(await replayStale(sfu, host.screen, 'screen_share', stale, screen)).toMatchObject(nothing);
+    expectBriefAndFinal(await replayStale(sfu, host.screen, 'screen_share', stale, screen));
+    await contained(sfu, { stale });
+    await f.study(target.tab);
   });
 }, 90000);
