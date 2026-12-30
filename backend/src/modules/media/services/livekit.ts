@@ -1,4 +1,4 @@
-import { AccessToken, RoomServiceClient, TrackSource } from 'livekit-server-sdk';
+import { AccessToken, RoomServiceClient, TrackSource, TrackType } from 'livekit-server-sdk';
 import { MediaProviderError } from './provider.ts';
 import type { MediaProvider, MediaSource, MediaTarget } from './provider.ts';
 
@@ -134,8 +134,18 @@ export function createLiveKitProvider(config: LiveKitConfig, client: Management)
 
     async listParticipants(room) {
       validateIdentifiers(room);
-      return liveKitCall(async () => (await client.listParticipants(room)).map(({ sid, identity, tracks }) => ({
-        sid, identity, tracks: tracks.map((track) => ({ sid: track.sid, source: fromLiveKitSource(track.source) })),
+      return liveKitCall(async () => (await client.listParticipants(room)).map(({ sid, identity, tracks, permission }) => ({
+        sid, identity, tracks: tracks.map((track) => {
+          const source = fromLiveKitSource(track.source);
+          const expected = source === 'microphone' ? TrackType.AUDIO : TrackType.VIDEO;
+          return { sid: track.sid, source: track.type === expected ? source : null };
+        }),
+        permissions: {
+          canSubscribe: permission?.canSubscribe === true,
+          canPublish: permission?.canPublish === true,
+          canPublishData: permission?.canPublishData === true,
+          sources: permission?.canPublishSources.map(fromLiveKitSource) ?? [],
+        },
       })));
     },
 

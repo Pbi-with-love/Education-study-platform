@@ -40,7 +40,7 @@ export function createSocketHandlers(
   pomodoro: HandlerDeps['pomodoro'], logger?: Logger,
   watchDeps?: Pick<Parameters<typeof createWatchHandlers>[0], 'preview' | 'profiles' | 'revoked'> &
     { claim: ReturnType<typeof createAdmission>;
-      media?: Pick<MediaAccess, 'onTabLeft' | 'userLeft' | 'preview' | 'previewPending' | 'markPreview' | 'close'> },
+      media?: Pick<MediaAccess, 'onTabLeft' | 'userLeft' | 'preview' | 'previewPending' | 'markPreview' | 'close' | 'flags' | 'replay'> },
 ) {
   const visits = new WeakMap<RoomSocket, RoomVisit>();
   const watchTraces = new WeakSet<RoomSocket>();
@@ -92,8 +92,11 @@ export function createSocketHandlers(
   }
 
   function tabs(roomId: string) {
-    return members(roomId).filter((s) => s.data.ready)
-      .map(({ data }) => data.participant ?? { userId: data.user.id });
+    return members(roomId).filter((s) => s.data.ready).map(socket => {
+      const { participant, user } = socket.data;
+      if (!participant) return { userId: user.id };
+      return { ...participant, ...watchDeps?.media?.flags(socket, participant, false) };
+    });
   }
 
   async function controller(roomId: string, tx?: Database) {
@@ -361,19 +364,24 @@ export function createSocketHandlers(
             socket.data.ready = true;
             announceViewers(roomId, before);
             const live = groupTiles(tabs(roomId), roster.stays, roster.roles);
+            const participants = live.participants.map(participant => ({
+              ...participant, ...watchDeps?.media?.flags(socket, participant),
+            }));
             const snapshot: RoomSnapshot = {
-              roomId, sessionId: roster.sessionId, groupId: roster.groupId, isLurker: lurk, ...live,
+              roomId, sessionId: roster.sessionId, groupId: roster.groupId, isLurker: lurk, ...live, participants,
               previewEnabled, previewRevision, previewPending, ...state, messages, goals, ...questions, controllerUserId: resolve(roomId, tabs(roomId)),
             };
-            const participants = connected(roomId);
+            const connectedParticipants = connected(roomId);
             socket.emit('room:snapshot', snapshot);
+            watchDeps?.media?.replay(socket);
             for (const [event, payload] of captured.values()) {
               if (event === 'session:ended' && payload.sessionId !== snapshot.sessionId) continue;
               socket.emit(event as keyof ServerToClientEvents, payload as never);
             }
             socket.emit('room:joined', {
               roomId, sessionId: roster.sessionId!, isLurker: lurk, selfSocketId: socket.id,
-              participants: participants.filter((p) => p.userId !== user.id),
+              participants: connectedParticipants.filter((p) => p.userId !== user.id)
+                .map(p => ({ ...p, ...watchDeps?.media?.flags(socket, p) })),
               phase: snapshot.phase, pomodoroState: snapshot.timer,
             });
             if (!lurk && (!repeated || status || studyPresence)) {
@@ -382,7 +390,7 @@ export function createSocketHandlers(
               else socket.to(roomId).emit('participant:joined', { roomId, participant });
               if (!repeated) {
                 socket.to(roomId).emit('room:user-joined', { roomId, participant: socket.data.participant! });
-                io.to(roomId).emit('room:presence', { roomId, participants });
+                io.to(roomId).emit('room:presence', { roomId, participants: connectedParticipants });
               }
             }
             publish(roomId, snapshot.controllerUserId);

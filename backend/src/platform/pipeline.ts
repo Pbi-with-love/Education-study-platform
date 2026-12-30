@@ -5,7 +5,7 @@ import { AppError } from './appError.ts';
 import { slidingWindow } from './limiter.ts';
 export { AppError };
 
-type Event = keyof ClientToServerEvents;
+type Event = keyof typeof clientEventSchemas;
 type Payload<K extends Event> = Parameters<ClientToServerEvents[K]>[0];
 type Context<K extends Event> = K extends 'room:join'
   ? Data

@@ -141,6 +141,8 @@ const events = {
   'media:join': [{ ...room, requestId: room.roomId }, { ...room, requestId: room.roomId, role: 'seated' }],
   'media:leave': [{ ...room, requestId: room.roomId, grantId: room.roomId, mediaEpoch: 1 },
     { ...room, requestId: room.roomId, grantId: room.roomId, mediaEpoch: 0 }],
+  'media:source': [{ ...room, requestId: room.roomId, grantId: room.roomId, mediaEpoch: 1, source: 'camera', enabled: true },
+    { ...room, requestId: room.roomId, grantId: room.roomId, mediaEpoch: 1, source: 'screen_share_audio', enabled: true }],
   'room:phase:set': [{ ...room, phase: 'PROBLEM' }, { ...room, phase: 'unknown' }],
   'participant:status': [{ ...room, status: 'reading' }, { ...room, status: 'unknown' }],
   'message:delete': [message, room],

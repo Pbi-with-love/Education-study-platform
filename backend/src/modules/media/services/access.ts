@@ -1,8 +1,10 @@
-import type { ClientToServerEvents, MediaJoin, MediaLeave } from '@nexus/contracts';
+import type { ClientToServerEvents, MediaJoin, MediaLeave, MediaSource, MediaSourceResult, MediaState, Participant } from '@nexus/contracts';
 import type { Database } from '../../../platform/db.ts';
 import { AppError } from '../../../platform/appError.ts';
 import type { RoomSocket } from '../../../platform/socket.ts';
 import { sameAdmission, type Admission } from '../policies/access.ts';
+import { applySourceCommand, expireSourceSlots, type SourceCommand, type SourceReservation, type SourceSlots } from '../policies/source-slots.ts';
+import { sourceKind, sourcesMatch, verifiedTracks } from '../policies/publication.ts';
 import type { createMediaRepository } from '../repositories/rooms.ts';
 import type { MediaParticipant, MediaProvider, MediaTarget } from './provider.ts';
 
@@ -29,6 +31,7 @@ type Board = {
   rotation?: Promise<void>;
   closed: boolean;
   previewPending: boolean;
+  slots: SourceSlots;
 };
 type Endpoint = MediaTarget & {
   sid?: string;
@@ -36,6 +39,7 @@ type Endpoint = MediaTarget & {
   expires?: number;
   attempted: boolean;
   renewalGrantId?: string;
+  publication?: Promise<unknown>;
 };
 type Grant = {
   board: Board;
@@ -49,16 +53,23 @@ type Grant = {
   expires?: number;
   removed?: MediaLeave;
   cleaning?: Promise<void>;
+  state?: MediaState;
+  sourceCycles?: Map<MediaSource, { cycle: number; result?: MediaSourceResult }>;
 };
 type Join = Parameters<ClientToServerEvents['media:join']>[0];
 type Leave = Parameters<ClientToServerEvents['media:leave']>[0];
-type Request = { tab: RoomSocket; fingerprint: string; expires: number; grant?: Grant };
+type SourceInput = Parameters<ClientToServerEvents['media:source']>[0];
+type Request = {
+  tab: RoomSocket; fingerprint: string; expires: number; grant?: Grant;
+  sourceResult?: MediaSourceResult; sourceCycle?: number;
+};
 
-export function createMediaAccess({ repo, provider, checkAccess, previewConfirmed, now, newId }: {
+export function createMediaAccess({ repo, provider, checkAccess, previewConfirmed, recipients, now, newId }: {
   repo: ReturnType<typeof createMediaRepository>;
   provider?: MediaProvider;
   checkAccess: CheckMediaAccess;
   previewConfirmed: (roomId: string) => void;
+  recipients: (roomId: string) => Iterable<RoomSocket>;
   now: () => number;
   newId: () => string;
 }) {
@@ -146,7 +157,7 @@ export function createMediaAccess({ repo, provider, checkAccess, previewConfirme
     if (continuingGrant(grant, endpoint) !== grant) throw unavailable();
   }
 
-  function check(grant: Grant, endpoint?: Endpoint) {
+  function check<T = void>(grant: Grant, endpoint?: Endpoint, checked?: () => T) {
     return repo.transaction(async (store, tx) => {
       assertAccess(grant, endpoint);
       const access = await checkAccess(grant.tab, grant.board.roomId, tx);
@@ -154,6 +165,7 @@ export function createMediaAccess({ repo, provider, checkAccess, previewConfirme
       if (await store.pending(grant.board.roomId, endpoint?.kind)) throw new RotationPending();
       if (!sameAdmission(grant.admission, access) || await store.pendingParticipants(ids)) throw unavailable();
       assertAccess(grant, endpoint);
+      return checked?.();
     });
   }
 
@@ -173,7 +185,9 @@ export function createMediaAccess({ repo, provider, checkAccess, previewConfirme
       if (board && (board.closed || board.retiring.size || board.removals.size ||
         board.sessionId !== admission.sessionId)) throw unavailable();
       if (!board) {
-        board = { roomId, sessionId: admission.sessionId, epoch: await store.advance(admission.sessionId),
+        const { sessionId } = admission;
+        const epoch = await store.advance(sessionId);
+        board = { roomId, sessionId, epoch, slots: { sessionId, epoch, revision: 0, reservations: [] },
           lanes: new Map(), grants: new Set(), retiring: new Set(), survivors: new Set(), removals: new Set(), closed: false, previewPending: false };
       }
 
@@ -266,6 +280,7 @@ export function createMediaAccess({ repo, provider, checkAccess, previewConfirme
     await check(grant);
     assertGrant(grant);
     if (Date.parse(data.expiresAt) <= now()) throw new AppError('INVALID_STATE', 'Media grant expired.', 409);
+    replay(tab);
     return data;
   }
 
@@ -273,8 +288,232 @@ export function createMediaAccess({ repo, provider, checkAccess, previewConfirme
     return { roomId: grant.board.roomId, grantId: grant.id, mediaEpoch: grant.epoch };
   }
 
+  function receives(tab: RoomSocket, state: MediaState) {
+    return tab.connected && tab.data.ready && !tab.data.revoked && !tab.data.passViewer &&
+      tab.data.roomId === state.roomId && tab.data.sessionId === state.sessionId &&
+      (!tab.data.isLurker || !boards.get(state.roomId)?.previewPending);
+  }
+
+  function sendState(tab: RoomSocket, state: MediaState) {
+    if (!receives(tab, state)) return;
+    if (tab.data.isLurker) {
+      const visible = { ...state, sources: state.sources.filter(source => source !== 'screen_share') };
+      delete visible.screenIdentity;
+      tab.emit('media:state', visible);
+    } else tab.emit('media:state', state);
+  }
+
+  function replay(tab: RoomSocket) {
+    const board = boards.get(tab.data.roomId ?? '');
+    for (const grant of board?.grants ?? []) {
+      const state = grant.state;
+      if (state?.sources.some(source => !tab.data.isLurker || source !== 'screen_share')) sendState(tab, state);
+    }
+  }
+
+  function flags(tab: RoomSocket, participant: Pick<Participant, 'userId'>, includeScreen = true) {
+    const state = byUser.get(participant.userId)?.state;
+    const sources = state && receives(tab, state) ? state.sources : [];
+    return {
+      isMicOn: sources.includes('microphone'),
+      isCameraOn: sources.includes('camera'),
+      isScreenSharing: includeScreen && !tab.data.isLurker && sources.includes('screen_share'),
+    };
+  }
+
+  function slots(grant: Grant, endpoint?: Endpoint) {
+    return grant.board.slots.reservations.filter(slot =>
+      slot.grantId === grant.id && (!endpoint || sourceKind(slot.source) === endpoint.kind));
+  }
+
+  function publishState(grant: Grant, clear = false) {
+    if (!clear) assertGrant(grant);
+    const old = grant.state?.sources ?? [];
+    const sources = clear ? [] : slots(grant).filter(slot => slot.status === 'active').map(slot => slot.source).sort();
+    if (sources.length === old.length && sources.every((source, i) => source === old[i])) return;
+    const identity = grant.endpoints.find(endpoint => endpoint.kind === 'main')?.identity ?? grant.state?.identity;
+    const screenIdentity = grant.endpoints.find(endpoint => endpoint.kind === 'screen')?.identity;
+    if (!identity) return;
+    const { roomId, sessionId } = grant.board;
+    grant.state = {
+      roomId, sessionId, mediaEpoch: grant.epoch, revision: ++revision, userId: grant.tab.data.user.id,
+      identity, sources, ...(sources.includes('screen_share') && { screenIdentity }),
+    };
+    const oldAV = old.filter(source => source !== 'screen_share');
+    const nextAV = sources.filter(source => source !== 'screen_share');
+    for (const tab of recipients(roomId)) {
+      if (tab.data.isLurker && oldAV.length === nextAV.length && oldAV.every((source, i) => source === nextAV[i])) continue;
+      sendState(tab, grant.state);
+    }
+  }
+
+  function apply(grant: Grant, step: { source: MediaSource } & (
+    { action: 'reserve' } | { action: 'stop' | 'confirmStarted' | 'confirmRemoved'; revision: number }
+  )) {
+    const { board, id: grantId, epoch, tab } = grant;
+    const command: SourceCommand = {
+      ...step, sessionId: board.sessionId, epoch, grantId, holderId: tab.data.user.id,
+      nowMs: now(), role: 'seated',
+    };
+    const result = applySourceCommand(board.slots, command);
+    board.slots = result.state;
+    return result.decision;
+  }
+
+  function sourceStatus(grant: Grant, source: MediaSource, status: 'active' | 'stopped') {
+    const result = { status, revision: ++revision };
+    const entry = grant.sourceCycles?.get(source);
+    if (entry) entry.result = result;
+    grant.tab.emit('media:source-status', { ...payload(grant), source, ...result });
+  }
+
+  function transition(grant: Grant, slot: SourceReservation, action: 'confirmStarted' | 'confirmRemoved' | 'stop') {
+    const decision = apply(grant, { action, source: slot.source, revision: slot.revision });
+    if (decision.status === 'active' || decision.status === 'stopped') sourceStatus(grant, slot.source, decision.status);
+  }
+
+  function inEndpoint<T>(endpoint: Endpoint, work: () => Promise<T>) {
+    const operation = Promise.resolve(endpoint.publication).catch(() => {}).then(work);
+    const settled = operation.finally(() => {
+      if (endpoint.publication === settled) endpoint.publication = undefined;
+    });
+    endpoint.publication = settled;
+    return settled;
+  }
+
+  async function observed(endpoint: Endpoint) {
+    const participants = (await provider!.listParticipants(endpoint.room))
+      .filter(participant => participant.identity === endpoint.identity);
+    if (participants.length !== 1 || participants[0].sid !== endpoint.sid) throw unavailable();
+    return participants[0];
+  }
+
+  function allowedSources(held: readonly SourceReservation[]) {
+    return held.filter(slot => slot.status !== 'revoking').map(slot => slot.source);
+  }
+
+  async function permissions(grant: Grant, endpoint: Endpoint) {
+    assertGrant(grant);
+    const held = slots(grant, endpoint);
+    const allowed = allowedSources(held);
+    const { room, kind, identity, role, sid } = endpoint;
+    await provider!.setPermissions({ room, kind, identity, role }, { canSubscribe: true, sources: allowed });
+    const participant = await observed(endpoint);
+    await check(grant, endpoint);
+    assertGrant(grant);
+    grant.board.slots = expireSourceSlots(grant.board.slots, now());
+    const latest = slots(grant, endpoint);
+    const tracks = verifiedTracks(participant, allowed);
+    if (endpoint.sid !== sid || latest.length !== held.length ||
+        latest.some((slot, index) => held[index] !== slot) ||
+        !sourcesMatch(participant, allowed) || !tracks) throw unavailable();
+    for (const slot of held) {
+      if (slot.status === 'revoking') transition(grant, slot, 'confirmRemoved');
+      if (slot.status === 'active' && !tracks.has(slot.source)) transition(grant, slot, 'stop');
+    }
+    publishState(grant);
+  }
+
+  async function changeSource(grant: Grant, endpoint: Endpoint, input: SourceInput, request: Request) {
+    const { source, enabled } = input;
+    let tentative = false;
+    const decision = await check(grant, endpoint, () => {
+      assertGrant(grant);
+      if (!endpoint.sid) throw unavailable();
+      grant.board.slots = expireSourceSlots(grant.board.slots, now());
+      const slot = slots(grant, endpoint).find(held => held.source === source);
+      if (request.sourceResult) {
+        if (enabled && slot?.status === 'revoking') throw new AppError('INVALID_STATE');
+        return false;
+      }
+      if (enabled) {
+        const reserved = apply(grant, { action: 'reserve', source });
+        if (reserved.status === 'rejected') throw reserved.code === 'SOURCE_FULL'
+          ? new AppError('SOURCE_FULL', 'This source is full. You can stay in the call.', 409)
+          : new AppError(reserved.code);
+        if (reserved.status === 'ignored' || reserved.status === 'revoking') throw unavailable();
+        if (!slot) {
+          tentative = true;
+          (grant.sourceCycles ??= new Map()).set(source, { cycle: reserved.revision });
+        }
+        request.sourceCycle = grant.sourceCycles?.get(source)?.cycle;
+      } else if (slot) {
+        tentative = slot.status !== 'revoking';
+        transition(grant, slot, 'stop');
+      }
+      return enabled ? !slot : !!slot;
+    }).catch(error => {
+      if (!tentative) throw error;
+      // The slot changed under the session lock, but its transaction did not commit.
+      void cancel(grant);
+      throw unavailable();
+    });
+    assertGrant(grant);
+    if (request.sourceResult) {
+      const entry = grant.sourceCycles?.get(source);
+      if (entry?.cycle === request.sourceCycle) return entry?.result ?? request.sourceResult;
+      throw new AppError('INVALID_STATE');
+    }
+    if (!enabled) request.sourceCycle = grant.sourceCycles?.get(source)?.cycle;
+    if (decision) {
+      try {
+        await permissions(grant, endpoint);
+      } catch (error) {
+        void onPermissionFailure(grant, endpoint, error);
+        if (enabled) throw unavailable();
+        const entry = grant.sourceCycles?.get(source);
+        return request.sourceResult = entry?.cycle === request.sourceCycle && entry?.result?.status === 'stopped'
+          ? entry.result : { status: 'pending', revision: ++revision };
+      }
+    }
+    assertGrant(grant);
+    const slot = slots(grant, endpoint).find(held => held.source === source);
+    if (enabled && (!slot || slot.status === 'revoking')) throw unavailable();
+    const known = grant.sourceCycles?.get(source)?.result;
+    const status = slot?.status === 'revoking' ? 'pending' : slot?.status ?? 'stopped';
+    return request.sourceResult = known ?? { status, revision: ++revision };
+  }
+
+  async function source(tab: RoomSocket, input: SourceInput) {
+    const { roomId, grantId, mediaEpoch, requestId, source, enabled } = input;
+    assertTab(tab, roomId);
+    if (tab.data.isLurker) throw new AppError('READ_ONLY');
+    const grant = grants.get(grantId);
+    if (!grant || grant.tab !== tab || grant.visit !== tab.data.roomVisit || grant.epoch !== mediaEpoch ||
+        grant.board.roomId !== roomId) throw new AppError('INVALID_STATE');
+    assertGrant(grant);
+    const request = claim(tab, requestId, ['source', roomId, grantId, mediaEpoch, source, enabled].join(':'));
+    const endpoint = grant.endpoints.find(value => value.kind === sourceKind(source));
+    if (!endpoint) throw unavailable();
+    return inEndpoint(endpoint, () => changeSource(grant, endpoint, input, request));
+  }
+
+  async function reconcileTracks(grant: Grant, endpoint: Endpoint) {
+    if (endpoint.publication || !current(grant)) return;
+    await inEndpoint(endpoint, async () => {
+      if (!current(grant)) return;
+      const participant = await observed(endpoint);
+      await check(grant, endpoint);
+      assertGrant(grant);
+      grant.board.slots = expireSourceSlots(grant.board.slots, now());
+      const held = slots(grant, endpoint);
+      // A revoking source can still appear before the SFU applies its reduced permissions.
+      const permitted = held.map(slot => slot.source);
+      const tracks = verifiedTracks(participant, permitted);
+      if (!tracks || (!held.some(slot => slot.status === 'revoking') && !sourcesMatch(participant, permitted)))
+        throw unavailable();
+      for (const slot of held) {
+        if (slot.status === 'pending' && tracks.has(slot.source)) transition(grant, slot, 'confirmStarted');
+        if (slot.status === 'active' && !tracks.has(slot.source)) transition(grant, slot, 'stop');
+      }
+      if (slots(grant, endpoint).some(slot => slot.status === 'revoking')) await permissions(grant, endpoint);
+      else publishState(grant);
+    }).catch(error => onPermissionFailure(grant, endpoint, error));
+  }
+
   function stop(grant: Grant, status: MediaLeave['status'], notify = true) {
     if (grant.removed?.status === status) return;
+    publishState(grant, true);
     grant.removed = { status, revision: ++revision };
     if (notify && grant.expires !== undefined) grant.tab.emit('media:revoked', { ...payload(grant), pending: status === 'pending' });
     if (status === 'pending') return;
@@ -378,7 +617,20 @@ export function createMediaAccess({ repo, provider, checkAccess, previewConfirme
     return board.rotation ??= (async () => {
       try {
         const abandoned = abandonedEndpoints(board);
-        const result = await Promise.allSettled([...deleting.map(item => item.done), ...abandoned.map(removeConfirmed)]);
+        const retained = [...board.survivors].flatMap(grant => unaffected(board, grant)
+          .filter(endpoint => slots(grant, endpoint).length));
+        const result = await Promise.allSettled([...deleting.map(item => item.done), ...abandoned.map(removeConfirmed),
+          ...retained.map(async endpoint => {
+            try {
+              const { room, kind, identity, role } = endpoint;
+              await provider!.setPermissions({ room, kind, identity, role }, { canSubscribe: true, sources: [] });
+              const participant = await observed(endpoint);
+              if (participant.tracks.length || !sourcesMatch(participant, [])) throw unavailable();
+            } catch {
+              board.retiring.add(endpoint.kind);
+              throw unavailable();
+            }
+          })]);
         for (const { lane } of deleting) lane.deleting = undefined;
         if (result.some(entry => entry.status === 'rejected')) return;
         const next = await repo.transaction(async (store) => {
@@ -391,6 +643,7 @@ export function createMediaAccess({ repo, provider, checkAccess, previewConfirme
             abandonedEndpoints(board).some(endpoint => !abandoned.includes(endpoint))) return;
         const wasPreviewPending = board.previewPending;
         for (const grant of board.grants) {
+          for (const slot of slots(grant)) sourceStatus(grant, slot.source, 'stopped');
           const retained = board.survivors.has(grant) ? unaffected(board, grant) : [];
           if (retained.length) grant.endpoints = retained;
           else stop(grant, 'stopped');
@@ -398,6 +651,7 @@ export function createMediaAccess({ repo, provider, checkAccess, previewConfirme
         board.retiring.clear();
         board.previewPending = false;
         board.epoch = next;
+        board.slots = { sessionId: board.sessionId, epoch: next, revision: 0, reservations: [] };
         if (board.closed) boards.delete(board.roomId);
         else await Promise.all([...board.survivors].map(grant => renew(grant, next)));
         if (wasPreviewPending) previewConfirmed(board.roomId);
@@ -411,10 +665,13 @@ export function createMediaAccess({ repo, provider, checkAccess, previewConfirme
     const started = board.retiring.size > 0;
     for (const kind of affected) board.retiring.add(kind);
     board.closed ||= closing;
+    for (const grant of board.grants)
+      for (const endpoint of grant.endpoints) if (endpoint.publication) board.retiring.add(endpoint.kind);
     for (const grant of board.grants) {
       if (!started && !board.closed && grant.tab.data.user.id !== excluded && grant.expires !== undefined && !grant.removed)
         board.survivors.add(grant);
       if (board.closed || grant.tab.data.user.id === excluded) board.survivors.delete(grant);
+      publishState(grant, true);
       if (!board.survivors.has(grant) || !unaffected(board, grant).length) stop(grant, 'pending');
     }
     return cleanBoard(board);
@@ -474,7 +731,11 @@ export function createMediaAccess({ repo, provider, checkAccess, previewConfirme
       });
       return;
     }
-    if (endpoint.sid === participant.sid && !participant.tracks.length) return;
+    if (endpoint.sid === participant.sid) {
+      if (participant.tracks.length || slots(grant, endpoint).length ||
+          (!endpoint.publication && !sourcesMatch(participant, []))) await reconcileTracks(grant, endpoint);
+      return;
+    }
     if (participant.tracks.length || admissionDeadline(grant, endpoint) === undefined) {
       await cancel(grant);
       return;
@@ -499,7 +760,8 @@ export function createMediaAccess({ repo, provider, checkAccess, previewConfirme
       const confirmed = await provider!.listParticipants(room);
       await check(grant, endpoint);
       assertAccess(grant, endpoint);
-      if (!isCurrentInstance(confirmed, participant) || deadline <= now())
+      if (!isCurrentInstance(confirmed, participant) || deadline <= now() ||
+          !sourcesMatch(confirmed.find(entry => entry.sid === participant.sid)!, []))
         throw unavailable();
       endpoint.sid = participant.sid;
       endpoint.pendingSid = undefined;
@@ -538,8 +800,18 @@ export function createMediaAccess({ repo, provider, checkAccess, previewConfirme
     await Promise.all([...board.lanes].map(async ([kind, lane]) => {
       if (!lane.created) return;
       try {
+        const attached = [...board.grants].flatMap(grant => {
+          const endpoint = grant.endpoints.find(value => value.kind === kind);
+          return endpoint?.sid ? [{ grant, endpoint, sid: endpoint.sid }] : [];
+        });
         const participants = await provider!.listParticipants(lane.name);
         await Promise.all(participants.map(participant => reconcileParticipant(board, kind, lane, participant)));
+        if (board.retiring.size || board.lanes.get(kind) !== lane) return;
+        for (const { grant, endpoint, sid } of attached) {
+          if (!grant.removed && endpoint.sid === sid && !endpoint.publication &&
+              !participants.some(participant => participant.identity === endpoint.identity && participant.sid === sid))
+            void cancel(grant);
+        }
       } catch {
         void rotate(board, [kind]);
       }
@@ -556,7 +828,7 @@ export function createMediaAccess({ repo, provider, checkAccess, previewConfirme
   }
 
   return {
-    join, leave, onTabLeft,
+    join, leave, source, replay, flags, onTabLeft,
     userLeft(roomId: string, userId: string) {
       const grant = byUser.get(userId);
       if (grant?.board.roomId === roomId) void cancel(grant);

@@ -47,6 +47,7 @@ export type ErrorCode =
   | 'POST_CHANGED'
   | 'PEER_NOT_FOUND'
   | 'MEDIA_IN_USE'
+  | 'SOURCE_FULL'
   | 'MEDIA_UNAVAILABLE'
   | 'INVALID_STATE'
   | 'RATE_LIMITED'

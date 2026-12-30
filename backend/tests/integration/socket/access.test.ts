@@ -3,7 +3,7 @@ import { clientEventSchemas, type ClientToServerEvents } from '@nexus/contracts'
 import { setup, connect, waitFor } from '../../helpers/socket.ts';
 import { createRoom, db, message, register } from '../../helpers/fixtures.ts';
 
-type Event = keyof ClientToServerEvents;
+type Event = keyof typeof clientEventSchemas;
 async function counts() {
   return (
     await db.query(`SELECT (SELECT count(*) FROM room_messages) messages,
@@ -43,6 +43,9 @@ test('every command enforces payload, room and role before effects', async () =>
     'question:delete': [{ ...room, questionId: crypto.randomUUID() as string }, 'member'],
     'reaction:send': [reaction, 'member'],
     'reaction:remove': [reaction, 'member'],
+    'media:source': [{
+      ...room, requestId: crypto.randomUUID(), grantId: crypto.randomUUID(), mediaEpoch: 1, source: 'camera', enabled: true,
+    }, 'viewer'],
     'room:leave': [room, 'viewer'],
     'media:join': [{ ...room, requestId: crypto.randomUUID() }, 'viewer'],
     'media:leave': [{ ...room, requestId: crypto.randomUUID(), grantId: crypto.randomUUID(), mediaEpoch: 1 }, 'viewer'],
@@ -112,6 +115,12 @@ test('every command enforces payload, room and role before effects', async () =>
     for (const event of Object.keys(rows) as Event[]) {
       const [payload, level] = rows[event];
       if (event === 'room:join' || level === 'controller' || level === 'host' || (lurk && level === 'member')) continue;
+      if (event === 'media:source') {
+        expect(await guest.timeout(2000).emitWithAck(event, payload)).toMatchObject({
+          ok: false, code: lurk ? 'READ_ONLY' : 'INVALID_STATE',
+        });
+        continue;
+      }
       if (event === 'media:join' || event === 'media:leave') {
         expect((await guest.timeout(2000).emitWithAck(event, payload)).ok).toBe(false);
         continue;

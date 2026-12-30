@@ -11,6 +11,7 @@ export async function startServer(config: typeof settings, stream?: import('../p
   io.attach(server);
   server.listen(config.port, config.host);
   await once(server, 'listening');
+  void ticker.run('media');
   async function shutdown() {
     await ticker.stop();
     await io.close();

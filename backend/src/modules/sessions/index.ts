@@ -19,7 +19,7 @@ export function createSessionsModule({
   publicProfiles, messagesWithReactions, roomQuestions, questionCounts, groups,
   ...ports
 }: SessionPorts & QuestionPorts & Pick<PresencePorts, 'publicProfiles' | 'messagesWithReactions'> & { groups: Pick<Groups, 'requireMember'>; pool: Pool; rooms: { previewControl: Rooms['previewControl'] };
-  media?: Pick<MediaAccess, 'onTabLeft' | 'userLeft' | 'preview' | 'previewPending' | 'markPreview' | 'close' | 'markClosed' | 'markUser'>;
+  media?: Pick<MediaAccess, 'onTabLeft' | 'userLeft' | 'preview' | 'previewPending' | 'markPreview' | 'close' | 'flags' | 'replay' | 'markClosed' | 'markUser'>;
   watchRevoked?: (roomId: string, revision: number) => void | Promise<void>; logger: import('../../platform/logger.ts').Logger; io: RoomServer }) {
   const repo = createSessionRepository(pool);
   const service = createSessionService({

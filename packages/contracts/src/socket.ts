@@ -27,13 +27,27 @@ const requestId = z.uuid().toLowerCase()
   .refine(value => value !== 'ffffffff-ffff-ffff-ffff-ffffffffffff' && value !== '00000000-0000-0000-0000-000000000000');
 const mediaJoin = z.strictObject({ ...room.shape, requestId });
 const mediaLeave = mediaJoin.extend({ grantId: requestId, mediaEpoch: z.int().positive() });
+const mediaSource = z.enum(['microphone', 'camera', 'screen_share']);
+export type MediaSource = z.infer<typeof mediaSource>;
 
 export type MediaCredential = { url: string; token: string; expiresAt: string };
 export type MediaJoin = MediaCredential & { screen?: MediaCredential; grantId: string; mediaEpoch: number };
 export type MediaLeave = { status: 'pending' | 'stopped'; revision: number };
+export type MediaSourceResult = { status: 'pending' | 'active' | 'stopped'; revision: number };
 type MediaGrant = { roomId: string; grantId: string; mediaEpoch: number };
 type CommandData = { 'room:join': RoomSnapshot; 'room:preview:set': PreviewState;
-  'media:join': MediaJoin; 'media:leave': MediaLeave };
+  'media:join': MediaJoin; 'media:leave': MediaLeave; 'media:source': MediaSourceResult };
+
+export interface MediaState {
+  roomId: string;
+  sessionId: string;
+  mediaEpoch: number;
+  revision: number;
+  userId: string;
+  identity: string;
+  screenIdentity?: string;
+  sources: MediaSource[];
+}
 
 const goal = z.object({
   id: id.toLowerCase().optional(),
@@ -70,6 +84,7 @@ export const clientEventSchemas = {
   }),
   'media:join': mediaJoin,
   'media:leave': mediaLeave,
+  'media:source': mediaLeave.extend({ source: mediaSource, enabled: z.boolean() }),
   'room:phase:set': room.extend({ phase }),
   'participant:status': room.extend({ status, studyPresence: studyPresenceSchema.optional() }),
   'chat:send': room.extend({
@@ -91,12 +106,28 @@ export const clientEventSchemas = {
   'pomodoro:cancel': room,
 };
 
+// Compatibility for the pre-087 frontend. The runtime command schemas are authoritative.
+type LegacyFlags = Pick<Participant, 'isMicOn' | 'isCameraOn' | 'isScreenSharing'>;
+type LegacyDescription = { type: 'offer' | 'answer' | 'pranswer' | 'rollback'; sdp?: string };
+type LegacyCandidate = { candidate?: string; sdpMid?: string | null; sdpMLineIndex?: number | null; usernameFragment?: string | null };
+type LegacySignals<T> = {
+  [K in 'webrtc' | 'screen-share' as `${K}:${'offer' | 'answer'}`]:
+    (payload: T & { description: LegacyDescription }) => void;
+} & {
+  [K in 'webrtc' | 'screen-share' as `${K}:ice-candidate`]:
+    (payload: T & { candidate: LegacyCandidate }) => void;
+};
+type LegacyClientEvents = LegacySignals<{ roomId: string; targetSocketId: string }> & {
+  'participant:media': (payload: { roomId: string } & Omit<LegacyFlags, 'isScreenSharing'>, ack?: (result: AckResult) => void) => void;
+  'participant:screen-share': (payload: { roomId: string } & Pick<LegacyFlags, 'isScreenSharing'>) => void;
+};
+
 export type ClientToServerEvents = {
   [K in keyof typeof clientEventSchemas]: (
-    payload: z.input<typeof clientEventSchemas[K]>,
+    payload: z.input<typeof clientEventSchemas[K]> & (K extends 'room:join' ? { mediaState?: Partial<LegacyFlags> } : unknown),
     ack?: (result: AckResult<K extends keyof CommandData ? CommandData[K] : unknown>) => void,
   ) => void;
-};
+} & LegacyClientEvents;
 
 
 export type LiveParticipant = Omit<Participant, 'socketId'> & {
@@ -155,7 +186,11 @@ export type NewChatMessage = ChatMessage & {
   clientMessageId: string | null;
 };
 
-export interface ServerToClientEvents {
+export interface ServerToClientEvents extends LegacySignals<{ roomId: string; sourceSocketId: string }> {
+  'participant:media': (payload: { roomId: string; participant: Participant }) => void;
+  'participant:screen-share': (payload: { roomId: string; participant: Participant }) => void;
+  'media:source-status': (payload: MediaGrant & MediaSourceResult & { source: MediaSource }) => void;
+  'media:state': (payload: MediaState) => void;
   'media:revoked': (payload: MediaGrant & { pending: boolean }) => void;
   'media:rejoin': (payload: MediaGrant & { nextMediaEpoch: number }) => void;
   'message:deleted': (payload: { roomId: string; messageId: string }) => void;

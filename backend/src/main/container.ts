@@ -42,7 +42,13 @@ export function createContainer(config: typeof settings, stream?: DestinationStr
   };
   const media = createMediaAccess({
     repo: createMediaRepository(pool), provider, checkAccess: checkMediaAccess,
-    now: Date.now, newId: randomUUID,
+    now: () => Date.now(), newId: randomUUID,
+    recipients: function* (roomId) {
+      for (const id of io.sockets.adapter.rooms.get(roomId) ?? []) {
+        const tab = io.sockets.sockets.get(id);
+        if (tab) yield tab;
+      }
+    },
     previewConfirmed: (roomId) => sessions.confirmWatchPreview(roomId),
   });
   function disconnectUser(userId: string) {
@@ -159,6 +165,7 @@ export function createContainer(config: typeof settings, stream?: DestinationStr
       if (code) throw new AppError(code, 'Someone else controls the room right now.', 403);
     }, socketLogger);
     pipe.on('media:join', 'viewer', (input) => media.join(socket, input), allowMedia);
+    pipe.on('media:source', 'viewer', (input) => media.source(socket, input), allowMedia);
     pipe.on('media:leave', 'viewer', (input) => media.leave(socket, input), allowMedia);
     socket.once('disconnecting', () => media.onTabLeft(socket));
     rooms.registerSocket(pipe);
