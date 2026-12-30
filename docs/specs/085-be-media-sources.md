@@ -16,6 +16,10 @@ Replace peer signaling with authoritative publication limits and reconciled room
 - [ ] Rerun 082 against real source permissions including refreshed publisher credentials. For revoked grants both original and refreshed replays must receive 0 audio/video bytes, publish nothing and be disconnected or refused. On partial downgrade verify removed rights cannot return while legitimate remaining sources still work.
 - [ ] Derive media:state and snapshot flags from verified tracks. Test filters and stale events. Remove signaling.socket.ts relays, registration and client-authored participant mutations. Raw forged room:join flags, participant events and all six legacy signaling events cannot change state or reach peers. No fallback. If needed for intermediate typechecks, keep legacy TypeScript declarations only. Astra owns their removal in packages/contracts at 087 integration, with contract tests and review.
 
+- [ ] Add distinct regression cases for Deep focus using media:leave while retaining the seat, and a seated caller leaving while another seat keeps the session open. Verify the departing user loses media and the remaining user keeps study state. Verify revoking a live microphone, camera and screen individually stops each stream at every receiving client.
+- [ ] After publication is server-managed, remove publisher hiding from backend/tests/helpers/media/live-provider.ts and rerun 084-live.test.ts with the actual managed publisher. Preserve assertions. Track unresolved live cases in HANDOFF through final integration.
+- [ ] 084B already retired runtime signaling. Migrate the obsolete positive relay expectation in signaling.test.ts in the red commit, preserving isolation assertions. No legacy runtime registrations. Verify frontend typecheck during transition.
+
 ## Decisions (Astra proposal)
 Provider grants limit declared sources. They cannot identify screen content intentionally sent as camera pixels. Test source isolation, not image classification.
 
@@ -27,7 +31,7 @@ Provider grants limit declared sources. They cannot identify screen content inte
 Commit `test(085)` red first in `backend/tests/integration/media/085.test.ts`. Include affected regression fixtures and contract cases in red. Freeze tests thereafter. Use existing runners. No skipped required evidence.
 
 ## Contract changes
-Implement source and state from 082 and retire mesh.
+Implement media:source, media:source-status and media:state per CONTRACTS 084–085. Map AV and screen identities separately. Keep screen data out of Watch projections.
 
 ## Boundaries
 - Always use CodeGraph first if indexed, Ponytail, local loopback only, check ports first, one heavy job at a time. Follow astra-lead.md and area conventions.

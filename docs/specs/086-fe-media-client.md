@@ -27,7 +27,7 @@ Reuse 086A local device and visibility helpers. Test their adapter integration h
 Commit `test(086)` red first in `frontend/tests/unit/086.test.ts`. Include affected regression fixtures and contract cases in red. Freeze tests thereafter. Use existing runners. No skipped required evidence.
 
 ## Contract changes
-Consume 082 contract only.
+Consume CONTRACTS 084–085. Resolve mic and camera by identity and screen only by screenIdentity in the separate room. Clear stale mappings on replacement, revoke and epoch changes. Never infer screen access from AV identity.
 
 ## Boundaries
 - Always use CodeGraph first if indexed, Ponytail, local loopback only, check ports first, one heavy job at a time. Follow astra-lead.md and area conventions.

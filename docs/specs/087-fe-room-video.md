@@ -16,6 +16,8 @@ Replace the mesh UI and call lifecycle in the current 2D room using the approved
 - [ ] Match preview/screens/web_table.webp and web_table_phone.webp under docs/design/r3. Desktop dark right video column with call count, Join video or Leave call, named avatar tiles and mute labels, bottom controls with distinct Leave. Phone header with timer and Leave, two tiles, More people and Deep focus above reachable mic, camera, plan, chat and overflow. Prioritize shared screen. Keep existing 2D content and app components, tokens and style guide. No scene, 3D runtime, preview imports or new skins.
 - [ ] Neon must apply ui-ux-pro-max, design-taste-frontend (taste-skill) and CloudAI-X/threejs-skills (threejs-fundamentals for reference composition and lifecycle only). Record each contribution. Astra and Neon target xhigh where supported, Hydrogen implements via Neon. Compare side by side, document deviations. Support keyboard, visible focus, accessible state labels, live errors, reduced motion, contrast and no overlap at 320px.
 
+- [ ] Exercise the actual Deep focus control in a live call. Confirm capture stops immediately, media:leave reaches backend, other recipients lose the streams, seat and timer persist and exiting focus never recaptures automatically. Complete outstanding live lifecycle checks from HANDOFF.
+
 ## Decisions (Astra proposal)
 Use static approved references only. Apps keep existing 2D surface and avatar fallback. Do not copy fake participants.
 
