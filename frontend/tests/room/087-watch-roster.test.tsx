@@ -155,7 +155,10 @@ describe('Spec 087 regression: Watch visible remote roster across client creatio
     await emit(pool.room, 'media:state', {
       roomId: 'room-1',
       mediaEpoch: 1,
-      peers: [{ userId: 'user-2', sources: ['camera'] }],
+      userId: 'user-2',
+      identity: 'user-2',
+      sources: ['camera'],
+      revision: 1,
     });
   }
 
