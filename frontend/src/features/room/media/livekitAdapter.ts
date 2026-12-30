@@ -51,6 +51,7 @@ export interface MediaRoomConnection {
   unpublishTrack(source: LiveKitTrackSource): Promise<void>;
   unpublishAllLocalTracks(): Promise<void>;
   setSubscribed(participantIdentity: string, trackSid: string, subscribed: boolean): void;
+  getRemotePublications?(): readonly MediaRemoteTrackPublication[];
   startAudio(): Promise<void>;
   stopRetries(): void;
   on<K extends keyof MediaRoomEventMap>(event: K, listener: MediaRoomEventMap[K]): () => void;
@@ -184,6 +185,7 @@ export function createLiveKitRoomAdapter(
 
   room.on(RoomEvent.Connected, onConnected);
   room.on(RoomEvent.Reconnecting, onReconnecting);
+  room.on(RoomEvent.SignalReconnecting, onReconnecting);
   room.on(RoomEvent.Reconnected, onReconnected);
   room.on(RoomEvent.Disconnected, onDisconnected);
   room.on(RoomEvent.ParticipantPermissionsChanged, onPermissionsChanged);
@@ -249,6 +251,16 @@ export function createLiveKitRoomAdapter(
       }
     },
 
+    getRemotePublications(): readonly MediaRemoteTrackPublication[] {
+      const result: MediaRemoteTrackPublication[] = [];
+      for (const participant of room.remoteParticipants.values()) {
+        for (const pub of participant.trackPublications.values()) {
+          result.push(mapRemotePublication(pub, participant));
+        }
+      }
+      return result;
+    },
+
     async startAudio(): Promise<void> {
       await room.startAudio();
     },
@@ -277,6 +289,7 @@ export function createLiveKitRoomAdapter(
       listeners.clear();
       room.off(RoomEvent.Connected, onConnected);
       room.off(RoomEvent.Reconnecting, onReconnecting);
+      room.off(RoomEvent.SignalReconnecting, onReconnecting);
       room.off(RoomEvent.Reconnected, onReconnected);
       room.off(RoomEvent.Disconnected, onDisconnected);
       room.off(RoomEvent.ParticipantPermissionsChanged, onPermissionsChanged);
