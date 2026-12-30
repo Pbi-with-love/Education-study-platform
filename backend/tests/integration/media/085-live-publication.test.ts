@@ -82,13 +82,20 @@ function force(page: Page, source: Forced) {
     const { Track } = window.LivekitClient;
     const { localParticipant } = window.watchProofRoom;
     Object.assign(localParticipant, { hasPermissionsToPublish: () => true });
+    type Signal = { sendAddTrack: (request: unknown) => Promise<void> };
+    const { engine } = window.watchProofRoom as unknown as { engine: { signalClient?: Signal; client?: Signal } };
+    const signal = (engine.signalClient ?? engine.client)!;
+    const sendAddTrack = signal.sendAddTrack.bind(signal);
+    let requests = 0;
+    signal.sendAddTrack = async request => { await sendAddTrack(request); requests += 1; };
     const context = new AudioContext();
     const publishing = source === 'screen_share_audio'
       ? localParticipant.publishTrack(context.createMediaStreamDestination().stream.getAudioTracks()[0], { source: Track.Source.ScreenShareAudio })
       : window.publishSyntheticProofMedia([source === 'screen_share' ? 'screen' : source]);
     return Promise.race([
       publishing.then(() => 'published', (error: Error) => 'refused: ' + error.message),
-      new Promise<string>(resolve => { setTimeout(() => resolve('unanswered'), 2500); }),
+      // Only a request that left the client can show that the SFU ignored it.
+      new Promise<string>(resolve => { setTimeout(() => resolve(requests ? 'ignored by the SFU' : 'never sent'), 2500); }),
     ]);
   }, source);
 }
@@ -250,7 +257,7 @@ test('the SFU itself refuses every source the backend did not grant', async () =
     }));
     console.info('085 unauthorized publication', JSON.stringify(Object.fromEntries(outcomes)));
     for (const [name, results] of outcomes)
-      for (const [source, result] of Object.entries(results)) expect(result, name + ' ' + source).not.toBe('published');
+      for (const [source, result] of Object.entries(results)) expect(result, name + ' ' + source).toBe('ignored by the SFU');
     await allowed();
     // Observed by an independent authorized receiver in each room.
     for (const [page, source, publisher] of [[host.main, 'microphone', speaker.main], [host.screen, 'screen_share', speaker.screen]] as const) {
@@ -283,7 +290,7 @@ test('a fifth camera and a second screen are refused by the backend and by the S
     await holder.screen.evaluate(() => window.publishSyntheticProofMedia(['screen']));
     const outcomes = await Promise.all([force(refused[0].main, 'camera'), force(denied.screen, 'screen_share')]);
     console.info('085 over capacity', JSON.stringify(outcomes));
-    expect(outcomes).not.toContain('published');
+    expect(outcomes).toEqual(['ignored by the SFU', 'ignored by the SFU']);
     await pause(1500);
     const identities = await Promise.all(holders.map(({ main }) => identityOf(main)));
     expect(await published(sfu, await roomOf(callers[0].call, 'main')))
@@ -337,7 +344,7 @@ test('after the camera is withdrawn the same connection cannot bring it back and
     await pause(300);
     const settled = await received(host.main, 'camera');
     const outcome = await force(target.main, 'camera');
-    expect(outcome).not.toBe('published');
+    expect(outcome).toBe('ignored by the SFU');
     await pause(1500);
     expect(await received(host.main, 'camera')).toEqual(settled);
     expect(await published(sfu, main)).toEqual(remaining);
@@ -376,7 +383,7 @@ test('a preview lock that keeps the screen connection still withdraws its right 
     const settled = await received(host.screen, 'screen_share');
     expect(await state(target.screen)).toBe('connected');
     const outcome = await force(target.screen, 'screen_share');
-    expect(outcome).not.toBe('published');
+    expect(outcome).toBe('ignored by the SFU');
     expect(await received(host.screen, 'screen_share')).toEqual(settled);
     expect(await replayStale(sfu, host.screen, 'screen_share', stale, screen)).toMatchObject(nothing);
   });
