@@ -245,6 +245,9 @@ export async function installFakeSocketIo(
               ? options.controllerUserId
               : fixtureSnapshot.controllerUserId,
           viewerCount: fixtureSnapshot.viewerCount,
+          previewEnabled: true,
+          previewRevision: 0,
+          previewPending: false,
           goals: Array.from(currentGoalsByUser.entries()).map(([userId, goals]) => ({
             userId,
             goals: goals.map((g) => ({ ...g })),
