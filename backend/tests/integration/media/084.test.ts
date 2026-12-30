@@ -113,6 +113,7 @@ test.each(['kick', 'ban'] as const)('%s deletes both rooms before private renewa
   const ineligible = vi.fn();
   seat.on('media:rejoin', ineligible);
   watch.on('media:rejoin', ineligible);
+  expect(await send(host, 'room:phase:set', { roomId, phase: 'DISCUSSION' })).toEqual({ ok: true });
   const rejoin = waitFor(host, 'media:rejoin');
   await change(action);
   expect(await rejoin).toEqual({ roomId, grantId: survivor.grantId, mediaEpoch: survivor.mediaEpoch,
