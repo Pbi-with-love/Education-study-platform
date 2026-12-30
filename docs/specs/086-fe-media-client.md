@@ -1,6 +1,6 @@
 ---
 area: fe
-depends_on: ["085"]
+depends_on: ["085", "086A"]
 parallel_with: []
 reads: [docs/memory/CONVENTIONS.md, docs/memory/CONTRACTS.md, docs/design/r3/README.md, docs/design/r3/experience.md]
 ---
@@ -17,7 +17,7 @@ Build an isolated LiveKit client for the existing 2D room without activating a s
 - [ ] On reconnect stop and unpublish, never auto-recapture. Stop all retries after 30 s including SDK attempts, immediately on removal or socket loss. Require valid fresh context and user retry, drop late results. Dispose tracks, listeners, timers and both connections when applicable. Test service failure without room leave. No SDK token persistence or logging.
 
 ## Decisions (Astra proposal)
-Keep transport inert until cutover. Test with deterministic adapter fakes here, real SFU in 087.
+Reuse 086A local device and visibility helpers. Test their adapter integration here. Keep transport inert until cutover. Test with deterministic adapter fakes here, real SFU in 087.
 
 ## Scope
 - May edit: frontend/src/features/room/media/ and frontend/tests/unit/ only.

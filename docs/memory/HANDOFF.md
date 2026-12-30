@@ -5,6 +5,10 @@ Writer: the lead of the moment (Claude Opus or Astra). A new lead starts here. H
 ### Astra coordination · 2026-12-30
 Team B took over run_d6e52568640b at 04:47 Helsinki. Use `gpt-6.3-astra` with `medium` effort only for all Astra roles on both teams, including lead, specs and reviews. Other models retain their assigned effort.
 
+Active work · 084B and 086A in parallel. User approved both on 2026-12-30.
+- Sol ctx_85f92417e659 has permission to correct only the pre-moderation DISCUSSION fixture in the frozen 8d0c78e kick/ban test. No weakened assertions. Require fresh Terra on the corrected SHA before Astra review. No PASS yet.
+- 086A starts independently on fake devices and timers only. Neon xhigh and Hydrogen high. No live wiring. 085B waits for 084B, 086 waits for both 085B and 086A, then 087. Serialize all heavy tasks across worktrees.
+
 Current lead checkpoint · 2026-12-30 10:05 Helsinki. Supersedes earlier pauses and 082 blockers.
 - User supplied independent PASS on e854436 for all three pending 082 criteria, 30/30, lint and typecheck. Lead verified ancestry from 57d2f5c and frozen test from 5da5214. Merged as 00c38a7 in /private/tmp/nexus082.DYRg22. No proof rerun or edits. The only outstanding hook entry concerns unrelated 048 consent.
 - 084B is next, then 085B, 086 and 087 sequentially after verification and independent PASS. See CONTRACTS 082 for mandatory B, delete before recreate, two rooms and immediate cancellation. Both backend stages require separate kick/ban and final pre-deletion join coverage. Keep 082 frozen. Cloud revoke_token_ts remains UNVERIFIED and mandatory before release. Local only, no push.
