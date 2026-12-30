@@ -1,3 +1,4 @@
+import type { MediaAccess } from '../../media/index.ts';
 import { describeError, type Logger } from '../../../platform/logger.ts';
 import { AppError } from '../../../platform/appError.ts';
 import { controllerOf, stateOf } from '../policies/policy.ts';
@@ -40,11 +41,12 @@ export type SessionPorts = {
   recentMessages: (roomId: string, tx: Database) => Promise<JoinMessage[]>;
 };
 export function createSessionService({
+  media,
   repo,
   rooms,
   recentMessages, suspendedIds,
   presence, logger,
-}: SessionPorts & { repo: SessionRepository; logger?: Logger; presence?: PresencePorts }) {
+}: SessionPorts & { media?: Pick<MediaAccess, 'markClosed' | 'markUser' | 'userLeft'>; repo: SessionRepository; logger?: Logger; presence?: PresencePorts }) {
   const startSession: RoomSessions['startSession'] = async (room, tx) => {
     const client = repo.within(tx);
     const session = (await openSession(client, tx, room.id, room.hostUserId, room.title,
@@ -77,6 +79,9 @@ export function createSessionService({
     const visible = reason === 'leave' || reason === 'stale'
       ? presence!.visible(roomId).map((tab) => tab.userId) : [];
     const { rows } = await client.closeStays(session.id, userId, reason === 'stale', visible);
+    const affected = new Set(rows.map(row => row.user_id));
+    if (userId) affected.add(userId);
+    for (const id of affected) await media?.markUser(tx, roomId, id);
     const users = rows.filter(row => row.seen).map(row => row.user_id);
     if (!rows.length && reason !== 'close') return { ended: false, users };
     const events: SessionEvent[] = rows.map((row) => ({
@@ -92,6 +97,7 @@ export function createSessionService({
     roomId: string, sessionId: string, events: SessionEvent[]) {
     const session = (await client.endSession(sessionId)).rows[0];
     if (!session) return { ended: false };
+    await media?.markClosed(tx, roomId);
     const result: Omit<Departure, 'users'> = { ended: true, sessionId, resetPhase: session.phase !== 'PROBLEM' };
     if ((await client.lockCycle(roomId)).rowCount) {
       const completed = (await completeCycles(client, tx, roomId))[0];
@@ -267,6 +273,7 @@ export function createSessionService({
   }
   async function leaveRoomById(userId: string, roomId: string) {
     await finish(roomId, 'leave', userId);
+    media?.userLeft(roomId, userId);
 
     await rooms.touchMember(roomId, userId);
 

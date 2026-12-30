@@ -1,5 +1,4 @@
-import { AccessToken, TrackSource } from 'livekit-server-sdk';
-import type { RoomServiceClient } from 'livekit-server-sdk';
+import { AccessToken, RoomServiceClient, TrackSource } from 'livekit-server-sdk';
 import { MediaProviderError } from './provider.ts';
 import type { MediaProvider, MediaSource, MediaTarget } from './provider.ts';
 
@@ -10,7 +9,8 @@ interface LiveKitConfig {
 }
 
 type Management = Pick<RoomServiceClient,
-  'createRoom' | 'updateParticipant' | 'listParticipants' | 'removeParticipant' | 'deleteRoom'>;
+  'createRoom' | 'updateParticipant' | 'listParticipants' | 'removeParticipant' | 'deleteRoom'> &
+  Partial<Pick<RoomServiceClient, 'listRooms'>>;
 
 const liveKitSources = {
   microphone: TrackSource.MICROPHONE,
@@ -125,6 +125,13 @@ export function createLiveKitProvider(config: LiveKitConfig, client: Management)
       }));
     },
 
+    async roomExists(room) {
+      validateIdentifiers(room);
+      const listRooms = client.listRooms?.bind(client);
+      if (!listRooms) throw new MediaProviderError('MEDIA_UNAVAILABLE');
+      return (await liveKitCall(() => listRooms([room]))).some(candidate => candidate.name === room);
+    },
+
     async listParticipants(room) {
       validateIdentifiers(room);
       return liveKitCall(async () => (await client.listParticipants(room)).map(({ sid, identity, tracks }) => ({
@@ -142,4 +149,15 @@ export function createLiveKitProvider(config: LiveKitConfig, client: Management)
       await liveKitCall(() => client.deleteRoom(room));
     },
   };
+}
+
+export function createConfiguredLiveKitProvider(config?: LiveKitConfig & { roomAutoCreate?: string }) {
+  if (!config) return undefined;
+  if (config.roomAutoCreate !== 'false' || !URL.canParse(config.url))
+    throw new MediaProviderError('INVALID_INPUT');
+  const managementUrl = new URL(config.url);
+  if (managementUrl.protocol === 'ws:') managementUrl.protocol = 'http:';
+  if (managementUrl.protocol === 'wss:') managementUrl.protocol = 'https:';
+  return createLiveKitProvider(config, new RoomServiceClient(managementUrl.href, config.apiKey, config.apiSecret,
+    { requestTimeout: 2, failover: false }));
 }

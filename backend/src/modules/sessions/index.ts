@@ -7,6 +7,7 @@ import { createSummaryService } from './services/summary.ts';
 import { createHttp, createSessionRoutes, createGroupRoutes } from './routes/http.ts';
 import type { Groups } from '../groups/index.ts';
 import { createSocketHandlers } from './routes/socket.ts';
+import type { MediaAccess } from '../media/index.ts';
 import type { Rooms } from '../rooms/index.ts';
 import { createAdmission } from './services/admission.ts';
 import { createPomodoroService } from './services/pomodoro.ts';
@@ -14,14 +15,15 @@ export type { JoinMessage } from './services/service.ts';
 export type { SessionEvent } from './services/events.ts';
 export function createSessionsModule({
   pool, logger,
-  io, watchRevoked,
+  io, watchRevoked, media,
   publicProfiles, messagesWithReactions, roomQuestions, questionCounts, groups,
   ...ports
 }: SessionPorts & QuestionPorts & Pick<PresencePorts, 'publicProfiles' | 'messagesWithReactions'> & { groups: Pick<Groups, 'requireMember'>; pool: Pool; rooms: { previewControl: Rooms['previewControl'] };
+  media?: Pick<MediaAccess, 'onTabLeft' | 'userLeft' | 'preview' | 'previewPending' | 'markPreview' | 'close' | 'markClosed' | 'markUser'>;
   watchRevoked?: (roomId: string, revision: number) => void | Promise<void>; logger: import('../../platform/logger.ts').Logger; io: RoomServer }) {
   const repo = createSessionRepository(pool);
   const service = createSessionService({
-    repo, logger, ...ports,
+    repo, logger, media, ...ports,
     presence: {
       publicProfiles, messagesWithReactions,
       visible: (id) => sockets.visible(id),
@@ -33,7 +35,7 @@ export function createSessionsModule({
   const summary = createSummaryService(repo, ports.rooms, publicProfiles, questionCounts, groups);
   const claim = createAdmission();
   const sockets = createSocketHandlers(io, { ...service, ...goals, roomQuestions }, pomodoro, logger,
-    { claim, preview: ports.rooms.previewControl, profiles: publicProfiles, revoked: watchRevoked });
+    { claim, preview: ports.rooms.previewControl, profiles: publicProfiles, revoked: watchRevoked, media });
   const { startSession, endSessions, liveRooms,
     studyDays, studySessions, studyTotals, openStaySince, sessionUserIds } = service;
   // Both account deletion and suspension close stays before announcing the departure.

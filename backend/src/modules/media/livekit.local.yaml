@@ -1,0 +1,12 @@
+port: 7880
+bind_addresses:
+  - 127.0.0.1
+rtc:
+  tcp_port: 0
+  udp_port: 7882
+  enable_loopback_candidate: true
+  ips:
+    includes:
+      - 127.0.0.1/32
+room:
+  auto_create: false

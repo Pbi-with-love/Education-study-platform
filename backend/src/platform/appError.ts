@@ -23,6 +23,8 @@ const messages: Partial<Record<ErrorCode, string>> = {
   MESSAGE_NOT_FOUND: 'Message not found.',
   PEER_NOT_FOUND: 'Peer not found.',
   INVALID_STATE: 'The timer cannot do that right now.',
+  MEDIA_IN_USE: 'This account has a call in another tab.',
+  MEDIA_UNAVAILABLE: 'Media is unavailable. Try again later.',
   RATE_LIMITED: 'Too many requests. Try again later.',
   INTERNAL: 'Something went wrong.',
 };
@@ -44,6 +46,8 @@ const statuses: Partial<Record<ErrorCode, number>> = {
   EMAIL_TAKEN: 409,
   USERNAME_TAKEN: 409,
   RATE_LIMITED: 429,
+  MEDIA_IN_USE: 409,
+  MEDIA_UNAVAILABLE: 503,
 };
 
 export class AppError extends Error {

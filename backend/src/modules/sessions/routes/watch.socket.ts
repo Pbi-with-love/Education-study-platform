@@ -4,6 +4,7 @@ import { AppError, type Pipeline } from '../../../platform/pipeline.ts';
 import { slidingWindow } from '../../../platform/limiter.ts';
 import type { RoomServer, RoomSocket } from '../../../platform/socket.ts';
 import { entryError, type Access, type Rooms } from '../../rooms/index.ts';
+import type { MediaAccess } from '../../media/index.ts';
 import type { PresencePorts } from '../services/service.ts';
 
 type Preview = Rooms['previewControl'];
@@ -13,7 +14,7 @@ export type RoomVisit = { release: () => void; revision?: number; inviteCode?: s
 type Retry = { socketId: string; visit: RoomVisit; roomId: string; enabled: boolean;
   expires: number; result?: PreviewState };
 
-export function createWatchHandlers({ io, preview, profiles, members, pending, visits, detach, viewers, announceViewers, revoked }: {
+export function createWatchHandlers({ io, preview, profiles, members, pending, visits, detach, viewers, announceViewers, revoked, media }: {
   io: RoomServer;
   preview: Preview;
   profiles: PresencePorts['publicProfiles'];
@@ -23,6 +24,7 @@ export function createWatchHandlers({ io, preview, profiles, members, pending, v
   detach: (socket: RoomSocket) => void;
   viewers: (roomId: string) => number;
   announceViewers: (roomId: string, before: number) => void;
+  media?: Pick<MediaAccess, 'preview' | 'previewPending' | 'markPreview'>;
   revoked?: (roomId: string, revision: number) => void | Promise<void>;
 }) {
   const projections = new Map<string, { preview: PreviewState; revision: number;
@@ -40,7 +42,12 @@ export function createWatchHandlers({ io, preview, profiles, members, pending, v
   }
 
   async function project(roomId: string, state: RoomState, tx: Database, replay?: RoomSocket | 'host') {
-    const { enabled, revision, pending: previewPending } = state;
+    const { enabled, revision } = state;
+    if (!enabled || !state.isPublic) {
+      await media?.markPreview(tx, roomId);
+      void media?.preview(roomId);
+    }
+    const previewPending = await media?.previewPending(roomId, tx) ?? state.pending;
     const previous = projections.get(roomId);
     const tabs = new Set([...members(roomId), ...pending(roomId)]);
     const before = viewers(roomId);
@@ -130,10 +137,12 @@ export function createWatchHandlers({ io, preview, profiles, members, pending, v
         const endsOwnVisit = !enabled && tab.data.isLurker && !tab.data.passViewer;
         const result = await preview.set(roomId, tab.data.user.id, enabled, cached?.result);
         request.result = result;
+        const revocation = !enabled ? media?.preview(roomId) : undefined;
         await reconcile(roomId);
+        await revocation;
         const current = visits.get(tab);
         if (!tab.connected || (current !== visit && !(endsOwnVisit && !current))) throw new AppError('NOT_IN_ROOM');
-        return result;
+        return { ...result, pending: await media?.previewPending(roomId) ?? result.pending };
       };
       const previous = commands.get(roomId);
       const pending = previous ? previous.then(run, run) : run();
@@ -147,10 +156,7 @@ export function createWatchHandlers({ io, preview, profiles, members, pending, v
         if (commands.get(roomId) === pending) commands.delete(roomId);
       }
     };
-    // The existing pipeline forwards handler results verbatim to the acknowledgement.
-    const on = pipe.on as unknown as (event: 'room:preview:set', level: 'host', handler: typeof command,
-      limit: typeof allow) => void;
-    on('room:preview:set', 'host', command, allow);
+    pipe.on('room:preview:set', 'host', command, allow);
   }
 
   return {

@@ -24,6 +24,7 @@ type RoomInput = {
 
 export function createRoomService({
   repo,
+  media,
   hasPass,
   identity,
   sessions,
@@ -33,7 +34,7 @@ export function createRoomService({
   const listed = createListed({ identity });
   const { entrant, decideEntry, admitMember, authorize, readAccess, recheckSocketMember,
     requireSocketMember } = createEntry({ repo, hasPass, identity, sessions, groups });
-  const { createInvite, revokeInvite, getAccess, changeMember } = createMembers({ repo, identity, sessions, authorize });
+  const { createInvite, revokeInvite, getAccess, changeMember } = createMembers({ repo, identity, sessions, authorize, media });
   const { archiveRoom, showGroupRoom, openGroupRoom, groupRoom } =
     createGroupRooms({ repo, sessions, groups, announceClosed, listed });
   async function getRoomLobby(userId: string, query: RoomsQuery = { page: 1 }) {

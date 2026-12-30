@@ -20,6 +20,7 @@ export interface MediaProvider {
     canSubscribe: boolean;
     sources: readonly MediaSource[];
   }): Promise<void>;
+  roomExists(room: string): Promise<boolean>;
   listParticipants(room: string): Promise<MediaParticipant[]>;
   removeParticipant(room: string, identity: string): Promise<void>;
   deleteRoom(room: string): Promise<void>;

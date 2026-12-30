@@ -4,11 +4,11 @@ import type { Participant, RoomSnapshot, ServerToClientEvents, StudyPresence } f
 import { AppError, type Pipeline } from '../../../platform/pipeline.ts';
 import type { RoomSocket, RoomServer } from '../../../platform/socket.ts';
 import type { Departure, QuestionPorts, SessionService } from '../services/service.ts';
+import type { MediaAccess } from '../../media/index.ts';
 import type { Access } from '../../rooms/index.ts';
 import { defaultAvatarUrl } from '../../identity/index.ts';
 import type { createGoalService } from '../services/goals.ts';
 import type { createPomodoroService } from '../services/pomodoro.ts';
-import { registerSignaling } from './signaling.socket.ts';
 import { groupTiles } from '../policies/tiles.ts';
 import { createWatchHandlers, type RoomVisit } from './watch.socket.ts';
 import type { createAdmission } from '../services/admission.ts';
@@ -25,7 +25,7 @@ type HandlerDeps = {
 function clearRoom(socket: RoomSocket) {
   if (socket.data.roomId) void socket.leave(socket.data.roomId);
   Object.assign(socket.data, {
-    roomId: null, sessionId: null, isLurker: false, passViewer: false, participant: undefined, ready: false,
+    roomId: null, sessionId: null, isLurker: false, passViewer: false, participant: undefined, ready: false, roomVisit: undefined,
   });
 }
 
@@ -39,7 +39,8 @@ export function createSocketHandlers(
     Partial<ReturnType<typeof createGoalService>> & Partial<Pick<SessionService, 'confirm' | 'leave' | 'roster' | 'messages' | 'controls'>>,
   pomodoro: HandlerDeps['pomodoro'], logger?: Logger,
   watchDeps?: Pick<Parameters<typeof createWatchHandlers>[0], 'preview' | 'profiles' | 'revoked'> &
-    { claim: ReturnType<typeof createAdmission> },
+    { claim: ReturnType<typeof createAdmission>;
+      media?: Pick<MediaAccess, 'onTabLeft' | 'userLeft' | 'preview' | 'previewPending' | 'markPreview' | 'close'> },
 ) {
   const visits = new WeakMap<RoomSocket, RoomVisit>();
   const watchTraces = new WeakSet<RoomSocket>();
@@ -65,6 +66,7 @@ export function createSocketHandlers(
   function detach(socket: RoomSocket, release = true) {
     const roomId = socket.data.roomId;
     const visit = visits.get(socket);
+    watchDeps?.media?.onTabLeft(socket);
     if (roomId) watch?.forget(socket, roomId);
     visits.delete(socket);
     clearRoom(socket);
@@ -144,6 +146,8 @@ export function createSocketHandlers(
   }
 
   function announce(roomId: string, closed: Departure) {
+    if (closed.ended) watchDeps?.media?.close(roomId, closed.sessionId);
+    for (const userId of closed.users) watchDeps?.media?.userLeft(roomId, userId);
     if (closed.ended && closed.sessionId) io.to(roomId).emit('session:ended', { roomId, sessionId: closed.sessionId });
     for (const userId of closed.users) io.to(roomId).emit('participant:left', { roomId, userId });
     if (closed.timerEnded) io.to(roomId).emit('pomodoro:ended', { roomId, ...closed.timerEnded });
@@ -151,6 +155,7 @@ export function createSocketHandlers(
   }
 
   function announceClosed(roomId: string, closedByUserId: string | null, closed: Departure) {
+    watchDeps?.media?.close(roomId);
     if (closed.timerEnded?.cycleType)
       io.to(roomId).emit('pomodoro:ended', { roomId, cycleType: closed.timerEnded.cycleType });
     io.to(roomId).emit('room:closed', {
@@ -169,6 +174,7 @@ export function createSocketHandlers(
   }
 
   function removeSockets(roomId: string, userId: string, reason: 'kicked' | 'banned' | 'left_group' | null, closed: Departure) {
+    watchDeps?.media?.userLeft(roomId, userId);
     const before = viewers(roomId);
     const removed: string[] = [];
     for (const socket of new Set([...members(roomId), ...pending(roomId)])) {
@@ -222,7 +228,7 @@ export function createSocketHandlers(
     pipe.disconnect(() => leave(socket, true));
     watch?.register(socket, pipe);
 
-    pipe.on('room:join', 'viewer', async ({ roomId, mediaState, lurk = false, status, studyPresence, inviteCode }, { user }) => {
+    pipe.on('room:join', 'viewer', async ({ roomId, lurk = false, status, studyPresence, inviteCode }, { user }) => {
       if (lurk || socket.data.isLurker) watchTraces.add(socket);
       else watchTraces.delete(socket);
       const repeated = socket.data.ready;
@@ -231,6 +237,7 @@ export function createSocketHandlers(
       const existing = visits.get(socket);
       const visit = existing ?? { release: watchDeps?.claim(user.id, roomId, lurk) ?? (() => {}) };
       visits.set(socket, visit);
+      socket.data.roomVisit = visit;
       visit.inviteCode = inviteCode;
       const ensureVisit = (expectedRoom: string | null = roomId) => {
         if (!socket.connected || socket.data.revoked || visits.get(socket) !== visit ||
@@ -275,8 +282,8 @@ export function createSocketHandlers(
           socket.data.participant ??= {
             socketId: socket.id, userId: user.id, username: user.username, displayName: user.display_name,
             avatarUrl: user.avatar_url || defaultAvatarUrl(user.id), headline: user.headline, level: user.level,
-            isMicOn: !!mediaState?.isMicOn, isCameraOn: !!mediaState?.isCameraOn,
-            isScreenSharing: !!mediaState?.isScreenSharing, status: 'reading',
+            isMicOn: false, isCameraOn: false,
+            isScreenSharing: false, status: 'reading',
           };
           let confirmed = await sessions.confirm!(roomId, user.id, entry.sessionId!);
           ensureVisit();
@@ -435,20 +442,7 @@ export function createSocketHandlers(
       io.to(roomId).emit('participant:status', { roomId, socketId: socket.id, userId: user.id, status: legacyStatus });
       await memberChanged(roomId, user.id);
     });
-    pipe.on('participant:media', 'member', async ({ isMicOn, isCameraOn }, { roomId, user }) => {
-      const participant = socket.data.participant!;
-      Object.assign(participant, { isMicOn, isCameraOn });
-      io.to(roomId).emit('participant:media', { roomId, participant });
-      await memberChanged(roomId, user.id);
-    });
-    pipe.on('participant:screen-share', 'member', async ({ isScreenSharing }, { roomId, user }) => {
-      const participant = socket.data.participant!;
-      participant.isScreenSharing = isScreenSharing;
-      io.to(roomId).emit('participant:screen-share', { roomId, participant });
-      await memberChanged(roomId, user.id);
-    });
     registerPomodoro({ pipe, io, pomodoro });
-    registerSignaling(socket, pipe);
   }
 
   function setStatus(roomId: string, userId: string, status: Participant['status'],
@@ -467,6 +461,9 @@ export function createSocketHandlers(
   }
 
   return {
+    confirmWatchPreview(roomId: string) {
+      void updateWatch(roomId)?.catch(error => logger?.error({ err: describeError(error) }, '[room:watch]'));
+    },
     registerSocket, watching, visible, announce, removeSockets, announceClosed, controller, refreshAll,
     reconcileWatch: updateWatch,
     isWatchTrace: (socket: RoomSocket) => watchTraces.has(socket),

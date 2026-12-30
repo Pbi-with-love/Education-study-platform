@@ -46,6 +46,8 @@ export type ErrorCode =
   | 'NOT_YOUR_POST'
   | 'POST_CHANGED'
   | 'PEER_NOT_FOUND'
+  | 'MEDIA_IN_USE'
+  | 'MEDIA_UNAVAILABLE'
   | 'INVALID_STATE'
   | 'RATE_LIMITED'
   | 'GROUP_NOT_FOUND'

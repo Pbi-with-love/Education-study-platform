@@ -1,4 +1,4 @@
-import { randomInt } from 'node:crypto';
+import { randomInt, randomUUID } from 'node:crypto';
 import { createIdentityModule } from '../modules/identity/index.ts';
 import { createGroupsModule } from '../modules/groups/index.ts';
 import { canSend, createRoomsModule, type Access } from '../modules/rooms/index.ts';
@@ -8,6 +8,8 @@ import { createAdminModule, hasPass, exportData as moderation } from '../modules
 import { createProgressModule } from '../modules/progress/index.ts';
 import { createNotificationsModule } from '../modules/notifications/index.ts';
 import { createSocialModule, exportSocial } from '../modules/social/index.ts';
+import { createMediaAccess, createMediaRepository, createConfiguredLiveKitProvider,
+  type CheckMediaAccess, type MediaProvider } from '../modules/media/index.ts';
 import { mergeHandlers } from './mergeHandlers.ts';
 import type { config as settings } from '../platform/config.ts';
 import { createPool, probe } from '../platform/db.ts';
@@ -17,13 +19,32 @@ import { AppError, createPipeline } from '../platform/pipeline.ts';
 import { createEmitToUsers, createSocketServer } from '../platform/socket.ts';
 import { createTicker } from '../platform/ticker.ts';
 import { createLogger, type DestinationStream } from '../platform/logger.ts';
+import { slidingWindow } from '../platform/limiter.ts';
 import { createApp } from './app.ts';
 
-export function createContainer(config: typeof settings, stream?: DestinationStream, chance: (max: number) => number = randomInt) {
+export function createContainer(config: typeof settings, stream?: DestinationStream, chance: (max: number) => number = randomInt,
+  provider: MediaProvider | undefined = createConfiguredLiveKitProvider(config.media)) {
   const logger = createLogger({ level: config.logLevel, stream });
   const { corsOrigin } = config;
   const pool = createPool(config.databaseUrl, config.nodeEnv === 'production', logger);
   const ensureRedis = createRedis(config.redisUrl, logger);
+  const checkMediaAccess: CheckMediaAccess = async (socket, roomId, tx) => {
+    const { user, isLurker, sessionId } = socket.data;
+    const { room, passViewer } = await rooms.requireSocketMember(roomId, user.id, tx, !!isLurker);
+    if (passViewer || (isLurker && (room.visibility !== 'public' || room.preview_enabled === false)))
+      throw new AppError('READ_ONLY');
+    const active = await sessions.lockCurrentSession(roomId, tx);
+    if (!active || active !== sessionId || (!isLurker && !(await sessions.places(roomId, user.id, tx)).inside))
+      throw new AppError('NOT_IN_ROOM');
+    const role = isLurker ? 'watch' : (await rooms.memberRoles([roomId], tx)).get(roomId)?.get(user.id);
+    if (!role) throw new AppError('NOT_IN_ROOM');
+    return { sessionId: active, role, revision: room.preview_revision ?? 0 };
+  };
+  const media = createMediaAccess({
+    repo: createMediaRepository(pool), provider, checkAccess: checkMediaAccess,
+    now: Date.now, newId: randomUUID,
+    previewConfirmed: (roomId) => sessions.confirmWatchPreview(roomId),
+  });
   function disconnectUser(userId: string) {
     for (const socket of io.sockets.sockets.values()) {
       if (socket.data.user.id !== userId) continue;
@@ -71,6 +92,7 @@ export function createContainer(config: typeof settings, stream?: DestinationStr
     notify: (userIds, groupId) => emitToUsers(userIds, 'group:changed', { groupId }) });
   const rooms = createRoomsModule({
     pool,
+    media,
     identity,
     groups,
     hasPass: (userId,roomId,tx) => hasPass(userId,roomId,tx ?? pool),
@@ -90,7 +112,7 @@ export function createContainer(config: typeof settings, stream?: DestinationStr
     },
     announceClosed: (id, userId, closed) => sessions.announceClosed(id, userId, closed),
   });
-  const sessions = createSessionsModule({ logger,
+  const sessions = createSessionsModule({ logger, media,
     pool,
     io,
     rooms,
@@ -117,10 +139,12 @@ export function createContainer(config: typeof settings, stream?: DestinationStr
   ticker.add('timer', 1000, sessions.timer);
   ticker.add('attendance', 10_000, sessions.attendance);
   ticker.add('watch', 1000, sessions.refreshWatch);
+  ticker.add('media', 1000, media.reconcile);
   ticker.add('events', 1000, async () => {
     await processEvents(pool, logger, eventHandlers);
     await notifications.deliverBoard();
   });
+  const allowMedia = slidingWindow(20, 10_000);
   const queues = new Set<() => Promise<void>>();
   io.on('connection', (socket) => {
     const check = rooms.roleGuard(socket);
@@ -134,6 +158,9 @@ export function createContainer(config: typeof settings, stream?: DestinationStr
       const code = canSend(level, { isHost: false, isLurker: false, isController });
       if (code) throw new AppError(code, 'Someone else controls the room right now.', 403);
     }, socketLogger);
+    pipe.on('media:join', 'viewer', (input) => media.join(socket, input), allowMedia);
+    pipe.on('media:leave', 'viewer', (input) => media.leave(socket, input), allowMedia);
+    socket.once('disconnecting', () => media.onTabLeft(socket));
     rooms.registerSocket(pipe);
     sessions.registerSocket(socket, pipe);
     discussion.registerSocket(pipe);
@@ -167,6 +194,7 @@ export function createContainer(config: typeof settings, stream?: DestinationStr
       await Promise.all([...queues].map((drain) => drain()));
     },
     async closeStores() {
+      await media.drain();
       await identity.close();
       await pool.end();
       await ensureRedis.close?.();
