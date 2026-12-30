@@ -23,10 +23,6 @@ test('every command enforces payload, room and role before effects', async () =>
     messageId: await message(ids.roomId, ids.sessionId),
     reaction: '🔥',
   } as const;
-  const target = { ...room, targetSocketId: host.id! };
-  const offer = { ...target, description: { type: 'offer' } } as const;
-  const answer = { ...target, description: { type: 'answer' } } as const;
-  const ice = { ...target, candidate: {} };
   const rows = {
     'room:join': [ids, 'viewer'],
     'goal:set': [{ ...room, goals: [{ text: 'a' }] }, 'member'],
@@ -39,8 +35,6 @@ test('every command enforces payload, room and role before effects', async () =>
     'pomodoro:resume': [room, 'controller'],
     'pomodoro:cancel': [room, 'controller'],
     'participant:status': [{ ...room, status: 'coding' }, 'member'],
-    'participant:media': [{ ...room, isMicOn: true, isCameraOn: false }, 'member'],
-    'participant:screen-share': [{ ...room, isScreenSharing: true }, 'member'],
     'question:ask': [{ ...room, body: 'q', isAnonymous: true }, 'member'],
     'question:vote': [{ ...room, questionId: crypto.randomUUID() as string, vote: true }, 'member'],
     'chat:send': [{ ...ids, body: 'hi', questionId: crypto.randomUUID() as string }, 'member'],
@@ -49,13 +43,9 @@ test('every command enforces payload, room and role before effects', async () =>
     'question:delete': [{ ...room, questionId: crypto.randomUUID() as string }, 'member'],
     'reaction:send': [reaction, 'member'],
     'reaction:remove': [reaction, 'member'],
-    'screen-share:offer': [offer, 'viewer'],
-    'screen-share:answer': [answer, 'viewer'],
-    'screen-share:ice-candidate': [ice, 'viewer'],
-    'webrtc:offer': [offer, 'viewer'],
-    'webrtc:answer': [answer, 'viewer'],
-    'webrtc:ice-candidate': [ice, 'viewer'],
     'room:leave': [room, 'viewer'],
+    'media:join': [{ ...room, requestId: crypto.randomUUID() }, 'viewer'],
+    'media:leave': [{ ...room, requestId: crypto.randomUUID(), grantId: crypto.randomUUID(), mediaEpoch: 1 }, 'viewer'],
   } satisfies { [K in Event]: [Parameters<ClientToServerEvents[K]>[0], 'controller' | 'host' | 'member' | 'viewer'] };
   const events = Object.keys(rows) as Event[];
   expect(events.slice().sort()).toEqual(Object.keys(clientEventSchemas).sort());
@@ -122,8 +112,8 @@ test('every command enforces payload, room and role before effects', async () =>
     for (const event of Object.keys(rows) as Event[]) {
       const [payload, level] = rows[event];
       if (event === 'room:join' || level === 'controller' || level === 'host' || (lurk && level === 'member')) continue;
-      if (lurk && (event.startsWith('webrtc:') || event.startsWith('screen-share:'))) {
-        expect(await guest.timeout(2000).emitWithAck(event, payload)).toMatchObject({ code: 'READ_ONLY' });
+      if (event === 'media:join' || event === 'media:leave') {
+        expect((await guest.timeout(2000).emitWithAck(event, payload)).ok).toBe(false);
         continue;
       }
       expect(await guest.timeout(2000).emitWithAck(event, payload), event).toEqual(

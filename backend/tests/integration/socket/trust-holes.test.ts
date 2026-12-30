@@ -85,20 +85,6 @@ test('cross-room and deleted messages reject both reaction operations without mu
   expect(received).not.toHaveBeenCalled();
 });
 
-test('ordinary Watch cannot signal a seated peer and seats cannot signal Watch', async () => {
-  const { host, guest, ids } = await setup(false);
-  await guest.timeout(2000).emitWithAck('room:join', { ...ids, lurk: true });
-  const received = vi.fn();
-  host.on('webrtc:offer', received);
-  guest.on('webrtc:offer', received);
-  const offer = { ...ids, description: { type: 'offer' } };
-  expect(await guest.timeout(2000).emitWithAck('webrtc:offer', { ...offer, targetSocketId: host.id }))
-    .toMatchObject({ code: 'READ_ONLY' });
-  expect(await host.timeout(2000).emitWithAck('webrtc:offer', { ...offer, targetSocketId: guest.id }))
-    .toMatchObject({ code: 'PEER_NOT_FOUND' });
-  expect(received).not.toHaveBeenCalled();
-});
-
 test('join queues status immediately, malformed fire-and-forget events do not break it', async () => {
   const { host, guest, ids } = await setup(false);
   const seen = waitFor(host, 'participant:status');

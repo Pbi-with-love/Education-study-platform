@@ -45,7 +45,7 @@ test('snapshot equals ack and contains the last 50 messages with reactions', asy
     reactions: [{ userId: owner.user.id, username: owner.user.username, reaction: '🔥' }] });
 });
 
-test('one tile follows newest media, shared status and committed role changes', async () => {
+test('one tile follows newest tab, shared status and committed role changes', async () => {
   const { owner, host, guest, member, ids, path } = await fixture();
   const joined = waitFor(host, 'participant:joined');
   const self = vi.fn();
@@ -59,11 +59,9 @@ test('one tile follows newest media, shared status and committed role changes', 
   const { data } = await ask(tab, 'room:join', { ...ids, mediaState: { isMicOn: true } });
   expect(data.participants).toHaveLength(2);
   expect((await legacy).participants).toEqual([expect.objectContaining({ socketId: host.id })]);
-  expect(await updated).toMatchObject({ participant: { socketId: tab.id, isMicOn: true, status: 'stuck' } });
+  expect(await updated).toMatchObject({ participant: { socketId: tab.id, isMicOn: false, status: 'stuck' } });
   for (const [event, change] of [
     ['participant:status', { status: 'coding' }],
-    ['participant:media', { isMicOn: false, isCameraOn: true }],
-    ['participant:screen-share', { isScreenSharing: true }],
   ] as const) {
     const next = waitFor(host, 'participant:updated');
     await ask(tab, event, { ...ids, ...change });
