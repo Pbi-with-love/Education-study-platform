@@ -15,24 +15,19 @@ vi.mock('../../src/features/room/media/livekitAdapter', async (importOriginal) =
 
 import { setAccessToken } from '../../src/lib/http';
 import {
-  answerJoin,
   emit,
   endTimer,
   enterRoom,
   installAppStub,
-  renderAt,
-  ROOM_PATH,
   runningTimer,
   sendTimer,
   sent,
 } from '../helpers/app';
-import { enterThroughPreview } from '../helpers/entry';
 import { fixtureOtherLiveParticipant, fixtureSelfLiveParticipant } from '../helpers/fixtures';
 import { mockMedia } from '../helpers/media';
 
 const LOCKED = 'Chat opens in the next phase or in a break.';
 const BREAK_OPEN = 'Break. Chat is open.';
-const LIMIT = '4 cameras are already on. Try again when someone turns theirs off.';
 
 const chatInput = () => screen.queryByPlaceholderText('Send a message...');
 const cameraPeople = (count: number): LiveParticipant[] => [
