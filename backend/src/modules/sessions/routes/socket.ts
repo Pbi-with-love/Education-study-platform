@@ -391,7 +391,7 @@ export function createSocketHandlers(
         }
       } catch (error) {
         // The disconnect command follows queued writes from an already admitted seated tab.
-        const draining = repeated && !lurk && !socket.connected && !socket.data.revoked;
+        const draining = socket.data.ready && !lurk && !socket.connected && !socket.data.revoked;
         if (visits.get(socket) === visit && !draining) {
           const wasReady = socket.data.ready;
           const before = wasReady ? viewers(roomId) : 0;
