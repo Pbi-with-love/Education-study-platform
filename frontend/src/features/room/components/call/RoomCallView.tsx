@@ -381,7 +381,7 @@ export const RoomCallView: React.FC<RoomCallViewProps> = ({
     <>
       {activeLayout === 'desktop' ? (
         <div
-          className={`h-full min-h-0 grid grid-cols-1 grid-rows-[minmax(0,1fr)_auto] xl:grid-rows-1 ${
+          className={`h-full min-h-0 grid grid-cols-1 grid-rows-[minmax(24rem,1fr)_auto] max-lg:overflow-y-auto lg:grid-rows-[minmax(0,1fr)_auto] xl:grid-rows-1 ${
             isCallColumnFolded
               ? 'xl:grid-cols-[minmax(0,1fr)_72px]'
               : 'xl:grid-cols-[minmax(0,1fr)_304px]'
@@ -433,7 +433,7 @@ export const RoomCallView: React.FC<RoomCallViewProps> = ({
               </div>
             </header>
 
-            <div className="flex-1 min-h-0 overflow-hidden flex flex-col">{studyArea}</div>
+            <div className="flex-1 min-h-46 overflow-hidden flex flex-col lg:min-h-0">{studyArea}</div>
 
             {renderStopSharingBanner(false)}
 
