@@ -892,7 +892,7 @@ export function createMediaAccess({ repo, provider, checkAccess, previewConfirme
     },
     async drain() {
       await Promise.all([...boards.values()].flatMap(board => [
-        board.pass, board.rotation, ...[...board.grants].map(grant => grant.cleaning),
+        board.nextPass ?? board.pass, board.rotation, ...[...board.grants].map(grant => grant.cleaning),
       ]));
     },
     async reconcile() {
