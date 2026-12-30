@@ -5,8 +5,9 @@ Topic: Education Online
 ## Astra coordination · 2026-12-30
 Team B took over run_d6e52568640b at 04:47 Helsinki. Use `gpt-6.3-astra` with `medium` effort only for all Astra roles on both teams, including lead, specs and reviews. Other models retain their assigned effort.
 
-Current Team B state at 05:16 Helsinki. This supersedes older task snapshots below.
-- 083 merged locally as ab44cab in /private/tmp/nexus082.DYRg22 after fresh Astra medium PASS msg_902230d5699b on 7f38d36 (21 backend and 136 contract tests, lint and typechecks). Terra 148/148, Sol 1422/1422, frozen d3ae0bc. Evidence /private/tmp/nexus083-departure-report.md. Redis 16383 stopped. Contract marked implemented. Hook lists only unrelated 048 notes consent. Combined suites for 083 + 084A + 085A pending. No 082 retry or 084B.
+Current Team B state at 05:35 Helsinki. This supersedes older task snapshots below.
+- 083 merged locally as ab44cab in /private/tmp/nexus082.DYRg22 after fresh Astra medium PASS msg_902230d5699b on 7f38d36 (21 backend and 136 contract tests, lint and typechecks). Terra 148/148, Sol 1422/1422, frozen d3ae0bc. Evidence /private/tmp/nexus083-departure-report.md. Redis 16383 stopped. Contract marked implemented. Hook lists only unrelated 048 notes consent. No 082 retry or 084B.
+- Combined aa84f2c msg_b3e6de52ae3d /private/tmp/nexus-sol-aa84.X3bwll passed 1455 backend, 136 contracts and 1736 FE units. BE and contracts typecheck passed. Lead linked existing lockfile-matched ESLint and typescript-eslint from ghostshark into ignored clone node_modules. All lint passed in lead-lint.log. FE typecheck has three TS2739 errors on missing RoomSnapshot preview fields. Neon ctx_9e91168296a8 task_d07945e6ca4c in ../r3-083-snapshot-fixtures owns only the three fixture literals on 7f38d36 (identical FE and contracts to aa84f2c). Fresh Astra medium PASS required before merge.
 - 087A Neon xhigh resumed task_27012b6fc245 ctx_79f61f17bc2e in ../087a-fe-call-view on 5c373c3. Await evidence. HEAVY_ALONE=1 globally. Controller handles quota and compact. Team B could not reach Dot through Desktop controls, so lead checked the logs directly.
 
 Both Team leads delegate read-only log summaries and research to Dot via existing ChatGPT Desktop, validate evidence and keep the 8% handoff rule. Check Orca workers before resuming.
