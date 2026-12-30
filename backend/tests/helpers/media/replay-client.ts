@@ -43,10 +43,13 @@ export async function inboundPayload(page: Page) {
   return page.evaluate(async () => {
     const { receivers, inboundTrackIds, unattributedRtp } = await window.fixtureInbound.sample();
     const known = new Set(receivers.map(({ track }) => track.id));
+    const measured = new Set(receivers.filter(({ history }) => history.bytes !== null).map(({ track }) => track));
     return {
       bytes: receivers.reduce((sum, { history }) => sum + (history.bytes ?? 0), 0),
-      // Inbound RTP that no receiver explains can never count as zero.
-      uncounted: inboundTrackIds.filter((id) => !known.has(id)).length + Number(unattributedRtp),
+      subscriptions: window.subscribedTracks.length,
+      // Unexplained RTP, or a subscribed track without a byte counter, can never count as zero.
+      uncounted: inboundTrackIds.filter((id) => !known.has(id)).length + Number(unattributedRtp)
+        + window.subscribedTracks.filter((track) => !measured.has(track)).length,
     };
   });
 }

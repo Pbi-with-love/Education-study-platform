@@ -20,6 +20,7 @@ declare global {
   interface Window {
     LivekitClient: typeof import('livekit-client');
     watchProofRoom: Room;
+    subscribedTracks: MediaStreamTrack[];
     sampleWatchProof: () => Promise<ReceiverEvidence>;
     publishSyntheticProofMedia: (sources: SyntheticSource[], restarted?: boolean) => Promise<Partial<Record<SyntheticSource, string>>>;
     stopSyntheticScreen: () => Promise<void>;
@@ -32,6 +33,7 @@ export function setupWatchProofBrowser() {
   setLogLevel('silent');
   const room = new Room();
   window.watchProofRoom = room;
+  window.subscribedTracks = [];
   const sources = {
     microphone: Track.Source.Microphone,
     camera: Track.Source.Camera,
@@ -52,6 +54,7 @@ export function setupWatchProofBrowser() {
   room.on(RoomEvent.TrackUnsubscribed, (track) => window.fixtureInbound.retire(track.mediaStreamTrack));
 
   room.on(RoomEvent.TrackSubscribed, (track, publication) => {
+    window.subscribedTracks.push(track.mediaStreamTrack);
     const key = keys.find((candidate) => sources[candidate] === publication.source);
     if (!key) return;
     const priorSource = tracks.get(track.mediaStreamTrack);

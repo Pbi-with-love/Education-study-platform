@@ -192,6 +192,8 @@ export async function runCancelledGrant(mode: 'compensate' | 'remove on cancel' 
     const screen = await av.provision(`screen-${randomUUID()}`);
     if (mode !== 'retire room on cancel') await publishers(av, screen);
     const results: { bytes: number; uncounted: number; canSubscribe: boolean; present: boolean }[] = [];
+    let applied = 0;
+    let subscribed = 0;
     for (let trial = 0; trial < trials; trial++) {
       const identity = `caller-${trial}`;
       let room = av;
@@ -211,7 +213,11 @@ export async function runCancelledGrant(mode: 'compensate' | 'remove on cancel' 
           if (mode === 'remove on cancel') removal = service.removeParticipant(name, identity);
           if (mode === 'retire room on cancel') removal = service.deleteRoom(name);
           // The removal may win, in which case the SFU has no participant left to enable.
-          await update.catch((error: unknown) => { if (mode === 'compensate') throw error; });
+          try {
+            if ((await update).permission?.canSubscribe) applied += 1;
+          } catch (error) {
+            if (mode === 'compensate') throw error;
+          }
           await setTimeout(recheckMs);
         },
         async () => {
@@ -220,12 +226,20 @@ export async function runCancelledGrant(mode: 'compensate' | 'remove on cancel' 
       );
       await removal;
       await setTimeout(1000);
-      const { bytes, uncounted } = await inboundPayload(page);
+      const { bytes, uncounted: unmeasured, subscriptions } = await inboundPayload(page);
+      subscribed += subscriptions;
+      // After a removal the counters may be gone, so any subscription at all fails the trial.
+      const uncounted = mode === 'compensate' ? unmeasured : unmeasured + subscriptions;
       const participant = (await service.listParticipants(name).catch((error: { status?: number }) => {
         if (error.status === 404) return [];
         throw error;
       })).find((entry) => entry.identity === identity);
       results.push({ bytes, uncounted, canSubscribe: participant?.permission?.canSubscribe ?? false, present: !!participant });
+    }
+    console.info('Cancelled grant controls', { mode, recheckMs, trials, applied, subscribed });
+    if (applied === 0) throw new Error('The SFU never applied the grant, so nothing was cancelled in flight');
+    if (mode === 'compensate' && recheckMs >= 300 && subscribed === 0) {
+      throw new Error('The slow recheck never opened a subscription, so the control is missing');
     }
     return results;
   });
