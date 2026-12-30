@@ -3,6 +3,10 @@
 Topic: Education Online
 
 ## Astra coordination · 2026-12-30
+Team A quota checkpoint 04:46 Helsinki. Both workers stopped by coordinator mid-turn. Team B resume BOTH via orca orchestration worker-start --environment local --task ID --retry-of DISPATCH --worktree path:ABS --agent AGENT --model MODEL. Check stale heavy locks and local test resources first. No PASS or merge yet.
+- ../083-be-watch task_8a9f13319db4 ctx_e78177ad0332 codex gpt-6.2-sol medium. Red d3ae0bc frozen. Preserve dirty socket.ts fix, verify from scratch then Terra then fresh Astra. Local postgres://camlynh@127.0.0.1:5432/education_online_test_083 and redis://127.0.0.1:16383/6 only. Opus review cycle authorized.
+- ../087a-fe-call-view task_27012b6fc245 ctx_932b90c0b464 antigravity gemini-4-neon-xhigh (use full model id without effort flag). Clean 5c373c3 dependencies copied. Dot checked references and 1414/1414 previous log. Use Dot for log summaries on both teams. HEAVY_ALONE=1 globally. Controller handles compact and account switch.
+
 Both Team leads delegate read-only log summaries and research to Dot via existing ChatGPT Desktop, validate evidence and keep the 8% handoff rule. Check Orca workers before resuming.
 087A approved in parallel with 083. Neon xhigh leads isolated call UI with Hydrogen, fixture only. 087 integration requires 086 and 087A. Step 0 approved, step 1 pending.
 083 Opus 5.6 high msg_7d1d207a2ae0 reproduced Watch disconnect and proposed three conditions in socket.ts. Report /private/tmp/claude-501/s/462784898426/scratchpad/083-diagnosis.md. Sol to verify, preserve seated behavior and add separate red regression. 084 must revoke media on normal departure. Post-Opus failures 0/2.
