@@ -1,6 +1,10 @@
 # Architecture
 Owner: Opus. `shipper` updates it at Ship.
 
+## R3 hall overlay (088C)
+
+The standalone overlay in `frontend/src/features/hall-overlay/` supports discovery, friends, list and table preview. The fixture in `frontend/tests/fixtures/088C/` supplies mock state. Application wiring and live data remain pending.
+
 ## R3 avatar editor (088B)
 
 The standalone editor in `frontend/src/features/hall-avatar/` previews the shared hall assets in 3D with a static fallback. The fixture in `frontend/tests/fixtures/088B/` exercises editing and saving. Application wiring remains with 088D.
