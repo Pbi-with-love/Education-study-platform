@@ -1,6 +1,10 @@
 # Architecture
 Owner: Opus. `shipper` updates it at Ship.
 
+## R3 avatar editor (088B)
+
+The standalone editor in `frontend/src/features/hall-avatar/` previews the shared hall assets in 3D with a static fallback. The fixture in `frontend/tests/fixtures/088B/` exercises editing and saving. Application wiring remains with 088D.
+
 ## R3 reading hall (088A)
 
 The standalone React scene in `frontend/src/features/hall/` loads Three.js r188 lazily and uses the Blender assets in `frontend/public/hall/`. The fixture at `frontend/tests/fixtures/088A/` uses a local layout. The application still opens the existing 2D room. Spec 088D owns integration.
