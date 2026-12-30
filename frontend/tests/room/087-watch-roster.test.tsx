@@ -37,13 +37,13 @@ function createRosterTrackingAdapter(kind: LiveKitConnectionKind): MediaRoomConn
   adapters.push(record);
 
   const permissions: MediaLocalPermissions = { canSubscribe: true, canPublish: false };
-  const hostCameraPub: MediaRemoteTrackPublication = {
-    identity: 'user-2',
-    publicationSid: 'pub-cam-user-2',
+  let hostCameraPub: MediaRemoteTrackPublication = {
+    participantIdentity: 'user-2',
+    trackSid: 'pub-cam-user-2',
     kind: 'video',
     source: 'camera',
-    subscribed: false,
-    track: null,
+    isSubscribed: false,
+    mediaStreamTrack: null,
   };
 
   function emit<K extends keyof MediaRoomEventMap>(
@@ -72,10 +72,17 @@ function createRosterTrackingAdapter(kind: LiveKitConnectionKind): MediaRoomConn
     async unpublishAllLocalTracks() {},
     setSubscribed(identity, publicationSid, subscribed) {
       record.subscribed.push({ identity, publicationSid, subscribed });
-      if (subscribed && identity === hostCameraPub.identity && publicationSid === hostCameraPub.publicationSid) {
-        hostCameraPub.subscribed = true;
-        hostCameraPub.track = createFakeVideoTrack(`track-${adapters.length}`);
-        emit('trackSubscribed', { ...hostCameraPub });
+      if (
+        subscribed &&
+        identity === hostCameraPub.participantIdentity &&
+        publicationSid === hostCameraPub.trackSid
+      ) {
+        hostCameraPub = {
+          ...hostCameraPub,
+          isSubscribed: true,
+          mediaStreamTrack: createFakeVideoTrack(`track-${adapters.length}`),
+        };
+        emit('trackSubscribed', hostCameraPub);
       }
     },
     getRemotePublications(): readonly MediaRemoteTrackPublication[] {
