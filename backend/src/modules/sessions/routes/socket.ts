@@ -57,7 +57,9 @@ export function createSocketHandlers(
   });
 
   function pending(roomId: string) {
-    return [...registering.values()].filter(entry => entry.roomId === roomId).map(entry => entry.socket);
+    return [...registering.values()]
+      .filter(entry => entry.roomId === roomId && !entry.socket.data.ready)
+      .map(entry => entry.socket);
   }
 
   function detach(socket: RoomSocket, release = true) {
@@ -190,8 +192,8 @@ export function createSocketHandlers(
   async function leave(socket: RoomSocket, drop: boolean) {
     const { roomId, sessionId, participant, user, ready } = socket.data;
     if (!roomId) return;
-    // Socket.IO already removed a disconnected socket from the adapter.
-    const before = drop && ready
+    // Include a ready tab already removed by Socket.IO, deduplicated by account.
+    const before = ready
       ? groupTiles([...tabs(roomId), participant ?? { userId: user.id }], [], new Map()).viewerCount
       : viewers(roomId);
     const release = detach(socket, drop);
@@ -390,8 +392,8 @@ export function createSocketHandlers(
           socket.offAnyOutgoing(changed);
         }
       } catch (error) {
-        // The disconnect command follows queued writes from an already admitted seated tab.
-        const draining = socket.data.ready && !lurk && !socket.connected && !socket.data.revoked;
+        // A ready disconnected Watch tab still needs its queued departure to publish the count.
+        const draining = socket.data.ready && !socket.connected && (lurk || !socket.data.revoked);
         if (visits.get(socket) === visit && !draining) {
           const wasReady = socket.data.ready;
           const before = wasReady ? viewers(roomId) : 0;
