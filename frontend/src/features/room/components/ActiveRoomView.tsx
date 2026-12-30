@@ -214,6 +214,56 @@ function mapCallError(errorCode: string | null | undefined): CallErrorView | nul
   }
 }
 
+type DeviceSourceKey = 'microphone' | 'camera' | 'screen_share';
+type DeviceErrorCode = 'denied' | 'busy' | 'unavailable';
+
+const DEVICE_ERROR_CONFIG: Record<
+  DeviceSourceKey,
+  {
+    source: 'mic' | 'camera' | 'screen';
+    messages: Record<DeviceErrorCode, string>;
+  }
+> = {
+  microphone: {
+    source: 'mic',
+    messages: {
+      denied: 'Microphone permission denied. Allow microphone access in your browser and try again.',
+      busy: 'Microphone is busy in another app. Close it and try again.',
+      unavailable: 'No microphone was found on this device.',
+    },
+  },
+  camera: {
+    source: 'camera',
+    messages: {
+      denied: 'Camera permission denied. Allow camera access in your browser and try again.',
+      busy: 'Camera is busy in another app. Close it and try again.',
+      unavailable: 'No camera was found on this device.',
+    },
+  },
+  screen_share: {
+    source: 'screen',
+    messages: {
+      denied: 'Screen sharing permission denied. Allow screen sharing in your browser and try again.',
+      busy: 'Screen sharing is currently busy. Please try again.',
+      unavailable: 'Screen sharing is unavailable on this browser.',
+    },
+  },
+};
+
+function mapDeviceError(
+  sources: Record<DeviceSourceKey, { errorCode: string | null }> | undefined,
+): CallErrorView | null {
+  if (!sources) return null;
+  for (const key of ['microphone', 'camera', 'screen_share'] as const) {
+    const errorCode = sources[key].errorCode;
+    if (errorCode === 'denied' || errorCode === 'busy' || errorCode === 'unavailable') {
+      const { source, messages } = DEVICE_ERROR_CONFIG[key];
+      return { message: messages[errorCode], retryable: false, source };
+    }
+  }
+  return null;
+}
+
 export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
   currentUser,
   room,
@@ -667,13 +717,19 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
     return 'idle';
   })();
 
+  const callError =
+    mapCallError(callState?.errorCode) ??
+    (!isLurking && callState?.status === 'connected'
+      ? mapDeviceError(callState.sources)
+      : null);
+
   const callView: CallLifecycleView = {
     status: mappedCallStatus,
     inCallCount: callState?.inCallCount ?? 0,
     audioPlaybackBlocked: callState?.audioPlaybackBlocked ?? false,
     pendingDisconnect: callState?.revocationPending ?? false,
     anotherTabActive: callState?.anotherTabActive ?? false,
-    error: mapCallError(callState?.errorCode),
+    error: callError,
   };
 
   const timerView: CallTimerView | null = pomodoroState
