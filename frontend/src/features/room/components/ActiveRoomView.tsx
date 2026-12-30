@@ -1,5 +1,6 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
+import { flushSync } from 'react-dom';
 import {
   MonitorSmartphone,
   Moon,
@@ -24,6 +25,7 @@ import type {
 } from '@nexus/contracts';
 import { Badge } from '../../../components/ui/badge';
 import { Button } from '../../../components/ui/button';
+import { Card, CardTitle } from '../../../components/ui/card';
 import {
   Dialog,
   DialogContent,
@@ -55,12 +57,14 @@ import {
   type MemberAction,
   type Role,
 } from '../state/moderation';
+import { buildGroupStatusSummary } from '../state/presence';
 import { openCount } from '../state/questions';
 import { isBreakLive, timerName } from '../state/rhythm';
 import { useLoggedVisit, useRoom, type CommandResult } from '../state/RoomProvider';
 import type { ConnectionState, OutboxMessage, RoomMessage } from '../state/roomReducer';
 import type { MobileTab, RoomParticipant, StudyPresence } from '../types';
 import { ChatPanel } from './ChatPanel';
+import { MobileNav } from './MobileNav';
 import { ParticipantsSidebar } from './ParticipantsSidebar';
 import { RoomDialogs, type RoomDialogState } from './RoomDialogs';
 import {
@@ -75,6 +79,8 @@ import {
   type SharedScreenView,
 } from './call';
 import { FocusSwitch } from './focus/FocusSwitch';
+import { PeopleToggle } from './focus/PeopleToggle';
+import { SideRail } from './focus/SideRail';
 import { GoalStrip } from './goals/GoalStrip';
 import { QuestionsPanel } from './questions/QuestionsPanel';
 
@@ -278,6 +284,7 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
     isOlderTab,
     focusEnabled,
     setFocusEnabled,
+    focusFolded,
     focusHolding,
     openPanel,
     myRole,
@@ -316,22 +323,51 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
   const [deepFocusConfirmOpen, setDeepFocusConfirmOpen] = useState(false);
   const [isPlanDialogOpen, setIsPlanDialogOpen] = useState(false);
   const [isCallColumnFolded, setIsCallColumnFolded] = useState(false);
-  const [studyTab, setStudyTab] = useState<'people' | 'chat' | 'questions'>(() =>
-    activeTab === 'people' || activeTab === 'questions' ? activeTab : 'chat',
+  const [peopleFolded, setPeopleFolded] = useState(false);
+  const [rightTab, setRightTab] = useState<'chat' | 'questions'>(() =>
+    activeTab === 'questions' ? 'questions' : 'chat',
   );
-  const roomTitleRef = useRef<HTMLDivElement | null>(null);
+  const roomTitleRef = useRef<HTMLHeadingElement | null>(null);
+  const moreButtonRef = useRef<HTMLButtonElement | null>(null);
   const peopleListRef = useRef<HTMLDivElement | null>(null);
   const chatListRef = useRef<HTMLDivElement | null>(null);
   const questionsListRef = useRef<HTMLDivElement | null>(null);
-  const studyTabsRef = useRef<HTMLDivElement | null>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const railRefs = useRef<Partial<Record<'chat' | 'questions', HTMLButtonElement | null>>>({});
+  const peopleCollapseBtnRef = useRef<HTMLButtonElement | null>(null);
+  const peopleExpandBtnRef = useRef<HTMLButtonElement | null>(null);
   const dialogOpenerRef = useRef<HTMLElement | null>(null);
   const dialogFallbackRef = useRef<HTMLElement | null>(null);
+  const viewRef = useRef({ activeTab, rightTab, onSelectMobileTab });
+  viewRef.current = { activeTab, rightTab, onSelectMobileTab };
 
   useEffect(() => {
-    if (activeTab === 'people' || activeTab === 'chat' || activeTab === 'questions') {
-      setStudyTab(activeTab);
+    setPeopleFolded(false);
+  }, [room.id]);
+
+  useEffect(() => {
+    if (activeTab === 'chat' || activeTab === 'questions') {
+      setRightTab(activeTab);
     }
   }, [activeTab]);
+
+  useLayoutEffect(() => {
+    if (!focusFolded) return;
+    const view = viewRef.current;
+    const panel = panelRef.current;
+    if (panel?.contains(document.activeElement)) {
+      railRefs.current[view.rightTab]?.focus();
+      // Below lg the rail is hidden and takes no focus: the Video button is the bar there.
+      if (panel.contains(document.activeElement)) {
+        document
+          .querySelector<HTMLElement>('nav[aria-label="Study room views"] [data-view="video"]')
+          ?.focus();
+      }
+    }
+    if (view.activeTab === 'chat' || view.activeTab === 'questions') {
+      view.onSelectMobileTab('video');
+    }
+  }, [focusFolded]);
 
   useEffect(() => {
     if (!setVisibleRemoteUsers) return;
@@ -353,8 +389,8 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
     }
   }, [autoOpenInvite, isStaff, onConsumeAutoOpenInvite, room.visibility]);
 
-  function restoreDialogFocus() {
-    if (dialogOpenerRef.current?.isConnected) {
+  function restoreDialogFocus(useFallback = false) {
+    if (!useFallback && dialogOpenerRef.current?.isConnected) {
       dialogOpenerRef.current.focus();
     } else if (dialogFallbackRef.current?.isConnected) {
       dialogFallbackRef.current.focus();
@@ -426,7 +462,7 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
     if (shouldClose) {
       setDialog(null);
       queueMicrotask(() => {
-        restoreDialogFocus();
+        restoreDialogFocus(true);
       });
     }
   }, [
@@ -565,26 +601,45 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
   const showGoalStrip = !isLurking && myGoals.length === 0 && !stripDismissed && !isGoalFormOpen;
   const openQuestionCount = focusHolding ? 0 : openCount(questions);
 
-  function handleOpenStudyPanel(tab: 'people' | 'chat' | 'questions'): void {
+  function handleSelectMobileTab(tab: MobileTab): void {
     if (tab === 'chat' || tab === 'questions') openPanel();
-    setStudyTab(tab);
+    if (tab === 'people') setPeopleFolded(false);
     onSelectMobileTab(tab);
-    queueMicrotask(() => {
-      studyTabsRef.current?.scrollIntoView({ block: 'nearest' });
+  }
+
+  function handleCollapsePeople(): void {
+    flushSync(() => {
+      setPeopleFolded(true);
+      if (activeTab === 'people') onSelectMobileTab('video');
     });
+    peopleExpandBtnRef.current?.focus();
+  }
+
+  function handleExpandPeople(): void {
+    flushSync(() => {
+      setPeopleFolded(false);
+    });
+    peopleCollapseBtnRef.current?.focus();
+  }
+
+  function handleOpenFromRail(tab: 'chat' | 'questions'): void {
+    flushSync(() => {
+      openPanel();
+      setRightTab(tab);
+    });
+    panelRef.current?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')?.focus();
   }
 
   function handleOpenGoalForm(): void {
+    setPeopleFolded(false);
     setIsGoalFormOpen(true);
     setGoalFormFocusKey((k) => k + 1);
-    setStudyTab('people');
     onSelectMobileTab('people');
   }
 
   function handleOpenQuestion(questionId: string): void {
-    setStudyTab('questions');
-    onSelectMobileTab('questions');
-    openPanel();
+    setRightTab('questions');
+    handleSelectMobileTab('questions');
     setExpandedQuestionIds((prev) =>
       prev.includes(questionId) ? prev : [...prev, questionId],
     );
@@ -767,12 +822,19 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
     {
       id: 'people',
       label: `People (${visibleCount})`,
-      onSelect: () => handleOpenStudyPanel('people'),
+      onSelect: () => {
+        setPeopleFolded(false);
+        onSelectMobileTab('people');
+      },
     },
     {
       id: 'questions',
       label: openQuestionCount > 0 ? `Questions (${openQuestionCount})` : 'Questions',
-      onSelect: () => handleOpenStudyPanel('questions'),
+      onSelect: () => {
+        openPanel();
+        setRightTab('questions');
+        onSelectMobileTab('questions');
+      },
     },
   ];
   if (isStaff || room.visibility === 'public') {
@@ -781,7 +843,7 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
       label: 'Invite',
       onSelect: () => {
         access.setActionError('');
-        dialogOpenerRef.current = null;
+        dialogOpenerRef.current = moreButtonRef.current;
         dialogFallbackRef.current = roomTitleRef.current;
         setDialog({ kind: 'invite' });
       },
@@ -793,7 +855,7 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
       label: 'Manage room',
       onSelect: () => {
         access.setActionError('');
-        dialogOpenerRef.current = null;
+        dialogOpenerRef.current = moreButtonRef.current;
         dialogFallbackRef.current = roomTitleRef.current;
         setDialog({ kind: 'manage' });
       },
@@ -824,11 +886,9 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
       : null;
 
   const studyArea = (
-    <div className="space-y-4">
-      <div ref={roomTitleRef} tabIndex={-1} className="sr-only" />
-
+    <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
       {isLoggedVisit && (
-        <p className="rounded-xl bg-surface-2 border border-line px-4 py-2 text-xs text-fg-muted">
+        <p className="shrink-0 bg-surface-2 border-b border-line px-4 lg:px-6 py-2 text-xs text-fg-muted">
           Admin visit. This entry is logged with your reason.
         </p>
       )}
@@ -839,7 +899,7 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
         aria-atomic="false"
         className={
           isReconnecting
-            ? 'rounded-xl bg-warning-tint border border-line px-4 py-2 text-xs font-bold text-warning flex items-center gap-2'
+            ? 'shrink-0 bg-warning-tint border-b border-line px-4 lg:px-6 py-2 text-xs font-bold text-warning flex items-center gap-2'
             : 'sr-only'
         }
       >
@@ -856,312 +916,365 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
         </div>
       </div>
 
-      {isOlderTab && (
-        <p
-          id="older-tab-line"
-          className="rounded-xl bg-surface-2 px-4 py-3 text-sm text-fg-muted flex items-center gap-3"
-        >
-          <MonitorSmartphone size={20} className="shrink-0" aria-hidden="true" />
-          Sound, mic and camera work in your other tab.
-        </p>
-      )}
-
-      {showGoalStrip && (
-        <GoalStrip
-          onSetGoals={handleOpenGoalForm}
-          onDismiss={() => setDismissedSessionId(sessionId)}
-        />
-      )}
-
-      {(canControl || roomPhase !== null || pomodoroState !== null) && (
-        <div className="rounded-2xl bg-surface-1 border border-line px-4 py-3 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-2 min-w-0">
-            {roomPhase === null ? (
-              <Badge variant="neutral">Chill room</Badge>
-            ) : canControl ? (
-              <div className="flex flex-wrap gap-1 bg-surface-2 p-1 rounded-xl">
-                {PHASES.map((ph) => (
-                  <button
-                    key={ph}
-                    type="button"
-                    aria-label={PHASE_NAMES[ph]}
-                    aria-pressed={roomPhase === ph}
-                    onClick={() => onSetPhase(ph)}
-                    className={`min-h-11 px-3 rounded-lg text-xs font-bold ${
-                      roomPhase === ph
-                        ? PHASE_COLORS[ph]
-                        : 'text-fg-muted hover:text-fg hover:bg-surface-3'
-                    }`}
-                  >
-                    <span className="inline-block lowercase first-letter:uppercase">{ph}</span>
-                  </button>
-                ))}
-              </div>
-            ) : (
-              <Badge
-                variant={
-                  roomPhase === 'PROBLEM' ? 'warning' : roomPhase === 'SOLUTION' ? 'success' : 'info'
-                }
-              >
-                <span className="inline-block lowercase first-letter:uppercase">{roomPhase}</span>
-              </Badge>
-            )}
-            {phaseDescription && (
-              <p className="text-xs text-fg-muted min-w-0">{phaseDescription}</p>
-            )}
-          </div>
-
-          <div className="flex items-center gap-2 shrink-0">
-            {canControl && pomodoroState && (
-              <>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  aria-label={pomodoroState.status === 'running' ? 'Pause Pomodoro' : 'Resume Pomodoro'}
-                  title={pomodoroState.status === 'running' ? 'Pause Pomodoro' : 'Resume Pomodoro'}
-                  onClick={onTogglePomodoro}
-                >
-                  {pomodoroState.status === 'running' ? <Pause size={18} /> : <Play size={18} />}
-                </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  aria-label="Cancel Pomodoro"
-                  title="Cancel Pomodoro"
-                  onClick={onCancelPomodoro}
-                >
-                  <StopCircle size={18} />
-                </Button>
-              </>
-            )}
-
-            {canControl && !pomodoroState && (
-              <DropdownMenu
-                modal={false}
-                open={isActive && showPomodoroMenu}
-                onOpenChange={onPomodoroMenuOpenChange}
-              >
-                <DropdownMenuTrigger asChild>
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    size="icon"
-                    aria-label="Start Pomodoro"
-                    title="Start Pomodoro"
-                  >
-                    <Timer size={20} />
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" sideOffset={8} collisionPadding={16}>
-                  {[
-                    { heading: 'Start timer', presets: POMODORO_PRESETS.slice(0, 3), divider: false },
-                    { heading: 'Longer focus', presets: POMODORO_PRESETS.slice(3), divider: true },
-                  ].map(({ heading, presets, divider }) => (
-                    <React.Fragment key={heading}>
-                      <DropdownMenuLabel
-                        className={
-                          divider
-                            ? 'text-xs font-bold text-fg-muted px-2 py-2 border-t border-line mt-1 pt-2'
-                            : 'text-xs font-bold text-fg-muted px-2 py-2'
-                        }
-                      >
-                        {heading}
-                      </DropdownMenuLabel>
-                      {presets.map(([type, mins, label]) => (
-                        <DropdownMenuItem
-                          key={`${type}-${mins}`}
-                          onSelect={() => onStartPomodoro(type, mins)}
-                        >
-                          {label}
-                        </DropdownMenuItem>
-                      ))}
-                    </React.Fragment>
-                  ))}
-                </DropdownMenuContent>
-              </DropdownMenu>
-            )}
-
-            {pomodoroState && <FocusSwitch checked={focusEnabled} onCheckedChange={setFocusEnabled} />}
-          </div>
-        </div>
-      )}
-
       <div
-        ref={studyTabsRef}
-        className="rounded-2xl bg-surface-1 border border-line overflow-hidden flex flex-col min-h-[380px]"
+        className={`flex-1 min-h-0 grid grid-cols-1 grid-rows-[minmax(0,1fr)] overflow-hidden ${
+          peopleFolded
+            ? focusFolded
+              ? 'lg:grid-cols-[72px_minmax(0,1fr)_72px] xl:grid-cols-[88px_minmax(0,1fr)_88px]'
+              : 'lg:grid-cols-[72px_minmax(0,1fr)_320px] xl:grid-cols-[88px_minmax(0,1fr)_344px]'
+            : focusFolded
+              ? 'lg:grid-cols-[216px_minmax(0,1fr)_72px] xl:grid-cols-[240px_minmax(0,1fr)_88px]'
+              : 'lg:grid-cols-[216px_minmax(0,1fr)_320px] xl:grid-cols-[240px_minmax(0,1fr)_344px]'
+        }`}
       >
-        <Tabs
-          value={studyTab}
-          onValueChange={(value) => {
-            const next =
-              value === 'people' || value === 'questions' ? value : 'chat';
-            if (next === 'chat' || next === 'questions') openPanel();
-            setStudyTab(next);
-            onSelectMobileTab(next);
-          }}
-          className="flex-1 min-h-0 flex flex-col overflow-hidden"
+        {peopleFolded && (
+          <PeopleToggle
+            visibleCount={visibleCount}
+            panelId="room-people-panel"
+            onExpand={handleExpandPeople}
+            buttonRef={peopleExpandBtnRef}
+          />
+        )}
+
+        <ParticipantsSidebar
+          panelId="room-people-panel"
+          isFolded={peopleFolded}
+          onCollapse={handleCollapsePeople}
+          collapseButtonRef={peopleCollapseBtnRef}
+          roomId={room.id}
+          currentUser={currentUser}
+          participants={participants}
+          visibleCount={visibleCount}
+          isLurking={isLurking}
+          isHost={isHost}
+          myRole={myRole}
+          myStatus={myStatus}
+          myPresence={myPresence}
+          isUpdatingPresence={isUpdatingPresence}
+          presenceError={presenceError}
+          onClearPresenceError={onClearPresenceError}
+          busyMemberKey={access.busyKey}
+          listRef={peopleListRef}
+          onMemberAction={(action, target, triggerEl) =>
+            void handleMemberAction(action, target, triggerEl)
+          }
+          onSetStatus={onSetStatus}
+          onUpdatePresence={onUpdatePresence}
+          isMicOn={confirmedMicOn}
+          isCameraOn={confirmedCameraOn}
+          activeTab={activeTab}
+          goalsByUserId={goalsByUserId}
+          seenNames={seenNames}
+          stripDismissed={stripDismissed}
+          isGoalFormOpen={isGoalFormOpen}
+          goalFormFocusKey={goalFormFocusKey}
+          onOpenGoalForm={handleOpenGoalForm}
+          onCloseGoalForm={() => setIsGoalFormOpen(false)}
+          onSetGoals={onSetGoals}
+          onToggleGoal={onToggleGoal}
+        />
+
+        <section
+          tabIndex={0}
+          aria-label="Room video and insights"
+          className={`min-h-0 min-w-0 overflow-y-auto p-4 lg:p-6 space-y-4 ${
+            activeTab === 'video' ? 'block' : 'hidden lg:block'
+          }`}
         >
-          <div className="shrink-0 p-3 border-b border-line">
-            <TabsList className="w-full">
-              <TabsTrigger value="people">People ({visibleCount})</TabsTrigger>
-              <TabsTrigger value="chat">Chat</TabsTrigger>
-              <TabsTrigger value="questions">
-                <span>Questions</span>
-                {openQuestionCount > 0 && (
-                  <span className="inline-flex items-center justify-center rounded-full bg-primary-tint text-primary px-2 h-6 text-xs tabular-nums">
-                    {openQuestionCount}
-                  </span>
+          {isOlderTab && (
+            <p
+              id="older-tab-line"
+              className="rounded-xl bg-surface-2 px-4 py-3 text-sm text-fg-muted flex items-center gap-3"
+            >
+              <MonitorSmartphone size={20} className="shrink-0" aria-hidden="true" />
+              Sound, mic and camera work in your other tab.
+            </p>
+          )}
+
+          {showGoalStrip && (
+            <GoalStrip
+              onSetGoals={handleOpenGoalForm}
+              onDismiss={() => setDismissedSessionId(sessionId)}
+            />
+          )}
+
+          {(canControl || roomPhase !== null || pomodoroState !== null) && (
+            <div className="rounded-2xl bg-surface-1 border border-line px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center gap-2 min-w-0">
+                {roomPhase === null ? (
+                  <Badge variant="neutral">Chill room</Badge>
+                ) : canControl ? (
+                  <div className="flex flex-wrap gap-1 bg-surface-2 p-1 rounded-xl">
+                    {PHASES.map((ph) => (
+                      <button
+                        key={ph}
+                        type="button"
+                        aria-label={PHASE_NAMES[ph]}
+                        aria-pressed={roomPhase === ph}
+                        onClick={() => onSetPhase(ph)}
+                        className={`min-h-11 px-3 rounded-lg text-xs font-bold ${
+                          roomPhase === ph
+                            ? PHASE_COLORS[ph]
+                            : 'text-fg-muted hover:text-fg hover:bg-surface-3'
+                        }`}
+                      >
+                        <span className="inline-block lowercase first-letter:uppercase">{ph}</span>
+                      </button>
+                    ))}
+                  </div>
+                ) : (
+                  <Badge
+                    variant={
+                      roomPhase === 'PROBLEM' ? 'warning' : roomPhase === 'SOLUTION' ? 'success' : 'info'
+                    }
+                  >
+                    <span className="inline-block lowercase first-letter:uppercase">{roomPhase}</span>
+                  </Badge>
                 )}
-              </TabsTrigger>
-            </TabsList>
-          </div>
+                {phaseDescription && (
+                  <p className="text-xs text-fg-muted min-w-0">{phaseDescription}</p>
+                )}
+              </div>
 
-          <TabsContent
-            value="people"
-            forceMount
-            className={
-              studyTab === 'people'
-                ? 'flex-1 min-h-0 flex flex-col overflow-hidden'
-                : 'hidden'
-            }
-          >
-            <ParticipantsSidebar
-              panelId="room-people-panel"
-              isFolded={false}
-              roomId={room.id}
-              currentUser={currentUser}
-              participants={participants}
-              visibleCount={visibleCount}
-              isLurking={isLurking}
-              isHost={isHost}
-              myRole={myRole}
-              myStatus={myStatus}
-              myPresence={myPresence}
-              isUpdatingPresence={isUpdatingPresence}
-              presenceError={presenceError}
-              onClearPresenceError={onClearPresenceError}
-              busyMemberKey={access.busyKey}
-              listRef={peopleListRef}
-              onMemberAction={(action, target, triggerEl) =>
-                void handleMemberAction(action, target, triggerEl)
-              }
-              onSetStatus={onSetStatus}
-              onUpdatePresence={onUpdatePresence}
-              isMicOn={confirmedMicOn}
-              isCameraOn={confirmedCameraOn}
-              activeTab="people"
-              goalsByUserId={goalsByUserId}
-              seenNames={seenNames}
-              stripDismissed={stripDismissed}
-              isGoalFormOpen={isGoalFormOpen}
-              goalFormFocusKey={goalFormFocusKey}
-              onOpenGoalForm={handleOpenGoalForm}
-              onCloseGoalForm={() => setIsGoalFormOpen(false)}
-              onSetGoals={onSetGoals}
-              onToggleGoal={onToggleGoal}
-            />
-          </TabsContent>
+              <div className="flex items-center gap-2 shrink-0">
+                {canControl && pomodoroState && (
+                  <>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      aria-label={pomodoroState.status === 'running' ? 'Pause Pomodoro' : 'Resume Pomodoro'}
+                      title={pomodoroState.status === 'running' ? 'Pause Pomodoro' : 'Resume Pomodoro'}
+                      onClick={onTogglePomodoro}
+                    >
+                      {pomodoroState.status === 'running' ? <Pause size={18} /> : <Play size={18} />}
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      aria-label="Cancel Pomodoro"
+                      title="Cancel Pomodoro"
+                      onClick={onCancelPomodoro}
+                    >
+                      <StopCircle size={18} />
+                    </Button>
+                  </>
+                )}
 
-          <TabsContent
-            value="chat"
-            forceMount
-            className={
-              studyTab === 'chat' ? 'flex-1 min-h-0 flex flex-col overflow-hidden' : 'hidden'
-            }
-          >
-            <ChatPanel
-              isActive={isActive}
-              isVisible={studyTab === 'chat'}
-              activeTab="chat"
-              chatLocked={chatLocked}
-              isLurking={isLurking}
-              messages={messages}
-              outbox={outbox}
-              currentUser={currentUser}
-              isLive={connection === 'live'}
-              chatContext={chatContext}
-              chatInput={chatInput}
-              questions={questions}
-              hasOlder={hasOlder}
-              reachedStart={reachedStart}
-              older={older}
-              missedSince={missedSince}
-              lastOlderAddedCount={lastOlderAddedCount}
-              onLoadOlderMessages={() => void loadOlderMessages()}
-              onChatContextChange={onChatContextChange}
-              onChatInputChange={onChatInputChange}
-              onSendMessage={onSendMessage}
-              onReaction={onReaction}
-              onRetryMessage={onRetryMessage}
-              onDeleteMessage={onDeleteMessage}
-              onOpenQuestion={handleOpenQuestion}
-              myRole={myRole}
-              mentionCandidates={mentionCandidates}
-              scrollContainerRef={chatListRef}
-              onMessageAction={handleMessageAction}
-              onPinMessage={
-                isAdminVisit
-                  ? undefined
-                  : (message, triggerEl) =>
-                      handlePinMessage(message, triggerEl, chatListRef.current)
-              }
-            />
-          </TabsContent>
+                {canControl && !pomodoroState && (
+                  <DropdownMenu
+                    modal={false}
+                    open={isActive && showPomodoroMenu}
+                    onOpenChange={onPomodoroMenuOpenChange}
+                  >
+                    <DropdownMenuTrigger asChild>
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="icon"
+                        aria-label="Start Pomodoro"
+                        title="Start Pomodoro"
+                      >
+                        <Timer size={20} />
+                      </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end" sideOffset={8} collisionPadding={16}>
+                      {[
+                        { heading: 'Start timer', presets: POMODORO_PRESETS.slice(0, 3), divider: false },
+                        { heading: 'Longer focus', presets: POMODORO_PRESETS.slice(3), divider: true },
+                      ].map(({ heading, presets, divider }) => (
+                        <React.Fragment key={heading}>
+                          <DropdownMenuLabel
+                            className={
+                              divider
+                                ? 'text-xs font-bold text-fg-muted px-2 py-2 border-t border-line mt-1 pt-2'
+                                : 'text-xs font-bold text-fg-muted px-2 py-2'
+                            }
+                          >
+                            {heading}
+                          </DropdownMenuLabel>
+                          {presets.map(([type, mins, label]) => (
+                            <DropdownMenuItem
+                              key={`${type}-${mins}`}
+                              onSelect={() => onStartPomodoro(type, mins)}
+                            >
+                              {label}
+                            </DropdownMenuItem>
+                          ))}
+                        </React.Fragment>
+                      ))}
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                )}
 
-          <TabsContent
-            value="questions"
-            forceMount
-            className={
-              studyTab === 'questions'
-                ? 'flex-1 min-h-0 flex flex-col overflow-hidden'
-                : 'hidden'
-            }
-          >
-            <QuestionsPanel
-              roomId={room.id}
-              sessionId={sessionId}
-              selfName={currentUser.displayName || currentUser.username}
-              currentUserId={currentUser.id}
-              mentionCandidates={mentionCandidates}
-              isLurking={isLurking}
-              canControl={canControl}
-              isLive={connection === 'live'}
-              chatLocked={chatLocked}
-              questions={questions}
-              askedIds={askedIds}
-              votedIds={votedIds}
-              messages={messages}
-              outbox={outbox}
-              hasOlder={hasOlder}
-              olderStatus={older.status}
-              onLoadOlderMessages={() => void loadOlderMessages()}
-              expandedIds={expandedQuestionIds}
-              focusQuestionRequest={focusQuestionRequest}
-              askAnonymous={askAnonymous}
-              onAskAnonymousChange={setAskAnonymous}
-              onToggleExpand={handleToggleExpandQuestion}
-              onAskQuestion={onAskQuestion}
-              onVoteQuestion={onVoteQuestion}
-              onAcceptAnswer={onAcceptAnswer}
-              onSendAnswer={onSendAnswer}
-              onRetryMessage={onRetryMessage}
-              onDeleteMessage={onDeleteMessage}
-              myRole={myRole}
-              listRef={questionsListRef}
-              onQuestionAction={handleQuestionAction}
-              onMessageAction={handleMessageAction}
-              onPinAnswer={
-                isAdminVisit
-                  ? undefined
-                  : (answer, triggerEl) =>
-                      handlePinMessage(answer, triggerEl, questionsListRef.current)
+                {pomodoroState && <FocusSwitch checked={focusEnabled} onCheckedChange={setFocusEnabled} />}
+              </div>
+            </div>
+          )}
+
+          <Card>
+            <CardTitle>Room insight</CardTitle>
+            <p className="mt-2 text-sm text-fg-muted">
+              {buildGroupStatusSummary(participants)}
+            </p>
+            {!isLurking && myPresence?.activity && (
+              <p className="mt-2 text-xs text-fg">
+                Your activity: <span className="font-bold">{myPresence.activity}</span>
+              </p>
+            )}
+          </Card>
+        </section>
+
+        {/* Folded with classes only: unmounting would lose the drafts. */}
+        <div
+          ref={panelRef}
+          id="room-side-panel"
+          className={`bg-surface-1 lg:border-l border-line flex-col min-h-0 min-w-0 overflow-hidden ${
+            activeTab === 'chat' || activeTab === 'questions' ? 'flex' : 'hidden'
+          } ${focusFolded ? 'lg:hidden' : 'lg:flex'}`}
+        >
+          <Tabs
+            value={rightTab}
+            onValueChange={(value) => {
+              const next = value === 'questions' ? 'questions' : 'chat';
+              setRightTab(next);
+              if (activeTab === 'chat' || activeTab === 'questions') {
+                onSelectMobileTab(next);
               }
-            />
-          </TabsContent>
-        </Tabs>
+            }}
+            className="flex-1 min-h-0 flex flex-col overflow-hidden"
+          >
+            <div className="hidden lg:block shrink-0 p-3 border-b border-line">
+              <TabsList className="w-full">
+                <TabsTrigger value="chat">Chat</TabsTrigger>
+                <TabsTrigger value="questions">
+                  <span>Questions</span>
+                  {openQuestionCount > 0 && (
+                    <span className="inline-flex items-center justify-center rounded-full bg-primary-tint text-primary px-2 h-6 text-xs tabular-nums">
+                      {openQuestionCount}
+                    </span>
+                  )}
+                </TabsTrigger>
+              </TabsList>
+            </div>
+
+            <TabsContent
+              value="chat"
+              forceMount
+              className={
+                rightTab === 'chat' ? 'flex-1 min-h-0 flex flex-col overflow-hidden' : 'hidden'
+              }
+            >
+              <ChatPanel
+                isActive={isActive}
+                isVisible={rightTab === 'chat'}
+                activeTab={activeTab}
+                chatLocked={chatLocked}
+                isLurking={isLurking}
+                messages={messages}
+                outbox={outbox}
+                currentUser={currentUser}
+                isLive={connection === 'live'}
+                chatContext={chatContext}
+                chatInput={chatInput}
+                questions={questions}
+                hasOlder={hasOlder}
+                reachedStart={reachedStart}
+                older={older}
+                missedSince={missedSince}
+                lastOlderAddedCount={lastOlderAddedCount}
+                onLoadOlderMessages={() => void loadOlderMessages()}
+                onChatContextChange={onChatContextChange}
+                onChatInputChange={onChatInputChange}
+                onSendMessage={onSendMessage}
+                onReaction={onReaction}
+                onRetryMessage={onRetryMessage}
+                onDeleteMessage={onDeleteMessage}
+                onOpenQuestion={handleOpenQuestion}
+                myRole={myRole}
+                mentionCandidates={mentionCandidates}
+                scrollContainerRef={chatListRef}
+                onMessageAction={handleMessageAction}
+                onPinMessage={
+                  isAdminVisit
+                    ? undefined
+                    : (message, triggerEl) =>
+                        handlePinMessage(message, triggerEl, chatListRef.current)
+                }
+              />
+            </TabsContent>
+
+            <TabsContent
+              value="questions"
+              forceMount
+              className={
+                rightTab === 'questions'
+                  ? 'flex-1 min-h-0 flex flex-col overflow-hidden'
+                  : 'hidden'
+              }
+            >
+              <QuestionsPanel
+                roomId={room.id}
+                sessionId={sessionId}
+                selfName={currentUser.displayName || currentUser.username}
+                currentUserId={currentUser.id}
+                mentionCandidates={mentionCandidates}
+                isLurking={isLurking}
+                canControl={canControl}
+                isLive={connection === 'live'}
+                chatLocked={chatLocked}
+                questions={questions}
+                askedIds={askedIds}
+                votedIds={votedIds}
+                messages={messages}
+                outbox={outbox}
+                hasOlder={hasOlder}
+                olderStatus={older.status}
+                onLoadOlderMessages={() => void loadOlderMessages()}
+                expandedIds={expandedQuestionIds}
+                focusQuestionRequest={focusQuestionRequest}
+                askAnonymous={askAnonymous}
+                onAskAnonymousChange={setAskAnonymous}
+                onToggleExpand={handleToggleExpandQuestion}
+                onAskQuestion={onAskQuestion}
+                onVoteQuestion={onVoteQuestion}
+                onAcceptAnswer={onAcceptAnswer}
+                onSendAnswer={onSendAnswer}
+                onRetryMessage={onRetryMessage}
+                onDeleteMessage={onDeleteMessage}
+                myRole={myRole}
+                listRef={questionsListRef}
+                onQuestionAction={handleQuestionAction}
+                onMessageAction={handleMessageAction}
+                onPinAnswer={
+                  isAdminVisit
+                    ? undefined
+                    : (answer, triggerEl) =>
+                        handlePinMessage(answer, triggerEl, questionsListRef.current)
+                }
+              />
+            </TabsContent>
+          </Tabs>
+        </div>
+
+        {focusFolded && (
+          <SideRail
+            openQuestionCount={openQuestionCount}
+            panelId="room-side-panel"
+            onOpen={handleOpenFromRail}
+            buttonRef={(tab, element) => {
+              railRefs.current[tab] = element;
+            }}
+          />
+        )}
       </div>
+
+      <MobileNav
+        activeTab={activeTab}
+        onSelectMobileTab={handleSelectMobileTab}
+        questionOpenCount={openQuestionCount}
+      />
     </div>
   );
 
@@ -1254,6 +1367,8 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
             }}
             studyArea={studyArea}
             extraMoreItems={extraMoreItems}
+            titleRef={roomTitleRef}
+            moreTriggerRef={moreButtonRef}
             callbacks={{
               onJoinCall: () => void joinCall?.(),
               onCancelJoin: () => cancelJoinCall?.(),
@@ -1276,7 +1391,11 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
                 }
               },
               onOpenPlan: () => setIsPlanDialogOpen(true),
-              onOpenChat: () => handleOpenStudyPanel('chat'),
+              onOpenChat: () => {
+                openPanel();
+                setRightTab('chat');
+                onSelectMobileTab('chat');
+              },
               onLeaveRoom: onLeaveRoom,
               onTogglePreviewLock: (nextLocked) => void setPreviewLocked?.(nextLocked),
               onFoldChange: setIsCallColumnFolded,

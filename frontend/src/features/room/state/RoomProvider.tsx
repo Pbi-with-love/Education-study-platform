@@ -383,7 +383,7 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
   const announce = useCallback((text: string) => dispatch({ type: 'ANNOUNCE', text }), []);
   const muteMicForFocus = useCallback(() => {
     const c = mediaClientRef.current;
-    if (c && c.getState().sources.microphone.status === 'active') {
+    if (c && c.getState().sources.microphone.status !== 'off') {
       void c.cancelPendingSource('microphone');
     }
   }, []);
@@ -392,7 +392,7 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
     isLive: state.connection === 'live',
     timer: state.timer,
     isLurking: state.isLurking,
-    isMicOn: callState.sources.microphone.status === 'active',
+    isMicOn: callState.sources.microphone.status !== 'off',
     muteMic: muteMicForFocus,
     announce,
   });

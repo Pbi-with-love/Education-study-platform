@@ -172,4 +172,6 @@ export interface RoomCallViewProps {
   callbacks: CallViewCallbacks;
   /** Explicit layout override for deterministic testing; 'auto' follows matchMedia(min-width: 1024px). */
   layout?: 'auto' | 'desktop' | 'phone';
+  titleRef?: React.Ref<HTMLHeadingElement>;
+  moreTriggerRef?: React.Ref<HTMLButtonElement>;
 }

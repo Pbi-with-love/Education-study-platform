@@ -187,6 +187,8 @@ export const RoomCallView: React.FC<RoomCallViewProps> = ({
   extraMoreItems,
   callbacks,
   layout = 'auto',
+  titleRef,
+  moreTriggerRef,
 }) => {
   const [desktopMatch, setDesktopMatch] = useState<boolean>(getInitialDesktopMatch);
   const [peopleSheetOpen, setPeopleSheetOpen] = useState(false);
@@ -388,7 +390,12 @@ export const RoomCallView: React.FC<RoomCallViewProps> = ({
           <div className="min-w-0 min-h-0 flex flex-col bg-surface">
             <header className="shrink-0 bg-surface-1 border-b border-line px-4 py-3 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3">
               <div className="min-w-0">
-                <h1 className="font-display text-xl font-bold text-fg truncate" title={room.title}>
+                <h1
+                  ref={titleRef}
+                  tabIndex={-1}
+                  className="font-display text-xl font-bold text-fg truncate"
+                  title={room.title}
+                >
                   {room.title}
                 </h1>
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-fg-muted">
@@ -426,7 +433,7 @@ export const RoomCallView: React.FC<RoomCallViewProps> = ({
               </div>
             </header>
 
-            <div className="flex-1 min-h-0 overflow-y-auto p-4">{studyArea}</div>
+            <div className="flex-1 min-h-0 overflow-hidden flex flex-col">{studyArea}</div>
 
             {renderStopSharingBanner(false)}
 
@@ -513,6 +520,7 @@ export const RoomCallView: React.FC<RoomCallViewProps> = ({
                   renderMoreDropdown(
                     canShowShareScreenItem && isCallColumnFolded,
                     <Button
+                      ref={moreTriggerRef}
                       type="button"
                       variant="ghost"
                       className="px-2 xl:px-4 text-xs xl:text-base"
@@ -635,7 +643,12 @@ export const RoomCallView: React.FC<RoomCallViewProps> = ({
           <header className="shrink-0 bg-surface-1 border-b border-line px-3 py-2 space-y-2">
             <div className="flex items-start justify-between gap-2 min-w-0">
               <div className="min-w-0 flex-1">
-                <h1 className="font-display text-xl font-bold text-fg truncate" title={room.title}>
+                <h1
+                  ref={titleRef}
+                  tabIndex={-1}
+                  className="font-display text-xl font-bold text-fg truncate"
+                  title={room.title}
+                >
                   {room.title}
                 </h1>
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-fg-muted">
@@ -669,7 +682,7 @@ export const RoomCallView: React.FC<RoomCallViewProps> = ({
             </div>
           </header>
 
-          <div className="flex-1 min-h-0 overflow-y-auto p-3">{studyArea}</div>
+          <div className="flex-1 min-h-0 overflow-y-auto flex flex-col">{studyArea}</div>
 
           {hasBanners && (
             <div className="shrink-0 px-3 pt-2 space-y-2">
@@ -808,6 +821,7 @@ export const RoomCallView: React.FC<RoomCallViewProps> = ({
                 {renderMoreDropdown(
                   canShowShareScreenItem,
                   <button
+                    ref={moreTriggerRef}
                     type="button"
                     disabled={Boolean(disabledControls?.more)}
                     className="min-h-11 min-w-0 rounded-xl px-1 py-1 flex flex-col items-center justify-center gap-1 text-xs font-bold text-fg-muted enabled:hover:bg-surface-2 enabled:hover:text-fg disabled:opacity-50"
@@ -839,6 +853,7 @@ export const RoomCallView: React.FC<RoomCallViewProps> = ({
                     renderMoreDropdown(
                       false,
                       <Button
+                        ref={moreTriggerRef}
                         type="button"
                         variant="ghost"
                         disabled={Boolean(disabledControls?.more)}
