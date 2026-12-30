@@ -1,10 +1,9 @@
 import { afterEach, expect, test, vi } from 'vitest';
-import { TrackSource } from 'livekit-server-sdk';
 import type { Page } from 'playwright';
 import { runJob } from '../../helpers/boot.ts';
 import { api, createRoom, db, register } from '../../helpers/fixtures.ts';
 import { connect, waitFor } from '../../helpers/socket.ts';
-import { hooks, syntheticPublisher } from '../../helpers/media/live-provider.ts';
+import { hooks } from '../../helpers/media/live-provider.ts';
 import { verifiedGrant, withLocalMediaRoom } from '../../helpers/media/local-media-room.ts';
 import type { LocalMediaRoom } from '../../helpers/media/local-media-room.ts';
 import { attemptEntry, inboundPayload, observeForeignMedia, refreshedCredential } from '../../helpers/media/replay-client.ts';
@@ -34,12 +33,13 @@ const credentials = (call: Call) => [call, ...(call.screen ? [call.screen] : [])
 const roomOf = async ({ token }: Credential) => (await verifiedGrant(token))!.room!;
 
 async function fixture(sfu: LocalMediaRoom) {
-  const [owner, member, viewer] = await Promise.all([register(), register(), register()]);
+  const [owner, member, viewer, publisher] = await Promise.all(Array.from({ length: 4 }, () => register()));
   const { id: roomId, activeSessionId: sessionId } = await createRoom(owner);
   const path = '/api/rooms/' + roomId;
   await api.post(path + '/join').set(member.auth).expect(200);
-  const [host, seat, watch] = await Promise.all([owner, member, viewer].map(user => connect(user.token)));
-  for (const [tab, lurk] of [[host, false], [seat, false], [watch, true]] as const)
+  await api.post(path + '/join').set(publisher.auth).expect(200);
+  const [host, seat, watch, publishingTab] = await Promise.all([owner, member, viewer, publisher].map(user => connect(user.token)));
+  for (const [tab, lurk] of [[host, false], [seat, false], [watch, true], [publishingTab, false]] as const)
     expect(await send(tab, 'room:join', { roomId, lurk })).toMatchObject({ ok: true });
   expect(await send(host, 'room:phase:set', { roomId, phase: 'DISCUSSION' })).toEqual({ ok: true });
   const grant = async (tab: Tab): Promise<Call> => {
@@ -49,21 +49,36 @@ async function fixture(sfu: LocalMediaRoom) {
   };
   const chat = async (body: string) =>
     expect(await send(host, 'chat:send', { roomId, sessionId, body })).toMatchObject({ ok: true });
-  const published = new Set<string>();
-  // Media only exists because this fixture publishes it straight into the rooms the backend created.
-  async function publish(call: Call) {
-    for (const [index, credential] of credentials(call).entries()) {
-      const name = await roomOf(credential);
-      if (published.has(name)) continue;
-      published.add(name);
-      const lane = await sfu.provision(name);
-      const page = await lane.join(syntheticPublisher, {
-        canPublish: true,
-        canPublishSources: index ? [TrackSource.SCREEN_SHARE] : [TrackSource.MICROPHONE, TrackSource.CAMERA],
+  const publishingPages = new Map<string, Page>();
+  let managedPublishers: string[] = [];
+  async function publish() {
+    const call = await grant(publishingTab);
+    const lanes = await Promise.all(credentials(call).map(async (credential, index) => {
+      const room = await roomOf(credential);
+      let page = publishingPages.get(room);
+      if (!page) {
+        page = await sfu.enter(credential.token);
+        publishingPages.set(room, page);
+      }
+      const identity = await page.evaluate(() => window.watchProofRoom.localParticipant.identity);
+      return { identity, page, sources: index ? ['screen_share'] as const : ['microphone', 'camera'] as const };
+    }));
+    managedPublishers = lanes.map(({ identity }) => identity);
+    await runJob('media');
+    for (const { page, sources } of lanes) {
+      // The separate screen connection can survive a preview-only rotation.
+      await page.evaluate(async () => {
+        const participant = window.watchProofRoom.localParticipant;
+        for (const publication of participant.trackPublications.values())
+          if (publication.track) await participant.unpublishTrack(publication.track, true);
       });
-      await page.evaluate((sources) => window.publishSyntheticProofMedia(sources),
-        index ? ['screen' as const] : ['microphone' as const, 'camera' as const]);
+      for (const source of sources) expect(await send(publishingTab, 'media:source', {
+        roomId, ...request(), grantId: call.grantId, mediaEpoch: call.mediaEpoch, source, enabled: true,
+      })).toMatchObject({ ok: true, data: { status: 'pending' } });
+      await page.evaluate((names) => window.publishSyntheticProofMedia(names),
+        sources.map(source => source === 'screen_share' ? 'screen' as const : source));
     }
+    await runJob('media');
   }
   // The backend alone enables subscription. Both genuine credentials stay in memory.
   async function enter(call: Call): Promise<Client[]> {
@@ -76,7 +91,7 @@ async function fixture(sfu: LocalMediaRoom) {
       return { page, original, refreshed };
     }));
   }
-  return { roomId, sessionId, path, owner, member, viewer, host, seat, watch, grant, chat, publish, enter };
+  return { roomId, sessionId, path, owner, member, viewer, host, seat, watch, grant, chat, publish, enter, publishers: () => managedPublishers };
 }
 type Fixture = Awaited<ReturnType<typeof fixture>>;
 
@@ -138,7 +153,7 @@ test.each(Object.keys(revocations))('%s ends real media and neither credential w
   await withLocalMediaRoom('anchor-' + crypto.randomUUID(), async (sfu) => {
     const room = await fixture(sfu);
     const hostCall = await room.grant(room.host);
-    await room.publish(hostCall);
+    await room.publish();
     const survivor = await room.enter(hostCall);
     const watching = action === 'preview lock';
     const call = await room.grant(watching ? room.watch : room.seat);
@@ -159,7 +174,7 @@ test.each(Object.keys(revocations))('%s ends real media and neither credential w
     if (keepsRoom) {
       await renewal;
       const next = await room.grant(room.host);
-      await room.publish(next);
+      await room.publish();
       const names = await Promise.all(credentials(next).map(roomOf));
       for (const name of oldRooms) expect(names).not.toContain(name);
       const fresh = await Promise.all(credentials(next).map(async (credential, index) => {
@@ -175,11 +190,22 @@ test.each(Object.keys(revocations))('%s ends real media and neither credential w
       for (const page of fresh) {
         const foreign = await page.evaluate(() => window.foreignMedia);
         expect(foreign.data).toEqual([]);
-        expect(foreign.tracks.filter(identity => identity !== syntheticPublisher)).toEqual([]);
+        expect(foreign.tracks.filter(identity => !room.publishers().includes(identity))).toEqual([]);
       }
       await room.chat('Still studying');
     }
     console.info('084 live revocation', JSON.stringify({ action, stoppedAfterMs, resumed, attempts }));
+  });
+}, 60000);
+
+test('a managed synthetic publisher delivers AV and screen media to an independent seated client', async () => {
+  await withLocalMediaRoom('anchor-' + crypto.randomUUID(), async (sfu) => {
+    const room = await fixture(sfu);
+    const call = await room.grant(room.host);
+    await room.publish(call);
+    const pages = await Promise.all(credentials(call).map(({ token }) => sfu.enter(token)));
+    await runJob('media');
+    await Promise.all(pages.map(page => receiving(page)));
   });
 }, 60000);
 
@@ -194,7 +220,7 @@ test.each(['before the SFU sees it', 'after the SFU applied it'] as const)(
     await withLocalMediaRoom('anchor-' + crypto.randomUUID(), async (sfu) => {
       const room = await fixture(sfu);
       const hostCall = await room.grant(room.host);
-      await room.publish(hostCall);
+      await room.publish();
       await room.enter(hostCall);
       const call = await room.grant(room.seat);
       const pages = await Promise.all(credentials(call).map(({ token }) => sfu.enter(token)));
@@ -225,7 +251,7 @@ test('a real join while deletion is pending gains nothing and does not reach the
   await withLocalMediaRoom('anchor-' + crypto.randomUUID(), async (sfu) => {
     const room = await fixture(sfu);
     const hostCall = await room.grant(room.host);
-    await room.publish(hostCall);
+    await room.publish();
     await room.enter(hostCall);
     const call = await room.grant(room.seat);
     const held = gate();
@@ -258,7 +284,7 @@ test('a credential that was issued but never used is removed when it turns up af
   await withLocalMediaRoom('anchor-' + crypto.randomUUID(), async (sfu) => {
     const room = await fixture(sfu);
     const hostCall = await room.grant(room.host);
-    await room.publish(hostCall);
+    await room.publish();
     const [survivor] = await room.enter(hostCall);
     const call = await room.grant(room.seat);
     await revocations['leaving the call'](room, call);
