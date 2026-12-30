@@ -21,10 +21,8 @@ import {
   getPermittedFriendTable,
   resolvePreviewModel,
   startAsyncRequest,
-  type HallActionState,
   type HallFriendItem,
   type HallOverlayProps,
-  type HallPreviewState,
   type HallTableItem,
   type HallTablePreview,
 } from '../../src/features/hall-overlay';
