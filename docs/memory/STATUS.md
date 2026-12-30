@@ -3,6 +3,8 @@
 Topic: Education Online
 
 ## Astra coordination · 2026-12-30
+At 8% checkpoint work first. Prefer resuming this conversation on the approved Team account, then run /compact once if retained. See HANDOFF for fallback and duplicate lead prevention.
+
 Astra resumed run_d6e52568640b on term_a0a04c18-e80c-4d21-a620-73b8928399c2. Inbox check succeeded. 085A passed Astra review msg_118618e1bcc1 on f5ef08e following Terra 50/50, lint and typecheck. Merged as 5813735 in /private/tmp/nexus082.DYRg22 only. No new endpoints. The hook still lists unrelated 048 notes consent. 083 Sol msg_169a9e09d783 fixed first seated departure on d6fb02d without editing tests. The correct ordered log /private/tmp/nexus083-fix-full-d6fb02d.log shows 1414/1414 across 205 files with group-week first. The -final.log in the report is an interrupted run. Earlier default-order timeout unexplained. Terra ctx_09d8aa494444 passed 102 focused and 136 contract tests, lint, typechecks and freeze checks. Astra round 2 ctx_967ba83f7539 dispatched for fix-only review. Do not merge before exact SHA PASS. Escalate another FAIL to the user. Run the combined suites after both merges. No push. 082 and 084B remain blocked. Claude has stepped back. Cloud revoke_token_ts remains unverified and required before release. Shared Git index.lock returned EPERM. The latest commits are in the lead clone only.
 
 
