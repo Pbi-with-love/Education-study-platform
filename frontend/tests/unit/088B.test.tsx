@@ -297,8 +297,8 @@ describe('088B AvatarEditor component flows', () => {
 
     await user.click(screen.getByRole('radio', { name: /sitting/i }));
     expect(screen.getByRole('radio', { name: /sitting/i })).toBeChecked();
-    await user.click(screen.getByRole('radio', { name: /walk/i }));
-    expect(screen.getByRole('radio', { name: /walk/i })).toBeChecked();
+    await user.click(screen.getByRole('radio', { name: /^walk$/i }));
+    expect(screen.getByRole('radio', { name: /^walk$/i })).toBeChecked();
 
     expect(screen.getByRole('tab', { name: 'Skins' })).toHaveAttribute('aria-selected', 'true');
     await user.click(screen.getByRole('radio', { name: /academy uniform/i }));
@@ -475,7 +475,7 @@ describe('088B AvatarEditor component flows', () => {
 
     await user.click(screen.getByRole('radio', { name: /sitting/i }));
     expect(setPose).toHaveBeenCalledWith('sit');
-    await user.click(screen.getByRole('radio', { name: /walk/i }));
+    await user.click(screen.getByRole('radio', { name: /^walk$/i }));
     expect(setPose).toHaveBeenCalledWith('walk');
     await user.click(screen.getByRole('button', { name: /turn left/i }));
     expect(turnBy).toHaveBeenCalled();
