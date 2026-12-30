@@ -1,10 +1,10 @@
 # Codex-led workflow (2026-12-26)
 
-One lead at a time. This workflow applies when the user starts Astra. It keeps FE on Antigravity and BE on Codex.
+One lead at a time. Always use `medium` reasoning effort for every Astra role, including lead, spec writing and independent review. This workflow applies when the user starts Astra. It keeps FE on Antigravity and BE on Codex.
 
 | Responsibility | Agent |
 |---|---|
-| Brainstorm and write both FE and BE specs, coordinate, merge | Astra `gpt-6.3-astra` high |
+| Brainstorm and write both FE and BE specs, coordinate, merge | Astra `gpt-6.3-astra` medium |
 | FE research, design, tests and visual sign-off | Neon `gemini-4-neon-medium` |
 | FE implementation | Hydrogen `gemini-4-hydrogen-high` via Neon |
 | BE red tests, implementation and refactoring | Sol `gpt-6.2-sol` medium |
@@ -13,12 +13,12 @@ One lead at a time. This workflow applies when the user starts Astra. It keeps F
 
 ## Start (user)
 In the orchestrator worktree, start the lead with
-`codex -m gpt-6.3-astra -c model_reasoning_effort=high "You are the lead. Follow docs/agents/astra-lead.md."`
+`codex -m gpt-6.3-astra -c model_reasoning_effort=medium "You are the lead. Follow docs/agents/astra-lead.md."`
 
 ## Lead procedure
 1. Read `docs/memory/HANDOFF.md` first, then only what the next task needs. `git status` and `git log -5` must match its "State"; if a merge or a change by someone else is half done, ask the user.
 2. Take tasks from `HANDOFF.md` in their order. Nothing outside that list, and nothing from `docs/memory/IDEAS.md`, without the user's yes in the chat.
-3. **Spec, both areas.** Astra high explicitly uses `brainstorming` (fallback `~/.agents/skills/brainstorming/SKILL.md`) before writing or materially changing a spec. Check current behaviour and contracts. Agree on user outcomes, scope, alternatives and acceptance criteria. Record the chosen approach and open decisions. Resolve product choices with the user at this stage. Follow the skill's design approval and planning steps. Write the executable spec per `.claude/agents/spec-writer.md` and `docs/specs/TEMPLATE.md`, commit `spec(NNN)`. For FE describe flows, states, accessibility and constraints, leaving visual decisions to Neon. Split cross-area work into linked specs with one agreed contract and disjoint edit scopes. Workers execute the agreed spec without restarting brainstorming.
+3. **Spec, both areas.** Astra medium explicitly uses `brainstorming` (fallback `~/.agents/skills/brainstorming/SKILL.md`) before writing or materially changing a spec. Check current behaviour and contracts. Agree on user outcomes, scope, alternatives and acceptance criteria. Record the chosen approach and open decisions. Resolve product choices with the user at this stage. Follow the skill's design approval and planning steps. Write the executable spec per `.claude/agents/spec-writer.md` and `docs/specs/TEMPLATE.md`, commit `spec(NNN)`. For FE describe flows, states, accessibility and constraints, leaving visual decisions to Neon. Split cross-area work into linked specs with one agreed contract and disjoint edit scopes. Workers execute the agreed spec without restarting brainstorming.
 4. **Build.** Use the Orca orchestration skill. Let the five active R2 Wave 2 specs (068–072) finish together. For subsequent waves start at most three independent specs in parallel, one new child worktree each. Serialize overlapping edits and dependencies. Choose one dispatch per spec, substituting the actual paths and names.
    ```sh
    # BE

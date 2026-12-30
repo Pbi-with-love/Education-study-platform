@@ -80,7 +80,7 @@ A worker reads only its spec, the spec's `reads:` files and its area rules. Work
 - Claude out too: pause. Everything stays committed (`wip(NNN)`), and work goes on after the reset.
 
 ## Codex flow (2026-12-26)
-- When Astra leads, Astra high uses `brainstorming` for both areas. Neon designs and coordinates Hydrogen for FE. Sol owns BE TDD and implementation, Terra verifies, and a fresh Astra reviews each area. Procedure: `docs/agents/astra-lead.md`.
+- When Astra leads, Astra medium uses `brainstorming` for both areas. Neon designs and coordinates Hydrogen for FE. Sol owns BE TDD and implementation, Terra verifies, and a fresh Astra reviews each area. Procedure: `docs/agents/astra-lead.md`.
 - When Claude runs out, or the user says so: bring `docs/memory/HANDOFF.md` up to date, commit, and stop. The user starts Astra with the command in that file. Never two leads at once.
 - `docs/memory/HANDOFF.md` is the one list of what is left. Keep it current after every merge, not only at a handover.
 

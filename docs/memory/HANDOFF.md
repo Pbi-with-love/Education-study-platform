@@ -3,6 +3,8 @@ Writer: the lead of the moment (Claude Opus or Astra). A new lead starts here. H
 
 ## START HERE · state checked by Claude at the user's request · 2026-12-30 01:50
 ### Astra coordination · 2026-12-30
+Team B took over run_d6e52568640b at 04:47 Helsinki. Use `gpt-6.3-astra` with `medium` effort only for all Astra roles on both teams, including lead, specs and reviews. Other models retain their assigned effort.
+
 Team A quota checkpoint 04:46 Helsinki. Both workers stopped by coordinator mid-turn. Team B resume BOTH via orca orchestration worker-start --environment local --task ID --retry-of DISPATCH --worktree path:ABS --agent AGENT --model MODEL. Check stale heavy locks and local test resources first. No PASS or merge yet.
 - ../083-be-watch task_8a9f13319db4 ctx_e78177ad0332 codex gpt-6.2-sol medium. Red d3ae0bc frozen. Preserve dirty socket.ts fix, verify from scratch then Terra then fresh Astra. Local postgres://camlynh@127.0.0.1:5432/education_online_test_083 and redis://127.0.0.1:16383/6 only. Opus review cycle authorized.
 - ../087a-fe-call-view task_27012b6fc245 ctx_932b90c0b464 antigravity gemini-4-neon-xhigh (use full model id without effort flag). Clean 5c373c3 dependencies copied. Dot checked references and 1414/1414 previous log. Use Dot for log summaries on both teams. HEAVY_ALONE=1 globally. Controller handles compact and account switch.
@@ -123,7 +125,7 @@ User authorised continuing R2 automatically after successful integration, up to 
 - 065 FE help filters — original red 2f6f305, FAIL 6d146f4 lost unsent answers. Neon ctx_6d315520a487 added regression f571a7a5 and fix a76e7b7. Astra fix-only PASS task_b8f2e58b3b54. Merged ce2f3d9.
 - 066 FE session recap — Neon ctx_ae7f1e44b84e, initial red eed8b01, corrected baseline 72555a6 (approved clipboard setup move only), candidate 26fa81a. Independent Astra PASS task_57ad9ec2cb51. Merged at d097b43. Primary live flow passed.
 
-- 2026-12-26 — [Codex workflow](../agents/astra-lead.md) updated for future work. Astra high on specs, Neon and Hydrogen on FE, Sol and Terra on BE, independent Astra review. Five parallel specs applied to Waves 1 and 2 only.
+- 2026-12-26 — [Codex workflow](../agents/astra-lead.md) updated for future work. Astra on specs, Neon and Hydrogen on FE, Sol and Terra on BE, independent Astra review. Five parallel specs applied to Waves 1 and 2 only.
 - [R2 study space](R2-STUDY-SPACE.md) approved for implementation. Wave 1 run `run_0c7bdecce106` for 062–066. Base includes origin/main 5d71ff7. Handle every worker_done before memory updates. Independent of R1 insights.
 - **27 of 34 insights are complete, merged and seen live. The previous stop was lifted for R2 only.** The Claude round is complete.
 - Before the R2 memory update, `Pbi-with-love/r1-foundation` and `origin/main` both pointed to 5d71ff7 (includes 061). Production deployment remains unverified. All specs up to 060 are merged (048 f5668a4, 053 828dc09, 054 e995382 and 94e76e4, 060 de58de0).
