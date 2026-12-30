@@ -22,6 +22,11 @@ function methods(db: Database) {
       return !!(await db.query(`SELECT 1 FROM media_provider_rooms
         WHERE room_id=$1 AND ($2::text IS NULL OR kind=$2) AND retiring LIMIT 1`, [roomId, kind ?? null])).rowCount;
     },
+    async retiringRooms(roomId: string) {
+      const { rows } = await db.query<{ name: string; kind: MediaKind; preview_revocation: boolean }>(
+        'SELECT name,kind,preview_revocation FROM media_provider_rooms WHERE room_id=$1 AND retiring', [roomId]);
+      return rows;
+    },
     async pendingParticipants(ids: string[]) {
       return !!(await db.query('SELECT 1 FROM media_provider_participants WHERE identity=ANY($1) AND retiring LIMIT 1', [ids])).rowCount;
     },
