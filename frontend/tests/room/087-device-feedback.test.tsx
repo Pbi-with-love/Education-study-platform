@@ -60,6 +60,10 @@ describe('Spec 087 per-source device permission feedback', () => {
           expiresAt: '2026-12-30T23:59:59.000Z',
           grantId,
           mediaEpoch: 1,
+          screen: {
+            url: 'ws://127.0.0.1:7880',
+            token: 'lk-dev-fb-screen-tok',
+          },
         },
       });
     });
