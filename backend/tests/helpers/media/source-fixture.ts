@@ -77,6 +77,7 @@ export async function fixture(seatCount = 2, addWatch = false) {
   const tabs = await Promise.all(users.map(user => connect(user.token)));
   const join = (tab: Tab, lurk = false, extra = {}) => send(tab, 'room:join', { roomId, lurk, ...extra });
   for (const [index, tab] of tabs.entries()) expect(await join(tab, index >= seatCount)).toMatchObject({ ok: true });
+  expect(await send(tabs[0], 'room:phase:set', { roomId, phase: 'DISCUSSION' })).toEqual({ ok: true });
   const calls: Call[] = [];
   for (const tab of tabs) {
     const ack = await send(tab, 'media:join', { roomId, ...request() });

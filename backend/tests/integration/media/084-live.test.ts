@@ -202,7 +202,7 @@ test('a managed synthetic publisher delivers AV and screen media to an independe
   await withLocalMediaRoom('anchor-' + crypto.randomUUID(), async (sfu) => {
     const room = await fixture(sfu);
     const call = await room.grant(room.host);
-    await room.publish(call);
+    await room.publish();
     const pages = await Promise.all(credentials(call).map(({ token }) => sfu.enter(token)));
     await runJob('media');
     await Promise.all(pages.map(page => receiving(page)));
