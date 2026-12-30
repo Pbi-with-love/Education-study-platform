@@ -299,12 +299,20 @@ describe('spec 028: Focus Mode', () => {
     await user.click(within(rail()!).getByRole('button', { name: 'Chat' }));
     await micOn();
 
+    // Spec 087: socket disconnect ends the call (click-only rejoin); Focus Mode still remembers
+    // this focus cycle and must not re-fold the chat panel on reconnect.
     await dropAndReturn(pool.room, { timer });
     expect(rail()).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /^Mic on$/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Join video$/i })).toBeInTheDocument();
 
+    await micOn();
+    await sendTimer(pool.room, runningTimer('focus', { endsAt: Date.now() + 50 * 60_000 }));
+    expect(rail()).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Mic off$/i })).toBeInTheDocument();
+
+    await user.click(within(rail()!).getByRole('button', { name: 'Chat' }));
     await dropAndReturn(pool.room, {
-      timer: runningTimer('focus', { endsAt: Date.now() + 50 * 60_000 }),
+      timer: runningTimer('focus', { endsAt: Date.now() + 60 * 60_000 }),
     });
     expect(rail()).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /^Mic off$/i })).toBeInTheDocument();
