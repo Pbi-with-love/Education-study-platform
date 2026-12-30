@@ -1,6 +1,6 @@
 ---
 area: fe
-depends_on: ["087", "088A"]
+depends_on: ["087", "088A", "088B", "088C"]
 parallel_with: []
 reads: [docs/design/r3/README.md, docs/design/r3/experience.md, docs/design/r3/preview/README.md, docs/memory/CONVENTIONS.md, docs/memory/CONTRACTS.md, frontend/docs/style-guide.md]
 ---
@@ -11,6 +11,8 @@ reads: [docs/design/r3/README.md, docs/design/r3/experience.md, docs/design/r3/p
 
 ## Goal
 Find a real table in the library, preview it, sit down and keep studying across 3D and List view. Walking is local in step 3. Other people appear only from authorized seated data. Networked walking belongs to step 4.
+
+088D is the planned integration of 088A, 088B and 088C. Use the public component boundaries in the B and C specs. Their separate fixtures may proceed in parallel.
 
 ## Entry gates
 - Record the approved scene revision, device models, OS, browser, viewport, cold transfer and frame-time distribution on a mid-range Android phone and an integrated-graphics laptop with 24 simulated avatars. Each must meet p95 frame time ≤33 ms and initial transfer ≤4 MB. Measure both devices again after integration. If either misses, reduce detail and remeasure before proceeding. No desktop emulation substitute.
