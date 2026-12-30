@@ -745,19 +745,10 @@ export async function createAvatarStage(
     return true;
   };
 
-  // Load initial optional packs if needed without blocking stage creation
-  if (requiredPackFiles(appearance).length > 0) {
-    void applyAppearance(appearance);
-  } else {
-    currentAppearance = cloneAppearance(appearance);
-    lastCompleteAppearance = cloneAppearance(appearance);
-    rebuildMesh(currentAppearance, currentPose);
-  }
-
   return {
     applyAppearance,
     setPose: (nextPose) => {
-      if (!disposed) applyPose(nextPose);
+      if (!disposed && nextPose !== currentPose) applyPose(nextPose);
     },
     turnBy: (radians) => {
       if (!disposed) {

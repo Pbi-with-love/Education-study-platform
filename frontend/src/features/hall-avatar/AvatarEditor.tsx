@@ -169,18 +169,14 @@ export function AvatarEditor({
     const stage = stageRef.current;
     if (!stage) return;
     const reqId = ++packReqIdRef.current;
+    let ok = false;
     try {
-      const ok = await stage.applyAppearance(next);
-      if (!mountedRef.current || reqId !== packReqIdRef.current) return;
-      if (!ok) {
-        setPackError('That look could not be loaded right now. Check your connection and try again.');
-      } else {
-        setPackError(null);
-      }
+      ok = await stage.applyAppearance(next);
     } catch {
-      if (!mountedRef.current || reqId !== packReqIdRef.current) return;
-      setPackError('That look could not be loaded right now. Check your connection and try again.');
+      // Rejected and unsuccessful pack requests share the same recovery control.
     }
+    if (stage !== stageRef.current || reqId !== packReqIdRef.current) return;
+    setPackError(ok ? null : 'That look could not be loaded right now. Check your connection and try again.');
   }, []);
 
   useEffect(() => {
@@ -232,6 +228,8 @@ export function AvatarEditor({
         }
         stageRef.current = controller;
         setWebglFallback(false);
+        controller.setPose(poseRef.current);
+        void syncStageAppearance(draftRef.current);
       } catch {
         if (!cancelled && mountedRef.current) {
           setWebglFallback(true);
@@ -248,33 +246,28 @@ export function AvatarEditor({
       stageRef.current = null;
       canvas.remove();
     };
-  }, [assetBase, createStage, previewMode]);
+  }, [assetBase, createStage, previewMode, syncStageAppearance]);
 
-  const handleChange = useCallback(
-    (change: AppearanceChange) => {
-      setDraft((prev) => {
-        const next = applyAppearanceChange(prev, change);
-        void syncStageAppearance(next);
-        return next;
-      });
-      setSaveError(null);
-    },
-    [syncStageAppearance],
-  );
+  useEffect(() => {
+    setPackError(null);
+    void syncStageAppearance(draft);
+  }, [draft, syncStageAppearance]);
 
-  const handlePoseChange = useCallback((nextPose: AvatarPose) => {
-    setPose(nextPose);
-    stageRef.current?.setPose(nextPose);
-  }, []);
+  useEffect(() => {
+    stageRef.current?.setPose(pose);
+  }, [pose]);
+
+  const handleChange = (change: AppearanceChange) => {
+    setDraft((prev) => applyAppearanceChange(prev, change));
+    setSaveError(null);
+  };
 
   const handleCancel = useCallback(() => {
     const reverted = cloneAppearance(confirmed);
     setDraft(reverted);
     setSaveError(null);
-    setPackError(null);
-    void syncStageAppearance(reverted);
     onCancel();
-  }, [confirmed, onCancel, syncStageAppearance]);
+  }, [confirmed, onCancel]);
 
   const handleSave = useCallback(async () => {
     if (savingRef.current) return;
@@ -365,7 +358,7 @@ export function AvatarEditor({
                   name="pose"
                   value={item.value}
                   checked={pose === item.value}
-                  onChange={() => handlePoseChange(item.value)}
+                  onChange={() => setPose(item.value)}
                   className="peer sr-only"
                 />
                 <span className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl px-3 py-2 text-sm font-normal text-fg-muted peer-checked:bg-surface-3 peer-checked:font-bold peer-checked:text-fg peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-focus peer-enabled:hover:text-fg">
@@ -430,13 +423,22 @@ export function AvatarEditor({
           </p>
         </header>
 
-        {activeError ? (
-          <div
-            role="alert"
-            className="mx-4 mt-3 flex shrink-0 items-start gap-2 rounded-xl border border-line bg-danger-tint p-3 text-sm text-fg"
-          >
-            <AlertCircle className="mt-1 size-4 shrink-0 text-danger" aria-hidden="true" />
-            <span>{activeError}</span>
+        {activeError && (saveError || !isStaticMode) ? (
+          <div className="mx-4 mt-3 shrink-0 rounded-xl border border-line bg-danger-tint p-3 text-sm text-fg">
+            <div role="alert" className="flex items-start gap-2">
+              <AlertCircle className="mt-1 size-4 shrink-0 text-danger" aria-hidden="true" />
+              <span>{activeError}</span>
+            </div>
+            {!saveError ? (
+              <Button
+                type="button"
+                variant="secondary"
+                className="mt-2"
+                onClick={() => void syncStageAppearance(draft)}
+              >
+                Retry preview
+              </Button>
+            ) : null}
           </div>
         ) : null}
 
