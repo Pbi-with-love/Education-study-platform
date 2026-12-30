@@ -19,6 +19,7 @@ import {
 } from '../../components/ui/sheet';
 import { Switch } from '../../components/ui/switch';
 import { cn } from '../../lib/utils';
+import './hall-panels.css';
 import { formatNowLine, formatOccupancy, getAvatarInitials } from './rules';
 import type {
   HallActionState,
@@ -151,9 +152,13 @@ export const HallPanels: React.FC<HallPanelsProps> = ({
       <SheetContent
         side={side}
         data-side={side}
+        data-hall-reduced-motion={reducedMotion || undefined}
         showCloseButton={false}
         onCloseAutoFocus={onCloseAutoFocus}
-        style={isDesktop ? { top: '5rem', bottom: 'auto', right: '1.5rem' } : undefined}
+        style={{
+          ...(isDesktop && { top: '5rem', bottom: 'auto', right: '1.5rem' }),
+          ...(reducedMotion && { animation: 'none', transition: 'none' }),
+        }}
         className={sheetClassName}
       >
         {activePanel === 'preview' && (

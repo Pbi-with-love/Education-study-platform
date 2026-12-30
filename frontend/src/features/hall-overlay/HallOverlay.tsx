@@ -44,6 +44,8 @@ const DEFAULT_STUDY_PLAN: readonly HallStudyPlanItem[] = [
   { id: 'plan-2', text: 'Review 20 vocabulary cards', done: true },
 ];
 
+type PanelTrigger = HTMLElement | 'preview' | 'view';
+
 export const HallOverlay: React.FC<HallOverlayProps> = ({
   view,
   layout,
@@ -139,7 +141,9 @@ export const HallOverlay: React.FC<HallOverlayProps> = ({
   const searchResultsId = React.useId();
   const hallSearchInputRef = React.useRef<HTMLInputElement | null>(null);
   const searchAreaRef = React.useRef<HTMLDivElement | null>(null);
-  const triggerRef = React.useRef<HTMLElement | null>(null);
+  const triggerRef = React.useRef<PanelTrigger | null>(null);
+  const previewButtonRef = React.useRef<HTMLButtonElement | null>(null);
+  const viewButtonRef = React.useRef<HTMLButtonElement | null>(null);
   const stageFallbackRef = React.useRef<HTMLDivElement | null>(null);
   const listHeadingRef = React.useRef<HTMLHeadingElement | null>(null);
 
@@ -174,7 +178,7 @@ export const HallOverlay: React.FC<HallOverlayProps> = ({
   );
 
   const openPanel = React.useCallback(
-    (panel: HallPanel, trigger?: HTMLElement | null) => {
+    (panel: HallPanel, trigger?: PanelTrigger | null) => {
       if (trigger) {
         triggerRef.current = trigger;
       } else if (document.activeElement instanceof HTMLElement) {
@@ -199,7 +203,7 @@ export const HallOverlay: React.FC<HallOverlayProps> = ({
   }, [controlledActivePanel, onActivePanelChange, onPanelChange]);
 
   const handlePreviewRequest = React.useCallback(
-    (roomId: string, trigger?: HTMLElement | null) => {
+    (roomId: string, trigger?: PanelTrigger | null) => {
       onSelect(roomId);
       onPreview(roomId);
       openPanel('preview', trigger);
@@ -265,8 +269,8 @@ export const HallOverlay: React.FC<HallOverlayProps> = ({
 
       if (e.key === 'Escape' && searchDropdownOpen) {
         e.preventDefault();
-        setSearchDropdownOpen(false);
         hallSearchInputRef.current?.focus();
+        setSearchDropdownOpen(false);
         return;
       }
 
@@ -304,25 +308,27 @@ export const HallOverlay: React.FC<HallOverlayProps> = ({
 
   const handleCloseAutoFocus = React.useCallback(
     (event: Event) => {
-      const trigger = triggerRef.current;
+      event.preventDefault();
+      const originalTrigger = triggerRef.current;
+      const trigger =
+        originalTrigger === 'preview' ? previewButtonRef.current :
+        originalTrigger === 'view' ? viewButtonRef.current :
+        originalTrigger;
       if (
         trigger &&
         trigger.isConnected &&
         !trigger.hasAttribute('disabled') &&
         !trigger.closest('[hidden]')
       ) {
-        event.preventDefault();
         trigger.focus();
-        return;
-      }
-      event.preventDefault();
-      if (view === 'list') {
+      } else if (view === 'list') {
         listHeadingRef.current?.focus();
       } else if (hallSearchInputRef.current && hallSearchInputRef.current.isConnected) {
         hallSearchInputRef.current.focus();
       } else {
         stageFallbackRef.current?.focus();
       }
+      setSearchDropdownOpen(false);
     },
     [view],
   );
@@ -451,10 +457,11 @@ export const HallOverlay: React.FC<HallOverlayProps> = ({
                 {isDesktop && (
                   <div className="mt-2">
                     <Button
+                      ref={previewButtonRef}
                       type="button"
                       variant="soft"
                       className="w-full"
-                      onClick={(e) => handlePreviewRequest(selectedTable.roomId, e.currentTarget)}
+                      onClick={() => handlePreviewRequest(selectedTable.roomId, 'preview')}
                     >
                       Preview
                     </Button>
@@ -776,9 +783,10 @@ export const HallOverlay: React.FC<HallOverlayProps> = ({
               <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 p-4 flex items-center justify-between gap-4">
                 <div className="pointer-events-auto">
                   <Button
+                    ref={viewButtonRef}
                     type="button"
                     variant="secondary"
-                    onClick={(e) => openPanel('view', e.currentTarget)}
+                    onClick={() => openPanel('view', 'view')}
                   >
                     <Compass className="size-4" aria-hidden="true" />
                     <span>View</span>
@@ -798,12 +806,13 @@ export const HallOverlay: React.FC<HallOverlayProps> = ({
 
                 <div className="pointer-events-auto">
                   <Button
+                    ref={previewButtonRef}
                     type="button"
                     variant="soft"
                     disabled={!selectedRoomId}
-                    onClick={(e) => {
+                    onClick={() => {
                       if (selectedRoomId) {
-                        handlePreviewRequest(selectedRoomId, e.currentTarget);
+                        handlePreviewRequest(selectedRoomId, 'preview');
                       }
                     }}
                   >

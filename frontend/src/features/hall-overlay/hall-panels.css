@@ -1,0 +1,4 @@
+[data-slot='sheet-overlay']:has(+ [data-hall-reduced-motion]) {
+  animation: none;
+  transition: none;
+}

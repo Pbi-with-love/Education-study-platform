@@ -5,6 +5,7 @@ interface HallBackdropProps {
   tables: readonly HallTableItem[];
   selectedRoomId: string | null;
   cameraYawDeg: number;
+  reducedMotion: boolean;
   onSelect: (roomId: string) => void;
 }
 
@@ -12,6 +13,7 @@ export const HallBackdrop: React.FC<HallBackdropProps> = ({
   tables,
   selectedRoomId,
   cameraYawDeg,
+  reducedMotion,
   onSelect,
 }) => {
   return (
@@ -22,6 +24,7 @@ export const HallBackdrop: React.FC<HallBackdropProps> = ({
         aria-hidden="true"
         style={{
           transform: `translateX(${Math.max(-8, Math.min(8, cameraYawDeg * 0.25))}%)`,
+          transition: reducedMotion ? 'none' : undefined,
         }}
         className="h-full w-full transition-transform duration-200"
       >

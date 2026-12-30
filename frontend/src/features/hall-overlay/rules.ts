@@ -224,12 +224,13 @@ const DENIED_CODES = new Set(['BANNED', 'INVITE_REQUIRED', 'INVITE_INVALID', 'FO
 function resolveReadyBanner(
   previewData: NonNullable<Extract<HallPreviewState, { status: 'ready' }>['data']>,
   actionState: HallActionState,
-  currentSession: HallCurrentSession | null,
+  sessionToLeave: HallCurrentSession | null,
 ): HallPreviewBanner | null {
-  if (currentSession && currentSession.roomId !== previewData.roomId) {
+  if (sessionToLeave) {
+    const change = sessionToLeave.roomId === previewData.roomId ? 'changing roles' : 'switching tables';
     return {
       tone: 'info',
-      message: `You are currently in ${currentSession.roomTitle}. Leave before switching tables.`,
+      message: `You are currently in ${sessionToLeave.roomTitle}. Leave before ${change}.`,
       offerOtherTables: false,
       offerLeave: true,
     };
@@ -327,7 +328,6 @@ export function resolvePreviewModel(
   }
 
   const data = preview.data;
-  const requiresLeave = currentSession !== null && currentSession.roomId !== data.roomId;
   const isPending = actionState.status === 'pending' && actionState.roomId === data.roomId;
   const isLastSeatLost =
     actionState.status === 'last_seat_lost' && actionState.roomId === data.roomId;
@@ -340,8 +340,13 @@ export function resolvePreviewModel(
     data.silent.allowed &&
     data.silent.code !== 'PREVIEW_DISABLED';
 
-  const canSit = data.join.allowed && !requiresLeave && !isPending && !isLastSeatLost;
-  const canWatch = showWatchOption && !requiresLeave && !isPending;
+  const sitAllowed = data.join.allowed && !isLastSeatLost;
+  const requiresLeave = currentSession !== null && (
+    currentSession.roomId !== data.roomId ||
+    (currentSession.role === 'seated' ? showWatchOption : sitAllowed)
+  );
+  const canSit = sitAllowed && currentSession === null && !isPending;
+  const canWatch = showWatchOption && currentSession === null && !isPending;
 
   return {
     status: 'ready',
@@ -355,6 +360,6 @@ export function resolvePreviewModel(
     requiresLeave,
     viewerCount: clampNonNegativeInt(data.viewerCount),
     visibleViewerNames: data.isHost ? [...(data.viewerNames ?? [])] : [],
-    banner: resolveReadyBanner(data, actionState, currentSession),
+    banner: resolveReadyBanner(data, actionState, requiresLeave ? currentSession : null),
   };
 }

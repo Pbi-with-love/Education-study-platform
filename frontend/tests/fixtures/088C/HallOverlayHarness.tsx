@@ -136,6 +136,7 @@ export const HallOverlayHarness: React.FC = () => {
             tables={tables}
             selectedRoomId={selectedRoomId}
             cameraYawDeg={cameraYawDeg}
+            reducedMotion={reducedMotion}
             onSelect={(roomId) => {
               setSelectedRoomId(roomId);
               setHasWalked(true);
