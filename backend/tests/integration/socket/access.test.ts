@@ -43,12 +43,12 @@ test('every command enforces payload, room and role before effects', async () =>
     'question:delete': [{ ...room, questionId: crypto.randomUUID() as string }, 'member'],
     'reaction:send': [reaction, 'member'],
     'reaction:remove': [reaction, 'member'],
-    'room:leave': [room, 'viewer'],
-    'media:join': [{ ...room, requestId: crypto.randomUUID() }, 'viewer'],
-    'media:leave': [{ ...room, requestId: crypto.randomUUID(), grantId: crypto.randomUUID(), mediaEpoch: 1 }, 'viewer'],
     'media:source': [{
       ...room, requestId: crypto.randomUUID(), grantId: crypto.randomUUID(), mediaEpoch: 1, source: 'camera', enabled: true,
     }, 'viewer'],
+    'room:leave': [room, 'viewer'],
+    'media:join': [{ ...room, requestId: crypto.randomUUID() }, 'viewer'],
+    'media:leave': [{ ...room, requestId: crypto.randomUUID(), grantId: crypto.randomUUID(), mediaEpoch: 1 }, 'viewer'],
   } satisfies { [K in Event]: [Parameters<ClientToServerEvents[K]>[0], 'controller' | 'host' | 'member' | 'viewer'] };
   const events = Object.keys(rows) as Event[];
   expect(events.slice().sort()).toEqual(Object.keys(clientEventSchemas).sort());
