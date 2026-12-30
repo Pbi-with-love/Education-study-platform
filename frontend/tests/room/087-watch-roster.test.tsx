@@ -135,7 +135,11 @@ describe('Spec 087 regression: Watch visible remote roster across client creatio
     stub.restore();
   });
 
-  async function joinVideoAsWatch(user: ReturnType<typeof userEvent.setup>, grantId: string) {
+  async function joinVideoAsWatch(
+    user: ReturnType<typeof userEvent.setup>,
+    grantId: string,
+    sessionId = 'session-1',
+  ) {
     await user.click(await screen.findByRole('button', { name: /^Join video$/i }));
     await waitFor(() =>
       expect(pool.room.pendingAcks.some((p) => p.event === 'media:join')).toBe(true),
@@ -154,6 +158,7 @@ describe('Spec 087 regression: Watch visible remote roster across client creatio
     });
     await emit(pool.room, 'media:state', {
       roomId: 'room-1',
+      sessionId,
       mediaEpoch: 1,
       userId: 'user-2',
       identity: 'user-2',
@@ -212,7 +217,7 @@ describe('Spec 087 regression: Watch visible remote roster across client creatio
       participants: [{ ...fixtureOtherLiveParticipant, role: 'host' }],
     });
 
-    await joinVideoAsWatch(user, '22222222-2222-4222-8222-222222222223');
+    await joinVideoAsWatch(user, '22222222-2222-4222-8222-222222222223', 'session-2');
 
     await waitFor(() => {
       const replacementAv = adapters.slice(adaptersBeforeReplace).find((a) => a.kind === 'av');
