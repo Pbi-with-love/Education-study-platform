@@ -1,4 +1,4 @@
-import { AccessToken, ParticipantInfo, Room, TokenVerifier, TrackInfo, TrackSource } from 'livekit-server-sdk';
+import { AccessToken, ParticipantInfo, ParticipantPermission, Room, TokenVerifier, TrackInfo, TrackSource, TrackType } from 'livekit-server-sdk';
 import { expect, test, vi } from 'vitest';
 import { createLiveKitProvider } from '../../src/modules/media/index.ts';
 import type { MediaSource, MediaTarget } from '../../src/modules/media/index.ts';
@@ -17,10 +17,12 @@ const screen: MediaTarget = { ...seated, room: 'room-RM_2', kind: 'screen' };
 function management() {
   const participant = new ParticipantInfo({
     identity: seated.identity, sid: 'PA_test', name: 'fixture display name', metadata: 'private fixture metadata',
+    permission: new ParticipantPermission({ canSubscribe: true, canPublish: true, canPublishData: false,
+      canPublishSources: [TrackSource.CAMERA, TrackSource.SCREEN_SHARE_AUDIO] }),
     tracks: [
       new TrackInfo({ sid: 'TR_mic', source: TrackSource.MICROPHONE }),
-      new TrackInfo({ sid: 'TR_cam', source: TrackSource.CAMERA }),
-      new TrackInfo({ sid: 'TR_scr', source: TrackSource.SCREEN_SHARE }),
+      new TrackInfo({ sid: 'TR_cam', type: TrackType.VIDEO, source: TrackSource.CAMERA }),
+      new TrackInfo({ sid: 'TR_scr', type: TrackType.VIDEO, source: TrackSource.SCREEN_SHARE }),
       new TrackInfo({ sid: 'TR_other', source: TrackSource.SCREEN_SHARE_AUDIO }),
     ],
   });
@@ -133,6 +135,7 @@ test('explicitly provisions, lists minimal participant and track data, removes a
       { sid: 'TR_mic', source: 'microphone' }, { sid: 'TR_cam', source: 'camera' },
       { sid: 'TR_scr', source: 'screen_share' }, { sid: 'TR_other', source: null },
     ],
+    permissions: { canSubscribe: true, canPublish: true, canPublishData: false, sources: ['camera', null] },
   }]);
   expect(client.listParticipants).toHaveBeenCalledExactlyOnceWith(seated.room);
   await provider.removeParticipant(seated.room, seated.identity);

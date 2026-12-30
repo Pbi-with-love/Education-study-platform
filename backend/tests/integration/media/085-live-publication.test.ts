@@ -6,6 +6,7 @@ import { runJob } from '../../helpers/boot.ts';
 import { api, createRoom, register } from '../../helpers/fixtures.ts';
 import { connect, waitFor } from '../../helpers/socket.ts';
 import { verifiedGrant, withLocalMediaRoom, type LocalMediaRoom } from '../../helpers/media/local-media-room.ts';
+import { webhookUrl } from '../../helpers/media/webhook.ts';
 import { attemptEntry, observeForeignMedia } from '../../helpers/media/replay-client.ts';
 
 vi.hoisted(() => Object.assign(process.env, {
@@ -160,6 +161,9 @@ async function contained(sfu: LocalMediaRoom, tokens: Record<string, string>, re
 // Uses a genuine credential from before the reduction and reports how long an authorized receiver had its track.
 async function replayStale(sfu: LocalMediaRoom, receiver: Page, source: MediaSource, jwt: string, room: string) {
   const before = await received(receiver, source);
+  // The room must still be in use, or a refusal would prove nothing.
+  expect(await sfu.service.listRooms([room])).toHaveLength(1);
+  expect(await state(receiver)).toBe('connected');
   const exposure = receiver.evaluate(() => new Promise<number>(resolve => {
     const { RoomEvent } = window.LivekitClient;
     let since: number | undefined;
@@ -361,7 +365,10 @@ test('after the camera is withdrawn the same connection cannot bring it back and
   });
 }, 90000);
 
-test.each(['a seated caller', 'Watch'] as const)('a credential issued before the camera was withdrawn reaches %s only briefly and works once', async receiver => {
+// With notices the job is off, so nothing but the webhook can admit callers, confirm tracks or cut the replay.
+test.each([['a seated caller', 'the job'], ['Watch', 'the job'], ['a seated caller', 'notices'], ['Watch', 'notices']] as const)(
+  'a credential issued before the camera was withdrawn reaches %s only briefly and works once, found by %s', async (receiver, finder) => {
+  if (finder === 'notices') clearInterval(cadence);
   await withLocalMediaRoom('anchor-' + crypto.randomUUID(), async sfu => {
     const f = await fixture(sfu, 2, true);
     const [host, target, watch] = await Promise.all([f.enter(0), f.enter(1), f.enter(2, ['main'])]);
@@ -379,10 +386,12 @@ test.each(['a seated caller', 'Watch'] as const)('a credential issued before the
     const nextHost = await f.enter(0);
     await f.enable(nextHost, 'camera');
     await f.study(target.tab);
-  });
+  }, finder === 'notices' ? webhookUrl : undefined);
 }, 90000);
 
-test('after a preview lock the kept screen connection cannot share and an older credential works only briefly, once', async () => {
+test.each(['the job', 'notices'] as const)(
+  'after a preview lock the kept screen connection cannot share and an older credential works only briefly, once, found by %s', async finder => {
+  if (finder === 'notices') clearInterval(cadence);
   await withLocalMediaRoom('anchor-' + crypto.randomUUID(), async sfu => {
     const f = await fixture(sfu, 2, true);
     const [host, target] = await Promise.all([f.enter(0), f.enter(1), f.enter(2, ['main'])]);
@@ -401,5 +410,5 @@ test('after a preview lock the kept screen connection cannot share and an older 
     expectBriefAndFinal(await replayStale(sfu, host.screen, 'screen_share', stale, screen));
     await contained(sfu, { stale });
     await f.study(target.tab);
-  });
+  }, finder === 'notices' ? webhookUrl : undefined);
 }, 90000);

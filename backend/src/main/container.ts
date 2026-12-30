@@ -8,7 +8,7 @@ import { createAdminModule, hasPass, exportData as moderation } from '../modules
 import { createProgressModule } from '../modules/progress/index.ts';
 import { createNotificationsModule } from '../modules/notifications/index.ts';
 import { createSocialModule, exportSocial } from '../modules/social/index.ts';
-import { createMediaAccess, createMediaRepository, createConfiguredLiveKitProvider,
+import { createMediaAccess, createMediaRepository, createMediaRoutes, createNoticeReader, createConfiguredLiveKitProvider,
   type CheckMediaAccess, type MediaProvider } from '../modules/media/index.ts';
 import { mergeHandlers } from './mergeHandlers.ts';
 import type { config as settings } from '../platform/config.ts';
@@ -192,6 +192,7 @@ export function createContainer(config: typeof settings, stream?: DestinationStr
     socialRoutes: social.routes,
     boardRoutes: discussion.boardRoutes,
     noteRoutes: discussion.noteRoutes,
+    mediaRoutes: config.media && createMediaRoutes(createNoticeReader(config.media), media.checkRoom),
     postRoutes: discussion.postRoutes,
   });
   return {
