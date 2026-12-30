@@ -1,7 +1,45 @@
 # Handover: what is left, in order
 Writer: the lead of the moment (Claude Opus or Astra). A new lead starts here. How to work: `docs/agents/astra-lead.md` (Codex flow) or `CLAUDE.md`.
 
-## R3 step 2 · Astra lead · 2026-12-29
+## START HERE · state checked by Claude at the user's request · 2026-12-30 01:50
+### Astra coordination · 2026-12-30
+Astra resumed run_d6e52568640b on term_a0a04c18-e80c-4d21-a620-73b8928399c2. Inbox check succeeded. Sol 083 received assignment msg_349a48833161 for the be50132 seated disconnect regression, production only. Terra and fresh review follow the fix. Independent 085A review requested via msg_d009336bb793 on f5ef08e. Neither candidate has a review PASS yet. Claude has stepped back. 082 remains blocked, no retry. 084B waits. Cloud revoke_token_ts remains unverified and required before release. Shared Git index.lock returned EPERM again, so the lead committed these notes in /private/tmp/nexus082.DYRg22 only. No push.
+
+All Codex sessions stopped at 23:58 on the 5-hour limit, now reset. At 04:00 the user asked Claude to hand this over once and step back: the Astra lead wakes the workers and handles everything from here. Where this section and the older text below differ, this section is right.
+
+| Spec | State | Where | Next |
+|---|---|---|---|
+| 082 proof | Partly proven, NOT accepted | sol-082-approved 57d2f5c | Three proofs missing, see below. Blocks 084B |
+| 083 Watch | Fix written, **one real regression** | sol-083-approved be50132 | Sol fixes it, then Terra, then a fresh Astra review |
+| 084A provider | Done, reviewed, merged | e953cb1 on sol-085a-approved | None |
+| 085A slots | Done, Terra 50/50, **not reviewed** | sol-085a-approved f5ef08e | Fresh Astra review of a8f7bfa..f5ef08e, then merge |
+| 084B, 085B, 086, 087 | Not started | specs only | 084B needs 082, 083 and 084A. 085B needs 084B and 085A. Then 086, 087 |
+
+**083, first job.** The full run on be50132 ended at 00:12, after Codex had stopped, so nobody has read it: 1413 passed, 1 failed (/private/tmp/nexus083-fix-full-be50132.log).
+- Failing: backend/tests/integration/socket/room.test.ts, "Missing room:user-left" and "Missing room:presence". Not flaky: 4 of 4 failed when run alone. 4252ea6 passes, 9c62a75, bcb5039 and be50132 fail, so 9c62a75 introduced it.
+- Cause: a seated guest joins, others already get room:presence, and the guest disconnects before the join command ends. The new ensureVisit() calls after preview.inspect and watch.reconcile (sessions/routes/socket.ts, about line 380) then throw, and the catch detaches the socket without announcing the departure. The `draining` exception covers only repeated joins, not a first join that is already ready. Confirmed in a scratch copy: with a 500 ms wait before the disconnect the test passes.
+- Effect for users: someone who closes the tab right after entering stays visible to the others. Do not edit the test or add a wait. Fix the cleanup so a ready seated tab leaves through the normal departure path, and keep the stale Watch checks.
+- group-week passed in this run. Its earlier 30 s timeouts are still unexplained.
+- Still open on 083: Terra on the final SHA, then review round 2. A second FAIL goes to the user.
+- Leftover from Sol: Redis on 127.0.0.1:16383, pid 55402. Sol may reuse it and must stop it at the end.
+
+**082, what is missing.** Claude repeated 24/24 tests, lint and typecheck on 57d2f5c. One room leaks the screen to Watch (909 bytes, 13 frames), two rooms gave 0 in all six phases, so the split stays. Not proven:
+1. Replay of original and SFU-refreshed tokens after kick, ban and preview lock.
+2. A Watch client that tries to enter the screen room.
+3. New finding: when a grant is cancelled during UpdateParticipant, subscribe is enabled first and undone afterwards. The test checks only the final permission. Measure that this caller receives 0 bytes in that window.
+OpenAI's safety check stopped this part, so do not retry it in Codex. Claude has offered to write it on its own branch. **The user has not answered yet**, so nobody owns it.
+
+**085A review, retry it.** task_7839b1921596, ctx_8c46bb3b89d1, terminal now term_b4ff1c55-94a3-44f2-ae31-742446bb0c53. The current account does offer gpt-6.3-astra. The rejection at 23:56 most likely came from another Orca account that has only Luna. Do not switch Codex accounts in Orca.
+
+**Environment**
+- The lead session 01a2c12e-b6a4-70e1-b705-9044475134c2 is in terminal term_a0a04c18-e80c-4d21-a620-73b8928399c2 on GPT-6.3 Astra medium. Sol 083 is in term_673a841c-29db-4e75-89cc-21d3bbdbdcf1 (dispatch ctx_8c038c87a0c8). Older lead handles are dead, so check that run_d6e52568640b still reaches you (`run-use` if not).
+- EPERM is fixed with the user's approval: ~/.codex/config.toml now allows network and writes to the shared .git and the worktrees folder. Orca copies that file to an account only when a NEW Orca terminal opens. If EPERM returns, open a new terminal and resume there.
+- LiveKit 1.14.1 is not installed through Homebrew. The only copy is /private/tmp/nexus082.DYRg22/.brew-cache/livekit/1.14.1/bin, which a reboot may delete.
+- Git: r1-foundation is still at 09add6c. The newest shared docs, both package manifests and the 084A merge are commits up to c4c4c69 on sol-085a-approved. The uncommitted contracts, architecture notes, specs 082–087, backend manifest and lockfile in ghostshark are identical to c4c4c69. HANDOFF and STATUS are newer here and exist only as uncommitted files: commit them first, and do not reset or clean this folder. Nothing is pushed.
+
+**Order from here:** 083 fix → Terra → review. At the same time review and merge 085A. Then stop before 084B until 082 is proven. One heavy command at a time, no merge without a PASS, no push.
+
+## R3 step 2 · Astra lead, earlier log · 2026-12-29
 083 resumed through ES2023 test helper 7bd1dec and fix 9c62a75. Await verification. 085A Sol msg_1087f77d14c5 and Terra verified f5ef08e after red a8f7bfa on c4c4c69, 50/50 unit and architecture cases plus typecheck and lint. Two paths, frozen tests unchanged. Review task task_7839b1921596 ctx_8c46bb3b89d1 stopped before review because the ChatGPT account rejected gpt-6.3-astra. Sandbox EPERM blocked worker-stop, worker-show and retry with gpt-6.2-astra. Check dispatch before retrying. No 085A merge.**083 · round 1 FAIL, no merge.** Run run_d6e52568640b, Sol ctx_48f02dffaa63 msg_eec233abd8bb, report /private/tmp/nexus083-report.md. Base 4b9cbb1, red caf2b0f. Approved setup exceptions 8dd43cc, fbf0104, f1d1c75, c0f6ffc, e9f8deb, 56393c7, 1448276. Frozen tests preserved, one additional characterization file at 4252ea6. Terra verified 6ab29bd at ../083-be-watch with 6 Watch and 136 contract cases plus lint and typechecks. Sol passed 146 focused regressions. Both full serial runs passed 1406/1407, group-week timed out at 30 seconds both times. The isolated case passed on both base and candidate, root cause unknown. Terra did not run the full suite. Sol msg_8a3cd2ad2741 restored all 18 foreign, idle and invalid signaling checks in 4252ea6. Terra ctx_7185df966c45 verified that SHA, 19 focused backend and 136 contract cases, lint and typechecks. See /private/tmp/nexus083-signaling-report.md. Sol msg_b2dbe95f345e passed 1408 of 1408 across 203 files twice at 4252ea6, default and group-week-first. Group-week took 2.19 and 3.20 seconds. Earlier timeout cause remains unknown. Evidence in /private/tmp/nexus083-final-audit/report.md. Astra msg_dbacafe141a7 confirmed 19 focused tests, 136 contracts and lint and typechecks but found early room broadcasts during Watch approval, detached repeat joins reattaching and HTTP seat claims released before confirmation. Sol ctx_8c038c87a0c8 assigned regression tests and fixes, then Terra and fresh review. 084A on sol-084a-approved in 082-be-media-proof, Sol ctx_f8270fe166f1 msg_7300eb1131c6. Base ec3ff46, red 41aa963, candidate 83cb743. Terra confirmed 53 provider and architecture tests, backend typecheck and lint with synthetic keys and mocked management. Lead confirmed four files and frozen tests. Astra msg_5b551c17f1b3 passed 83cb743 and repeated 53 tests, lint and typecheck. Merged as e953cb1 in the lead clone only. No endpoint changes. Integration belongs to 084B. Redis and browser cleanup confirmed.
 
 User approved two independent BE specs at a time. 083 fix tests b6ba09a passed 54 of 55 focused cases on first rerun. Astra msg_fcd3c97375f1 approved only adding the required sessionId to the pending-seat HTTP leave fixture. Pending seat fixture committed 0357a60. Astra msg_bd22e3dae10c approved replacing six Promise.withResolvers calls in 083-admission-races.test.ts with a local ES2023 promise helper, keeping scheduling and assertions intact. Await rerun and Terra. With 084A merged, start independent 085A slot policy alongside 083. It can also overlap 084B if needed. 084B requires 082, 083 and 084A. 085B (ID 085) requires 084B and 085A, followed by 086 then 087. Only integration consumes the standalone units. Never run dependent specs together. One heavy command globally through HEAVY_ALONE=1 and scripts/heavy.sh, separate local stores. Verify via Terra and fresh Astra per candidate. Consolidate user review.
