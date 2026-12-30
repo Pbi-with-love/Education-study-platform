@@ -29,6 +29,8 @@ type Board = {
   survivors: Set<Grant>;
   removals: Set<Grant>;
   rotation?: Promise<void>;
+  pass?: Promise<void>;
+  nextPass?: Promise<void>;
   closed: boolean;
   previewPending: boolean;
   slots: SourceSlots;
@@ -818,6 +820,20 @@ export function createMediaAccess({ repo, provider, checkAccess, previewConfirme
     }));
   }
 
+  function startPass(board: Board) {
+    return board.pass = reconcileBoard(board).finally(() => { board.pass = undefined; });
+  }
+
+  // One pass at a time, because an overlapping one would mistake a half-finished admission for a replay.
+  // Everyone who asks meanwhile shares the single pass that follows.
+  function checkBoard(board: Board) {
+    if (!board.pass) return board.nextPass ?? startPass(board);
+    return board.nextPass ??= board.pass.catch(() => {}).then(() => {
+      board.nextPass = undefined;
+      if (boards.get(board.roomId) === board) return startPass(board);
+    });
+  }
+
   function onTabLeft(tab: RoomSocket) {
     const grant = byUser.get(tab.data.user.id);
     if (grant?.tab === tab) void cancel(grant);
@@ -829,6 +845,10 @@ export function createMediaAccess({ repo, provider, checkAccess, previewConfirme
 
   return {
     join, leave, source, replay, flags, onTabLeft,
+    checkRoom(name: string) {
+      for (const board of boards.values())
+        if ([...board.lanes.values()].some(lane => lane.name === name)) void checkBoard(board).catch(() => { /* The next job retries. */ });
+    },
     userLeft(roomId: string, userId: string) {
       const grant = byUser.get(userId);
       if (grant?.board.roomId === roomId) void cancel(grant);
@@ -872,13 +892,13 @@ export function createMediaAccess({ repo, provider, checkAccess, previewConfirme
     },
     async drain() {
       await Promise.all([...boards.values()].flatMap(board => [
-        board.rotation, ...[...board.grants].map(grant => grant.cleaning),
+        board.pass, board.rotation, ...[...board.grants].map(grant => grant.cleaning),
       ]));
     },
     async reconcile() {
       if (!provider) return;
       await recover().catch(() => {});
-      await Promise.all([...boards.values()].map(reconcileBoard));
+      await Promise.all([...boards.values()].map(checkBoard));
       const retained = new Set([...requests.values()].filter(request => request.expires > now()).map(request => request.grant));
       for (const [id, grant] of grants)
         if (grant.removed?.status === 'stopped' && !retained.has(grant)) grants.delete(id);
