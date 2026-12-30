@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { setTimeout } from 'node:timers/promises';
 import { pathToFileURL } from 'node:url';
-import { AccessToken, RoomServiceClient } from 'livekit-server-sdk';
+import { AccessToken, RoomServiceClient, TokenVerifier } from 'livekit-server-sdk';
 import type { VideoGrant } from 'livekit-server-sdk';
 import { chromium } from 'playwright';
 import type { Browser, Page } from 'playwright';
@@ -38,7 +38,23 @@ async function waitForLocalSfu(sfu: ReturnType<typeof spawn>) {
   throw new Error('Local LiveKit did not bind 127.0.0.1:7880');
 }
 
-async function connect(browser: Browser, roomName: string, identity: string, permissions: Pick<VideoGrant, 'canSubscribe' | 'canPublish' | 'canPublishSources'> = {}) {
+type Permissions = Pick<VideoGrant, 'canSubscribe' | 'canPublish' | 'canPublishData' | 'canPublishSources'>;
+
+function mint(roomName: string, identity: string, permissions: Permissions = {}) {
+  const credential = new AccessToken(apiKey, apiSecret, { identity });
+  credential.addGrant({
+    canSubscribe: false, canPublish: false, canPublishData: false, ...permissions,
+    room: roomName, roomJoin: true,
+  });
+  return credential.toJwt();
+}
+
+// Rejects when the signature, expiry or format is no longer valid.
+export async function verifiedGrant(jwt: string) {
+  return (await new TokenVerifier(apiKey, apiSecret).verify(jwt)).video;
+}
+
+async function openClient(browser: Browser) {
   const context = await browser.newContext();
   const page = await context.newPage();
   await page.goto(url);
@@ -47,18 +63,18 @@ async function connect(browser: Browser, roomName: string, identity: string, per
   await page.addScriptTag({ path: require.resolve('livekit-client') });
   await page.evaluate(setupWatchProofBrowser);
   await page.evaluate(setupSyntheticProofMedia);
-  const credential = new AccessToken(apiKey, apiSecret, { identity });
-  credential.addGrant({
-    canSubscribe: false, canPublish: false, canPublishData: false, ...permissions,
-    room: roomName, roomJoin: true,
-  });
+  return page;
+}
+
+async function connect(browser: Browser, jwt: string) {
+  const page = await openClient(browser);
   await page.evaluate(async ({ url, jwt }) => {
     try {
       await window.watchProofRoom.connect(url, jwt);
     } catch {
       throw new Error('Authorized participant could not connect to the local SFU');
     }
-  }, { url, jwt: await credential.toJwt() });
+  }, { url, jwt });
   return page;
 }
 
@@ -66,7 +82,10 @@ export interface LocalMediaRoom {
   name: string;
   provision: (name: string) => Promise<LocalMediaRoom>;
   service: RoomServiceClient;
-  join: (identity: string, permissions?: Parameters<typeof connect>[3]) => Promise<Page>;
+  join: (identity: string, permissions?: Permissions) => Promise<Page>;
+  mint: (identity: string, permissions?: Permissions) => Promise<string>;
+  enter: (jwt: string) => Promise<Page>;
+  openClient: () => Promise<Page>;
   versions: { sfu: string; browser: string; jsSdk: string; serverSdk: string };
 }
 
@@ -74,7 +93,7 @@ export async function withLocalMediaRoom<T>(roomName: string, run: (room: LocalM
   const version = execFileSync('livekit-server', ['--version'], { encoding: 'utf8' }).trim();
   const sfu = spawn('livekit-server', [
     '--dev', '--bind', '127.0.0.1', '--node-ip', '127.0.0.1', '--udp-port', '7882',
-    '--config-body', 'rtc:\n  tcp_port: 0\n  enable_loopback_candidate: true\n  ips:\n    includes: [127.0.0.1/32]',
+    '--config-body', 'rtc:\n  tcp_port: 0\n  enable_loopback_candidate: true\n  ips:\n    includes: [127.0.0.1/32]\nroom:\n  auto_create: false',
   ], { env: { PATH: process.env.PATH }, stdio: 'ignore' });
   sfu.on('error', () => { /* waitForLocalSfu reports a missing process */ });
   const exited = new Promise<void>((resolve) => sfu.once('close', resolve));
@@ -95,7 +114,10 @@ export async function withLocalMediaRoom<T>(roomName: string, run: (room: LocalM
       rooms.push(name);
       return {
         name, provision, service, versions,
-        join: (identity, permissions) => connect(activeBrowser, name, identity, permissions),
+        join: async (identity, permissions) => connect(activeBrowser, await mint(name, identity, permissions)),
+        mint: (identity, permissions) => mint(name, identity, permissions),
+        enter: (jwt) => connect(activeBrowser, jwt),
+        openClient: () => openClient(activeBrowser),
       };
     }
     return await run(await provision(roomName));
@@ -110,7 +132,10 @@ export async function withLocalMediaRoom<T>(roomName: string, run: (room: LocalM
       }
     } finally {
       try {
-        await Promise.all(rooms.map((name) => service.deleteRoom(name)));
+        await Promise.all(rooms.map((name) => service.deleteRoom(name).catch((error: { status?: number }) => {
+          // A rotation proof has already retired its own rooms.
+          if (error.status !== 404) throw error;
+        })));
       } finally {
         const deadline = globalThis.setTimeout(() => sfu.kill('SIGKILL'), 2000);
         sfu.kill('SIGTERM');
