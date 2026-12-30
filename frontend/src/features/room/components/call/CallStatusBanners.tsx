@@ -1,7 +1,7 @@
 import React from 'react';
 import { Volume2 } from 'lucide-react';
 import { Button } from '../../../../components/ui/button';
-import { canPublishMedia, getJoinNotice } from './callRules';
+import { canPublishMedia, canSeeWatchDetails, getJoinNotice } from './callRules';
 import type {
   CallDisabledControls,
   CallLifecycleView,
@@ -48,7 +48,7 @@ export const CallStatusBanners: React.FC<CallStatusBannersProps> = ({
     <div className="space-y-2">
       {call.status === 'idle' && (
         <p className="rounded-xl bg-surface-2 border border-line p-3 text-xs text-fg-muted">
-          {getJoinNotice(role, Boolean(watch.previewLocked))}
+          {getJoinNotice(role, canSeeWatchDetails(role) && Boolean(watch.previewLocked))}
         </p>
       )}
 

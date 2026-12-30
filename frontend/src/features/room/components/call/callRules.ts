@@ -72,7 +72,7 @@ export function getJoinNotice(role: CallRole, previewLocked: boolean): string {
   if (role === 'watch') {
     return 'Receive-only. You can hear audio and see cameras only.';
   }
-  if (previewLocked) {
+  if (canSeeWatchDetails(role) && previewLocked) {
     return 'Preview is locked. Your mic and camera stay off until you turn them on.';
   }
   return 'Viewers can hear you and see your camera when preview is enabled. Your mic and camera stay off.';
