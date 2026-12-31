@@ -31,6 +31,8 @@ Commit `test(087)` red first in `frontend/tests/room/087.test.tsx` and frontend/
 ## Contract changes
 Consume 082 contract and finish cutover.
 
+After 087B passes, use only media:call-count for the in-call total. Accept the latest revision for the current room and session across epochs. Ignore stale deliveries. Clear the total and revision on disconnect or room/session change until replay, including explicit zero. Test silent callers, leave, reordered updates and reconnect. Keep Watch totals separate. Independent fixes can proceed before 087B, final acceptance depends on it.
+
 ## Boundaries
 - Always use CodeGraph first if indexed, Ponytail, local loopback only, check ports first, one heavy job at a time. Follow astra-lead.md and area conventions.
 - Approved installations are Homebrew livekit, backend livekit-server-sdk and frontend livekit-client. Astra coordinates both workspace manifests and root lockfile. Ask before any other install or scope change.
