@@ -34,7 +34,7 @@ export function createRoomService({
 }: RoomDeps) {
   const listed = createListed({ identity });
   const { entrant, decideEntry, admitMember, authorize, readAccess, recheckSocketMember,
-    requireSocketMember } = createEntry({ repo, hasPass, identity, groups });
+    requireSocketMember } = createEntry({ repo, hasPass, identity, groups, sessions });
   const { createInvite, revokeInvite, getAccess, changeMember } = createMembers({ repo, identity, sessions, authorize, media });
   const { archiveRoom, showGroupRoom, openGroupRoom, groupRoom } =
     createGroupRooms({ repo, sessions, groups, announceClosed, listed });
