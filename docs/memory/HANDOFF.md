@@ -4,7 +4,7 @@
 ## START HERE
 - Integration branch `Pbi-with-love/r1-foundation` in `../r3-lead-integration`. HEAD before this docs commit was `d9fb34f3`. Check current HEAD with `git rev-parse --short HEAD`.
 - **Workflow since 2026-12-31:** Opus leads, designs and reviews, Sonnet builds BE, Haiku verifies, Hydrogen builds FE. No Codex. See `CLAUDE.md`.
-- 091 is unfinished. Runtime code saved unverified as `b9da8902` (wip) in `../091-be-chair-admission`, after fixture supplement `00c50bb7` (reason `4e527372`). Last run, 66 passes and 3 failures, predates the supplement. Waiting for the user's yes to continue with Sonnet.
+- 091 is unfinished. Runtime code saved unverified as `b9da8902` (wip) in `../091-be-chair-admission`, after fixture supplement `00c50bb7` (reason `4e527372`). Last run, 66 passes and 3 failures, predates the supplement. User approved continuing with Sonnet on 2026-12-31. Next action: dispatch it in that worktree.
 - Worker worktrees come from the main repo, where `r1-foundation` is old. Use `--base-branch r3-step2-reviewed` after fast-forwarding it.
 - **Stop after 091.** This applies across account changes and overrides earlier instructions to continue automatically.
 
