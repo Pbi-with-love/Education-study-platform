@@ -66,7 +66,6 @@ test('who may pin from a private room, and every other message is the same 404',
   await pin(admin, messageId).expect(201);
 
   await vacate(host); // one live seat per account (091)
-  await vacate(host); // one live seat per account (091)
   const open = await room(host);
   await member(open.id, banned, 'banned');
   const good = await say(open.id, host);
