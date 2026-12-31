@@ -84,13 +84,15 @@ export function attendanceMethods(db: Database) {
     stampDrop(holdId: string, observedAt: Date) {
       return db.query(`UPDATE session_participants
         SET last_seen_at=greatest(last_seen_at,least(clock_timestamp(),$2))
-        WHERE id=$1 AND left_at IS NULL AND last_seen_at>joined_at`, [holdId, observedAt]);
+        WHERE id=$1 AND left_at IS NULL AND last_seen_at>joined_at
+           AND last_seen_at > clock_timestamp()-interval '30 seconds'`, [holdId, observedAt]);
     },
     heartbeat(holds: string[], observedAt: Date) {
       return db.query(
         `WITH visible AS (
            SELECT id FROM session_participants
            WHERE id=ANY($1) AND left_at IS NULL AND last_seen_at>joined_at
+             AND last_seen_at > clock_timestamp()-interval '30 seconds'
            FOR NO KEY UPDATE SKIP LOCKED
          )
          UPDATE session_participants p SET last_seen_at=greatest(p.last_seen_at,least(clock_timestamp(),$2))
@@ -104,16 +106,16 @@ export function attendanceMethods(db: Database) {
            AND p.last_seen_at <= clock_timestamp()-interval '30 seconds'`, [roomId],
       );
     },
-    closeStays(sessionId: string, userId: string | undefined, staleOnly: boolean, visible: string[], holdId?: string) {
+    closeStays(sessionId: string, userId: string | undefined, staleOnly: boolean, holdId?: string) {
       return db.query<{ id: string; user_id: string; seen: boolean; joined_at: Date; left_at: Date }>(
         `UPDATE session_participants
          SET left_at = CASE WHEN last_seen_at=joined_at OR last_seen_at <= clock_timestamp()-interval '30 seconds'
                             THEN last_seen_at ELSE clock_timestamp() END
          WHERE session_id=$1 AND left_at IS NULL AND ($2::uuid IS NULL OR user_id=$2)
            AND (NOT $3 OR last_seen_at <= clock_timestamp()-interval '30 seconds')
-           AND user_id <> ALL($4::uuid[]) AND ($5::uuid IS NULL OR id=$5)
+           AND ($4::uuid IS NULL OR id=$4)
          RETURNING id,user_id,last_seen_at>joined_at AS seen,joined_at,left_at`,
-        [sessionId, userId, staleOnly, visible, holdId],
+        [sessionId, userId, staleOnly, holdId],
       );
     },
     endSession(sessionId: string) {

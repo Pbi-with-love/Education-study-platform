@@ -65,9 +65,9 @@ export function seatMethods(db: Database) {
     markLegacyOwner(holdId: string) {
       return db.query('UPDATE session_participants SET legacy_owner=true WHERE id=$1', [holdId]);
     },
-    bindAttempt(userId: string, requestId: string, hold: Hold, action: Attempt['action'], input?: string) {
+    bindAttempt(userId: string, requestId: string, hold: Hold, action: Attempt['action'], input: string | null) {
       return db.query(`INSERT INTO room_entry_attempts (user_id,request_id,room_id,hold_id,action,input)
-        VALUES ($1,$2,$3,$4,$5,$6)`, [userId, requestId, hold.room_id, hold.id, action, input ?? null]);
+        VALUES ($1,$2,$3,$4,$5,$6)`, [userId, requestId, hold.room_id, hold.id, action, input]);
     },
     cancelAttempt(userId: string, requestId: string) {
       return db.query(`INSERT INTO room_entry_attempts (user_id,request_id,cancelled) VALUES ($1,$2,true)

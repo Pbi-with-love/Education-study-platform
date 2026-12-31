@@ -45,7 +45,8 @@ export function createSocketHandlers(
   const visits = new WeakMap<RoomSocket, RoomVisit>();
   const watchTraces = new WeakSet<RoomSocket>();
   const deferredLeaves = new Set<string>();
-  const registering = new Map<string, { socket: RoomSocket; roomId: string; visit: RoomVisit }>();
+  const registering = new Map<string, { socket: RoomSocket; roomId: string; visit: RoomVisit;
+    heard?: (...packet: unknown[]) => void }>();
   const watch = watchDeps && createWatchHandlers({
     ...watchDeps, io, members, pending, visits, detach, viewers, announceViewers,
   });
@@ -57,6 +58,18 @@ export function createSocketHandlers(
         (!entry.socket.connected || visits.get(entry.socket) !== entry.visit || !entry.visit.mayAttach))
       void io.sockets.adapter.del(socketId, roomId);
   });
+
+  // A seated tab joins the room only once it is ready. Keep what the room is told until then.
+  const adapter = io?.sockets.adapter;
+  if (adapter) {
+    const broadcast = adapter.broadcast.bind(adapter);
+    adapter.broadcast = (packet, options) => {
+      for (const [socketId, entry] of registering)
+        if (options.rooms.has(entry.roomId) && !options.except?.has(socketId) &&
+            !adapter.rooms.get(entry.roomId)?.has(socketId)) entry.heard?.(...packet.data);
+      broadcast(packet, options);
+    };
+  }
 
   function pending(roomId: string) {
     return [...registering.values()]
@@ -270,6 +283,9 @@ export function createSocketHandlers(
         else {
           deferredLeaves.add(holdId);
           await settlePeerLeave(roomId, user.id, holdId);
+          // A ready tab keeps the chair on its own; its later drop gets the usual grace.
+          if (members(roomId).some(tab => tab.data.ready && visits.get(tab)?.holdId === holdId))
+            deferredLeaves.delete(holdId);
         }
         if (drop || connected(roomId).some(p => p.userId === user.id)) await memberChanged(roomId, user.id);
       }
@@ -391,8 +407,16 @@ export function createSocketHandlers(
           captured.set(key, change);
         };
         socket.onAnyOutgoing(changed);
+        // Everything broadcast since the last read began, in order.
+        const missed: unknown[][] = [];
+        const registration = registering.get(socket.id);
+        if (entry.holdId && !repeated && registration?.visit === visit) registration.heard = (...packet) => {
+          missed.push(packet);
+          changed(...packet as Change);
+        };
         const read = async () => {
           captured.clear();
+          missed.length = 0;
           const [roster, messages] = await Promise.all([
             sessions.roster!(roomId), sessions.messages!(roomId),
           ]);
@@ -451,7 +475,8 @@ export function createSocketHandlers(
             if (seating) visit.seatRevision = seating.seatRevision;
             socket.emit('room:snapshot', snapshot);
             watchDeps?.media?.replay(socket);
-            for (const [event, payload] of captured.values()) {
+            const replay = registration?.heard ? missed as Change[] : captured.values();
+            for (const [event, payload] of replay) {
               if (event === 'session:ended' && payload.sessionId !== snapshot.sessionId) continue;
               socket.emit(event as keyof ServerToClientEvents, payload as never);
             }

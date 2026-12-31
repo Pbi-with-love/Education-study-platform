@@ -30,16 +30,45 @@ WITH eligible AS (
 UPDATE session_participants p SET room_id=c.room_id, seat_number=c.chair
 FROM chairs c WHERE p.id=c.id AND c.chair <= least(20,c.max_capacity);
 
-UPDATE session_participants
-SET left_at=greatest(joined_at,last_seen_at)
-WHERE left_at IS NULL AND seat_number IS NULL;
+-- Finish what the runtime would have finished, and record the events its writers record.
+-- Times are written the way the runtime serialises a Date.
+WITH done AS (
+  UPDATE pomodoro_cycles SET sync_status='completed', ended_at=ends_at
+  WHERE sync_status='running' AND ends_at<=statement_timestamp()
+  RETURNING id,room_id,session_id,cycle_type,started_at,ended_at
+), segments AS (
+  UPDATE pomodoro_segments g SET ended_at=done.ended_at FROM done WHERE g.cycle_id=done.id AND g.ended_at IS NULL
+)
+INSERT INTO domain_events (type,room_id,session_id,payload)
+SELECT 'focus.completed',room_id,session_id,jsonb_build_object('cycleId',id,
+  'startedAt',to_char(started_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'),
+  'endedAt',to_char(ended_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'))
+FROM done WHERE cycle_type='focus';
 
+WITH closed AS (
+  UPDATE session_participants SET left_at=greatest(joined_at,last_seen_at)
+  WHERE left_at IS NULL AND seat_number IS NULL
+  RETURNING session_id,user_id,joined_at,left_at
+)
+INSERT INTO domain_events (type,room_id,session_id,user_id,payload)
+SELECT 'session.left',s.room_id,s.id,c.user_id,jsonb_build_object(
+  'joinedAt',to_char(c.joined_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'),
+  'leftAt',to_char(c.left_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'))
+FROM closed c JOIN room_sessions s ON s.id=c.session_id ORDER BY c.left_at,s.id,c.user_id;
+
+WITH ended AS (
 UPDATE room_sessions s
 SET ended_at=greatest(started_at, coalesce(
   (SELECT max(p.left_at) FROM session_participants p WHERE p.session_id=s.id), statement_timestamp()))
 WHERE ended_at IS NULL AND NOT EXISTS (
   SELECT 1 FROM session_participants p WHERE p.session_id=s.id AND p.left_at IS NULL
-);
+)
+RETURNING id,room_id,ended_at
+)
+INSERT INTO domain_events (type,room_id,session_id,payload)
+SELECT 'session.ended',room_id,id,jsonb_build_object('endedAt',
+  to_char(ended_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'))
+FROM ended ORDER BY ended_at,id;
 
 UPDATE pomodoro_segments g SET ended_at=greatest(g.started_at,s.ended_at)
 FROM pomodoro_cycles c JOIN room_sessions s ON s.id=c.session_id

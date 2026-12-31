@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import type { MediaAccess } from '../../media/index.ts';
 import { admissionError, createAdmission } from './admission.ts';
 import { asEntry } from '../repositories/seats.ts';
@@ -30,6 +31,8 @@ export type Departure = ClosedStays & {
   expired?: boolean;
   timerEnded?: { cycleType?: PomodoroCycleType };
 };
+// Entry inputs hold invite codes and room text, and are only ever compared.
+const digest = (input?: string) => input === undefined ? null : createHash('sha256').update(input).digest('hex');
 export type QuestionPorts = {
   roomQuestions(sessionId: string, userId: string): Promise<Pick<RoomSnapshot, 'questions' | 'myQuestions'>>;
   questionCounts(sessionId: string): Promise<{ total: number; answered: number }>;
@@ -79,7 +82,7 @@ export function createSessionService({
     if (!session) return { ended: false, users: [] };
     if (reason === 'leave' && holdId && presence!.peer(roomId, holdId))
       return { ended: false, users: [], retained: true };
-    const { rows } = await client.closeStays(session.id, userId, reason === 'stale', [], holdId);
+    const { rows } = await client.closeStays(session.id, userId, reason === 'stale', holdId);
     if (rows.length) await client.bumpSeating(roomId);
     for (const { user_id } of rows) await media?.markUser(tx, roomId, user_id);
     const users = rows.filter(row => row.seen).map(row => row.user_id);
@@ -344,7 +347,7 @@ export function createSessionService({
     const attempt = requestId ? await client.attempt(userId, requestId) : undefined;
     if (attempt) {
       if (attempt.cancelled || attempt.room_id !== roomId || attempt.hold_id !== hold?.id ||
-        (action !== 'socket' && (attempt.action !== action || attempt.input !== (input ?? null))))
+        (action !== 'socket' && (attempt.action !== action || attempt.input !== digest(input))))
         throw admissionError('INVALID_STATE');
       return hold!;
     }
@@ -365,7 +368,7 @@ export function createSessionService({
       // A legacy caller can adopt a pending hold, but has no public cancellation key.
       await client.markLegacyOwner(hold.id);
     }
-    if (requestId) await client.bindAttempt(userId, requestId, hold, action, input);
+    if (requestId) await client.bindAttempt(userId, requestId, hold, action, digest(input));
     return hold;
   }
 
@@ -377,7 +380,7 @@ export function createSessionService({
     if (attempt) {
       if (attempt.room_id) await rooms.requireSocketMember(attempt.room_id, userId, tx);
       const hold = await client.hold(userId);
-      if (!hold || attempt.cancelled || attempt.action !== 'create' || attempt.input !== input || attempt.hold_id !== hold.id)
+      if (!hold || attempt.cancelled || attempt.action !== 'create' || attempt.input !== digest(input) || attempt.hold_id !== hold.id)
         throw admissionError('INVALID_STATE');
       return asEntry(hold);
     }
