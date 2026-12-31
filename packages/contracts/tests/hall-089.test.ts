@@ -169,7 +169,7 @@ test('old and additive response types carry preview, join, leave and snapshot re
 });
 
 test('hall sync supports every ordered subset and rejects duplicate or unknown scopes', () => {
-  const sync = contracts.clientEventSchemas['hall:sync'];
+  const sync = contracts.hallSyncSchema;
   expect(sync).toBeDefined();
   const scopes = ['tables', 'friends', 'preferences'];
   const selections = [[], ...scopes.flatMap(first => [
