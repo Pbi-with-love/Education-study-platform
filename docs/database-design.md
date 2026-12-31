@@ -1,6 +1,6 @@
 # Nexus database design
 
-PostgreSQL 17 · **47 tables** · **357 columns** · **91 foreign keys** · through [`0029_study-plan`](../backend/migrations/0029_study-plan.sql)
+PostgreSQL 17 · **50 tables** · **370 columns** · **93 foreign keys** · through [`0031_media`](../backend/migrations/0031_media.sql)
 
 This describes a fresh installation of the [SQL migrations](../backend/migrations/) on this branch.
 The deployed database may differ. The migration log, Redis state and Supabase system schemas are outside this model.
@@ -28,6 +28,7 @@ A group can have many rooms over time. A partial unique index limits each group 
 | [Identity and topics](#identity-and-topics) | [`users`](erd/dictionary.md#users), [`user_profiles`](erd/dictionary.md#user_profiles), [`user_settings`](erd/dictionary.md#user_settings), [`topics`](erd/dictionary.md#topics), [`user_topic_progress`](erd/dictionary.md#user_topic_progress), [`share_links`](erd/dictionary.md#share_links) | 5 |
 | [Rooms](#rooms) | [`study_rooms`](erd/dictionary.md#study_rooms), [`room_members`](erd/dictionary.md#room_members), [`room_topics`](erd/dictionary.md#room_topics), [`room_invites`](erd/dictionary.md#room_invites) | 8 |
 | [Sessions and focus](#sessions-and-focus) | [`room_sessions`](erd/dictionary.md#room_sessions), [`session_participants`](erd/dictionary.md#session_participants), [`session_goals`](erd/dictionary.md#session_goals), [`pomodoro_cycles`](erd/dictionary.md#pomodoro_cycles), [`pomodoro_segments`](erd/dictionary.md#pomodoro_segments) | 10 |
+| [Media calls](#media-calls) | [`media_epochs`](erd/dictionary.md#media_epochs), [`media_provider_rooms`](erd/dictionary.md#media_provider_rooms), [`media_provider_participants`](erd/dictionary.md#media_provider_participants) | 2 |
 | [Messages and questions](#messages-and-questions) | [`room_messages`](erd/dictionary.md#room_messages), [`message_reactions`](erd/dictionary.md#message_reactions), [`message_mentions`](erd/dictionary.md#message_mentions), [`questions`](erd/dictionary.md#questions), [`question_votes`](erd/dictionary.md#question_votes), [`board_questions`](erd/dictionary.md#board_questions), [`board_answers`](erd/dictionary.md#board_answers) | 21 |
 | [Groups and social](#groups-and-social) | [`study_groups`](erd/dictionary.md#study_groups), [`group_members`](erd/dictionary.md#group_members), [`group_invitations`](erd/dictionary.md#group_invitations), [`user_follows`](erd/dictionary.md#user_follows), [`buddy_lists`](erd/dictionary.md#buddy_lists), [`buddy_suggestions`](erd/dictionary.md#buddy_suggestions), [`activity_feed`](erd/dictionary.md#activity_feed), [`activity_sharing`](erd/dictionary.md#activity_sharing) | 14 |
 | [Study materials](#study-materials) | [`study_plans`](erd/dictionary.md#study_plans), [`notes`](erd/dictionary.md#notes), [`posts`](erd/dictionary.md#posts), [`post_marks`](erd/dictionary.md#post_marks) | 7 |
@@ -143,6 +144,24 @@ erDiagram
     users ||..o{ session_goals : "user_id"
     room_sessions ||..o{ session_participants : "session_id"
     users ||..o{ session_participants : "user_id"
+```
+
+## Media calls
+
+```mermaid
+erDiagram
+    media_epochs {
+        uuid session_id PK, FK
+    }
+    media_provider_rooms {
+        uuid name PK
+    }
+    media_provider_participants {
+        uuid identity PK
+        uuid room_name FK
+    }
+    room_sessions ||--o| media_epochs : "session_id"
+    media_provider_rooms ||..o{ media_provider_participants : "room_name"
 ```
 
 ## Messages and questions

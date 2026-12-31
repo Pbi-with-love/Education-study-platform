@@ -27,7 +27,7 @@ def catalog():
             f"-F -k {tmp} -c listen_addresses='' -c timezone=UTC", '-w', 'start')
         try:
             psql = ['psql', '-X', '-qAt', '-v', 'ON_ERROR_STOP=1', '-h', tmp, '-d', 'postgres']
-            run(*psql, '-1', '-f', '-', sql='\n'.join(p.read_text() for p in MIGRATIONS))
+            run(*psql, '-1', '-f', '-', sql='\n'.join(p.read_text().split('-- Down Migration')[0] for p in MIGRATIONS))
             return json.loads(run(*psql, sql=(HERE / 'catalog.sql').read_text()))
         finally:
             run('pg_ctl', '-D', data, '-m', 'fast', '-w', 'stop')
@@ -37,6 +37,7 @@ GROUPS = {
     'Identity and topics': 'users user_profiles user_settings topics user_topic_progress share_links',
     'Rooms': 'study_rooms room_members room_topics room_invites',
     'Sessions and focus': 'room_sessions session_participants session_goals pomodoro_cycles pomodoro_segments',
+    'Media calls': 'media_epochs media_provider_rooms media_provider_participants',
     'Messages and questions': 'room_messages message_reactions message_mentions questions question_votes board_questions board_answers',
     'Groups and social': 'study_groups group_members group_invitations user_follows buddy_lists buddy_suggestions activity_feed activity_sharing',
     'Study materials': 'study_plans notes posts post_marks',
