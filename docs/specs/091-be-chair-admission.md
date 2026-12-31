@@ -24,6 +24,7 @@ Apply the reviewed R3 step 3 contract at 20644079 and plan v2. Keep one backend,
 - Keep unrelated modules, preview files, dependency manifests and lockfiles unchanged.
 
 ## Tests
+A supplemental test-only commit may correct the migration fixture to stop at 0032 (verify the applied versions before seeding), assert ROOM_FULL on host re-entry, use a distinct owner for the unrelated second room in 083, and replace obsolete bare HTTP leave teardown in room-entry, attendance, Watch departure and notification fixtures with owned cancellation or socket leave as appropriate. Retain explicit coverage of guarded bare leave. Preserve both earlier red commits and freeze the supplement before Terra.
 Commit test(091) red first at the listed test paths. Exercise each criterion through public boundaries, including negative cases. Freeze tests, implement the smallest green change and rerun affected regressions. Use isolated loopback PostgreSQL and Redis. Coordinate races with barriers, never timing guesses. Check persisted state as well as replies.
 
 ## Contract changes
