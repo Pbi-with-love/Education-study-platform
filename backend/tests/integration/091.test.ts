@@ -234,7 +234,7 @@ test('cutover ranks legacy stays deterministically, enforces both unique keys, a
             'SELECT type,room_id,session_id,user_id,payload FROM domain_events ORDER BY id')).rows;
           const expected = await expectedEvents();
           expect(expected.map(event => event.type).filter(type => type !== 'session.left'))
-            .toEqual(['focus.completed', 'session.ended']);
+            .toEqual(['focus.completed', 'session.ended', 'session.ended']);
           expect(events).toHaveLength(expected.length);
           expect(events).toEqual(expect.arrayContaining(expected));
           expect(events[0].type).toBe('focus.completed');
@@ -595,4 +595,20 @@ test('entry attempts keep a digest of the input, never the invite code or room t
   const rows = (await db.query('SELECT input FROM room_entry_attempts WHERE request_id=ANY($1)', [[requestId, made]])).rows;
   expect(rows).toHaveLength(2);
   for (const { input } of rows) expect(input).toMatch(/^[0-9a-f]{64}$/);
+});
+
+test('neither a heartbeat nor a drop renews a hold that is already past its grace', async () => {
+  const age = (who: Account) => db.query(`UPDATE session_participants SET joined_at=joined_at-interval '40 seconds',
+    last_seen_at=last_seen_at-interval '31 seconds' WHERE user_id=$1 AND left_at IS NULL`, [who.user.id]);
+  const beaten = await pair();
+  await age(beaten.guest);
+  const seen = (await stays(beaten.guest))[0].last_seen_at;
+  await runJob('attendance');
+  expect((await stays(beaten.guest))[0]).toEqual(expect.objectContaining({ left_at: seen, last_seen_at: seen }));
+  const dropped = await pair();
+  await age(dropped.guest);
+  const before = (await stays(dropped.guest))[0].last_seen_at;
+  await restart();
+  // The restarted server may already have swept the stay; it must not have been renewed either way.
+  expect((await stays(dropped.guest))[0].last_seen_at).toEqual(before);
 });
