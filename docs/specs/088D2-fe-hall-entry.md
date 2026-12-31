@@ -24,7 +24,7 @@ Keep the learner in Preview until the server confirms the matching stay, with an
 Follow the R3 step 3 contract in `docs/memory/CONTRACTS.md` and the design note. The 2D route stays usable throughout. Device measurements are deferred by the user and never inferred from emulation.
 
 ## Scope
-- May edit: `frontend/src/features/{room,hall-integration,hall-overlay}/**`; `frontend/src/pages/{Explore,StudyRoom}.tsx`; `frontend/src/app/router.tsx` (the entry and Rejoin callbacks live there); `frontend/tests/room/088D2.test.tsx`; `frontend/e2e/088D2.spec.ts`; `artifacts/screenshots/088D2/`.
+- May edit: `frontend/src/features/{room,hall-integration,hall-overlay}/**`; `frontend/src/pages/{Explore,StudyRoom}.tsx`; `frontend/src/app/router.tsx` (the entry and Rejoin callbacks live there); `frontend/src/services/roomService.ts` (`joinRoom` sends `requestId`); `frontend/tests/room/088D2.test.tsx`; `frontend/e2e/088D2.spec.ts`; `artifacts/screenshots/088D2/`.
 - Must not touch: everything else.
 - Existing Explore, r2-076, r2-077, r2-079 and 088A, 088B, 088C tests stay unedited. No mock or sample data in `src/`; fakes live in tests, fixtures and `frontend/e2e/helpers/`.
 - Tables: take anchors from `AnchorId`, the layout data (`places.tables`, `places.seats`) or the response. New code never assumes 8 tables. More halls are designed separately and are not part of this spec.
