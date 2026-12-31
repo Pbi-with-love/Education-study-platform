@@ -2,6 +2,7 @@ import type {
   ChatMessage,
   ErrorCode,
   Goal,
+  MediaCallCount,
   NewChatMessage,
   PomodoroCycleType,
   PomodoroState,
@@ -88,7 +89,8 @@ type QueuedRoomEvent =
     }
   | { type: 'EVENT_MESSAGE_DELETED'; payload: { roomId: string; messageId: string } }
   | { type: 'EVENT_QUESTION_DELETED'; payload: { roomId: string; questionId: string } }
-  | { type: 'EVENT_AUTHORS_CLEARED'; payload: { roomId: string; messageIds: string[] } };
+  | { type: 'EVENT_AUTHORS_CLEARED'; payload: { roomId: string; messageIds: string[] } }
+  | { type: 'EVENT_MEDIA_CALL_COUNT'; payload: MediaCallCount };
 
 export type RoomAction =
   | {
@@ -182,6 +184,8 @@ export interface RoomState {
   previewPending: boolean;
   watchers: { userId: string; displayName: string }[];
   watchersRevision: number;
+  inCallCount: number;
+  callCountRevision: number | null;
   mySocketId: string | null;
   deletedIds: ReadonlySet<string>;
   clearedAuthorIds: ReadonlySet<string>;
@@ -226,6 +230,8 @@ export const initialRoomState: RoomState = {
   previewPending: false,
   watchers: [],
   watchersRevision: 0,
+  inCallCount: 0,
+  callCountRevision: null,
   mySocketId: null,
   deletedIds: EMPTY_DELETED_IDS,
   clearedAuthorIds: EMPTY_CLEARED_AUTHOR_IDS,
@@ -618,6 +624,21 @@ function applyLiveEvent(state: RoomState, action: QueuedRoomEvent): RoomState {
       }
       return nextCleared ? { ...state, clearedAuthorIds: nextCleared } : state;
     }
+
+    case 'EVENT_MEDIA_CALL_COUNT': {
+      const { sessionId, revision, count } = action.payload;
+      if (!state.sessionId || sessionId !== state.sessionId) {
+        return state;
+      }
+      if (state.callCountRevision !== null && revision < state.callCountRevision) {
+        return state;
+      }
+      return {
+        ...state,
+        inCallCount: count,
+        callCountRevision: revision,
+      };
+    }
   }
 }
 
@@ -777,6 +798,8 @@ function reduce(state: RoomState, action: RoomAction): RoomState {
         eventQueue: [],
         watchers: [],
         watchersRevision: 0,
+        inCallCount: 0,
+        callCountRevision: null,
         heldMessageIds:
           state.connection === 'reconnecting'
             ? state.heldMessageIds
@@ -792,6 +815,8 @@ function reduce(state: RoomState, action: RoomAction): RoomState {
 
       const wasReconnecting = state.connection === 'reconnecting';
       const sessionChanged = isNewSessionReturn(state, snapshot);
+      const nextSessionId = snapshot.sessionId ?? state.sessionId;
+      const clearCallCount = nextSessionId !== state.sessionId;
 
       const incomingMessages = normalizeSnapshotMessages(snapshot.messages);
       const reconnectMerge = wasReconnecting
@@ -826,7 +851,7 @@ function reduce(state: RoomState, action: RoomAction): RoomState {
       let next: RoomState = {
         ...state,
         groupId: snapshot.groupId ?? null,
-        sessionId: snapshot.sessionId ?? state.sessionId,
+        sessionId: nextSessionId,
         connection: 'live',
         isLurking: snapshot.isLurker,
         phase: snapshot.phase,
@@ -850,6 +875,8 @@ function reduce(state: RoomState, action: RoomAction): RoomState {
         viewerCount: snapshot.viewerCount ?? 0,
         watchers: [],
         watchersRevision: 0,
+        inCallCount: clearCallCount ? 0 : state.inCallCount,
+        callCountRevision: clearCallCount ? null : state.callCountRevision,
         previewEnabled: snapshot.previewEnabled ?? true,
         previewRevision: snapshot.previewRevision ?? 0,
         previewPending: snapshot.previewPending ?? false,

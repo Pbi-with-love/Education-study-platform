@@ -341,8 +341,6 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
   const client = mediaClientRef.current;
   const rawClientState = client?.getState();
   const rawPeers = client?.getPeers() ?? {};
-  const myUserId = currentUser?.id ?? null;
-  const otherPeerCount = Object.keys(rawPeers).filter((id) => id !== myUserId).length;
 
   const callState: RoomCallState = rawClientState
     ? {
@@ -356,8 +354,7 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
         cameraSlotFull:
           !cameraSlotFullDismissed && rawClientState.sources.camera.errorCode === 'SOURCE_FULL',
         sources: rawClientState.sources,
-        inCallCount:
-          rawClientState.status === 'connected' ? 1 + otherPeerCount : otherPeerCount,
+        inCallCount: state.inCallCount,
         peersByUserId: rawPeers,
         remoteAudioTracks: client?.getRemoteAudioTracks() ?? [],
         localPreviewTrack: client?.getLocalPreviewTrack() ?? null,
@@ -374,7 +371,7 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
         anotherTabActive: false,
         cameraSlotFull: false,
         sources: IDLE_CALL_SOURCES,
-        inCallCount: 0,
+        inCallCount: state.inCallCount,
         peersByUserId: {},
         remoteAudioTracks: [],
         localPreviewTrack: null,

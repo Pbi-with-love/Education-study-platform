@@ -641,6 +641,11 @@ export function createRoomConnection(options: RoomConnectionOptions): RoomConnec
       onDispatch({ type: 'EVENT_WATCHERS', payload });
     };
 
+    const onMediaCallCount: ServerToClientEvents['media:call-count'] = (payload) => {
+      if (!active) return;
+      onDispatch({ type: 'EVENT_MEDIA_CALL_COUNT', payload });
+    };
+
     const onWatchEnded: ServerToClientEvents['room:watch-ended'] = (payload) => {
       if (!active) return;
       if (quiet()) {
@@ -662,6 +667,7 @@ export function createRoomConnection(options: RoomConnectionOptions): RoomConnec
     s.on('room:authors-cleared', onAuthorsCleared);
     s.on('room:preview', onPreview);
     s.on('room:watchers', onWatchers);
+    s.on('media:call-count', onMediaCallCount);
     s.on('room:watch-ended', onWatchEnded);
     s.on('connect', onConnect);
     s.on('disconnect', onDisconnect);
@@ -690,6 +696,7 @@ export function createRoomConnection(options: RoomConnectionOptions): RoomConnec
       s.off('room:authors-cleared', onAuthorsCleared);
       s.off('room:preview', onPreview);
       s.off('room:watchers', onWatchers);
+      s.off('media:call-count', onMediaCallCount);
       s.off('room:watch-ended', onWatchEnded);
       s.off('connect', onConnect);
       s.off('disconnect', onDisconnect);
