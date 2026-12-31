@@ -1,7 +1,14 @@
 import { isDeepStrictEqual } from 'node:util';
-import { avatarAppearanceSchema, type AvatarAppearance, type HallPreferences, type HallVisibilityUpdate } from '@nexus/contracts';
+import { avatarAppearanceSchema, type AvatarAppearance, type HallPreferences, type HallVisibility, type HallVisibilityUpdate } from '@nexus/contracts';
 import { AppError } from '../../../platform/appError.ts';
-import type { HallPreferenceRow } from '../repositories/hallPreferences.ts';
+
+export type HallPreferenceRow = {
+  visibility: HallVisibility['value'];
+  visibilityRevision: number;
+  catalogVersion: number;
+  appearance: unknown;
+  appearanceRevision: number;
+};
 
 type Preferences = Pick<HallPreferences, 'visibility' | 'look'>;
 export type PreferenceChange = ({ field: 'visibility' } & HallVisibilityUpdate) | {

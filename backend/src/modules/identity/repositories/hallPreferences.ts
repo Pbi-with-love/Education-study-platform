@@ -1,13 +1,5 @@
-import type { HallVisibility } from '@nexus/contracts';
+import type { HallPreferenceRow } from '../policies/hallPreferences.ts';
 import type { Database } from '../../../platform/db.ts';
-
-export type HallPreferenceRow = {
-  visibility: HallVisibility['value'];
-  visibilityRevision: number;
-  catalogVersion: number;
-  appearance: unknown;
-  appearanceRevision: number;
-};
 
 export function hallPreferenceQueries(db: Database) {
   return {

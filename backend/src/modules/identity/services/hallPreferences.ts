@@ -52,14 +52,19 @@ export function createHallPreferences(repo: Pick<AuthRepository, 'transaction'>,
     read,
     unavailable: versions.unavailable,
     async write(userId: string, change: PreferenceChange): Promise<HallPreferences> {
+      let verified = false;
       const result = await verify(() => repo.transaction(async client => {
         await requireAccount(client, userId, 'update');
         const stamp = versions.capture(userId);
         const current = await client.hallPreferences(userId);
+        verified = true;
         const row = changePreference(current, change);
         if (row !== current) await client.saveHallPreferences(userId, row);
         return { row, changed: row !== current, stamp };
-      }));
+      }), () => {
+        // A failed save or commit leaves the previously verified snapshot unchanged.
+        if (!verified) versions.unavailable(userId);
+      });
       if (result.changed) versions.committed(userId, revision(result.row), change.field);
       return { ok: true, ...projectPreferences(result.row), stamp: result.stamp(revision(result.row)) };
     },
