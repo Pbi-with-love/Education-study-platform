@@ -1,6 +1,7 @@
 import type { Page, WebSocketRoute } from '@playwright/test';
 import type {
   Goal,
+  HallSyncResult,
   LiveParticipant,
   MyQuestions,
   PomodoroState,
@@ -59,6 +60,7 @@ export interface FakeSocketIoController {
   getMessages: () => RoomSnapshot['messages'];
   addMessages: (count: number, prefix?: string) => void;
   getSentChatPayloads: () => SentChatPayload[];
+  setHallSyncResult: (result: HallSyncResult) => void;
 }
 
 const PACKET_RE = /^42(\d*)(\[[\s\S]*\])$/;
@@ -99,6 +101,10 @@ export async function installFakeSocketIo(
     clientMessageId: string | null;
   }>();
   const sentChatPayloads: SentChatPayload[] = [];
+  let hallSyncResult: HallSyncResult = {
+    epoch: 'e2e-epoch-1',
+    revisions: { tables: 1, friends: 1, preferences: 1 },
+  };
   let nextTimestampMs = Math.max(
     Date.parse('2026-12-20T10:20:00.000Z'),
     ...currentMessages.map((m) => Date.parse(m.createdAt) || 0),
@@ -222,6 +228,13 @@ export async function installFakeSocketIo(
       }
       if (!Array.isArray(parsed) || typeof parsed[0] !== 'string') return;
       const [event, payload = {}] = parsed as [string, Record<string, unknown>];
+
+      if (event === 'hall:sync') {
+        if (ackId) {
+          ws.send(`43${ackId}${JSON.stringify([{ ok: true, data: hallSyncResult }])}`);
+        }
+        return;
+      }
 
       if (event === 'room:join') {
         if (socketKinds.get(ws) !== 'room') {
@@ -687,6 +700,12 @@ export async function installFakeSocketIo(
     },
     getSentChatPayloads() {
       return [...sentChatPayloads];
+    },
+    setHallSyncResult(result: HallSyncResult) {
+      hallSyncResult = {
+        epoch: result.epoch,
+        revisions: { ...result.revisions },
+      };
     },
   };
 }

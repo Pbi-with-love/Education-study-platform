@@ -1,4 +1,10 @@
-import type { ServerToClientEvents } from '@nexus/contracts';
+import {
+  hallSyncResultSchema,
+  hallSyncSchema,
+  type HallScope,
+  type HallSyncResult,
+  type ServerToClientEvents,
+} from '@nexus/contracts';
 import { getAccessToken as defaultGetAccessToken, refreshSession as defaultRefreshSession } from '../../lib/http';
 import { createSocket as defaultCreateSocket, type TypedSocket } from '../../lib/socket';
 
@@ -25,6 +31,9 @@ export interface LiveConnection {
   stop: () => void;
   on: <E extends LiveEventName>(event: E, handler: ServerToClientEvents[E]) => () => void;
   onReconnect: (handler: () => void) => () => void;
+  isConnected: () => boolean;
+  onConnectionChange: (handler: (connected: boolean) => void) => () => void;
+  syncHall: (scopes: HallScope[]) => Promise<HallSyncResult>;
 }
 
 const BACKOFF_MS = [1_000, 2_000, 5_000, 10_000] as const;
@@ -60,6 +69,13 @@ export function createLiveConnection(options: LiveConnectionOptions = {}): LiveC
 
   const eventBindings = new Set<ListenerBinding>();
   const reconnectListeners = new Set<() => void>();
+  const connectionListeners = new Set<(isConn: boolean) => void>();
+
+  function notifyConnection(isConn: boolean) {
+    for (const listener of [...connectionListeners]) {
+      listener(isConn);
+    }
+  }
 
   function clearRetryTimer() {
     if (retryTimer !== null) {
@@ -148,6 +164,7 @@ export function createLiveConnection(options: LiveConnectionOptions = {}): LiveC
       needsRefresh = false;
       handshakeRefreshed = false;
       clearRetryTimer();
+      notifyConnection(true);
 
       if (wasReconnect) {
         for (const listener of [...reconnectListeners]) {
@@ -163,6 +180,7 @@ export function createLiveConnection(options: LiveConnectionOptions = {}): LiveC
       connected = false;
       connectedAt = null;
       inFlightAttempt = false;
+      notifyConnection(false);
 
       if (reason === 'io server disconnect') {
         needsRefresh = true;
@@ -182,6 +200,7 @@ export function createLiveConnection(options: LiveConnectionOptions = {}): LiveC
       connected = false;
       connectedAt = null;
       inFlightAttempt = false;
+      notifyConnection(false);
 
       if (s.active === false) {
         if (handshakeRefreshed) {
@@ -237,6 +256,7 @@ export function createLiveConnection(options: LiveConnectionOptions = {}): LiveC
 
   function stop() {
     if (!active && !socket) return;
+    const wasConnected = connected;
     active = false;
     connected = false;
     connectedAt = null;
@@ -245,6 +265,9 @@ export function createLiveConnection(options: LiveConnectionOptions = {}): LiveC
     handshakeRefreshed = false;
     attemptId += 1;
     teardownSocket();
+    if (wasConnected) {
+      notifyConnection(false);
+    }
   }
 
   function on<E extends LiveEventName>(
@@ -278,10 +301,57 @@ export function createLiveConnection(options: LiveConnectionOptions = {}): LiveC
     };
   }
 
+  function isConnected(): boolean {
+    return connected;
+  }
+
+  function onConnectionChange(handler: (isConn: boolean) => void): () => void {
+    connectionListeners.add(handler);
+    return () => {
+      connectionListeners.delete(handler);
+    };
+  }
+
+  function syncHall(scopes: HallScope[]): Promise<HallSyncResult> {
+    const payload = hallSyncSchema.parse({ scopes });
+    const s = socket;
+    const myAttempt = attemptId;
+    if (!s || !active || !connected) {
+      return Promise.reject(new Error('Live socket is not connected.'));
+    }
+    return new Promise<HallSyncResult>((resolve, reject) => {
+      // An older backend has no hall:sync handler and never answers.
+      const timeout = setTimeout(() => reject(new Error('Hall sync timed out.')), 5_000);
+      s.emit('hall:sync', payload, (result) => {
+        clearTimeout(timeout);
+        if (!active || socket !== s || myAttempt !== attemptId) {
+          reject(new Error('Live connection changed during hall sync.'));
+          return;
+        }
+        if (!result?.ok) {
+          reject(
+            Object.assign(new Error(result?.message ?? 'Hall sync failed.'), {
+              code: result?.code,
+            }),
+          );
+          return;
+        }
+        try {
+          resolve(hallSyncResultSchema.parse(result.data));
+        } catch (err) {
+          reject(err);
+        }
+      });
+    });
+  }
+
   return {
     start,
     stop,
     on,
     onReconnect,
+    isConnected,
+    onConnectionChange,
+    syncHall,
   };
 }

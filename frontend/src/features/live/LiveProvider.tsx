@@ -127,3 +127,7 @@ export function useLiveReconnect(handler: () => void): void {
 export function useNotice(): ShowNotice {
   return useLiveContext().showNotice;
 }
+
+export function useLiveConnection(): LiveConnection {
+  return useLiveContext().connection;
+}
