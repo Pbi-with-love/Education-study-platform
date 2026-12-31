@@ -14,9 +14,9 @@ async function weeks(stays: Stay[], options: { zone?: string; since?: Record<num
   const people = [host, await register(), await register()];
   for (const [person, from, to, kind] of stays)
     await db.query(
-      `INSERT INTO session_participants(session_id,user_id,joined_at,last_seen_at,left_at,participation_role)
-       VALUES($1,$2,$3,$4,$5,'viewer')`,
-      [session, people[person].user.id, at(from), at(kind === 'unseen' ? from : to), kind === 'open' ? null : at(to)]);
+      `INSERT INTO session_participants(session_id,user_id,joined_at,last_seen_at,left_at,participation_role,room_id,seat_number)
+       VALUES($1,$2,$3,$4,$5,'viewer',$6,(SELECT count(*)+1 FROM session_participants WHERE room_id=$6 AND left_at IS NULL))`,
+      [session, people[person].user.id, at(from), at(kind === 'unseen' ? from : to), kind === 'open' ? null : at(to), room.id]);
   const members = people.flatMap(({ user }, i) => options.guests?.includes(i)
     ? [] : [{ userId: user.id as string, since: new Date(at(options.since?.[i] ?? '2026-01-01T00:00:00')) }]);
   return createSessionRepository(db).togetherWeeks(session, members, options.zone ?? 'UTC', 10);

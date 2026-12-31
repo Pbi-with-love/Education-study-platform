@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { api, db, register } from '../../helpers/fixtures.ts';
+import { api, db, register, vacate } from '../../helpers/fixtures.ts';
 import type { Account } from '../../helpers/groups.ts';
 
 const base = '/api/social/';
@@ -65,6 +65,7 @@ test('private and group rooms and chat invisible, mixed pages 20 then 1',async()
   await pinned(b,await chat(g.id,g.a),'group');
   await pinned(b,await say(g.roomId,g.a),'group');
   expect(await get(a,'feed')).toEqual(before);
+  await vacate(b); // one live seat per account (091)
   await study(b,(await room(b)).id,21);
   await study(b,hidden.id,1);
   const first=await get(a,'feed');

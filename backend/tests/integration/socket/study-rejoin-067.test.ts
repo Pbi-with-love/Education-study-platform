@@ -1,7 +1,7 @@
 import { expect, test, vi } from 'vitest';
 import type { Socket } from 'socket.io-client';
 import type { LiveParticipant, RoomSnapshot } from '@nexus/contracts';
-import { createRoom, db, register } from '../../helpers/fixtures.ts';
+import { createRoom, db, register, vacate } from '../../helpers/fixtures.ts';
 import { connect, setup, waitFor } from '../../helpers/socket.ts';
 
 const stale = { status: 'coding', studyPresence: { availability: 'focusing', activity: 'Coding' } };
@@ -123,6 +123,7 @@ test('solo recovery ignores lurkers, other rooms and users and keeps repeat and 
   await changePresence(host, guest, ids, account.user.id, stale, stale);
   expect((await disconnect(host, guest, account.user.id)).connected).toBe(false);
 
+  await vacate(account); // the chair held in grace excludes Watch (091)
   const lurker = await connect(account.token);
   expect(await send(lurker, 'room:join', { ...ids, lurk: true, ...unrelated })).toMatchObject({ ok: true });
   await lurker.emitWithAck('room:leave', ids);

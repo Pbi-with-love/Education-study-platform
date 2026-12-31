@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { api, db, register } from '../../helpers/fixtures.ts';
+import { api, db, register, vacate } from '../../helpers/fixtures.ts';
 import { drain } from '../../helpers/events.ts';
 import { aboutMe, chat, consent, group, member, mine, patch, pin, pinned, room, say, shared } from '../../helpers/notes.ts';
 import { agree, create, edit, erase, made, read, setup } from '../../helpers/posts.ts';
@@ -10,6 +10,7 @@ test('quotes name no room, group, question or asker', async () => {
   await member(hidden.id, author);
   const g = await group();
   const inGroup = await pinned(g.a, await chat(g.id, g.b));
+  await vacate(speaker); // one live seat per account (091)
   const groupRoom = await room(speaker);
   const questionId = (await db.query(`INSERT INTO questions(room_id,session_id,author_user_id,body,is_anonymous)
     VALUES($1,$2,$3,'the secret question',true) RETURNING id`, [groupRoom.id, groupRoom.sessionId, asker.user.id])).rows[0].id;

@@ -1,5 +1,5 @@
 import { expect, test, vi } from 'vitest';
-import { api, createRoom, db, register } from '../../helpers/fixtures.ts';
+import { api, createRoom, db, register, vacate } from '../../helpers/fixtures.ts';
 import { connect, waitFor } from '../../helpers/socket.ts';
 
 type Client = Awaited<ReturnType<typeof connect>>;
@@ -79,6 +79,7 @@ test('viewers count once and never appear by name', async () => {
   const { host, guest, ids, member } = await fixture();
   const live = vi.fn();
   host.on('participant:joined', live).on('participant:updated', live).on('participant:left', live);
+  await vacate(member); // Watch and a held chair exclude each other (091)
   const tab = await connect(member.token);
   const added = waitFor(host, 'room:viewers');
   for (const socket of [guest, tab]) {

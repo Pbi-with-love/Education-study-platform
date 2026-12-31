@@ -26,8 +26,9 @@ async function session(roomId?: string) {
 type Session = Awaited<ReturnType<typeof session>>;
 // left = null is an open stay, which counts up to lastSeen.
 const stay = (s: Session, userId: string, joined: Date, left: Date | null, lastSeen = left ?? joined) => db.query(
-  'INSERT INTO session_participants(session_id,user_id,joined_at,left_at,last_seen_at) VALUES ($1,$2,$3,$4,$5)',
-  [s.id, userId, joined, left, lastSeen]);
+  `INSERT INTO session_participants(session_id,user_id,joined_at,left_at,last_seen_at,room_id,seat_number)
+   VALUES ($1,$2,$3,$4,$5,$6,(SELECT count(*)+1 FROM session_participants WHERE room_id=$6 AND left_at IS NULL))`,
+  [s.id, userId, joined, left, lastSeen, s.roomId]);
 type Cycle = {
   type?: 'focus' | 'short_break';
   status?: 'completed' | 'cancelled' | 'running';
@@ -245,7 +246,7 @@ test('openStaySince is the earliest open stay, sessionUserIds everyone with a st
   const a = await session(), b = await session(), u = await user(), other = await user();
   expect(await sessions.openStaySince(u)).toBeNull();
   await stay(a, u, at('08:00'), at('09:00'));
-  await stay(a, u, at('11:00'), null);
+  await stay(a, u, at('11:00'), at('11:30'));
   await stay(b, u, at('10:00'), null);
   await stay(a, other, at('07:00'), null);
   expect(await sessions.openStaySince(u)).toEqual(at('10:00'));

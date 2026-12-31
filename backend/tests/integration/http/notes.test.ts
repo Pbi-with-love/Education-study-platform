@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { api, db, iso, register, str } from '../../helpers/fixtures.ts';
+import { api, db, iso, register, str, vacate } from '../../helpers/fixtures.ts';
 import { createGroup, gurl, linkFor, type Account } from '../../helpers/groups.ts';
 import { made, old, read } from '../../helpers/posts.ts';
 import {
@@ -65,6 +65,8 @@ test('who may pin from a private room, and every other message is the same 404',
   await member(id, admin);
   await pin(admin, messageId).expect(201);
 
+  await vacate(host); // one live seat per account (091)
+  await vacate(host); // one live seat per account (091)
   const open = await room(host);
   await member(open.id, banned, 'banned');
   const good = await say(open.id, host);
