@@ -160,6 +160,7 @@ export function createRoomMediaClient(options: CreateRoomMediaClientOptions) {
   let hadTransportOutage = false;
   let pendingDisconnectPromise: Promise<unknown> = Promise.resolve();
   const heldAbandonedGrants = new Map<string, number>();
+  const pendingLeaveGrants = new Map<string, number>();
 
   let avConnection: MediaRoomConnection | null = null;
   let screenConnection: MediaRoomConnection | null = null;
@@ -886,6 +887,27 @@ export function createRoomMediaClient(options: CreateRoomMediaClientOptions) {
       pending: boolean;
     };
     if (
+      payload.roomId === roomId &&
+      pendingLeaveGrants.get(payload.grantId) === payload.mediaEpoch
+    ) {
+      if (!payload.pending) {
+        pendingLeaveGrants.delete(payload.grantId);
+        if (
+          grantId === null &&
+          status === 'idle' &&
+          pendingLeaveGrants.size === 0 &&
+          revocationPending
+        ) {
+          revocationPending = false;
+          notify();
+        }
+      } else if (grantId === null && status === 'idle') {
+        revocationPending = true;
+        notify();
+      }
+      return;
+    }
+    if (
       payload.roomId !== roomId ||
       payload.grantId !== grantId ||
       payload.mediaEpoch !== mediaEpoch
@@ -1191,11 +1213,33 @@ export function createRoomMediaClient(options: CreateRoomMediaClientOptions) {
       notify();
 
       if (prevGrantId && prevEpoch !== null && socket.connected) {
-        void emitSocket('media:leave', {
+        pendingLeaveGrants.set(prevGrantId, prevEpoch);
+        void emitSocket<{ status: 'pending' | 'stopped'; revision: number }>('media:leave', {
           roomId,
           grantId: prevGrantId,
           mediaEpoch: prevEpoch,
           requestId: createRequestId(),
+        }).then((ack) => {
+          if (disposed || !pendingLeaveGrants.has(prevGrantId)) {
+            return;
+          }
+          if (ack.ok && ack.data?.status === 'pending') {
+            if (grantId === null && status === 'idle') {
+              revocationPending = true;
+              notify();
+            }
+          } else {
+            pendingLeaveGrants.delete(prevGrantId);
+            if (
+              grantId === null &&
+              status === 'idle' &&
+              pendingLeaveGrants.size === 0 &&
+              revocationPending
+            ) {
+              revocationPending = false;
+              notify();
+            }
+          }
         });
       }
     },
@@ -1454,6 +1498,7 @@ export function createRoomMediaClient(options: CreateRoomMediaClientOptions) {
       localDevices.dispose();
       visibilityPolicy.dispose();
       teardownConnections(true);
+      pendingLeaveGrants.clear();
       flushHeldAbandonedGrants();
       socket.off('media:state', onMediaState);
       socket.off('media:source-status', onMediaSourceStatus);

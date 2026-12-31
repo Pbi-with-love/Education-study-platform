@@ -794,6 +794,8 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
   const confirmedMicOn = callState?.sources.microphone.status === 'active';
   const confirmedCameraOn = callState?.sources.camera.status === 'active';
   const confirmedScreenSharing = callState?.sources.screen_share.status === 'active';
+  const screenShareActiveOrPending =
+    callState?.sources.screen_share.status === 'pending' || confirmedScreenSharing;
 
   const mappedCallStatus: CallLifecycleView['status'] = (() => {
     const status = callState?.status ?? 'idle';
@@ -1503,7 +1505,7 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
             media={{
               isMicOn: confirmedMicOn,
               isCameraOn: confirmedCameraOn,
-              isScreenSharing: confirmedScreenSharing,
+              isScreenSharing: screenShareActiveOrPending,
               cameraSlotFull: callState?.cameraSlotFull ?? false,
               canShareScreen: !isLurking,
             }}
