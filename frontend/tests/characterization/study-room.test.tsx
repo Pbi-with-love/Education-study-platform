@@ -71,9 +71,9 @@ describe('pages/StudyRoom characterization', () => {
     expect(joinEmit?.args[0]).toMatchObject({
       roomId: 'room-1',
       sessionId: 'session-1',
-      mediaState: { isMicOn: false, isCameraOn: false },
       lurk: false,
     });
+    expect((joinEmit?.args[0] as Record<string, unknown>)?.mediaState).toBeUndefined();
 
     // Server answers room:join with snapshot
     await act(async () => {
@@ -144,13 +144,8 @@ describe('pages/StudyRoom characterization', () => {
     const countdownMatches = await screen.findAllByText(/10:00|09:59/);
     expect(countdownMatches.length).toBeGreaterThanOrEqual(1);
 
-    // Pause button is inside the pomodoro pill (first button next to countdown)
-    const pomoPill = countdownMatches[0].closest('div')!;
-    const pillButtons = pomoPill.querySelectorAll('button');
-    expect(pillButtons.length).toBe(2);
-
     // Click pause
-    await user.click(pillButtons[0]);
+    await user.click(screen.getByRole('button', { name: 'Pause Pomodoro' }));
     expect(fakeSocket.emitted.some((e) => e.event === 'pomodoro:pause')).toBe(true);
 
     // Server syncs paused state, then click resume
@@ -166,16 +161,15 @@ describe('pages/StudyRoom characterization', () => {
     const pausedMatches = await screen.findAllByText(/05:00/);
     expect(pausedMatches.length).toBeGreaterThanOrEqual(1);
 
-    const pausedPillButtons = pausedMatches[0].closest('div')!.querySelectorAll('button');
-    await user.click(pausedPillButtons[0]);
+    await user.click(screen.getByRole('button', { name: 'Resume Pomodoro' }));
     expect(fakeSocket.emitted.some((e) => e.event === 'pomodoro:resume')).toBe(true);
 
     // Click cancel
-    await user.click(pausedPillButtons[1]);
+    await user.click(screen.getByRole('button', { name: 'Cancel Pomodoro' }));
     expect(fakeSocket.emitted.some((e) => e.event === 'pomodoro:cancel')).toBe(true);
 
     // Leave emits room:leave and calls POST /leave immediately
-    await user.click(screen.getByRole('button', { name: /^Leave$/i }));
+    await user.click(screen.getByRole('button', { name: /^Leave room$/i }));
 
     await waitFor(() => {
       expect(fakeSocket.emitted.some((e) => e.event === 'room:leave')).toBe(true);

@@ -20,6 +20,66 @@ export interface VisibilitySourceLike {
   removeEventListener(type: 'visibilitychange', listener: () => void): void;
 }
 
+const DOCUMENT_VISIBILITY_POLL_MS = 1_000;
+
+/** Binds document visibility events and a 1 s hidden-state poll for native background tabs. */
+export function createDocumentVisibilitySource(doc: Document): VisibilitySourceLike {
+  let lastHidden = doc.hidden;
+  const listeners = new Set<() => void>();
+  let pollTimer: ReturnType<typeof globalThis.setInterval> | null = null;
+
+  const sync = () => {
+    const nextHidden = doc.hidden;
+    if (nextHidden !== lastHidden) {
+      lastHidden = nextHidden;
+      for (const listener of [...listeners]) {
+        listener();
+      }
+    }
+  };
+
+  const startListening = () => {
+    lastHidden = doc.hidden;
+    doc.addEventListener('visibilitychange', sync);
+    if (typeof window !== 'undefined') {
+      window.addEventListener('focus', sync);
+      window.addEventListener('blur', sync);
+    }
+    pollTimer = globalThis.setInterval(sync, DOCUMENT_VISIBILITY_POLL_MS);
+  };
+
+  const stopListening = () => {
+    doc.removeEventListener('visibilitychange', sync);
+    if (typeof window !== 'undefined') {
+      window.removeEventListener('focus', sync);
+      window.removeEventListener('blur', sync);
+    }
+    if (pollTimer !== null) {
+      globalThis.clearInterval(pollTimer);
+      pollTimer = null;
+    }
+  };
+
+  return {
+    get hidden() {
+      return doc.hidden;
+    },
+    addEventListener(_type: 'visibilitychange', listener: () => void) {
+      const wasEmpty = listeners.size === 0;
+      listeners.add(listener);
+      if (wasEmpty) {
+        startListening();
+      }
+    },
+    removeEventListener(_type: 'visibilitychange', listener: () => void) {
+      listeners.delete(listener);
+      if (listeners.size === 0) {
+        stopListening();
+      }
+    },
+  };
+}
+
 export interface VideoVisibilityPolicyOptions {
   readonly now?: () => number;
   readonly timers?: VisibilityTimersLike;

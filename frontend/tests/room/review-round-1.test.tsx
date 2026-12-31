@@ -1,12 +1,11 @@
 import React from 'react';
-import { act, renderHook, screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor } from '@testing-library/react';
 import { render } from '../helpers/render';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { LiveParticipant, RoomSnapshot } from '@nexus/contracts';
+import type { RoomSnapshot } from '@nexus/contracts';
 import type { TypedSocket } from '../../src/lib/socket';
 import { VideoTile } from '../../src/features/room/components/VideoTile';
-import { useWebRtc } from '../../src/features/room/media/useWebRtc';
 import { createRoomConnection } from '../../src/features/room/state/roomConnection';
 import {
   initialRoomState,
@@ -32,6 +31,11 @@ const appFakeSocket = createFakeSocket();
 vi.mock('socket.io-client', () => ({
   io: () => appFakeSocket,
 }));
+vi.mock('../../src/features/room/media/livekitAdapter', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../src/features/room/media/livekitAdapter')>();
+  const { createFakeLiveKitAdapter } = await import('../helpers/fake-livekit');
+  return { ...actual, createLiveKitRoomAdapter: createFakeLiveKitAdapter };
+});
 
 import StudyRoom from '../helpers/room';
 import { enterThroughPreview, PREVIEW_MARKER } from '../helpers/entry';
@@ -203,45 +207,6 @@ describe('Spec 022 Review Round 1', () => {
     expect((videosOffAgain[0] as HTMLVideoElement).srcObject).toBe(fakeStream);
   });
 
-  it('5. useWebRtc: late ICE candidate without an existing peer does not create an empty peer or block 3 s repair', async () => {
-    vi.useFakeTimers();
-    const fakeSocket = createFakeSocket();
-    fakeSocket.id = 'sock-me';
-    const participants: LiveParticipant[] = [
-      { ...fixtureOtherLiveParticipant, socketId: 'sock-peer-2', connected: true },
-    ];
-
-    const { result } = renderHook(() =>
-      useWebRtc({
-        socket: fakeSocket as unknown as TypedSocket,
-        roomId: 'room-1',
-        localStreamRef: { current: null },
-        onRemoteStream: vi.fn(),
-        onPeerDisconnected: vi.fn(),
-        participants,
-        myUserId: fixtureUser.id,
-      }),
-    );
-
-    // Late ICE candidate arrives before any peer exists (e.g. offer was lost)
-    await act(async () => {
-      fakeSocket.trigger('webrtc:ice-candidate', {
-        roomId: 'room-1',
-        sourceSocketId: 'sock-peer-2',
-        candidate: { candidate: 'late-cand' },
-      });
-    });
-
-    // Must NOT have created an empty peer
-    expect(result.current.peersRef.current.has('sock-peer-2')).toBe(false);
-
-    // 3 s repair timer MUST still fire and send an offer
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(3000);
-    });
-    expect(fakeSocket.emitted.filter((e) => e.event === 'webrtc:offer')).toHaveLength(1);
-  });
-
   it('6. RoomProvider: late camera stream from cancelled room A join stops only A stream and keeps room B camera alive', async () => {
     const user = userEvent.setup();
     appFakeSocket.reset();
@@ -259,14 +224,28 @@ describe('Spec 022 Review Round 1', () => {
       'POST /api/rooms/room-2/leave': { status: 200, body: { ok: true, message: 'Left.' } },
     });
 
-    const trackA = { enabled: true, stop: vi.fn() };
+    const trackA = {
+      kind: 'audio',
+      enabled: true,
+      readyState: 'live',
+      stop: vi.fn(),
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    };
     const streamA = {
       getTracks: () => [trackA],
       getAudioTracks: () => [trackA],
       getVideoTracks: () => [],
     } as unknown as MediaStream;
 
-    const trackB = { enabled: true, stop: vi.fn() };
+    const trackB = {
+      kind: 'audio',
+      enabled: true,
+      readyState: 'live',
+      stop: vi.fn(),
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    };
     const streamB = {
       getTracks: () => [trackB],
       getAudioTracks: () => [trackB],
@@ -290,10 +269,9 @@ describe('Spec 022 Review Round 1', () => {
       render(<StudyRoom currentUser={fixtureUser} onRequireLogin={() => {}} />);
       expect(await screen.findByText('DSA - Graph Sprint')).toBeInTheDocument();
 
-      // Choose the microphone on the preview and join room A: the prompt comes after its snapshot
+      // Join room A, click Join video, click Mic off so getUserMedia A is pending
       await user.click(await screen.findByRole('button', { name: /^Join room$/i }));
       await screen.findByText(PREVIEW_MARKER);
-      await user.click(screen.getByRole('switch', { name: 'Microphone' }));
       await enterThroughPreview(user);
       await waitFor(() =>
         expect(appFakeSocket.emitted.some((e) => e.event === 'room:join')).toBe(true),
@@ -301,10 +279,27 @@ describe('Spec 022 Review Round 1', () => {
       await act(async () => {
         appFakeSocket.answerJoin(fixtureSnapshot);
       });
+      await user.click(await screen.findByRole('button', { name: /^Join video$/i }));
+      await waitFor(() =>
+        expect(appFakeSocket.pendingAcks.some((p) => p.event === 'media:join')).toBe(true),
+      );
+      await act(async () => {
+        appFakeSocket.answerAck('media:join', {
+          ok: true,
+          data: {
+            url: 'ws://127.0.0.1:7880',
+            token: 'lk-a',
+            expiresAt: '2026-12-30T23:59:59.000Z',
+            grantId: '11111111-1111-4111-8111-111111111111',
+            mediaEpoch: 1,
+          },
+        });
+      });
+      await user.click(await screen.findByRole('button', { name: /^Mic off$/i }));
       await waitFor(() => expect(callCount).toBe(1));
 
-      // Leave A while its prompt is open, then enter room B -> gets stream B
-      await user.click(screen.getByRole('button', { name: /^Leave$/i }));
+      // Leave A while its prompt is open, then enter room B -> Join video -> Mic off gets stream B
+      await user.click(screen.getByRole('button', { name: /^Leave room$/i }));
       appFakeSocket.emitted.length = 0;
       await user.click(await screen.findByRole('button', { name: /^Rejoin room$/i }));
       await waitFor(() =>
@@ -317,6 +312,23 @@ describe('Spec 022 Review Round 1', () => {
           sessionId: 'session-2',
         });
       });
+      await user.click(await screen.findByRole('button', { name: /^Join video$/i }));
+      await waitFor(() =>
+        expect(appFakeSocket.pendingAcks.some((p) => p.event === 'media:join')).toBe(true),
+      );
+      await act(async () => {
+        appFakeSocket.answerAck('media:join', {
+          ok: true,
+          data: {
+            url: 'ws://127.0.0.1:7880',
+            token: 'lk-b',
+            expiresAt: '2026-12-30T23:59:59.000Z',
+            grantId: '22222222-2222-4222-8222-222222222222',
+            mediaEpoch: 1,
+          },
+        });
+      });
+      await user.click(await screen.findByRole('button', { name: /^Mic off$/i }));
       await waitFor(() => expect(callCount).toBe(2));
 
       // Now room A's getUserMedia resolves late

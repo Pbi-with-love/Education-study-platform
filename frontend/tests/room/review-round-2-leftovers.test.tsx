@@ -102,7 +102,8 @@ describe('Spec 029 leftovers: focus fallback, selection, cache clear on leave, r
       },
     });
 
-    await user.click(screen.getByRole('button', { name: 'Manage room' }));
+    await user.click(screen.getByRole('button', { name: /^More$/i }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Manage room' }));
     expect(await screen.findByRole('dialog', { name: 'Manage room' })).toBeInTheDocument();
 
     await emit(fakeSocket, 'participant:updated', {
@@ -137,14 +138,15 @@ describe('Spec 029 leftovers: focus fallback, selection, cache clear on leave, r
       snapshot: { participants: [{ ...fixtureSelfLiveParticipant, role: 'host' }] },
     });
 
-    await user.click(screen.getByRole('button', { name: 'Manage room' }));
+    await user.click(screen.getByRole('button', { name: /^More$/i }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Manage room' }));
     const manage1 = await screen.findByRole('dialog', { name: 'Manage room' });
     expect(await within(manage1).findByText('Old Banned')).toBeInTheDocument();
     await user.keyboard('{Escape}');
 
     // Really leave the room
     banned = [];
-    await user.click(screen.getByRole('button', { name: 'Leave' }));
+    await user.click(screen.getByRole('button', { name: 'Leave room' }));
     await waitFor(() => {
       expect(window.location.pathname).not.toBe('/rooms/dsa-graph-sprint');
     });
@@ -157,7 +159,8 @@ describe('Spec 029 leftovers: focus fallback, selection, cache clear on leave, r
     await enterRoom(user, fakeSocket, {
       snapshot: { participants: [{ ...fixtureSelfLiveParticipant, role: 'host' }] },
     });
-    await user.click(screen.getByRole('button', { name: 'Manage room' }));
+    await user.click(screen.getByRole('button', { name: /^More$/i }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Manage room' }));
     const manage2 = await screen.findByRole('dialog', { name: 'Manage room' });
     expect(within(manage2).queryByText('Old Banned')).not.toBeInTheDocument();
     expect(await within(manage2).findByText('Nobody is banned.')).toBeInTheDocument();

@@ -139,16 +139,20 @@ describe('features/room RoomProvider integration (<App />)', () => {
     // Initially user-1 is both host and controller
     expect(screen.getByTitle('Start Pomodoro')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /^PROBLEM$/i })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /^Close$/i })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /^More$/i }));
+    expect(await screen.findByRole('menuitem', { name: /^Close room$/i })).toBeInTheDocument();
+    await user.keyboard('{Escape}');
 
-    // Controller moves to user-2 -> phase & pomodoro controls disappear, Close stays for host
+    // Controller moves to user-2 -> phase & pomodoro controls disappear, Close room stays for host
     await act(async () => {
       fakeSocket.trigger('room:controller', { roomId: 'room-1', controllerUserId: 'user-2' });
     });
 
     expect(screen.queryByTitle('Start Pomodoro')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^PROBLEM$/i })).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /^Close$/i })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /^More$/i }));
+    expect(await screen.findByRole('menuitem', { name: /^Close room$/i })).toBeInTheDocument();
+    await user.keyboard('{Escape}');
 
     // Controller returns to user-1 -> controls reappear
     await act(async () => {
@@ -175,22 +179,14 @@ describe('features/room RoomProvider integration (<App />)', () => {
     });
 
     // Exactly 2 video tiles (me + Maya), never 3
-    expect(document.querySelectorAll('[data-slot="video-tile"]')).toHaveLength(2);
+    expect(document.querySelectorAll('[data-slot="call-video-tile"]')).toHaveLength(2);
     // My status reflects the update from my other tab
     expect(screen.getByRole('button', { name: /Need help/i })).toHaveAttribute('aria-pressed', 'true');
   });
 
-  it('switches mic locally while offline and sends updated media on return', async () => {
+  it('keeps mic disabled while offline/idle and never sends mediaState or participant:media on reconnect', async () => {
     const user = userEvent.setup();
     await enterRoomViaLobby(user);
-
-    const track = { kind: 'audio', enabled: true, stop: vi.fn() };
-    const originalGetUserMedia = navigator.mediaDevices.getUserMedia;
-    navigator.mediaDevices.getUserMedia = vi.fn().mockResolvedValue({
-      getTracks: () => [track],
-      getAudioTracks: () => [track],
-      getVideoTracks: () => [],
-    } as unknown as MediaStream);
 
     fakeSocket.connectMode = 'manual';
     await act(async () => {
@@ -198,24 +194,18 @@ describe('features/room RoomProvider integration (<App />)', () => {
       fakeSocket.trigger('disconnect', 'transport close');
     });
 
-    const micBtn = screen.getByRole('button', { name: /Unmute microphone/i });
-    await user.click(micBtn);
-    // Toggled locally right away even while offline
-    expect(
-      await screen.findByRole('button', { name: /^Mute microphone/i }),
-    ).toBeInTheDocument();
-    // Did not emit participant:media while offline
+    const micBtn = screen.getByRole('button', { name: /^Mic off$/i });
+    expect(micBtn).toBeDisabled();
     expect(fakeSocket.emitted.filter((e) => e.event === 'participant:media')).toHaveLength(0);
 
-    // Reconnect -> room:join carries isMicOn: true
+    // Reconnect -> room:join omits legacy mediaState
     fakeSocket.emitted.length = 0;
     await act(async () => {
       fakeSocket.connected = true;
       fakeSocket.trigger('connect');
     });
     const joinEmit = fakeSocket.emitted.find((e) => e.event === 'room:join');
-    expect((joinEmit?.args[0] as { mediaState?: { isMicOn: boolean } })?.mediaState?.isMicOn).toBe(true);
-    navigator.mediaDevices.getUserMedia = originalGetUserMedia;
+    expect((joinEmit?.args[0] as Record<string, unknown>)?.mediaState).toBeUndefined();
   });
 
   it('shows a pending message on send, marks it Not sent on refusal without toast, and clears input at once', async () => {
@@ -379,7 +369,8 @@ describe('features/room RoomProvider integration (<App />)', () => {
       args: [{ roomId: 'room-1', messageId: uuid, reaction: '👍' }],
     });
 
-    await user.click(screen.getByRole('button', { name: /^Close$/i }));
+    await user.click(screen.getByRole('button', { name: /^More$/i }));
+    await user.click(await screen.findByRole('menuitem', { name: /^Close room$/i }));
     expect(fakeSocket.emitted).toContainEqual({
       event: 'room:close',
       args: [{ roomId: 'room-1' }],

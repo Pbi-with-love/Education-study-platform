@@ -159,7 +159,7 @@ describe('Spec 072: Exam sprint timers', () => {
     });
 
     expect((await screen.findAllByText(/90:00|89:59/)).length).toBeGreaterThanOrEqual(1);
-    expect(screen.getAllByText('Focus', { exact: true }).length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText(/^Focus(\s·|$)/).length).toBeGreaterThanOrEqual(1);
 
     // Pause
     await user.click(screen.getByRole('button', { name: 'Pause Pomodoro' }));

@@ -388,7 +388,7 @@ describe('Spec 063: study presence (availability + optional activity)', () => {
     await user.click(screen.getByRole('button', { name: /Add activity|Change activity|Activity/i }));
     await user.type(screen.getByLabelText(/Custom activity/i), 'Unsent draft from room 1');
 
-    await user.click(screen.getByRole('button', { name: /^Leave$/i }));
+    await user.click(screen.getByRole('button', { name: /^Leave room$/i }));
     await user.click(await screen.findByRole('button', { name: /Back to rooms/i }));
     fakeSocket.emitted.length = 0;
 

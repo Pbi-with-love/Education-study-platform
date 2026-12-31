@@ -451,7 +451,7 @@ function walkTsFiles(dir: string): string[] {
 }
 
 describe('Spec 086 — SDK isolation, inertia, and token hygiene', () => {
-  it('only frontend/src/features/room/media/livekitAdapter.ts imports livekit-client and runtime is inert', () => {
+  it('only frontend/src/features/room/media/livekitAdapter.ts imports livekit-client and only RoomProvider wires mediaClient', () => {
     const srcRoot = join(process.cwd(), 'src');
     const files = walkTsFiles(srcRoot);
     const sdkImporters: string[] = [];
@@ -473,7 +473,7 @@ describe('Spec 086 — SDK isolation, inertia, and token hygiene', () => {
     }
 
     expect(sdkImporters).toEqual(['features/room/media/livekitAdapter.ts']);
-    expect(mediaClientImporters).toEqual([]);
+    expect(mediaClientImporters).toEqual(['features/room/state/RoomProvider.tsx']);
   });
 
   it('never persists tokens to storage, exposes them in state, or logs them', async () => {

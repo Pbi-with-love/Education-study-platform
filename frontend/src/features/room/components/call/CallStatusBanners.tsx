@@ -102,7 +102,7 @@ export const CallStatusBanners: React.FC<CallStatusBannersProps> = ({
               type="button"
               variant="secondary"
               className="w-full"
-              disabled={Boolean(disabledControls?.retry)}
+              disabled={Boolean(disabledControls?.retry || call.pendingDisconnect)}
               onClick={() => callbacks.onRetry?.()}
             >
               Retry

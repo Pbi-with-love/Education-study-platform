@@ -233,7 +233,7 @@ describe('Spec 005: remove AI and anonymous questions', () => {
 
     await user.click(within(messageWrapper!).getByRole('button', { name: /👍/ }));
 
-    await user.click(screen.getByRole('button', { name: /^Leave$/i }));
+    await user.click(screen.getByRole('button', { name: /^Leave room$/i }));
 
     await waitFor(() => {
       expect(fakeSocket.emitted.some((e) => e.event === 'room:leave')).toBe(true);

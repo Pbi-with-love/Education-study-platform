@@ -23,12 +23,10 @@ import { mockMedia } from '../helpers/media';
 
 const PREVIEW_PATH = '/api/rooms/dsa-graph-sprint/preview';
 const WATCH_TEXT =
-  'The room sees that someone is watching, but not who. You cannot write, react, speak or turn on your camera, and it does not count as study time.';
+  'The host can see your name. You can hear audio and see cameras only. You cannot write, react, or share your mic, camera, or screen.';
 
 const joinButton = () => screen.getByRole('button', { name: 'Join room' });
 const watchButton = () => screen.getByRole('button', { name: 'Watch silently' });
-const camera = () => screen.getByRole('switch', { name: 'Camera' });
-const microphone = () => screen.getByRole('switch', { name: 'Microphone' });
 
 describe('spec 028: room preview', () => {
   let stub: ReturnType<typeof installAppStub>;
@@ -135,8 +133,8 @@ describe('spec 028: room preview', () => {
     expect(joinButton()).toBeDisabled();
     expect(joinButton()).toHaveAccessibleDescription('This room is full. You can still watch silently.');
     expect(watchButton()).toBeEnabled();
-    expect(camera()).toBeDisabled();
-    expect(microphone()).toBeDisabled();
+    expect(screen.queryByRole('switch', { name: 'Camera' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('switch', { name: 'Microphone' })).not.toBeInTheDocument();
   });
 
   it.each([
@@ -184,59 +182,47 @@ describe('spec 028: room preview', () => {
 
   it('asks for no device, joins nothing and opens no socket before a click', async () => {
     await open();
-    await user.click(camera());
-    await user.click(microphone());
 
     expect(media.getUserMedia).not.toHaveBeenCalled();
     expect(joinCalls()).toHaveLength(0);
     expect(sent(fakeSocket, 'room:join')).toHaveLength(0);
   });
 
-  it('starts with both switches off and asks only for what is on', async () => {
+  it('enters with mic and camera off and never auto-captures before Join video', async () => {
     await open();
-    expect(camera()).not.toBeChecked();
-    expect(microphone()).not.toBeChecked();
+    expect(screen.queryByRole('switch', { name: 'Camera' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('switch', { name: 'Microphone' })).not.toBeInTheDocument();
 
-    await user.click(microphone());
     await enterThroughPreview(user);
     await answerJoin(fakeSocket);
 
-    await waitFor(() => expect(media.getUserMedia).toHaveBeenCalledTimes(1));
-    const constraints = media.getUserMedia.mock.calls[0][0];
-    expect(constraints?.audio).toBeTruthy();
-    expect(constraints?.video).toBeFalsy();
-    expect(await screen.findByRole('button', { name: /^Mute microphone/i })).toBeInTheDocument();
+    expect(media.getUserMedia).not.toHaveBeenCalled();
+    expect(await screen.findByRole('button', { name: /^Join video$/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Mic off$/i })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /^Cam off$/i })).toBeDisabled();
   });
 
-  it('remembers the last choice of both switches', async () => {
+  it('ignores remembered camera/mic preferences on preview and entry', async () => {
+    window.localStorage.setItem('nexus:pref:camera', 'true');
+    window.localStorage.setItem('nexus:pref:microphone', 'true');
     await open();
-    await user.click(camera());
+    expect(screen.queryByRole('switch', { name: 'Camera' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('switch', { name: 'Microphone' })).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: /Back to rooms/i }));
     await user.click(await screen.findByRole('button', { name: /^Join room$/i }));
     await screen.findByText(PREVIEW_MARKER);
-
-    expect(camera()).toBeChecked();
-    expect(microphone()).not.toBeChecked();
-    await user.click(camera());
+    expect(media.getUserMedia).not.toHaveBeenCalled();
   });
 
-  it('enters with a device off and says so when permission is refused', async () => {
-    media.restore();
-    media = mockMedia({ hold: true });
+  it('enters cleanly with devices off and allows leaving room without auto-capture', async () => {
     await open();
-    await user.click(camera());
     await enterThroughPreview(user);
     await answerJoin(fakeSocket);
-    await waitFor(() => expect(media.pending).toHaveLength(1));
 
-    await act(async () => {
-      media.pending[0].deny();
-    });
-
-    expect(await screen.findByText(/permission denied/i)).toBeInTheDocument();
+    expect(media.getUserMedia).not.toHaveBeenCalled();
     expect(screen.getByText('Live Chat')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /^Turn camera on/i })).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: /^Leave$/i }));
+    expect(screen.getByRole('button', { name: /^Cam off$/i })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /^Leave room$/i }));
   });
 
   it('disables both buttons while joining', async () => {
@@ -250,7 +236,6 @@ describe('spec 028: room preview', () => {
 
   it('enters as a viewer: silent join, lurk on the socket, also after a drop', async () => {
     await open();
-    await user.click(microphone());
     await enterThroughPreview(user, { silent: true });
     await answerJoin(fakeSocket, { isLurker: true });
     expect(await screen.findByText('Live Chat')).toBeInTheDocument();
@@ -262,7 +247,7 @@ describe('spec 028: room preview', () => {
     for (const join of joins) expect(join).toMatchObject({ lurk: true });
     expect(media.getUserMedia).not.toHaveBeenCalled();
 
-    await user.click(screen.getByRole('button', { name: /^Leave$/i }));
+    await user.click(screen.getByRole('button', { name: /^Leave room$/i }));
     window.localStorage.clear();
   });
 
@@ -333,21 +318,20 @@ describe('spec 028: room preview', () => {
     expect(joinCalls()).toHaveLength(0);
   });
 
-  it('is skipped by "Rejoin room", which enters at once with the remembered switches', async () => {
+  it('is skipped by "Rejoin room", which enters at once without auto-capturing remembered devices', async () => {
     stub.setRoute('POST', `/api/rooms/${fixtureHistoryRoom.id}/join`, {
       status: 200,
       body: { ...fixtureJoinResponse, room: fixtureHistoryRoom },
     });
+    window.localStorage.setItem('nexus:pref:microphone', 'true');
     await open();
-    await user.click(microphone());
     await user.click(screen.getByRole('button', { name: /Back to rooms/i }));
 
     const history = await screen.findByRole('button', { name: /^Rejoin room$/i });
     await user.click(history);
     await answerJoin(fakeSocket, { roomId: fixtureHistoryRoom.id });
 
-    await waitFor(() => expect(media.getUserMedia).toHaveBeenCalledTimes(1));
-    expect(media.getUserMedia.mock.calls[0][0]?.audio).toBeTruthy();
+    expect(media.getUserMedia).not.toHaveBeenCalled();
     expect(screen.queryByText(PREVIEW_MARKER)).not.toBeInTheDocument();
     await waitFor(() =>
       expect(window.location.pathname).toBe(`/rooms/${fixtureHistoryRoom.slug}`),

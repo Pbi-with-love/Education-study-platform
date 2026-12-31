@@ -55,7 +55,7 @@ export type RoomEndReason =
   | { kind: 'auth_lost'; status: 401 | 403; message: string }
   | {
       kind: 'lobby';
-      cause: 'handshake_refused' | 'kicked' | 'banned' | 'closed' | 'join_refused';
+      cause: 'handshake_refused' | 'kicked' | 'banned' | 'closed' | 'join_refused' | 'watch_ended';
       message: string;
       beforeEntry?: boolean;
     }
@@ -66,7 +66,6 @@ interface JoinParams {
   sessionId?: string;
   lurk: boolean;
   inviteCode?: string;
-  mediaState: { isMicOn: boolean; isCameraOn: boolean };
   status: ParticipantStatus;
   studyPresence?: StudyPresence;
 }
@@ -301,7 +300,6 @@ export function createRoomConnection(options: RoomConnectionOptions): RoomConnec
     if (!active || !socket) return;
     const myAttempt = attemptId;
     const params = getJoinParams();
-    const sentMedia = { ...params.mediaState };
 
     onDispatch({ type: 'JOIN_ATTEMPT_START' });
 
@@ -325,13 +323,11 @@ export function createRoomConnection(options: RoomConnectionOptions): RoomConnec
     };
     pendingCommands.add(cmd);
 
-    // shortcut: socket.ts marks isScreenSharing optional in schema; mediaState omits it here
     const joinPayload: RoomJoinInput = {
       roomId: params.roomId,
       sessionId: params.sessionId,
       lurk: params.lurk,
       ...(params.inviteCode ? { inviteCode: params.inviteCode } : {}),
-      mediaState: sentMedia,
       status: params.status,
       ...(params.studyPresence ? { studyPresence: params.studyPresence } : {}),
     };
@@ -366,19 +362,7 @@ export function createRoomConnection(options: RoomConnectionOptions): RoomConnec
           });
           onSnapshotApplied?.(result.data);
 
-          // If local media changed between sending room:join and receiving snapshot, sync it now
           const latest = getJoinParams();
-          if (
-            !latest.lurk &&
-            (latest.mediaState.isMicOn !== sentMedia.isMicOn ||
-              latest.mediaState.isCameraOn !== sentMedia.isCameraOn)
-          ) {
-            void send('participant:media', {
-              roomId: latest.roomId,
-              isMicOn: latest.mediaState.isMicOn,
-              isCameraOn: latest.mediaState.isCameraOn,
-            });
-          }
 
           if (wasReconnect) {
             const sendingOutbox = (getOutbox?.() ?? []).filter(
@@ -647,10 +631,44 @@ export function createRoomConnection(options: RoomConnectionOptions): RoomConnec
       onDispatch({ type: 'EVENT_AUTHORS_CLEARED', payload });
     };
 
+    const onPreview: ServerToClientEvents['room:preview'] = (payload) => {
+      if (!active) return;
+      onDispatch({ type: 'EVENT_PREVIEW', payload });
+    };
+
+    const onWatchers: ServerToClientEvents['room:watchers'] = (payload) => {
+      if (!active) return;
+      onDispatch({ type: 'EVENT_WATCHERS', payload });
+    };
+
+    const onMediaCallCount: ServerToClientEvents['media:call-count'] = (payload) => {
+      if (!active) return;
+      onDispatch({ type: 'EVENT_MEDIA_CALL_COUNT', payload });
+    };
+
+    const onWatchEnded: ServerToClientEvents['room:watch-ended'] = (payload) => {
+      if (!active) return;
+      if (quiet()) {
+        held.push(() => onWatchEnded(payload));
+        return;
+      }
+      const params = getJoinParams();
+      if (payload.roomId !== params.roomId) return;
+      endStay({
+        kind: 'lobby',
+        cause: 'watch_ended',
+        message: 'Preview is locked by the host.',
+      });
+    };
+
     s.on('room:viewers', onViewers);
     s.on('message:deleted', onMessageDeleted);
     s.on('question:deleted', onQuestionDeleted);
     s.on('room:authors-cleared', onAuthorsCleared);
+    s.on('room:preview', onPreview);
+    s.on('room:watchers', onWatchers);
+    s.on('media:call-count', onMediaCallCount);
+    s.on('room:watch-ended', onWatchEnded);
     s.on('connect', onConnect);
     s.on('disconnect', onDisconnect);
     s.on('connect_error', onConnectError);
@@ -676,6 +694,10 @@ export function createRoomConnection(options: RoomConnectionOptions): RoomConnec
       s.off('message:deleted', onMessageDeleted);
       s.off('question:deleted', onQuestionDeleted);
       s.off('room:authors-cleared', onAuthorsCleared);
+      s.off('room:preview', onPreview);
+      s.off('room:watchers', onWatchers);
+      s.off('media:call-count', onMediaCallCount);
+      s.off('room:watch-ended', onWatchEnded);
       s.off('connect', onConnect);
       s.off('disconnect', onDisconnect);
       s.off('connect_error', onConnectError);

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Eye,
   FileText,
@@ -187,9 +187,16 @@ export const RoomCallView: React.FC<RoomCallViewProps> = ({
   extraMoreItems,
   callbacks,
   layout = 'auto',
+  titleRef,
+  moreTriggerRef,
+  deepFocusButtonRef,
 }) => {
   const [desktopMatch, setDesktopMatch] = useState<boolean>(getInitialDesktopMatch);
   const [peopleSheetOpen, setPeopleSheetOpen] = useState(false);
+  const expandPanelButtonRef = useRef<HTMLButtonElement | null>(null);
+  const foldPanelButtonRef = useRef<HTMLButtonElement | null>(null);
+  const pendingFoldFocusRef = useRef<boolean | null>(null);
+  const morePeopleButtonRef = useRef<HTMLButtonElement | null>(null);
 
   useEffect(() => {
     if (layout !== 'auto') return;
@@ -212,6 +219,13 @@ export const RoomCallView: React.FC<RoomCallViewProps> = ({
   }, [layout]);
 
   const activeLayout = layout === 'auto' ? (desktopMatch ? 'desktop' : 'phone') : layout;
+
+  useEffect(() => {
+    if (activeLayout !== 'desktop') return;
+    if (pendingFoldFocusRef.current !== isCallColumnFolded) return;
+    pendingFoldFocusRef.current = null;
+    (isCallColumnFolded ? expandPanelButtonRef.current : foldPanelButtonRef.current)?.focus();
+  }, [isCallColumnFolded, activeLayout]);
   const canPublish = canPublishMedia(role);
   const showSharedScreen = canViewSharedScreen(role, sharedScreen);
   const isHost = canSeeWatchDetails(role);
@@ -229,7 +243,10 @@ export const RoomCallView: React.FC<RoomCallViewProps> = ({
     media.canShareScreen === false ||
     Boolean(disabledControls?.shareScreen);
   const canShowShareScreenItem =
-    canPublish && call.status === 'connected' && !media.isScreenSharing;
+    canPublish &&
+    call.status === 'connected' &&
+    !media.isScreenSharing &&
+    !media.isScreenSharePending;
   const allowedExtraItems: readonly CallExtraMenuItem[] = (extraMoreItems ?? []).filter((item) =>
     canPublish ? true : !/publish|recap|share/i.test(item.label),
   );
@@ -257,7 +274,7 @@ export const RoomCallView: React.FC<RoomCallViewProps> = ({
         <Button
           type="button"
           variant="default"
-          disabled={Boolean(disabledControls?.joinCall)}
+          disabled={Boolean(disabledControls?.joinCall || call.pendingDisconnect)}
           onClick={() => callbacks.onJoinCall?.()}
         >
           Join video
@@ -307,7 +324,7 @@ export const RoomCallView: React.FC<RoomCallViewProps> = ({
   );
 
   const renderStopSharingBanner = (compact: boolean) => {
-    if (!canPublish || !media.isScreenSharing) return null;
+    if (!canPublish || (!media.isScreenSharing && !media.isScreenSharePending)) return null;
     return (
       <div
         className={`${
@@ -315,7 +332,9 @@ export const RoomCallView: React.FC<RoomCallViewProps> = ({
         }`}
       >
         <div className="rounded-xl bg-surface-1 border border-line px-3 py-2 flex items-center justify-between gap-3">
-          <span className="text-xs font-bold text-fg">You are sharing your screen</span>
+          <span className="text-xs font-bold text-fg">
+            {media.isScreenSharing ? 'You are sharing your screen' : 'Starting screen share…'}
+          </span>
           <Button
             type="button"
             variant="destructive"
@@ -364,514 +383,593 @@ export const RoomCallView: React.FC<RoomCallViewProps> = ({
   };
 
   const progressPercent = timer ? getClampedProgressPercent(timer.progress) : null;
-  const hasBanners =
-    call.status === 'idle' ||
-    call.status === 'connecting' ||
+  const hasAlert =
+    call.status === 'error' ||
+    Boolean(call.error) ||
     Boolean(call.pendingDisconnect) ||
     Boolean(call.anotherTabActive) ||
     call.status === 'unavailable' ||
-    call.status === 'error' ||
-    Boolean(call.error) ||
     (call.status === 'connected' && Boolean(call.audioPlaybackBlocked)) ||
     (canPublish && Boolean(media.cameraSlotFull));
+  const hasBanners = hasAlert || call.status === 'idle' || call.status === 'connecting';
 
-  return (
-    <>
-      {activeLayout === 'desktop' ? (
-        <div
-          className={`h-full min-h-0 grid ${
-            isCallColumnFolded
-              ? 'grid-cols-[minmax(0,1fr)_72px]'
-              : 'grid-cols-[minmax(0,1fr)_304px]'
-          } bg-surface`}
+  const desktopHeader = (
+    <header className="shrink-0 bg-surface-1 border-b border-line px-4 py-3 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3">
+      <div className="min-w-0">
+        <h1
+          ref={titleRef}
+          tabIndex={-1}
+          className="font-display text-xl font-bold text-fg truncate"
+          title={room.title}
         >
-          <div className="min-w-0 min-h-0 flex flex-col bg-surface">
-            <header className="shrink-0 bg-surface-1 border-b border-line px-4 py-3 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3">
-              <div className="min-w-0">
-                <h1 className="font-display text-xl font-bold text-fg truncate" title={room.title}>
-                  {room.title}
-                </h1>
-                <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-fg-muted">
-                  <span>{formatCountLine(room.onlineCount, room.maxCapacity)}</span>
-                  {watch.count > 0 && (
-                    <>
-                      <span aria-hidden="true">·</span>
-                      <span>{formatWatchCount(watch.count)}</span>
-                    </>
-                  )}
-                </div>
-              </div>
-
-              {timer ? (
-                <div className="flex flex-col items-center gap-1 text-center">
-                  <span className={`font-mono text-2xl font-bold tabular-nums ${getTimerColorClass(timer)}`}>
-                    {timer.formattedTime}
-                  </span>
-                  <span className="text-xs text-fg-muted">{formatTimerSubtitle(timer)}</span>
-                  {progressPercent !== null && (
-                    <div className="h-1 w-32 rounded-full bg-surface-3 overflow-hidden">
-                      <div
-                        className="h-full rounded-full bg-primary"
-                        style={{ width: `${progressPercent}%` }}
-                      />
-                    </div>
-                  )}
-                </div>
-              ) : (
-                <div />
-              )}
-
-              <div className="justify-self-end flex items-center gap-2">
-                {role === 'watch' && <Badge variant="neutral">Watching</Badge>}
-              </div>
-            </header>
-
-            <div className="flex-1 min-h-0 overflow-y-auto p-4">{studyArea}</div>
-
-            {renderStopSharingBanner(false)}
-
-            <div className="shrink-0 px-4 pb-4 pt-2 flex justify-center">
-              <div className="bg-surface-1 border border-line rounded-2xl p-2 flex flex-wrap items-center justify-center gap-1 xl:gap-2 max-w-full">
-                {canPublish ? (
-                  <>
-                    <Button
-                      type="button"
-                      variant={isDeepFocus ? 'default' : 'soft'}
-                      className="px-2 xl:px-4 text-sm xl:text-base"
-                      aria-pressed={Boolean(isDeepFocus)}
-                      disabled={Boolean(disabledControls?.deepFocus)}
-                      onClick={() => callbacks.onToggleDeepFocus?.(!isDeepFocus)}
-                    >
-                      <Moon size={16} aria-hidden="true" />
-                      Deep focus
-                    </Button>
-
-                    <Button
-                      type="button"
-                      variant={media.isMicOn ? 'secondary' : 'ghost'}
-                      className="px-2 xl:px-4 text-sm xl:text-base"
-                      aria-pressed={media.isMicOn}
-                      disabled={micDisabled}
-                      onClick={handleMicClick}
-                    >
-                      {media.isMicOn ? (
-                        <Mic size={16} aria-hidden="true" />
-                      ) : (
-                        <MicOff size={16} aria-hidden="true" />
-                      )}
-                      {micLabel}
-                    </Button>
-
-                    <Button
-                      type="button"
-                      variant={media.isCameraOn ? 'secondary' : 'ghost'}
-                      className="px-2 xl:px-4 text-sm xl:text-base"
-                      aria-pressed={media.isCameraOn}
-                      disabled={cameraDisabled}
-                      onClick={handleCamClick}
-                    >
-                      {media.isCameraOn ? (
-                        <Video size={16} aria-hidden="true" />
-                      ) : (
-                        <VideoOff size={16} aria-hidden="true" />
-                      )}
-                      {camLabel}
-                    </Button>
-
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      className="px-2 xl:px-4 text-sm xl:text-base"
-                      disabled={Boolean(disabledControls?.plan)}
-                      onClick={() => callbacks.onOpenPlan?.()}
-                    >
-                      <FileText size={16} aria-hidden="true" />
-                      Plan
-                    </Button>
-                  </>
-                ) : (
-                  <Badge variant="neutral">
-                    <Eye size={14} aria-hidden="true" />
-                    Watching · receive-only
-                  </Badge>
-                )}
-
-                {(canPublish || Boolean(callbacks.onOpenChat)) && (
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    className="px-2 xl:px-4 text-sm xl:text-base"
-                    disabled={Boolean(disabledControls?.chat)}
-                    onClick={() => callbacks.onOpenChat?.()}
-                  >
-                    <MessageSquare size={16} aria-hidden="true" />
-                    Chat
-                  </Button>
-                )}
-
-                {(canPublish || allowedExtraItems.length > 0) &&
-                  renderMoreDropdown(
-                    canShowShareScreenItem && isCallColumnFolded,
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      className="px-2 xl:px-4 text-sm xl:text-base"
-                      disabled={Boolean(disabledControls?.more)}
-                    >
-                      <MoreHorizontal size={16} aria-hidden="true" />
-                      More
-                    </Button>,
-                  )}
-
-                {renderLeaveRoomButton('px-3 xl:px-4 text-sm xl:text-base')}
-              </div>
-            </div>
-          </div>
-
-          <aside className="bg-surface-1 border-l border-line min-h-0 flex flex-col">
-            {isCallColumnFolded ? (
-              <div className="flex-1 min-h-0 py-4 px-2 flex flex-col items-center gap-4">
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  aria-label="Expand call panel"
-                  title="Expand call panel"
-                  aria-expanded={false}
-                  onClick={() => callbacks.onFoldChange?.(false)}
-                >
-                  <PanelRightOpen size={18} aria-hidden="true" />
-                </Button>
-                <span className="text-sm font-bold text-fg tabular-nums" title="In call">
-                  {call.inCallCount}
-                </span>
-                {canPublish && (
-                  <div className="flex flex-col items-center gap-3 text-fg-muted">
-                    {media.isMicOn ? (
-                      <Mic size={16} className="text-fg" aria-hidden="true" />
-                    ) : (
-                      <MicOff size={16} aria-hidden="true" />
-                    )}
-                    {media.isCameraOn ? (
-                      <Video size={16} className="text-fg" aria-hidden="true" />
-                    ) : (
-                      <VideoOff size={16} aria-hidden="true" />
-                    )}
-                  </div>
-                )}
-              </div>
-            ) : (
-              <>
-                <div className="p-4 pb-3 flex items-center justify-between gap-2">
-                  <h2 className="font-display text-xl font-bold text-fg truncate">
-                    Study together
-                  </h2>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    aria-label="Fold call panel"
-                    title="Fold call panel"
-                    aria-expanded={true}
-                    onClick={() => callbacks.onFoldChange?.(true)}
-                  >
-                    <PanelRightClose size={18} aria-hidden="true" />
-                  </Button>
-                </div>
-
-                <div className="px-4 pb-3 flex items-center justify-between gap-2 border-b border-line">
-                  <span className="text-sm text-fg-muted tabular-nums">
-                    {call.inCallCount} in call
-                  </span>
-                  {renderCallLifecycleAction()}
-                </div>
-
-                <div className="flex-1 min-h-0 overflow-y-auto p-3 space-y-2">
-                  <CallStatusBanners
-                    role={role}
-                    call={call}
-                    media={media}
-                    watch={watch}
-                    disabledControls={disabledControls}
-                    callbacks={callbacks}
-                  />
-
-                  {canShowShareScreenItem && (
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      className="w-full"
-                      disabled={shareScreenDisabled}
-                      onClick={() => callbacks.onShareScreen?.()}
-                    >
-                      <MonitorUp size={16} aria-hidden="true" />
-                      Share screen
-                    </Button>
-                  )}
-
-                  {showSharedScreen && sharedScreen && (
-                    <SharedScreenCard sharedScreen={sharedScreen} />
-                  )}
-
-                  <div className="space-y-2">
-                    {participants.map((participant) => (
-                      <CallTile key={participant.userId} participant={participant} />
-                    ))}
-                  </div>
-
-                  <WatchSection
-                    role={role}
-                    watch={watch}
-                    disabledPreviewLock={disabledControls?.previewLock}
-                    onTogglePreviewLock={callbacks.onTogglePreviewLock}
-                  />
-                </div>
-              </>
-            )}
-          </aside>
+          {room.title}
+        </h1>
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-fg-muted">
+          <span>{formatCountLine(room.onlineCount, room.maxCapacity)}</span>
+          {watch.count > 0 && (
+            <>
+              <span aria-hidden="true">·</span>
+              <span>{formatWatchCount(watch.count)}</span>
+            </>
+          )}
         </div>
-      ) : (
-        <div className="h-full min-h-0 flex flex-col overflow-hidden bg-surface">
-          <header className="shrink-0 bg-surface-1 border-b border-line px-3 py-2 space-y-2">
-            <div className="flex items-start justify-between gap-2 min-w-0">
-              <div className="min-w-0 flex-1">
-                <h1 className="font-display text-xl font-bold text-fg truncate" title={room.title}>
-                  {room.title}
-                </h1>
-                <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-fg-muted">
-                  <span>{formatCountLine(room.onlineCount, room.maxCapacity)}</span>
-                  {watch.count > 0 && (
-                    <>
-                      <span aria-hidden="true">·</span>
-                      <span>{formatWatchCount(watch.count)}</span>
-                    </>
-                  )}
-                  {role === 'watch' && <Badge variant="neutral">Watching</Badge>}
-                </div>
-              </div>
-              <div className="shrink-0">{renderLeaveRoomButton()}</div>
-            </div>
+      </div>
 
-            <div className="flex items-center justify-between gap-2 min-w-0">
-              <div className="min-w-0 flex items-baseline gap-2 flex-wrap">
-                {timer && (
-                  <>
-                    <span
-                      className={`font-mono text-2xl font-bold tabular-nums ${getTimerColorClass(timer)}`}
-                    >
-                      {timer.formattedTime}
-                    </span>
-                    <span className="text-xs text-fg-muted">{formatTimerSubtitle(timer)}</span>
-                  </>
-                )}
-              </div>
-              <div className="shrink-0">{renderCallLifecycleAction()}</div>
-            </div>
-          </header>
-
-          <div className="flex-1 min-h-0 overflow-y-auto p-3">{studyArea}</div>
-
-          {hasBanners && (
-            <div className="shrink-0 px-3 pt-2 space-y-2">
-              <CallStatusBanners
-                role={role}
-                call={call}
-                media={media}
-                watch={watch}
-                disabledControls={disabledControls}
-                callbacks={callbacks}
+      {timer ? (
+        <div className="flex flex-col items-center gap-1 text-center">
+          <span className={`font-mono text-2xl font-bold tabular-nums ${getTimerColorClass(timer)}`}>
+            {timer.formattedTime}
+          </span>
+          <span className="text-xs text-fg-muted">{formatTimerSubtitle(timer)}</span>
+          {progressPercent !== null && (
+            <div className="h-1 w-32 rounded-full bg-surface-3 overflow-hidden">
+              <div
+                className="h-full rounded-full bg-primary"
+                style={{ width: `${progressPercent}%` }}
               />
             </div>
           )}
+        </div>
+      ) : (
+        <div />
+      )}
 
-          {renderStopSharingBanner(true)}
+      <div className="justify-self-end flex items-center gap-2">
+        {role === 'watch' && <Badge variant="neutral">Watching</Badge>}
+      </div>
+    </header>
+  );
 
-          <div className="shrink-0 px-3 py-2 space-y-2 bg-surface border-t border-line">
-            {showSharedScreen && sharedScreen ? (
-              <SharedScreenCard sharedScreen={sharedScreen} compact />
-            ) : (
-              (() => {
-                const { visible } = selectPhoneVisibleTiles(participants, 0, 2);
-                if (visible.length === 0) return null;
-                return (
-                  <div className="grid grid-cols-2 gap-2">
-                    {visible.map((participant) => (
-                      <CallTile key={participant.userId} participant={participant} compact />
-                    ))}
-                  </div>
-                );
-              })()
-            )}
+  const desktopControls = (
+    <>
+      {renderStopSharingBanner(false)}
 
-            {(() => {
-              const showMorePeople =
-                participants.length > 2 || showSharedScreen || isHost;
-              const showDeepFocus = canPublish;
-              if (!showMorePeople && !showDeepFocus) return null;
+      {isCallColumnFolded && hasAlert && (
+        <div className="max-h-44 shrink-0 overflow-y-auto px-4 pb-2">
+          <CallStatusBanners
+            role={role}
+            call={call}
+            media={media}
+            watch={watch}
+            disabledControls={disabledControls}
+            callbacks={callbacks}
+          />
+        </div>
+      )}
 
-              return (
-                <div
-                  className={`grid ${
-                    showMorePeople && showDeepFocus ? 'grid-cols-2' : 'grid-cols-1'
-                  } gap-2`}
-                >
-                  {showMorePeople && (
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      className="w-full min-w-0 px-2 text-sm"
-                      onClick={() => setPeopleSheetOpen(true)}
-                    >
-                      <Users size={16} aria-hidden="true" />
-                      <span className="truncate">More people</span>
-                    </Button>
-                  )}
-                  {showDeepFocus && (
-                    <Button
-                      type="button"
-                      variant={isDeepFocus ? 'default' : 'soft'}
-                      className="w-full min-w-0 px-2 text-sm"
-                      aria-pressed={Boolean(isDeepFocus)}
-                      disabled={Boolean(disabledControls?.deepFocus)}
-                      onClick={() => callbacks.onToggleDeepFocus?.(!isDeepFocus)}
-                    >
-                      <Moon size={16} aria-hidden="true" />
-                      <span className="truncate">Deep focus</span>
-                    </Button>
-                  )}
-                </div>
-              );
-            })()}
-          </div>
+      <div className="shrink-0 px-4 pb-4 pt-2 flex justify-center">
+        <div className="bg-surface-1 border border-line rounded-2xl p-2 flex flex-wrap items-center justify-center gap-1 xl:gap-2 max-w-full">
+          {canPublish ? (
+            <>
+              <Button
+                ref={deepFocusButtonRef}
+                type="button"
+                variant={isDeepFocus ? 'default' : 'soft'}
+                className="px-2 xl:px-4 text-xs xl:text-base"
+                aria-pressed={Boolean(isDeepFocus)}
+                disabled={Boolean(disabledControls?.deepFocus)}
+                onClick={() => callbacks.onToggleDeepFocus?.(!isDeepFocus)}
+              >
+                <Moon size={16} aria-hidden="true" />
+                Deep focus
+              </Button>
 
-          <div className="shrink-0 bg-surface-1 border-t border-line px-1 py-1">
-            {canPublish ? (
-              <div className="grid grid-cols-5 gap-1">
-                <button
-                  type="button"
-                  aria-pressed={media.isMicOn}
-                  disabled={micDisabled}
-                  onClick={handleMicClick}
-                  className={`min-h-11 min-w-0 rounded-xl px-1 py-1 flex flex-col items-center justify-center gap-1 text-xs font-bold disabled:opacity-50 ${
-                    media.isMicOn
-                      ? 'bg-surface-3 text-fg enabled:hover:bg-surface-3-hover'
-                      : 'text-fg-muted enabled:hover:bg-surface-2 enabled:hover:text-fg'
-                  }`}
-                >
-                  {media.isMicOn ? (
-                    <Mic size={16} aria-hidden="true" />
-                  ) : (
-                    <MicOff size={16} aria-hidden="true" />
-                  )}
-                  <span className="truncate max-w-full">{micLabel}</span>
-                </button>
-
-                <button
-                  type="button"
-                  aria-pressed={media.isCameraOn}
-                  disabled={cameraDisabled}
-                  onClick={handleCamClick}
-                  className={`min-h-11 min-w-0 rounded-xl px-1 py-1 flex flex-col items-center justify-center gap-1 text-xs font-bold disabled:opacity-50 ${
-                    media.isCameraOn
-                      ? 'bg-surface-3 text-fg enabled:hover:bg-surface-3-hover'
-                      : 'text-fg-muted enabled:hover:bg-surface-2 enabled:hover:text-fg'
-                  }`}
-                >
-                  {media.isCameraOn ? (
-                    <Video size={16} aria-hidden="true" />
-                  ) : (
-                    <VideoOff size={16} aria-hidden="true" />
-                  )}
-                  <span className="truncate max-w-full">{camLabel}</span>
-                </button>
-
-                <button
-                  type="button"
-                  disabled={Boolean(disabledControls?.plan)}
-                  onClick={() => callbacks.onOpenPlan?.()}
-                  className="min-h-11 min-w-0 rounded-xl px-1 py-1 flex flex-col items-center justify-center gap-1 text-xs font-bold text-fg-muted enabled:hover:bg-surface-2 enabled:hover:text-fg disabled:opacity-50"
-                >
-                  <FileText size={16} aria-hidden="true" />
-                  <span className="truncate max-w-full">Plan</span>
-                </button>
-
-                <button
-                  type="button"
-                  disabled={Boolean(disabledControls?.chat)}
-                  onClick={() => callbacks.onOpenChat?.()}
-                  className="min-h-11 min-w-0 rounded-xl px-1 py-1 flex flex-col items-center justify-center gap-1 text-xs font-bold text-fg-muted enabled:hover:bg-surface-2 enabled:hover:text-fg disabled:opacity-50"
-                >
-                  <MessageSquare size={16} aria-hidden="true" />
-                  <span className="truncate max-w-full">Chat</span>
-                </button>
-
-                {renderMoreDropdown(
-                  canShowShareScreenItem,
-                  <button
-                    type="button"
-                    disabled={Boolean(disabledControls?.more)}
-                    className="min-h-11 min-w-0 rounded-xl px-1 py-1 flex flex-col items-center justify-center gap-1 text-xs font-bold text-fg-muted enabled:hover:bg-surface-2 enabled:hover:text-fg disabled:opacity-50"
-                  >
-                    <MoreHorizontal size={16} aria-hidden="true" />
-                    <span className="truncate max-w-full">More</span>
-                  </button>,
+              <Button
+                type="button"
+                variant={media.isMicOn ? 'secondary' : 'ghost'}
+                className="px-2 xl:px-4 text-xs xl:text-base disabled:opacity-100 disabled:text-fg-subtle"
+                aria-pressed={media.isMicOn}
+                disabled={micDisabled}
+                onClick={handleMicClick}
+              >
+                {media.isMicOn ? (
+                  <Mic size={16} aria-hidden="true" />
+                ) : (
+                  <MicOff size={16} aria-hidden="true" />
                 )}
-              </div>
-            ) : (
-              <div className="flex items-center justify-between gap-2 px-2 py-1">
-                <span className="text-xs text-fg-muted inline-flex items-center gap-1">
-                  <Eye size={14} aria-hidden="true" />
-                  Watching · receive-only
-                </span>
-                <div className="flex items-center gap-1">
-                  {callbacks.onOpenChat && (
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      disabled={Boolean(disabledControls?.chat)}
-                      onClick={() => callbacks.onOpenChat?.()}
-                    >
-                      <MessageSquare size={16} aria-hidden="true" />
-                      Chat
-                    </Button>
-                  )}
-                  {allowedExtraItems.length > 0 &&
-                    renderMoreDropdown(
-                      false,
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        disabled={Boolean(disabledControls?.more)}
-                      >
-                        <MoreHorizontal size={16} aria-hidden="true" />
-                        More
-                      </Button>,
-                    )}
-                </div>
-              </div>
+                {micLabel}
+              </Button>
+
+              <Button
+                type="button"
+                variant={media.isCameraOn ? 'secondary' : 'ghost'}
+                className="px-2 xl:px-4 text-xs xl:text-base disabled:opacity-100 disabled:text-fg-subtle"
+                aria-pressed={media.isCameraOn}
+                disabled={cameraDisabled}
+                onClick={handleCamClick}
+              >
+                {media.isCameraOn ? (
+                  <Video size={16} aria-hidden="true" />
+                ) : (
+                  <VideoOff size={16} aria-hidden="true" />
+                )}
+                {camLabel}
+              </Button>
+
+              <Button
+                type="button"
+                variant="ghost"
+                className="px-2 xl:px-4 text-xs xl:text-base"
+                disabled={Boolean(disabledControls?.plan)}
+                onClick={() => callbacks.onOpenPlan?.()}
+              >
+                <FileText size={16} aria-hidden="true" />
+                Plan
+              </Button>
+            </>
+          ) : (
+            <Badge variant="neutral">
+              <Eye size={14} aria-hidden="true" />
+              Watching · receive-only
+            </Badge>
+          )}
+
+          {(canPublish || Boolean(callbacks.onOpenChat)) && (
+            <Button
+              type="button"
+              variant="ghost"
+              className="px-2 xl:px-4 text-xs xl:text-base"
+              disabled={Boolean(disabledControls?.chat)}
+              onClick={() => callbacks.onOpenChat?.()}
+            >
+              <MessageSquare size={16} aria-hidden="true" />
+              Chat
+            </Button>
+          )}
+
+          {(canPublish || allowedExtraItems.length > 0) &&
+            renderMoreDropdown(
+              canShowShareScreenItem && isCallColumnFolded,
+              <Button
+                ref={moreTriggerRef}
+                type="button"
+                variant="ghost"
+                className="px-2 xl:px-4 text-xs xl:text-base"
+                disabled={Boolean(disabledControls?.more)}
+              >
+                <MoreHorizontal size={16} aria-hidden="true" />
+                More
+              </Button>,
             )}
+
+          {renderLeaveRoomButton('px-2 xl:px-4 text-xs xl:text-base')}
+        </div>
+      </div>
+    </>
+  );
+
+  const desktopPanel = (
+    <aside className="bg-surface-1 border-t xl:border-t-0 xl:border-l border-line max-h-64 xl:max-h-none min-h-0 flex flex-col">
+      {isCallColumnFolded ? (
+        <div className="flex-1 min-h-0 px-4 py-2 flex items-center gap-4 xl:flex-col xl:px-2 xl:py-4">
+          <Button
+            ref={expandPanelButtonRef}
+            type="button"
+            variant="ghost"
+            size="icon"
+            aria-label="Expand call panel"
+            title="Expand call panel"
+            aria-expanded={false}
+            onClick={() => {
+              pendingFoldFocusRef.current = false;
+              callbacks.onFoldChange?.(false);
+            }}
+          >
+            <PanelRightOpen size={18} aria-hidden="true" />
+          </Button>
+          <span className="text-sm font-bold text-fg tabular-nums" title="In call">
+            {call.inCallCount}
+          </span>
+          {canPublish && (
+            <div className="flex flex-col items-center gap-3 text-fg-muted">
+              {media.isMicOn ? (
+                <Mic size={16} className="text-fg" aria-hidden="true" />
+              ) : (
+                <MicOff size={16} aria-hidden="true" />
+              )}
+              {media.isCameraOn ? (
+                <Video size={16} className="text-fg" aria-hidden="true" />
+              ) : (
+                <VideoOff size={16} aria-hidden="true" />
+              )}
+            </div>
+          )}
+        </div>
+      ) : (
+        <>
+          <div className="flex shrink-0 flex-wrap items-center justify-between gap-x-4 border-b border-line px-4 py-2 xl:block xl:px-0 xl:py-0">
+            <div className="flex min-w-0 items-center justify-between gap-2 xl:p-4 xl:pb-3">
+              <h2 className="truncate font-display text-xl font-bold text-fg">
+                Study together
+              </h2>
+              <Button
+                ref={foldPanelButtonRef}
+                type="button"
+                variant="ghost"
+                size="icon"
+                aria-label="Fold call panel"
+                title="Fold call panel"
+                aria-expanded={true}
+                onClick={() => {
+                  pendingFoldFocusRef.current = true;
+                  callbacks.onFoldChange?.(true);
+                }}
+              >
+                <PanelRightClose size={18} aria-hidden="true" />
+              </Button>
+            </div>
+
+            <div className="flex items-center justify-between gap-2 xl:px-4 xl:pb-3">
+              <span className="text-sm text-fg-muted tabular-nums">
+                {call.inCallCount} in call
+              </span>
+              {renderCallLifecycleAction()}
+            </div>
           </div>
 
-          <Sheet open={peopleSheetOpen} onOpenChange={setPeopleSheetOpen}>
-            <SheetContent side="bottom" className="max-h-[85dvh] overflow-y-auto">
-              <SheetHeader>
-                <SheetTitle>People in call</SheetTitle>
-                <SheetDescription>{call.inCallCount} in call</SheetDescription>
-              </SheetHeader>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                {participants.map((participant) => (
-                  <CallTile key={participant.userId} participant={participant} />
+          <div className="flex-1 min-h-0 overflow-y-auto p-3 space-y-2">
+            <CallStatusBanners
+              role={role}
+              call={call}
+              media={media}
+              watch={watch}
+              disabledControls={disabledControls}
+              callbacks={callbacks}
+            />
+
+            {showSharedScreen && sharedScreen && (
+              <SharedScreenCard sharedScreen={sharedScreen} />
+            )}
+
+            <div className="grid grid-cols-[repeat(2,minmax(0,16rem))] gap-2 xl:grid-cols-1">
+              {participants.map((participant) => (
+                <CallTile key={participant.userId} participant={participant} />
+              ))}
+            </div>
+
+            {canShowShareScreenItem && (
+              <Button
+                type="button"
+                variant="secondary"
+                className="w-full"
+                disabled={shareScreenDisabled}
+                onClick={() => callbacks.onShareScreen?.()}
+              >
+                <MonitorUp size={16} aria-hidden="true" />
+                Share screen
+              </Button>
+            )}
+
+            <WatchSection
+              role={role}
+              watch={watch}
+              disabledPreviewLock={disabledControls?.previewLock}
+              onTogglePreviewLock={callbacks.onTogglePreviewLock}
+            />
+          </div>
+        </>
+      )}
+    </aside>
+  );
+
+  const phoneHeader = (
+    <header className="shrink-0 bg-surface-1 border-b border-line px-3 py-2 space-y-2">
+      <div className="flex items-start justify-between gap-2 min-w-0">
+        <div className="min-w-0 flex-1">
+          <h1
+            ref={titleRef}
+            tabIndex={-1}
+            className="font-display text-xl font-bold text-fg truncate"
+            title={room.title}
+          >
+            {room.title}
+          </h1>
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-fg-muted">
+            <span>{formatCountLine(room.onlineCount, room.maxCapacity)}</span>
+            {watch.count > 0 && (
+              <>
+                <span aria-hidden="true">·</span>
+                <span>{formatWatchCount(watch.count)}</span>
+              </>
+            )}
+            {role === 'watch' && <Badge variant="neutral">Watching</Badge>}
+          </div>
+        </div>
+        <div className="shrink-0">{renderLeaveRoomButton()}</div>
+      </div>
+
+      <div className="flex items-center justify-between gap-2 min-w-0">
+        <div className="min-w-0 flex items-baseline gap-2 flex-wrap">
+          {timer && (
+            <>
+              <span
+                className={`font-mono text-2xl font-bold tabular-nums ${getTimerColorClass(timer)}`}
+              >
+                {timer.formattedTime}
+              </span>
+              <span className="text-xs text-fg-muted">{formatTimerSubtitle(timer)}</span>
+            </>
+          )}
+        </div>
+        <div className="shrink-0">{renderCallLifecycleAction()}</div>
+      </div>
+    </header>
+  );
+
+  const phoneMedia = (
+    <>
+      {showSharedScreen && sharedScreen && (
+        <div className="shrink-0 px-3 pt-2">
+          <SharedScreenCard sharedScreen={sharedScreen} compact />
+        </div>
+      )}
+      {hasBanners && (
+        <div className="shrink-0 px-3 pt-2 space-y-2">
+          <CallStatusBanners
+            role={role}
+            call={call}
+            media={media}
+            watch={watch}
+            disabledControls={disabledControls}
+            callbacks={callbacks}
+          />
+        </div>
+      )}
+
+      <div className="shrink-0 px-3 py-2 space-y-2 bg-surface border-t border-line">
+        {!showSharedScreen && (
+          (() => {
+            const { visible } = selectPhoneVisibleTiles(participants, 0, 2);
+            if (visible.length === 0) return null;
+            return (
+              <div className="grid grid-cols-2 gap-2">
+                {visible.map((participant) => (
+                  <CallTile key={participant.userId} participant={participant} compact />
                 ))}
               </div>
-              <WatchSection
-                role={role}
-                watch={watch}
-                disabledPreviewLock={disabledControls?.previewLock}
-                onTogglePreviewLock={callbacks.onTogglePreviewLock}
-              />
-            </SheetContent>
-          </Sheet>
+            );
+          })()
+        )}
+
+        {(() => {
+          const showMorePeople =
+            participants.length > 2 || showSharedScreen || isHost;
+          const showDeepFocus = canPublish;
+          if (!showMorePeople && !showDeepFocus) return null;
+
+          return (
+            <div
+              className={`grid ${
+                showMorePeople && showDeepFocus ? 'grid-cols-2' : 'grid-cols-1'
+              } gap-2`}
+            >
+              {showMorePeople && (
+                <Button
+                  ref={morePeopleButtonRef}
+                  type="button"
+                  variant="secondary"
+                  className="w-full min-w-0 px-2 text-sm"
+                  onClick={() => setPeopleSheetOpen(true)}
+                >
+                  <Users size={16} aria-hidden="true" />
+                  <span className="truncate">More people</span>
+                </Button>
+              )}
+              {showDeepFocus && (
+                <Button
+                  ref={deepFocusButtonRef}
+                  type="button"
+                  variant={isDeepFocus ? 'default' : 'soft'}
+                  className="w-full min-w-0 px-2 text-sm"
+                  aria-pressed={Boolean(isDeepFocus)}
+                  disabled={Boolean(disabledControls?.deepFocus)}
+                  onClick={() => callbacks.onToggleDeepFocus?.(!isDeepFocus)}
+                >
+                  <Moon size={16} aria-hidden="true" />
+                  <span className="truncate">Deep focus</span>
+                </Button>
+              )}
+            </div>
+          );
+        })()}
+      </div>
+    </>
+  );
+
+  const phoneControls = (
+    <div className="shrink-0 bg-surface-1 border-t border-line pb-1">
+      {renderStopSharingBanner(true)}
+
+      {canPublish ? (
+        <div className="grid grid-cols-5 gap-1 px-1 pt-1">
+          <button
+            type="button"
+            aria-pressed={media.isMicOn}
+            disabled={micDisabled}
+            onClick={handleMicClick}
+            className={`min-h-11 min-w-0 rounded-xl px-1 py-1 flex flex-col items-center justify-center gap-1 text-xs font-bold disabled:cursor-not-allowed ${
+              media.isMicOn
+                ? 'bg-surface-3 text-fg enabled:hover:bg-surface-3-hover disabled:bg-surface-2 disabled:text-fg-subtle'
+                : 'text-fg-muted enabled:hover:bg-surface-2 enabled:hover:text-fg disabled:text-fg-subtle'
+            }`}
+          >
+            {media.isMicOn ? (
+              <Mic size={16} aria-hidden="true" />
+            ) : (
+              <MicOff size={16} aria-hidden="true" />
+            )}
+            <span className="truncate max-w-full">{micLabel}</span>
+          </button>
+
+          <button
+            type="button"
+            aria-pressed={media.isCameraOn}
+            disabled={cameraDisabled}
+            onClick={handleCamClick}
+            className={`min-h-11 min-w-0 rounded-xl px-1 py-1 flex flex-col items-center justify-center gap-1 text-xs font-bold disabled:cursor-not-allowed ${
+              media.isCameraOn
+                ? 'bg-surface-3 text-fg enabled:hover:bg-surface-3-hover disabled:bg-surface-2 disabled:text-fg-subtle'
+                : 'text-fg-muted enabled:hover:bg-surface-2 enabled:hover:text-fg disabled:text-fg-subtle'
+            }`}
+          >
+            {media.isCameraOn ? (
+              <Video size={16} aria-hidden="true" />
+            ) : (
+              <VideoOff size={16} aria-hidden="true" />
+            )}
+            <span className="truncate max-w-full">{camLabel}</span>
+          </button>
+
+          <button
+            type="button"
+            disabled={Boolean(disabledControls?.plan)}
+            onClick={() => callbacks.onOpenPlan?.()}
+            className="min-h-11 min-w-0 rounded-xl px-1 py-1 flex flex-col items-center justify-center gap-1 text-xs font-bold text-fg-muted enabled:hover:bg-surface-2 enabled:hover:text-fg disabled:text-fg-subtle disabled:cursor-not-allowed"
+          >
+            <FileText size={16} aria-hidden="true" />
+            <span className="truncate max-w-full">Plan</span>
+          </button>
+
+          <button
+            type="button"
+            disabled={Boolean(disabledControls?.chat)}
+            onClick={() => callbacks.onOpenChat?.()}
+            className="min-h-11 min-w-0 rounded-xl px-1 py-1 flex flex-col items-center justify-center gap-1 text-xs font-bold text-fg-muted enabled:hover:bg-surface-2 enabled:hover:text-fg disabled:text-fg-subtle disabled:cursor-not-allowed"
+          >
+            <MessageSquare size={16} aria-hidden="true" />
+            <span className="truncate max-w-full">Chat</span>
+          </button>
+
+          {renderMoreDropdown(
+            canShowShareScreenItem,
+            <button
+              ref={moreTriggerRef}
+              type="button"
+              disabled={Boolean(disabledControls?.more)}
+              className="min-h-11 min-w-0 rounded-xl px-1 py-1 flex flex-col items-center justify-center gap-1 text-xs font-bold text-fg-muted enabled:hover:bg-surface-2 enabled:hover:text-fg disabled:text-fg-subtle disabled:cursor-not-allowed"
+            >
+              <MoreHorizontal size={16} aria-hidden="true" />
+              <span className="truncate max-w-full">More</span>
+            </button>,
+          )}
         </div>
+      ) : (
+        <div className="flex items-center justify-between gap-2 px-2 py-1">
+          <span className="text-xs text-fg-muted inline-flex items-center gap-1">
+            <Eye size={14} aria-hidden="true" />
+            Watching · receive-only
+          </span>
+          <div className="flex items-center gap-1">
+            {callbacks.onOpenChat && (
+              <Button
+                type="button"
+                variant="ghost"
+                disabled={Boolean(disabledControls?.chat)}
+                onClick={() => callbacks.onOpenChat?.()}
+              >
+                <MessageSquare size={16} aria-hidden="true" />
+                Chat
+              </Button>
+            )}
+            {allowedExtraItems.length > 0 &&
+              renderMoreDropdown(
+                false,
+                <Button
+                  ref={moreTriggerRef}
+                  type="button"
+                  variant="ghost"
+                  disabled={Boolean(disabledControls?.more)}
+                >
+                  <MoreHorizontal size={16} aria-hidden="true" />
+                  More
+                </Button>,
+              )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+
+  const isDesktop = activeLayout === 'desktop';
+
+  return (
+    <>
+      <div
+        className={`h-full min-h-0 bg-surface ${
+          isDesktop
+            ? `grid grid-cols-1 grid-rows-[minmax(24rem,1fr)_auto] max-lg:overflow-y-auto lg:grid-rows-[minmax(0,1fr)_auto] xl:grid-rows-1 ${
+                isCallColumnFolded
+                  ? 'xl:grid-cols-[minmax(0,1fr)_72px]'
+                  : 'xl:grid-cols-[minmax(0,1fr)_304px]'
+              }`
+            : 'flex flex-col'
+        }`}
+      >
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+          {isDesktop ? desktopHeader : phoneHeader}
+
+          <div className={`flex min-h-0 flex-1 flex-col ${
+            isDesktop ? 'overflow-hidden max-lg:min-h-46' : 'overflow-y-auto'
+          }`}>
+            {!isDesktop && phoneMedia}
+            <div className={`flex min-h-46 flex-1 flex-col ${isDesktop ? 'lg:min-h-0' : ''}`}>
+              {studyArea}
+            </div>
+          </div>
+
+          {isDesktop ? desktopControls : phoneControls}
+        </div>
+
+        {isDesktop && desktopPanel}
+      </div>
+
+      {!isDesktop && (
+        <Sheet open={peopleSheetOpen} onOpenChange={setPeopleSheetOpen}>
+          <SheetContent
+            side="bottom"
+            className="max-h-[85dvh] overflow-y-auto"
+            onCloseAutoFocus={(event) => {
+              event.preventDefault();
+              morePeopleButtonRef.current?.focus();
+            }}
+          >
+            <SheetHeader>
+              <SheetTitle>People in call</SheetTitle>
+              <SheetDescription>{call.inCallCount} in call</SheetDescription>
+            </SheetHeader>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              {participants.map((participant) => (
+                <CallTile key={participant.userId} participant={participant} />
+              ))}
+            </div>
+            <WatchSection
+              role={role}
+              watch={watch}
+              disabledPreviewLock={disabledControls?.previewLock}
+              onTogglePreviewLock={callbacks.onTogglePreviewLock}
+            />
+          </SheetContent>
+        </Sheet>
       )}
 
       <CameraPreviewDialog

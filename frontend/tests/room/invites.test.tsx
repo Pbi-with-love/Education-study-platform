@@ -66,8 +66,8 @@ describe('Spec 029 piece 7: Invite dialog, RoomActions, clipboard fallback, with
       },
     });
 
-    const inviteBtn = screen.getByRole('button', { name: /^Invite$/i });
-    await user.click(inviteBtn);
+    await user.click(screen.getByRole('button', { name: /^More$/i }));
+    await user.click(await screen.findByRole('menuitem', { name: /^Invite$/i }));
 
     const dialog = await screen.findByRole('dialog', { name: /Invite people/i });
     expect(within(dialog).getByText('Everyone can join with this link.')).toBeInTheDocument();
@@ -119,7 +119,8 @@ describe('Spec 029 piece 7: Invite dialog, RoomActions, clipboard fallback, with
     });
     expect(await screen.findByText('Live Chat')).toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: /^Invite$/i }));
+    await user.click(screen.getByRole('button', { name: /^More$/i }));
+    await user.click(await screen.findByRole('menuitem', { name: /^Invite$/i }));
     const dialog = await screen.findByRole('dialog', { name: /Invite people/i });
     expect(
       within(dialog).getByText('Anyone with this link can join for 7 days, or until you withdraw it.'),

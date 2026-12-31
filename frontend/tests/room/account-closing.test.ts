@@ -24,7 +24,6 @@ function setup(options: { isQuiet?: () => boolean; refreshSession?: () => Promis
       roomId: fixtureSnapshot.roomId,
       sessionId: fixtureSnapshot.sessionId ?? undefined,
       lurk: false,
-      mediaState: { isMicOn: false, isCameraOn: false },
       status: 'reading',
     }),
     isQuiet: options.isQuiet,

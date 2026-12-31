@@ -27,6 +27,7 @@ export interface FakeSocketIoOptions {
   goals?: { userId: string; goals: Goal[] }[];
   questions?: Question[];
   myQuestions?: MyQuestions;
+  enableMediaAcks?: boolean;
 }
 
 export type ChatAckMode = 'normal' | 'hold' | 'hold-and-save' | 'refuse';
@@ -561,6 +562,38 @@ export async function installFakeSocketIo(
         if (idx >= 0) currentQuestions.splice(idx, 1);
         sendAck(ws, ackId, { ok: true });
         broadcast('question:deleted', { roomId: payload.roomId, questionId: payload.questionId });
+        return;
+      }
+
+      if (options.enableMediaAcks && event === 'media:join') {
+        sendAck(ws, ackId, {
+          ok: true,
+          data: {
+            url: 'ws://127.0.0.1:7880',
+            token: 'e2e-av-jwt',
+            expiresAt: '2026-12-31T23:59:59.000Z',
+            mediaEpoch: 1,
+            grantId: '55555555-5555-4555-8555-555555555555',
+            screen: {
+              url: 'ws://127.0.0.1:7880',
+              token: 'e2e-screen-jwt',
+              expiresAt: '2026-12-31T23:59:59.000Z',
+            },
+          },
+        });
+        return;
+      }
+
+      if (options.enableMediaAcks && event === 'media:source') {
+        const enabled = Boolean(payload.enabled);
+        const source = String(payload.source ?? '');
+        const status = !enabled ? 'stopped' : source === 'screen_share' ? 'pending' : 'active';
+        sendAck(ws, ackId, { ok: true, data: { status, revision: 1 } });
+        return;
+      }
+
+      if (options.enableMediaAcks && event === 'media:leave') {
+        sendAck(ws, ackId, { ok: true, data: { status: 'stopped', revision: 1 } });
         return;
       }
 

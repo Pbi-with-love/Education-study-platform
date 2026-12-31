@@ -14,8 +14,8 @@ import { answerJoin, installAppStub, renderAt, ROOM_PATH, sent } from '../helper
 import { fixturePreview } from '../helpers/fixtures';
 import { mockMedia } from '../helpers/media';
 
-const QUIET_BUTTON = 'Join with camera & mic off';
-const QUIET_PENDING = 'Joining quietly...';
+const JOIN_BUTTON = 'Join room';
+const JOIN_PENDING = 'Joining...';
 
 function renderPreview(overrides: Partial<React.ComponentProps<typeof RoomPreview>> = {}) {
   const props: React.ComponentProps<typeof RoomPreview> = {
@@ -33,7 +33,7 @@ function renderPreview(overrides: Partial<React.ComponentProps<typeof RoomPrevie
   return { ...render(<RoomPreview {...props} />), props };
 }
 
-describe('Spec 074: RoomPreview quiet member entry (unit)', () => {
+describe('Spec 074 (087 quiet-by-default): RoomPreview quiet member entry (unit)', () => {
   beforeEach(() => {
     window.localStorage.clear();
     clearPreferences();
@@ -44,69 +44,41 @@ describe('Spec 074: RoomPreview quiet member entry (unit)', () => {
     clearPreferences();
   });
 
-  it('avoids duplicate actions when both camera and microphone are off', () => {
+  it('omits legacy camera and microphone switches and keeps Join room + Watch silently distinct', () => {
     renderPreview();
 
-    expect(screen.getByRole('switch', { name: 'Camera' })).not.toBeChecked();
-    expect(screen.getByRole('switch', { name: 'Microphone' })).not.toBeChecked();
-    expect(screen.getByRole('button', { name: 'Join room' })).toBeInTheDocument();
+    expect(screen.queryByRole('switch', { name: 'Camera' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('switch', { name: 'Microphone' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: JOIN_BUTTON })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Watch silently' })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: QUIET_BUTTON })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Join with camera & mic off' })).not.toBeInTheDocument();
   });
 
-  it('shows quiet member action and explanation when camera or mic is selected, and calls onJoin(roomId, false, false) once without changing preferences', async () => {
+  it('joins quietly with onJoin(roomId, false, false) without changing saved preferences even when camera/mic were previously saved', async () => {
     const user = userEvent.setup();
     setPreference('camera', true);
     setPreference('microphone', true);
 
     const { props } = renderPreview();
 
-    const quietBtn = screen.getByRole('button', { name: QUIET_BUTTON });
-    expect(quietBtn).toBeInTheDocument();
-    expect(quietBtn).toHaveAttribute('data-variant', 'soft');
-    expect(screen.getByRole('button', { name: 'Join room' })).toHaveAttribute('data-variant', 'default');
+    const joinBtn = screen.getByRole('button', { name: JOIN_BUTTON });
+    expect(joinBtn).toHaveAttribute('data-variant', 'default');
     expect(screen.getByRole('button', { name: 'Watch silently' })).toHaveAttribute('data-variant', 'secondary');
 
-    // Explains visible membership and unchanged saved preferences, distinct from Watch silently
-    expect(screen.getByText(/visible member/i)).toBeInTheDocument();
-    expect(screen.getByText(/without changing your saved camera and mic settings/i)).toBeInTheDocument();
-    expect(screen.getByText(/The room sees that someone is watching, but not who/i)).toBeInTheDocument();
+    expect(screen.getByText(/Mic and camera stay off until you join video/i)).toBeInTheDocument();
+    expect(screen.getByText(/The host can see your name\. You can hear audio and see cameras only/i)).toBeInTheDocument();
 
     const setItemSpy = vi.spyOn(Storage.prototype, 'setItem');
-    await user.click(quietBtn);
+    await user.click(joinBtn);
 
     expect(props.onJoin).toHaveBeenCalledTimes(1);
     expect(props.onJoin).toHaveBeenCalledWith('room-1', false, false);
     expect(props.onWatch).not.toHaveBeenCalled();
     expect(setItemSpy).not.toHaveBeenCalled();
     expect(getPreference('camera', false)).toBe(true);
-    expect(getPreference('microphone', false)).toBe(true);
-    expect(screen.getByRole('switch', { name: 'Camera' })).toBeChecked();
-    expect(screen.getByRole('switch', { name: 'Microphone' })).toBeChecked();
+    expect(getPreference('microphone', true)).toBe(true);
 
     setItemSpy.mockRestore();
-  });
-
-  it('shows and hides the quiet action dynamically as switches are toggled, and preserves ordinary Join room', async () => {
-    const user = userEvent.setup();
-    const { props } = renderPreview();
-
-    expect(screen.queryByRole('button', { name: QUIET_BUTTON })).not.toBeInTheDocument();
-
-    await user.click(screen.getByRole('switch', { name: 'Microphone' }));
-    expect(getPreference('microphone', false)).toBe(true);
-    expect(screen.getByRole('button', { name: QUIET_BUTTON })).toBeInTheDocument();
-
-    // Ordinary Join room still uses the selected switch values
-    await user.click(screen.getByRole('button', { name: 'Join room' }));
-    expect(props.onJoin).toHaveBeenCalledWith('room-1', false, true);
-
-    await user.click(screen.getByRole('switch', { name: 'Microphone' }));
-    expect(getPreference('microphone', true)).toBe(false);
-    expect(screen.queryByRole('button', { name: QUIET_BUTTON })).not.toBeInTheDocument();
-
-    await user.click(screen.getByRole('switch', { name: 'Camera' }));
-    expect(screen.getByRole('button', { name: QUIET_BUTTON })).toBeInTheDocument();
   });
 
   it('respects join.allowed, refusal messages, and logged-visit admin restrictions', async () => {
@@ -121,16 +93,15 @@ describe('Spec 074: RoomPreview quiet member entry (unit)', () => {
       isLoggedVisit: true,
     });
 
-    const quietBtn = screen.getByRole('button', { name: QUIET_BUTTON });
-    expect(quietBtn).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Join room' })).toBeDisabled();
+    const joinBtn = screen.getByRole('button', { name: JOIN_BUTTON });
+    expect(joinBtn).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Watch silently' })).toBeEnabled();
 
     const refusal = screen.getByText('This room is full. You can still watch silently.');
     expect(refusal).toBeInTheDocument();
-    expect(quietBtn.getAttribute('aria-describedby')).toContain('join-refusal');
+    expect(joinBtn.getAttribute('aria-describedby')).toContain('join-refusal');
 
-    await user.click(quietBtn);
+    await user.click(joinBtn);
     expect(props.onJoin).not.toHaveBeenCalled();
 
     await user.click(screen.getByRole('button', { name: 'Watch silently' }));
@@ -138,7 +109,7 @@ describe('Spec 074: RoomPreview quiet member entry (unit)', () => {
     expect(props.onWatch).toHaveBeenCalledWith('room-1');
   });
 
-  it('prevents repeat submits while joining, indicates which action is pending, and recovers on failure', async () => {
+  it('prevents repeat submits while joining, indicates pending state, and recovers on failure', async () => {
     const user = userEvent.setup();
     setPreference('camera', true);
 
@@ -158,24 +129,21 @@ describe('Spec 074: RoomPreview quiet member entry (unit)', () => {
 
     const { rerender } = render(<RoomPreview {...baseProps} />);
 
-    await user.click(screen.getByRole('button', { name: QUIET_BUTTON }));
+    await user.click(screen.getByRole('button', { name: JOIN_BUTTON }));
     expect(onJoin).toHaveBeenCalledTimes(1);
 
-    // While joining, quiet button shows its pending label and all entry buttons are disabled
     rerender(<RoomPreview {...baseProps} isJoining={true} />);
 
-    const pendingBtn = screen.getByRole('button', { name: QUIET_PENDING });
+    const pendingBtn = screen.getByRole('button', { name: JOIN_PENDING });
     expect(pendingBtn).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Join room' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Watch silently' })).toBeDisabled();
 
     await user.click(pendingBtn);
     expect(onJoin).toHaveBeenCalledTimes(1);
 
-    // Failure recovery: error alert shown, buttons re-enabled and retryable
     rerender(<RoomPreview {...baseProps} isJoining={false} errorMessage="Could not join room." />);
     expect(screen.getByRole('alert')).toHaveTextContent('Could not join room.');
-    const recoveredBtn = screen.getByRole('button', { name: QUIET_BUTTON });
+    const recoveredBtn = screen.getByRole('button', { name: JOIN_BUTTON });
     expect(recoveredBtn).toBeEnabled();
 
     await user.click(recoveredBtn);
@@ -209,7 +177,7 @@ describe('Spec 074: RoomPreview quiet member entry (unit)', () => {
       />,
     );
 
-    await user.click(screen.getByRole('button', { name: QUIET_BUTTON }));
+    await user.click(screen.getByRole('button', { name: JOIN_BUTTON }));
     expect(onJoin).toHaveBeenCalledTimes(1);
     expect(onJoin).toHaveBeenCalledWith('room-refreshed', false, false);
   });
@@ -219,34 +187,25 @@ describe('Spec 074: RoomPreview quiet member entry (unit)', () => {
     setPreference('camera', true);
     const { props } = renderPreview();
 
-    const camSwitch = screen.getByRole('switch', { name: 'Camera' });
-    const micSwitch = screen.getByRole('switch', { name: 'Microphone' });
-    const joinBtn = screen.getByRole('button', { name: 'Join room' });
-    const quietBtn = screen.getByRole('button', { name: QUIET_BUTTON });
+    const joinBtn = screen.getByRole('button', { name: JOIN_BUTTON });
     const watchBtn = screen.getByRole('button', { name: 'Watch silently' });
     const backBtn = screen.getByRole('button', { name: 'Back to rooms' });
 
-    camSwitch.focus();
-    expect(camSwitch).toHaveFocus();
-    await user.tab();
-    expect(micSwitch).toHaveFocus();
-    await user.tab();
+    joinBtn.focus();
     expect(joinBtn).toHaveFocus();
-    await user.tab();
-    expect(quietBtn).toHaveFocus();
     await user.tab();
     expect(watchBtn).toHaveFocus();
     await user.tab();
     expect(backBtn).toHaveFocus();
 
-    quietBtn.focus();
+    joinBtn.focus();
     await user.keyboard('{Enter}');
     expect(props.onJoin).toHaveBeenCalledTimes(1);
     expect(props.onJoin).toHaveBeenCalledWith('room-1', false, false);
   });
 });
 
-describe('Spec 074: quiet entry end-to-end app integration', () => {
+describe('Spec 074 (087 quiet-by-default): quiet entry end-to-end app integration', () => {
   let stub: ReturnType<typeof installAppStub>;
   let media: ReturnType<typeof mockMedia>;
 
@@ -266,7 +225,7 @@ describe('Spec 074: quiet entry end-to-end app integration', () => {
     stub.restore();
   });
 
-  it('joins as visible member with no device acquisition, preserves invite code and saved preferences', async () => {
+  it('joins as visible member with no device acquisition, preserves invite code and saved preferences, and omits mediaState', async () => {
     const user = userEvent.setup();
     setPreference('camera', true);
     setPreference('microphone', true);
@@ -278,13 +237,12 @@ describe('Spec 074: quiet entry end-to-end app integration', () => {
 
     renderAt(`${ROOM_PATH}?invite=secret-code-74`);
 
-    const quietBtn = await screen.findByRole('button', { name: QUIET_BUTTON });
-    await user.click(quietBtn);
+    const joinBtn = await screen.findByRole('button', { name: JOIN_BUTTON });
+    await user.click(joinBtn);
 
     await answerJoin(fakeSocket, { isLurker: false });
     expect(await screen.findByText('Live Chat')).toBeInTheDocument();
 
-    // Joined as participating member (not silent), invite code preserved
     const joinCalls = stub.calls.filter(
       (c) => c.method === 'POST' && c.path === '/api/rooms/room-1/join',
     );
@@ -293,26 +251,22 @@ describe('Spec 074: quiet entry end-to-end app integration', () => {
     expect(joinBody).toEqual(expect.objectContaining({ inviteCode: 'secret-code-74' }));
     expect(joinBody.silent).not.toBe(true);
 
-    // Socket room:join sent with lurk: false and both media flags off
     const socketJoins = sent(fakeSocket, 'room:join');
     expect(socketJoins).toHaveLength(1);
     expect(socketJoins[0]).toEqual(
       expect.objectContaining({
         roomId: 'room-1',
         lurk: false,
-        mediaState: expect.objectContaining({ isCameraOn: false, isMicOn: false }),
       }),
     );
+    expect((socketJoins[0] as Record<string, unknown>).mediaState).toBeUndefined();
 
-    // No device acquisition occurred
     expect(media.getUserMedia).not.toHaveBeenCalled();
-
-    // Saved preferences remain unchanged
     expect(getPreference('camera', false)).toBe(true);
-    expect(getPreference('microphone', false)).toBe(true);
+    expect(getPreference('microphone', true)).toBe(true);
   });
 
-  it('recovers after a failed quiet join so the learner can retry', async () => {
+  it('recovers after a failed join so the learner can retry', async () => {
     const user = userEvent.setup();
     setPreference('camera', true);
     setPreference('microphone', true);
@@ -340,13 +294,12 @@ describe('Spec 074: quiet entry end-to-end app integration', () => {
     );
 
     renderAt(ROOM_PATH);
-    await user.click(await screen.findByRole('button', { name: QUIET_BUTTON }));
+    await user.click(await screen.findByRole('button', { name: JOIN_BUTTON }));
 
     expect(await screen.findByRole('alert')).toBeInTheDocument();
     expect(media.getUserMedia).not.toHaveBeenCalled();
 
-    // Retry quiet join
-    const retryBtn = screen.getByRole('button', { name: QUIET_BUTTON });
+    const retryBtn = screen.getByRole('button', { name: JOIN_BUTTON });
     expect(retryBtn).toBeEnabled();
     await user.click(retryBtn);
 
@@ -354,24 +307,21 @@ describe('Spec 074: quiet entry end-to-end app integration', () => {
     expect(await screen.findByText('Live Chat')).toBeInTheDocument();
     expect(media.getUserMedia).not.toHaveBeenCalled();
     expect(getPreference('camera', false)).toBe(true);
-    expect(getPreference('microphone', false)).toBe(true);
+    expect(getPreference('microphone', true)).toBe(true);
   });
 
-  it('normal Join room still requests selected devices and Watch silently enters as viewer', async () => {
+  it('joins without auto-capture and allows Leave room -> Watch silently as viewer', async () => {
     const user = userEvent.setup();
     setPreference('camera', true);
     setPreference('microphone', false);
 
     renderAt(ROOM_PATH);
-    await user.click(await screen.findByRole('button', { name: 'Join room' }));
+    await user.click(await screen.findByRole('button', { name: JOIN_BUTTON }));
     await answerJoin(fakeSocket, { isLurker: false });
     expect(await screen.findByText('Live Chat')).toBeInTheDocument();
+    expect(media.getUserMedia).not.toHaveBeenCalled();
 
-    await waitFor(() => expect(media.getUserMedia).toHaveBeenCalledTimes(1));
-    expect(media.getUserMedia).toHaveBeenCalledWith({ video: true, audio: false });
-
-    // Leave and return to preview via URL to verify Watch silently
-    await user.click(screen.getByRole('button', { name: /^Leave$/i }));
+    await user.click(screen.getByRole('button', { name: /^Leave room$/i }));
     await waitFor(() => expect(window.location.pathname).toMatch(/\/sessions\/session-1\/summary/));
 
     act(() => {

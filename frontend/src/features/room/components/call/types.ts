@@ -81,6 +81,7 @@ export interface ConfirmedMediaView {
   isMicOn: boolean;
   isCameraOn: boolean;
   isScreenSharing: boolean;
+  isScreenSharePending?: boolean;
   cameraSlotFull?: boolean;
   canShareScreen?: boolean;
 }
@@ -172,4 +173,7 @@ export interface RoomCallViewProps {
   callbacks: CallViewCallbacks;
   /** Explicit layout override for deterministic testing; 'auto' follows matchMedia(min-width: 1024px). */
   layout?: 'auto' | 'desktop' | 'phone';
+  titleRef?: React.Ref<HTMLHeadingElement>;
+  moreTriggerRef?: React.Ref<HTMLButtonElement>;
+  deepFocusButtonRef?: React.Ref<HTMLButtonElement>;
 }

@@ -4,7 +4,8 @@ export type StayEndCause =
   | 'kicked'
   | 'banned'
   | 'join_refused'
-  | 'handshake_refused';
+  | 'handshake_refused'
+  | 'watch_ended';
 
 /** Decide whether ending a stay opens the session summary or returns to the lobby. */
 export function afterStay(cause: StayEndCause, isLurking: boolean): 'summary' | 'lobby' {
