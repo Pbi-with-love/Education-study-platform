@@ -18,7 +18,7 @@ const get = (me: Account) => api.get(base + 'preferences').set(me.auth);
 const put = (me: Account, field: string, input: object) => api.put(base + field).set(me.auth).send(input);
 const visible = (me: Account, expectedRevision: number, value = 'private') =>
   put(me, 'visibility', { value, expectedRevision });
-const appearance = (me: Account, expectedRevision: number, look = newLook) =>
+const appearance = (me: Account, expectedRevision: number, look: object = newLook) =>
   put(me, 'appearance', { expectedRevision, catalogVersion: 1, appearance: look });
 const ack = (tab: Socket, event: string, payload: object) => tab.timeout(2200).emitWithAck(event, payload);
 async function sync(tab: Socket, scopes: HallScope[]) {
@@ -248,7 +248,7 @@ test('hall sync is authenticated, queued, rate limited and independent of room a
   const anonymous = client();
   await waitFor(anonymous, 'connect_error');
   const me = await register(), host = await register(), watcher = await register();
-  const room = await createRoom(host, undefined, { visibility: 'public' });
+  const room = await createRoom(host, undefined, { visibility: 'public', roomType: 'chill' });
   const roomId = room.id, sessionId = room.activeSessionId;
   const tab = await connect(me.token), watch = await connect(watcher.token);
   await sync(tab, ['preferences']);
