@@ -10,6 +10,7 @@ import type { MediaParticipant, MediaProvider, MediaTarget } from './provider.ts
 
 type Kind = MediaTarget['kind'];
 const kinds = ['main', 'screen'] as const;
+const rejoinWindowMs = 60_000;
 const unavailable = () => new AppError('MEDIA_UNAVAILABLE');
 class RotationPending extends AppError {
   constructor() {
@@ -58,6 +59,7 @@ type Grant = {
   cleaning?: Promise<void>;
   state?: MediaState;
   confirmedMain?: boolean;
+  rejoinUntil?: number;
   sourceCycles?: Map<MediaSource, { cycle: number; result?: MediaSourceResult }>;
 };
 type Join = Parameters<ClientToServerEvents['media:join']>[0];
@@ -214,7 +216,8 @@ export function createMediaAccess({ repo, provider, checkAccess, previewConfirme
           room, kind, identity: newId(), role: admission.role === 'watch' ? 'watch' : 'seated', attempted: false,
         } satisfies Endpoint;
       });
-      const grant: Grant = { board, tab, visit, admission, id: newId(), epoch: board.epoch, endpoints };
+      const grant: Grant = { board, tab, visit, admission, id: newId(), epoch: board.epoch, endpoints,
+        rejoinUntil: active?.rejoinUntil };
       await store.reserveParticipants(endpoints.filter(endpoint => !carried.includes(endpoint)));
       assertTab(tab, roomId, visit);
       if (board.closed || board.retiring.size || board.removals.size || (active && active.removed)) throw unavailable();
@@ -683,8 +686,10 @@ export function createMediaAccess({ repo, provider, checkAccess, previewConfirme
         for (const grant of board.grants) {
           for (const slot of slots(grant)) sourceStatus(grant, slot.source, 'stopped');
           const retained = board.survivors.has(grant) ? unaffected(board, grant) : [];
-          if (retained.length) grant.endpoints = retained;
-          else stop(grant, 'stopped');
+          if (retained.length) {
+            grant.endpoints = retained;
+            grant.rejoinUntil = now() + rejoinWindowMs;
+          } else stop(grant, 'stopped');
         }
         board.retiring.clear();
         board.previewPending = false;
@@ -763,14 +768,24 @@ export function createMediaAccess({ repo, provider, checkAccess, previewConfirme
     }
   }
 
-  async function reconcileParticipant(board: Board, kind: Kind, lane: Lane, participant: MediaParticipant) {
-    if (board.retiring.has(kind) || board.closed) return;
+  function observesLane(board: Board, kind: Kind, lane: Lane, epoch: number) {
+    return !board.closed && !board.retiring.size && board.epoch === epoch && board.lanes.get(kind) === lane;
+  }
+
+  function awaitingRejoin(grant: Grant, endpoint: Endpoint) {
+    // The client disconnects its carried endpoints before attaching with the replacement grant.
+    if (grant.epoch !== grant.board.epoch) return (grant.rejoinUntil ?? 0) > now();
+    return endpoint.renewalGrantId === grant.id && (grant.expires ?? grant.rejoinUntil ?? 0) > now();
+  }
+
+  async function reconcileParticipant(board: Board, kind: Kind, lane: Lane, epoch: number, participant: MediaParticipant) {
+    if (!observesLane(board, kind, lane, epoch)) return;
     const grant = [...board.grants].find(candidate => !candidate.removed &&
       candidate.endpoints.some(endpoint => endpoint.kind === kind && endpoint.identity === participant.identity));
     const endpoint = grant?.endpoints.find(value => value.kind === kind);
     if (!grant || !endpoint || endpoint.expires === undefined) {
       await removeConfirmed({ room: lane.name, kind, identity: participant.identity, role: 'seated' }).catch(() => {
-        void rotate(board, [kind]);
+        if (observesLane(board, kind, lane, epoch)) void rotate(board, [kind]);
       });
       return;
     }
@@ -844,14 +859,15 @@ export function createMediaAccess({ repo, provider, checkAccess, previewConfirme
     if (board.retiring.size) return;
     await Promise.all([...board.lanes].map(async ([kind, lane]) => {
       if (!lane.created) return;
+      const epoch = board.epoch;
       try {
         const attached = [...board.grants].flatMap(grant => {
           const endpoint = grant.endpoints.find(value => value.kind === kind);
           return endpoint?.sid ? [{ grant, endpoint, sid: endpoint.sid }] : [];
         });
         const participants = await provider!.listParticipants(lane.name);
-        await Promise.all(participants.map(participant => reconcileParticipant(board, kind, lane, participant)));
-        if (board.retiring.size || board.lanes.get(kind) !== lane) return;
+        await Promise.all(participants.map(participant => reconcileParticipant(board, kind, lane, epoch, participant)));
+        if (!observesLane(board, kind, lane, epoch)) return;
         for (const { grant, endpoint, sid } of attached) {
           if (grant.removed || endpoint.sid !== sid ||
               participants.some(participant => participant.identity === endpoint.identity && participant.sid === sid)) continue;
@@ -859,10 +875,10 @@ export function createMediaAccess({ repo, provider, checkAccess, previewConfirme
             grant.confirmedMain = false;
             publishCallCount(board);
           }
-          if (!endpoint.publication) void cancel(grant);
+          if (!endpoint.publication && !awaitingRejoin(grant, endpoint)) void cancel(grant);
         }
       } catch {
-        void rotate(board, [kind]);
+        if (observesLane(board, kind, lane, epoch)) void rotate(board, [kind]);
       }
     }));
   }
