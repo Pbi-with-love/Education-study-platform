@@ -105,7 +105,7 @@ function deferred<T>() {
 }
 
 const settle = () => new Promise((r) => setTimeout(r, 0));
-const world = { palette: new THREE.MeshStandardMaterial(), probeAt: vi.fn() } as unknown as LoadedHallWorld;
+const world = { palette: new THREE.MeshStandardMaterial(), probeAt: (_x: number, _z: number, _y: number, out: THREE.Vector3) => out.set(1, 1, 1) } as unknown as LoadedHallWorld;
 const served: Record<string, ReturnType<typeof gltfFor>> = {};
 const serve = async (file: string) => (served[file] = gltfFor(file));
 
