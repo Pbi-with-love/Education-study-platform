@@ -2,16 +2,17 @@
 **Update in place.** Replace outdated lines. Never prepend updates or logs. Keep this file within 60 lines and each merged item on one line.
 
 ## START HERE
-- Integration branch `Pbi-with-love/r1-foundation` in `../r3-lead-integration`. HEAD before this docs commit was `62165131`. Check current HEAD with `git rev-parse --short HEAD`.
-- 091 is merged (`bb9db4f6`, reviewed `67401c15`). The full backend suite is RED after the merge: 54 tests in 33 files still fail on rerun. Fix before 092.
-- **092 follows 091** (user, 2026-12-31; replaces "Stop after 091"), once the full backend suite is green after the merge of 091 (worker 091r-be-suite-green).
+- Integration branch `Pbi-with-love/r1-foundation` in `../r3-lead-integration`. HEAD before this docs commit was `3bcb2517`. Check current HEAD with `git rev-parse --short HEAD`.
+- 091 is merged (`bb9db4f6`, reviewed `67401c15`). The backend suite is green except the flaky 082 live test.
+- **092 follows 091** (user, 2026-12-31; replaces "Stop after 091"). 091 is completely merged; 092 is next and may start.
 
 ## Next in order
-1. 092: public placements and Friends locations, under the user decisions in HANDOFF.
-2. 088D1 assembly (mounts the merged 088D1A/B/C parts) is next; it merges only after a live check with 092.
+1. 092: public placements and Friends locations, under the user decisions in HANDOFF. It is next and may start.
+2. 088D1 assembly (mounts the merged 088D1A/B/C parts) is being built by Sonnet in worktree `088d1d-fe-hall-in-explore`; it merges only after a live check with 092.
+3. 088D3A waits until the user has seen the performance of the first hall.
 
 ## Integration status
-- The 2D call is integrated. The hall is not reachable in the app yet (088D1A/B/C parts merged; 088D1 assembly is next). Public placements and Friends locations await 092.
+- The 2D call is integrated. The hall is not reachable in the app yet (088D1A/B/C parts merged; 088D1 assembly is being built). Public placements and Friends locations await 092.
 - After approval, 088D1 connects Explore, 088D2 handles entry and 088D3 adds seated 3D while preserving the existing room session.
 - The First Room toast assertion is intermittent. Track separately from the accepted media exceptions.
 
@@ -40,7 +41,7 @@
 - 088D1A/B/C hall stage, data and look in the frontend; the hall is not yet reachable in the app.
 
 ## Awaiting user approval
-- Do not start 092, 088D1–3, new specs or R2 work until explicitly resumed.
+- Do not start 088D2–3, new specs or R2 work until explicitly resumed.
 - Real-device measurements are deferred. Deployment, remote migrations and paid services need separate approval.
 
 ## Accepted exceptions
