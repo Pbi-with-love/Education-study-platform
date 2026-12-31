@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Eye,
   FileText,
@@ -193,6 +193,10 @@ export const RoomCallView: React.FC<RoomCallViewProps> = ({
 }) => {
   const [desktopMatch, setDesktopMatch] = useState<boolean>(getInitialDesktopMatch);
   const [peopleSheetOpen, setPeopleSheetOpen] = useState(false);
+  const expandPanelButtonRef = useRef<HTMLButtonElement | null>(null);
+  const foldPanelButtonRef = useRef<HTMLButtonElement | null>(null);
+  const pendingFoldFocusRef = useRef<boolean | null>(null);
+  const morePeopleButtonRef = useRef<HTMLButtonElement | null>(null);
 
   useEffect(() => {
     if (layout !== 'auto') return;
@@ -215,6 +219,13 @@ export const RoomCallView: React.FC<RoomCallViewProps> = ({
   }, [layout]);
 
   const activeLayout = layout === 'auto' ? (desktopMatch ? 'desktop' : 'phone') : layout;
+
+  useEffect(() => {
+    if (activeLayout !== 'desktop') return;
+    if (pendingFoldFocusRef.current !== isCallColumnFolded) return;
+    pendingFoldFocusRef.current = null;
+    (isCallColumnFolded ? expandPanelButtonRef.current : foldPanelButtonRef.current)?.focus();
+  }, [isCallColumnFolded, activeLayout]);
   const canPublish = canPublishMedia(role);
   const showSharedScreen = canViewSharedScreen(role, sharedScreen);
   const isHost = canSeeWatchDetails(role);
@@ -461,7 +472,7 @@ export const RoomCallView: React.FC<RoomCallViewProps> = ({
               <Button
                 type="button"
                 variant={media.isMicOn ? 'secondary' : 'ghost'}
-                className="px-2 xl:px-4 text-xs xl:text-base"
+                className="px-2 xl:px-4 text-xs xl:text-base disabled:opacity-100 disabled:text-fg-subtle"
                 aria-pressed={media.isMicOn}
                 disabled={micDisabled}
                 onClick={handleMicClick}
@@ -477,7 +488,7 @@ export const RoomCallView: React.FC<RoomCallViewProps> = ({
               <Button
                 type="button"
                 variant={media.isCameraOn ? 'secondary' : 'ghost'}
-                className="px-2 xl:px-4 text-xs xl:text-base"
+                className="px-2 xl:px-4 text-xs xl:text-base disabled:opacity-100 disabled:text-fg-subtle"
                 aria-pressed={media.isCameraOn}
                 disabled={cameraDisabled}
                 onClick={handleCamClick}
@@ -547,13 +558,17 @@ export const RoomCallView: React.FC<RoomCallViewProps> = ({
       {isCallColumnFolded ? (
         <div className="flex-1 min-h-0 px-4 py-2 flex items-center gap-4 xl:flex-col xl:px-2 xl:py-4">
           <Button
+            ref={expandPanelButtonRef}
             type="button"
             variant="ghost"
             size="icon"
             aria-label="Expand call panel"
             title="Expand call panel"
             aria-expanded={false}
-            onClick={() => callbacks.onFoldChange?.(false)}
+            onClick={() => {
+              pendingFoldFocusRef.current = false;
+              callbacks.onFoldChange?.(false);
+            }}
           >
             <PanelRightOpen size={18} aria-hidden="true" />
           </Button>
@@ -583,13 +598,17 @@ export const RoomCallView: React.FC<RoomCallViewProps> = ({
                 Study together
               </h2>
               <Button
+                ref={foldPanelButtonRef}
                 type="button"
                 variant="ghost"
                 size="icon"
                 aria-label="Fold call panel"
                 title="Fold call panel"
                 aria-expanded={true}
-                onClick={() => callbacks.onFoldChange?.(true)}
+                onClick={() => {
+                  pendingFoldFocusRef.current = true;
+                  callbacks.onFoldChange?.(true);
+                }}
               >
                 <PanelRightClose size={18} aria-hidden="true" />
               </Button>
@@ -741,6 +760,7 @@ export const RoomCallView: React.FC<RoomCallViewProps> = ({
             >
               {showMorePeople && (
                 <Button
+                  ref={morePeopleButtonRef}
                   type="button"
                   variant="secondary"
                   className="w-full min-w-0 px-2 text-sm"
@@ -782,10 +802,10 @@ export const RoomCallView: React.FC<RoomCallViewProps> = ({
             aria-pressed={media.isMicOn}
             disabled={micDisabled}
             onClick={handleMicClick}
-            className={`min-h-11 min-w-0 rounded-xl px-1 py-1 flex flex-col items-center justify-center gap-1 text-xs font-bold disabled:opacity-50 ${
+            className={`min-h-11 min-w-0 rounded-xl px-1 py-1 flex flex-col items-center justify-center gap-1 text-xs font-bold disabled:cursor-not-allowed ${
               media.isMicOn
-                ? 'bg-surface-3 text-fg enabled:hover:bg-surface-3-hover'
-                : 'text-fg-muted enabled:hover:bg-surface-2 enabled:hover:text-fg'
+                ? 'bg-surface-3 text-fg enabled:hover:bg-surface-3-hover disabled:bg-surface-2 disabled:text-fg-subtle'
+                : 'text-fg-muted enabled:hover:bg-surface-2 enabled:hover:text-fg disabled:text-fg-subtle'
             }`}
           >
             {media.isMicOn ? (
@@ -801,10 +821,10 @@ export const RoomCallView: React.FC<RoomCallViewProps> = ({
             aria-pressed={media.isCameraOn}
             disabled={cameraDisabled}
             onClick={handleCamClick}
-            className={`min-h-11 min-w-0 rounded-xl px-1 py-1 flex flex-col items-center justify-center gap-1 text-xs font-bold disabled:opacity-50 ${
+            className={`min-h-11 min-w-0 rounded-xl px-1 py-1 flex flex-col items-center justify-center gap-1 text-xs font-bold disabled:cursor-not-allowed ${
               media.isCameraOn
-                ? 'bg-surface-3 text-fg enabled:hover:bg-surface-3-hover'
-                : 'text-fg-muted enabled:hover:bg-surface-2 enabled:hover:text-fg'
+                ? 'bg-surface-3 text-fg enabled:hover:bg-surface-3-hover disabled:bg-surface-2 disabled:text-fg-subtle'
+                : 'text-fg-muted enabled:hover:bg-surface-2 enabled:hover:text-fg disabled:text-fg-subtle'
             }`}
           >
             {media.isCameraOn ? (
@@ -819,7 +839,7 @@ export const RoomCallView: React.FC<RoomCallViewProps> = ({
             type="button"
             disabled={Boolean(disabledControls?.plan)}
             onClick={() => callbacks.onOpenPlan?.()}
-            className="min-h-11 min-w-0 rounded-xl px-1 py-1 flex flex-col items-center justify-center gap-1 text-xs font-bold text-fg-muted enabled:hover:bg-surface-2 enabled:hover:text-fg disabled:opacity-50"
+            className="min-h-11 min-w-0 rounded-xl px-1 py-1 flex flex-col items-center justify-center gap-1 text-xs font-bold text-fg-muted enabled:hover:bg-surface-2 enabled:hover:text-fg disabled:text-fg-subtle disabled:cursor-not-allowed"
           >
             <FileText size={16} aria-hidden="true" />
             <span className="truncate max-w-full">Plan</span>
@@ -829,7 +849,7 @@ export const RoomCallView: React.FC<RoomCallViewProps> = ({
             type="button"
             disabled={Boolean(disabledControls?.chat)}
             onClick={() => callbacks.onOpenChat?.()}
-            className="min-h-11 min-w-0 rounded-xl px-1 py-1 flex flex-col items-center justify-center gap-1 text-xs font-bold text-fg-muted enabled:hover:bg-surface-2 enabled:hover:text-fg disabled:opacity-50"
+            className="min-h-11 min-w-0 rounded-xl px-1 py-1 flex flex-col items-center justify-center gap-1 text-xs font-bold text-fg-muted enabled:hover:bg-surface-2 enabled:hover:text-fg disabled:text-fg-subtle disabled:cursor-not-allowed"
           >
             <MessageSquare size={16} aria-hidden="true" />
             <span className="truncate max-w-full">Chat</span>
@@ -841,7 +861,7 @@ export const RoomCallView: React.FC<RoomCallViewProps> = ({
               ref={moreTriggerRef}
               type="button"
               disabled={Boolean(disabledControls?.more)}
-              className="min-h-11 min-w-0 rounded-xl px-1 py-1 flex flex-col items-center justify-center gap-1 text-xs font-bold text-fg-muted enabled:hover:bg-surface-2 enabled:hover:text-fg disabled:opacity-50"
+              className="min-h-11 min-w-0 rounded-xl px-1 py-1 flex flex-col items-center justify-center gap-1 text-xs font-bold text-fg-muted enabled:hover:bg-surface-2 enabled:hover:text-fg disabled:text-fg-subtle disabled:cursor-not-allowed"
             >
               <MoreHorizontal size={16} aria-hidden="true" />
               <span className="truncate max-w-full">More</span>
@@ -920,7 +940,14 @@ export const RoomCallView: React.FC<RoomCallViewProps> = ({
 
       {!isDesktop && (
         <Sheet open={peopleSheetOpen} onOpenChange={setPeopleSheetOpen}>
-          <SheetContent side="bottom" className="max-h-[85dvh] overflow-y-auto">
+          <SheetContent
+            side="bottom"
+            className="max-h-[85dvh] overflow-y-auto"
+            onCloseAutoFocus={(event) => {
+              event.preventDefault();
+              morePeopleButtonRef.current?.focus();
+            }}
+          >
             <SheetHeader>
               <SheetTitle>People in call</SheetTitle>
               <SheetDescription>{call.inCallCount} in call</SheetDescription>

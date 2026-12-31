@@ -91,7 +91,7 @@ export const RoomPreview: React.FC<RoomPreviewProps> = ({
     if (!data) {
       return (
         <div className="min-h-[360px] flex items-center justify-center gap-3">
-          <LoaderCircle className="animate-spin text-primary" size={18} aria-hidden="true" />
+          <LoaderCircle className="animate-spin motion-reduce:animate-none text-primary" size={18} aria-hidden="true" />
           <span className="text-sm text-fg-muted">Loading room...</span>
         </div>
       );
