@@ -3,7 +3,7 @@
 
 ## START HERE
 - Integration branch `Pbi-with-love/r1-foundation` in `../r3-lead-integration`. HEAD before this docs commit was `bb9db4f6`. Check current HEAD with `git rev-parse --short HEAD`.
-- 091 is merged (`bb9db4f6`, reviewed `67401c15`).
+- 091 is merged (`bb9db4f6`, reviewed `67401c15`). The full backend suite is RED after the merge: 54 tests in 33 files still fail on rerun. Fix before 092.
 - **Stop after 091.** This applies across account changes and overrides earlier instructions to continue automatically.
 
 ## Next in order

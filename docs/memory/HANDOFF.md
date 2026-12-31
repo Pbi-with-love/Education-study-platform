@@ -4,7 +4,7 @@
 ## START HERE
 - Integration branch `Pbi-with-love/r1-foundation` in `../r3-lead-integration`. HEAD before this docs commit was `bb9db4f6`. Check current HEAD with `git rev-parse --short HEAD`.
 - **Workflow since 2026-12-31:** Opus leads, designs and reviews, Sonnet builds BE, Haiku verifies, Hydrogen builds FE. No Codex. See `CLAUDE.md`.
-- 091 is merged (`bb9db4f6`, reviewed `67401c15`).
+- 091 is merged (`bb9db4f6`, reviewed `67401c15`). The full backend suite is RED after the merge: 54 tests in 33 files still fail on rerun. Fix before 092.
 - Worker worktrees come from the main repo, where `r1-foundation` is old. Use `--base-branch r3-step2-reviewed` after fast-forwarding it.
 - **User decisions, 2026-12-31:** 092 starts only after 091 is merged. 088D design and then 088D1 run in parallel with 091 on mocked 089 schemas; 088D1 merges only after a live check with 092. FE flow: Opus xhigh designs, Hydrogen medium builds, Opus medium reviews, fixes go back to Hydrogen.
 - Halls (user, 2026-12-31): 4 in total, designed in `~/Documents/Anh_Tai/nexus-r3-halls/` by an Opus xhigh worker; app work on them needs approval of the samples. A room nobody studied in for 7 days gives its table back (goes into 092, with the read of placed rooms; settle there how a second hall fits the placement table).
