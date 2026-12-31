@@ -4,9 +4,10 @@ Topic: Education Online
 
 ## Current R3 status · 2026-12-31 07:18 Helsinki
 
-- Run run_d6e52568640b, lead term_0ae188b3-8b81-42d5-9487-d691cd9cdf1e. User requested continuation. Previous Sol ctx_629377630688 hit workspace credit limit after saving fc9f3bdc. New Sol ctx_cbca54f9b84b in ../087-fe-room-video verifying this candidate and cleanup, including full frontend suite.
+- Run run_d6e52568640b, lead term_0ae188b3-8b81-42d5-9487-d691cd9cdf1e. User requested continuation. Previous Sol ctx_629377630688 hit workspace credit limit after saving fc9f3bdc. Sol msg_281f41a2ceff verified fc9f3bdc. Full FE 1850/1850 across 219 files, both 087 Chromium specs, lint, both TS configs and build passed. Evidence /private/tmp/sol087-resume.bZVekz/report.md.
+- Sol ctx_853b7af1b80c checking live outage recovery, hidden tab, handover and moderation. Astra ctx_2768ec476e52 reviewing visual and accessibility evidence in parallel. Await both before final review. Separate 082 proof and Cloud gates outstanding.
 - 087 unmerged. Test revisions cf802fa7 and a582c490. No test changes since a582c490. Latest fix fc9f3bdc preserves study workspace across breakpoints. User-authorized GitHub preview branch r3-livekit-preview previously pushed at b6598061, before this fix. Main untouched.
-- Lead inspected /tmp/sol087-final-units.log (581/581), /tmp/sol087-e2e.log (2/2), /tmp/sol087-build.log and /tmp/sol087-live-final.log. Live core and Watch passed including raw audio retry, study layouts at four widths, 320 sharing, Deep focus cleanup, Watch camera and audio without screen, host-only names and lock. Confirm evidence attribution with Sol before fresh independent Astra medium review. Original 15 s timeout unexplained.
+- Lead inspected /tmp/sol087-final-units.log (581/581), /tmp/sol087-e2e.log (2/2), /tmp/sol087-build.log and /tmp/sol087-live-final.log. Live core and Watch passed including raw audio retry, study layouts at four widths, 320 sharing, Deep focus cleanup, Watch camera and audio without screen, host-only names and lock. Original 15 s timeout unexplained.
 - Require exact PASS before merge via ../r3-lead-integration then fast-forward ../r3-lead-reviewed. Verify merged tree. 085C, 086 and 088A/B/C merged. 088D awaits 087 and data contract checks. Real-device benchmark deferred.
 - Keep Astra, Sol, Neon and Hydrogen at medium. Serialize heavy checks with HEAVY_ALONE=1 bash scripts/heavy.sh. No push, .env access, Cloud, remote DB, new installs or preview edits. Cloud revoke_token_ts and webhook validation remain release gates.
 
