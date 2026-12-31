@@ -1,7 +1,10 @@
+import pg from 'pg';
 import { Socket } from 'socket.io';
 import { expect, test, vi } from 'vitest';
 import { restart, runJob } from '../helpers/boot.ts';
+import { databaseUrl } from '../helpers/env.ts';
 import { api, createRoom, db, register } from '../helpers/fixtures.ts';
+import { addMember, createGroup, gurl } from '../helpers/groups.ts';
 import { connect, waitFor } from '../helpers/socket.ts';
 
 type Account = Awaited<ReturnType<typeof register>>;
@@ -241,4 +244,229 @@ test('creating a room while seated writes no room, membership, session or seat',
   expect((await api.post('/api/rooms').set(who.auth).send({ title: 'Second' }).expect(409)).body.code)
     .toBe('ALREADY_SEATED');
   expect(await counts()).toEqual(before);
+});
+
+const stays = async (who: Account) => (await db.query<{ id: string; left_at: Date | null; last_seen_at: Date }>(
+  'SELECT id,left_at,last_seen_at FROM session_participants WHERE user_id=$1 ORDER BY joined_at', [who.user.id])).rows;
+type Seating = { seatRevision: number; seats: { userId: string; connected: boolean }[] };
+
+/** A host and a guest in the two chairs of one room, each ready on one tab. */
+async function pair(capacity = 2) {
+  const host = await register(), guest = await register();
+  const room = await createRoom(host, undefined, { maxCapacity: capacity });
+  const hostTab = await connect(host.token);
+  await sit(hostTab, room.id);
+  const requestId = crypto.randomUUID();
+  await post(guest, room.id, { requestId }).expect(200);
+  const guestTab = await connect(guest.token);
+  expect(await sit(guestTab, room.id, { requestId })).toMatchObject({ ok: true });
+  return { host, guest, room, hostTab, guestTab, requestId };
+}
+
+/** The next seat list the observer gets that satisfies the check. */
+function seating(tab: Awaited<ReturnType<typeof connect>>, check: (value: Seating) => boolean) {
+  return new Promise<Seating>(resolve => {
+    const receive = (value: Seating) => {
+      if (!check(value)) return;
+      tab.off('room:seating', receive);
+      resolve(value);
+    };
+    tab.on('room:seating', receive);
+  });
+}
+
+test.each([[29, 'seated', 409], [30, 'released', 200], [31, 'released', 200]])(
+  'a dropped seat read %i seconds after its last presence is %s', async (seconds, state, status) => {
+    const { guest, room, hostTab, guestTab, requestId } = await pair();
+    const dropped = seating(hostTab, value => value.seats.some(seat => !seat.connected));
+    guestTab.disconnect();
+    await dropped;
+    await db.query(`UPDATE session_participants SET joined_at=clock_timestamp()-interval '60 seconds',
+      last_seen_at=clock_timestamp()-make_interval(secs=>$2) WHERE user_id=$1`, [guest.user.id, seconds]);
+    expect((await get(guest, requestId).expect(200)).body.entry.state).toBe(state);
+    await post(await register(), room.id).expect(status as number);
+  });
+
+test('a heartbeat that lands after release neither revives the seat nor touches the replacement', async () => {
+  const { guest, room, guestTab } = await pair(3);
+  const held = Promise.withResolvers<void>(), proceed = Promise.withResolvers<void>();
+  const original = pg.Client.prototype.query as (...args: unknown[]) => unknown;
+  let paused = false;
+  const spy = vi.spyOn(pg.Client.prototype, 'query').mockImplementation(function (this: pg.Client, ...args: unknown[]) {
+    if (paused || !String(args[0]).includes('WITH visible AS')) return original.apply(this, args) as never;
+    paused = true;
+    held.resolve();
+    return proceed.promise.then(() => original.apply(this, args)) as never;
+  });
+  try {
+    const beat = runJob('attendance');
+    await held.promise;
+    expect(await leave(guestTab, room.id)).toEqual({ ok: true, data: { state: 'released' } });
+    await post(guest, room.id, { requestId: crypto.randomUUID() }).expect(200);
+    const before = await stays(guest);
+    expect(before.map(stay => stay.left_at === null)).toEqual([false, true]);
+    proceed.resolve();
+    await beat;
+    expect(await stays(guest)).toEqual(before);
+  } finally {
+    proceed.resolve();
+    spy.mockRestore();
+  }
+});
+
+test('a lost leave ack is resolved by the owned entry, and a repeated leave does nothing more', async () => {
+  const { guest, room, hostTab, guestTab, requestId } = await pair();
+  const gone = seating(hostTab, value => value.seats.length === 1);
+  guestTab.emit('room:leave', { roomId: room.id }); // no ack requested
+  const released = await gone;
+  await get(guest, requestId).expect(200, { ok: true, entry: { requestId, state: 'released' } });
+  const before = await stays(guest);
+  expect(await leave(guestTab, room.id)).toMatchObject({ ok: false, code: 'NOT_IN_ROOM' });
+  expect(await stays(guest)).toEqual(before);
+  const fresh = await connect(guest.token);
+  expect(await leave(fresh, room.id)).toMatchObject({ ok: false, code: 'NOT_IN_ROOM' });
+  const back = await sit(fresh, room.id);
+  expect(back.data.seating.seatRevision).toBeGreaterThan(released.seatRevision);
+  expect(await leave(guestTab, room.id)).toMatchObject({ ok: false, code: 'NOT_IN_ROOM' });
+  expect((await stays(guest)).map(stay => stay.left_at === null)).toEqual([false, true]);
+});
+
+test('a peer admission that aborts after another tab left settles the hold', async () => {
+  const { guest, room, hostTab, guestTab, requestId } = await pair();
+  const second = await connect(guest.token);
+  const enrolled = Promise.withResolvers<Socket>(), proceed = Promise.withResolvers<void>();
+  const original = Socket.prototype.join;
+  const spy = vi.spyOn(Socket.prototype, 'join').mockImplementation(async function (this: Socket, rooms) {
+    if (this.id === second.id && rooms === room.id) {
+      enrolled.resolve(this);
+      await proceed.promise;
+    }
+    await original.call(this, rooms);
+  });
+  try {
+    second.emit('room:join', { roomId: room.id });
+    const server = await enrolled.promise;
+    expect(await leave(guestTab, room.id)).toEqual({ ok: true, data: { state: 'still_seated' } });
+    const dropped = new Promise(resolve => server.once('disconnect', resolve));
+    const gone = seating(hostTab, value => value.seats.length === 1);
+    second.disconnect();
+    await dropped;
+    proceed.resolve();
+    await gone;
+    await get(guest, requestId).expect(200, { ok: true, entry: { requestId, state: 'released' } });
+    expect((await stays(guest)).map(stay => stay.left_at === null)).toEqual([false]);
+  } finally {
+    proceed.resolve();
+    spy.mockRestore();
+  }
+});
+
+test('suspension releases the seat and removes the sockets from the room', async () => {
+  const { guest, room, hostTab, guestTab, requestId } = await pair();
+  const admin = await register();
+  await db.query("UPDATE users SET role='admin' WHERE id=$1", [admin.user.id]);
+  const seen = vi.fn();
+  const gone = seating(hostTab, value => value.seats.length === 1);
+  await api.put('/api/admin/users/' + guest.user.id + '/suspension').set(admin.auth)
+    .send({ until: new Date(Date.now() + 86_400_000).toISOString(), reason: 'spam' }).expect(200);
+  await gone;
+  expect((await stays(guest)).map(stay => stay.left_at === null)).toEqual([false]);
+  expect((await get(guest, requestId).expect(403)).body.code).toBe('SUSPENDED');
+  guestTab.on('room:phase:changed', seen);
+  const heard = waitFor(hostTab, 'room:phase:changed');
+  await hostTab.timeout(5000).emitWithAck('room:phase:set', { roomId: room.id, phase: 'DISCUSSION' });
+  await heard;
+  // A reply on the guest's own connection proves anything sent to it before has arrived.
+  if (guestTab.connected) await guestTab.timeout(5000).emitWithAck('hall:sync', { scopes: [] });
+  expect(seen).not.toHaveBeenCalled();
+});
+
+test('a room turned private keeps its seated member and removes the Watch visitor', async () => {
+  const { guest, room, hostTab, guestTab, requestId } = await pair();
+  const visitor = await connect((await register()).token);
+  expect(await sit(visitor, room.id, { lurk: true })).toMatchObject({ ok: true });
+  const ended = waitFor(visitor, 'room:watch-ended');
+  await db.query("UPDATE study_rooms SET visibility='private' WHERE id=$1", [room.id]);
+  await runJob('watch');
+  expect(await ended).toEqual({ roomId: room.id });
+  expect((await get(guest, requestId).expect(200)).body.entry.state).toBe('seated');
+  expect(await sit(guestTab, room.id)).toMatchObject({ ok: true, data: { seating: { seats: [
+    { userId: expect.any(String) }, { userId: guest.user.id, connected: true },
+  ] } } });
+  expect(await sit(visitor, room.id, { lurk: true })).toMatchObject({ code: 'INVITE_REQUIRED' });
+  expect(await sit(hostTab, room.id)).toMatchObject({ ok: true });
+});
+
+test('group and invite entry take one seat under the same conflicts and capacity', async () => {
+  const owner = await register();
+  const group = await createGroup(owner, 'Chairs');
+  const member = await addMember(group.id, owner), late = await addMember(group.id, owner);
+  const groupRoom = (await api.post(gurl(group.id, '/room')).set(owner.auth).expect(201)).body.room.id as string;
+  expect(await stays(owner)).toEqual([]); // opening the group room takes no chair
+  await db.query('UPDATE study_rooms SET max_capacity=2 WHERE id=$1', [groupRoom]);
+  const host = await register();
+  const invited = await createRoom(host, undefined, { visibility: 'private', maxCapacity: 2 });
+  const code = (await api.post(`/api/rooms/${invited.id}/invites`).set(host.auth).expect(201)).body.invite.code;
+  const members = async (roomId: string, who: Account) =>
+    (await db.query('SELECT 1 FROM room_members WHERE room_id=$1 AND user_id=$2', [roomId, who.user.id])).rowCount;
+
+  await post(member, groupRoom).expect(200);
+  expect((await post(member, invited.id, { inviteCode: code }).expect(409)).body.code).toBe('ALREADY_SEATED');
+  expect(await members(invited.id, member)).toBe(0);
+  const tab = await connect(member.token);
+  // A socket entry takes no invite code, so access fails first and no conflict is disclosed.
+  expect(await sit(tab, invited.id, { inviteCode: code })).toMatchObject({ code: 'INVITE_REQUIRED' });
+
+  await post(owner, groupRoom).expect(200);
+  expect((await post(late, groupRoom).expect(409)).body.code).toBe('ROOM_FULL');
+  expect(await members(groupRoom, late)).toBe(0);
+  expect((await post(host, groupRoom).expect(403)).body.code).toBe('INVITE_REQUIRED');
+
+  const guest = await register(), extra = await register();
+  await post(guest, invited.id, { inviteCode: code }).expect(200);
+  expect((await post(extra, invited.id, { inviteCode: code }).expect(409)).body.code).toBe('ROOM_FULL');
+  expect(await members(invited.id, extra)).toBe(0);
+});
+
+test('the database refuses a chair above capacity or outside s01-s20', async () => {
+  const small = await register(), large = await register();
+  await createRoom(small, undefined, { maxCapacity: 2 });
+  await createRoom(large, undefined, { maxCapacity: 20 });
+  const move = (who: Account, chair: number) => db.query(
+    'UPDATE session_participants SET seat_number=$2 WHERE user_id=$1 AND left_at IS NULL', [who.user.id, chair]);
+  await expect(move(small, 3)).rejects.toMatchObject({ code: '23514' });
+  await expect(move(large, 0)).rejects.toMatchObject({ code: '23514' });
+  await expect(move(large, 21)).rejects.toMatchObject({ code: '23514' });
+  await move(small, 2);
+  await move(large, 20);
+});
+
+test('deleting an account sends the remaining seat its new list', async () => {
+  const { host, guest, hostTab } = await pair();
+  const gone = seating(hostTab, value => value.seats.length === 1);
+  await api.delete('/api/users/me').set(guest.auth).send({ password: guest.credentials.password }).expect(200);
+  expect((await gone).seats).toMatchObject([{ userId: host.user.id }]);
+});
+
+test('an appearance save and a host handover to the same seated account do not deadlock', async () => {
+  const { guest, room } = await pair();
+  const look = (await api.get('/api/users/hall-preferences').set(guest.auth).expect(200)).body.look;
+  const holder = new pg.Client({ connectionString: databaseUrl });
+  await holder.connect();
+  try {
+    // The room lock first, as account deletion takes it before passing the room on.
+    await holder.query('BEGIN');
+    await holder.query('SELECT id FROM study_rooms WHERE id=$1 FOR NO KEY UPDATE', [room.id]);
+    const saving = api.put('/api/users/hall-appearance').set(guest.auth).send({
+      catalogVersion: 1, expectedRevision: look.revision, appearance: { ...look.appearance, hair: 'Curly' },
+    }).then(response => response.status);
+    await vi.waitFor(async () => expect((await db.query(`SELECT 1 FROM pg_stat_activity
+      WHERE datname=current_database() AND wait_event_type='Lock'`)).rowCount).toBeGreaterThan(0));
+    // The new host is a foreign key to the saver's user row.
+    await holder.query('UPDATE study_rooms SET host_user_id=$2 WHERE id=$1', [room.id, guest.user.id]);
+    await holder.query('COMMIT');
+    expect(await saving).toBe(200);
+  } finally {
+    await holder.end();
+  }
 });
