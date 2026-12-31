@@ -113,7 +113,7 @@ test('a detached repeat cannot reattach or disturb a newer account visit', async
     expect(rejected).toMatchObject({ code: 'NOT_IN_ROOM' });
     expect(left).toMatchObject({ code: 'NOT_IN_ROOM' });
     expect(await send(tab, 'room:join', { ...ids, lurk: true })).toMatchObject({ code: 'INVALID_STATE' });
-    expect(await send(newer, 'room:leave', { roomId: other.id })).toEqual({ ok: true });
+    expect(await send(newer, 'room:leave', { roomId: other.id })).toEqual({ ok: true, data: { state: 'released' } });
     expect(await send(tab, 'room:join', { ...ids, lurk: true })).toMatchObject({ ok: true });
   } finally {
     release.resolve();

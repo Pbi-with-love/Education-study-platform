@@ -46,7 +46,7 @@ test('joins announce study presence and inherit it only from a live tab of the s
     expect.objectContaining({ userId: account.user.id, socketId: tab.id, status: 'coding', studyPresence: initial }),
   ]) } });
 
-  for (const seated of [host, tab]) expect(await send(seated, 'room:leave', ids)).toEqual({ ok: true });
+  for (const seated of [host, tab]) expect(await send(seated, 'room:leave', ids)).toEqual({ ok: true, data: { state: 'released' } });
   const otherRoom = await createRoom(account);
   const isolated = await connect(account.token);
   const other = await send(isolated, 'room:join', { roomId: otherRoom.id });

@@ -114,7 +114,7 @@ test.each([true, false])('a ready drop counts distinct accounts once (same accou
     expect(counts).toEqual(sameAccount ? [1] : [1, 2, 1]);
     expect(lists.at(-1)).toEqual([remaining.user.id]);
   });
-  expect(await ask(sibling, 'room:leave', ids)).toEqual({ ok: true });
+  expect(await ask(sibling, 'room:leave', ids)).toEqual({ ok: true, data: { state: 'released' } });
   await vi.waitFor(() => expect(counts.at(-1)).toBe(0));
 });
 

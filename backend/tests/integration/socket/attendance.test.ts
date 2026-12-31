@@ -180,7 +180,7 @@ test('viewer needs no place, stays after kick ends session and cannot restore a 
   expect((await ask(host, 'room:join', { ...ids, lurk: true })).data).toMatchObject({
     sessionId: null, participants: [], viewerCount: 1,
   });
-  expect(await ask(host, 'room:leave', ids)).toEqual({ ok: true });
+  expect(await ask(host, 'room:leave', ids)).toEqual({ ok: true, data: { state: 'released' } });
 });
 
 test.each([true, false])('last leave races entry, same user=%s', async (same) => {

@@ -114,7 +114,7 @@ test('competing roles and rooms require explicit departure from the last tab', a
   expect(await join(winner, !lurk)).toMatchObject({ ok: true });
   await join(watch, true);
   expect((await api.post(path + '/join').set(viewer.auth).send().expect(409)).body.code).toBe('INVALID_STATE');
-  expect(await send(watch, 'room:leave', { roomId })).toEqual({ ok: true });
+  expect(await send(watch, 'room:leave', { roomId })).toEqual({ ok: true, data: { state: 'released' } });
 });
 
 test('committed privacy and host changes clear the former host and end ordinary Watch only', async () => {

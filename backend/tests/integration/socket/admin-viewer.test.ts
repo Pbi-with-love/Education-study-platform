@@ -40,7 +40,7 @@ test('anonymous viewer count, reconnect and every write is read only', async () 
       })) expect(await tab.timeout(5000).emitWithAck(event,{...room,...payload}),event).toMatchObject({code:'READ_ONLY'});
     }
     const down = waitFor(host,'room:viewers'), changed = waitFor(host,'room:controller');
-    expect(await tab.emitWithAck('room:leave',{roomId})).toEqual({ok:true});
+    expect(await tab.emitWithAck('room:leave',{roomId})).toEqual({ ok: true, data: { state: 'released' } });
     expect(await down).toEqual({roomId,count:0});
     await changed;
     tab.disconnect();

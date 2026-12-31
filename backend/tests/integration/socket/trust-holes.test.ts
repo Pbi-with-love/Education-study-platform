@@ -107,7 +107,7 @@ test('switches require explicit leave and same join keeps phase and timer', asyn
   const target = { roomId: other.id, sessionId: other.activeSessionId };
   expect(await ask('room:join', target)).toMatchObject({ code: 'INVALID_STATE' });
   const departed = waitFor(guest, 'room:user-left');
-  expect(await ask('room:leave')).toEqual({ ok: true });
+  expect(await ask('room:leave')).toEqual({ ok: true, data: { state: 'released' } });
   expect(await departed).toMatchObject({ socketId: host.id });
   expect(await ask('room:join', target)).toMatchObject({ ok: true });
   expect(await ask('room:leave')).toMatchObject({ code: 'NOT_IN_ROOM' });

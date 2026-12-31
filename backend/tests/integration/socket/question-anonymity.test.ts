@@ -110,7 +110,7 @@ test('swap only asker, compare ordered observer events, snapshots and HTTP', asy
       }
       return value;
     }));
-    for (const tab of tabs) expect(await tab.send('room:leave')).toEqual({ ok: true });
+    for (const tab of tabs) expect(await tab.send('room:leave')).toEqual({ ok: true, data: { state: 'released' } });
     return evidence;
   }
   expect(await run(1)).toEqual(await run(2));
