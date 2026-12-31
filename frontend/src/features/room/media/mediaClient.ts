@@ -157,6 +157,8 @@ export function createRoomMediaClient(options: CreateRoomMediaClientOptions) {
   let retryTimerHandle: unknown = null;
   let pendingJoinAck = false;
   let initialConnectsDone = false;
+  let hadTransportOutage = false;
+  let pendingDisconnectPromise: Promise<unknown> = Promise.resolve();
   const heldAbandonedGrants = new Map<string, number>();
 
   let avConnection: MediaRoomConnection | null = null;
@@ -307,6 +309,7 @@ export function createRoomMediaClient(options: CreateRoomMediaClientOptions) {
     const oldScreen = screenConnection;
     avConnection = null;
     screenConnection = null;
+    const disconnectPromises: Promise<unknown>[] = [];
 
     if (oldAv) {
       oldAv.stopRetries();
@@ -314,7 +317,7 @@ export function createRoomMediaClient(options: CreateRoomMediaClientOptions) {
         oldAv.dispose();
       } else {
         staleConnections.add(oldAv);
-        void oldAv.disconnect();
+        disconnectPromises.push(oldAv.disconnect());
       }
     }
     if (oldScreen) {
@@ -323,8 +326,13 @@ export function createRoomMediaClient(options: CreateRoomMediaClientOptions) {
         oldScreen.dispose();
       } else {
         staleConnections.add(oldScreen);
-        void oldScreen.disconnect();
+        disconnectPromises.push(oldScreen.disconnect());
       }
+    }
+    if (disconnectPromises.length > 0) {
+      pendingDisconnectPromise = pendingDisconnectPromise.then(() =>
+        Promise.allSettled(disconnectPromises),
+      );
     }
     if (disposeConnections) {
       for (const conn of staleConnections) {
@@ -414,9 +422,14 @@ export function createRoomMediaClient(options: CreateRoomMediaClientOptions) {
     }
   }
 
+  function isRoomDeletedReason(reason?: string): boolean {
+    return reason === '5' || reason === 'ROOM_DELETED';
+  }
+
   function syncConnectedStatus(): void {
     if (!initialConnectsDone || reconnectingKinds.size > 0) return;
     clearRetryTimer();
+    hadTransportOutage = false;
     status = 'connected';
     errorCode = null;
     localDevices.enter({ role, inCall: true });
@@ -505,6 +518,7 @@ export function createRoomMediaClient(options: CreateRoomMediaClientOptions) {
     unsubs.push(
       conn.on('reconnecting', () => {
         if (disposed || gen !== callGeneration) return;
+        hadTransportOutage = true;
         reconnectingKinds.add(connKind);
         stopAllCaptures();
         localDevices.handleReconnect();
@@ -526,9 +540,33 @@ export function createRoomMediaClient(options: CreateRoomMediaClientOptions) {
     );
 
     unsubs.push(
-      conn.on('disconnected', () => {
+      conn.on('disconnected', (reason) => {
         if (disposed || gen !== callGeneration) return;
         if (conn !== avConnection && conn !== screenConnection) return;
+        if (conn === avConnection && screenConnection !== null && isRoomDeletedReason(reason)) {
+          stopAllCaptures();
+          for (const unsub of avUnsubs) unsub();
+          avUnsubs = [];
+          conn.stopRetries();
+          staleConnections.add(conn);
+          avConnection = null;
+          canSubscribeAv = false;
+          audioPlaybackBlocked = false;
+          for (const [policyId, record] of [...publicationsByPolicyId.entries()]) {
+            if (record.connKind === 'av') {
+              publicationsByPolicyId.delete(policyId);
+              visibilityPolicy.removePublication(policyId);
+              subscribedTracks.delete(policyId);
+            }
+          }
+          status = 'reconnecting';
+          startRetryTimeout(gen);
+          notify();
+          return;
+        }
+        if (!isRoomDeletedReason(reason)) {
+          hadTransportOutage = true;
+        }
         stopCallOnTerminalEvent('failed', true, { keepGrant: true });
         errorCode = 'DISCONNECTED';
         notify();
@@ -662,6 +700,12 @@ export function createRoomMediaClient(options: CreateRoomMediaClientOptions) {
     }
 
     try {
+      await pendingDisconnectPromise;
+      if (disposed || gen !== callGeneration) {
+        cleanupLocalConnections([av, screen], [...localAvUnsubs, ...localScreenUnsubs]);
+        return { ok: false, errorCode: 'cancelled' };
+      }
+
       await av.connect(data.url, data.token, { autoSubscribe: false });
       if (disposed || gen !== callGeneration) {
         cleanupLocalConnections([av, screen], [...localAvUnsubs, ...localScreenUnsubs]);
@@ -846,6 +890,14 @@ export function createRoomMediaClient(options: CreateRoomMediaClientOptions) {
       payload.grantId !== grantId ||
       payload.mediaEpoch !== mediaEpoch
     ) {
+      return;
+    }
+    if (payload.pending === false && hadTransportOutage) {
+      hadTransportOutage = false;
+      revocationPending = false;
+      stopCallOnTerminalEvent('failed', true);
+      errorCode = 'MEDIA_UNAVAILABLE';
+      notify();
       return;
     }
     revocationPending = payload.pending;
@@ -1103,6 +1155,7 @@ export function createRoomMediaClient(options: CreateRoomMediaClientOptions) {
 
       grantId = null;
       mediaEpoch = null;
+      hadTransportOutage = false;
       status = 'joining';
       errorCode = null;
       revocationPending = false;
@@ -1130,6 +1183,7 @@ export function createRoomMediaClient(options: CreateRoomMediaClientOptions) {
 
       grantId = null;
       mediaEpoch = null;
+      hadTransportOutage = false;
       flushHeldAbandonedGrants();
       status = 'idle';
       errorCode = null;

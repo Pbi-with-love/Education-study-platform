@@ -38,6 +38,7 @@ import {
   type RoomMediaClientStatus,
   type RoomMediaSourceState,
 } from '../media/mediaClient';
+import { createDocumentVisibilitySource } from '../media/videoVisibility';
 import type { RoomParticipant, StudyPresence } from '../types';
 import type { StayEndCause } from './afterStay';
 import { resolveStudyPresence, toLegacyStatus, validateActivity } from './presence';
@@ -319,6 +320,7 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
       socket: activeSocket as unknown as MediaSocketLike,
       mediaDevices,
       displayMedia: (mediaDevices as DisplayMediaDevicesLike | null) ?? null,
+      visibilitySource: typeof document !== 'undefined' ? createDocumentVisibilitySource(document) : undefined,
     });
     mediaClientRef.current = client;
     setCameraSlotFullDismissed(false);

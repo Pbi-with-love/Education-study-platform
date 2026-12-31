@@ -99,6 +99,37 @@ export const RoomPreview: React.FC<RoomPreviewProps> = ({
 
     const { preview, join, silent, roomId } = data;
     if (!preview) {
+      if (join.allowed && !silent.allowed && silent.code === 'INVALID_STATE') {
+        return (
+          <>
+            <h2 className="text-2xl font-display font-bold text-fg">Study room</h2>
+            <p className="text-base text-fg">Preview is locked for this room.</p>
+            <p id="join-media-note" className="border-t border-line pt-4 text-sm text-fg-muted">
+              {JOIN_MEDIA_NOTE}
+            </p>
+            {errorMessage && (
+              <div role="alert" className="rounded-xl bg-danger-tint text-danger px-4 py-3 flex gap-2 text-sm">
+                <AlertCircle size={16} className="shrink-0 mt-1" aria-hidden="true" />
+                <span>{errorMessage}</span>
+              </div>
+            )}
+            <Button
+              type="button"
+              variant="default"
+              disabled={isJoining}
+              aria-describedby="join-media-note"
+              onClick={() => {
+                if (isJoining) return;
+                setPressed('join');
+                onJoin(roomId, false, false);
+              }}
+            >
+              {isJoining && pressed === 'join' ? 'Joining...' : 'Join room'}
+            </Button>
+          </>
+        );
+      }
+
       const code = join.code ?? silent.code;
       return (
         <>
