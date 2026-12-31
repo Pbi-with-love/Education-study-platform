@@ -1,12 +1,12 @@
 # Codex-led workflow (2026-12-26)
 
-One lead at a time. Always use `medium` reasoning effort for every Astra role, including lead, spec writing and independent review. This workflow applies when the user starts Astra. It keeps FE on Antigravity and BE on Codex.
+One lead at a time. Always use `medium` reasoning effort for every Astra role, including lead, spec writing and independent review. This workflow applies when the user starts Astra. Astra 6.3 medium owns FE design, implementation decisions, specs and visual sign-off. Dispatch Antigravity Hydrogen directly with `--model gemini-4-hydrogen --effort medium`. No Neon or nested delegation.
 
 | Responsibility | Agent |
 |---|---|
 | Brainstorm and write both FE and BE specs, coordinate, merge | Astra `gpt-6.3-astra` medium |
-| FE research, design, tests and visual sign-off | Neon `gemini-4-neon-medium` |
-| FE implementation | Hydrogen `gemini-4-hydrogen-medium` via Neon |
+| FE research, design and visual sign-off | Astra `gpt-6.3-astra` medium |
+| FE tests and implementation | Hydrogen `gemini-4-hydrogen` medium |
 | BE red tests, implementation and refactoring | Sol `gpt-6.2-sol` medium |
 | BE independent verification | Terra `gpt-6.1-terra`, read-only |
 | Independent review of each area | Fresh Astra `gpt-6.3-astra` medium |
@@ -18,20 +18,20 @@ In the orchestrator worktree, start the lead with
 ## Lead procedure
 1. Read `docs/memory/HANDOFF.md` first, then only what the next task needs. `git status` and `git log -5` must match its "State"; if a merge or a change by someone else is half done, ask the user.
 2. Take tasks from `HANDOFF.md` in their order. Nothing outside that list, and nothing from `docs/memory/IDEAS.md`, without the user's yes in the chat.
-3. **Spec, both areas.** Astra medium explicitly uses `brainstorming` (fallback `~/.agents/skills/brainstorming/SKILL.md`) before writing or materially changing a spec. Check current behaviour and contracts. Agree on user outcomes, scope, alternatives and acceptance criteria. Record the chosen approach and open decisions. Resolve product choices with the user at this stage. Follow the skill's design approval and planning steps. Write the executable spec per `.claude/agents/spec-writer.md` and `docs/specs/TEMPLATE.md`, commit `spec(NNN)`. For FE describe flows, states, accessibility and constraints, leaving visual decisions to Neon. Split cross-area work into linked specs with one agreed contract and disjoint edit scopes. Workers execute the agreed spec without restarting brainstorming.
+3. **Spec, both areas.** Astra medium explicitly uses `brainstorming` (fallback `~/.agents/skills/brainstorming/SKILL.md`) before writing or materially changing a spec. Check current behaviour and contracts. Agree on user outcomes, scope, alternatives and acceptance criteria. Record the chosen approach and open decisions. Resolve product choices with the user at this stage. Follow the skill's design approval and planning steps. Write the executable spec per `.claude/agents/spec-writer.md` and `docs/specs/TEMPLATE.md`, commit `spec(NNN)`. For FE describe flows, states, accessibility and constraints, including visual decisions, component boundaries and acceptance checks from Astra using fe-design, ui-ux-pro-max, design-taste-frontend and relevant CloudAI-X Three.js skills. Split cross-area work into linked specs with one agreed contract and disjoint edit scopes. Workers execute the agreed spec without restarting brainstorming.
 4. **Build.** Use the Orca orchestration skill. Let the five active R2 Wave 2 specs (068–072) finish together. For subsequent waves start at most three independent specs in parallel, one new child worktree each. Serialize overlapping edits and dependencies. Choose one dispatch per spec, substituting the actual paths and names.
    ```sh
    # BE
    orca orchestration worker-start --environment local --spec "Codex flow. Area: be, role: implementer. Read docs/agents/astra-lead.md section Sol. Implement docs/specs/NNN-<slug>.md and start Terra." --worktree new-child --name "NNN-<slug>" --base-branch "$(git branch --show-current)" --agent codex --model gpt-6.2-sol --effort medium
    # FE
-   orca orchestration worker-start --environment local --spec "Area: fe, role: Neon lead. Follow GEMINI.md and docs/agents/fe.md for docs/specs/NNN-<slug>.md. Apply fe-design before Hydrogen. Report design decisions and screenshot evidence. Never read .env files." --worktree new-child --name "NNN-<slug>" --base-branch "$(git branch --show-current)" --agent antigravity --model gemini-4-neon-medium
+   orca orchestration worker-start --environment local --spec "Area: fe, role: direct Hydrogen implementer. No subagents. Follow GEMINI.md and docs/agents/fe.md for docs/specs/NNN-<slug>.md. Follow the Astra design brief. Report tests and screenshot evidence. Never read .env files." --worktree new-child --name "NNN-<slug>" --base-branch "$(git branch --show-current)" --agent antigravity --model gemini-4-hydrogen --effort medium
    ```
-   End the turn after dispatch. Orca wakes you. Never poll. Handle every worker_done in the same turn before updating memory, subject to user stop instructions. Require Terra's evidence for BE and Neon's design and visual evidence for UI. Return missing checks to the owning worker. Record pending live checks separately.
+   End the turn after dispatch. Orca wakes you. Never poll. Handle every worker_done in the same turn before updating memory, subject to user stop instructions. Require Terra's evidence for BE and Hydrogen screenshots and Astra visual review for UI. Return missing checks to the owning worker. Record pending live checks separately.
 5. **Review.** Start a fresh read-only reviewer in the same worktree after verification.
    ```sh
    orca orchestration worker-start --environment local --spec "Role: reviewer. Follow docs/agents/astra-lead.md section Review and .claude/agents/reviewer.md. spec=<path> worktree=<path> base=<sha> test-sha=<sha> head=<sha> evidence=<worker report or paths>" --worktree "path:<absolute-path>" --agent codex --model gpt-6.3-astra --effort medium
    ```
-   Require PASS on the exact candidate SHA before merging. On FAIL send the findings to the original Sol or Neon dispatch. Reverify changed work through Terra or Neon, then review only the fix. After two failed rounds escalate to the user.
+   Require PASS on the exact candidate SHA before merging. On FAIL send the findings to the original Sol or Hydrogen dispatch. Reverify changed work through Terra or Astra, then review only the fix. After two failed rounds escalate to the user.
 6. **Merge.** You do what `.claude/agents/shipper.md` says for `step=ship`, on the orchestrator branch, with `git merge --no-ff`. Passed branches go in together, then a Sol worker runs the full suites once on the result; all failures are repaired in one round.
 7. **Live check** (`step=integrate`): real frontend against the real backend, own ports, own local database. An insight counts only when all its specs are merged and its flow passed live.
 For R2, after the combined suites and live integration pass, continue automatically with up to three independent approved specs per wave starting with Wave 3. Keep dependencies sequential and repair failures before advancing.

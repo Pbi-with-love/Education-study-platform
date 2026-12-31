@@ -7,7 +7,7 @@ reads: [docs/design/r3/README.md, docs/design/r3/experience.md, docs/design/r3/p
 
 # Spec 088 — Three.js hall and seated study in React
 
-**Integration plan.** The user approved step 3 after 087 and deferred physical benchmarks until after integration. These measurements remain outstanding. This decision supersedes the earlier timing in the step 3 contract. Antigravity is paused. Astra owns design and Sol 6.2 implements if quota allows. Use the approved production assets and plan v2.
+**Integration plan.** The user approved step 3 after 087 and deferred physical benchmarks until after integration. These measurements remain outstanding. This decision supersedes the earlier timing in the step 3 contract. Astra 6.3 medium owns FE design, implementation decisions, specs and visual sign-off. Dispatch Antigravity Hydrogen directly with `--model gemini-4-hydrogen --effort medium`. No Neon or nested delegation. Use the approved production assets and plan v2.
 
 ## Goal
 Find a real table in the library, preview it, sit down and keep studying across 3D and List view. Walking is local in step 3. Other people appear only from authorized seated data. Networked walking belongs to step 4.
