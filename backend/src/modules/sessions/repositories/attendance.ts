@@ -84,15 +84,13 @@ export function attendanceMethods(db: Database) {
     stampDrop(holdId: string, observedAt: Date) {
       return db.query(`UPDATE session_participants
         SET last_seen_at=greatest(last_seen_at,least(clock_timestamp(),$2))
-        WHERE id=$1 AND left_at IS NULL AND last_seen_at>joined_at
-           AND last_seen_at > clock_timestamp()-interval '30 seconds'`, [holdId, observedAt]);
+        WHERE id=$1 AND left_at IS NULL AND last_seen_at>joined_at`, [holdId, observedAt]);
     },
     heartbeat(holds: string[], observedAt: Date) {
       return db.query(
         `WITH visible AS (
            SELECT id FROM session_participants
            WHERE id=ANY($1) AND left_at IS NULL AND last_seen_at>joined_at
-             AND last_seen_at > clock_timestamp()-interval '30 seconds'
            FOR NO KEY UPDATE SKIP LOCKED
          )
          UPDATE session_participants p SET last_seen_at=greatest(p.last_seen_at,least(clock_timestamp(),$2))
