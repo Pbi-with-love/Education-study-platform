@@ -31,15 +31,17 @@ test('public by slug and id, full, inside, online, last session and privacy', as
   expect(await watch.timeout(5000).emitWithAck('room:join', { roomId, lurk: true })).toMatchObject({ ok: true });
   await tab.timeout(5000).emitWithAck('pomodoro:start', { roomId, cycleType: 'long_break' });
   await drain();
+  const stranger = await register(); // no visit at all, so only the full room refuses it
   const before = await counts();
   const result = await preview(viewer, roomId);
-  expect(result).toEqual({ ok: true, roomId, join: denied('ROOM_FULL'), silent: allowed, preview: {
+  expect(result).toEqual({ ok: true, roomId, join: denied('INVALID_STATE'), silent: allowed, preview: {
     slug: room.slug, title: room.title, topic: room.topic, description: null, difficultyLevel: 'intermediate',
     roomType: 'focus', visibility: 'public', hostName: 'Ada', maxCapacity: 2, participantCount: 2,
-    state: 'break', phase: 'PROBLEM', serverTime: expect.any(Number),
+    state: 'break', phase: 'PROBLEM', serverTime: expect.any(Number), previewEnabled: true,
     timer: expect.objectContaining({ cycleType: 'long_break', status: 'running' }),
   } });
   expect(JSON.stringify(result)).not.toMatch(/ParticipantOnly|ViewerOnly/);
+  expect((await preview(stranger, roomId)).join).toEqual(denied('ROOM_FULL'));
   expect((await preview(member, roomId)).join).toEqual(allowed);
   expect((await api.get('/api/users/last-session').set(member.auth).expect(200)).body.room)
     .toMatchObject({ state: 'break', participantCount: 2, join: allowed });
