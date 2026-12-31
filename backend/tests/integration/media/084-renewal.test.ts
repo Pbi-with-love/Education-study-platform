@@ -44,8 +44,9 @@ async function fixture(watcherMember = false) {
   const path = '/api/rooms/' + roomId;
   await api.post(path + '/join').set(member.auth).expect(200);
   if (watcherMember) {
-    await api.post(path + '/join').set(viewer.auth).expect(200);
-    await api.post(path + '/leave').set(viewer.auth).send({ sessionId }).expect(200);
+    const attempt = request();
+    await api.post(path + '/join').set(viewer.auth).send(attempt).expect(200);
+    await api.delete('/api/library/entries/' + attempt.requestId).set(viewer.auth).expect(200);
   }
   const [host, seat, watch] = await Promise.all([owner, member, viewer].map(user => connect(user.token)));
   const joinRoom = (tab: Tab, lurk = false) => send(tab, 'room:join', { roomId, lurk });

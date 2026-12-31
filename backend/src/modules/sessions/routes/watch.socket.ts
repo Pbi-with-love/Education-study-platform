@@ -10,7 +10,8 @@ import type { PresencePorts } from '../services/service.ts';
 type Preview = Rooms['previewControl'];
 type RoomState = Parameters<Parameters<Preview['inspect']>[1]>[0];
 type Watcher = Parameters<ServerToClientEvents['room:watchers']>[0]['watchers'][number];
-export type RoomVisit = { release: () => void; revision?: number; inviteCode?: string; mayAttach?: boolean };
+export type RoomVisit = { release: () => void; revision?: number; inviteCode?: string; mayAttach?: boolean;
+  holdId?: string; seatRevision?: number; watchedPublic?: boolean };
 type Retry = { socketId: string; visit: RoomVisit; roomId: string; enabled: boolean;
   expires: number; result?: PreviewState };
 
@@ -43,10 +44,8 @@ export function createWatchHandlers({ io, preview, profiles, members, pending, v
 
   async function project(roomId: string, state: RoomState, tx: Database, replay?: RoomSocket | 'host') {
     const { enabled, revision } = state;
-    if (!enabled || !state.isPublic) {
-      await media?.markPreview(tx, roomId);
-      void media?.preview(roomId);
-    }
+    const revokeMedia = !enabled || !state.isPublic;
+    if (revokeMedia) await media?.markPreview(tx, roomId);
     const previewPending = await media?.previewPending(roomId, tx) ?? state.pending;
     const previous = projections.get(roomId);
     const tabs = new Set([...members(roomId), ...pending(roomId)]);
@@ -59,8 +58,10 @@ export function createWatchHandlers({ io, preview, profiles, members, pending, v
       // Private invite and audited access can end independently of the preview switch.
       if ((enabled && visit.revision === revision) || tab.data.passViewer) {
         if (state.isPublic && !tab.data.passViewer) continue;
-        const access = await preview.silentAccess(roomId, tab.data.user.id, visit.inviteCode, tx);
-        if (visits.get(tab) !== visit || (!access.denial && access.passViewer === !!tab.data.passViewer)) continue;
+        if (tab.data.passViewer || !visit.watchedPublic) {
+          const access = await preview.silentAccess(roomId, tab.data.user.id, visit.inviteCode, tx);
+          if (visits.get(tab) !== visit || (!access.denial && access.passViewer === !!tab.data.passViewer)) continue;
+        }
       }
       visit.mayAttach = false;
       if (tab.data.ready) {
@@ -102,14 +103,15 @@ export function createWatchHandlers({ io, preview, profiles, members, pending, v
         tab.emit('room:watchers', { roomId, revision: next, watchers });
       }
     }
-    return ended || (previous !== undefined && previous.preview.revision !== revision && (!enabled || !state.isPublic));
+    return { ended: ended || (previous !== undefined && previous.preview.revision !== revision && revokeMedia), revokeMedia };
   }
 
   async function reconcile(roomId: string, replay?: RoomSocket | 'host') {
     try {
       const change = await preview.inspect(roomId, async (state, tx) =>
-        ({ revoked: await project(roomId, state, tx, replay), revision: state.revision }));
-      if (change.revoked) await revoked?.(roomId, change.revision);
+        ({ ...await project(roomId, state, tx, replay), revision: state.revision }));
+      if (change.revokeMedia) void media?.preview(roomId);
+      if (change.ended) await revoked?.(roomId, change.revision);
     } catch (error) {
       if (!(error instanceof AppError) || error.code !== 'ROOM_CLOSED') throw error;
       projections.delete(roomId);
@@ -169,7 +171,9 @@ export function createWatchHandlers({ io, preview, profiles, members, pending, v
     async verify(tab: RoomSocket, roomId: string, visit: RoomVisit, state: RoomState, tx: Database) {
       const { passViewer, denial } = await preview.silentAccess(roomId, tab.data.user.id, visit.inviteCode, tx);
       if (denial) throw entryError(denial);
-      if (!passViewer && (state.revision !== visit.revision || visit.mayAttach === false))
+      visit.watchedPublic ??= state.isPublic;
+      if (!passViewer && (state.revision !== visit.revision || visit.mayAttach === false ||
+        (visit.watchedPublic && !state.isPublic)))
         throw new AppError('INVALID_STATE', 'Preview changed while joining.', 409);
       return passViewer;
     },

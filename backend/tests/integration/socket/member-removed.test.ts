@@ -30,8 +30,9 @@ test.each(['kick', 'ban'])('%s removes only the target in this room, including l
   const { host, target, ids, userId, remove, closed, url } = await fixture();
   const observer = await connect(host.token);
   const watcher = await register();
-  await api.post(url + '/join').set(watcher.auth).expect(200);
-  await api.post(url + '/leave').set(watcher.auth).send({ sessionId: ids.sessionId }).expect(200);
+  const requestId = crypto.randomUUID();
+  await api.post(url + '/join').set(watcher.auth).send({ requestId }).expect(200);
+  await api.delete('/api/library/entries/' + requestId).set(watcher.auth).expect(200);
   const watch = await connect(watcher.token);
   const seated = await Promise.all([connect(target.token), connect(target.token)]);
   const tabs = [...seated, watch];

@@ -6,7 +6,7 @@ import * as policy from '../policies/policy.ts';
 import { createEntry, roomClosedError } from './entry.ts';
 import { createMembers } from './members.ts';
 import { createGroupRooms } from './groupRooms.ts';
-import { createListed, nameHost, makeSlug, mapRoom, type RoomDeps } from './view.ts';
+import { createListed, nameHost, makeSlug, mapRoom, type ClosedStays, type RoomDeps } from './view.ts';
 export { entryError, roomClosedError, checkManagement } from './entry.ts';
 export type { ClosedStays, RoomSessions, RoomView } from './view.ts';
 const defaultCapacity = 10;
@@ -20,6 +20,7 @@ type RoomInput = {
   difficultyLevel?: string;
   userDisplayName?: string;
   userUsername?: string;
+  requestId?: string;
 };
 
 export function createRoomService({
@@ -33,7 +34,7 @@ export function createRoomService({
 }: RoomDeps) {
   const listed = createListed({ identity });
   const { entrant, decideEntry, admitMember, authorize, readAccess, recheckSocketMember,
-    requireSocketMember } = createEntry({ repo, hasPass, identity, sessions, groups });
+    requireSocketMember } = createEntry({ repo, hasPass, identity, groups });
   const { createInvite, revokeInvite, getAccess, changeMember } = createMembers({ repo, identity, sessions, authorize, media });
   const { archiveRoom, showGroupRoom, openGroupRoom, groupRoom } =
     createGroupRooms({ repo, sessions, groups, announceClosed, listed });
@@ -64,61 +65,81 @@ export function createRoomService({
       difficultyLevel = 'intermediate',
       userDisplayName,
       userUsername,
+      requestId,
     }: RoomInput,
   ) {
     if (!title) {
       throw new AppError('INVALID_INPUT', 'Room title is required.');
     }
 
-    return repo.transaction(async (client, tx) => {
-      await identity.checkEntryAccount(userId, tx);
-      const roomInsert = await client.insertRoom(
-        userId,
-        title.trim(),
-        makeSlug(title),
-        description || null,
-        roomType,
-        difficultyLevel,
-        visibility,
-        maxCapacity,
-      );
+    const input = JSON.stringify([title.trim(), description || null, topic?.trim() || null, visibility,
+      maxCapacity, roomType, difficultyLevel]);
+    let release: (() => void) | undefined;
+    const departures: [string, ClosedStays][] = [];
+    try {
+      const result = await repo.transaction(async (client, tx) => {
+        await identity.checkEntryAccount(userId, tx);
+        const replay = await sessions.prepareCreate(userId, tx, requestId, input,
+          (roomId, closed) => departures.push([roomId, closed]));
+        if (replay) {
+          const existing = (await client.preview(replay.roomId)).rows[0];
+          return { ok: true, room: mapRoom({ ...existing, host_name: userDisplayName || userUsername,
+            participant_count: 1, active_session_id: replay.sessionId }), entry: replay };
+        }
+        const roomInsert = await client.insertRoom(
+          userId,
+          title.trim(),
+          makeSlug(title),
+          description || null,
+          roomType,
+          difficultyLevel,
+          visibility,
+          maxCapacity,
+        );
 
-      const room = roomInsert.rows[0];
+        const room = roomInsert.rows[0];
+        release = sessions.claim(userId, room.id, false);
 
-      await client.upsertMember(room.id, userId, 'host');
+        await client.upsertMember(room.id, userId, 'host');
 
-      let topicRow = null;
+        let topicRow = null;
 
-      if (topic?.trim()) {
-        const topicSlug = topic
-          .toLowerCase()
-          .trim()
-          .replace(/[^a-z0-9]+/g, '-')
-          .replace(/^-+|-+$/g, '');
+        if (topic?.trim()) {
+          const topicSlug = topic
+            .toLowerCase()
+            .trim()
+            .replace(/[^a-z0-9]+/g, '-')
+            .replace(/^-+|-+$/g, '');
 
-        topicRow = (await client.topicByName(topic.trim())).rows[0]
-          ?? (await client.upsertTopic(topicSlug, topic.trim(), visibility === 'public')).rows[0];
+          topicRow = (await client.topicByName(topic.trim())).rows[0]
+            ?? (await client.upsertTopic(topicSlug, topic.trim(), visibility === 'public')).rows[0];
 
-        await client.linkTopic(room.id, topicRow.id);
-      }
+          await client.linkTopic(room.id, topicRow.id);
+        }
 
-      const sessionId = await sessions.startSession(
-        { id: room.id, title: room.title, roomType, hostUserId: userId },
-        tx,
-      );
-      return {
-        ok: true,
-        room: {
-          ...mapRoom({
-            ...room,
-            host_name: userDisplayName || userUsername,
-            topic_name: topicRow?.name || null,
-            participant_count: 1,
-            active_session_id: sessionId,
-          }),
-        },
-      };
-    });
+        const entry = await sessions.startSession(
+          { id: room.id, title: room.title, roomType, hostUserId: userId, capacity: maxCapacity },
+          tx, requestId, input,
+        );
+        return {
+          ok: true,
+          entry,
+          room: {
+            ...mapRoom({
+              ...room,
+              host_name: userDisplayName || userUsername,
+              topic_name: topicRow?.name || null,
+              participant_count: 1,
+              active_session_id: entry.sessionId,
+            }),
+          },
+        };
+      });
+      for (const [roomId, closed] of departures) sessions.announce(roomId, closed);
+      return result;
+    } finally {
+      release?.();
+    }
   }
 
   async function close(userId: string | null, roomId: string, tx: Database) {
@@ -152,24 +173,27 @@ export function createRoomService({
   async function access(room: RoomRow, userId: string, code?: string, preview = false) {
     const who = await entrant(repo, room, userId, code);
     const live = await sessions.livePreview(room.id, userId);
-    const facts = { ...who, inside: live.inside, insideCount: live.insideCount };
+    const facts = { ...who, inside: false, insideCount: 0 };
     const decision = (code: ErrorCode | null) => ({ allowed: code === null, code });
-    const join = decision(policy.canEnter(room, { ...facts, silent: false }));
-    const silent = preview ? decision((await decideEntry(room, { ...facts, silent: true })).denial) : join;
-    return { live, join, silent };
+    const joinAccess = policy.canEnter(room, { ...facts, silent: false })
+      ?? (room.group_id && !who.isGroupMember ? 'INVITE_REQUIRED' : null);
+    const silentAccess = preview ? (await decideEntry(room, { ...facts, silent: true })).denial : joinAccess;
+    const conflicts = await sessions.entryConflicts(room.id, userId, room.max_capacity);
+    return { live, join: decision(joinAccess ?? conflicts.join), silent: decision(silentAccess ?? conflicts.silent),
+      readAllowed: silentAccess === null };
   }
 
   async function preview(userId: string, key: string, code?: string) {
     const room = (await repo.preview(key)).rows[0];
     if (!room) throw new AppError('ROOM_NOT_FOUND');
-    const { live, join, silent } = await access(room, userId, code, true);
+    const { live, join, silent, readAllowed } = await access(room, userId, code, true);
     const result = { ok: true, roomId: room.id, join, silent };
-    if (!silent.allowed) return { ...result, preview: null };
+    if (!readAllowed) return { ...result, preview: null };
     const host = (await identity.publicProfiles([room.host_user_id])).get(room.host_user_id);
     return { ...result, preview: {
       slug: room.slug, title: room.title, description: room.description, topic: room.topic_name,
       difficultyLevel: room.difficulty_level, roomType: room.room_type, visibility: room.visibility,
-      hostName: nameHost(room.host_user_id, host), maxCapacity: room.max_capacity, participantCount: live.online,
+      previewEnabled: room.preview_enabled ?? true, hostName: nameHost(room.host_user_id, host), maxCapacity: room.max_capacity, participantCount: live.online,
       state: live.state, phase: live.phase, timer: live.timer, serverTime: live.serverTime,
     } };
   }
@@ -243,6 +267,7 @@ export function createRoomService({
       return (await repo.groupRoomIds(groupId)).rows.map(({ id }) => id);
     },
     admitMember,
+    checkEntryAccount: identity.checkEntryAccount,
     roomTitles,
     primaryTopics,
     topicsByIds,

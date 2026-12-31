@@ -72,7 +72,7 @@ test('HTTP leave ignores a valid but unrelated session UUID', async () => {
   await api.post('/api/rooms/' + room.id + '/leave').set(owner.auth)
     .send({ sessionId: crypto.randomUUID() }).expect(200);
   expect((await db.query('SELECT left_at FROM session_participants WHERE session_id=$1',
-    [room.activeSessionId])).rows).toEqual([{ left_at: expect.any(Date) }]);
+    [room.activeSessionId])).rows).toEqual([{ left_at: null }]);
 });
 
 async function age(sessionIds: string[]) {
@@ -83,7 +83,7 @@ async function age(sessionIds: string[]) {
 
 test('a failure in the first stale room does not prevent sweeping the next one', async () => {
   const owner = await register();
-  const sessions = [(await createRoom(owner)).activeSessionId, (await createRoom(owner)).activeSessionId];
+  const sessions = [(await createRoom(owner)).activeSessionId, (await createRoom(await register())).activeSessionId];
   await age(sessions);
   // nextval survives rollback, so the first of these rooms fails regardless of scan order.
   await db.query(`CREATE SEQUENCE sweep_attempt;

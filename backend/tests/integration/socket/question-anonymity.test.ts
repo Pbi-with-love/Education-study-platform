@@ -11,7 +11,7 @@ async function scene(accounts: Awaited<ReturnType<typeof people>>, extra = false
   const path = '/api/rooms/' + roomId;
   const tabs = [];
   for (const [i, account] of (extra ? [...accounts, accounts[1]] : accounts).entries()) {
-    if (i && i < 4) await api.post(path + '/join').set(account.auth).expect(200);
+    if (i && i < 3) await api.post(path + '/join').set(account.auth).expect(200);
     const socket = await connect(account.token);
     const log: [string, unknown][] = [];
     const send = async (event: string, data = {}) => {
@@ -110,7 +110,7 @@ test('swap only asker, compare ordered observer events, snapshots and HTTP', asy
       }
       return value;
     }));
-    for (const tab of tabs) expect(await tab.send('room:leave')).toEqual({ ok: true });
+    for (const tab of tabs) expect(await tab.send('room:leave')).toEqual({ ok: true, data: { state: 'released' } });
     return evidence;
   }
   expect(await run(1)).toEqual(await run(2));

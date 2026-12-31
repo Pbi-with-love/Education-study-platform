@@ -67,6 +67,7 @@ export function createRoomsModule({
     lockRoom,
     memberRoles,
     admitMember,
+    checkEntryAccount: service.checkEntryAccount,
     touchMember,
     recheckSocketMember,
     requireSocketMember,

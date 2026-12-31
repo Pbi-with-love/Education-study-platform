@@ -4,7 +4,7 @@ import { createSessionService, type SessionPorts, type QuestionPorts, type Prese
 import { createSessionRepository } from './repositories/repository.ts';
 import { createGoalService } from './services/goals.ts';
 import { createSummaryService } from './services/summary.ts';
-import { createHttp, createSessionRoutes, createGroupRoutes } from './routes/http.ts';
+import { createHttp, createSessionRoutes, createGroupRoutes, createEntryRoutes } from './routes/http.ts';
 import type { Groups } from '../groups/index.ts';
 import { createSocketHandlers } from './routes/socket.ts';
 import type { MediaAccess } from '../media/index.ts';
@@ -15,25 +15,27 @@ export type { JoinMessage } from './services/service.ts';
 export type { SessionEvent } from './services/events.ts';
 export function createSessionsModule({
   pool, logger,
-  io, watchRevoked, media,
+  io, watchRevoked, media, looks,
   publicProfiles, messagesWithReactions, roomQuestions, questionCounts, groups,
   ...ports
 }: SessionPorts & QuestionPorts & Pick<PresencePorts, 'publicProfiles' | 'messagesWithReactions'> & { groups: Pick<Groups, 'requireMember'>; pool: Pool; rooms: { previewControl: Rooms['previewControl'] };
-  media?: Pick<MediaAccess, 'onTabLeft' | 'userLeft' | 'preview' | 'previewPending' | 'markPreview' | 'close' | 'flags' | 'replay' | 'markClosed' | 'markUser'>;
+  looks: import('../identity/index.ts').Identity['seatedLooks']; media?: Pick<MediaAccess, 'onTabLeft' | 'userLeft' | 'preview' | 'previewPending' | 'markPreview' | 'close' | 'flags' | 'replay' | 'markClosed' | 'markUser'>;
   watchRevoked?: (roomId: string, revision: number) => void | Promise<void>; logger: import('../../platform/logger.ts').Logger; io: RoomServer }) {
   const repo = createSessionRepository(pool);
+  const claim = createAdmission();
   const service = createSessionService({
-    repo, logger, media, ...ports,
+    repo, logger, media, claim, looks, ...ports,
     presence: {
       publicProfiles, messagesWithReactions,
       visible: (id) => sockets.visible(id),
+      peer: (roomId, holdId) => sockets.peer(roomId, holdId),
+      publishSeating: (roomId) => sockets.publishSeating(roomId),
       announce: (id, closed) => sockets.announce(id, closed),
     },
   });
   const pomodoro = createPomodoroService({ repo, logger, isChill: ports.rooms.isChill });
   const goals = createGoalService(repo);
   const summary = createSummaryService(repo, ports.rooms, publicProfiles, questionCounts, groups);
-  const claim = createAdmission();
   const sockets = createSocketHandlers(io, { ...service, ...goals, roomQuestions }, pomodoro, logger,
     { claim, preview: ports.rooms.previewControl, profiles: publicProfiles, revoked: watchRevoked, media });
   const { startSession, endSessions, liveRooms,
@@ -53,7 +55,7 @@ export function createSessionsModule({
     return () => {
       for (const [roomId, result] of closed) {
         if (reason === 'suspension') sockets.removeSockets(roomId, userId, null, result);
-        else sockets.announce(roomId, result);
+        else void service.announce(roomId, result);
       }
     };
   }
@@ -73,7 +75,8 @@ export function createSessionsModule({
     exportData: service.exportData,
     openRooms: service.openRooms,
     longestPresent: service.longestPresent,
-    roomRoutes: createHttp(service, claim),
+    roomRoutes: createHttp(service),
+    entryRoutes: createEntryRoutes(service),
     sessionRoutes: createSessionRoutes(summary),
     groupRoutes: createGroupRoutes(summary),
     togetherWeeks(sessionId: string, people: { userId: string; since: Date }[], timeZone: string, minMinutes: number,
@@ -93,8 +96,10 @@ export function createSessionsModule({
     },
     lockDiscussion: service.lockDiscussion,
     places: service.places,
+    holdMatches: service.holdMatches, appearanceChanged: service.appearanceChanged,
     closeAttendance: service.closeAttendance,
     startSession,
+    prepareCreate: service.prepareCreate, claim, entryConflicts: service.entryConflicts,
     endSessions,
     livePreview: service.livePreview, liveRooms,
     studyDays,

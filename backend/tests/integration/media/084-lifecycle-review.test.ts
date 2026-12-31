@@ -89,7 +89,7 @@ test('leaving a sibling control tab preserves the active call and attendance', a
   const endpoints = await joined(first.data);
   const revoked = vi.fn();
   seat.on('media:revoked', revoked);
-  expect(await send(sibling, 'room:leave', { roomId })).toEqual({ ok: true });
+  expect(await send(sibling, 'room:leave', { roomId })).toEqual({ ok: true, data: { state: 'still_seated' } });
   await runJob('media');
   expect(await join(seat, id)).toEqual(first);
   expect(revoked).not.toHaveBeenCalled();
@@ -214,9 +214,9 @@ test('the last seat departure ends the session and deletes both rooms including 
   const { roomId, sessionId, host, seat, watch, grant, join } = await fixture();
   const endpoints = await joined(await grant(host));
   await joined(await grant(watch));
-  expect(await send(seat, 'room:leave', { roomId })).toEqual({ ok: true });
+  expect(await send(seat, 'room:leave', { roomId })).toEqual({ ok: true, data: { state: 'released' } });
   const ended = waitFor(watch, 'session:ended');
-  expect(await send(host, 'room:leave', { roomId })).toEqual({ ok: true });
+  expect(await send(host, 'room:leave', { roomId })).toEqual({ ok: true, data: { state: 'released' } });
   expect(await ended).toEqual({ roomId, sessionId });
   await vi.waitFor(() => expect(endpoints.every(endpoint => !rooms.has(endpoint.room))).toBe(true));
   expect(await join(watch)).toMatchObject({ ok: false });

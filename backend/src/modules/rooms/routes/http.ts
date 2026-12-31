@@ -40,6 +40,7 @@ export function createHttp(service: RoomService, topics: TopicService, reports: 
     route(async (req, res) =>
       res
         .status(201)
+        .set('Cache-Control', 'private, no-store')
         .json(
           await service.createRoom(req.user.id, {
             ...req.body,

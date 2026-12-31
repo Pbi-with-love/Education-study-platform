@@ -42,6 +42,7 @@ test('room lifecycle, history and knowledge feed', async () => {
     room: { ...room, participantCount: 0 },
     sessionId,
     unlockedAchievement: null,
+    entry: { state: 'pending', roomId: id, sessionId, seatId: 's02', seatRevision: expect.any(Number) },
     messages: [
       {
         id: messageId,

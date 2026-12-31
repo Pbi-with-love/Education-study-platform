@@ -57,7 +57,7 @@ test.each(cases)('PUT $field clears only its owner subscriptions on $failure fai
       // The request can wait for this row lock only after its initial HTTP authentication.
       await vi.waitFor(async () => {
         const { rowCount } = await db.query(
-          "SELECT pid FROM pg_stat_activity WHERE $1=ANY(pg_blocking_pids(pid)) AND query LIKE '%FOR UPDATE%'",
+          "SELECT pid FROM pg_stat_activity WHERE $1=ANY(pg_blocking_pids(pid)) AND query LIKE '%FOR NO KEY UPDATE%'",
           [pid],
         );
         expect(rowCount).toBe(1);

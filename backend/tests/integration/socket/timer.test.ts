@@ -141,7 +141,7 @@ test.each(['starts','pause vs timer','start vs leave'])('locked race: %s', async
     await api.post('/api/rooms/' + r.roomId + '/join').set(member.auth).expect(200);
     leaving = await connect(member.token);
     expect(await r.ask('room:join', {}, leaving)).toMatchObject({ ok: true });
-    expect(await r.ask('room:leave')).toEqual({ ok: true });
+    expect(await r.ask('room:leave')).toEqual({ ok: true, data: { state: 'released' } });
   }
   expect(await r.ask('room:join', { lurk: race === 'start vs leave' }, tab)).toMatchObject({ ok: true });
   const due = race === 'pause vs timer';
@@ -175,7 +175,7 @@ test.each(['starts','pause vs timer','start vs leave'])('locked race: %s', async
       expect(await r.cycles()).toHaveLength(1);
       expect(await r.segments()).toEqual([expect.objectContaining({ ended_at: null })]);
     } else {
-      expect(answers[1]).toEqual({ ok: true });
+      expect(answers[1]).toEqual({ ok: true, data: { state: 'released' } });
       expect(answers[0].ok || answers[0].code === 'INVALID_STATE').toBe(true);
       expect((await r.cycles()).every(c => c.sync_status === 'cancelled')).toBe(true);
       expect((await r.segments()).every(p => p.ended_at)).toBe(true);
@@ -212,7 +212,7 @@ test.each(['leave','stale','kick','close','due','paused'])('session end by %s', 
     await db.query(`UPDATE session_participants SET joined_at=joined_at-interval '1 minute',
       last_seen_at=last_seen_at-interval '1 minute' WHERE session_id=$1 AND left_at IS NULL`, [r.sessionId]);
     await runJob('attendance');
-  } else expect(await r.ask('room:leave', {}, guest)).toEqual({ ok: true });
+  } else expect(await r.ask('room:leave', {}, guest)).toEqual({ ok: true, data: { state: 'released' } });
   await runJob('timer');
   const cycle = (await r.cycles())[0];
   const segment = (await r.segments())[0];

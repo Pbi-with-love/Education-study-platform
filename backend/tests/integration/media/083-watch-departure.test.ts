@@ -32,8 +32,10 @@ async function fixture() {
   };
   const addMember = async (member: Account) => {
     const path = '/api/rooms/' + ids.roomId;
-    await api.post(path + '/join').set(member.auth).expect(200);
-    await api.post(path + '/leave').set(member.auth).send({ sessionId: ids.sessionId }).expect(200);
+    const requestId = crypto.randomUUID();
+    await api.post(path + '/join').set(member.auth).send({ requestId }).expect(200);
+    await api.delete('/api/library/entries/' + requestId).set(member.auth)
+      .expect(200, { ok: true, entry: { requestId, state: 'released' } });
   };
   const setPreview = async (enabled: boolean) => {
     expect(await ask(host, 'room:preview:set', { roomId: ids.roomId, requestId: crypto.randomUUID(), enabled }))
@@ -114,7 +116,7 @@ test.each([true, false])('a ready drop counts distinct accounts once (same accou
     expect(counts).toEqual(sameAccount ? [1] : [1, 2, 1]);
     expect(lists.at(-1)).toEqual([remaining.user.id]);
   });
-  expect(await ask(sibling, 'room:leave', ids)).toEqual({ ok: true });
+  expect(await ask(sibling, 'room:leave', ids)).toEqual({ ok: true, data: { state: 'released' } });
   await vi.waitFor(() => expect(counts.at(-1)).toBe(0));
 });
 

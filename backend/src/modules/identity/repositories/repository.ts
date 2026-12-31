@@ -96,8 +96,10 @@ function methods(db: Database) {
       return db.query('SELECT 1 FROM users WHERE id=$1 FOR KEY SHARE', [userId]);
     },
     // Waits for transactions that are still writing rows which reference the user.
-    lockAccount(userId: string, mode: 'share' | 'update' = 'update') {
-      return db.query(`SELECT 1 FROM users WHERE id=$1 FOR ${mode === 'share' ? 'SHARE' : 'UPDATE'}`, [userId]);
+    // 'save' still excludes admission and other saves, but lets a room-lock holder write rows that reference the user.
+    lockAccount(userId: string, mode: 'share' | 'save' | 'update' = 'update') {
+      const lock = { share: 'SHARE', save: 'NO KEY UPDATE', update: 'UPDATE' }[mode];
+      return db.query(`SELECT 1 FROM users WHERE id=$1 FOR ${lock}`, [userId]);
     },
     deleteUser(userId: string) {
       return db.query('DELETE FROM users WHERE id=$1', [userId]);

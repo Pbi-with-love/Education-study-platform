@@ -142,7 +142,7 @@ test('same-field conflict waits on the account lock and only the winning value i
     writes = Promise.all([visible(me, 0), visible(me, 0, 'public')]);
     await vi.waitFor(async () => {
       const result = await db.query(`SELECT pid FROM pg_stat_activity WHERE datname=current_database()
-        AND wait_event_type='Lock' AND query LIKE '%FOR UPDATE%' AND pid<>pg_backend_pid()`);
+        AND wait_event_type='Lock' AND query LIKE '%UPDATE%' AND pid<>pg_backend_pid()`);
       expect(result.rowCount).toBe(2);
     });
     expect(events).toEqual([]);

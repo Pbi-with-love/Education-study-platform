@@ -38,7 +38,11 @@ test('first join notifies both tabs only and replay awards and sends nothing', a
 
 test('six existing rooms catch up both milestones on next join', async () => {
   const who = await register();
-  for (let i = 0; i < 6; i++) await createRoom(who);
+  for (let i = 0; i < 6; i++) {
+    const requestId = crypto.randomUUID();
+    await createRoom(who, undefined, { requestId });
+    await api.delete('/api/library/entries/' + requestId).set(who.auth).expect(200);
+  }
   await db.query('UPDATE domain_events SET processed_at=clock_timestamp() WHERE user_id=$1', [who.user.id]);
   const room = await createRoom(await register());
   await api.post('/api/rooms/' + room.id + '/join').set(who.auth).expect(200);
@@ -57,8 +61,9 @@ test('award failure preserves HTTP and socket stays and retries', async () => {
     BEGIN RAISE EXCEPTION 'award unavailable'; END $$;
     CREATE TRIGGER reject_award BEFORE INSERT ON user_achievements FOR EACH ROW EXECUTE FUNCTION reject_award()`);
   try {
-    await api.post(path + '/join').set(who.auth).expect(200);
-    await api.post(path + '/leave').set(who.auth).send(ids).expect(200);
+    const requestId = crypto.randomUUID();
+    await api.post(path + '/join').set(who.auth).send({ requestId }).expect(200);
+    await api.delete('/api/library/entries/' + requestId).set(who.auth).expect(200);
     expect(await socket.timeout(5000).emitWithAck('room:join', ids)).toMatchObject({ ok: true });
     await runJob('events');
     expect((await db.query('SELECT left_at FROM session_participants WHERE user_id=$1 ORDER BY joined_at',

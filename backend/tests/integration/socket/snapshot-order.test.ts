@@ -6,6 +6,9 @@ import { setup, waitFor } from '../../helpers/socket.ts';
 test.each(['updates', 'end'])('a blocked snapshot cannot undo delivered %s', async mode => {
   const { host, guest, ids } = await setup(false);
   const send = (event: string, data = {}) => host.timeout(5000).emitWithAck(event, { ...ids, ...data });
+  // The HTTP join of setup holds a chair; release it before watching.
+  await guest.timeout(5000).emitWithAck('room:join', ids);
+  await guest.timeout(5000).emitWithAck('room:leave', ids);
   await guest.timeout(5000).emitWithAck('room:join', { ...ids, lurk: true });
   await send('goal:set', { goals: [{ text: 'old' }] });
   await send('question:ask', { body: 'old', isAnonymous: true });
@@ -113,6 +116,9 @@ test('three overtaken reads still ack and replay the final goals, question and v
 
 async function interruptThreeReads({ guest, ids }: Awaited<ReturnType<typeof setup>>,
   interrupt: (read: number) => Promise<void>) {
+  // The HTTP join of setup holds a chair; release it before watching.
+  await guest.timeout(5000).emitWithAck('room:join', ids);
+  await guest.timeout(5000).emitWithAck('room:leave', ids);
   // HTTP joins and session ends can proceed while the viewer waits for reactions.
   const gates = await Promise.all([db.connect(), db.connect(), db.connect()]);
   const block = async (index: number) => {
@@ -148,6 +154,9 @@ test('viewer rejoining across two session ends gets no replay from the ended ses
   const { host, guest, account, ids } = room;
   const { api } = await import('../../helpers/fixtures.ts');
   const path = '/api/rooms/' + ids.roomId;
+  // The HTTP join of setup holds a chair; release it before watching.
+  await guest.timeout(5000).emitWithAck('room:join', ids);
+  await guest.timeout(5000).emitWithAck('room:leave', ids);
   await guest.timeout(5000).emitWithAck('room:join', { ...ids, lurk: true });
   const replay: string[] = [];
   guest.on('room:snapshot', () => { replay.length = 0; });
@@ -165,9 +174,10 @@ test('viewer rejoining across two session ends gets no replay from the ended ses
       expect(await ended).toMatchObject(ids);
     } else {
       const ended = waitFor(guest, 'session:ended');
-      const { body: { sessionId } } = await api.post(path + '/join').set(account.auth).expect(200);
+      const requestId = crypto.randomUUID();
+      const { body: { sessionId } } = await api.post(path + '/join').set(account.auth).send({ requestId }).expect(200);
       expect(sessionId).not.toBe(ids.sessionId);
-      await api.post(path + '/leave').set(account.auth).send({ sessionId }).expect(200);
+      await api.delete('/api/library/entries/' + requestId).set(account.auth).expect(200);
       expect(await ended).toMatchObject({ sessionId });
     }
   });
@@ -195,8 +205,9 @@ test('two ends within the last read still tell the client that the snapshot sess
     await host.timeout(5000).emitWithAck('room:leave', ids);
     await first;
     const second = waitFor(guest, 'session:ended');
-    const { body: { sessionId } } = await api.post(path + '/join').set(account.auth).expect(200);
-    await api.post(path + '/leave').set(account.auth).send({ sessionId }).expect(200);
+    const requestId = crypto.randomUUID();
+    await api.post(path + '/join').set(account.auth).send({ requestId }).expect(200);
+    await api.delete('/api/library/entries/' + requestId).set(account.auth).expect(200);
     await second;
   });
   expect(snapshot.sessionId).toBe(ids.sessionId);

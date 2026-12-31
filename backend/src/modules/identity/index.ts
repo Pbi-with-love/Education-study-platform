@@ -1,3 +1,4 @@
+import { projectPreferences } from './policies/hallPreferences.ts';
 import { AppError } from '../../platform/appError.ts';
 import type { Database, Pool } from '../../platform/db.ts';
 import type { config as settings } from '../../platform/config.ts';
@@ -18,10 +19,11 @@ export function createIdentityModule({
   ensureRedis,
   activeTopics = async () => new Map(),
   account = {},
-  hallVersions,
+  hallVersions, appearanceChanged,
 }: {
   account?: AccountPorts;
   hallVersions?: HallPreferenceVersions;
+  appearanceChanged?: (userId: string, tx: Database) => Promise<(() => void) | undefined>;
   pool: Pool; logger?: import('../../platform/logger.ts').Logger;
   activeTopics?: ActiveTopics;
   config: typeof settings;
@@ -33,9 +35,19 @@ export function createIdentityModule({
   const profile = createProfileService(repo);
   const onboarding = createOnboardingService(repo, activeTopics);
   const accounts = createAccountService({ repo, passwords, logger, ...account });
-  const hallPreferences = hallVersions && createHallPreferences(repo, hallVersions, logger);
+  const hallPreferences = hallVersions && createHallPreferences(repo, hallVersions, logger, appearanceChanged);
   return {
     hallPreferences,
+    async seatedLooks(ids: string[], tx: Database) {
+      const rows = new Map((await repo.within(tx).seatedAppearances(ids)).map(row => [row.user_id, row]));
+      return new Map(ids.map(id => {
+        const row = rows.get(id);
+        return [id, projectPreferences({
+          visibility: null, visibilityRevision: 0, catalogVersion: row?.catalog_version ?? 1,
+          appearance: row?.appearance, appearanceRevision: Number(row?.appearance_revision ?? 0),
+        }).look];
+      }));
+    },
     setSuggested: repo.setSuggested,
     matchProfiles(ids: string[], tx?: Database, madeAt?: string) {
       return (tx ? repo.within(tx) : repo).matchProfiles(ids,madeAt);
@@ -43,8 +55,8 @@ export function createIdentityModule({
     matchCandidates(q: Parameters<typeof repo.matchCandidates>[0], tx?: Database) {
       return (tx ? repo.within(tx) : repo).matchCandidates(q);
     },
-    async checkEntryAccount(userId: string, tx?: Database) {
-      const row = await (tx ? repo.within(tx) : repo).entryAccount(userId, !!tx);
+    async checkEntryAccount(userId: string, tx?: Database, lock = !!tx) {
+      const row = await (tx ? repo.within(tx) : repo).entryAccount(userId, lock);
       if (!row) throw new AppError('UNAUTHENTICATED');
       assertUsable(row);
     },

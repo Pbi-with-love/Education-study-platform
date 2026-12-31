@@ -231,9 +231,9 @@ test('a later session in the same room receives its own empty replay and ignores
   await tick();
   await vi.waitFor(() => f.count(f.counts, 1, call.mediaEpoch));
   const sid = instance(call)!.sid;
-  expect(await send(f.seat, 'room:leave', f.ids)).toEqual({ ok: true });
+  expect(await send(f.seat, 'room:leave', f.ids)).toEqual({ ok: true, data: { state: 'released' } });
   const ended = waitFor(f.watch, 'session:ended');
-  expect(await send(f.host, 'room:leave', f.ids)).toEqual({ ok: true });
+  expect(await send(f.host, 'room:leave', f.ids)).toEqual({ ok: true, data: { state: 'released' } });
   expect(await ended).toEqual(f.ids);
   await tick();
 

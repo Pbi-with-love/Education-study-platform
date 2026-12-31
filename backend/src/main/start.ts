@@ -9,6 +9,7 @@ export async function startServer(config: typeof settings, stream?: import('../p
   const { app, io, ticker, drain, closeStores, logger } = createContainer(config, stream, chance, provider);
   const server = http.createServer(app);
   io.attach(server);
+  await ticker.run('attendance');
   server.listen(config.port, config.host);
   await once(server, 'listening');
   void ticker.run('media');

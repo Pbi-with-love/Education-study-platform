@@ -115,21 +115,31 @@ test('a repeated message makes one question.answered event', async () => {
 
 test('session.started is written once by each way of opening a session', async () => {
   const who = await register(), other = await register();
-  const room = await createRoom(who);
+  const hostRequest = crypto.randomUUID();
+  const room = await createRoom(who, undefined, { requestId: hostRequest });
   const events = async () => (await db.query(`SELECT session_id,user_id,payload FROM domain_events
     WHERE type='session.started' AND room_id=$1 ORDER BY id`, [room.id])).rows;
   const first = { session_id: room.activeSessionId, user_id: who.user.id, payload: {} };
-  await join(room.id, other);
+  const otherRequest = crypto.randomUUID();
+  await api.post('/api/rooms/' + room.id + '/join').set(other.auth).send({ requestId: otherRequest }).expect(200);
   expect(await events()).toEqual([first]);
-  for (const who2 of [other, who]) await leave(room.id, room.activeSessionId, who2);
+  await cancelPending(other, otherRequest);
+  await cancelPending(who, hostRequest);
   const next = await join(room.id, other);
   expect(await events()).toEqual([first, { session_id: next, user_id: other.user.id, payload: {} }]);
 });
 
+const cancelPending = (who: Awaited<ReturnType<typeof register>>, requestId: string) =>
+  api.delete('/api/library/entries/' + requestId).set(who.auth)
+    .expect(200, { ok: true, entry: { requestId, state: 'released' } });
+
 test('group_session_started: members but the starter and those inside, once in 60 minutes', async () => {
   const g = await groupRoom();
   const starter = await tab(g.owner), member = await tab(g.member), other = await tab(g.other);
-  const sessionId = await join(g.roomId, g.owner);
+  const start = async (requestId: string) =>
+    (await api.post('/api/rooms/' + g.roomId + '/join').set(g.owner.auth).send({ requestId }).expect(200)).body.sessionId;
+  const firstRequest = crypto.randomUUID();
+  const sessionId = await start(firstRequest);
   await settle(starter, member, other);
   const expected = shape({ type: 'group_session_started', actor: person(g.owner), group: g.group,
     room: { id: g.roomId, slug: str, title: 'Graph club' } });
@@ -138,15 +148,16 @@ test('group_session_started: members but the starter and those inside, once in 6
   expect(starter.got).toEqual([]);
 
   // A session that dropped and started again does not call everybody again.
-  await leave(g.roomId, sessionId, g.owner);
-  const next = await join(g.roomId, g.owner);
+  await cancelPending(g.owner, firstRequest);
+  const nextRequest = crypto.randomUUID();
+  const next = await start(nextRequest);
   expect(next).not.toBe(sessionId);
   await settle(member, other);
   await replay('session.started');
   expect(await types(g.member)).toEqual(['group_session_started']);
   await db.query("UPDATE notifications SET created_at=created_at-interval '61 minutes' WHERE user_id=ANY($1)",
     [[g.member.user.id, g.other.user.id]]);
-  await leave(g.roomId, next, g.owner);
+  await cancelPending(g.owner, nextRequest);
   await join(g.roomId, g.owner);
   await drain();
   expect(await types(g.member)).toEqual(['group_session_started', 'group_session_started']);

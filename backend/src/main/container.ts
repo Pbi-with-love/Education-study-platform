@@ -36,8 +36,11 @@ export function createContainer(config: typeof settings, stream?: DestinationStr
     if (passViewer || (isLurker && (room.visibility !== 'public' || room.preview_enabled === false)))
       throw new AppError('READ_ONLY');
     const active = await sessions.lockCurrentSession(roomId, tx);
-    if (!active || active !== sessionId || (!isLurker && !(await sessions.places(roomId, user.id, tx)).inside))
-      throw new AppError('NOT_IN_ROOM');
+    if (!active || active !== sessionId) throw new AppError('NOT_IN_ROOM');
+    if (!isLurker) {
+      const holdId = sessions.holdIdOf(socket);
+      if (!holdId || !await sessions.holdMatches(roomId, user.id, holdId, tx)) throw new AppError('NOT_IN_ROOM');
+    }
     const role = isLurker ? 'watch' : (await rooms.memberRoles([roomId], tx)).get(roomId)?.get(user.id);
     if (!role) throw new AppError('NOT_IN_ROOM');
     return { sessionId: active, role, revision: room.preview_revision ?? 0 };
@@ -61,6 +64,7 @@ export function createContainer(config: typeof settings, stream?: DestinationStr
     }
   }
   const identity = createIdentityModule({ logger, pool, config, ensureRedis, hallVersions: hall.preferenceVersions,
+    appearanceChanged: (id, tx) => sessions.appearanceChanged(id, tx),
     activeTopics: (ids, tx) => rooms.topicsByIds(ids, true, tx),
     account: {
       exporters: {
@@ -110,7 +114,11 @@ export function createContainer(config: typeof settings, stream?: DestinationStr
     reportedContent: (type, id, tx) => discussion.reportedContent(type, id, tx),
     sessions: {
       places: (id, userId, tx) => sessions.places(id, userId, tx),
-      startSession: (room, tx) => sessions.startSession(room, tx),
+      startSession: (...args) => sessions.startSession(...args),
+      prepareCreate: (...args) => sessions.prepareCreate(...args),
+      claim: (...args) => sessions.claim(...args),
+      entryConflicts: (...args) => sessions.entryConflicts(...args),
+      announce: (id, closed) => sessions.announce(id, closed),
       closeAttendance: (id, userId, tx) => sessions.closeAttendance(id, userId, tx),
       removeSockets: (id, userId, reason, result) => sessions.removeSockets(id, userId, reason, result),
       memberChanged: (id, userId) => sessions.memberChanged(id, userId),
@@ -129,6 +137,7 @@ export function createContainer(config: typeof settings, stream?: DestinationStr
     rooms,
     groups,
     publicProfiles: identity.publicProfiles,
+    looks: identity.seatedLooks,
     suspendedIds: identity.suspendedIds,
     roomQuestions: (id, userId) => discussion.roomQuestions(id, userId),
     questionCounts: (id) => discussion.questionCounts(id),
@@ -196,6 +205,7 @@ export function createContainer(config: typeof settings, stream?: DestinationStr
     sessionRoutes: sessions.sessionRoutes,
     roomRoutes: [rooms.roomRoutes, sessions.roomRoutes, discussion.roomRoutes],
     hallRoutes: identity.hallRoutes,
+    entryRoutes: sessions.entryRoutes,
     userRoutes: [identity.userRoutes, rooms.userRoutes, progress.userRoutes],
     topicRoutes: rooms.topicRoutes,
     publicShareRoutes: progress.publicShareRoutes,

@@ -12,18 +12,21 @@ async function blocked(kind: 'Lock' | 'advisory', count: number) {
 }
 async function room() {
   const owner = await register();
-  const created = await createRoom(owner);
+  const requestId = crypto.randomUUID();
+  const created = await createRoom(owner, undefined, { requestId });
   const ids = { roomId: created.id as string, sessionId: created.activeSessionId as string };
   const path = '/api/rooms/' + ids.roomId;
-  return { owner, ids, path };
+  const leaveOwner = () => api.delete('/api/library/entries/' + requestId).set(owner.auth).expect(200);
+  return { owner, ids, path, leaveOwner };
 }
 
 test.each([['the host stays', false], ['it is the last stay', true]])(
   'leave, stale job and kick on one stay at once close it once: %s', async (_, last) => {
-    const { owner, ids, path } = await room();
+    const { owner, ids, path, leaveOwner } = await room();
     const member = await register();
-    await api.post(path + '/join').set(member.auth).expect(200);
-    if (last) await api.post(path + '/leave').set(owner.auth).send(ids).expect(200);
+    const requestId = crypto.randomUUID();
+    await api.post(path + '/join').set(member.auth).send({ requestId }).expect(200);
+    if (last) await leaveOwner();
     await db.query(`UPDATE session_participants SET joined_at=joined_at-interval '5 minutes',
       last_seen_at=last_seen_at-interval '2 minutes' WHERE session_id=$1 AND user_id=$2`,
       [ids.sessionId, member.user.id]);
@@ -33,7 +36,7 @@ test.each([['the host stays', false], ['it is the last stay', true]])(
       await locker.query('BEGIN');
       await locker.query('SELECT id FROM study_rooms WHERE id=$1 FOR UPDATE', [ids.roomId]);
       actions = [
-        api.post(path + '/leave').set(member.auth).send(ids).expect(200).then((r) => r),
+        api.delete('/api/library/entries/' + requestId).set(member.auth).expect(200).then((r) => r),
         runJob('attendance'),
         api.patch(path + '/members/' + member.user.id).set(owner.auth).send({ action: 'kick' }).expect(200)
           .then((r) => r),
@@ -58,13 +61,13 @@ test.each([['the host stays', false], ['it is the last stay', true]])(
   });
 
 test('a recompute reads the stays only after it has the lock of the user', async () => {
-  const { owner, ids, path } = await room();
+  const { owner, ids, leaveOwner } = await room();
   await drain();
   const move = (minutes: number) => db.query(
     `UPDATE session_participants SET joined_at='2025-03-10T10:00Z'::timestamptz,
        last_seen_at='2025-03-10T10:00Z'::timestamptz+$2*interval '1 minute',
        left_at='2025-03-10T10:00Z'::timestamptz+$2*interval '1 minute' WHERE session_id=$1`, [ids.sessionId, minutes]);
-  await api.post(path + '/leave').set(owner.auth).send(ids).expect(200);
+  await leaveOwner();
   await move(10);
   // The leave event still says it joined today; this one recomputes from 2025.
   await db.query(`UPDATE domain_events SET payload=jsonb_set(payload,'{joinedAt}','"2025-03-10T10:00:00.000Z"')
