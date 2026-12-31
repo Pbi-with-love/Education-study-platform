@@ -191,6 +191,29 @@ test('cutover ranks legacy stays deterministically, enforces both unique keys, a
           VALUES ($1,$2,$3,now()-$4*interval '1 second',now()-$5*interval '1 second',$6,7)`,
         [stays[i], sessions[r], users[u], joined, seen, u === 2 ? 'host' : 'viewer']);
       }
+      const due = crypto.randomUUID();
+      await isolated.query(`INSERT INTO pomodoro_cycles
+        (id,room_id,session_id,started_by_user_id,cycle_type,duration_minutes,started_at,ends_at)
+        VALUES ($1,$2,$3,$4,'focus',1,now()-interval '90 seconds',now()-interval '30 seconds')`,
+      [due, rooms[2], sessions[2], users[3]]);
+      await isolated.query("INSERT INTO pomodoro_segments(cycle_id,started_at) VALUES ($1,now()-interval '90 seconds')", [due]);
+      // What the runtime writers would have recorded for the same stays, sessions and cycle.
+      const expectedEvents = async () => {
+        const at = (value: Date) => value.toISOString();
+        const left = (await isolated.query(`SELECT p.session_id,s.room_id,p.user_id,p.joined_at,p.left_at
+          FROM session_participants p JOIN room_sessions s ON s.id=p.session_id WHERE p.left_at IS NOT NULL`)).rows;
+        const ended = (await isolated.query('SELECT id,room_id,ended_at FROM room_sessions WHERE ended_at IS NOT NULL')).rows;
+        const cycle = (await isolated.query('SELECT * FROM pomodoro_cycles WHERE id=$1', [due])).rows[0];
+        expect(cycle).toMatchObject({ sync_status: 'completed', ended_at: cycle.ends_at });
+        return [
+          { type: 'focus.completed', room_id: rooms[2], session_id: sessions[2], user_id: null,
+            payload: { cycleId: due, startedAt: at(cycle.started_at), endedAt: at(cycle.ended_at) } },
+          ...left.map(row => ({ type: 'session.left', room_id: row.room_id, session_id: row.session_id,
+            user_id: row.user_id, payload: { joinedAt: at(row.joined_at), leftAt: at(row.left_at) } })),
+          ...ended.map(row => ({ type: 'session.ended', room_id: row.room_id, session_id: row.id, user_id: null,
+            payload: { endedAt: at(row.ended_at) } })),
+        ];
+      };
       const check = () => isolated.query(`SELECT id, left_at=last_seen_at AS closed_at_stamp,
         participation_role,focus_minutes FROM session_participants ORDER BY id`);
       let first: unknown;
@@ -207,6 +230,14 @@ test('cutover ranks legacy stays deterministically, enforces both unique keys, a
           expect(rows.find(row => row.id === stays[3]).participation_role).toBe('host');
           if (pass === 0) first = rows;
           else expect(rows).toEqual(first);
+          const events = (await isolated.query(
+            'SELECT type,room_id,session_id,user_id,payload FROM domain_events ORDER BY id')).rows;
+          const expected = await expectedEvents();
+          expect(expected.map(event => event.type).filter(type => type !== 'session.left'))
+            .toEqual(['focus.completed', 'session.ended']);
+          expect(events).toHaveLength(expected.length);
+          expect(events).toEqual(expect.arrayContaining(expected));
+          expect(events[0].type).toBe('focus.completed');
           const rejected = async (session: string, room: string, user: string, seat: number) => {
             await isolated.query('SAVEPOINT duplicate');
             try {
@@ -469,4 +500,99 @@ test('an appearance save and a host handover to the same seated account do not d
   } finally {
     await holder.end();
   }
+});
+
+test('a first seated join loses nothing that happens while it is being admitted', async () => {
+  const { room, hostTab } = await pair(3);
+  const late = await register();
+  await post(late, room.id).expect(200);
+  await hostTab.timeout(5000).emitWithAck('room:phase:set', { roomId: room.id, phase: 'DISCUSSION' });
+  const tab = await connect(late.token);
+  const chat = vi.fn(), timer = vi.fn(), snapshot = vi.fn();
+  tab.on('chat:new', chat).on('pomodoro:sync', timer).on('room:snapshot', snapshot);
+  const held = Promise.withResolvers<void>(), proceed = Promise.withResolvers<void>();
+  const original = pg.Client.prototype.query as (...args: unknown[]) => unknown;
+  let paused = false;
+  // Confirmation runs after the room state has been read.
+  const spy = vi.spyOn(pg.Client.prototype, 'query').mockImplementation(function (this: pg.Client, ...args: unknown[]) {
+    if (paused || !String(args[0]).includes("joined_at+interval '1 microsecond'")) {
+      return original.apply(this, args) as never;
+    }
+    paused = true;
+    held.resolve();
+    return proceed.promise.then(() => original.apply(this, args)) as never;
+  });
+  try {
+    const joining = sit(tab, room.id);
+    await held.promise;
+    const sessionId = room.activeSessionId;
+    expect(await hostTab.timeout(5000).emitWithAck('chat:send', { roomId: room.id, sessionId, body: 'during' }))
+      .toMatchObject({ ok: true });
+    expect(await hostTab.timeout(5000).emitWithAck('pomodoro:start', { roomId: room.id, sessionId }))
+      .toMatchObject({ ok: true });
+    expect(chat).not.toHaveBeenCalled(); // nothing before readiness
+    proceed.resolve();
+    const joined = await joining;
+    expect(joined).toMatchObject({ ok: true });
+    await tab.timeout(5000).emitWithAck('hall:sync', { scopes: [] });
+    const bodies = [...joined.data.messages, ...chat.mock.calls.map(call => call[0])].map(m => m.body);
+    expect(bodies).toContain('during');
+    expect(joined.data.timer ?? timer.mock.lastCall?.[0]).toMatchObject({ status: 'running' });
+    expect(snapshot).toHaveBeenCalledTimes(1);
+  } finally {
+    proceed.resolve();
+    spy.mockRestore();
+  }
+});
+
+test('a deferred leave is forgotten once another ready tab keeps the chair', async () => {
+  const { guest, room, hostTab, guestTab } = await pair();
+  const second = await connect(guest.token);
+  await sit(second, room.id);
+  expect(await leave(guestTab, room.id)).toEqual({ ok: true, data: { state: 'still_seated' } });
+  const dropped = seating(hostTab, value => value.seats.some(seat => !seat.connected));
+  second.disconnect();
+  await dropped;
+  // The reconnect aborts inside the grace period.
+  const again = await connect(guest.token);
+  const enrolled = Promise.withResolvers<Socket>(), proceed = Promise.withResolvers<void>();
+  const original = Socket.prototype.join;
+  const spy = vi.spyOn(Socket.prototype, 'join').mockImplementation(async function (this: Socket, rooms) {
+    if (this.id === again.id && rooms === room.id) {
+      enrolled.resolve(this);
+      await proceed.promise;
+    }
+    await original.call(this, rooms);
+  });
+  try {
+    again.emit('room:join', { roomId: room.id });
+    const server = await enrolled.promise;
+    const gone = new Promise(resolve => server.once('disconnect', resolve));
+    again.disconnect();
+    await gone;
+    proceed.resolve();
+    // The aborted join has been cleaned up; the restart drains its queued work.
+    await vi.waitFor(() => expect(server.data.roomId).toBeNull());
+    await restart();
+    expect((await stays(guest)).map(stay => stay.left_at)).toEqual([null]);
+  } finally {
+    proceed.resolve();
+    spy.mockRestore();
+  }
+});
+
+test('entry attempts keep a digest of the input, never the invite code or room text', async () => {
+  const who = await register(), owner = await register();
+  const hidden = await createRoom(owner, undefined, { visibility: 'private' });
+  const code = (await api.post(`/api/rooms/${hidden.id}/invites`).set(owner.auth).expect(201)).body.invite.code;
+  const requestId = crypto.randomUUID();
+  await post(who, hidden.id, { requestId, inviteCode: code }).expect(200);
+  await post(who, hidden.id, { requestId, inviteCode: code }).expect(200);
+  const maker = await register(), made = crypto.randomUUID();
+  const body = { title: 'Secret plans', description: 'Private notes', requestId: made };
+  await api.post('/api/rooms').set(maker.auth).send(body).expect(201);
+  await api.post('/api/rooms').set(maker.auth).send(body).expect(201);
+  const rows = (await db.query('SELECT input FROM room_entry_attempts WHERE request_id=ANY($1)', [[requestId, made]])).rows;
+  expect(rows).toHaveLength(2);
+  for (const { input } of rows) expect(input).toMatch(/^[0-9a-f]{64}$/);
 });
