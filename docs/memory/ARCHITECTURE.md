@@ -9,6 +9,10 @@ Identity owns hall_preferences (0032) and returns visibility and appearance toge
 
 Migration 0033 makes open attendance (`session_participants`, owned by sessions) the seat hold: one live hold per account and per room chair, enforced in PostgreSQL, with capacity checked by trigger. Sessions also owns room_entry_attempts (owned, cancellable entry requests) and room_seat_revisions. Rooms owns hall_table_placements (map version 1, anchors 1-8), kept by a trigger on study_rooms. Every entry path goes through one admission transaction. Public projections of seats and placements wait for 092.
 
+## R3 hall integration parts (088D1A/B/C)
+
+`frontend/src/features/hall-integration/` has two halves: `view/` (HallStage: the 3D scene with table tags, fed by props) and `state/` (useHallData: tables, friends, preferences and preview from HallService, REST and the live connection's `syncHall`, which sends `hall:sync`). The overlay, scene and avatar editor carry the matching look changes. No app route mounts it yet; 088D1 assembly is next.
+
 ## R3 hall overlay (088C)
 
 The standalone overlay in `frontend/src/features/hall-overlay/` supports discovery, friends, list and table preview. The fixture in `frontend/tests/fixtures/088C/` supplies mock state. Application wiring and live data remain pending.

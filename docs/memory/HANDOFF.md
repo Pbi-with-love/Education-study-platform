@@ -2,7 +2,7 @@
 **Update in place.** Replace outdated lines. Never prepend updates or logs. Keep this file within 60 lines and each merged item on one line.
 
 ## START HERE
-- Integration branch `Pbi-with-love/r1-foundation` in `../r3-lead-integration`. HEAD before this docs commit was `bb9db4f6`. Check current HEAD with `git rev-parse --short HEAD`.
+- Integration branch `Pbi-with-love/r1-foundation` in `../r3-lead-integration`. HEAD before this docs commit was `62165131`. Check current HEAD with `git rev-parse --short HEAD`.
 - **Workflow since 2026-12-31:** Opus leads, designs and reviews, Sonnet builds BE, Haiku verifies, Hydrogen builds FE. No Codex. See `CLAUDE.md`.
 - 091 is merged (`bb9db4f6`, reviewed `67401c15`). The full backend suite is RED after the merge: 54 tests in 33 files still fail on rerun. Fix before 092.
 - Worker worktrees come from the main repo, where `r1-foundation` is old. Use `--base-branch r3-step2-reviewed` after fast-forwarding it.
@@ -12,7 +12,7 @@
 
 ## Next in order
 1. 092: public placements and Friends locations, under the user decisions in HANDOFF.
-2. 088D1 merges only after a live check with 092.
+2. 088D1 assembly (mounts the merged 088D1A/B/C parts) is next; it merges only after a live check with 092.
 
 ## Operating rules
 - Follow `CLAUDE.md`. Serialize heavy commands with `HEAVY_ALONE=1 bash scripts/heavy.sh`. Use isolated local stores only.
@@ -34,13 +34,13 @@
 - 087A standalone call views.
 - 087B authoritative call count.
 - 087 LiveKit replaced mesh in the 2D room.
-- ERD covers migrations through 0031; 0032 and 0033 are missing.
 - 088A standalone Three.js reading hall.
 - 088B standalone avatar editor.
 - 088C standalone hall controls and table preview.
 - 089 shared hall schemas.
 - 090 migration 0032, avatar preferences, visibility and authenticated hall sync.
 - 091 migration 0033, one live seat per account.
+- 088D1A/B/C hall stage, data and look in the frontend; the hall is not yet reachable in the app.
 
 ## Later
 - Cap the replay buffer `missed` in `sessions/routes/socket.ts` and fail the join when exceeded. Clean up old `room_entry_attempts`.
