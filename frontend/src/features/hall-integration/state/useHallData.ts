@@ -183,10 +183,11 @@ export const useHallData: UseHallData = ({
       apply: (res: T) => void,
     ) => {
       if (!syncedRef.current || !connection.isConnected()) return;
-      voidScope(scope);
+      // Not voidScope: the expiry timer keeps running, so shown names still lapse if this read hangs.
+      abortsRef.current[scope]?.abort();
       const controller = new AbortController();
       abortsRef.current[scope] = controller;
-      const myGen = genRef.current[scope];
+      const myGen = ++genRef.current[scope];
       const startedAt = Date.now();
       try {
         const res = await request(controller.signal);
@@ -205,7 +206,7 @@ export const useHallData: UseHallData = ({
         failScope(scope, isHttp404(err) ? 'missing' : 'error');
       }
     },
-    [connection, failScope, freshMs, scheduleExpiry, voidScope],
+    [connection, failScope, freshMs, scheduleExpiry],
   );
 
   const showPreferences = useCallback((res: HallPreferences) => {
@@ -376,6 +377,8 @@ export const useHallData: UseHallData = ({
     return () => {
       offInvalidate();
       offConnection();
+      // Best effort: stops invalidations to a tab that no longer has a hall.
+      void connection.syncHall([]).catch(() => {});
       syncedRef.current = false;
       sentFriendsRef.current = false;
       epochRef.current = null;
