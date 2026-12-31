@@ -1,7 +1,7 @@
 import { WebhookReceiver } from 'livekit-server-sdk';
 import { AppError } from '../../../platform/appError.ts';
 
-const relevant = new Set(['participant_joined', 'track_published']);
+const relevant = new Set(['participant_joined', 'participant_left', 'track_published']);
 
 export type ReadNotice = (body: string, signature?: string) => Promise<string | undefined>;
 
