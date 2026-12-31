@@ -1,6 +1,10 @@
 # Architecture
 Owner: Opus. `shipper` updates it at Ship.
 
+## R3 hall preferences (090)
+
+Identity owns hall_preferences (0032) and returns visibility and appearance together. Authenticated hall:sync uses the existing socket pipeline even before room entry. Failed preference verification invalidates only the owner’s subscribed tabs. Room permissions remain separate.
+
 ## R3 hall overlay (088C)
 
 The standalone overlay in `frontend/src/features/hall-overlay/` supports discovery, friends, list and table preview. The fixture in `frontend/tests/fixtures/088C/` supplies mock state. Application wiring and live data remain pending.
