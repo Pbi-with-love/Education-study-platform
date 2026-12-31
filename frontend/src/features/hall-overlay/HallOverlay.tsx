@@ -408,7 +408,10 @@ export const HallOverlay: React.FC<HallOverlayProps> = ({
   React.useEffect(() => {
     if (!searchDropdownOpen) return;
     const handlePointerDown = (e: PointerEvent) => {
-      if (searchAreaRef.current && !searchAreaRef.current.contains(e.target as Node)) {
+      const target = e.target as Element;
+      // A filter's option list is portalled outside the search area.
+      if (target.closest?.('[data-radix-popper-content-wrapper]')) return;
+      if (searchAreaRef.current && !searchAreaRef.current.contains(target)) {
         setSearchDropdownOpen(false);
       }
     };
@@ -784,7 +787,9 @@ export const HallOverlay: React.FC<HallOverlayProps> = ({
                     )}
                     {studyPlanSlot ? (
                       <div onClick={(e) => {
-                        if ((e.target as HTMLElement).closest('button')) return;
+                        const target = e.target as HTMLElement;
+                        // The plan's own sheet is a portal: its clicks bubble here through React.
+                        if (!e.currentTarget.contains(target) || target.closest('button')) return;
                         openPanel('plan', e.currentTarget);
                       }}>
                         {studyPlanSlot}
