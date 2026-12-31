@@ -15,7 +15,7 @@ The standalone React scene in `frontend/src/features/hall/` loads Three.js r188 
 
 ## R3 room client (086)
 
-The room media client owns joining, source state and cleanup. The LiveKit adapter isolates SDK calls. The client stays inactive until 087 wires it into the room and removes mesh.
+The room media client owns joining, source state and cleanup. The LiveKit adapter isolates SDK calls. 087 connects this client to the 2D room on explicit join. Seated callers use separate LiveKit rooms for calls and screens. Watch receives only the call room. Chat, seats and timers continue independently during media outages.
 
 ## R3 media webhook (085C)
 

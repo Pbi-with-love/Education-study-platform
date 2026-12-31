@@ -1,12 +1,11 @@
 # Handover: what is left, in order
 Writer: the lead of the moment (Claude Opus or Astra). A new lead starts here. How to work: `docs/agents/astra-lead.md` (Codex flow) or `CLAUDE.md`.
 
-## START HERE · 2026-12-31 12:35 Helsinki
+## START HERE · 2026-12-31 12:39 Helsinki
 
-- 087 FE review PASS at `bac973a5`. **Wait for explicit user approval to merge.** The user accepted the temporary Retry issue for 087 only. After a LiveKit outage over 30 seconds, an early manual Retry can return `MEDIA_UNAVAILABLE` or grant access with the screen room missing. Retry again a few seconds later on the same tab. No fix required before merge. Spec 086 still stops automatic retries after 30 seconds.
+- 087 FE PASS at `bac973a5`, merged as 210f03cb. ERD c1f9f8c6 merged as f9f418c4 (50 tables through 0031). The user accepted the temporary Retry issue for 087 only. After a LiveKit outage over 30 seconds, an early manual Retry can return `MEDIA_UNAVAILABLE` or grant access with the screen room missing. Retry again a few seconds later on the same tab. No fix required before merge. Spec 086 still stops automatic retries after 30 seconds.
 - Later (backend) — finish removing stale call rooms and confirm both replacement rooms are ready before admitting callers again. Evidence in /private/tmp/sol087-retry-diagnosis.MMawq4/report.md.
-- Do not start 088D or any new spec until the user approves.
-- Merge the pending ERD update from `claude-erd-r3` at `c1f9f8c6` (50 tables through migration 0031) together with 087 only when the user gives the go-ahead.
+- User approved the sequence. Run combined suites on r3-lead-reviewed first. Application matches live-tested tree 3e4f12b4 exactly. All four ERD outputs agree on 50 names, local regeneration pending (initdb shmget denied). Then prepare backend contracts for mapping, seating, avatar persistence and Friends privacy, followed by 088D integration and end-to-end live checks. No push. Orca run_d6e52568640b lead term_c5b473d6-e60c-44e1-9271-98061ca1a1c3.
 - Disk cleanup removed `node_modules` from 74 completed worktrees. Run `npm install` in an affected worktree only when reusing it.
 - Local Chromium and LiveKit 1.14.1 showed Retry after 30.2 seconds. In three runs LiveKit listed zero rooms while the backend still tracked two rooms and four participant rows. Both callers were refused before signaling. In a repeat at epoch 2, both grants succeeded but only the main room existed. Screen attachment failed, the count dropped from 2 to 0 and both grants were revoked. At epoch 3 the member followed media:rejoin and the host clicked Retry again. Both original tabs recovered without reload or reseating, with the timer running, devices off and no new capture. Both republished audio and video successfully. The exact provider close reason was unobserved.
 

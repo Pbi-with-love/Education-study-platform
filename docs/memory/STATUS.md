@@ -2,11 +2,11 @@
 
 Topic: Education Online
 
-## Current R3 status · 2026-12-31 12:35 Helsinki
+## Current R3 status · 2026-12-31 12:39 Helsinki
 
-- 087 FE review PASS at `bac973a5`. **Wait for explicit user approval to merge.** The user accepted the temporary Retry issue for 087 only. After a LiveKit outage over 30 seconds, an early manual Retry can return `MEDIA_UNAVAILABLE` or grant access with the screen room missing. Retry again a few seconds later on the same tab. No fix required before merge. Spec 086 still stops automatic retries after 30 seconds.
+- 087 FE PASS at `bac973a5`, merged as 210f03cb. ERD c1f9f8c6 merged as f9f418c4 (50 tables through 0031). The user accepted the temporary Retry issue for 087 only. After a LiveKit outage over 30 seconds, an early manual Retry can return `MEDIA_UNAVAILABLE` or grant access with the screen room missing. Retry again a few seconds later on the same tab. No fix required before merge. Spec 086 still stops automatic retries after 30 seconds.
 - Later (backend) — finish removing stale call rooms and confirm both replacement rooms are ready before admitting callers again. Evidence in /private/tmp/sol087-retry-diagnosis.MMawq4/report.md.
-- Do not start 088D or any new spec until the user approves.
+- User approved the sequence. Run combined suites on r3-lead-reviewed first. Application matches live-tested tree 3e4f12b4 exactly. All four ERD outputs agree on 50 names, local regeneration pending (initdb shmget denied). Then prepare backend contracts for mapping, seating, avatar persistence and Friends privacy, followed by 088D integration and end-to-end live checks. No push. Orca run_d6e52568640b lead term_c5b473d6-e60c-44e1-9271-98061ca1a1c3.
 
 ### Prior verification history
 
