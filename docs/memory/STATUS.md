@@ -4,7 +4,7 @@
 ## START HERE
 - Integration branch `Pbi-with-love/r1-foundation` in `../r3-lead-integration`. HEAD before this docs commit was `bb9db4f6`. Check current HEAD with `git rev-parse --short HEAD`.
 - 091 is merged (`bb9db4f6`, reviewed `67401c15`). The full backend suite is RED after the merge: 54 tests in 33 files still fail on rerun. Fix before 092.
-- **Stop after 091.** This applies across account changes and overrides earlier instructions to continue automatically.
+- **092 follows 091** (user, 2026-12-31; replaces "Stop after 091"), once the full backend suite is green after the merge of 091 (worker 091r-be-suite-green).
 
 ## Next in order
 1. 092: public placements and Friends locations, under the user decisions in HANDOFF.
