@@ -28,11 +28,15 @@ import {
 } from './movement';
 import { DEFAULT_HALL_LAYOUT, DEFAULT_LOCAL_AVATAR } from './sampleLayout';
 import type {
+  HallAvatarAppearance,
+  HallFrameProjection,
   HallPhase,
   HallRuntime,
   HallRuntimeModule,
+  HallSceneController,
   HallSceneHandle,
   HallSceneProps,
+  HallSeatedPerson,
   SceneLifecycle,
 } from './types';
 
@@ -81,6 +85,9 @@ export function HallScene({
   onExit2D,
   onPhaseChange,
   onDebugHandle,
+  onController,
+  onStageKeyAction,
+  onSlowDevice,
   runtimeLoader,
   className = '',
 }: HallSceneProps) {
@@ -99,6 +106,12 @@ export function HallScene({
   onPhaseChangeRef.current = onPhaseChange;
   const onDebugHandleRef = useRef(onDebugHandle);
   onDebugHandleRef.current = onDebugHandle;
+  const onControllerRef = useRef(onController);
+  onControllerRef.current = onController;
+  const onStageKeyActionRef = useRef(onStageKeyAction);
+  onStageKeyActionRef.current = onStageKeyAction;
+  const onSlowDeviceRef = useRef(onSlowDevice);
+  onSlowDeviceRef.current = onSlowDevice;
 
   const [phase, setPhase] = useState<HallPhase>('loading');
   const [retryCount, setRetryCount] = useState(0);
@@ -259,6 +272,7 @@ export function HallScene({
           assetBaseUrl,
           reducedMotion: isReducedMotionRef.current,
           signal: abortController.signal,
+          onSlowDevice: () => onSlowDeviceRef.current?.(),
           onPhaseChange: (nextPhase, errorMessage) => {
             if (unmounted || !lifecycle.isCurrent(token)) return;
             if (nextPhase === 'context-lost') {
@@ -293,6 +307,26 @@ export function HallScene({
           projectFloorPoint: (x: number, y: number) => rt.projectFloorPoint(x, y),
         };
         onDebugHandleRef.current?.(debugHandle);
+
+        const controller: HallSceneController = {
+          turn: (dir) => {
+            const step = dir === 'left' ? TURN_BUTTON_STEP : dir === 'right' ? -TURN_BUTTON_STEP : dir;
+            rt.turn(step);
+          },
+          recenter: () => rt.recenter(),
+          setJoystick: (x, y) => rt.setJoystick(x, y),
+          clearInput: (clearRoute) => rt.clearInput(clearRoute),
+          pause: () => rt.pause(),
+          resume: () => rt.resume(),
+          setTables: (tablesMap: Record<string, string | null>) => rt.setTables?.(tablesMap),
+          setAvatar: (nextAvatar: HallAvatarAppearance) => rt.setAvatar?.(nextAvatar),
+          setSeated: (seated: readonly HallSeatedPerson[]) => rt.setSeated?.(seated),
+          goToTable: (anchorId: string) => rt.goToTable?.(anchorId),
+          onFrame: (cb: ((projection: HallFrameProjection) => void) | null) => rt.onFrame?.(cb),
+          onTablePick: (cb: ((anchorId: string) => void) | null) => rt.onTablePick?.(cb),
+          onNearestChange: (cb: ((anchorId: string | null) => void) | null) => rt.onNearestChange?.(cb),
+        };
+        onControllerRef.current?.(controller);
 
         const lost = contextLostDuringLoad || rt.getSnapshot().phase === 'context-lost';
         if (lost) {
@@ -353,6 +387,7 @@ export function HallScene({
         activeRuntimeRef.current = null;
       }
       onDebugHandleRef.current?.(null);
+      onControllerRef.current?.(null);
     };
   }, [layout, avatar, assetBaseUrl, runtimeLoader, retryCount, reportPhase, cancelActiveGestures]);
 
@@ -379,7 +414,7 @@ export function HallScene({
 
   const handleStageKeyDown = useCallback(
     (e: React.KeyboardEvent<HTMLDivElement>) => {
-      if (phase !== 'ready' || viewSheetOpen) return;
+      if (viewSheetOpen) return;
       if (e.metaKey || e.ctrlKey || e.altKey) return;
 
       const target = e.target as HTMLElement | null;
@@ -393,6 +428,20 @@ export function HallScene({
       ) {
         return;
       }
+
+      if (e.key === '/') {
+        e.preventDefault();
+        onStageKeyActionRef.current?.('search');
+        return;
+      }
+
+      if (e.code === 'KeyE' || e.key === 'e' || e.key === 'E') {
+        e.preventDefault();
+        onStageKeyActionRef.current?.('preview');
+        return;
+      }
+
+      if (phase !== 'ready') return;
 
       const rt = activeRuntimeRef.current;
       if (!rt) return;
@@ -483,7 +532,12 @@ export function HallScene({
       if (!drag || drag.id !== e.pointerId) return;
 
       if (!drag.dragging) {
-        activeRuntimeRef.current?.walkToClientPoint(e.clientX, e.clientY);
+        const rt = activeRuntimeRef.current;
+        if (rt?.handleCanvasTap) {
+          rt.handleCanvasTap(e.clientX, e.clientY);
+        } else {
+          rt?.walkToClientPoint(e.clientX, e.clientY);
+        }
       }
     },
     [phase, viewSheetOpen],
@@ -566,7 +620,7 @@ export function HallScene({
   return (
     <div
       ref={containerRef}
-      className={`relative size-full overflow-hidden bg-surface select-none ${className}`}
+      className={`relative isolate z-0 size-full overflow-hidden bg-surface select-none ${className}`}
     >
       {/* List view exit must precede the 3D stage in DOM/Tab order (WCAG 2.2 AA Focus Not Obscured). */}
       {showReadyHud && !isCompact && (
@@ -758,7 +812,7 @@ export function HallScene({
       )}
 
       {/* Loading overlay */}
-      {phase === 'loading' && (
+      {phase === 'loading' && !hideControls && (
         <div className="absolute inset-0 z-30 flex items-center justify-center bg-scrim p-4">
           <Card
             role="status"
@@ -777,7 +831,7 @@ export function HallScene({
       )}
 
       {/* Error / context-lost / unsupported overlay */}
-      {(phase === 'error' || phase === 'context-lost' || phase === 'unsupported') && (
+      {(phase === 'error' || phase === 'context-lost' || phase === 'unsupported') && !hideControls && (
         <div className="absolute inset-0 z-30 flex items-center justify-center bg-scrim p-4">
           <Card role="alert" className="flex w-full max-w-md flex-col items-start gap-4">
             <div className="inline-flex items-center gap-2 rounded-xl bg-danger-tint px-3 py-2 text-sm font-bold text-danger">

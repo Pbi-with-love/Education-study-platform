@@ -39,10 +39,25 @@ function isEditableElement(target: EventTarget | null): boolean {
   );
 }
 
-const DEFAULT_STUDY_PLAN: readonly HallStudyPlanItem[] = [
-  { id: 'plan-1', text: 'Finish reading passage 1', done: false },
-  { id: 'plan-2', text: 'Review 20 vocabulary cards', done: true },
-];
+const DEFAULT_STUDY_PLAN: readonly HallStudyPlanItem[] = [];
+
+function formatTagPeople(
+  seats: readonly { seatId: string; name: string | null }[] | null | undefined,
+  maxCapacity: number,
+): string | null {
+  if (seats === undefined) return null;
+  if (seats === null) return 'Updating…';
+  if (seats.length === 0) return `No one here yet · up to ${maxCapacity}`;
+  const named = seats.map((s) => s.name).filter((n): n is string => Boolean(n && n.trim()));
+  const unnamedCount = seats.length - named.length;
+  if (named.length === 0) {
+    return `${unnamedCount} ${unnamedCount === 1 ? 'person' : 'people'}`;
+  }
+  if (unnamedCount === 0) {
+    return named.join(', ');
+  }
+  return `${named.join(', ')}, and ${unnamedCount} ${unnamedCount === 1 ? 'other' : 'others'}`;
+}
 
 type PanelTrigger = HTMLElement | 'preview' | 'view';
 
@@ -99,16 +114,72 @@ export const HallOverlay: React.FC<HallOverlayProps> = ({
   onTableQueryChange,
   onSubjectFilterChange,
   onFriendQueryChange,
+  quickStudySlot,
+  studyPlanSlot,
+  filtersSlot,
+  trendingSlot,
+  pagerSlot,
+  notificationsSlot,
+  rejoinSlot,
+  navItems,
+  onNavigateItem,
+  tagRef,
+  keyboard = 'window',
+  sharedWalking = false,
+  selectedTableSeats,
+  chipTables,
+  setChipRef,
+  online = true,
+  roomsStatus = 'ready',
+  friendsStatus,
+  prefsStatus,
+  entryNote,
+  onClearFilters,
+  onCreateRoom,
+  onOpenRoomPage,
+  searchInputRef: externalSearchInputRef,
+  searchDropdownOpen: controlledSearchDropdownOpen,
+  onSearchDropdownOpenChange,
+  onSearchScopeChange,
+  hasFilters = false,
+  sceneStatusOverlay,
+  stageRef,
 }) => {
+  const rootRef = React.useRef<HTMLDivElement | null>(null);
   const [detectedLayout, setDetectedLayout] = React.useState<HallLayout>(() => {
     if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
       return window.matchMedia('(min-width: 1024px)').matches ? 'desktop' : 'phone';
     }
     return 'desktop';
   });
+  const [isShortHeight, setIsShortHeight] = React.useState<boolean>(() =>
+    typeof window !== 'undefined' ? window.innerHeight < 640 : false,
+  );
 
   React.useEffect(() => {
-    if (layout || typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+    if (layout) return;
+    const syncFromMedia = () => {
+      if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
+        setDetectedLayout(window.matchMedia('(min-width: 1024px)').matches ? 'desktop' : 'phone');
+      }
+    };
+    const el = rootRef.current;
+    if (el && typeof ResizeObserver !== 'undefined') {
+      const update = (w: number, h: number) => {
+        if (w > 0) setDetectedLayout(w >= 1024 ? 'desktop' : 'phone');
+        else syncFromMedia();
+        if (h > 0) setIsShortHeight(h < 640);
+      };
+      const rect = el.getBoundingClientRect();
+      update(rect.width, rect.height);
+      const observer = new ResizeObserver((entries) => {
+        const entry = entries[0];
+        if (entry) update(entry.contentRect.width, entry.contentRect.height);
+      });
+      observer.observe(el);
+      return () => observer.disconnect();
+    }
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
       return;
     }
     const mq = window.matchMedia('(min-width: 1024px)');
@@ -116,7 +187,7 @@ export const HallOverlay: React.FC<HallOverlayProps> = ({
     update();
     mq.addEventListener('change', update);
     return () => mq.removeEventListener('change', update);
-  }, [layout]);
+  });
 
   const effectiveLayout = layout ?? detectedLayout;
   const isDesktop = effectiveLayout === 'desktop';
@@ -128,8 +199,32 @@ export const HallOverlay: React.FC<HallOverlayProps> = ({
   const [internalPlanItems, setInternalPlanItems] = React.useState<readonly HallStudyPlanItem[]>(
     DEFAULT_STUDY_PLAN,
   );
-  const [searchScope, setSearchScope] = React.useState<HallSearchScope>('tables');
-  const [searchDropdownOpen, setSearchDropdownOpen] = React.useState(false);
+  const [searchScope, setSearchScopeState] = React.useState<HallSearchScope>('tables');
+  const [internalSearchDropdownOpen, setInternalSearchDropdownOpen] = React.useState(false);
+  const [searchInputFocused, setSearchInputFocused] = React.useState(false);
+
+  const searchDropdownOpen =
+    controlledSearchDropdownOpen !== undefined
+      ? controlledSearchDropdownOpen
+      : internalSearchDropdownOpen;
+
+  const setSearchDropdownOpen = React.useCallback(
+    (open: boolean) => {
+      if (controlledSearchDropdownOpen === undefined) {
+        setInternalSearchDropdownOpen(open);
+      }
+      onSearchDropdownOpenChange?.(open);
+    },
+    [controlledSearchDropdownOpen, onSearchDropdownOpenChange],
+  );
+
+  const setSearchScope = React.useCallback(
+    (scope: HallSearchScope) => {
+      setSearchScopeState(scope);
+      onSearchScopeChange?.(scope);
+    },
+    [onSearchScopeChange],
+  );
 
   const tableQuery = controlledTableQuery ?? internalTableQuery;
   const subjectFilter = controlledSubjectFilter ?? internalSubjectFilter;
@@ -139,7 +234,8 @@ export const HallOverlay: React.FC<HallOverlayProps> = ({
 
   const hallSearchId = React.useId();
   const searchResultsId = React.useId();
-  const hallSearchInputRef = React.useRef<HTMLInputElement | null>(null);
+  const internalSearchInputRef = React.useRef<HTMLInputElement | null>(null);
+  const hallSearchInputRef = externalSearchInputRef ?? internalSearchInputRef;
   const searchAreaRef = React.useRef<HTMLDivElement | null>(null);
   const triggerRef = React.useRef<PanelTrigger | null>(null);
   const previewButtonRef = React.useRef<HTMLButtonElement | null>(null);
@@ -226,10 +322,10 @@ export const HallOverlay: React.FC<HallOverlayProps> = ({
   );
 
   const subjects = React.useMemo(() => {
-    const base = ['All', 'Languages', 'Any subject'];
-    const seen = new Set(base.map((s) => s.toLowerCase()));
+    const base = ['All'];
+    const seen = new Set(['all']);
     for (const table of dedupedTables) {
-      if (!seen.has(table.subject.toLowerCase())) {
+      if (table.subject && !seen.has(table.subject.toLowerCase())) {
         seen.add(table.subject.toLowerCase());
         base.push(table.subject);
       }
@@ -274,6 +370,8 @@ export const HallOverlay: React.FC<HallOverlayProps> = ({
         return;
       }
 
+      if (keyboard === 'stage') return;
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
       if (isEditableElement(e.target)) return;
 
       if (e.key === '/') {
@@ -293,7 +391,16 @@ export const HallOverlay: React.FC<HallOverlayProps> = ({
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [activePanel, handlePreviewRequest, searchDropdownOpen, selectedRoomId, view]);
+  }, [
+    activePanel,
+    handlePreviewRequest,
+    hallSearchInputRef,
+    keyboard,
+    searchDropdownOpen,
+    selectedRoomId,
+    setSearchDropdownOpen,
+    view,
+  ]);
 
   React.useEffect(() => {
     if (!searchDropdownOpen) return;
@@ -363,10 +470,8 @@ export const HallOverlay: React.FC<HallOverlayProps> = ({
   const handleClearTableFilters = React.useCallback(() => {
     setTableQuery('');
     setSubjectFilter('All');
-  }, [setSubjectFilter, setTableQuery]);
-
-  const hidePrimaryOnDesktop =
-    isDesktop && (activePanel === 'preview' || activePanel === 'avatar');
+    onClearFilters?.();
+  }, [onClearFilters, setSubjectFilter, setTableQuery]);
 
   const activeSearchValue = searchScope === 'tables' ? tableQuery : friendQuery;
   const handleSearchInputChange = (next: string) => {
@@ -378,8 +483,27 @@ export const HallOverlay: React.FC<HallOverlayProps> = ({
     }
   };
 
+  const setMergedStageRef = React.useCallback(
+    (node: HTMLDivElement | null) => {
+      stageFallbackRef.current = node;
+      if (typeof stageRef === 'function') {
+        stageRef(node);
+      } else if (stageRef && 'current' in stageRef) {
+        (stageRef as React.MutableRefObject<HTMLDivElement | null>).current = node;
+      }
+    },
+    [stageRef],
+  );
+
+  const tagPeopleLine = selectedTable
+    ? formatTagPeople(selectedTableSeats, selectedTable.maxCapacity)
+    : null;
+
+  const hideBottomForSoftKeyboard = !isDesktop && searchInputFocused;
+
   return (
     <div
+      ref={rootRef}
       data-reduced-motion={reducedMotion ? 'true' : 'false'}
       data-view={view}
       className="relative min-h-dvh w-full bg-surface text-fg"
@@ -405,14 +529,34 @@ export const HallOverlay: React.FC<HallOverlayProps> = ({
         />
       ) : (
         <div
-          ref={stageFallbackRef}
+          ref={setMergedStageRef}
           tabIndex={-1}
+          aria-label="Reading hall"
           className="relative h-dvh w-full overflow-hidden outline-none"
         >
           <div className="absolute inset-0">{sceneSlot}</div>
 
+          {sceneStatusOverlay}
+
+          {/* Table name chips on desktop (>= 1024px) */}
+          {isDesktop &&
+            activePanel === null &&
+            chipTables?.slice(0, 4).map((table) => (
+              <button
+                key={table.roomId}
+                ref={(el) => setChipRef?.(table.roomId, el)}
+                type="button"
+                tabIndex={-1}
+                aria-hidden="true"
+                onClick={() => handlePreviewRequest(table.roomId)}
+                className="pointer-events-auto absolute top-0 left-0 z-10 max-w-44 truncate rounded-full border border-line bg-surface-1 px-3 py-1 text-sm font-bold text-fg enabled:hover:bg-surface-2"
+              >
+                {table.title}
+              </button>
+            ))}
+
           {/* Selected table tag over scene */}
-          {selectedTable && activePanel === null && (() => {
+          {selectedTable && activePanel === null && !hideBottomForSoftKeyboard && (() => {
             const x = clampAnchorPct(selectedTable.anchor?.xPct ?? 20, 12, 82);
             const y = clampAnchorPct(selectedTable.anchor?.yPct ?? 40, 22, 70);
             const phoneEdgeClass =
@@ -421,18 +565,23 @@ export const HallOverlay: React.FC<HallOverlayProps> = ({
                 : x > 65
                   ? 'right-4'
                   : 'left-1/2 -translate-x-1/2';
-            const tagStyle: React.CSSProperties = isDesktop
-              ? { left: `${x}%`, top: `${y}%` }
-              : { top: `${clampAnchorPct(y, 42, 62)}%` };
+            const tagStyle: React.CSSProperties = tagRef
+              ? { top: 0, left: 0 }
+              : isDesktop
+                ? { left: `${x}%`, top: `${y}%` }
+                : { top: `${clampAnchorPct(y, 42, 62)}%` };
 
             return (
               <div
+                ref={tagRef}
                 style={tagStyle}
                 className={cn(
                   'pointer-events-auto absolute z-10 max-w-xs rounded-2xl border border-line bg-surface-1 p-3 text-fg',
-                  isDesktop
-                    ? '-translate-x-1/2 -translate-y-1/2'
-                    : cn('-translate-y-1/2', phoneEdgeClass),
+                  tagRef
+                    ? ''
+                    : isDesktop
+                      ? '-translate-x-1/2 -translate-y-1/2'
+                      : cn('-translate-y-1/2', phoneEdgeClass),
                 )}
               >
                 <p
@@ -441,15 +590,18 @@ export const HallOverlay: React.FC<HallOverlayProps> = ({
                 >
                   {selectedTable.title}
                 </p>
-                <p className="mt-1 text-xs text-fg-muted tabular-nums">
+                <p className="mt-1 text-sm text-fg-muted tabular-nums">
                   {formatOccupancy(selectedTable.onlineCount, selectedTable.maxCapacity)}
                 </p>
+                {tagPeopleLine && (
+                  <p className="mt-1 text-sm text-fg-muted break-words">{tagPeopleLine}</p>
+                )}
                 {selectedFriend &&
                   selectedFriendPermittedTable &&
                   selectedFriendPermittedTable.roomId === selectedTable.roomId && (
                     <p
                       data-testid="hall-selected-friend-tag"
-                      className="mt-1 text-xs font-bold text-accent"
+                      className="mt-1 text-sm font-bold text-accent"
                     >
                       {selectedFriend.displayName}
                     </p>
@@ -475,6 +627,7 @@ export const HallOverlay: React.FC<HallOverlayProps> = ({
           {selectedFriend &&
             selectedFriendPermittedTable &&
             activePanel === null &&
+            !hideBottomForSoftKeyboard &&
             selectedFriendPermittedTable.roomId !== selectedTable?.roomId && (
               <div
                 data-testid="hall-selected-friend-tag"
@@ -482,20 +635,27 @@ export const HallOverlay: React.FC<HallOverlayProps> = ({
                   left: `${clampAnchorPct(selectedFriendSceneTable?.anchor?.xPct ?? 50, 12, 82)}%`,
                   top: `${clampAnchorPct(selectedFriendSceneTable?.anchor?.yPct ?? 45, 22, 70)}%`,
                 }}
-                className="pointer-events-auto absolute z-10 -translate-x-1/2 -translate-y-1/2 rounded-full border border-line bg-surface-1 px-3 py-1 text-xs font-bold text-accent"
+                className="pointer-events-auto absolute z-10 -translate-x-1/2 -translate-y-1/2 rounded-full border border-line bg-surface-1 px-3 py-1 text-sm font-bold text-accent"
               >
                 {selectedFriend.displayName}
               </div>
             )}
 
           {/* Top HUD */}
-          <div className="pointer-events-none absolute inset-x-0 top-0 z-20 p-3 md:p-4 flex flex-col gap-2">
+          <div
+            style={{
+              paddingTop: 'max(0.75rem, env(safe-area-inset-top))',
+              paddingLeft: 'max(0.75rem, env(safe-area-inset-left))',
+              paddingRight: 'max(0.75rem, env(safe-area-inset-right))',
+            }}
+            className="pointer-events-none absolute inset-x-0 top-0 z-20 md:p-6 flex flex-col gap-2"
+          >
             {isDesktop ? (
               <div className="grid grid-cols-[1fr_minmax(320px,440px)_1fr] items-start gap-4">
                 <button
                   type="button"
                   onClick={(e) => openPanel('nav', e.currentTarget)}
-                  className="pointer-events-auto justify-self-start inline-flex min-h-11 items-center gap-2 rounded-2xl border border-line bg-surface-1 px-3 py-2 text-base font-bold text-fg enabled:hover:bg-surface-2"
+                  className="pointer-events-auto justify-self-start inline-flex min-h-12 items-center gap-2 rounded-2xl border border-line bg-surface-1 px-3 py-2 text-base font-bold text-fg enabled:hover:bg-surface-2"
                 >
                   <span
                     data-gradient="mark"
@@ -531,7 +691,11 @@ export const HallOverlay: React.FC<HallOverlayProps> = ({
                           aria-expanded={searchDropdownOpen}
                           aria-controls={searchDropdownOpen ? searchResultsId : undefined}
                           value={activeSearchValue}
-                          onFocus={() => setSearchDropdownOpen(true)}
+                          onFocus={() => {
+                            setSearchInputFocused(true);
+                            setSearchDropdownOpen(true);
+                          }}
+                          onBlur={() => setSearchInputFocused(false)}
                           onClick={() => setSearchDropdownOpen(true)}
                           onChange={(e) => handleSearchInputChange(e.target.value)}
                           placeholder="Find a table or friend"
@@ -539,7 +703,7 @@ export const HallOverlay: React.FC<HallOverlayProps> = ({
                         />
                         <kbd
                           aria-hidden="true"
-                          className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 rounded-lg border border-line bg-surface-1 px-2 py-1 text-xs text-fg-muted"
+                          className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 rounded-lg border border-line bg-surface-1 px-2 py-1 text-sm text-fg-muted"
                         >
                           /
                         </kbd>
@@ -554,12 +718,21 @@ export const HallOverlay: React.FC<HallOverlayProps> = ({
                         tableQuery={tableQuery}
                         friendQuery={friendQuery}
                         onClearSearch={() => handleSearchInputChange('')}
+                        onClearFilters={handleClearTableFilters}
                         filteredTables={filteredTables}
                         filteredFriends={filteredFriends}
                         tableDiscovery={tableDiscovery}
                         friendDiscovery={friendDiscovery}
+                        filtersSlot={filtersSlot}
+                        trendingSlot={trendingSlot}
+                        pagerSlot={pagerSlot}
+                        hasFilters={hasFilters}
+                        online={online}
+                        friendsStatus={friendsStatus}
+                        useTabRoles={keyboard === 'stage'}
                         onRetryTables={onRetryTables}
                         onRetryFriends={onRetryFriends}
+                        onFindStudyBuddies={onFindStudyBuddies}
                         onSelectTable={(roomId) => {
                           setSearchDropdownOpen(false);
                           handlePreviewRequest(roomId);
@@ -576,11 +749,20 @@ export const HallOverlay: React.FC<HallOverlayProps> = ({
                     )}
                   </div>
 
-                  {!hidePrimaryOnDesktop && (
-                    <div className="pointer-events-auto flex items-center gap-2">
-                      <Button type="button" variant="default" onClick={onQuickStudy}>
+                  <div className="pointer-events-auto flex items-center gap-2">
+                    {quickStudySlot ?? (
+                      <Button type="button" variant="secondary" onClick={onQuickStudy}>
                         Quick study
                       </Button>
+                    )}
+                    {studyPlanSlot ? (
+                      <div onClick={(e) => {
+                        if ((e.target as HTMLElement).closest('button')) return;
+                        openPanel('plan', e.currentTarget);
+                      }}>
+                        {studyPlanSlot}
+                      </div>
+                    ) : (
                       <Button
                         type="button"
                         variant="secondary"
@@ -588,11 +770,12 @@ export const HallOverlay: React.FC<HallOverlayProps> = ({
                       >
                         My study plan
                       </Button>
-                    </div>
-                  )}
+                    )}
+                  </div>
                 </div>
 
                 <div className="pointer-events-auto justify-self-end flex items-center gap-2">
+                  {notificationsSlot}
                   <Button
                     type="button"
                     variant="secondary"
@@ -601,14 +784,16 @@ export const HallOverlay: React.FC<HallOverlayProps> = ({
                     <Users className="size-4" aria-hidden="true" />
                     <span>Friends</span>
                   </Button>
-                  <button
-                    type="button"
-                    aria-label="Your avatar"
-                    onClick={(e) => openPanel('avatar', e.currentTarget)}
-                    className="inline-flex size-12 items-center justify-center rounded-full border-2 border-primary bg-surface-2 text-base font-bold text-fg enabled:hover:bg-surface-2-hover"
-                  >
-                    {getAvatarInitials(selfLabel)}
-                  </button>
+                  {prefsStatus !== 'missing' && (
+                    <button
+                      type="button"
+                      aria-label="Your avatar"
+                      onClick={(e) => openPanel('avatar', e.currentTarget)}
+                      className="inline-flex size-12 items-center justify-center rounded-full border-2 border-primary bg-surface-2 text-base font-bold text-fg enabled:hover:bg-surface-2-hover"
+                    >
+                      {getAvatarInitials(selfLabel)}
+                    </button>
+                  )}
                 </div>
               </div>
             ) : (
@@ -617,7 +802,7 @@ export const HallOverlay: React.FC<HallOverlayProps> = ({
                   <button
                     type="button"
                     onClick={(e) => openPanel('nav', e.currentTarget)}
-                    className="pointer-events-auto inline-flex min-h-11 items-center gap-2 rounded-2xl border border-line bg-surface-1 px-3 py-2 text-base font-bold text-fg enabled:hover:bg-surface-2"
+                    className="pointer-events-auto inline-flex min-h-12 items-center gap-2 rounded-2xl border border-line bg-surface-1 px-3 py-2 text-base font-bold text-fg enabled:hover:bg-surface-2"
                   >
                     <span
                       data-gradient="mark"
@@ -630,22 +815,26 @@ export const HallOverlay: React.FC<HallOverlayProps> = ({
                   </button>
 
                   <div className="pointer-events-auto flex items-center gap-2">
+                    {notificationsSlot}
                     <Button
                       type="button"
                       variant="secondary"
+                      aria-label="Friends"
                       onClick={(e) => openPanel('friends', e.currentTarget)}
                     >
                       <Users className="size-4" aria-hidden="true" />
-                      <span>Friends</span>
+                      <span className="max-[420px]:sr-only">Friends</span>
                     </Button>
-                    <button
-                      type="button"
-                      aria-label="Your avatar"
-                      onClick={(e) => openPanel('avatar', e.currentTarget)}
-                      className="inline-flex size-11 items-center justify-center rounded-full border-2 border-primary bg-surface-2 text-sm font-bold text-fg enabled:hover:bg-surface-2-hover"
-                    >
-                      {getAvatarInitials(selfLabel)}
-                    </button>
+                    {prefsStatus !== 'missing' && (
+                      <button
+                        type="button"
+                        aria-label="Your avatar"
+                        onClick={(e) => openPanel('avatar', e.currentTarget)}
+                        className="inline-flex size-12 items-center justify-center rounded-full border-2 border-primary bg-surface-2 text-sm font-bold text-fg enabled:hover:bg-surface-2-hover"
+                      >
+                        {getAvatarInitials(selfLabel)}
+                      </button>
+                    )}
                   </div>
                 </div>
 
@@ -672,7 +861,11 @@ export const HallOverlay: React.FC<HallOverlayProps> = ({
                         aria-expanded={searchDropdownOpen}
                         aria-controls={searchDropdownOpen ? searchResultsId : undefined}
                         value={activeSearchValue}
-                        onFocus={() => setSearchDropdownOpen(true)}
+                        onFocus={() => {
+                          setSearchInputFocused(true);
+                          setSearchDropdownOpen(true);
+                        }}
+                        onBlur={() => setSearchInputFocused(false)}
                         onClick={() => setSearchDropdownOpen(true)}
                         onChange={(e) => handleSearchInputChange(e.target.value)}
                         placeholder="Find a table or friend"
@@ -689,12 +882,21 @@ export const HallOverlay: React.FC<HallOverlayProps> = ({
                       tableQuery={tableQuery}
                       friendQuery={friendQuery}
                       onClearSearch={() => handleSearchInputChange('')}
+                      onClearFilters={handleClearTableFilters}
                       filteredTables={filteredTables}
                       filteredFriends={filteredFriends}
                       tableDiscovery={tableDiscovery}
                       friendDiscovery={friendDiscovery}
+                      filtersSlot={filtersSlot}
+                      trendingSlot={trendingSlot}
+                      pagerSlot={pagerSlot}
+                      hasFilters={hasFilters}
+                      online={online}
+                      friendsStatus={friendsStatus}
+                      useTabRoles={keyboard === 'stage'}
                       onRetryTables={onRetryTables}
                       onRetryFriends={onRetryFriends}
+                      onFindStudyBuddies={onFindStudyBuddies}
                       onSelectTable={(roomId) => {
                         setSearchDropdownOpen(false);
                         handlePreviewRequest(roomId);
@@ -712,9 +914,11 @@ export const HallOverlay: React.FC<HallOverlayProps> = ({
                 </div>
 
                 <div className="pointer-events-auto grid grid-cols-2 gap-2">
-                  <Button type="button" variant="default" onClick={onQuickStudy}>
-                    Quick study
-                  </Button>
+                  {quickStudySlot ?? (
+                    <Button type="button" variant="secondary" onClick={onQuickStudy}>
+                      Quick study
+                    </Button>
+                  )}
                   <Button
                     type="button"
                     variant="secondary"
@@ -724,33 +928,56 @@ export const HallOverlay: React.FC<HallOverlayProps> = ({
                     <span>List view</span>
                   </Button>
                 </div>
+
+                {!isShortHeight && rejoinSlot && (
+                  <div className="pointer-events-auto">{rejoinSlot}</div>
+                )}
               </div>
             )}
           </div>
 
           {/* Bottom HUD */}
           {isDesktop ? (
-            <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 p-4 flex items-end justify-between gap-4 xl:grid xl:grid-cols-[1fr_auto_1fr] xl:items-end">
-              <div className="pointer-events-auto xl:justify-self-start max-w-xs rounded-2xl border border-line bg-surface-1 px-4 py-3 text-xs">
-                <div className="flex items-center gap-2 font-bold text-fg">
-                  <MapPin className="size-4 text-fg-muted shrink-0" aria-hidden="true" />
-                  <span>Reading Hall</span>
+            <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 p-6 flex items-end justify-between gap-4 xl:grid xl:grid-cols-[1fr_auto_1fr] xl:items-end">
+              {rejoinSlot ? (
+                <div className="pointer-events-auto xl:justify-self-start max-w-[304px]">
+                  {rejoinSlot}
                 </div>
-                <p className="mt-1 text-fg-muted">
-                  Others see an unnamed avatar when you walk.{' '}
-                  {!hasWalked && (
-                    <button
-                      type="button"
-                      onClick={() => onViewChange('list')}
-                      className="inline-flex min-h-6 items-center font-bold text-primary underline enabled:hover:text-fg"
-                    >
-                      Use list instead
-                    </button>
-                  )}
-                </p>
-              </div>
+              ) : roomsStatus === 'ready' && dedupedTables.length === 0 ? (
+                <div className="pointer-events-auto xl:justify-self-start max-w-[304px] rounded-2xl border border-line bg-surface-1 p-4 text-sm space-y-2">
+                  <p className="font-bold text-fg">The hall is quiet right now.</p>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    onClick={() => (onCreateRoom ? onCreateRoom() : onNavigate('rooms'))}
+                  >
+                    Create a room
+                  </Button>
+                </div>
+              ) : (
+                <div className="pointer-events-auto xl:justify-self-start max-w-[304px] rounded-2xl border border-line bg-surface-1 px-4 py-3 text-sm">
+                  <div className="flex items-center gap-2 font-bold text-fg">
+                    <MapPin className="size-4 text-fg-muted shrink-0" aria-hidden="true" />
+                    <span>Reading Hall</span>
+                  </div>
+                  <p className="mt-1 text-fg-muted">
+                    {sharedWalking
+                      ? 'Others see an unnamed avatar when you walk.'
+                      : 'Only you can see yourself walking.'}{' '}
+                    {!hasWalked && (
+                      <button
+                        type="button"
+                        onClick={() => onViewChange('list')}
+                        className="inline-flex min-h-6 items-center font-bold text-primary underline enabled:hover:text-fg"
+                      >
+                        Use list instead
+                      </button>
+                    )}
+                  </p>
+                </div>
+              )}
 
-              <div className="pointer-events-auto xl:justify-self-center hidden md:flex items-center gap-3 rounded-2xl border border-line bg-surface-1 px-4 py-2 text-xs text-fg-muted">
+              <div className="pointer-events-auto xl:justify-self-center hidden md:flex items-center gap-3 rounded-2xl border border-line bg-surface-1 px-4 py-2 text-sm text-fg-muted">
                 <span className="inline-flex items-center gap-1">
                   <kbd className="rounded-lg border border-line bg-surface-2 px-2 py-1 text-fg">W</kbd>
                   <kbd className="rounded-lg border border-line bg-surface-2 px-2 py-1 text-fg">A</kbd>
@@ -758,7 +985,7 @@ export const HallOverlay: React.FC<HallOverlayProps> = ({
                   <kbd className="rounded-lg border border-line bg-surface-2 px-2 py-1 text-fg">D</kbd>
                   <span>Move</span>
                 </span>
-                <span className="inline-flex items-center gap-1">
+                <span className="hidden lg:inline-flex items-center gap-1">
                   <kbd className="rounded-lg border border-line bg-surface-2 px-2 py-1 text-fg">Shift</kbd>
                   <span>Faster</span>
                 </span>
@@ -779,8 +1006,15 @@ export const HallOverlay: React.FC<HallOverlayProps> = ({
               </div>
             </div>
           ) : (
-            activePanel === null && (
-              <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 p-4 flex items-center justify-between gap-4">
+            activePanel === null && !hideBottomForSoftKeyboard && (
+              <div
+                style={{
+                  paddingBottom: 'max(1rem, env(safe-area-inset-bottom))',
+                  paddingLeft: 'max(1rem, env(safe-area-inset-left))',
+                  paddingRight: 'max(1rem, env(safe-area-inset-right))',
+                }}
+                className="pointer-events-none absolute inset-x-0 bottom-0 z-20 flex items-center justify-between gap-4"
+              >
                 <div className="pointer-events-auto">
                   <Button
                     ref={viewButtonRef}
@@ -797,9 +1031,9 @@ export const HallOverlay: React.FC<HallOverlayProps> = ({
                   {movementSlot ?? (
                     <div
                       aria-hidden="true"
-                      className="flex size-16 items-center justify-center rounded-full border-2 border-line bg-surface-1"
+                      className="flex size-20 items-center justify-center rounded-full border-2 border-line bg-surface-1"
                     >
-                      <span className="block size-8 rounded-full bg-primary" />
+                      <span className="block size-10 rounded-full bg-primary" />
                     </div>
                   )}
                 </div>
@@ -866,6 +1100,16 @@ export const HallOverlay: React.FC<HallOverlayProps> = ({
         onRecenter={onRecenter}
         onToggleStudyPlanItem={handleTogglePlanItem}
         onAddStudyPlanItem={handleAddPlanItem}
+        studyPlanSlot={studyPlanSlot}
+        rejoinSlot={isShortHeight ? rejoinSlot : undefined}
+        navItems={navItems}
+        onNavigateItem={onNavigateItem}
+        sharedWalking={sharedWalking}
+        online={online}
+        friendsStatus={friendsStatus}
+        prefsStatus={prefsStatus}
+        entryNote={entryNote}
+        onOpenRoomPage={onOpenRoomPage}
       />
     </div>
   );
@@ -878,12 +1122,21 @@ interface HallSearchDropdownProps {
   tableQuery: string;
   friendQuery: string;
   onClearSearch: () => void;
+  onClearFilters: () => void;
   filteredTables: readonly ReturnType<typeof filterTables>[number][];
   filteredFriends: readonly ReturnType<typeof filterFriends>[number][];
   tableDiscovery: NonNullable<HallOverlayProps['tableDiscovery']>;
   friendDiscovery: NonNullable<HallOverlayProps['friendDiscovery']>;
+  filtersSlot?: React.ReactNode;
+  trendingSlot?: React.ReactNode;
+  pagerSlot?: React.ReactNode;
+  hasFilters?: boolean;
+  online?: boolean;
+  friendsStatus?: 'idle' | 'loading' | 'ready' | 'error' | 'missing';
+  useTabRoles?: boolean;
   onRetryTables: () => void;
   onRetryFriends: () => void;
+  onFindStudyBuddies: () => void;
   onSelectTable: (roomId: string) => void;
   onSelectFriend: (userId: string, permittedRoomId: string | null) => void;
 }
@@ -895,12 +1148,21 @@ const HallSearchDropdown: React.FC<HallSearchDropdownProps> = ({
   tableQuery,
   friendQuery,
   onClearSearch,
+  onClearFilters,
   filteredTables,
   filteredFriends,
   tableDiscovery,
   friendDiscovery,
+  filtersSlot,
+  trendingSlot,
+  pagerSlot,
+  hasFilters = false,
+  online = true,
+  friendsStatus,
+  useTabRoles = false,
   onRetryTables,
   onRetryFriends,
+  onFindStudyBuddies,
   onSelectTable,
   onSelectFriend,
 }) => {
@@ -915,13 +1177,15 @@ const HallSearchDropdown: React.FC<HallSearchDropdownProps> = ({
       className="absolute inset-x-0 top-full z-30 mt-2 rounded-2xl border border-line bg-surface-1 p-3"
     >
       <div
-        role="group"
+        role={useTabRoles ? 'tablist' : 'group'}
         aria-label="Search scope"
         className="inline-flex w-full rounded-full bg-surface-2 p-1 gap-1"
       >
         <button
           type="button"
-          aria-pressed={searchScope === 'tables'}
+          role={useTabRoles ? 'tab' : undefined}
+          aria-selected={useTabRoles ? searchScope === 'tables' : undefined}
+          aria-pressed={!useTabRoles ? searchScope === 'tables' : undefined}
           onClick={() => onScopeChange('tables')}
           className={cn(
             'flex-1 min-h-11 rounded-full px-3 text-sm',
@@ -934,7 +1198,9 @@ const HallSearchDropdown: React.FC<HallSearchDropdownProps> = ({
         </button>
         <button
           type="button"
-          aria-pressed={searchScope === 'friends'}
+          role={useTabRoles ? 'tab' : undefined}
+          aria-selected={useTabRoles ? searchScope === 'friends' : undefined}
+          aria-pressed={!useTabRoles ? searchScope === 'friends' : undefined}
           onClick={() => onScopeChange('friends')}
           className={cn(
             'flex-1 min-h-11 rounded-full px-3 text-sm',
@@ -948,13 +1214,28 @@ const HallSearchDropdown: React.FC<HallSearchDropdownProps> = ({
       </div>
 
       <div className="mt-3 max-h-64 overflow-y-auto">
-        {discovery.status === 'pending' ? (
+        {searchScope === 'tables' && filtersSlot && <div className="mb-3">{filtersSlot}</div>}
+        {searchScope === 'tables' && !hasQuery && trendingSlot && (
+          <div className="mb-3">{trendingSlot}</div>
+        )}
+        {searchScope === 'friends' && friendsStatus === 'missing' ? (
+          <div className="py-3 flex flex-col items-start gap-2">
+            <p className="text-sm text-fg-muted">Friends’ tables aren’t available yet.</p>
+            <Button type="button" variant="secondary" onClick={onFindStudyBuddies}>
+              People
+            </Button>
+          </div>
+        ) : searchScope === 'friends' && !online ? (
+          <p role="status" className="py-3 text-center text-sm text-fg-muted">
+            You’re offline.
+          </p>
+        ) : discovery.status === 'pending' ? (
           <p role="status" className="py-3 text-center text-sm text-fg-muted">
             {searchScope === 'tables' ? 'Loading tables…' : 'Loading friends…'}
           </p>
         ) : discovery.status === 'error' ? (
           <div role="alert" className="rounded-xl bg-danger-tint p-3 flex items-center justify-between gap-2">
-            <span className="text-xs font-bold text-danger">
+            <span className="text-sm font-bold text-danger">
               {discovery.errorMessage ||
                 (searchScope === 'tables' ? "Couldn't load tables." : "Couldn't load friends.")}
             </span>
@@ -965,30 +1246,46 @@ const HallSearchDropdown: React.FC<HallSearchDropdownProps> = ({
         ) : searchScope === 'tables' ? (
           filteredTables.length === 0 ? (
             <div className="py-3 flex flex-col items-center gap-2 text-center">
-              <p className="text-sm text-fg-muted">No matching tables.</p>
-              {hasQuery && (
-                <Button type="button" variant="secondary" onClick={onClearSearch}>
-                  Clear search
+              <p className="text-sm text-fg-muted">
+                {hasFilters ? 'No rooms match these filters.' : 'No matching tables.'}
+              </p>
+              {(hasQuery || hasFilters) && (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  onClick={hasFilters ? onClearFilters : onClearSearch}
+                >
+                  {hasFilters ? 'Clear filters' : 'Clear search'}
                 </Button>
               )}
             </div>
           ) : (
-            <ul className="divide-y divide-line">
-              {filteredTables.map((table) => (
-                <li key={table.roomId}>
-                  <button
-                    type="button"
-                    onClick={() => onSelectTable(table.roomId)}
-                    className="flex min-h-11 w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-left enabled:hover:bg-surface-2"
-                  >
-                    <span className="text-sm font-bold text-fg break-words">{table.title}</span>
-                    <span className="text-xs text-fg-muted tabular-nums shrink-0">
-                      {formatOccupancy(table.onlineCount, table.maxCapacity)}
-                    </span>
-                  </button>
-                </li>
-              ))}
-            </ul>
+            <>
+              <ul className="divide-y divide-line">
+                {filteredTables.map((table) => (
+                  <li key={table.roomId}>
+                    <button
+                      type="button"
+                      onClick={() => onSelectTable(table.roomId)}
+                      className="flex min-h-11 w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-left enabled:hover:bg-surface-2"
+                    >
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-sm font-bold text-fg break-words">
+                          {table.title}
+                        </span>
+                        {!table.anchor && (
+                          <span className="block text-sm text-fg-muted">No place in the hall</span>
+                        )}
+                      </span>
+                      <span className="text-sm text-fg-muted tabular-nums shrink-0">
+                        {formatOccupancy(table.onlineCount, table.maxCapacity)}
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              {pagerSlot && <div className="mt-3">{pagerSlot}</div>}
+            </>
           )
         ) : filteredFriends.length === 0 ? (
           <div className="py-3 flex flex-col items-center gap-2 text-center">

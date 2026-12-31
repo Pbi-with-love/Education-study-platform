@@ -2,3 +2,7 @@
   animation: none;
   transition: none;
 }
+
+[data-slot='sheet-overlay']:has(+ [data-hall-no-scrim]) {
+  background-color: transparent;
+}

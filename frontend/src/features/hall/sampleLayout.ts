@@ -22,17 +22,8 @@ export const HALL_ASSET_PATHS = {
 } as const;
 
 export const DEFAULT_HALL_LAYOUT: HallSampleLayout = {
-  subject: 'Languages',
-  tables: {
-    T1: 'English Club',
-    T2: 'IELTS Reading',
-    T3: 'French for Two',
-    T4: 'Kanji a Day',
-    T5: 'Spanish Hour',
-    T6: 'Deutsch A2',
-    T7: 'Korean Basics',
-    T8: 'Quiet Table',
-  },
+  subject: 'Reading Hall',
+  tables: {},
   spawn: [-0.1, -6.3, 180] as const,
   views: {
     hero: {

@@ -109,6 +109,41 @@ export interface HallDebugSnapshot {
   reducedMotion: boolean;
 }
 
+export interface HallSeatedPerson {
+  anchorId: string;
+  chair: number;
+}
+
+export interface HallProjectedAnchor {
+  anchorId: string;
+  x: number;
+  y: number;
+  visible: boolean;
+  occluded: boolean;
+  distance: number;
+}
+
+export interface HallFrameProjection {
+  anchors: Record<string, HallProjectedAnchor>;
+  cameraMoved: boolean;
+}
+
+export interface HallSceneController {
+  turn(dir: 'left' | 'right' | number): void;
+  recenter(): void;
+  setJoystick(x: number, y: number): void;
+  clearInput(clearRoute?: boolean): void;
+  pause(): void;
+  resume(): void;
+  setTables(tables: Record<string, string | null>): void;
+  setAvatar(appearance: HallAvatarAppearance): void;
+  setSeated(seated: readonly HallSeatedPerson[]): void;
+  goToTable(anchorId: string): void;
+  onFrame(cb: ((projection: HallFrameProjection) => void) | null): void;
+  onTablePick(cb: ((anchorId: string) => void) | null): void;
+  onNearestChange(cb: ((anchorId: string | null) => void) | null): void;
+}
+
 export interface HallRuntime {
   start(): void;
   pause(): void;
@@ -120,6 +155,14 @@ export interface HallRuntime {
   turn(deltaYaw: number): void;
   recenter(): void;
   walkToClientPoint(clientX: number, clientY: number): boolean;
+  handleCanvasTap?(clientX: number, clientY: number): boolean;
+  setTables?(tables: Record<string, string | null>): void;
+  setAvatar?(appearance: HallAvatarAppearance): void;
+  setSeated?(seated: readonly HallSeatedPerson[]): void;
+  goToTable?(anchorId: string): void;
+  onFrame?(cb: ((projection: HallFrameProjection) => void) | null): void;
+  onTablePick?(cb: ((anchorId: string) => void) | null): void;
+  onNearestChange?(cb: ((anchorId: string | null) => void) | null): void;
   setReducedMotion(reduced: boolean): void;
   getSnapshot(): HallDebugSnapshot;
   simulateContextLoss(): void;
@@ -135,6 +178,7 @@ export interface CreateHallRuntimeOptions {
   reducedMotion?: boolean;
   signal?: AbortSignal;
   onPhaseChange: (phase: HallPhase, errorMessage?: string) => void;
+  onSlowDevice?: () => void;
 }
 
 export interface HallRuntimeModule {
@@ -157,6 +201,9 @@ export interface HallSceneProps {
   onExit2D?: () => void;
   onPhaseChange?: (phase: HallPhase, errorMessage?: string) => void;
   onDebugHandle?: (handle: HallSceneHandle | null) => void;
+  onController?: (controller: HallSceneController | null) => void;
+  onStageKeyAction?: (action: 'search' | 'preview') => void;
+  onSlowDevice?: () => void;
   runtimeLoader?: () => Promise<HallRuntimeModule>;
 }
 

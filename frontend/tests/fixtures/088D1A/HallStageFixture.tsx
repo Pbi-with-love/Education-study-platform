@@ -138,7 +138,11 @@ export const HallStageFixture: React.FC = () => {
               Quick study
             </Button>
           ),
-          studyPlan: <p className="text-sm text-fg-muted">No study goals yet.</p>,
+          studyPlan: (
+            <Button type="button" variant="secondary" onClick={() => setPanel('plan')}>
+              My study plan
+            </Button>
+          ),
           filters: null,
           trending: null,
           pager: null,
