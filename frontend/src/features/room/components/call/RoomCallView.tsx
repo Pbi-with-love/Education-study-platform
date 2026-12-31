@@ -243,7 +243,10 @@ export const RoomCallView: React.FC<RoomCallViewProps> = ({
     media.canShareScreen === false ||
     Boolean(disabledControls?.shareScreen);
   const canShowShareScreenItem =
-    canPublish && call.status === 'connected' && !media.isScreenSharing;
+    canPublish &&
+    call.status === 'connected' &&
+    !media.isScreenSharing &&
+    !media.isScreenSharePending;
   const allowedExtraItems: readonly CallExtraMenuItem[] = (extraMoreItems ?? []).filter((item) =>
     canPublish ? true : !/publish|recap|share/i.test(item.label),
   );
@@ -321,7 +324,7 @@ export const RoomCallView: React.FC<RoomCallViewProps> = ({
   );
 
   const renderStopSharingBanner = (compact: boolean) => {
-    if (!canPublish || !media.isScreenSharing) return null;
+    if (!canPublish || (!media.isScreenSharing && !media.isScreenSharePending)) return null;
     return (
       <div
         className={`${
@@ -329,7 +332,9 @@ export const RoomCallView: React.FC<RoomCallViewProps> = ({
         }`}
       >
         <div className="rounded-xl bg-surface-1 border border-line px-3 py-2 flex items-center justify-between gap-3">
-          <span className="text-xs font-bold text-fg">You are sharing your screen</span>
+          <span className="text-xs font-bold text-fg">
+            {media.isScreenSharing ? 'You are sharing your screen' : 'Starting screen share…'}
+          </span>
           <Button
             type="button"
             variant="destructive"

@@ -429,8 +429,10 @@ export function createRoomMediaClient(options: CreateRoomMediaClientOptions) {
 
   function syncConnectedStatus(): void {
     if (!initialConnectsDone || reconnectingKinds.size > 0) return;
-    clearRetryTimer();
     hadTransportOutage = false;
+    // The main room was deleted: only media:rejoin or the retry timeout may end this state.
+    if (!avConnection) return;
+    clearRetryTimer();
     status = 'connected';
     errorCode = null;
     localDevices.enter({ role, inCall: true });
@@ -734,10 +736,12 @@ export function createRoomMediaClient(options: CreateRoomMediaClientOptions) {
     }
 
     initialConnectsDone = true;
-    canSubscribeAv = av.permissions.canSubscribe;
+    if (avConnection === av) {
+      canSubscribeAv = av.permissions.canSubscribe;
+      audioPlaybackBlocked = !av.canPlaybackAudio;
+      ingestExistingPublications(av, 'av');
+    }
     canSubscribeScreen = screen?.permissions.canSubscribe ?? false;
-    audioPlaybackBlocked = !av.canPlaybackAudio;
-    ingestExistingPublications(av, 'av');
     ingestExistingPublications(screen, 'screen');
     reconcileAllPublications();
     syncConnectedStatus();
@@ -1474,11 +1478,15 @@ export function createRoomMediaClient(options: CreateRoomMediaClientOptions) {
     },
 
     async resumeAudio(input: { userGesture: boolean }): Promise<boolean> {
-      if (disposed || !input.userGesture || !avConnection) {
+      const av = avConnection;
+      if (disposed || !input.userGesture || !av) {
         return false;
       }
-      await avConnection.startAudio();
-      audioPlaybackBlocked = !avConnection.canPlaybackAudio;
+      await av.startAudio();
+      if (disposed || avConnection !== av) {
+        return false;
+      }
+      audioPlaybackBlocked = !av.canPlaybackAudio;
       notify();
       return true;
     },

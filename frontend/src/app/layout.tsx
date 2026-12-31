@@ -320,21 +320,20 @@ const AppShellContent: React.FC<{ skipLobbyRedirectRef: React.MutableRefObject<b
               aria-label="Active study room bar"
               className="sticky bottom-16 md:bottom-0 z-40 bg-surface-1 border-t border-line px-4 py-2 flex flex-wrap items-center justify-between gap-2"
             >
-              <div className="min-w-0 flex items-center gap-3">
+              <div className="min-w-0 flex flex-wrap items-center gap-x-3 gap-y-1">
                 <span className="text-sm font-bold text-fg truncate" title={room.title}>
                   {room.title}
                 </span>
-                <span className="text-xs text-fg-muted shrink-0">
+                <span className="text-xs text-fg-muted">
                   {(() => {
-                    const isScreenSharing =
-                      callState?.sources.screen_share.status === 'pending' ||
-                      callState?.sources.screen_share.status === 'active';
                     if (callState?.status === 'connected') {
                       const parts = ['In call'];
                       if (callState.sources.microphone.status === 'active') parts.push('Mic on');
                       if (callState.sources.camera.status === 'active') parts.push('Cam on');
-                      if (isScreenSharing) {
+                      if (callState.sources.screen_share.status === 'active') {
                         parts.push('Sharing screen');
+                      } else if (callState.sources.screen_share.status === 'pending') {
+                        parts.push('Starting screen share');
                       }
                       return parts.join(' · ');
                     }
@@ -345,7 +344,7 @@ const AppShellContent: React.FC<{ skipLobbyRedirectRef: React.MutableRefObject<b
                   })()}
                 </span>
               </div>
-              <div className="flex items-center gap-2 shrink-0">
+              <div className="flex flex-wrap items-center gap-2">
                 {(callState?.sources.screen_share.status === 'pending' ||
                   callState?.sources.screen_share.status === 'active') && (
                   <Button

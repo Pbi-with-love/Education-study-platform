@@ -81,6 +81,7 @@ export interface ConfirmedMediaView {
   isMicOn: boolean;
   isCameraOn: boolean;
   isScreenSharing: boolean;
+  isScreenSharePending?: boolean;
   cameraSlotFull?: boolean;
   canShareScreen?: boolean;
 }
