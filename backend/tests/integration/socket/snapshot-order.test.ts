@@ -165,9 +165,10 @@ test('viewer rejoining across two session ends gets no replay from the ended ses
       expect(await ended).toMatchObject(ids);
     } else {
       const ended = waitFor(guest, 'session:ended');
-      const { body: { sessionId } } = await api.post(path + '/join').set(account.auth).expect(200);
+      const requestId = crypto.randomUUID();
+      const { body: { sessionId } } = await api.post(path + '/join').set(account.auth).send({ requestId }).expect(200);
       expect(sessionId).not.toBe(ids.sessionId);
-      await api.post(path + '/leave').set(account.auth).send({ sessionId }).expect(200);
+      await api.delete('/api/library/entries/' + requestId).set(account.auth).expect(200);
       expect(await ended).toMatchObject({ sessionId });
     }
   });
@@ -195,8 +196,9 @@ test('two ends within the last read still tell the client that the snapshot sess
     await host.timeout(5000).emitWithAck('room:leave', ids);
     await first;
     const second = waitFor(guest, 'session:ended');
-    const { body: { sessionId } } = await api.post(path + '/join').set(account.auth).expect(200);
-    await api.post(path + '/leave').set(account.auth).send({ sessionId }).expect(200);
+    const requestId = crypto.randomUUID();
+    const { body: { sessionId } } = await api.post(path + '/join').set(account.auth).send({ requestId }).expect(200);
+    await api.delete('/api/library/entries/' + requestId).set(account.auth).expect(200);
     await second;
   });
   expect(snapshot.sessionId).toBe(ids.sessionId);

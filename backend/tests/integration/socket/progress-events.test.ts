@@ -23,11 +23,24 @@ vi.mock('../../../src/platform/ticker.ts', async (original) => {
 type Account = Awaited<ReturnType<typeof register>>;
 async function room() {
   const owner = await register();
-  const created = await createRoom(owner);
+  const attempts = new Map<Account, string>([[owner, crypto.randomUUID()]]);
+  const created = await createRoom(owner, undefined, { requestId: attempts.get(owner) });
   const roomId: string = created.id, sessionId: string = created.activeSessionId;
   const path = '/api/rooms/' + roomId;
-  const join = (who: Account) => api.post(path + '/join').set(who.auth).expect(200);
-  const leave = (who: Account) => api.post(path + '/leave').set(who.auth).send({ roomId, sessionId });
+  // A repeated join keeps the key of the visit it repeats; a join after leaving needs a new one.
+  const gone = new Set<string>();
+  const join = (who: Account) => {
+    // The creator's key belongs to the creation, so its repeated join sends none.
+    if (who === owner) return api.post(path + '/join').set(who.auth).expect(200);
+    let requestId = attempts.get(who);
+    if (!requestId || gone.has(requestId)) attempts.set(who, requestId = crypto.randomUUID());
+    return api.post(path + '/join').set(who.auth).send({ requestId }).expect(200);
+  };
+  const leave = (who: Account) => {
+    const requestId = attempts.get(who)!;
+    return api.delete('/api/library/entries/' + requestId).set(who.auth)
+      .expect(res => { if (res.status === 200) gone.add(requestId); });
+  };
   const socketOf = (who: Account) => connect(who.token);
   const host = await socketOf(owner);
   const ask = (event: string, data = {}, socket = host) =>

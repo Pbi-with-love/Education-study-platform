@@ -37,8 +37,8 @@ test('private session feed skips 29 seconds, rounds 30 and updates in place on r
   const [original] = await feed(who);
   expect(original.summary).toBe('Studied 1 min in Secret workshop');
   await db.query('UPDATE session_participants SET left_at=last_seen_at WHERE session_id=$1', [room.activeSessionId]);
-  await db.query(`INSERT INTO session_participants(session_id,user_id,joined_at,last_seen_at)
-    SELECT session_id,user_id,left_at+interval '1 minute',left_at+interval '3 minutes'
+  await db.query(`INSERT INTO session_participants(session_id,user_id,joined_at,last_seen_at,room_id,seat_number)
+    SELECT session_id,user_id,left_at+interval '1 minute',left_at+interval '3 minutes',room_id,seat_number
     FROM session_participants WHERE session_id=$1`, [room.activeSessionId]);
   await db.query("UPDATE domain_events SET processed_at=NULL WHERE user_id=$1 AND type='session.joined'", [who.user.id]);
   await drain();
