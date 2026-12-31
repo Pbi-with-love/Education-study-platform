@@ -2,15 +2,13 @@
 **Update in place.** Replace outdated lines. Never prepend updates or logs. Keep this file within 60 lines and each merged item on one line.
 
 ## START HERE
-- Integration branch `Pbi-with-love/r1-foundation` in `../r3-lead-integration`. HEAD before this docs commit was `d9fb34f3`. Check current HEAD with `git rev-parse --short HEAD`.
-- 091 is blocked on Codex Team A and B credits. Fixture supplement committed at `00c50bb7` per `4e527372`; runtime edits remain uncommitted in `../091-be-chair-admission`. Last reported 66 passes / 3 failures predates the supplement. Resume Sol there, rerun affected tests, lint and types, then Terra and Astra. Orca scheduled no retry.
+- Integration branch `Pbi-with-love/r1-foundation` in `../r3-lead-integration`. HEAD before this docs commit was `bb9db4f6`. Check current HEAD with `git rev-parse --short HEAD`.
+- 091 is merged (`bb9db4f6`, reviewed `67401c15`).
 - **Stop after 091.** This applies across account changes and overrides earlier instructions to continue automatically.
 
 ## Next in order
-1. Finish `docs/specs/091-be-chair-admission.md` on the existing worker branch. Check 090 regressions, migration 0033, single-seat races, Watch exclusion, cancellation and 30 s grace.
-2. Require Terra verification and independent Astra PASS on the exact candidate. Return fixes to Sol and repeat verification before merging.
-3. Merge only 091 on integration, fast-forward the reviewed branch and verify the merged result locally.
-4. Update HANDOFF and STATUS, report results and stop. If blocked, record the blocker and stop without advancing to 092.
+1. 092: public placements and Friends locations, under the user decisions in HANDOFF.
+2. 088D1 merges only after a live check with 092.
 
 ## Integration status
 - The 2D call is integrated. The hall, editor and overlay remain standalone. Public placements and Friends locations await 092.
@@ -32,12 +30,13 @@
 - 087A standalone call views.
 - 087B authoritative call count.
 - 087 LiveKit replaced mesh in the 2D room.
-- ERD covers migrations through 0031.
+- ERD covers migrations through 0031; 0032 and 0033 are missing.
 - 088A standalone Three.js reading hall.
 - 088B standalone avatar editor.
 - 088C standalone hall controls and table preview.
 - 089 shared hall schemas.
 - 090 migration 0032, avatar preferences, visibility and authenticated hall sync.
+- 091 migration 0033, one live seat per account.
 
 ## Awaiting user approval
 - Do not start 092, 088D1–3, new specs or R2 work until explicitly resumed.
