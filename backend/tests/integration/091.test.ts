@@ -597,18 +597,29 @@ test('entry attempts keep a digest of the input, never the invite code or room t
   for (const { input } of rows) expect(input).toMatch(/^[0-9a-f]{64}$/);
 });
 
-test('neither a heartbeat nor a drop renews a hold that is already past its grace', async () => {
-  const age = (who: Account) => db.query(`UPDATE session_participants SET joined_at=joined_at-interval '40 seconds',
-    last_seen_at=last_seen_at-interval '31 seconds' WHERE user_id=$1 AND left_at IS NULL`, [who.user.id]);
-  const beaten = await pair();
-  await age(beaten.guest);
-  const seen = (await stays(beaten.guest))[0].last_seen_at;
+const ageHold = (who: Account) => db.query(`UPDATE session_participants SET joined_at=joined_at-interval '40 seconds',
+  last_seen_at=last_seen_at-interval '31 seconds' WHERE user_id=$1 AND left_at IS NULL`, [who.user.id]);
+
+test('a heartbeat never renews a hold without a ready connected visit', async () => {
+  const who = await register();
+  const room = await createRoom(await register());
+  await post(who, room.id, { requestId: crypto.randomUUID() }).expect(200);
+  await ageHold(who);
+  const seen = (await stays(who))[0].last_seen_at;
   await runJob('attendance');
-  expect((await stays(beaten.guest))[0]).toEqual(expect.objectContaining({ left_at: seen, last_seen_at: seen }));
-  const dropped = await pair();
-  await age(dropped.guest);
-  const before = (await stays(dropped.guest))[0].last_seen_at;
-  await restart();
-  // The restarted server may already have swept the stay; it must not have been renewed either way.
-  expect((await stays(dropped.guest))[0].last_seen_at).toEqual(before);
+  expect((await stays(who))[0]).toEqual(expect.objectContaining({ left_at: seen, last_seen_at: seen }));
+});
+
+test('a connected tab whose expired chair is reclaimed by an admission is told and not revived', async () => {
+  const { guest, room, guestTab } = await pair();
+  await ageHold(guest);
+  const seen = (await stays(guest))[0].last_seen_at;
+  const told = waitFor(guestTab, 'participant:left');
+  await post(await register(), room.id, { requestId: crypto.randomUUID() }).expect(200);
+  expect(await told).toEqual({ roomId: room.id, userId: guest.user.id });
+  expect(await guestTab.timeout(5000).emitWithAck('participant:status', {
+    roomId: room.id, sessionId: room.activeSessionId, status: 'reading',
+  })).toMatchObject({ ok: false, code: 'NOT_IN_ROOM' });
+  await runJob('attendance');
+  expect((await stays(guest)).map(stay => [stay.left_at, stay.last_seen_at])).toEqual([[seen, seen]]);
 });
