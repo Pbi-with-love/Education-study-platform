@@ -31,6 +31,7 @@ import type {
   HallPhase,
   HallPlaces,
   HallProjectedAnchor,
+  HallScreenBox,
   HallRuntime,
   HallSeatedPerson,
   MoveKey,
@@ -120,6 +121,7 @@ export async function createHallRuntime(options: CreateHallRuntimeOptions): Prom
   let avatarFactory: LoadedAvatarFactory | null = null;
   let localAvatar: HallAvatarInstance | null = null;
   let seatedAvatars: HallAvatarInstance[] = [];
+  let seatedAnchorIds: string[] = [];
   let requestedSeated: readonly HallSeatedPerson[] = [];
   let maxSeated = 24;
   let halosMesh: THREE.Points | null = null;
@@ -644,7 +646,7 @@ export async function createHallRuntime(options: CreateHallRuntimeOptions): Prom
       const anchors: Record<string, HallProjectedAnchor> = {};
       const targetPos = new THREE.Vector3();
       for (const [anchorId, [tx, ty]] of Object.entries(activePlaces.tables)) {
-        targetPos.copy(blenderToThree(tx, ty, 1.15));
+        targetPos.copy(blenderToThree(tx, ty, 1.65));
         const distance = targetPos.distanceTo(camera.position);
         const projected = targetPos.clone().project(camera);
         const visible =
@@ -690,8 +692,47 @@ export async function createHallRuntime(options: CreateHallRuntimeOptions): Prom
           distance,
         };
       }
-      frameCb({ anchors, cameraMoved });
+      camera.updateMatrixWorld();
+      for (const [i, avatar] of seatedAvatars.entries()) {
+        const anchor = anchors[seatedAnchorIds[i]];
+        const box = anchor && headBox(avatar);
+        if (box) anchor.heads = unite(anchor.heads, box);
+      }
+      let self: HallScreenBox | undefined;
+      const selfHead = localAvatar && headBox(localAvatar);
+      if (localAvatar && selfHead) {
+        const feet = localAvatar.root.position.clone().project(camera);
+        self = { ...selfHead, bottom: Math.max(selfHead.bottom, ((1 - feet.y) / 2) * height) };
+      }
+      frameCb({ anchors, self, cameraMoved });
     };
+
+    // Screen box of a head: the head bone is at the neck, the head reaches about 0.5 m above it.
+    const headBox = (avatar: HallAvatarInstance): HallScreenBox | null => {
+      const bone = avatar.root.getObjectByName('head');
+      if (!bone) return null;
+      const neck = bone.getWorldPosition(new THREE.Vector3());
+      const side = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 0).multiplyScalar(0.28);
+      const points = [
+        neck.clone().add(side),
+        neck.clone().sub(side),
+        neck.clone().add(side).setY(neck.y + 0.5),
+        neck.clone().sub(side).setY(neck.y + 0.5),
+      ].map((p) => p.project(camera));
+      if (points.some((p) => p.z < -1 || p.z > 1)) return null;
+      const xs = points.map((p) => ((p.x + 1) / 2) * width);
+      const ys = points.map((p) => ((1 - p.y) / 2) * height);
+      return { left: Math.min(...xs), top: Math.min(...ys), right: Math.max(...xs), bottom: Math.max(...ys) };
+    };
+    const unite = (a: HallScreenBox | undefined, b: HallScreenBox): HallScreenBox =>
+      a
+        ? {
+            left: Math.min(a.left, b.left),
+            top: Math.min(a.top, b.top),
+            right: Math.max(a.right, b.right),
+            bottom: Math.max(a.bottom, b.bottom),
+          }
+        : b;
     emitProjectionFn = emitProjection;
 
     const checkNearest = (): void => {
@@ -721,6 +762,7 @@ export async function createHallRuntime(options: CreateHallRuntimeOptions): Prom
         s.dispose();
       }
       seatedAvatars = [];
+      seatedAnchorIds = [];
 
       const sorted = [...requestedSeated]
         .filter((item) => Boolean(activePlaces.seats[item.anchorId]?.[item.chair]))
@@ -746,7 +788,9 @@ export async function createHallRuntime(options: CreateHallRuntimeOptions): Prom
         avatarInst.light();
         scene.add(avatarInst.root);
         seatedAvatars.push(avatarInst);
+        seatedAnchorIds.push(item.anchorId);
       }
+      emitProjection(false);
     };
     rebuildSeatedFn = rebuildSeated;
 

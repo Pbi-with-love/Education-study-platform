@@ -114,6 +114,14 @@ export interface HallSeatedPerson {
   chair: number;
 }
 
+/** A rectangle in stage pixels. */
+export interface HallScreenBox {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+}
+
 export interface HallProjectedAnchor {
   anchorId: string;
   x: number;
@@ -121,10 +129,14 @@ export interface HallProjectedAnchor {
   visible: boolean;
   occluded: boolean;
   distance: number;
+  /** Around the heads of the people seated at this table. */
+  heads?: HallScreenBox;
 }
 
 export interface HallFrameProjection {
   anchors: Record<string, HallProjectedAnchor>;
+  /** Around the learner's own avatar, head to feet. */
+  self?: HallScreenBox;
   cameraMoved: boolean;
 }
 

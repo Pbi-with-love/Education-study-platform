@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { Bell } from 'lucide-react';
 import { Button } from '../../../src/components/ui/button';
 import { HallStage, type HallTable, type Loaded } from '../../../src/features/hall-integration/view';
 import type { HallPanel, HallPreviewState } from '../../../src/features/hall-overlay';
@@ -148,7 +149,7 @@ export const HallStageFixture: React.FC = () => {
           pager: null,
           notifications: (
             <Button type="button" variant="secondary" size="icon" aria-label="Notifications">
-              <span aria-hidden="true">0</span>
+              <Bell className="size-4" aria-hidden="true" />
             </Button>
           ),
           rejoin: null,

@@ -18,6 +18,7 @@ import {
   type HallSearchScope,
   type HallTableItem,
 } from '../../hall-overlay';
+import { placeTag, type Box } from './placeTag';
 import type { HallStageProps, HallTable } from './types';
 
 const JOYSTICK_RADIUS_PX = 32;
@@ -64,11 +65,6 @@ function toHallAvatar(look: HallStageProps['prefs']['look']): HallAvatarAppearan
   };
 }
 
-function clamp(v: number, min: number, max: number): number {
-  if (max <= min) return min;
-  return v < min ? min : v > max ? max : v;
-}
-
 export const HallStage: React.FC<HallStageProps> = ({
   tables,
   friends,
@@ -108,6 +104,7 @@ export const HallStage: React.FC<HallStageProps> = ({
   const stageRegionRef = React.useRef<HTMLDivElement | null>(null);
   const searchInputRef = React.useRef<HTMLInputElement | null>(null);
   const tagRef = React.useRef<HTMLDivElement | null>(null);
+  const tagObserverRef = React.useRef<ResizeObserver | null>(null);
   const chipRefs = React.useRef<Map<string, HTMLButtonElement>>(new Map());
   const joystickRef = React.useRef<HTMLDivElement | null>(null);
   const joystickDragRef = React.useRef<{ id: number } | null>(null);
@@ -307,43 +304,53 @@ export const HallStage: React.FC<HallStageProps> = ({
     const container = containerRef.current;
     const width = container?.clientWidth || 1024;
     const height = container?.clientHeight || 768;
-    const topSafe = isCompactRef.current ? 196 : 136;
-    const bottomSafe = isCompactRef.current ? 104 : 96;
+    // The side margin of the bars.
+    const sidePad = isCompactRef.current ? 12 : 24;
 
-    let tagBox: { left: number; top: number; right: number; bottom: number } | null = null;
+    const origin = container?.getBoundingClientRect();
+    const hud = (name: string) =>
+      container?.querySelector<HTMLElement>(`[data-hall-${name}-hud="true"]`)?.getBoundingClientRect();
+    const topHud = hud('top');
+    const bottomHud = hud('bottom');
+    const free = {
+      left: sidePad,
+      top: topHud && origin ? topHud.bottom - origin.top + 8 : 8,
+      right: width - sidePad,
+      bottom: bottomHud && origin && bottomHud.height > 0 ? bottomHud.top - origin.top - 8 : height - 8,
+    };
+    const avoid: Box[] = projection.self ? [projection.self] : [];
+
+    let tagBox: Box | null = null;
     const tagEl = tagRef.current;
     const tagTable = activeTagTableRef.current;
-    if (tagEl && tagTable?.anchorId) {
-      const anchor = projection.anchors[tagTable.anchorId];
-      const tw = tagEl.offsetWidth || 200;
-      const th = tagEl.offsetHeight || 110;
-      if (anchor) {
-        const pinEdge = isCompactRef.current || !anchor.visible || anchor.occluded;
-        if (!anchor.visible || anchor.occluded) {
-          if (!pinEdge) {
-            tagEl.style.opacity = '0';
-            tagEl.style.pointerEvents = 'none';
-          } else {
-            const x = clamp(anchor.x - tw / 2, 16, width - tw - 16);
-            const y = clamp(anchor.y - th / 2, topSafe, height - bottomSafe - th);
-            tagEl.style.transform = `translate3d(${Math.round(x)}px, ${Math.round(y)}px, 0)`;
-            tagEl.style.opacity = '1';
-            tagEl.style.pointerEvents = 'auto';
-            tagBox = { left: x, top: y, right: x + tw, bottom: y + th };
-          }
-        } else {
-          const x = clamp(anchor.x - tw / 2, 16, width - tw - 16);
-          const y = clamp(anchor.y - th / 2, topSafe, height - bottomSafe - th);
-          tagEl.style.transform = `translate3d(${Math.round(x)}px, ${Math.round(y)}px, 0)`;
-          tagEl.style.opacity = '1';
-          tagEl.style.pointerEvents = 'auto';
-          tagBox = { left: x, top: y, right: x + tw, bottom: y + th };
-        }
+    const tagAnchor = tagTable?.anchorId ? projection.anchors[tagTable.anchorId] : undefined;
+    if (tagEl && tagAnchor) {
+      const place = (compact: boolean, aboveOnly: boolean) => {
+        if (compact) tagEl.dataset.compact = 'true';
+        else delete tagEl.dataset.compact;
+        return placeTag({
+          anchor: tagAnchor,
+          w: tagEl.offsetWidth,
+          h: tagEl.offsetHeight,
+          free,
+          avoid,
+          heads: tagAnchor.heads,
+          aboveOnly,
+        });
+      };
+      const hidden = !isCompactRef.current && (!tagAnchor.visible || tagAnchor.occluded);
+      tagBox = hidden
+        ? null
+        : (place(false, true) ?? place(true, true) ?? place(false, false) ?? place(true, false));
+      if (tagBox) {
+        tagEl.style.transform = `translate3d(${Math.round(tagBox.left)}px, ${Math.round(tagBox.top)}px, 0)`;
       }
+      tagEl.style.opacity = tagBox ? '1' : '0';
+      tagEl.style.pointerEvents = tagBox ? 'auto' : 'none';
+      tagEl.style.visibility = tagBox ? 'visible' : 'hidden';
     }
 
-    const placedBoxes: Array<{ left: number; top: number; right: number; bottom: number }> = [];
-    if (tagBox) placedBoxes.push(tagBox);
+    const placedBoxes: Box[] = tagBox ? [tagBox, ...avoid] : [...avoid];
 
     const sortedChips = [...chipTablesRef.current].sort((a, b) => {
       const da = a.anchorId ? (projection.anchors[a.anchorId]?.distance ?? Infinity) : Infinity;
@@ -362,23 +369,41 @@ export const HallStage: React.FC<HallStageProps> = ({
       }
       const cw = el.offsetWidth || 140;
       const ch = el.offsetHeight || 36;
-      const x = clamp(anchor.x - cw / 2, 24, width - cw - 24);
-      const y = clamp(anchor.y - ch / 2, topSafe, height - bottomSafe - ch);
-      const box = { left: x, top: y, right: x + cw, bottom: y + ch };
-      const overlaps = placedBoxes.some(
-        (b) => !(box.right < b.left - 8 || box.left > b.right + 8 || box.bottom < b.top - 8 || box.top > b.bottom + 8),
-      );
-      if (overlaps) {
+      const box = placeTag({
+        anchor,
+        w: cw,
+        h: ch,
+        free,
+        avoid: placedBoxes,
+        heads: anchor.heads,
+        aboveOnly: true,
+      });
+      // A chip that would have to move far from its table is dropped instead.
+      if (!box || Math.abs(box.left + cw / 2 - anchor.x) > cw) {
         el.style.opacity = '0';
         el.style.pointerEvents = 'none';
       } else {
         placedBoxes.push(box);
-        el.style.transform = `translate3d(${Math.round(x)}px, ${Math.round(y)}px, 0)`;
+        el.style.transform = `translate3d(${Math.round(box.left)}px, ${Math.round(box.top)}px, 0)`;
         el.style.opacity = '1';
         el.style.pointerEvents = 'auto';
       }
     }
   }, []);
+
+  // Place a tag again when it mounts or changes size: the scene sends no frame for that.
+  const setTagRef = React.useCallback(
+    (el: HTMLDivElement | null) => {
+      tagRef.current = el;
+      tagObserverRef.current?.disconnect();
+      if (!el || typeof ResizeObserver === 'undefined') return;
+      tagObserverRef.current = new ResizeObserver(() => {
+        if (lastProjectionRef.current) applyFrameProjection(lastProjectionRef.current);
+      });
+      tagObserverRef.current.observe(el);
+    },
+    [applyFrameProjection],
+  );
 
   React.useLayoutEffect(() => {
     if (lastProjectionRef.current) {
@@ -559,11 +584,11 @@ export const HallStage: React.FC<HallStageProps> = ({
       onPointerUp={resetJoystick}
       onPointerCancel={resetJoystick}
       onLostPointerCapture={resetJoystick}
-      className="pointer-events-auto relative flex h-20 w-20 shrink-0 items-center justify-center rounded-full border border-control bg-scrim touch-none select-none"
+      className="pointer-events-auto relative flex h-[64px] w-[64px] sm:h-[80px] sm:w-[80px] shrink-0 items-center justify-center rounded-full border border-control bg-scrim touch-none select-none"
     >
       <span
         aria-hidden="true"
-        className="pointer-events-none block size-10 rounded-full bg-primary"
+        className="pointer-events-none block size-[32px] sm:size-[40px] rounded-full bg-primary"
         style={{ transform: `translate(${thumbOffset.x}px, ${thumbOffset.y}px)` }}
       />
     </div>
@@ -664,7 +689,7 @@ export const HallStage: React.FC<HallStageProps> = ({
         selectedTableSeats={activeTagTable ? activeTagTable.seats : undefined}
         chipTables={chipOverlayTables}
         setChipRef={setChipRef}
-        tagRef={tagRef}
+        tagRef={setTagRef}
         tables={overlayTables}
         friends={overlayFriends}
         preview={preview}
