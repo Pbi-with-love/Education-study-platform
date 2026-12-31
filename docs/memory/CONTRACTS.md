@@ -1215,7 +1215,7 @@ Status: 084 join, leave, revocation and renewal implemented. 085 publication and
 
 ## R3 step 3 · seated hall, appearance and Friends
 
-**Status: requested (BE contract for 088D, BE spec to be assigned by Astra).** Every addition and compatibility change in this section is requested. The implemented baseline above applies until cutover. Use [plan v2](../design/r3/README.md) over the older multiplayer draft, [experience](../design/r3/experience.md) for user flows, and [088](../specs/088-fe-threejs-hall.md), [088A](../specs/088A-fe-hall-scene.md), [088B](../specs/088B-fe-avatar-editor.md) and [088C](../specs/088C-fe-hall-overlay.md) for integration boundaries. Step 3 reuses authenticated HTTP and the existing Socket.IO pipeline. 088D depends on these BE changes, 083/087 and A–C. Full integration retains the device measurement and approval gates in 088. Colyseus movement is step 4.
+**Status: shared wire schemas implemented in 089 (fbfb87f1).** Runtime behavior remains requested under 090–092 for 088D. The implemented baseline above applies until cutover. Use [plan v2](../design/r3/README.md) over the older multiplayer draft, [experience](../design/r3/experience.md) for user flows, and [088](../specs/088-fe-threejs-hall.md), [088A](../specs/088A-fe-hall-scene.md), [088B](../specs/088B-fe-avatar-editor.md) and [088C](../specs/088C-fe-hall-overlay.md) for integration boundaries. Step 3 reuses authenticated HTTP and the existing Socket.IO pipeline. 088D depends on these BE changes, 083/087 and A–C. Full integration retains the device measurement and approval gates in 088. Colyseus movement is step 4.
 
 ### Room identity, placement and seat capacity
 
