@@ -1,5 +1,7 @@
 # Codex-led workflow (2026-12-26)
 
+**OFF since 2026-12-31 (user rule).** Claude leads and builds, see `CLAUDE.md`. Use this file only if the user starts Astra again.
+
 One lead at a time. Always use `medium` reasoning effort for every Astra role, including lead, spec writing and independent review. This workflow applies when the user starts Astra. Astra 6.3 medium owns FE design, implementation decisions, specs and visual sign-off. Dispatch Antigravity Hydrogen directly with `--model gemini-4-hydrogen --effort medium`. No Neon or nested delegation.
 
 | Responsibility | Agent |

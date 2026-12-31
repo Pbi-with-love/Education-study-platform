@@ -3,19 +3,21 @@
 
 ## START HERE
 - Integration branch `Pbi-with-love/r1-foundation` in `../r3-lead-integration`. HEAD before this docs commit was `d9fb34f3`. Check current HEAD with `git rev-parse --short HEAD`.
-- 091 is blocked on Codex Team A and B credits. Fixture supplement committed at `00c50bb7` per `4e527372`; runtime edits remain uncommitted in `../091-be-chair-admission`. Last reported 66 passes / 3 failures predates the supplement. Resume Sol there, rerun affected tests, lint and types, then Terra and Astra. Orca scheduled no retry.
+- **Workflow since 2026-12-31:** Opus leads, designs and reviews, Sonnet builds BE, Haiku verifies, Hydrogen builds FE. No Codex. See `CLAUDE.md`.
+- 091 is unfinished. Runtime code saved unverified as `b9da8902` (wip) in `../091-be-chair-admission`, after fixture supplement `00c50bb7` (reason `4e527372`). Last run, 66 passes and 3 failures, predates the supplement. Waiting for the user's yes to continue with Sonnet.
+- Worker worktrees come from the main repo, where `r1-foundation` is old. Use `--base-branch r3-step2-reviewed` after fast-forwarding it.
 - **Stop after 091.** This applies across account changes and overrides earlier instructions to continue automatically.
 
 ## Next in order
 1. Finish `docs/specs/091-be-chair-admission.md` on the existing worker branch. Check 090 regressions, migration 0033, single-seat races, Watch exclusion, cancellation and 30 s grace.
-2. Require Terra verification and independent Astra PASS on the exact candidate. Return fixes to Sol and repeat verification before merging.
+2. Require Haiku verification and an independent `reviewer` (Opus) PASS on the exact candidate. Return fixes to Sonnet and repeat verification before merging.
 3. Merge only 091 on integration, fast-forward the reviewed branch and verify the merged result locally.
 4. Update HANDOFF and STATUS, report results and stop. If blocked, record the blocker and stop without advancing to 092.
 
 ## Operating rules
-- Follow `docs/agents/astra-lead.md`. Serialize heavy commands with `HEAVY_ALONE=1 bash scripts/heavy.sh`. Use isolated local stores only.
+- Follow `CLAUDE.md`. Serialize heavy commands with `HEAVY_ALONE=1 bash scripts/heavy.sh`. Use isolated local stores only.
 - No push, Cloud, remote DB, .env, preview edits or new dependencies. Restore locked dependencies only where needed.
-- If FE resumes, Astra 6.3 medium owns design, specs and visual review. Dispatch Hydrogen medium directly. No Neon.
+- If FE resumes, Opus owns design, specs and visual review. Dispatch Hydrogen medium directly. No Neon.
 
 ## Merged
 - R2 through Wave 5 completed. Remaining R2 work is paused.
