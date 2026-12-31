@@ -330,6 +330,8 @@ export function createSessionService({
 
   async function reap(ordered: string[], tx: Database, notify: Notify) {
     for (const roomId of ordered) {
+      // A session ended outside closeStays must not keep its chairs.
+      await repo.within(tx).closeEndedStays(roomId);
       if ((await repo.within(tx).staleRooms(roomId)).rowCount)
         notify(roomId, await closeStays(roomId, tx, 'stale'));
     }

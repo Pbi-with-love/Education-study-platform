@@ -47,6 +47,11 @@ export function seatMethods(db: Database) {
         VALUES ($1,1) ON CONFLICT (room_id) DO UPDATE SET revision=room_seat_revisions.revision+1
         RETURNING revision`, [roomId])).rows[0].revision);
     },
+    closeEndedStays(roomId: string) {
+      return db.query(`UPDATE session_participants p SET left_at=greatest(p.joined_at,least(p.last_seen_at,s.ended_at))
+        FROM room_sessions s WHERE s.id=p.session_id AND p.room_id=$1 AND p.left_at IS NULL AND s.ended_at IS NOT NULL`,
+      [roomId]);
+    },
     async availableChair(roomId: string, capacity: number) {
       return (await db.query<{ chair: number }>(`SELECT chair FROM generate_series(1,least($2::int,20)) chair
         WHERE NOT EXISTS (SELECT 1 FROM session_participants
