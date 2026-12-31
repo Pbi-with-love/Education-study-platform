@@ -7,15 +7,15 @@ reads: [docs/design/r3/README.md, docs/design/r3/experience.md, docs/design/r3/p
 
 # Spec 088 — Three.js hall and seated study in React
 
-**Integration draft.** User authorized isolated 088A implementation now and deferred step 1 measurement. The following gates apply to full integration only. The user approved preparation alongside LiveKit. Runtime work requires step 1 and step 2 acceptance, resolved contract dependencies below and explicit step 3 approval. Plan v2 governs. Step 0 includes the approved avatar update.
+**Integration plan.** The user approved step 3 after 087 and deferred physical benchmarks until after integration. These measurements remain outstanding. This decision supersedes the earlier timing in the step 3 contract. Antigravity is paused. Astra owns design and Sol 6.2 implements if quota allows. Use the approved production assets and plan v2.
 
 ## Goal
 Find a real table in the library, preview it, sit down and keep studying across 3D and List view. Walking is local in step 3. Other people appear only from authorized seated data. Networked walking belongs to step 4.
 
 088D is the planned integration of 088A, 088B and 088C. Use the public component boundaries in the B and C specs. Their separate fixtures may proceed in parallel.
 
-## Entry gates
-- Record the approved scene revision, device models, OS, browser, viewport, cold transfer and frame-time distribution on a mid-range Android phone and an integrated-graphics laptop with 24 simulated avatars. Each must meet p95 frame time ≤33 ms and initial transfer ≤4 MB. Measure both devices again after integration. If either misses, reduce detail and remeasure before proceeding. No desktop emulation substitute.
+## Verification gates
+- Record the approved scene revision, device models, OS, browser, viewport, cold transfer and frame-time distribution on a mid-range Android phone and an integrated-graphics laptop with 24 simulated avatars. Each must meet p95 frame time ≤33 ms and initial transfer ≤4 MB. Measure both devices again after integration. If either misses, reduce detail and remeasure before claiming the benchmark passed. No desktop emulation substitute.
 - Confirm 087 cutover, the app asset source and dependency approval before installation. See 088A for the approved isolated implementation.
 
 ## Acceptance criteria
@@ -41,22 +41,17 @@ Find a real table in the library, preview it, sit down and keep studying across 
 - Proposed edits after approval under frontend/src/app/layout.tsx (stage layout only), frontend/src/features/hall/, frontend/src/features/explore/, frontend/src/pages/Explore.tsx, frontend/src/pages/StudyRoom.tsx, frontend/src/features/room/components/, frontend/public/hall/ and the tests below. Coordinate dependency manifests and lockfile separately with Astra.
 - No direct imports from or edits to preview, external design workspace, prototype cast, media transport, backend, migrations, Colyseus, new cache, gateway or ticket queue.
 
-## Contract changes and open questions
-No API changes in this draft. Recheck CONTRACTS after 087. GET /api/rooms supplies discovery and counts. GET /api/rooms/:slugOrId/preview supplies join and silent permissions and limited details. Neither establishes public chair assignments. Use room:snapshot only within the authorized room.
-- Before implementation confirm the server source for stable public table placement, privacy-filtered seated appearance, seat assignment and updates. Never fan out private snapshots into Explore. If missing, spec the backend contract separately before wiring these features.
-- Verify the authorized friend-location source, visibility invalidation across tabs and single-seat enforcement before enabling those flows. Keep existing defaults until a policy change is approved.
-- Confirm how outfit choices persist across devices and which catalog maps approved GLBs to saved choices. Do not overload the profile image field. Confirm production asset delivery outside the reference folder and the approved Three.js dependency.
+## Integration sequence
 
-## Tests and commands after approval
-Neon commits failing tests first in frontend/tests/unit/088.test.ts and frontend/e2e/088-hall.spec.ts. Include frontend/playwright.088.config.ts in the red commit, extending the existing configuration with isolated baseURL, webServer command and URL on 127.0.0.1 port 3188 and API on port 4188. Check both ports first. Freeze the tests and configuration. Exercise stale loads, input focus, visibility, cleanup, permission changes and snapshot matching with deterministic fixtures. Apply fe-design, ui-ux-pro-max, design-taste-frontend and CloudAI-X Three.js skills before Hydrogen implementation. Verify live locally after the dependency gates.
+Use the reviewed step 3 contract in docs/memory/CONTRACTS.md. Wire schemas (089), preference storage and stamps (090), transactional seats (091) and scoped projections (092) must pass before runtime FE integration.
 
-```sh
-HEAVY_ALONE=1 bash scripts/heavy.sh npm test -w frontend -- tests/unit/088.test.ts --maxWorkers=1
-HEAVY_ALONE=1 bash scripts/heavy.sh npm run typecheck -w frontend
-HEAVY_ALONE=1 bash scripts/heavy.sh npm run lint -w frontend
-HEAVY_ALONE=1 bash scripts/heavy.sh npm run build -w frontend
-HEAVY_ALONE=1 bash scripts/heavy.sh npm run test:e2e -w frontend -- --config playwright.088.config.ts e2e/088-hall.spec.ts --workers=1
-```
+1. [088D1](088D1-fe-hall-discovery.md) keeps one Explore page and one source of selection and filter state. A separate hall route would split navigation history and complicate Quick Study. Use the existing overlay for controls and the scene for movement and projection. The compact phone sheet replaces the desktop side panel. A lost renderer returns to the same selection in List.
+2. [088D2](088D2-fe-hall-entry.md) connects Preview to the existing room pipeline. Keep pending entry distinct from a confirmed seat. The first-seat disclosure offers Public and Private. Absent confirmation keeps names hidden. A lost race returns to the same Preview with current capacity.
+3. [088D3](088D3-fe-seated-stage.md) keeps the study shell mounted. Replace only the central stage to prevent a second call or a lost draft. All chairs remain available through 2D even when only six have authored transforms.
+
+Each slice owns its tests and commands below its linked spec. Use ui-ux-pro-max, design-taste-frontend and relevant CloudAI-X Three.js skills. Preserve the approved preview composition. Verify live locally after the dependency gates.
+
+Run the frontend build after the three slices and verify the combined flows below.
 
 ## Playwright and evidence
 Use isolated loopback services and verified free ports. Never read dotenv files, use remote stores or touch demo ports. Close owned browser sessions per _shared.
