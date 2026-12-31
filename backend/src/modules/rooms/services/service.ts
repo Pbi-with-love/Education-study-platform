@@ -175,8 +175,7 @@ export function createRoomService({
     const live = await sessions.livePreview(room.id, userId);
     const facts = { ...who, inside: false, insideCount: 0 };
     const decision = (code: ErrorCode | null) => ({ allowed: code === null, code });
-    const joinAccess = policy.canEnter(room, { ...facts, silent: false })
-      ?? (room.group_id && !who.isGroupMember ? 'INVITE_REQUIRED' : null);
+    const joinAccess = policy.canEnter(room, { ...facts, silent: false });
     const silentAccess = preview ? (await decideEntry(room, { ...facts, silent: true })).denial : joinAccess;
     const conflicts = await sessions.entryConflicts(room.id, userId, room.max_capacity);
     return { live, join: decision(joinAccess ?? conflicts.join), silent: decision(silentAccess ?? conflicts.silent),
