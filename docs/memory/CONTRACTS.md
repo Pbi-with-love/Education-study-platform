@@ -1215,7 +1215,7 @@ Status: 084 join, leave, revocation and renewal implemented. 085 publication and
 
 ## R3 step 3 · seated hall, appearance and Friends
 
-**Status: shared wire schemas implemented in 089 (fbfb87f1).** Runtime behavior remains requested under 090–092 for 088D. The implemented baseline above applies until cutover. Use [plan v2](../design/r3/README.md) over the older multiplayer draft, [experience](../design/r3/experience.md) for user flows, and [088](../specs/088-fe-threejs-hall.md), [088A](../specs/088A-fe-hall-scene.md), [088B](../specs/088B-fe-avatar-editor.md) and [088C](../specs/088C-fe-hall-overlay.md) for integration boundaries. Step 3 reuses authenticated HTTP and the existing Socket.IO pipeline. 088D depends on these BE changes, 083/087 and A–C. Full integration retains the device measurement and approval gates in 088. Colyseus movement is step 4.
+**Status: shared wire schemas implemented in 089 (fbfb87f1).** 090 implements owner preferences and sync. Seat admission and external projections remain requested under 091–092. The implemented baseline above applies until cutover. Use [plan v2](../design/r3/README.md) over the older multiplayer draft, [experience](../design/r3/experience.md) for user flows, and [088](../specs/088-fe-threejs-hall.md), [088A](../specs/088A-fe-hall-scene.md), [088B](../specs/088B-fe-avatar-editor.md) and [088C](../specs/088C-fe-hall-overlay.md) for integration boundaries. Step 3 reuses authenticated HTTP and the existing Socket.IO pipeline. 088D depends on these BE changes, 083/087 and A–C. Full integration retains the device measurement and approval gates in 088. Colyseus movement is step 4.
 
 ### Room identity, placement and seat capacity
 
@@ -1277,21 +1277,21 @@ Preserve entry error precedence for unauthorized targets. For a permitted target
 - Request: Bearer, caller only.
 - Response: 200 `HallPreferences = {ok:true,stamp:HallStamp,visibility:HallVisibility,look:AvatarLook}`. Both PUTs return this same full projection. `HallVisibility = {value:'public'|'private'|null,revision:number}`. Null means unset and is effective private for every external read. Revision 0 is the initial unset state. The first-seat disclosure offers Public preselected, explains that any eligible signed-in learner can find the person's public table, and offers Private. Public requires an explicit confirmation of that disclosure and a committed server write. Until a current committed preference can be verified, the server publishes no name. An omitted or failed preference, a legacy entry, or a stale UI default never creates consent. If a preference is already confirmed, each later public seat uses the current stored setting. First-seat entry may proceed with unset visibility, with no external name. Inside the authorized room the normal roster applies.
 - Errors: same read errors as hall seating. On inability to verify, show the setting as unconfirmed, hide external labels and do not infer applied changes.
-- Status: requested (BE).
+- Status: implemented (090, b3607907).
 
 ### PUT /api/users/hall-visibility
 
 - Request: Bearer, strict `{value:'public'|'private',expectedRevision:number}`. The user can set it in Profile or at the table. Send a write for Public on the first-seat flow only after the learner confirms the disclosed choice. The server persists the explicit selection per account. A fresh row starts at revision 0; a first explicit selection or changed value increments it. Check the revision under the account lock before writing. A matching no-op returns the same revision.
 - Response: 200 `HallPreferences`, including on a matching no-op. The request's `expectedRevision` compares only with `visibility.revision`. Commit before updating other tabs. Apply the current stored preference to all seats and tabs. If a different tab changed the preference, 409 `INVALID_STATE`; reload, display the confirmed result, and require a fresh choice before writing again. A lost response also calls for a read before retry. A delayed Public write from an older revision cannot undo a later Private selection.
 - Errors: same read errors as hall seating, plus 409 `INVALID_STATE` for stale expected revision, including conflicting saves.
-- Status: requested (BE).
+- Status: implemented (090, b3607907).
 
 ### PUT /api/users/hall-appearance
 
 - Request: Bearer, strict `{catalogVersion:1,expectedRevision:number,appearance:AvatarAppearance}`. Full replacement of the caller's own account setting. Optional fields omitted on Save use the defaults below. Revision 0 is the initial fallback. Changed canonical values increment it after the same account-locked compare-and-set as visibility. A matching no-op keeps the revision.
 - Response: 200 `HallPreferences`, including on a matching no-op. The request's `expectedRevision` compares only with `look.revision`. `AvatarLook = {catalogVersion:1,revision:number,appearance:AvatarAppearance}`. Keep the last confirmed appearance in other consumers until commit. On a failure leave the editor draft retryable and reconcile with GET before retrying an uncertain write. Cancel discards the draft. Reload on another tab's saved change and keep the open draft distinct from the latest confirmed value. Save is independent of profile image and the existing owned-object desk.
 - Errors: 400 `INVALID_INPUT` on unapproved keys or values, 409 `INVALID_STATE` on a stale revision or unsupported catalog version, otherwise the same read errors as hall seating. Validation failure writes nothing.
-- Status: requested (BE).
+- Status: implemented (090, b3607907).
 
 #### AvatarAppearance catalog v1
 
@@ -1344,7 +1344,7 @@ In each delivery order below, the tab starts at preferences revision 10 with Pub
 - Produce each read and its watermark from a consistent verified state. A concurrent change makes the read old or forces a reread; it must never stamp old data with the new revision. Serialize authorization changes with final payload assembly or use a checked revision fence. On verification failure return `HALL_UNAVAILABLE` and invalidate affected live scopes. New named data always requires an authorized read after sync. Neither an ack watermark nor an invalidation can grant any permission.
 - On a newer invalidation, clear that scope's affected derived data before requesting replacements. For `tables`, clear seating, public selection detail and names and revalidate the visible list and selected Preview. For `friends`, clear stale locations and any Preview sourced only from them. For `preferences`, mark both fields unconfirmed and get the full snapshot as described above. Remove stale links and labels from the canvas, List, search results and accessibility tree. Old/equal invalidations are idempotent. Skipped revisions trigger the same full re-read for that scope.
 - Discard responses from an older account, connection, epoch, query/selection generation or revision below the latest watermark. Equal-revision responses for different requested table batches can be merged by requested IDs; after advancing the watermark, older batches are stale too. Hide when the socket disconnects, a fetch fails, the stamp expires or authority becomes uncertain. After reconnect, focus return with stale data or a missed event, reopen the scopes and replace from fresh HTTP; never replay saved names or friend locations. Revalidate active scopes on the 30 s freshness boundary in batches, allowing for request time and clock offset using the server stamp. A replacement failure leaves protected fields hidden. Keep hall and preference reads `Cache-Control: private, no-store`, including command results and reads of pending entries. A hall read failure leaves the existing study room available if its own socket and access remain valid.
-- Status: requested (BE).
+- Status: implemented for sync and owner preferences (090, b3607907). Table and Friends invalidations requested under 092.
 
 ### Cutover and consumer notes
 
