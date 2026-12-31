@@ -25,10 +25,15 @@ import { DEFAULT_HALL_LAYOUT, DEFAULT_LOCAL_AVATAR, HALL_LIGHT } from './sampleL
 import type {
   CameraPose,
   CreateHallRuntimeOptions,
+  HallAvatarAppearance,
   HallDebugSnapshot,
+  HallFrameProjection,
   HallPhase,
   HallPlaces,
+  HallProjectedAnchor,
+  HallScreenBox,
   HallRuntime,
+  HallSeatedPerson,
   MoveKey,
   MovementState,
   Vec2,
@@ -42,6 +47,22 @@ class HallUnsupportedError extends Error {
     super(message);
     this.name = 'HallUnsupportedError';
   }
+}
+
+// Seated people farther than this from the camera use the low version; the gap stops flicker.
+const DETAIL_NEAR_M = 6;
+const DETAIL_GAP_M = 0.5;
+// Beyond this their shadow is a few pixels under a table and is not drawn.
+const SHADOW_M = 8;
+
+function disposeAvatar(avatar: HallAvatarInstance): void {
+  // avatar.dispose() keeps the bone texture of the skeleton.
+  avatar.mesh.skeleton?.dispose();
+  avatar.dispose();
+}
+
+function tablesKey(tables: Record<string, string | null>): string {
+  return JSON.stringify(Object.entries(tables).sort());
 }
 
 function normalizeBaseUrl(url: string): string {
@@ -115,6 +136,11 @@ export async function createHallRuntime(options: CreateHallRuntimeOptions): Prom
   let world: LoadedHallWorld | null = null;
   let avatarFactory: LoadedAvatarFactory | null = null;
   let localAvatar: HallAvatarInstance | null = null;
+  const seatedPeople = new Map<string, { anchorId: string; avatar: HallAvatarInstance; detailed: boolean }>();
+  let paintedTables = tablesKey(layout.tables);
+  let skippedSeconds = 0;
+  let requestedSeated: readonly HallSeatedPerson[] = [];
+  let maxSeated = 24;
   let halosMesh: THREE.Points | null = null;
   let shaftsMesh: THREE.Mesh | null = null;
   let contactsMesh: THREE.InstancedMesh | null = null;
@@ -139,11 +165,32 @@ export async function createHallRuntime(options: CreateHallRuntimeOptions): Prom
   let width = Math.max(1, stage.clientWidth || (typeof window !== 'undefined' ? window.innerWidth : 1024));
   let height = Math.max(1, stage.clientHeight || (typeof window !== 'undefined' ? window.innerHeight : 720));
 
+  let frameCb: ((projection: HallFrameProjection) => void) | null = null;
+  let tablePickCb: ((anchorId: string) => void) | null = null;
+  let nearestChangeCb: ((anchorId: string | null) => void) | null = null;
+  let currentNearestAnchor: string | null = null;
+  let nearestCheckElapsed = 0;
+  let idleSeconds = 0;
+  let idleSkipToggle = false;
+  let slowSeconds = 0;
+  let slowStep1Applied = false;
+  let slowStep2Notified = false;
+  let labelRevision = 0;
+  let syncSizeFn: (() => void) | null = null;
+  let snapCameraFn: (() => void) | null = null;
+  let emitProjectionFn: ((cameraMoved: boolean) => void) | null = null;
+  let rebuildSeatedFn: (() => void) | null = null;
+  let checkNearestFn: (() => void) | null = null;
+
   const raycaster = new THREE.Raycaster();
   const pointerNdc = new THREE.Vector2();
   const tableBox = new THREE.Box3();
+  const occluderBox = new THREE.Box3();
   const hitPoint = new THREE.Vector3();
+  const occludeDir = new THREE.Vector3();
   const floorPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+  const lastCamPos = new THREE.Vector3(NaN, NaN, NaN);
+  const lastCamQuat = new THREE.Quaternion(NaN, NaN, NaN, NaN);
   let tickHandler: (() => void) | null = null;
 
   const isContextLostNow = (): boolean =>
@@ -206,11 +253,44 @@ export async function createHallRuntime(options: CreateHallRuntimeOptions): Prom
     if (contactsMesh) disposeMeshResources(contactsMesh);
     if (labelsMesh) disposeMeshResources(labelsMesh);
     if (ringMesh) disposeMeshResources(ringMesh);
-    localAvatar?.dispose();
+    for (const s of seatedPeople.values()) disposeAvatar(s.avatar);
+    seatedPeople.clear();
+    if (localAvatar) disposeAvatar(localAvatar);
     avatarFactory?.dispose();
     world?.dispose();
     scene.clear();
     renderer.dispose();
+  };
+
+  const buildLabelEntries = (
+    subject: string,
+    tablesMap: Record<string, string | null>,
+    activePlaces: HallPlaces,
+  ): HallLabelEntry[] => {
+    const [sx, sy, sz, sk] = activePlaces.sign[0] ?? [-4.81, 0, 3.3, 1.3];
+    const entries: HallLabelEntry[] = [
+      {
+        text: subject,
+        width: 0.86 * sk,
+        matrix: new THREE.Matrix4().setPosition(
+          blenderToThree(sx + 0.62 * sk, sy - 0.034 * sk, sz - 0.14 * sk),
+        ),
+      },
+    ];
+    for (const [tableId, coords] of Object.entries(activePlaces.tables)) {
+      const tableName = tablesMap[tableId];
+      if (!tableName) continue;
+      const [tx, ty] = coords;
+      const sideSign = tx < 0 ? 1 : -1;
+      const mat = new THREE.Matrix4()
+        .makeRotationY((sideSign * Math.PI) / 2)
+        .setPosition(blenderToThree(tx + sideSign * 1.1, ty, 0.64))
+        .multiply(new THREE.Matrix4().makeTranslation(0, 0.044, 0))
+        .multiply(new THREE.Matrix4().makeRotationX(-0.21))
+        .multiply(new THREE.Matrix4().makeTranslation(0, 0, 0.0052));
+      entries.push({ text: tableName, width: 0.165, matrix: mat });
+    }
+    return entries;
   };
 
   const createRuntimeHandle = (): HallRuntime => ({
@@ -235,6 +315,10 @@ export async function createHallRuntime(options: CreateHallRuntimeOptions): Prom
       }
       paused = false;
       running = true;
+      idleSeconds = 0;
+      skippedSeconds = 0;
+      syncSizeFn?.();
+      snapCameraFn?.();
       timer.reset();
       renderer.setAnimationLoop(tick);
     },
@@ -302,6 +386,131 @@ export async function createHallRuntime(options: CreateHallRuntimeOptions): Prom
         ringMesh.visible = true;
       }
       return true;
+    },
+    handleCanvasTap(clientX: number, clientY: number): boolean {
+      if (disposed || phase !== 'ready' || isContextLostNow() || !movement || !nav || !places) {
+        return false;
+      }
+      const rect = canvas.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) return false;
+
+      pointerNdc.set(
+        ((clientX - rect.left) / rect.width) * 2 - 1,
+        1 - ((clientY - rect.top) / rect.height) * 2,
+      );
+      raycaster.setFromCamera(pointerNdc, camera);
+
+      let hitTableId: string | null = null;
+      let nearestTableDist = Infinity;
+      for (const [anchorId, [tx, ty]] of Object.entries(places.tables)) {
+        tableBox.min.set(tx - 1.25, 0, -ty - 0.95);
+        tableBox.max.set(tx + 1.25, 0.8, -ty + 0.95);
+        const hit = raycaster.ray.intersectBox(tableBox, hitPoint);
+        if (hit) {
+          const dist = hit.distanceTo(camera.position);
+          if (dist < nearestTableDist) {
+            nearestTableDist = dist;
+            hitTableId = anchorId;
+          }
+        }
+      }
+
+      const floorHit = raycaster.ray.intersectPlane(floorPlane, hitPoint);
+      const floorDist = floorHit ? floorHit.distanceTo(camera.position) : Infinity;
+
+      if (hitTableId !== null && nearestTableDist <= floorDist) {
+        tablePickCb?.(hitTableId);
+        return true;
+      }
+
+      return this.walkToClientPoint(clientX, clientY);
+    },
+    setTables(tablesMap: Record<string, string | null>) {
+      if (disposed || !places || tablesKey(tablesMap) === paintedTables) return;
+      paintedTables = tablesKey(tablesMap);
+      const rev = ++labelRevision;
+      const entries = buildLabelEntries(layout.subject, tablesMap, places);
+      void createHallLabels(entries).then((nextLabels) => {
+        if (disposed || rev !== labelRevision) {
+          disposeMeshResources(nextLabels);
+          return;
+        }
+        if (labelsMesh) {
+          scene.remove(labelsMesh);
+          disposeMeshResources(labelsMesh);
+        }
+        labelsMesh = nextLabels;
+        scene.add(labelsMesh);
+        idleSeconds = 0;
+        if (phase === 'ready' && !paused && !isContextLostNow()) {
+          renderer.info.reset();
+          renderer.render(scene, camera);
+        }
+      });
+    },
+    setAvatar(appearance: HallAvatarAppearance) {
+      if (disposed || !avatarFactory || !movement) return;
+      const nextAvatar = avatarFactory.createAvatar(appearance);
+      nextAvatar.root.position.set(
+        movement.pos[0],
+        floorElevation(movement.pos[0]),
+        -movement.pos[1],
+      );
+      nextAvatar.root.rotation.y = movement.heading;
+      nextAvatar.play(movement.moving ? 'Walk' : 'Stand', { fade: 0 });
+      nextAvatar.mixer.update(0);
+      nextAvatar.light();
+      if (localAvatar) {
+        scene.remove(localAvatar.root);
+        disposeAvatar(localAvatar);
+      }
+      localAvatar = nextAvatar;
+      scene.add(localAvatar.root);
+      idleSeconds = 0;
+    },
+    setSeated(seated: readonly HallSeatedPerson[]) {
+      requestedSeated = seated;
+      rebuildSeatedFn?.();
+      idleSeconds = 0;
+    },
+    goToTable(anchorId: string) {
+      if (disposed || !places || !movement || !nav) return;
+      const coords = places.tables[anchorId];
+      if (!coords) return;
+      const [tx, ty] = coords;
+      const candidates: Vec2[] = [
+        [tx - 1.55, ty],
+        [tx + 1.55, ty],
+        [tx, ty - 1.35],
+        [tx, ty + 1.35],
+        [tx - 1.55, ty - 1.2],
+        [tx + 1.55, ty - 1.2],
+      ];
+      const spot = candidates.find(([cx, cy]) => nav!.free(cx, cy)) ?? movement.pos;
+      movement.pos = [spot[0], spot[1]];
+      movement.route = [];
+      movement.moving = false;
+      movement.speed = 0;
+      movement.heading = Math.atan2(tx - spot[0], -(ty - spot[1]));
+      idleSeconds = 0;
+      snapCameraFn?.();
+      checkNearestFn?.();
+      emitProjectionFn?.(true);
+    },
+    onFrame(cb: ((projection: HallFrameProjection) => void) | null) {
+      frameCb = cb;
+      if (cb && initialized) {
+        emitProjectionFn?.(true);
+      }
+    },
+    onTablePick(cb: ((anchorId: string) => void) | null) {
+      tablePickCb = cb;
+    },
+    onNearestChange(cb: ((anchorId: string | null) => void) | null) {
+      nearestChangeCb = cb;
+      if (cb && initialized) {
+        checkNearestFn?.();
+      }
     },
     setReducedMotion(reduced: boolean) {
       reducedMotion = reduced;
@@ -389,7 +598,7 @@ export async function createHallRuntime(options: CreateHallRuntimeOptions): Prom
     localAvatar.light();
     scene.add(localAvatar.root);
 
-    contactsMesh = createContactShadow(4);
+    contactsMesh = createContactShadow(28);
     scene.add(contactsMesh);
 
     halosMesh = createLampHalos(places.lamps, 1.5, 0.5);
@@ -408,29 +617,7 @@ export async function createHallRuntime(options: CreateHallRuntimeOptions): Prom
     );
     scene.add(shaftsMesh);
 
-    const [sx, sy, sz, sk] = places.sign[0] ?? [-4.81, 0, 3.3, 1.3];
-    const labelEntries: HallLabelEntry[] = [
-      {
-        text: layout.subject,
-        width: 0.86 * sk,
-        matrix: new THREE.Matrix4().setPosition(
-          blenderToThree(sx + 0.62 * sk, sy - 0.034 * sk, sz - 0.14 * sk),
-        ),
-      },
-    ];
-    for (const [tableId, tableName] of Object.entries(layout.tables)) {
-      const coords = places.tables[tableId];
-      if (!coords) continue;
-      const [tx, ty] = coords;
-      const sideSign = tx < 0 ? 1 : -1;
-      const mat = new THREE.Matrix4()
-        .makeRotationY((sideSign * Math.PI) / 2)
-        .setPosition(blenderToThree(tx + sideSign * 1.1, ty, 0.64))
-        .multiply(new THREE.Matrix4().makeTranslation(0, 0.044, 0))
-        .multiply(new THREE.Matrix4().makeRotationX(-0.21))
-        .multiply(new THREE.Matrix4().makeTranslation(0, 0, 0.0052));
-      labelEntries.push({ text: tableName, width: 0.165, matrix: mat });
-    }
+    const labelEntries = buildLabelEntries(layout.subject, layout.tables, places);
 
     labelsMesh = await createHallLabels(labelEntries);
     throwIfAborted();
@@ -465,12 +652,180 @@ export async function createHallRuntime(options: CreateHallRuntimeOptions): Prom
       width = Math.max(1, stage.clientWidth || window.innerWidth || 1);
       height = Math.max(1, stage.clientHeight || window.innerHeight || 1);
       const phone = width < 600;
-      const dpr = Math.min(window.devicePixelRatio || 1, phone ? 1.75 : 2);
+      const dpr = slowStep1Applied ? 1 : Math.min(window.devicePixelRatio || 1, phone ? 1.75 : 2);
       renderer.setPixelRatio(dpr);
       renderer.setSize(width, height, false);
       camera.aspect = width / height;
       camera.updateProjectionMatrix();
     };
+    syncSizeFn = syncSize;
+
+    const emitProjection = (cameraMoved: boolean): void => {
+      if (!frameCb || !activePlaces) return;
+      const anchors: Record<string, HallProjectedAnchor> = {};
+      const targetPos = new THREE.Vector3();
+      for (const [anchorId, [tx, ty]] of Object.entries(activePlaces.tables)) {
+        targetPos.copy(blenderToThree(tx, ty, 1.65));
+        const distance = targetPos.distanceTo(camera.position);
+        const projected = targetPos.clone().project(camera);
+        const visible =
+          projected.z >= -1 &&
+          projected.z <= 1 &&
+          Math.abs(projected.x) <= 1 &&
+          Math.abs(projected.y) <= 1;
+
+        let occluded = false;
+        if (visible && distance > 0.2) {
+          occludeDir.subVectors(targetPos, camera.position).normalize();
+          raycaster.set(camera.position, occludeDir);
+          for (const [otherId, [ox, oy]] of Object.entries(activePlaces.tables)) {
+            if (otherId === anchorId) continue;
+            occluderBox.min.set(ox - 1.25, 0, -oy - 0.95);
+            occluderBox.max.set(ox + 1.25, 0.85, -oy + 0.95);
+            const hit = raycaster.ray.intersectBox(occluderBox, hitPoint);
+            if (hit && hit.distanceTo(camera.position) < distance - 0.1) {
+              occluded = true;
+              break;
+            }
+          }
+          if (!occluded) {
+            for (let i = 0; i < 7; i++) {
+              const py = -10.8 + i * 3.6;
+              occluderBox.min.set(5 - 0.27, 0, -py - 0.27);
+              occluderBox.max.set(5 + 0.27, 4.0, -py + 0.27);
+              const hit = raycaster.ray.intersectBox(occluderBox, hitPoint);
+              if (hit && hit.distanceTo(camera.position) < distance - 0.1) {
+                occluded = true;
+                break;
+              }
+            }
+          }
+        }
+
+        anchors[anchorId] = {
+          anchorId,
+          x: ((projected.x + 1) / 2) * width,
+          y: ((1 - projected.y) / 2) * height,
+          visible,
+          occluded,
+          distance,
+        };
+      }
+      camera.updateMatrixWorld();
+      for (const { anchorId, avatar } of seatedPeople.values()) {
+        const anchor = anchors[anchorId];
+        const box = anchor && headBox(avatar);
+        if (box) anchor.heads = unite(anchor.heads, box);
+      }
+      let self: HallScreenBox | undefined;
+      const selfHead = localAvatar && headBox(localAvatar);
+      if (localAvatar && selfHead) {
+        const feet = localAvatar.root.position.clone().project(camera);
+        self = { ...selfHead, bottom: Math.max(selfHead.bottom, ((1 - feet.y) / 2) * height) };
+      }
+      frameCb({ anchors, self, cameraMoved });
+    };
+
+    // Screen box of a head: the head bone is at the neck, the head reaches about 0.5 m above it.
+    const headBox = (avatar: HallAvatarInstance): HallScreenBox | null => {
+      const bone = avatar.root.getObjectByName('head');
+      if (!bone) return null;
+      const neck = bone.getWorldPosition(new THREE.Vector3());
+      const side = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 0).multiplyScalar(0.28);
+      const points = [
+        neck.clone().add(side),
+        neck.clone().sub(side),
+        neck.clone().add(side).setY(neck.y + 0.5),
+        neck.clone().sub(side).setY(neck.y + 0.5),
+      ].map((p) => p.project(camera));
+      if (points.some((p) => p.z < -1 || p.z > 1)) return null;
+      const xs = points.map((p) => ((p.x + 1) / 2) * width);
+      const ys = points.map((p) => ((1 - p.y) / 2) * height);
+      return { left: Math.min(...xs), top: Math.min(...ys), right: Math.max(...xs), bottom: Math.max(...ys) };
+    };
+    const unite = (a: HallScreenBox | undefined, b: HallScreenBox): HallScreenBox =>
+      a
+        ? {
+            left: Math.min(a.left, b.left),
+            top: Math.min(a.top, b.top),
+            right: Math.max(a.right, b.right),
+            bottom: Math.max(a.bottom, b.bottom),
+          }
+        : b;
+    emitProjectionFn = emitProjection;
+
+    const checkNearest = (): void => {
+      if (!activePlaces || !activeMovement) return;
+      let bestId: string | null = null;
+      let bestDistSq = 3.5 * 3.5;
+      for (const [anchorId, [tx, ty]] of Object.entries(activePlaces.tables)) {
+        const dx = activeMovement.pos[0] - tx;
+        const dy = activeMovement.pos[1] - ty;
+        const dSq = dx * dx + dy * dy;
+        if (dSq <= bestDistSq) {
+          bestDistSq = dSq;
+          bestId = anchorId;
+        }
+      }
+      if (bestId !== currentNearestAnchor) {
+        currentNearestAnchor = bestId;
+        nearestChangeCb?.(bestId);
+      }
+    };
+    checkNearestFn = checkNearest;
+
+    const setDetail = (person: { avatar: HallAvatarInstance; detailed: boolean }): void => {
+      const distance = camera.position.distanceTo(person.avatar.root.position);
+      person.detailed = distance < DETAIL_NEAR_M + (person.detailed ? DETAIL_GAP_M : -DETAIL_GAP_M);
+      person.avatar.lod(person.detailed);
+      person.avatar.mesh.castShadow = distance < SHADOW_M;
+    };
+
+    const rebuildSeated = (): void => {
+      if (disposed || !avatarFactory || !activePlaces || !activeMovement) return;
+      const wanted = new Map(
+        requestedSeated
+          .filter((item) => Boolean(activePlaces.seats[item.anchorId]?.[item.chair]))
+          .map((item) => {
+            const [sx, sy] = activePlaces.seats[item.anchorId][item.chair];
+            const distance = Math.hypot(sx - activeMovement.pos[0], sy - activeMovement.pos[1]);
+            return { item, distance };
+          })
+          .sort((a, b) => a.distance - b.distance)
+          .slice(0, maxSeated)
+          .map(({ item }) => [`${item.anchorId}:${item.chair}`, item]),
+      );
+
+      // Only changed seats are touched: who stays keeps its avatar.
+      for (const [key, person] of seatedPeople) {
+        if (wanted.has(key)) continue;
+        scene.remove(person.avatar.root);
+        disposeAvatar(person.avatar);
+        seatedPeople.delete(key);
+      }
+
+      for (const [key, item] of wanted) {
+        if (seatedPeople.has(key)) continue;
+        const [sx, sy, sYawDeg] = activePlaces.seats[item.anchorId][item.chair];
+        const avatar = avatarFactory.createAvatar(DEFAULT_LOCAL_AVATAR);
+        avatar.root.position.copy(blenderToThree(sx, sy, floorElevation(sx)));
+        avatar.root.rotation.y = (sYawDeg * Math.PI) / 180;
+        avatar.play('SitRead', { fade: 0 });
+        avatar.mixer.update(0);
+        avatar.light();
+        scene.add(avatar.root);
+        // A seated pose barely moves, so bounds taken once let the renderer skip who is out of view.
+        avatar.root.updateMatrixWorld(true);
+        avatar.mesh.computeBoundingSphere?.();
+        if (avatar.mesh.boundingSphere) avatar.mesh.boundingSphere.radius *= 1.15;
+        avatar.mesh.frustumCulled = true;
+        const person = { anchorId: item.anchorId, avatar, detailed: true };
+        setDetail(person);
+        seatedPeople.set(key, person);
+      }
+      emitProjection(false);
+    };
+    rebuildSeatedFn = rebuildSeated;
 
     const snapCamera = (): void => {
       currentCam = computeFollowCamera(
@@ -482,7 +837,9 @@ export async function createHallRuntime(options: CreateHallRuntimeOptions): Prom
       );
       applyCameraPose(currentCam);
       world?.cull(camera, width < 600 ? 0.5 : 0.55);
+      emitProjection(true);
     };
+    snapCameraFn = snapCamera;
 
     syncSize();
     snapCamera();
@@ -527,12 +884,13 @@ export async function createHallRuntime(options: CreateHallRuntimeOptions): Prom
         localAvatar.light();
         wasMovingLastFrame = true;
       } else if (wasMovingLastFrame || stepResult.stoppedMoving || stepResult.arrived) {
-        localAvatar.play('Stand');
+        localAvatar.play('Stand', reducedMotion ? { fade: 0 } : undefined);
         if (stepResult.arrived) localAvatar.light();
         wasMovingLastFrame = false;
       }
 
-      localAvatar.mixer.update(dt);
+      // Reduced motion: no idle animation, the learner stands still until walking.
+      localAvatar.mixer.update(reducedMotion && !stepResult.moving ? 0 : dt);
       ringMesh.visible = activeMovement.route.length > 0;
 
       contactMatrix
@@ -543,7 +901,16 @@ export async function createHallRuntime(options: CreateHallRuntimeOptions): Prom
           localAvatar.root.position.z,
         );
       contactsMesh.setMatrixAt(0, contactMatrix);
-      contactsMesh.count = 1;
+      let contactCount = 1;
+      for (const { avatar: s } of seatedPeople.values()) {
+        if (contactCount >= contactsMesh.instanceMatrix.count) break;
+        contactMatrix
+          .makeScale(0.56, 1, 0.56)
+          .setPosition(s.root.position.x, s.root.position.y + 0.004, s.root.position.z);
+        contactsMesh.setMatrixAt(contactCount, contactMatrix);
+        contactCount += 1;
+      }
+      contactsMesh.count = contactCount;
       contactsMesh.instanceMatrix.needsUpdate = true;
 
       const targetCam = computeFollowCamera(
@@ -555,6 +922,37 @@ export async function createHallRuntime(options: CreateHallRuntimeOptions): Prom
       );
       currentCam = stepCamera(currentCam, targetCam, stepResult.deltaPos, dt, reducedMotion);
       applyCameraPose(currentCam);
+
+      const camMoved =
+        !lastCamPos.equals(camera.position) || !lastCamQuat.equals(camera.quaternion);
+      if (camMoved) {
+        lastCamPos.copy(camera.position);
+        lastCamQuat.copy(camera.quaternion);
+      }
+
+      if (
+        stepResult.moving ||
+        camMoved ||
+        activeMovement.keys.size > 0 ||
+        activeMovement.stick[0] !== 0 ||
+        activeMovement.stick[1] !== 0 ||
+        activeMovement.route.length > 0
+      ) {
+        idleSeconds = 0;
+        idleSkipToggle = false;
+      } else {
+        idleSeconds += dt;
+      }
+
+      nearestCheckElapsed += dt;
+      if (nearestCheckElapsed >= 0.2) {
+        nearestCheckElapsed = 0;
+        checkNearest();
+      }
+
+      if (camMoved) {
+        emitProjection(true);
+      }
 
       const cutList = findCutawayPlants(
         [camera.position.x, -camera.position.z],
@@ -568,6 +966,7 @@ export async function createHallRuntime(options: CreateHallRuntimeOptions): Prom
       }
 
       world.cull(camera, width < 600 ? 0.5 : 0.55);
+      for (const person of seatedPeople.values()) setDetail(person);
       renderer.info.reset();
       renderer.render(scene, camera);
       frameCount += 1;
@@ -575,7 +974,34 @@ export async function createHallRuntime(options: CreateHallRuntimeOptions): Prom
 
     tickHandler = (): void => {
       timer.update();
-      const dt = clampFrameDelta(timer.getDelta(), paused);
+      const rawDt = timer.getDelta();
+      if (idleSeconds >= 2.0) {
+        idleSkipToggle = !idleSkipToggle;
+        if (idleSkipToggle) {
+          skippedSeconds += rawDt;
+          return;
+        }
+      }
+
+      if (!paused && rawDt > 1 / 24 && rawDt < 0.5) {
+        slowSeconds += rawDt;
+        if (!slowStep1Applied && slowSeconds >= 5) {
+          slowStep1Applied = true;
+          renderer.setPixelRatio(1);
+          renderer.shadowMap.enabled = false;
+          maxSeated = 8;
+          rebuildSeated();
+        }
+        if (!slowStep2Notified && slowSeconds >= 10) {
+          slowStep2Notified = true;
+          options.onSlowDevice?.();
+        }
+      } else {
+        slowSeconds = Math.max(0, slowSeconds - rawDt * 0.5);
+      }
+
+      const dt = clampFrameDelta(rawDt + skippedSeconds, paused);
+      skippedSeconds = 0;
       renderFrame(dt);
     };
 

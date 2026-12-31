@@ -35,6 +35,8 @@ export interface HallTableItem {
   hostName: string;
   visibility: HallVisibility;
   anchor?: HallTableAnchor;
+  /** Set when the server already filtered: false hides the table from search. */
+  matches?: boolean;
 }
 
 export interface HallFriendTableRef {
@@ -163,7 +165,7 @@ export interface HallOverlayProps {
   friendQuery?: string;
   activePanel?: HallPanel | null;
   initialPanel?: HallPanel | null;
-  myTableVisibility: HallVisibility;
+  myTableVisibility: HallVisibility | null; // null: not chosen yet
   myTableVisibilityPending?: boolean;
   myTableVisibilityError?: string | null;
   onRetryMyTableVisibility?: () => void;
@@ -197,4 +199,34 @@ export interface HallOverlayProps {
   onTableQueryChange?: (query: string) => void;
   onSubjectFilterChange?: (subject: string) => void;
   onFriendQueryChange?: (query: string) => void;
+  quickStudySlot?: React.ReactNode;
+  studyPlanSlot?: React.ReactNode;
+  filtersSlot?: React.ReactNode;
+  trendingSlot?: React.ReactNode;
+  pagerSlot?: React.ReactNode;
+  notificationsSlot?: React.ReactNode;
+  rejoinSlot?: React.ReactNode;
+  navItems?: readonly { id: string; label: string }[];
+  onNavigateItem?: (id: string) => void;
+  tagRef?: React.Ref<HTMLDivElement>;
+  keyboard?: 'window' | 'stage';
+  sharedWalking?: boolean;
+  selectedTableSeats?: readonly { seatId: string; name: string | null }[] | null;
+  chipTables?: readonly HallTableItem[];
+  setChipRef?: (roomId: string, el: HTMLButtonElement | null) => void;
+  online?: boolean;
+  roomsStatus?: 'idle' | 'loading' | 'ready' | 'error' | 'missing';
+  friendsStatus?: 'idle' | 'loading' | 'ready' | 'error' | 'missing';
+  prefsStatus?: 'idle' | 'loading' | 'ready' | 'error' | 'missing';
+  entryNote?: string | null;
+  onClearFilters?: () => void;
+  onCreateRoom?: () => void;
+  onOpenRoomPage?: (roomId: string) => void;
+  searchInputRef?: React.RefObject<HTMLInputElement | null>;
+  searchDropdownOpen?: boolean;
+  onSearchDropdownOpenChange?: (open: boolean) => void;
+  onSearchScopeChange?: (scope: HallSearchScope) => void;
+  hasFilters?: boolean;
+  sceneStatusOverlay?: React.ReactNode;
+  stageRef?: React.Ref<HTMLDivElement>;
 }

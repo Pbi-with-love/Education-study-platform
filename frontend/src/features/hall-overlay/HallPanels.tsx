@@ -43,7 +43,7 @@ interface HallPanelsProps {
   friendQuery: string;
   filteredFriends: readonly HallFilteredFriend[];
   friendDiscovery: HallDiscoveryState;
-  myTableVisibility: HallVisibility;
+  myTableVisibility: HallVisibility | null;
   myTableVisibilityPending?: boolean;
   myTableVisibilityError?: string | null;
   selfLabel: string;
@@ -71,6 +71,16 @@ interface HallPanelsProps {
   onRecenter: () => void;
   onToggleStudyPlanItem: (id: string) => void;
   onAddStudyPlanItem: (text: string) => void;
+  studyPlanSlot?: React.ReactNode;
+  rejoinSlot?: React.ReactNode;
+  navItems?: readonly { id: string; label: string }[];
+  onNavigateItem?: (id: string) => void;
+  sharedWalking?: boolean;
+  online?: boolean;
+  friendsStatus?: 'idle' | 'loading' | 'ready' | 'error' | 'missing';
+  prefsStatus?: 'idle' | 'loading' | 'ready' | 'error' | 'missing';
+  entryNote?: string | null;
+  onOpenRoomPage?: (roomId: string) => void;
 }
 
 const BANNER_STYLE: Record<'info' | 'warning' | 'danger', string> = {
@@ -123,6 +133,16 @@ export const HallPanels: React.FC<HallPanelsProps> = ({
   onRecenter,
   onToggleStudyPlanItem,
   onAddStudyPlanItem,
+  studyPlanSlot,
+  rejoinSlot,
+  navItems,
+  onNavigateItem,
+  sharedWalking = false,
+  online = true,
+  friendsStatus,
+  prefsStatus,
+  entryNote,
+  onOpenRoomPage,
 }) => {
   const friendSearchId = React.useId();
   const visibilityId = React.useId();
@@ -131,8 +151,8 @@ export const HallPanels: React.FC<HallPanelsProps> = ({
 
   const side = isDesktop ? 'right' : 'bottom';
   const sheetClassName = isDesktop
-    ? 'top-20 right-6 bottom-auto h-auto max-h-[calc(100dvh-6rem)] w-96 max-w-[calc(100vw-3rem)] rounded-2xl border border-line bg-surface-1 p-6 overflow-y-auto scroll-pb-4'
-    : 'inset-x-0 bottom-0 h-auto max-h-[78dvh] rounded-t-2xl border-t border-line bg-surface-1 p-4 pb-6 overflow-y-auto scroll-pb-4';
+    ? 'top-20 right-6 bottom-auto h-auto max-h-[calc(100dvh-6rem)] w-[376px] max-w-[calc(100vw-3rem)] rounded-2xl border border-line bg-surface-1 p-6 overflow-y-auto scroll-pb-4'
+    : 'inset-x-0 bottom-0 h-auto max-h-[78dvh] max-[360px]:max-h-[85dvh] rounded-t-2xl border-t border-line bg-surface-1 p-4 pb-6 overflow-y-auto scroll-pb-4';
 
   const handlePlanSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -153,6 +173,9 @@ export const HallPanels: React.FC<HallPanelsProps> = ({
         side={side}
         data-side={side}
         data-hall-reduced-motion={reducedMotion || undefined}
+        data-hall-no-scrim={
+          isDesktop && activePanel !== 'nav' && activePanel !== 'avatar' ? '' : undefined
+        }
         showCloseButton={false}
         onCloseAutoFocus={onCloseAutoFocus}
         style={{
@@ -167,12 +190,15 @@ export const HallPanels: React.FC<HallPanelsProps> = ({
             previewModel={previewModel}
             actionState={actionState}
             currentSession={currentSession}
+            online={online}
+            entryNote={entryNote}
             onClose={onClose}
             onSit={onSit}
             onWatch={onWatch}
             onOtherTables={onOtherTables}
             onLeaveCurrentTable={onLeaveCurrentTable}
             onRetryPreview={onRetryPreview}
+            onOpenRoomPage={onOpenRoomPage}
           />
         )}
 
@@ -203,7 +229,20 @@ export const HallPanels: React.FC<HallPanelsProps> = ({
               />
             </div>
 
-            {friendDiscovery.status === 'pending' ? (
+            {friendsStatus === 'missing' ? (
+              <div className="rounded-xl bg-surface-2 p-4 space-y-3">
+                <p className="text-sm text-fg-muted">
+                  Friends’ tables aren’t available yet.
+                </p>
+                <Button type="button" variant="secondary" onClick={onFindStudyBuddies}>
+                  People
+                </Button>
+              </div>
+            ) : !online ? (
+              <div role="status" className="rounded-xl bg-surface-2 p-4 text-sm text-fg-muted">
+                You’re offline.
+              </div>
+            ) : friendDiscovery.status === 'pending' ? (
               <div role="status" className="py-4 text-sm text-fg-muted">
                 Loading friends…
               </div>
@@ -268,40 +307,42 @@ export const HallPanels: React.FC<HallPanelsProps> = ({
               </ul>
             )}
 
-            <div className="pt-1">
-              <Label htmlFor={visibilityId} className="mb-2">
-                My table visibility
-              </Label>
-              <Select
-                value={myTableVisibility}
-                onValueChange={(v) => onMyTableVisibilityChange(v as HallVisibility)}
-                disabled={myTableVisibilityPending}
-              >
-                <SelectTrigger id={visibilityId} aria-label="My table visibility">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="public">Public</SelectItem>
-                  <SelectItem value="private">Private</SelectItem>
-                </SelectContent>
-              </Select>
-              <p className="mt-2 text-xs text-fg-muted">
-                Friends only see your current table when it is public and your visibility is Public.
-              </p>
-              {myTableVisibilityError && (
-                <div
-                  role="alert"
-                  className="mt-2 flex items-center justify-between gap-2 rounded-xl bg-danger-tint p-3"
+            {prefsStatus !== 'missing' && (
+              <div className="pt-1">
+                <Label htmlFor={visibilityId} className="mb-2">
+                  My table visibility
+                </Label>
+                <Select
+                  value={myTableVisibility ?? ''}
+                  onValueChange={(v) => onMyTableVisibilityChange(v as HallVisibility)}
+                  disabled={myTableVisibilityPending || !online}
                 >
-                  <span className="text-xs font-bold text-danger">{myTableVisibilityError}</span>
-                  {onRetryMyTableVisibility && (
-                    <Button type="button" variant="secondary" onClick={onRetryMyTableVisibility}>
-                      Retry
-                    </Button>
-                  )}
-                </div>
-              )}
-            </div>
+                  <SelectTrigger id={visibilityId} aria-label="My table visibility">
+                    <SelectValue placeholder="Not set" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="public">Public</SelectItem>
+                    <SelectItem value="private">Private</SelectItem>
+                  </SelectContent>
+                </Select>
+                <p className="mt-2 text-sm text-fg-muted">
+                  Friends only see your current table when it is public and your visibility is Public.
+                </p>
+                {myTableVisibilityError && (
+                  <div
+                    role="alert"
+                    className="mt-2 flex items-center justify-between gap-2 rounded-xl bg-danger-tint p-3"
+                  >
+                    <span className="text-sm font-bold text-danger">{myTableVisibilityError}</span>
+                    {onRetryMyTableVisibility && (
+                      <Button type="button" variant="secondary" onClick={onRetryMyTableVisibility}>
+                        Retry
+                      </Button>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
 
             <Button type="button" variant="secondary" className="w-full" onClick={onFindStudyBuddies}>
               Find study buddies
@@ -322,30 +363,46 @@ export const HallPanels: React.FC<HallPanelsProps> = ({
             </SheetHeader>
 
             <nav aria-label="Nexus sections" className="flex flex-col gap-2">
-              <Button
-                type="button"
-                variant="secondary"
-                className="justify-start"
-                onClick={() => onNavigate('dashboard')}
-              >
-                Dashboard
-              </Button>
-              <Button
-                type="button"
-                variant="secondary"
-                className="justify-start"
-                onClick={() => onNavigate('rooms')}
-              >
-                Rooms
-              </Button>
-              <Button
-                type="button"
-                variant="secondary"
-                className="justify-start"
-                onClick={() => onNavigate('profile')}
-              >
-                Profile
-              </Button>
+              {navItems ? (
+                navItems.map((item) => (
+                  <Button
+                    key={item.id}
+                    type="button"
+                    variant="secondary"
+                    className="justify-start"
+                    onClick={() => onNavigateItem?.(item.id)}
+                  >
+                    {item.label}
+                  </Button>
+                ))
+              ) : (
+                <>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    className="justify-start"
+                    onClick={() => onNavigate('dashboard')}
+                  >
+                    Dashboard
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    className="justify-start"
+                    onClick={() => onNavigate('rooms')}
+                  >
+                    Rooms
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    className="justify-start"
+                    onClick={() => onNavigate('profile')}
+                  >
+                    Profile
+                  </Button>
+                </>
+              )}
               <Button
                 type="button"
                 variant="secondary"
@@ -355,6 +412,10 @@ export const HallPanels: React.FC<HallPanelsProps> = ({
                 My study plan
               </Button>
             </nav>
+
+            {!isDesktop && rejoinSlot && (
+              <div className="border-t border-line pt-4">{rejoinSlot}</div>
+            )}
 
             <div className="flex items-center justify-between gap-4 border-t border-line pt-4">
               <div>
@@ -396,8 +457,9 @@ export const HallPanels: React.FC<HallPanelsProps> = ({
             </div>
 
             <p className="text-sm text-fg-muted">
-              Others see an unnamed avatar while you walk around the hall. Your name appears once
-              you sit at a table.
+              {sharedWalking
+                ? 'Others see an unnamed avatar while you walk around the hall. Your name appears once you sit at a table.'
+                : 'Only you can see yourself walking. Your name appears once you sit at a table.'}
             </p>
 
             <Button type="button" variant="default" size="lg" className="w-full" onClick={onEditAvatar}>
@@ -456,53 +518,57 @@ export const HallPanels: React.FC<HallPanelsProps> = ({
               </Button>
             </SheetHeader>
 
-            <form onSubmit={handlePlanSubmit} className="flex items-end gap-2">
-              <div className="flex-1 min-w-0">
-                <Label htmlFor={planInputId} className="mb-2">
-                  Add a goal
-                </Label>
-                <Input
-                  id={planInputId}
-                  type="text"
-                  value={newPlanText}
-                  onChange={(e) => setNewPlanText(e.target.value)}
-                  placeholder="Read 15 pages"
-                />
-              </div>
-              <Button type="submit" variant="secondary" aria-label="Add goal" size="icon">
-                <Plus className="size-4" aria-hidden="true" />
-              </Button>
-            </form>
+            {studyPlanSlot ?? (
+              <>
+                <form onSubmit={handlePlanSubmit} className="flex items-end gap-2">
+                  <div className="flex-1 min-w-0">
+                    <Label htmlFor={planInputId} className="mb-2">
+                      Add a goal
+                    </Label>
+                    <Input
+                      id={planInputId}
+                      type="text"
+                      value={newPlanText}
+                      onChange={(e) => setNewPlanText(e.target.value)}
+                      placeholder="Read 15 pages"
+                    />
+                  </div>
+                  <Button type="submit" variant="secondary" aria-label="Add goal" size="icon">
+                    <Plus className="size-4" aria-hidden="true" />
+                  </Button>
+                </form>
 
-            {studyPlanItems.length === 0 ? (
-              <p className="text-sm text-fg-muted">No study goals yet.</p>
-            ) : (
-              <ul className="divide-y divide-line border-y border-line">
-                {studyPlanItems.map((item) => (
-                  <li key={item.id}>
-                    <button
-                      type="button"
-                      onClick={() => onToggleStudyPlanItem(item.id)}
-                      className="flex min-h-11 w-full items-center gap-3 py-2 text-left text-sm text-fg enabled:hover:text-primary"
-                    >
-                      <span
-                        aria-hidden="true"
-                        className={cn(
-                          'flex size-6 shrink-0 items-center justify-center rounded-lg border',
-                          item.done
-                            ? 'border-primary bg-primary text-primary-ink'
-                            : 'border-control bg-surface-2 text-transparent',
-                        )}
-                      >
-                        <Check className="size-4" />
-                      </span>
-                      <span className={cn('flex-1 break-words', item.done && 'line-through text-fg-muted')}>
-                        {item.text}
-                      </span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
+                {studyPlanItems.length === 0 ? (
+                  <p className="text-sm text-fg-muted">No study goals yet.</p>
+                ) : (
+                  <ul className="divide-y divide-line border-y border-line">
+                    {studyPlanItems.map((item) => (
+                      <li key={item.id}>
+                        <button
+                          type="button"
+                          onClick={() => onToggleStudyPlanItem(item.id)}
+                          className="flex min-h-11 w-full items-center gap-3 py-2 text-left text-sm text-fg enabled:hover:text-primary"
+                        >
+                          <span
+                            aria-hidden="true"
+                            className={cn(
+                              'flex size-6 shrink-0 items-center justify-center rounded-lg border',
+                              item.done
+                                ? 'border-primary bg-primary text-primary-ink'
+                                : 'border-control bg-surface-2 text-transparent',
+                            )}
+                          >
+                            <Check className="size-4" />
+                          </span>
+                          <span className={cn('flex-1 break-words', item.done && 'line-through text-fg-muted')}>
+                            {item.text}
+                          </span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </>
             )}
           </div>
         )}
@@ -516,12 +582,15 @@ interface PreviewPanelBodyProps {
   previewModel: HallPreviewModel;
   actionState: HallActionState;
   currentSession: HallCurrentSession | null;
+  online: boolean;
+  entryNote?: string | null;
   onClose: () => void;
   onSit: (roomId: string) => void;
   onWatch: (roomId: string) => void;
   onOtherTables: () => void;
   onLeaveCurrentTable: (roomId: string) => void;
   onRetryPreview: (roomId?: string) => void;
+  onOpenRoomPage?: (roomId: string) => void;
 }
 
 const PreviewPanelBody: React.FC<PreviewPanelBodyProps> = ({
@@ -529,12 +598,15 @@ const PreviewPanelBody: React.FC<PreviewPanelBodyProps> = ({
   previewModel,
   actionState,
   currentSession,
+  online,
+  entryNote,
   onClose,
   onSit,
   onWatch,
   onOtherTables,
   onLeaveCurrentTable,
   onRetryPreview,
+  onOpenRoomPage,
 }) => {
   if (previewModel.status === 'loading') {
     return (
@@ -691,13 +763,23 @@ const PreviewPanelBody: React.FC<PreviewPanelBodyProps> = ({
         Your name is visible at the table. Mic and camera start off.
       </p>
 
+      {!online && (
+        <p role="status" className="text-sm font-bold text-warning">
+          You’re offline.
+        </p>
+      )}
+
+      {entryNote && (
+        <p className="text-sm text-fg-muted">{entryNote}</p>
+      )}
+
       <div className="flex flex-col gap-2">
         <Button
           type="button"
           variant="default"
           size="lg"
           className="w-full"
-          disabled={!previewModel.canSit}
+          disabled={!online || !previewModel.canSit}
           onClick={() => onSit(data.roomId)}
         >
           {isPendingSit ? 'Joining…' : 'Sit down'}
@@ -710,15 +792,26 @@ const PreviewPanelBody: React.FC<PreviewPanelBodyProps> = ({
               variant="secondary"
               size="lg"
               className="w-full"
-              disabled={!previewModel.canWatch}
+              disabled={!online || !previewModel.canWatch}
               onClick={() => onWatch(data.roomId)}
             >
               {isPendingWatch ? 'Joining…' : 'Watch silently'}
             </Button>
-            <p className="text-xs text-fg-muted">
+            <p className="text-sm text-fg-muted">
               If you watch, the host sees your name. You can hear audio and see cameras only.
             </p>
           </>
+        )}
+
+        {onOpenRoomPage && (
+          <Button
+            type="button"
+            variant="ghost"
+            className="w-full"
+            onClick={() => onOpenRoomPage(data.roomId)}
+          >
+            Open room page
+          </Button>
         )}
       </div>
     </div>

@@ -183,6 +183,12 @@ export function createContactShadow(max = 4): THREE.InstancedMesh {
   return inst;
 }
 
+export function formatHallPlateText(text: string): string {
+  const trimmed = text.trim();
+  if (trimmed.length <= 18) return trimmed;
+  return `${trimmed.slice(0, 17).trimEnd()}…`;
+}
+
 /**
  * Packs the hanging subject sign and table nameplates into one CanvasTexture atlas mesh.
  */
@@ -224,7 +230,7 @@ export async function createHallLabels(
     const baseIndex = pos.length / 3;
 
     if (ctx) {
-      ctx.fillText(entry.text, (cx + 0.5) * w, (cy + 0.54) * h, w * 0.94);
+      ctx.fillText(formatHallPlateText(entry.text), (cx + 0.5) * w, (cy + 0.54) * h, w * 0.94);
     }
 
     for (const [a, b] of [
