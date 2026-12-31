@@ -96,7 +96,7 @@ test('host switch persists, ejects all Watch tabs, keeps seats and timer, and ne
 });
 
 test('competing roles and rooms require explicit departure from the last tab', async () => {
-  const { ids, roomId, path, owner, viewer, member, watch, seat, join } = await fixture();
+  const { ids, roomId, path, viewer, member, watch, seat, join } = await fixture();
   const other = await connect(member.token);
   const attempts = await Promise.all([join(seat), join(other, true)]);
   expect(attempts.map(ack => ack.ok).sort()).toEqual([false, true]);
@@ -105,7 +105,7 @@ test('competing roles and rooms require explicit departure from the last tab', a
   const sibling = await connect(member.token);
   const lurk = winner === other;
   expect(await join(sibling, lurk)).toMatchObject({ ok: true });
-  const secondRoom = await createRoom(owner);
+  const secondRoom = await createRoom(await register());
   expect(await send(winner, 'room:join', { roomId: secondRoom.id, lurk: true })).toMatchObject({ code: 'INVALID_STATE' });
   expect(await join(winner, !lurk)).toMatchObject({ code: 'INVALID_STATE' });
   await send(winner, 'room:leave', ids);

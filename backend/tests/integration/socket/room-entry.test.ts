@@ -5,6 +5,12 @@ import { connect, expectNoEvent, waitFor } from '../../helpers/socket.ts';
 type Account = Awaited<ReturnType<typeof register>>;
 
 const join = (user: Account, roomId: string) => api.post(`/api/rooms/${roomId}/join`).set(user.auth).expect(200);
+async function cancelPendingJoin(user: Account, roomId: string) {
+  const requestId = crypto.randomUUID();
+  await api.post(`/api/rooms/${roomId}/join`).set(user.auth).send({ requestId }).expect(200);
+  await api.delete(`/api/library/entries/${requestId}`).set(user.auth)
+    .expect(200, { ok: true, entry: { requestId, state: 'released' } });
+}
 const rows = async (roomId: string, user: Account) =>
   (
     await db.query(
@@ -45,6 +51,7 @@ test.each([
   if (code === 'INVITE_REQUIRED')
     await db.query("UPDATE study_rooms SET visibility='private' WHERE id=$1", [ids.roomId]);
   if (code === 'ROOM_FULL') {
+    await cancelPendingJoin(user, ids.roomId);
     await join(await register(), ids.roomId);
     await db.query('UPDATE study_rooms SET max_capacity=2 WHERE id=$1', [ids.roomId]);
   }
@@ -66,11 +73,10 @@ test.each([
     expect(await ask(guest, 'room:join', { ...ids, lurk: true })).toMatchObject({ ok: true, data: { isLurker: true } });
 });
 
-test('room:join after an HTTP leave opens one attendance row, once', async () => {
+test('room:join after cancelling a pending entry opens one attendance row, once', async () => {
   const { ids } = await hosted();
   const user = await register();
-  await join(user, ids.roomId);
-  await api.post(`/api/rooms/${ids.roomId}/leave`).set(user.auth).send({ sessionId: ids.sessionId }).expect(200);
+  await cancelPendingJoin(user, ids.roomId);
   const guest = await connect(user.token);
   expect(await ask(guest, 'room:join', ids)).toMatchObject({ ok: true });
   expect(await rows(ids.roomId, user)).toEqual([false, true]);
@@ -78,12 +84,11 @@ test('room:join after an HTTP leave opens one attendance row, once', async () =>
   expect(await rows(ids.roomId, user)).toEqual([false, true]);
 });
 
-test('room:join after an HTTP leave gets ROOM_FULL when the place was taken', async () => {
+test('room:join after cancelling a pending entry gets ROOM_FULL when the place was taken', async () => {
   const { ids } = await hosted();
   await db.query('UPDATE study_rooms SET max_capacity=2 WHERE id=$1', [ids.roomId]);
   const user = await register();
-  await join(user, ids.roomId);
-  await api.post(`/api/rooms/${ids.roomId}/leave`).set(user.auth).send({ sessionId: ids.sessionId }).expect(200);
+  await cancelPendingJoin(user, ids.roomId);
   await join(await register(), ids.roomId);
   const guest = await connect(user.token);
   expect(await ask(guest, 'room:join', ids)).toMatchObject({ code: 'ROOM_FULL' });

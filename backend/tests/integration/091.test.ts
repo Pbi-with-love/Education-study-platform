@@ -156,12 +156,16 @@ test('cutover ranks legacy stays deterministically, enforces both unique keys, a
   url.pathname = '/' + name;
   await db.query('CREATE DATABASE ' + name);
   try {
-    execFileSync('npm', ['run', 'db:migrate', '--', '--count', '32'], {
+    execFileSync('npm', ['run', 'db:migrate', '--', '32'], {
       cwd: new URL('../../', import.meta.url), env: { ...process.env, DATABASE_URL: url.toString() }, stdio: 'pipe',
     });
     const isolated = new pg.Client({ connectionString: url.toString() });
     await isolated.connect();
     try {
+      const { rows: applied } = await isolated.query('SELECT name FROM public.pgmigrations ORDER BY id');
+      expect(applied.map(row => row.name.slice(0, 4)))
+        .toEqual(Array.from({ length: 32 }, (_, i) => String(i + 1).padStart(4, '0')));
+      expect((await isolated.query("SELECT to_regclass('room_entry_attempts') AS relation")).rows[0].relation).toBeNull();
       const users = Array.from({ length: 4 }, () => crypto.randomUUID());
       const rooms = Array.from({ length: 3 }, () => crypto.randomUUID());
       const sessions = Array.from({ length: 3 }, () => crypto.randomUUID());
