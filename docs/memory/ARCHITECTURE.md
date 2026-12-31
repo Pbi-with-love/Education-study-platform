@@ -13,6 +13,10 @@ The standalone editor in `frontend/src/features/hall-avatar/` previews the share
 
 The standalone React scene in `frontend/src/features/hall/` loads Three.js r188 lazily and uses the Blender assets in `frontend/public/hall/`. The fixture at `frontend/tests/fixtures/088A/` uses a local layout. The application still opens the existing 2D room. Spec 088D owns integration.
 
+## R3 room client (086)
+
+The room media client owns joining, source state and cleanup. The LiveKit adapter isolates SDK calls. The client stays inactive until 087 wires it into the room and removes mesh.
+
 ## R3 media webhook (085C)
 
 Signed LiveKit events at POST /api/media/webhook request an authoritative room check. The periodic one-second check remains enabled. Shutdown waits for queued checks, room rotations and grant cleanup before closing stores.

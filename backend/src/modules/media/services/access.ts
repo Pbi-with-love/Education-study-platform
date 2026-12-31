@@ -1,4 +1,4 @@
-import type { ClientToServerEvents, MediaJoin, MediaLeave, MediaSource, MediaSourceResult, MediaState, Participant } from '@nexus/contracts';
+import type { ClientToServerEvents, MediaCallCount, MediaJoin, MediaLeave, MediaSource, MediaSourceResult, MediaState, Participant } from '@nexus/contracts';
 import type { Database } from '../../../platform/db.ts';
 import { AppError } from '../../../platform/appError.ts';
 import type { RoomSocket } from '../../../platform/socket.ts';
@@ -34,6 +34,7 @@ type Board = {
   closed: boolean;
   previewPending: boolean;
   slots: SourceSlots;
+  callCount?: MediaCallCount;
 };
 type Endpoint = MediaTarget & {
   sid?: string;
@@ -56,6 +57,7 @@ type Grant = {
   removed?: MediaLeave;
   cleaning?: Promise<void>;
   state?: MediaState;
+  confirmedMain?: boolean;
   sourceCycles?: Map<MediaSource, { cycle: number; result?: MediaSourceResult }>;
 };
 type Join = Parameters<ClientToServerEvents['media:join']>[0];
@@ -82,6 +84,7 @@ export function createMediaAccess({ repo, provider, checkAccess, previewConfirme
   let previousRooms: ReturnType<typeof repo.names> | undefined;
   const recovery = new Map<string, Promise<void>>();
   let revision = 0;
+  let callCountRevision = 0;
 
   function claim(tab: RoomSocket, id: string, fingerprint: string): Request {
     const time = now();
@@ -271,6 +274,7 @@ export function createMediaAccess({ repo, provider, checkAccess, previewConfirme
     if (!grant) {
       grant = await allocate(tab, roomId, visit);
       request.grant = grant;
+      publishCallCount(grant.board);
     }
     if (grant.visit !== visit) throw new AppError('INVALID_STATE');
     assertGrant(grant);
@@ -290,7 +294,7 @@ export function createMediaAccess({ repo, provider, checkAccess, previewConfirme
     return { roomId: grant.board.roomId, grantId: grant.id, mediaEpoch: grant.epoch };
   }
 
-  function receives(tab: RoomSocket, state: MediaState) {
+  function receives(tab: RoomSocket, state: Pick<MediaState, 'roomId' | 'sessionId'>) {
     return tab.connected && tab.data.ready && !tab.data.revoked && !tab.data.passViewer &&
       tab.data.roomId === state.roomId && tab.data.sessionId === state.sessionId &&
       (!tab.data.isLurker || !boards.get(state.roomId)?.previewPending);
@@ -306,11 +310,41 @@ export function createMediaAccess({ repo, provider, checkAccess, previewConfirme
   }
 
   function replay(tab: RoomSocket) {
-    const board = boards.get(tab.data.roomId ?? '');
+    const { roomId, sessionId } = tab.data;
+    const board = boards.get(roomId ?? '');
+    if (roomId && sessionId && receives(tab, { roomId, sessionId })) {
+      const count = board?.sessionId === sessionId ? board.callCount : undefined;
+      tab.emit('media:call-count', count ?? { roomId, sessionId, mediaEpoch: null, revision: 0, count: 0 });
+    }
     for (const grant of board?.grants ?? []) {
       const state = grant.state;
       if (state?.sources.some(source => !tab.data.isLurker || source !== 'screen_share')) sendState(tab, state);
     }
+  }
+
+  function canCount(grant: Grant) {
+    const { board, tab, visit, admission } = grant;
+    return grant.expires !== undefined && admission.role !== 'watch' && current(grant) &&
+      !tab.data.isLurker && tab.data.roomVisit === visit && receives(tab, board);
+  }
+
+  function publishCallCount(board: Board, removedMember?: string) {
+    if (boards.get(board.roomId) !== board) return;
+    const { roomId, sessionId, epoch: mediaEpoch } = board;
+    const callers = new Set<string>();
+    for (const grant of board.grants)
+      if (grant.confirmedMain && canCount(grant)) callers.add(grant.tab.data.user.id);
+    const count = callers.size;
+    if (board.callCount?.count === count && board.callCount.mediaEpoch === mediaEpoch) return;
+    const update = board.callCount = { roomId, sessionId, mediaEpoch, revision: ++callCountRevision, count };
+    for (const tab of recipients(roomId))
+      if (tab.data.user.id !== removedMember && receives(tab, update)) tab.emit('media:call-count', update);
+  }
+
+  function confirmMain(grant: Grant, endpoint: Endpoint) {
+    if (endpoint.kind !== 'main' || grant.confirmedMain || !canCount(grant)) return;
+    grant.confirmedMain = true;
+    publishCallCount(grant.board);
   }
 
   function flags(tab: RoomSocket, participant: Pick<Participant, 'userId'>, includeScreen = true) {
@@ -510,6 +544,7 @@ export function createMediaAccess({ repo, provider, checkAccess, previewConfirme
       }
       if (slots(grant, endpoint).some(slot => slot.status === 'revoking')) await permissions(grant, endpoint);
       else publishState(grant);
+      confirmMain(grant, endpoint);
     }).catch(error => onPermissionFailure(grant, endpoint, error));
   }
 
@@ -517,6 +552,7 @@ export function createMediaAccess({ repo, provider, checkAccess, previewConfirme
     if (grant.removed?.status === status) return;
     publishState(grant, true);
     grant.removed = { status, revision: ++revision };
+    if (grant.confirmedMain) publishCallCount(grant.board);
     if (notify && grant.expires !== undefined) grant.tab.emit('media:revoked', { ...payload(grant), pending: status === 'pending' });
     if (status === 'pending') return;
     grant.data = undefined;
@@ -655,7 +691,10 @@ export function createMediaAccess({ repo, provider, checkAccess, previewConfirme
         board.epoch = next;
         board.slots = { sessionId: board.sessionId, epoch: next, revision: 0, reservations: [] };
         if (board.closed) boards.delete(board.roomId);
-        else await Promise.all([...board.survivors].map(grant => renew(grant, next)));
+        else {
+          publishCallCount(board);
+          await Promise.all([...board.survivors].map(grant => renew(grant, next)));
+        }
         if (wasPreviewPending) previewConfirmed(board.roomId);
       } catch {
         // Verified deletion is retried if the durable cleanup record cannot be cleared.
@@ -663,12 +702,14 @@ export function createMediaAccess({ repo, provider, checkAccess, previewConfirme
     })().finally(() => { board.rotation = undefined; });
   }
 
-  function rotate(board: Board, affected: readonly Kind[], excluded?: string, closing = false) {
+  function rotate(board: Board, affected: readonly Kind[], excluded?: string,
+    { closing = false, removedMember = false } = {}) {
     const started = board.retiring.size > 0;
     for (const kind of affected) board.retiring.add(kind);
     board.closed ||= closing;
     for (const grant of board.grants)
       for (const endpoint of grant.endpoints) if (endpoint.publication) board.retiring.add(endpoint.kind);
+    publishCallCount(board, removedMember ? excluded : undefined);
     for (const grant of board.grants) {
       if (!started && !board.closed && grant.tab.data.user.id !== excluded && grant.expires !== undefined && !grant.removed)
         board.survivors.add(grant);
@@ -687,7 +728,7 @@ export function createMediaAccess({ repo, provider, checkAccess, previewConfirme
         (!previewOnly || row.preview_revocation));
       if (!lanes.length) return;
       board.previewPending ||= lanes.some(lane => lane.preview_revocation);
-      await rotate(board, lanes.map(lane => lane.kind), excluded);
+      await rotate(board, lanes.map(lane => lane.kind), excluded, { removedMember: excluded !== undefined });
     } catch {
       // The committed mark remains quarantined for reconciliation.
     }
@@ -735,6 +776,7 @@ export function createMediaAccess({ repo, provider, checkAccess, previewConfirme
     }
     if (endpoint.sid === participant.sid) {
       if (participant.tracks.length || slots(grant, endpoint).length ||
+          (kind === 'main' && !grant.confirmedMain && canCount(grant)) ||
           (!endpoint.publication && !sourcesMatch(participant, []))) await reconcileTracks(grant, endpoint);
       return;
     }
@@ -767,6 +809,7 @@ export function createMediaAccess({ repo, provider, checkAccess, previewConfirme
         throw unavailable();
       endpoint.sid = participant.sid;
       endpoint.pendingSid = undefined;
+      confirmMain(grant, endpoint);
     } catch (error) {
       await onPermissionFailure(grant, endpoint, error);
     }
@@ -810,9 +853,13 @@ export function createMediaAccess({ repo, provider, checkAccess, previewConfirme
         await Promise.all(participants.map(participant => reconcileParticipant(board, kind, lane, participant)));
         if (board.retiring.size || board.lanes.get(kind) !== lane) return;
         for (const { grant, endpoint, sid } of attached) {
-          if (!grant.removed && endpoint.sid === sid && !endpoint.publication &&
-              !participants.some(participant => participant.identity === endpoint.identity && participant.sid === sid))
-            void cancel(grant);
+          if (grant.removed || endpoint.sid !== sid ||
+              participants.some(participant => participant.identity === endpoint.identity && participant.sid === sid)) continue;
+          if (kind === 'main' && grant.confirmedMain) {
+            grant.confirmedMain = false;
+            publishCallCount(board);
+          }
+          if (!endpoint.publication) void cancel(grant);
         }
       } catch {
         void rotate(board, [kind]);
@@ -856,7 +903,8 @@ export function createMediaAccess({ repo, provider, checkAccess, previewConfirme
     moderation(roomId: string, userId: string) {
       const grant = byUser.get(userId);
       const board = boards.get(roomId);
-      if (board && grant?.board === board) return rotate(board, grant.endpoints.map(endpoint => endpoint.kind), userId);
+      if (board && grant?.board === board)
+        return rotate(board, grant.endpoints.map(endpoint => endpoint.kind), userId, { removedMember: true });
       return board ? finishRetirements(board, false, userId) : Promise.resolve();
     },
     markModeration(tx: Database, roomId: string, userId: string) {
@@ -885,7 +933,7 @@ export function createMediaAccess({ repo, provider, checkAccess, previewConfirme
     },
     close(roomId: string, sessionId?: string) {
       const board = boards.get(roomId);
-      if (board && (!sessionId || board.sessionId === sessionId)) void rotate(board, kinds, undefined, true);
+      if (board && (!sessionId || board.sessionId === sessionId)) void rotate(board, kinds, undefined, { closing: true });
     },
     markClosed(tx: Database, roomId: string) {
       if (provider) return repo.within(tx).mark(roomId, kinds);
