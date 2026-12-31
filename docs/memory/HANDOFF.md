@@ -3,7 +3,7 @@
 
 ## START HERE
 - Integration branch `Pbi-with-love/r1-foundation` in `../r3-lead-integration`. HEAD before this docs commit was `46082350`. Check current HEAD with `git rev-parse --short HEAD`.
-- Reviewed branch `r3-step2-reviewed` at `e2b431b9` is the base for `../091-be-chair-admission`. Sol is working on 091. No candidate verified yet.
+- 091 on base `e2b431b9` passed 49 post-merge checks. Sol resumes with lead-approved compatibility test scope in spec 091. Freeze the red tests before code.
 - **Stop after 091.** This applies across account changes and overrides earlier instructions to continue automatically.
 
 ## Next in order

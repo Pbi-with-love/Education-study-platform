@@ -20,7 +20,7 @@ Make acquisition and release one transaction across existing entry paths so simu
 Apply the reviewed R3 step 3 contract at 20644079 and plan v2. Keep one backend, the authenticated socket pipeline and existing module ownership. No new cache or gateway.
 
 ## Scope
-- May edit: backend/migrations/0033_hall_seats.sql, backend/src/modules/{rooms,sessions,identity,groups,admin,media}/, backend/src/main/, backend/tests/integration/091.test.ts, backend/tests/unit/architecture.test.ts (only register the new table owners in the red commit).
+- May edit: backend/migrations/0033_hall_seats.sql, backend/src/modules/{rooms,sessions,identity,groups,admin,media}/, backend/src/main/, backend/tests/integration/091.test.ts, backend/tests/unit/architecture.test.ts (only register the new table owners). Existing backend integration regressions may change only where an exact assertion contradicts 091: pending seat vs silent preflight (083-pending-seat), bare HTTP leave vs owned cancellation, exact socket leave acknowledgements, and visible join envelopes including entry. Assert the replacement state and retain all unrelated checks. Commit these compatibility tests separately, show red on the original base and freeze before implementation.
 - Keep unrelated modules, preview files, dependency manifests and lockfiles unchanged.
 
 ## Tests
