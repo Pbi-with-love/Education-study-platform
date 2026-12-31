@@ -1,6 +1,6 @@
 import React, { lazy, Suspense, useCallback, useEffect, useRef } from 'react';
 import { LoaderCircle, Zap } from 'lucide-react';
-import { Navigate, Outlet, Route, Routes, matchPath, useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
+import { Navigate, Outlet, Route, Routes, matchPath, useLocation, useNavigate, useNavigationType, useParams, useSearchParams } from 'react-router';
 import { toast } from 'sonner';
 import { Button } from '../components/ui/button';
 import { Card } from '../components/ui/card';
@@ -8,6 +8,7 @@ import { useRoom } from '../features/room';
 import { errorText } from '../lib/errors';
 import type { HttpError } from '../lib/http';
 import { clearPreferences, getPreference } from '../lib/preferences';
+import { navDestinations } from '../components/layout/Sidebar';
 import { deleteAccount } from '../services/accountService';
 import Board from '../pages/Board';
 import BoardQuestion from '../pages/BoardQuestion';
@@ -28,10 +29,10 @@ import Posts from '../pages/Posts';
 import Profile from '../pages/Profile';
 import SessionSummary from '../pages/SessionSummary';
 import Settings from '../pages/Settings';
-import { AppShell } from './layout';
+import { AppShell, useAppShell } from './layout';
 import { ADMIN_PATHS } from './adminPaths';
 import { useSession } from './session';
-import type { AuthMode } from '../types/ui';
+import type { AuthMode, ScreenId } from '../types/ui';
 
 function getSafeReturnTarget(state: unknown): string {
   const from = (state as { from?: unknown } | null)?.from;
@@ -116,16 +117,65 @@ const RequireAuth: React.FC = () => {
 };
 
 const ExploreRoute: React.FC = () => {
-  const { currentUser } = useSession();
+  const { currentUser, handleLogout } = useSession();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const room = useRoom();
+  const { setScreen } = useAppShell();
+  const location = useLocation();
+  const navigationType = useNavigationType();
+
+  // The view is part of the address but not of the filters.
+  const inHall = searchParams.get('view') === 'hall';
+  const filterParams = new URLSearchParams(searchParams);
+  filterParams.delete('view');
+  const setView = (open: boolean, replace = false) => {
+    const next = new URLSearchParams(searchParams);
+    if (open) next.set('view', 'hall');
+    else next.delete('view');
+    setSearchParams(next, { replace });
+  };
+
+  // A remembered hall applies once, on a fresh visit of a bare /explore, never with reduced motion.
+  const appliedRef = useRef(false);
+  useEffect(() => {
+    if (appliedRef.current) return;
+    appliedRef.current = true;
+    const fresh = navigationType !== 'POP' || location.key === 'default';
+    if (!currentUser || !fresh || location.search) return;
+    if (!getPreference(`hallView.${currentUser.id}`, false)) return;
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+    setView(true, true);
+  }, []);
 
   return (
     <Explore
       currentUser={currentUser}
-      search={searchParams.toString()}
-      onSearchChange={(search, replace) => setSearchParams(search, { replace })}
+      search={filterParams.toString()}
+      onSearchChange={(search, replace) => {
+        const next = new URLSearchParams(search);
+        if (inHall) next.set('view', 'hall');
+        setSearchParams(next, { replace });
+      }}
+      hall={{
+        open: inHall,
+        onOpenChange: setView,
+        nav: navDestinations(currentUser?.role === 'admin'),
+        onNavigate: (destination) => {
+          if (destination === 'logout') void handleLogout();
+          else if (destination === 'rooms') void navigate('/rooms');
+          else setScreen(destination as ScreenId);
+        },
+        onOpenProfile: (userId) => void navigate(`/people/${encodeURIComponent(userId)}`),
+        enter: async (roomId, slug, watching) => {
+          const entered = await room.enterRoom(roomId, watching, { camera: false, microphone: false });
+          if (entered) {
+            void navigate(`/rooms/${encodeURIComponent(slug)}`, { state: { view: 'hall' } });
+          }
+          return entered;
+        },
+        errorMessage: room.errorMessage,
+      }}
       onOpenRoom={(slug) => void navigate(`/rooms/${encodeURIComponent(slug)}`)}
       onCreateRoom={() => void navigate('/rooms')}
       onChooseTopics={() => void navigate('/onboarding', { state: { from: '/explore' } })}

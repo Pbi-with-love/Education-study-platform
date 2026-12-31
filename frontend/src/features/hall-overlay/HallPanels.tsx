@@ -664,6 +664,15 @@ const PreviewPanelBody: React.FC<PreviewPanelBodyProps> = ({
               <Button type="button" variant="secondary" onClick={onOtherTables}>
                 Other tables
               </Button>
+              {onOpenRoomPage && preview.roomId && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  onClick={() => onOpenRoomPage(preview.roomId!)}
+                >
+                  Open room page
+                </Button>
+              )}
             </div>
           </div>
         )}

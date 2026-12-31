@@ -20,6 +20,7 @@ import {
   stepCamera,
   stepMovement,
 } from './movement';
+import { pickDrawnSeats } from './drawnSeats';
 import { createHallNavigation } from './navigation';
 import { DEFAULT_HALL_LAYOUT, DEFAULT_LOCAL_AVATAR, HALL_LIGHT } from './sampleLayout';
 import type {
@@ -141,6 +142,7 @@ export async function createHallRuntime(options: CreateHallRuntimeOptions): Prom
   let skippedSeconds = 0;
   let requestedSeated: readonly HallSeatedPerson[] = [];
   let maxSeated = 24;
+  let rankedFrom: [number, number] = [0, 0]; // where the drawn people were last chosen
   let halosMesh: THREE.Points | null = null;
   let shaftsMesh: THREE.Mesh | null = null;
   let contactsMesh: THREE.InstancedMesh | null = null;
@@ -576,11 +578,20 @@ export async function createHallRuntime(options: CreateHallRuntimeOptions): Prom
     throwIfAborted();
     if (isContextLostNow()) return returnLostRuntime();
 
-    world = await loadHallWorld(renderer, scene, baseUrl, signal);
+    // Both download together; the factory waits for the world only to light its avatars.
+    const worldPromise = loadHallWorld(renderer, scene, baseUrl, signal);
+    const factoryPromise = loadAvatarFactory(worldPromise, baseUrl, signal);
+    factoryPromise.then(
+      (factory) => {
+        if (disposed || signal?.aborted) factory.dispose();
+      },
+      () => {}, // awaited below; a failed world rejects both
+    );
+    world = await worldPromise;
     throwIfAborted();
     if (isContextLostNow()) return returnLostRuntime();
 
-    avatarFactory = await loadAvatarFactory(world, baseUrl, signal);
+    avatarFactory = await factoryPromise;
     throwIfAborted();
     if (isContextLostNow()) return returnLostRuntime();
 
@@ -771,6 +782,14 @@ export async function createHallRuntime(options: CreateHallRuntimeOptions): Prom
         currentNearestAnchor = bestId;
         nearestChangeCb?.(bestId);
       }
+      // With more people than are drawn, who is drawn follows the learner.
+      const [px, py] = activeMovement.pos;
+      if (
+        requestedSeated.length > maxSeated &&
+        Math.hypot(px - rankedFrom[0], py - rankedFrom[1]) >= 1
+      ) {
+        rebuildSeatedFn?.();
+      }
     };
     checkNearestFn = checkNearest;
 
@@ -783,17 +802,16 @@ export async function createHallRuntime(options: CreateHallRuntimeOptions): Prom
 
     const rebuildSeated = (): void => {
       if (disposed || !avatarFactory || !activePlaces || !activeMovement) return;
+      const candidates = requestedSeated
+        .filter((item) => Boolean(activePlaces.seats[item.anchorId]?.[item.chair]))
+        .map((item) => {
+          const [x, y] = activePlaces.seats[item.anchorId][item.chair];
+          return { key: `${item.anchorId}:${item.chair}`, x, y, item };
+        });
+      rankedFrom = [activeMovement.pos[0], activeMovement.pos[1]];
+      const drawn = pickDrawnSeats(candidates, rankedFrom, maxSeated, new Set(seatedPeople.keys()));
       const wanted = new Map(
-        requestedSeated
-          .filter((item) => Boolean(activePlaces.seats[item.anchorId]?.[item.chair]))
-          .map((item) => {
-            const [sx, sy] = activePlaces.seats[item.anchorId][item.chair];
-            const distance = Math.hypot(sx - activeMovement.pos[0], sy - activeMovement.pos[1]);
-            return { item, distance };
-          })
-          .sort((a, b) => a.distance - b.distance)
-          .slice(0, maxSeated)
-          .map(({ item }) => [`${item.anchorId}:${item.chair}`, item]),
+        candidates.filter((c) => drawn.has(c.key)).map((c) => [c.key, c.item]),
       );
 
       // Only changed seats are touched: who stays keeps its avatar.

@@ -1,43 +1,12 @@
 import type { ReactNode } from 'react';
-import type {
-  AnchorId,
-  AvatarAppearance,
-  HallFriendsResponse,
-  RoomState,
-  SeatId,
-} from '@nexus/contracts';
+import type { HallFriends, HallPrefs, HallTable, Loaded } from '../state/types';
 import type {
   HallActionState,
   HallPanel,
   HallPreviewState,
 } from '../../hall-overlay';
 
-export type Loaded = 'idle' | 'loading' | 'ready' | 'error' | 'missing';
-
-export type HallTable = {
-  roomId: string;
-  title: string;
-  topic: string | null;
-  description: string | null;
-  hostName: string;
-  state: RoomState;
-  online: number;
-  capacity: number;
-  anchorId: AnchorId | null;
-  seats: { seatId: SeatId; name: string | null }[] | null;
-  matches: boolean;
-};
-
-export type HallFriends = {
-  status: Loaded;
-  list: HallFriendsResponse['friends'];
-};
-
-export type HallPrefs = {
-  status: Loaded;
-  visibility: 'public' | 'private' | null;
-  look: AvatarAppearance;
-};
+export type { HallFriends, HallPrefs, HallTable, Loaded };
 
 export type HallStageProps = {
   tables: HallTable[];
@@ -55,7 +24,8 @@ export type HallStageProps = {
   onClearFilters(): void;
   openRoomId: string | null;
   onOpenRoom(roomId: string | null): void;
-  onOpenRoomPage(roomId: string): void;
+  /** Absent: the Preview offers no room page. */
+  onOpenRoomPage?: (roomId: string) => void;
   startRoomId: string | null;
   entryNote: string | null;
   panel: HallPanel | null;

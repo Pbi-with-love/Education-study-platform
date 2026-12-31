@@ -532,7 +532,7 @@ export const HallOverlay: React.FC<HallOverlayProps> = ({
       ref={rootRef}
       data-reduced-motion={reducedMotion ? 'true' : 'false'}
       data-view={view}
-      className="relative min-h-dvh w-full bg-surface text-fg"
+      className="relative h-full w-full bg-surface text-fg"
     >
       {view === 'list' ? (
         <HallListView
@@ -558,7 +558,7 @@ export const HallOverlay: React.FC<HallOverlayProps> = ({
           ref={setMergedStageRef}
           tabIndex={-1}
           aria-label="Reading hall"
-          className="relative h-dvh w-full overflow-hidden outline-none"
+          className="relative h-full w-full overflow-hidden outline-none"
         >
           <div className="absolute inset-0">{sceneSlot}</div>
 
