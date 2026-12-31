@@ -34,7 +34,7 @@ export function createHallPreferences(repo: Pick<AuthRepository, 'transaction'>,
   }
 
   async function requireAccount(client: Pick<AuthRepository, 'activeUser' | 'lockAccount'>, userId: string,
-    mode: 'share' | 'update') {
+    mode: 'share' | 'save') {
     await client.lockAccount(userId, mode);
     const account = (await client.activeUser(userId)).rows[0];
     if (!account) throw new AppError('UNAUTHENTICATED');
@@ -56,7 +56,7 @@ export function createHallPreferences(repo: Pick<AuthRepository, 'transaction'>,
     async write(userId: string, change: PreferenceChange): Promise<HallPreferences> {
       let verified = false;
       const result = await verify(() => repo.transaction(async (client, tx) => {
-        await requireAccount(client, userId, 'update');
+        await requireAccount(client, userId, 'save');
         const stamp = versions.capture(userId);
         const current = await client.hallPreferences(userId);
         verified = true;
