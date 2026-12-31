@@ -21,6 +21,7 @@ import { createTicker } from '../platform/ticker.ts';
 import { createLogger, type DestinationStream } from '../platform/logger.ts';
 import { slidingWindow } from '../platform/limiter.ts';
 import { createApp } from './app.ts';
+import { createHall } from './hall.ts';
 
 export function createContainer(config: typeof settings, stream?: DestinationStream, chance: (max: number) => number = randomInt,
   provider: MediaProvider | undefined = createConfiguredLiveKitProvider(config.media)) {
@@ -28,6 +29,7 @@ export function createContainer(config: typeof settings, stream?: DestinationStr
   const { corsOrigin } = config;
   const pool = createPool(config.databaseUrl, config.nodeEnv === 'production', logger);
   const ensureRedis = createRedis(config.redisUrl, logger);
+  const hall = createHall(randomUUID(), Date.now);
   const checkMediaAccess: CheckMediaAccess = async (socket, roomId, tx) => {
     const { user, isLurker, sessionId } = socket.data;
     const { room, passViewer } = await rooms.requireSocketMember(roomId, user.id, tx, !!isLurker);
@@ -58,7 +60,7 @@ export function createContainer(config: typeof settings, stream?: DestinationStr
       socket.disconnect(true);
     }
   }
-  const identity = createIdentityModule({ logger, pool, config, ensureRedis,
+  const identity = createIdentityModule({ logger, pool, config, ensureRedis, hallVersions: hall.preferenceVersions,
     activeTopics: (ids, tx) => rooms.topicsByIds(ids, true, tx),
     account: {
       exporters: {
@@ -82,7 +84,10 @@ export function createContainer(config: typeof settings, stream?: DestinationStr
       ],
       releaseLocked: (id, tx) => discussion.release(id, tx),
       remains: async (id, tx) => await groups.holds(id, tx) || await rooms.account.holds(id, tx),
-      disconnect: disconnectUser,
+      disconnect(id) {
+        disconnectUser(id);
+        hall.forget(id);
+      },
     },
   });
   const io = createSocketServer({ corsOrigin, logger, authenticate: identity.authenticateSocket });
@@ -151,12 +156,14 @@ export function createContainer(config: typeof settings, stream?: DestinationStr
     await notifications.deliverBoard();
   });
   const allowMedia = slidingWindow(20, 10_000);
+  const allowHall = slidingWindow(30, 10_000);
   const queues = new Set<() => Promise<void>>();
   io.on('connection', (socket) => {
     const check = rooms.roleGuard(socket);
     const hideWatchIdentity = (value: string) => sessions.isWatchTrace(socket) ? undefined : value;
     const socketLogger = logger.child({}, { serializers: { userId: hideWatchIdentity, socketId: hideWatchIdentity } });
     const pipe = createPipeline<Access>(socket, async (level, event) => {
+      if (event === 'hall:sync') return;
       if (socket.data.passViewer && level !== 'viewer')
         throw new AppError(event === 'room:preview:set' ? 'NOT_HOST' : 'READ_ONLY');
       if (level !== 'controller') return check(level, event);
@@ -164,6 +171,9 @@ export function createContainer(config: typeof settings, stream?: DestinationStr
       const code = canSend(level, { isHost: false, isLurker: false, isController });
       if (code) throw new AppError(code, 'Someone else controls the room right now.', 403);
     }, socketLogger);
+    pipe.on('hall:sync', 'viewer', ({ scopes }, { user }) =>
+      identity.hallPreferences!.read(user.id, () => hall.subscribe(socket, scopes)), allowHall);
+    socket.once('disconnect', () => hall.remove(socket));
     pipe.on('media:join', 'viewer', (input) => media.join(socket, input), allowMedia);
     pipe.on('media:source', 'viewer', (input) => media.source(socket, input), allowMedia);
     pipe.on('media:leave', 'viewer', (input) => media.leave(socket, input), allowMedia);
@@ -185,6 +195,7 @@ export function createContainer(config: typeof settings, stream?: DestinationStr
     reportRoutes: rooms.reportRoutes,
     sessionRoutes: sessions.sessionRoutes,
     roomRoutes: [rooms.roomRoutes, sessions.roomRoutes, discussion.roomRoutes],
+    hallRoutes: identity.hallRoutes,
     userRoutes: [identity.userRoutes, rooms.userRoutes, progress.userRoutes],
     topicRoutes: rooms.topicRoutes,
     publicShareRoutes: progress.publicShareRoutes,
@@ -196,7 +207,7 @@ export function createContainer(config: typeof settings, stream?: DestinationStr
     postRoutes: discussion.postRoutes,
   });
   return {
-    app, io, ticker, logger, eventHandlers,
+    app, io, ticker, logger, eventHandlers, hall,
     rebuildProgress: progress.rebuild,
     async drain() {
       await Promise.all([...queues].map((drain) => drain()));

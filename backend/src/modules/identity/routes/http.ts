@@ -10,17 +10,20 @@ import type { createProfileService } from '../services/profile.ts';
 import { REFRESH_TTL_SECONDS } from '../cache/tokens.ts';
 import type { AuthService } from '../services/service.ts';
 import type { AccountService } from '../services/account.ts';
-function createAuthenticate(auth: AuthService): RequestHandler {
+import { hallUnavailable, type HallPreferencesService } from '../services/hallPreferences.ts';
+import { createHallPreferencesRoutes } from './hallPreferences.http.ts';
+function createAuthenticate(auth: AuthService, unavailable?: (userId: string) => void): RequestHandler {
   return async (req, _res, next) => {
     const token = req.headers.authorization?.split(' ')[1];
     if (!token) return next(new AppError('UNAUTHENTICATED', 'Access token is required.'));
     try {
-      const user = await auth.authenticate(token);
+      const user = await auth.authenticate(token, unavailable);
       if (!user) return next(new AppError('UNAUTHENTICATED', 'User not found.'));
       req.user = user;
       next();
     } catch (error) {
-      next(error instanceof jwt.JsonWebTokenError ? new AppError('UNAUTHENTICATED') : error);
+      if (error instanceof jwt.JsonWebTokenError) return next(new AppError('UNAUTHENTICATED'));
+      next(error instanceof AppError || !unavailable ? error : hallUnavailable());
     }
   };
 }
@@ -32,6 +35,7 @@ export function createHttp(
   ensureRedis: ReturnType<typeof createRedis>,
   logger?: import('../../../platform/logger.ts').Logger,
   account?: AccountService,
+  hallPreferences?: HallPreferencesService,
 ) {
   const limitLogin = createLoginLimit(ensureRedis, Date.now, logger);
   const authenticate = createAuthenticate(auth);
@@ -106,5 +110,7 @@ export function createHttp(
       res.json({ ok: true });
     }));
   }
-  return { authenticate, authRoutes, userRoutes };
+  const hallRoutes = hallPreferences && createHallPreferencesRoutes(hallPreferences,
+    createAuthenticate(auth, hallPreferences.unavailable));
+  return { authenticate, authRoutes, userRoutes, hallRoutes };
 }
