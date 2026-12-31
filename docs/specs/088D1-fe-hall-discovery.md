@@ -23,6 +23,14 @@ Detail: design note sections 1 (function map), 2 (journeys), 3 (view model, focu
 - [ ] Edit avatar covers the stage, pauses the hall and saves through `useHallData`; only one scene draws. Table visibility is saved the same way.
 - [ ] The 2D view loads no Three.js or hall assets. In the hall, rooms refresh every 30 s, and trending and feed polling stop. `useHallData` becomes active at the first frame, or when the scene fails.
 - [ ] No WebGL or a failed scene: section 5. The learner keeps Explore, filters and focus.
+- [ ] The rooms that have a table come from `GET /api/rooms/hall-rooms` (contract, delivered by 092) and go to `useHallData` as `firstPage`; read again on a `tables` invalidation. While the backend answers 404, use the first unfiltered page of public rooms.
+- [ ] Faults the reviews left for this slice are gone:
+  - Replacing or disposing an avatar frees its bone texture (`mesh.skeleton.dispose()` in `avatarLoader.ts`): 20 look changes leave the texture count where it was.
+  - With more people than are drawn (24), the drawn ones follow the learner's position while walking, without rebuilding people who stay.
+  - A full hall stays below 300k triangles at the worst of 8 tables × 24 headings (measured 304.9k), with no visible jump between near and far people while walking.
+  - An unknown hair or top from the server falls back to `DEFAULT_APPEARANCE` instead of failing the hall.
+  - At 200% text no label leaves its button. In the editor at 320×568 the avatar is large enough to judge an outfit and no control covers it.
+- [ ] Performance record, because the user judges this first hall before any other hall enters the app. On the production build at 1440×900 and 375×812, hall empty and full: extra download when the hall opens, time to the first frame (cold and warm), triangles and draw calls at the worst spot, p50, p95 and longest frame over a 30 s walk, long tasks while loading, memory over 8 open/close rounds, and the entry bundle before and after this spec. Say that phones and weak laptops were not measured.
 
 ## Decisions (Opus's call, override if wrong)
 - This slice alone may repair faults in files of 088D1A, 088D1B and 088D1C. It removes the copied types in `view/types.ts` and passes the world promise to `loadAvatarFactory` (prepared by 088D1C).
@@ -32,15 +40,16 @@ Detail: design note sections 1 (function map), 2 (journeys), 3 (view model, focu
 ## Scope
 - May edit: `frontend/src/pages/Explore.tsx`; `frontend/src/app/{layout,router}.tsx`; `frontend/src/features/explore/**`; `frontend/src/components/layout/Sidebar.tsx`; `frontend/src/lib/preferences.ts`; `frontend/src/services/queries.ts`; `frontend/src/features/hall-integration/{HallView.tsx,index.ts}`; `frontend/tests/room/088D1.test.tsx`; `frontend/e2e/088D1.spec.ts`; `artifacts/screenshots/088D1/`.
 - Only to repair a fault found while joining: the `src/` and `frontend/e2e/helpers/` files owned by 088D1A, 088D1B and 088D1C, except `frontend/src/features/hall/index.ts` and `frontend/src/features/hall/table/**` (088D3A). List each repair in `worker_done`.
+- Also `frontend/tests/fixtures/088D1/**` for the measuring script; it finishes in about a minute per size.
 - Must not touch: everything else, including the frozen tests of the other slices.
 - Existing Explore, r2-076, r2-077, r2-079 and 088A, 088B, 088C tests stay unedited. No mock or sample data in `src/`; fakes live in tests, fixtures and `frontend/e2e/helpers/`.
 - Tables: take anchors from `AnchorId`, the layout data (`places.tables`, `places.seats`) or the response. New code never assumes 8 tables. More halls are designed separately and are not part of this spec.
 
 ## Tests
-Commit `test(088D1)` red first, then freeze. Section 9, D1d, items 1 to 9. Browser tests use `frontend/e2e/helpers/mock-hall-api.ts`.
+Commit `test(088D1)` red first, then freeze. Section 9, D1d, items 1 to 9; add `hall-rooms` with its 404 fallback, the drawn people following the learner, the freed bone texture and the look fallback. Browser tests use `frontend/e2e/helpers/mock-hall-api.ts`.
 
 ## Contract changes
-None. Uses hall-seating, Friends, preferences, `hall:sync`, `hall:invalidate` and preview. Until 092, tests fake these answers at the HTTP boundary; no mock in `src/`.
+None. Uses hall-rooms, hall-seating, Friends, preferences, `hall:sync`, `hall:invalidate` and preview. Until 092, tests fake these answers at the HTTP boundary; no mock in `src/`.
 
 ## Quality bar
 - Order of authority: `frontend/docs/style-guide.md` (Study lamp) first, then the design note, then the approved preview in `docs/design/r3/preview/screens/`. The preview guides the look; exact pixels are not required.
@@ -75,7 +84,7 @@ Screenshots at 1440×900, 1024×768, 768×1024, 375×812 and 320×568 of 2D, hal
 Local backend with 091 and 092, loopback only: two accounts see each other's table and name by consent, a switch to Private in a second tab removes the name and friend table at once, and Sit enters once.
 
 ## Evidence required in worker_done
-Base, test and feat SHAs, files changed, commands with counts, frozen-test diff (empty), screenshots in `artifacts/screenshots/088D1/` with visual findings per width, browser and server cleanup, contract needs, open issues.
+Base, test and feat SHAs, files changed, commands with counts, frozen-test diff (empty), screenshots in `artifacts/screenshots/088D1/` with visual findings per width, browser and server cleanup, the performance record as a table, contract needs, open issues.
 
 ## Failure semantics
 A failing check, a test changed after the red commit or missing evidence = Task failed.
