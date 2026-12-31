@@ -38,6 +38,14 @@ type MediaGrant = { roomId: string; grantId: string; mediaEpoch: number };
 type CommandData = { 'room:join': RoomSnapshot; 'room:preview:set': PreviewState;
   'media:join': MediaJoin; 'media:leave': MediaLeave; 'media:source': MediaSourceResult };
 
+export interface MediaCallCount {
+  roomId: string;
+  sessionId: string;
+  mediaEpoch: number | null;
+  revision: number;
+  count: number;
+}
+
 export interface MediaState {
   roomId: string;
   sessionId: string;
@@ -191,6 +199,7 @@ export interface ServerToClientEvents extends LegacySignals<{ roomId: string; so
   'participant:screen-share': (payload: { roomId: string; participant: Participant }) => void;
   'media:source-status': (payload: MediaGrant & MediaSourceResult & { source: MediaSource }) => void;
   'media:state': (payload: MediaState) => void;
+  'media:call-count': (payload: MediaCallCount) => void;
   'media:revoked': (payload: MediaGrant & { pending: boolean }) => void;
   'media:rejoin': (payload: MediaGrant & { nextMediaEpoch: number }) => void;
   'message:deleted': (payload: { roomId: string; messageId: string }) => void;

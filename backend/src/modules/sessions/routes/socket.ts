@@ -63,13 +63,13 @@ export function createSocketHandlers(
       .map(entry => entry.socket);
   }
 
-  function detach(socket: RoomSocket, release = true) {
+  function detach(socket: RoomSocket, release = true, notifyMedia = true) {
     const roomId = socket.data.roomId;
     const visit = visits.get(socket);
-    watchDeps?.media?.onTabLeft(socket);
     if (roomId) watch?.forget(socket, roomId);
     visits.delete(socket);
     clearRoom(socket);
+    if (notifyMedia) watchDeps?.media?.onTabLeft(socket);
     if (release) visit?.release();
     else return visit?.release;
   }
@@ -177,15 +177,15 @@ export function createSocketHandlers(
   }
 
   function removeSockets(roomId: string, userId: string, reason: 'kicked' | 'banned' | 'left_group' | null, closed: Departure) {
-    watchDeps?.media?.userLeft(roomId, userId);
     const before = viewers(roomId);
     const removed: string[] = [];
     for (const socket of new Set([...members(roomId), ...pending(roomId)])) {
       if (socket.data.user.id !== userId) continue;
       if (reason) socket.emit('member:removed', { roomId, userId, reason });
       if (socket.data.ready && socket.data.participant) removed.push(socket.id);
-      detach(socket);
+      detach(socket, true, false);
     }
+    watchDeps?.media?.userLeft(roomId, userId);
     for (const id of removed) legacyLeft(roomId, id);
     announceViewers(roomId, before);
     announce(roomId, closed);
