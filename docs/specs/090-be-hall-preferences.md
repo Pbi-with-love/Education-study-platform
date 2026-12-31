@@ -17,11 +17,13 @@ Keep avatar and table consent independent while making every confirmed read cons
 
 - [ ] Register hall:sync through the existing authenticated pipeline using the standalone hallSyncSchema from 089. Test before joining and while seated. Preserve queue ordering, validation, revocation checks and rate limits. Require no roomId for this account event. Regression-test that all existing room events still enforce their original room and role checks.
 
+- [ ] Both PUTs invalidate the affected account preferences on failed account or current-state verification. Verify revision advance, isolation and fresh sync. A failed commit after successful verification remains silent. Preserve existing frozen tests.
+
 ## Decisions
 Apply the reviewed R3 step 3 contract at 20644079 and plan v2. Keep one backend, the authenticated socket pipeline and existing module ownership. No new cache or gateway.
 
 ## Scope
-- May edit: backend/migrations/0032_hall_preferences.sql, backend/src/modules/{identity,social}/, backend/src/main/, backend/src/platform/pipeline.ts, backend/tests/integration/090.test.ts.
+- May edit: backend/migrations/0032_hall_preferences.sql, backend/src/modules/{identity,social}/, backend/src/main/, backend/src/platform/pipeline.ts, backend/tests/integration/090.test.ts (frozen), backend/tests/integration/090-put-outage.test.ts, backend/tests/unit/architecture.test.ts (only register hall_preferences under identity).
 - Keep unrelated modules, preview files, dependency manifests and lockfiles unchanged.
 
 ## Tests
@@ -38,7 +40,7 @@ None blocking this slice.
 
 ## Commands
 Run one at a time under `HEAVY_ALONE=1 bash scripts/heavy.sh` with explicit local configuration.
-- `npm test -w backend -- tests/integration/090.test.ts --maxWorkers=1`
+- `npm test -w backend -- tests/integration/090.test.ts tests/integration/090-put-outage.test.ts tests/unit/architecture.test.ts --maxWorkers=1`
 - `npm run typecheck -w backend` and `npm run lint -w backend`
 - `PORT=4000 npm run dev -w backend` on 127.0.0.1 only
 
