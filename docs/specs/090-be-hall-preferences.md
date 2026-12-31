@@ -15,11 +15,13 @@ Keep avatar and table consent independent while making every confirmed read cons
 - [ ] Test both write orders and both delivery orders at revisions 11 and 12, concurrent same-field conflict, no-op, rollback, disconnect and two accounts. GET and both PUTs return the complete committed snapshot. Never stamp old data with newer revisions.
 - [ ] Implement subscription replacement, empty unsubscribe, authenticated registration before ack, per-account scope isolation, process epoch reset and 30 s maximum freshness. Publish owner preference changes after commit only. Provide module ports for later table, friend and seating invalidation. Do not expose public names yet.
 
+- [ ] Register hall:sync through the existing authenticated pipeline using the standalone hallSyncSchema from 089. Test before joining and while seated. Preserve queue ordering, validation, revocation checks and rate limits. Require no roomId for this account event. Regression-test that all existing room events still enforce their original room and role checks.
+
 ## Decisions
 Apply the reviewed R3 step 3 contract at 20644079 and plan v2. Keep one backend, the authenticated socket pipeline and existing module ownership. No new cache or gateway.
 
 ## Scope
-- May edit: backend/migrations/0032_hall_preferences.sql, backend/src/modules/{identity,social}/, backend/src/main/, backend/tests/integration/090.test.ts.
+- May edit: backend/migrations/0032_hall_preferences.sql, backend/src/modules/{identity,social}/, backend/src/main/, backend/src/platform/pipeline.ts, backend/tests/integration/090.test.ts.
 - Keep unrelated modules, preview files, dependency manifests and lockfiles unchanged.
 
 ## Tests
