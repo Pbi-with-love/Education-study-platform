@@ -9,7 +9,6 @@ import {
   SkinThumbnail,
   STAGE_BG,
 } from './AvatarStaticPreview';
-import { createAvatarStage } from './avatarStage';
 import {
   appearancesEqual,
   applyAppearanceChange,
@@ -23,6 +22,7 @@ import type {
   AvatarEditorProps,
   AvatarPose,
   AvatarStageController,
+  AvatarStageFactory,
 } from './types';
 import { toCssHex, WARDROBE } from './wardrobe';
 
@@ -31,6 +31,10 @@ const POSES: Array<{ value: AvatarPose; label: string }> = [
   { value: 'sit', label: 'Sitting' },
   { value: 'walk', label: 'Walk' },
 ];
+
+// Loaded on demand: the feature index must not pull in three.js.
+const loadAvatarStage: AvatarStageFactory = async (options) =>
+  (await import('./avatarStage')).createAvatarStage(options);
 
 type EditorTab = 'skins' | 'clothes' | 'hair' | 'body';
 
@@ -127,7 +131,7 @@ export function AvatarEditor({
   onCancel,
   assetBase = '/hall/',
   previewMode = 'auto',
-  createStage = createAvatarStage,
+  createStage = loadAvatarStage,
 }: AvatarEditorProps) {
   const headingId = useId();
   const [confirmed, setConfirmed] = useState<AvatarAppearance>(() => cloneAppearance(value));
@@ -158,10 +162,15 @@ export function AvatarEditor({
     };
   }, []);
 
+  const confirmedRef = useRef(confirmed);
+  confirmedRef.current = confirmed;
+
   useEffect(() => {
-    const nextConfirmed = cloneAppearance(value);
-    setConfirmed(nextConfirmed);
-    setDraft(nextConfirmed);
+    const next = cloneAppearance(value);
+    const previous = confirmedRef.current;
+    setConfirmed(next);
+    // An unsaved draft survives a refresh; Cancel then returns to `next`.
+    setDraft((current) => (appearancesEqual(current, previous) ? next : current));
   }, [value]);
 
   const isStaticMode = previewMode === 'static' || webglFallback;
