@@ -3,7 +3,6 @@ import { act, render, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type {
   AvatarAppearance,
-  HallFriendsResponse,
   HallPreferences,
   HallSeatingResponse,
   HallSyncResult,
@@ -31,10 +30,6 @@ import {
 } from '../../src/services/hallService';
 import {
   useHallData,
-  type HallFriends,
-  type HallPrefs,
-  type HallTable,
-  type Loaded,
   type UseHallData,
 } from '../../src/features/hall-integration/state';
 import type { TypedSocket } from '../../src/lib/socket';
