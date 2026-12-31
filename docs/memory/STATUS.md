@@ -3,7 +3,7 @@
 
 ## START HERE
 - Integration branch `Pbi-with-love/r1-foundation` in `../r3-lead-integration`. HEAD before this docs commit was `46082350`. Check current HEAD with `git rev-parse --short HEAD`.
-- 091 on base `e2b431b9` passed 49 post-merge checks. Sol resumes with lead-approved compatibility test scope in spec 091. Freeze the red tests before code.
+- 091 on base `e2b431b9` has uncommitted runtime changes. Worker reported 66 passes and 3 failures. Correct fixtures per `4e527372`, then Terra and Astra review.
 - **Stop after 091.** This applies across account changes and overrides earlier instructions to continue automatically.
 
 ## Next in order
