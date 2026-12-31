@@ -38,6 +38,16 @@ export function seatMethods(db: Database) {
       return (await db.query<Hold>(`SELECT ${columns} FROM session_participants p LEFT JOIN room_seat_revisions r USING (room_id) WHERE p.room_id=$1 AND ${live}
         ORDER BY p.seat_number`, [roomId])).rows;
     },
+    async studyTimes(roomIds: string[]) {
+      // Stays from before 0033 have no room of their own.
+      return (await db.query<{ room_id: string; last_stay: Date | null; live: boolean; held: boolean }>(`
+        SELECT s.room_id,
+          max(coalesce(p.left_at,p.last_seen_at)) FILTER (WHERE p.last_seen_at>p.joined_at) AS last_stay,
+          coalesce(bool_or(${live} AND p.last_seen_at>p.joined_at),false) AS live,
+          coalesce(bool_or(${live}),false) AS held
+        FROM room_sessions s JOIN session_participants p ON p.session_id=s.id
+        WHERE s.room_id=ANY($1) GROUP BY s.room_id`, [roomIds])).rows;
+    },
     async seatRevision(roomId: string) {
       return Number((await db.query<{ revision: string }>(
         'SELECT revision FROM room_seat_revisions WHERE room_id=$1', [roomId])).rows[0]?.revision ?? 0);

@@ -106,7 +106,8 @@ export function createContainer(config: typeof settings, stream?: DestinationStr
     },
     notify: (userIds, groupId) => emitToUsers(userIds, 'group:changed', { groupId }) });
   const rooms = createRoomsModule({
-    pool,
+    pool, logger, now: Date.now,
+    hallChanged: { tables: hall.invalidateTables, room: async () => hall.invalidateTables() },
     media,
     identity,
     groups,
@@ -127,6 +128,7 @@ export function createContainer(config: typeof settings, stream?: DestinationStr
       longestPresent: (id, userId, tx) => sessions.longestPresent(id, userId, tx),
       livePreview: (id, userId) => sessions.livePreview(id, userId),
       liveRooms: (tx) => sessions.liveRooms(tx),
+      studyTimes: (ids, tx) => sessions.studyTimes(ids, tx),
       watching: (id, userId) => sessions.watching(id, userId),
     },
     announceClosed: (id, userId, closed) => sessions.announceClosed(id, userId, closed),
@@ -157,7 +159,10 @@ export function createContainer(config: typeof settings, stream?: DestinationStr
   const eventHandlers = mergeHandlers(progress.eventHandlers, notifications.eventHandlers);
   const ticker = createTicker(logger);
   ticker.add('timer', 1000, sessions.timer);
-  ticker.add('attendance', 10_000, sessions.attendance);
+  ticker.add('attendance', 10_000, async () => {
+    await sessions.attendance();
+    await rooms.placeTables();
+  });
   ticker.add('watch', 1000, sessions.refreshWatch);
   ticker.add('media', 1000, media.reconcile);
   ticker.add('events', 1000, async () => {

@@ -5,6 +5,7 @@ import type { Identity } from '../../identity/index.ts';
 import type { MediaAccess } from '../../media/index.ts';
 import type { Groups } from '../../groups/index.ts';
 import crypto from 'node:crypto';
+import type { PlacementRoom } from '../policies/halls.ts';
 export type ClosedStays = { ended: boolean; users: string[] };
 export type RoomSessions = {
   places(roomId: string, userId: string, tx: Database): Promise<{ insideCount: number; inside: boolean }>;
@@ -29,6 +30,7 @@ export type RoomSessions = {
   }>;
   liveRooms(tx?: Database): Promise<LiveRooms>;
   watching(roomId: string, userId: string): boolean;
+  studyTimes(roomIds: string[], tx: Database): Promise<Map<string, Pick<PlacementRoom, 'lastStayAt' | 'live' | 'held'>>>;
 };
 export type RoomDeps = {
   repo: RoomRepository;
@@ -38,6 +40,8 @@ export type RoomDeps = {
   identity: Pick<Identity, 'checkEntryAccount' | 'requireAccount' | 'publicProfiles' | 'topicIds'>;
   sessions: RoomSessions;
   announceClosed: (roomId: string, userId: string | null, closed: ClosedStays) => void;
+  /** After a room was made: hand out tables, then tell the hall. */
+  created?: (roomId: string) => Promise<void>;
 };
 // A room whose host deleted their account has none.
 export const nameHost = (hostId: string | null, profile?: { displayName: string | null }) =>

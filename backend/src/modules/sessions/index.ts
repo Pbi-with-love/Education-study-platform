@@ -74,6 +74,7 @@ export function createSessionsModule({
     release,
     exportData: service.exportData,
     openRooms: service.openRooms,
+    studyTimes: service.studyTimes,
     longestPresent: service.longestPresent,
     roomRoutes: createHttp(service),
     entryRoutes: createEntryRoutes(service),

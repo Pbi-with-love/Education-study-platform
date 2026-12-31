@@ -503,6 +503,11 @@ export function createSessionService({
   async function studyTotals(userId: string, tx?: Database) {
     return (await (tx ? repo.within(tx) : repo).studyTotals(userId)).rows[0];
   }
+  async function studyTimes(roomIds: string[], tx: Database) {
+    const rows = await repo.within(tx).studyTimes(roomIds);
+    return new Map(rows.map(row => [row.room_id,
+      { lastStayAt: row.last_stay?.getTime() ?? null, live: row.live, held: row.held }]));
+  }
   const openStaySince = async (userId: string) => (await repo.openStaySince(userId)).rows[0].since;
   async function openRooms(userId: string, tx: Database) {
     return (await repo.within(tx).openRooms(userId)).rows.map(row => row.room_id);
@@ -537,7 +542,7 @@ export function createSessionService({
     studyTotals,
     openStaySince,
     sessionUserIds,
-    openRooms, longestPresent, exportData,
+    openRooms, longestPresent, exportData, studyTimes,
   };
 }
 export type SessionService = ReturnType<typeof createSessionService>;

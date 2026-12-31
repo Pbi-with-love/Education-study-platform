@@ -10,13 +10,27 @@ import { createHttp } from './routes/http.ts';
 import { registerClose, roleGuard } from './routes/socket.ts';
 import { createPreviewControl } from './services/preview.ts';
 import { createRoomAccount } from './services/account.ts';
+import { createPlacement } from './services/placement.ts';
+import { describeError, type Logger } from '../../platform/logger.ts';
 export { entryError, roomClosedError, type RoomView, type RoomSessions, type ClosedStays } from './services/service.ts';
 export function createRoomsModule({
-  pool, reportedContent,
+  pool, reportedContent, logger, now, hallChanged,
   ...deps
-}: { pool: Pool; reportedContent: ReportedContent } & Omit<Parameters<typeof createRoomService>[0], 'repo'>) {
+}: { pool: Pool; reportedContent: ReportedContent; logger: Logger; now: () => number;
+  hallChanged: { tables: () => void; room: (roomId: string) => Promise<void> };
+} & Omit<Parameters<typeof createRoomService>[0], 'repo' | 'created'>) {
   const repo = createRoomRepository(pool);
-  const service = createRoomService({ repo, ...deps });
+  const placeTables = createPlacement({ repo, sessions: deps.sessions, now, changed: hallChanged.tables });
+  // A room is made whether or not its table could be handed out: the job tries again.
+  async function created(roomId: string) {
+    try {
+      await placeTables();
+    } catch (error) {
+      logger.error({ err: describeError(error) }, '[hall placement]');
+    }
+    await hallChanged.room(roomId);
+  }
+  const service = createRoomService({ repo, ...deps, created });
   const {
     lockRoom,
     memberRoles,
@@ -34,6 +48,7 @@ export function createRoomsModule({
     groupRoom, groupIdOf, groupRoomIds,
   } = service;
   return {
+    placeTables,
     async listedTopicIds(ids: string[], tx?: Database) {
       const { rows } = await (tx ? repo.within(tx) : repo).listTopics(ids);
       return new Set(rows.map(row => row.id));

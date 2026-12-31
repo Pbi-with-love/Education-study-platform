@@ -31,6 +31,7 @@ export function createRoomService({
   sessions,
   announceClosed,
   groups,
+  created,
 }: RoomDeps) {
   const listed = createListed({ identity });
   const { entrant, decideEntry, admitMember, authorize, readAccess, recheckSocketMember,
@@ -136,6 +137,7 @@ export function createRoomService({
         };
       });
       for (const [roomId, closed] of departures) sessions.announce(roomId, closed);
+      await created?.(result.room.id);
       return result;
     } finally {
       release?.();
