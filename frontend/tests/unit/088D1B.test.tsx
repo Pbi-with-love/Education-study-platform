@@ -190,7 +190,7 @@ describe('088D1B hallService & liveConnection', () => {
       tables: [{ roomId: ROOM_IDS[0], anchorId: 'T1', seats: [{ seatId: 's01', displayName: 'Mira' }] }],
     };
     const stub = installFetchStub({
-      'GET /api/rooms/hall-seating': { status: 200, body: validSeating },
+      'GET /api/rooms/hall-seating?*': { status: 200, body: validSeating },
       'GET /api/social/friends': { status: 200, body: { ok: true, stamp: makeStamp('e1', 1), friends: [] } },
       'GET /api/users/hall-preferences': {
         status: 200,
@@ -272,7 +272,7 @@ describe('088D1B useHallData', () => {
     const openRoomId = ROOM_IDS[20];
 
     const stub = installFetchStub({
-      'GET /api/rooms/hall-seating': {
+      'GET /api/rooms/hall-seating?*': {
         status: 200,
         body: {
           ok: true,
@@ -309,7 +309,8 @@ describe('088D1B useHallData', () => {
     });
 
     expect(stub.calls).toHaveLength(0);
-    expect(pool.sockets[0]?.emitted ?? []).toHaveLength(0);
+    expect(pool.all).toHaveLength(1);
+    expect(pool.all[0].emitted).toHaveLength(0);
 
     hook.rerenderInput({
       active: true,
@@ -321,9 +322,9 @@ describe('088D1B useHallData', () => {
     });
 
     await waitFor(() => {
-      expect(pool.sockets[0]?.pendingAcks.some((p) => p.event === 'hall:sync')).toBe(true);
+      expect(pool.all[0].pendingAcks.some((p) => p.event === 'hall:sync')).toBe(true);
     });
-    const sock = pool.sockets[0];
+    const sock = pool.all[0];
     // Listener is registered before hall:sync is sent
     expect(sock.listenerCount('hall:invalidate')).toBeGreaterThan(0);
 
@@ -365,7 +366,7 @@ describe('088D1B useHallData', () => {
     let delayNextSeating: ((res: { status: number; body: unknown }) => void) | null = null;
 
     installFetchStub({
-      'GET /api/rooms/hall-seating': () => {
+      'GET /api/rooms/hall-seating?*': () => {
         if (seatingRev === 99) {
           return new Promise((resolve) => {
             delayNextSeating = resolve;
@@ -405,9 +406,9 @@ describe('088D1B useHallData', () => {
     });
 
     await waitFor(() => {
-      expect(pool.sockets[0]?.pendingAcks.some((p) => p.event === 'hall:sync')).toBe(true);
+      expect(pool.all[0].pendingAcks.some((p) => p.event === 'hall:sync')).toBe(true);
     });
-    const sock = pool.sockets[0];
+    const sock = pool.all[0];
     act(() => {
       answerHallSync(sock, { epoch: 'e1', revisions: { tables: 1, friends: 1, preferences: 1 } });
     });
@@ -499,7 +500,7 @@ describe('088D1B useHallData', () => {
     let serverPrefs = makePrefs('e1', 10, 'public', 10, DEFAULT_LOOK, 10);
 
     installFetchStub({
-      'GET /api/rooms/hall-seating': {
+      'GET /api/rooms/hall-seating?*': {
         status: 200,
         body: { ok: true, stamp: makeStamp('e1', 1), mapVersion: 1, tables: [] },
       },
@@ -520,9 +521,9 @@ describe('088D1B useHallData', () => {
     });
 
     await waitFor(() => {
-      expect(pool.sockets[0]?.pendingAcks.some((p) => p.event === 'hall:sync')).toBe(true);
+      expect(pool.all[0].pendingAcks.some((p) => p.event === 'hall:sync')).toBe(true);
     });
-    const sock = pool.sockets[0];
+    const sock = pool.all[0];
     act(() => {
       answerHallSync(sock, { epoch: 'e1', revisions: { tables: 1, friends: 0, preferences: 10 } });
     });
@@ -574,7 +575,7 @@ describe('088D1B useHallData', () => {
     let seatingStatus = 404;
 
     installFetchStub({
-      'GET /api/rooms/hall-seating': () =>
+      'GET /api/rooms/hall-seating?*': () =>
         seatingStatus === 404
           ? { status: 404, body: { ok: false, code: 'NOT_FOUND', message: 'Not found' } }
           : seatingStatus === 503
@@ -602,10 +603,10 @@ describe('088D1B useHallData', () => {
     });
 
     await waitFor(() => {
-      expect(pool.sockets[0]?.pendingAcks.some((p) => p.event === 'hall:sync')).toBe(true);
+      expect(pool.all[0].pendingAcks.some((p) => p.event === 'hall:sync')).toBe(true);
     });
     act(() => {
-      answerHallSync(pool.sockets[0], { epoch: 'e1', revisions: { tables: 1, friends: 1, preferences: 1 } });
+      answerHallSync(pool.all[0], { epoch: 'e1', revisions: { tables: 1, friends: 1, preferences: 1 } });
     });
 
     await waitFor(() => {
@@ -636,7 +637,7 @@ describe('088D1B useHallData', () => {
 
   it('never sends friend search text in any request', async () => {
     const stub = installFetchStub({
-      'GET /api/rooms/hall-seating': {
+      'GET /api/rooms/hall-seating?*': {
         status: 200,
         body: { ok: true, stamp: makeStamp('e1', 1), mapVersion: 1, tables: [] },
       },
@@ -668,10 +669,10 @@ describe('088D1B useHallData', () => {
     });
 
     await waitFor(() => {
-      expect(pool.sockets[0]?.pendingAcks.some((p) => p.event === 'hall:sync')).toBe(true);
+      expect(pool.all[0].pendingAcks.some((p) => p.event === 'hall:sync')).toBe(true);
     });
     act(() => {
-      answerHallSync(pool.sockets[0], { epoch: 'e1', revisions: { tables: 1, friends: 1, preferences: 1 } });
+      answerHallSync(pool.all[0], { epoch: 'e1', revisions: { tables: 1, friends: 1, preferences: 1 } });
     });
 
     await waitFor(() => {
