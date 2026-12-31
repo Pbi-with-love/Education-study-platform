@@ -10,7 +10,8 @@ User rule, 2026-12-31: no Codex. Opus takes Astra's part, Sonnet takes Sol's, Ha
 | Role | Who | How |
 |---|---|---|
 | Lead: plan, decide, FE visual sign-off | Claude Opus 5.6, medium (this main session) | User sets `/model` and `/effort medium` |
-| FE designer: integration strategy, UX and design (user rule, 2026-12-31) | Claude Opus 5.6, **xhigh** | Orca worker; writes the design note, no code |
+| FE designer: integration strategy, UX and design (user rule, 2026-12-31) | Claude Opus 5.6, medium | Orca worker; writes the design note, no code |
+| 3D scene designer (Blender) | Claude Opus 5.6, **xhigh** (the only role above medium; user rule, 2026-12-31) | Orca worker; works outside the repo |
 | Spec writer | `spec-writer` subagent (Opus 5.6, medium) | Claude subagent |
 | BE tests and code | `claude-sonnet-5-6` | Orca worker, `backend/`; red tests first, then code |
 | BE verifier | `claude-haiku-5-5` | started by the Sonnet worker, same worktree; read-only, reports facts, does not decide |
@@ -45,7 +46,7 @@ A worker reads only its spec, the spec's `reads:` files and its area rules. Work
 2. **Spec.** `Agent(subagent_type: "spec-writer", prompt: "NNN=<n> slug=<slug> area=<be|fe>; plan: <agreed plan>; research: <paths>; siblings: <other specs in this batch as NNN area May-edit>")`. You assign NNN. Run spec-writers in parallel only when at most one of them changes `CONTRACTS.md`/`GLOSSARY.md`; otherwise run them one after another. Skim each spec's `Decisions`, `parallel_with` and `Contract changes`, and send fixes back with SendMessage.
 3. **Build** (Orca DAG; each spec in its own `new-child` worktree, created from the branch that holds its spec commit):
    - BE: one Sonnet Task. Sonnet commits red tests, then the code, starts the **Haiku** verifier on that exact SHA, fixes what it reports (at most 2 rounds) and sends one `worker_done` (see `docs/agents/be.md`). If tests still fail after 2 rounds, ask the user.
-   - FE: Opus xhigh first writes the design note (`docs/design/`), `spec-writer` puts its decisions into the spec, then one Hydrogen Task in the same worktree. Hydrogen commits red tests, then the code, then runs Playwright and saves screenshots. Opus checks the screenshots before the review.
+   - FE: Opus first writes the design note (`docs/design/`), `spec-writer` puts its decisions into the spec, then one Hydrogen Task in the same worktree. Hydrogen commits red tests, then the code, then runs Playwright and saves screenshots. Opus checks the screenshots before the review.
    - **Orca marks a Task `completed` as soon as its worker reports, before review and merge.** So create a dependent spec's Task only after every spec in its `depends_on` is **merged**, and do not pre-create it. That way `task-list --ready` never shows it early. Then **end the turn**. Never poll.
    - **No mid-task contract changes.** Never edit `CONTRACTS.md` for, or `send` contract news to, a worker that is still running. That would shift its context and break the app halfway. On a contract `ask`, reply "mock it inside your area and list it under Contract needs". Only if the spec cannot be finished at all, stop that worker and re-spec. Cross-area news moves only through finished, merged features (Ship step and post-merge hook).
 4. **Review** (on `worker_done`: BE with Haiku's result for that SHA, FE with screenshots Opus accepted). Run `Agent(subagent_type: "reviewer", prompt: "spec=<path> worktree=<abs path> base=<sha> test-sha=<sha>")`. On FAIL, `orca orchestration send --to dispatch:<id>` with its fixes. After 2 FAIL rounds, ask the user. Never fix anything yourself.

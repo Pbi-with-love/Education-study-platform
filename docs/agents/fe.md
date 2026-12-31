@@ -1,5 +1,5 @@
 # FE area rules (frontend/)
-An Opus 5.6 xhigh designer decides FE integration strategy, UX and design in a design note (user rule, 2026-12-31). The lead (Opus 5.6 medium) owns specs and visual sign-off, and `reviewer` (Opus 5.6 medium) reviews. Findings go back to Hydrogen. Dispatch Antigravity Hydrogen directly with `--model gemini-4-hydrogen --effort medium`. No Neon or nested delegation.
+An Opus 5.6 medium designer decides FE integration strategy, UX and design in a design note (user rule, 2026-12-31). The lead (Opus 5.6 medium) owns specs and visual sign-off, and `reviewer` (Opus 5.6 medium) reviews. Findings go back to Hydrogen. Dispatch Antigravity Hydrogen directly with `--model gemini-4-hydrogen --effort medium`. No Neon or nested delegation.
 Read `docs/agents/_shared.md` first.
 
 ## Direct Hydrogen procedure
