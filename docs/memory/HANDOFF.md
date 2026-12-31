@@ -6,18 +6,19 @@
 - **Workflow since 2026-12-31:** Opus leads, designs and reviews, Sonnet builds BE, Haiku verifies, Hydrogen builds FE. No Codex. See `CLAUDE.md`.
 - 091 is unfinished. Runtime code saved unverified as `b9da8902` (wip) in `../091-be-chair-admission`, after fixture supplement `00c50bb7` (reason `4e527372`). Last run, 66 passes and 3 failures, predates the supplement. User approved continuing with Sonnet on 2026-12-31. Next action: dispatch it in that worktree.
 - Worker worktrees come from the main repo, where `r1-foundation` is old. Use `--base-branch r3-step2-reviewed` after fast-forwarding it.
-- **Stop after 091.** This applies across account changes and overrides earlier instructions to continue automatically.
+- **User decisions, 2026-12-31:** 092 starts only after 091 is merged. 088D design and then 088D1 run in parallel with 091 on mocked 089 schemas; 088D1 merges only after a live check with 092. FE flow: Opus xhigh designs, Hydrogen medium builds, Opus medium reviews, fixes go back to Hydrogen.
+- 088D direction: the 2D view keeps every current Explore function, never the reduced 088C list. 3D is woven into existing Nexus functions for UX, not bolted on. Approved preview guides the look; pixel equality is not required. Existing Explore tests stay unedited. Switching views keeps search, filters, selected table and Quick study.
 
 ## Next in order
 1. Finish `docs/specs/091-be-chair-admission.md` on the existing worker branch. Check 090 regressions, migration 0033, single-seat races, Watch exclusion, cancellation and 30 s grace.
 2. Require Haiku verification and an independent `reviewer` (Opus) PASS on the exact candidate. Return fixes to Sonnet and repeat verification before merging.
 3. Merge only 091 on integration, fast-forward the reviewed branch and verify the merged result locally.
-4. Update HANDOFF and STATUS, report results and stop. If blocked, record the blocker and stop without advancing to 092.
+4. Update HANDOFF and STATUS and report. Then 092.
 
 ## Operating rules
 - Follow `CLAUDE.md`. Serialize heavy commands with `HEAVY_ALONE=1 bash scripts/heavy.sh`. Use isolated local stores only.
 - No push, Cloud, remote DB, .env, preview edits or new dependencies. Restore locked dependencies only where needed.
-- If FE resumes, Opus owns design, specs and visual review. Dispatch Hydrogen medium directly. No Neon.
+- FE: see `docs/agents/fe.md`. No Neon.
 
 ## Merged
 - R2 through Wave 5 completed. Remaining R2 work is paused.
@@ -42,7 +43,7 @@
 - 090 migration 0032, avatar preferences, visibility and authenticated hall sync.
 
 ## Awaiting user approval
-- Do not start 092, 088D1–3, new specs or R2 work until explicitly resumed.
+- 088D2 and 088D3 builds, 092 and R2 work: start only as the user decisions above allow; otherwise ask.
 - Real-device measurements are deferred. Deployment, remote migrations and paid services need separate approval.
 
 ## Accepted exceptions
