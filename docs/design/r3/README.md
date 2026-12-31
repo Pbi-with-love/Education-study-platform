@@ -12,7 +12,7 @@ Sau đăng nhập, người học bước vào một thư viện ấm áp, thấ
 
 **Không làm trong R3:** phần còn lại của R2, âm thanh theo khoảng cách, chat ngoài bàn, tự vận hành LiveKit.
 
-**Người dùng duyệt 31/12/2026:** tổng cộng 4 sảnh (thư viện, vườn kính, đài thiên văn đêm, quán cà phê gác mái), nối qua cửa vòm, mỗi lần chỉ vẽ một sảnh, mục tiêu 10 bàn × 10 ghế mỗi sảnh, rộng và nhiều chi tiết hơn thư viện hiện tại nhưng không nhồi nhét. Mỗi bàn chỉ vẽ tối đa 10 người: trong phòng là mình và 9 người (người được ghim trước, rồi người vào sớm nhất), ngoài sảnh là 10 người vào sớm nhất. Phòng vẫn chứa tới 20 người. Thư viện bản rộng hơn chỉ là đề xuất, làm sau khi duyệt. Hiện chỉ thiết kế và dựng mẫu. 088 vẫn làm với một sảnh 8 bàn.
+**Người dùng duyệt 31/12/2026:** tổng cộng 4 sảnh (thư viện, vườn kính, đài thiên văn đêm, quán cà phê gác mái), nối qua cửa vòm, mỗi lần chỉ vẽ một sảnh, mục tiêu 10 bàn × 10 ghế mỗi sảnh, rộng và nhiều chi tiết hơn thư viện hiện tại nhưng không nhồi nhét. Mỗi bàn chỉ vẽ tối đa 10 người: trong phòng là mình và 9 người (người được ghim trước, rồi người vào sớm nhất), ngoài sảnh là 10 người vào sớm nhất. Phòng vẫn chứa tới 20 người. Thư viện bản rộng hơn chỉ là đề xuất, làm sau khi duyệt. Đổi sảnh qua cửa vòm chỉ khi nhân vật chạm ngưỡng cửa; bấm vào cửa chỉ là đi tới đó, và WASD, cần điều khiển hoặc bấm chỗ khác huỷ ngay (người dùng, 2027-01-01). Hiện chỉ thiết kế và dựng mẫu. 088 vẫn làm với một sảnh 8 bàn.
 
 ## Cách làm đã cân nhắc
 
