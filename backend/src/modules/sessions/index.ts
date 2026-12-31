@@ -55,7 +55,7 @@ export function createSessionsModule({
     return () => {
       for (const [roomId, result] of closed) {
         if (reason === 'suspension') sockets.removeSockets(roomId, userId, null, result);
-        else sockets.announce(roomId, result);
+        else void service.announce(roomId, result);
       }
     };
   }
