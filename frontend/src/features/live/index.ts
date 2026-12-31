@@ -1,5 +1,6 @@
 export {
   LiveProvider,
+  useLiveConnection,
   useLiveEvent,
   useLiveReconnect,
   useNotice,
