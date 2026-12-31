@@ -10,7 +10,9 @@ Sau đăng nhập, người học bước vào một thư viện ấm áp, thấ
 
 **Coi là hỏng nếu** cảnh đẹp nhưng giật trên máy thường, hoặc người học mất phiên vì 3D lỗi, hoặc lộ người đang ở phòng kín.
 
-**Không làm trong R3:** phần còn lại của R2, âm thanh theo khoảng cách, chat ngoài bàn, nhiều sảnh, tự vận hành LiveKit.
+**Không làm trong R3:** phần còn lại của R2, âm thanh theo khoảng cách, chat ngoài bàn, tự vận hành LiveKit.
+
+**Người dùng duyệt 31/12/2026:** tổng cộng 4 sảnh (thư viện, vườn kính, đài thiên văn đêm, quán cà phê gác mái), nối qua cửa vòm, mỗi lần chỉ vẽ một sảnh, không giới hạn 8 bàn mỗi sảnh nhưng không nhồi nhét. Hiện chỉ thiết kế và dựng mẫu. 088 vẫn làm với một sảnh 8 bàn.
 
 ## Cách làm đã cân nhắc
 

@@ -7,6 +7,7 @@
 - 091 is unfinished. Runtime code saved unverified as `b9da8902` (wip) in `../091-be-chair-admission`, after fixture supplement `00c50bb7` (reason `4e527372`). Last run, 66 passes and 3 failures, predates the supplement. User approved continuing with Sonnet on 2026-12-31. Next action: dispatch it in that worktree.
 - Worker worktrees come from the main repo, where `r1-foundation` is old. Use `--base-branch r3-step2-reviewed` after fast-forwarding it.
 - **User decisions, 2026-12-31:** 092 starts only after 091 is merged. 088D design and then 088D1 run in parallel with 091 on mocked 089 schemas; 088D1 merges only after a live check with 092. FE flow: Opus xhigh designs, Hydrogen medium builds, Opus medium reviews, fixes go back to Hydrogen.
+- Halls (user, 2026-12-31): 4 in total, designed in `~/Documents/Anh_Tai/nexus-r3-halls/` by an Opus xhigh worker; app work on them needs approval of the samples. A room nobody studied in for 7 days gives its table back (goes into 092, with the read of placed rooms; settle there how a second hall fits the placement table).
 - 088D direction: the 2D view keeps every current Explore function, never the reduced 088C list. 3D is woven into existing Nexus functions for UX, not bolted on. Approved preview guides the look; pixel equality is not required. Existing Explore tests stay unedited. Switching views keeps search, filters, selected table and Quick study.
 
 ## Next in order
