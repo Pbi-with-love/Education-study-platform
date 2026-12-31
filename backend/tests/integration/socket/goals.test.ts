@@ -1,5 +1,5 @@
 import { expect, test, vi } from 'vitest';
-import { api, db, register } from '../../helpers/fixtures.ts';
+import { api, db, register, vacate } from '../../helpers/fixtures.ts';
 import { connect, setup, waitFor } from '../../helpers/socket.ts';
 import { runJob } from '../../helpers/boot.ts';
 
@@ -28,6 +28,7 @@ test('replace, trim, edit, swap 1 and 3 and remove across the room', async () =>
   await api.post('/api/rooms/' + roomId + '/join').set(viewer.auth).expect(200);
   const tab = await connect(account.token), watch = await connect(viewer.token);
   await ask(tab, 'room:join', ids);
+  await vacate(viewer); // Watch and a held chair exclude each other (091)
   await ask(watch, 'room:join', { ...ids, lurk: true });
   const logs = [host, guest, watch, tab].map(socket => {
     const log: { roomId: string; userId: string; goals: Goal[] }[] = [];

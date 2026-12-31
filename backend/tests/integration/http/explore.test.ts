@@ -1,6 +1,6 @@
 import pg from 'pg';
 import { expect, test, vi } from 'vitest';
-import { api, createRoom, db, register } from '../../helpers/fixtures.ts';
+import { api, createAndVacate, db, register } from '../../helpers/fixtures.ts';
 import { connect } from '../../helpers/socket.ts';
 
 async function lobby() {
@@ -14,12 +14,12 @@ async function lobby() {
 test('topic, level, state, literal search, AND, invalid filters and visibility', async () => {
   const { host, list, ids } = await lobby();
   const attrs = { title: '100% study', description: 'a_b\\path', difficultyLevel: 'advanced' };
-  const room = await createRoom(host, 'Explore Topic', attrs);
-  const other = await createRoom(host, undefined, { title: '1000 axb' });
-  await createRoom(host, 'Explore Topic', { ...attrs, visibility: 'private' });
-  const unlisted = await createRoom(host, 'Explore Topic', attrs);
+  const room = await createAndVacate(host, 'Explore Topic', attrs);
+  const other = await createAndVacate(host, undefined, { title: '1000 axb' });
+  await createAndVacate(host, 'Explore Topic', { ...attrs, visibility: 'private' });
+  const unlisted = await createAndVacate(host, 'Explore Topic', attrs);
   await db.query("UPDATE study_rooms SET visibility='unlisted' WHERE id=$1", [unlisted.id]);
-  const closed = await createRoom(host, 'Explore Topic', attrs);
+  const closed = await createAndVacate(host, 'Explore Topic', attrs);
   await api.post('/api/rooms/' + closed.id + '/close').set(host.auth).expect(200);
   expect(await ids()).toEqual([other.id, room.id]);
   for (const filters of [{ topic: 'explore-topic' }, { level: 'advanced' }, { q: '100%' }, { q: 'a_b' },
@@ -48,7 +48,7 @@ test('topic, level, state, literal search, AND, invalid filters and visibility',
 test('thirty tied rooms page exactly once and online users change order', async () => {
   const { host, list, ids } = await lobby();
   const all: string[] = [];
-  for (let i = 0; i < 30; i++) all.push((await createRoom(host)).id);
+  for (let i = 0; i < 30; i++) all.push((await createAndVacate(host)).id);
   await db.query("UPDATE study_rooms SET created_at='2025-01-01' WHERE id=ANY($1)", [all]);
   const pages = await Promise.all([1, 2, 3].map(page => list({ page })));
   expect(pages.map(p => p.hasMore)).toEqual([true, true, false]);
@@ -78,7 +78,7 @@ test('thirty tied rooms page exactly once and online users change order', async 
 test('two and twelve rooms use one live, one public, one history and one profile query', async () => {
   const { host, list } = await lobby();
   for (let i = 1; i <= 12; i++) {
-    await createRoom(host);
+    await createAndVacate(host);
     if (i !== 2 && i !== 12) continue;
     const spy = vi.spyOn(pg.Client.prototype, 'query');
     try {

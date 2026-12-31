@@ -18,10 +18,10 @@ async function shared(stays: Stay[], options: {
   while (people.length < (options.people ?? 3)) people.push(await register());
   for (const [person, from, to] of stays)
     await db.query(
-      `INSERT INTO session_participants(session_id,user_id,joined_at,last_seen_at,left_at,participation_role)
-       VALUES($1,$2,$3,$4,$5,'viewer')`,
+      `INSERT INTO session_participants(session_id,user_id,joined_at,last_seen_at,left_at,participation_role,room_id,seat_number)
+       VALUES($1,$2,$3,$4,$5,'viewer',$6,(SELECT count(*)+1 FROM session_participants WHERE room_id=$6 AND left_at IS NULL))`,
       [session, people[person].user.id, at(from),
-        at(options.unseen?.includes(person) ? from : to ?? from.replace(/\d\d$/, '30')), to && at(to)]);
+        at(options.unseen?.includes(person) ? from : to ?? from.replace(/\d\d$/, '30')), to && at(to), room.id]);
   const segments = options.segments ?? [['10:00:00', '10:25:00']];
   const id = (await db.query(
     `INSERT INTO pomodoro_cycles(room_id,session_id,cycle_type,duration_minutes,started_at,ended_at,sync_status)

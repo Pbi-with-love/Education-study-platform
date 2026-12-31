@@ -37,5 +37,6 @@ test('unknown rooms return 404 and active rooms keep the current session', async
     sessionId: room.activeSessionId,
     unlockedAchievement: null,
     messages: [],
+    entry: { state: 'pending', roomId: room.id, sessionId: room.activeSessionId, seatId: 's02', seatRevision: expect.any(Number) },
   });
 });

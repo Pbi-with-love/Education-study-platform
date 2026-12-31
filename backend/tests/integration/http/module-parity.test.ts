@@ -1,6 +1,6 @@
 import { test, expect, vi } from 'vitest';
 import pg from 'pg';
-import { api, register, createRoom, db } from '../../helpers/fixtures.ts';
+import { api, register, createRoom, createAndVacate, vacate, db } from '../../helpers/fixtures.ts';
 import { drain } from '../../helpers/events.ts';
 import { client, connect, waitFor } from '../../helpers/socket.ts';
 const rooms = '/api/rooms';
@@ -10,16 +10,18 @@ test('busy rooms outrank newest rooms, history keeps eight', async () => {
     otherHost = await register(),
     guest = await register();
   const list: {id:string,activeSessionId:string}[] = [];
-  for (let i = 0; i < 14; i++) list.push(await createRoom(i === 1 ? otherHost : host));
+  for (let i = 0; i < 14; i++) list.push(await createAndVacate(i === 1 ? otherHost : host));
   await db.query('UPDATE session_participants SET left_at=now() WHERE session_id=ANY($1)', [
     list.slice(2).map((r) => r.activeSessionId),
   ]);
   await db.query('UPDATE room_sessions SET ended_at=now() WHERE id=$1', [list[12].activeSessionId]);
-  for (const room of list.slice(0, 9))
+  for (const room of list.slice(0, 9)) {
     await api
       .post(rooms + '/' + room.id + '/join')
       .set(guest.auth)
       .expect(200);
+    await vacate(guest); // one live seat per account (091)
+  }
   await db.query('UPDATE session_participants SET left_at=now() WHERE user_id=$1 AND session_id<>$2', [
     guest.user.id,
     list[0].activeSessionId,
@@ -146,7 +148,8 @@ test('two and eight rows use equal query counts', async () => {
   }
   let first: number[] = [];
   for (let i = 1; i <= 8; i++) {
-    const room = await createRoom(host, 'Parity' + i);
+    await vacate(host); // the measured join took a chair (091)
+    const room = await createAndVacate(host, 'Parity' + i);
     roomId ||= room.id;
     await db.query(
       `WITH m AS (
@@ -169,11 +172,12 @@ test('two and eight rows use equal query counts', async () => {
 test('attendance errors roll back creation, admission and closure', async () => {
   const host = await register(),
     guest = await register(),
+    creator = await register(),
     room = await createRoom(host);
   try {
     await db.query(`CREATE FUNCTION reject_attendance() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'blocked'; END $$;
 CREATE TRIGGER reject_attendance BEFORE INSERT OR UPDATE ON session_participants FOR EACH ROW EXECUTE FUNCTION reject_attendance()`);
-    await api.post(rooms).set(host.auth).send({ title: 'Rollback' }).expect(500);
+    await api.post(rooms).set(creator.auth).send({ title: 'Rollback' }).expect(500);
     await api
       .post(rooms + '/' + room.id + '/join')
       .set(guest.auth)
@@ -183,13 +187,14 @@ CREATE TRIGGER reject_attendance BEFORE INSERT OR UPDATE ON session_participants
       .set(host.auth)
       .expect(500);
     expect(
-      (await db.query('SELECT status FROM study_rooms WHERE host_user_id=$1', [host.user.id])).rows,
+      (await db.query('SELECT status FROM study_rooms WHERE host_user_id IN ($1,$2)', [host.user.id, creator.user.id])).rows,
     ).toEqual([{ status: 'active' }]);
     expect(
       (
-        await db.query('SELECT user_id FROM room_members WHERE user_id IN ($1,$2)', [
+        await db.query('SELECT user_id FROM room_members WHERE user_id IN ($1,$2,$3)', [
           host.user.id,
           guest.user.id,
+          creator.user.id,
         ])
       ).rows,
     ).toEqual([{ user_id: host.user.id }]);

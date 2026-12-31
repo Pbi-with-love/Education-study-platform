@@ -28,7 +28,7 @@ test('only register login refresh and me disclose system role during hosting, jo
     await api.patch(path+'/members/'+member.user.id).set(owner.auth).send({role:'moderator'}).expect(200);
     for (const url of [path+'/access','/api/users/profile','/api/rooms'])
       outputs.push((await api.get(url).set(owner.auth).expect(200)).body);
-    for (const tab of [a,b]) expect(await tab.emitWithAck('room:leave',ids)).toEqual({ ok: true });
+    for (const tab of [a,b]) expect(await tab.emitWithAck('room:leave',ids)).toEqual({ ok: true, data: { state: 'released' } });
   }
   expect(JSON.stringify(outputs)).not.toMatch(/"admin"|"role":"user"/);
 });

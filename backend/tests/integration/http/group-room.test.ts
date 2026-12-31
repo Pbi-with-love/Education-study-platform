@@ -96,9 +96,15 @@ test('a stranger needs an invite; a guest comes in by one and is no group member
   expect((await join(room.id, stranger).expect(403)).body.code).toBe('INVITE_REQUIRED');
   expect((await join(room.id, stranger, { silent: true }).expect(403)).body.code).toBe('INVITE_REQUIRED');
   expect((await messages(room.id, stranger).expect(403)).body.code).toBe('INVITE_REQUIRED');
-  expect(await preview(room.id, stranger)).toMatchObject({ join: { code: 'INVITE_REQUIRED' }, preview: null });
+  expect(await preview(room.id, stranger)).toMatchObject({ join: { allowed: false, code: 'INVITE_REQUIRED' }, preview: null });
   const { invite } = (await api.post('/api/rooms/' + room.id + '/invites').set(owner.auth).expect(201)).body;
+  const allowed = { allowed: true, code: null };
+  const invited = await api.get('/api/rooms/' + room.id + '/preview').query({ inviteCode: invite.code }).set(stranger.auth).expect(200);
+  expect(invited.body.join).toEqual(allowed);
   await join(room.id, stranger, { inviteCode: invite.code }).expect(200);
+  expect((await preview(room.id, stranger)).join).toEqual(allowed);
+  const last = await api.get('/api/users/last-session').set(stranger.auth).expect(200);
+  expect(last.body.room).toMatchObject({ id: room.id, join: allowed });
   await api.get(gurl(group.id, '/room')).set(stranger.auth).expect(404, notFound);
 });
 

@@ -1,16 +1,16 @@
 import { test, expect } from 'vitest';
-import { api, db, createRoom, register, message } from '../../helpers/fixtures.ts';
+import { api, db, createAndVacate, register, message } from '../../helpers/fixtures.ts';
 
 test('feed filters visibility and status before ranking ten messages', async ({ onTestFinished }) => {
   await db.query("UPDATE study_rooms SET visibility='private'");
   const user = await register();
-  const visible = await createRoom(user);
+  const visible = await createAndVacate(user);
   const id = await message(visible.id, visible.activeSessionId);
   // The feed needs a reaction; as the oldest of equals it still ranks below the hidden ones.
   await db.query("INSERT INTO message_reactions(message_id,user_id,reaction_code) VALUES($1,$2,'🔥')", [
     id, user.user.id,
   ]);
-  const hidden = await createRoom(user);
+  const hidden = await createAndVacate(user);
   onTestFinished(async () => {
     await db.query('DELETE FROM room_messages WHERE room_id=ANY($1)', [[hidden.id, visible.id]]);
   });
