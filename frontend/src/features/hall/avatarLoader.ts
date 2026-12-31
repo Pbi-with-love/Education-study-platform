@@ -3,43 +3,20 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as cloneRig } from 'three/addons/utils/SkeletonUtils.js';
 
+import {
+  grooveHeadphoneHair,
+  plainFallbackAppearance,
+  requiredPackFiles,
+  resolveDressPlan,
+  shapeVertices,
+  SHAPED_PART_RE,
+  SHAPES,
+  type DressPlan,
+} from '../hall-avatar';
 import { PACE } from './movement';
 import { HALL_ASSET_PATHS } from './sampleLayout';
 import type { HallAvatarAppearance } from './types';
 import { createProbedMaterial, type LoadedHallWorld } from './worldLoader';
-
-const SHAPES = {
-  Slim: { w: -0.07, d: -0.09, arm: -0.09, leg: -0.06, tall: 0.97 },
-  Regular: { w: 0, d: 0, arm: 0, leg: 0, tall: 1 },
-  Broad: { w: 0.1, d: 0.17, arm: 0.11, leg: 0.09, tall: 1.02 },
-} as const;
-
-const SHAPED_PART = /Top_|Bottom_|Skin_|Acc_Backpack/;
-const SKIN_TONES = ['', '_s', '_b', '_l'] as const;
-
-const HAIR_BROW: Record<string, string> = {
-  hair_black: 'hair_black',
-  hair_brown: 'hair_brown',
-  hair_chest: 'hair_chest',
-  hair_ginger: 'brow_ginger',
-  hair_blonde: 'brow_blonde',
-  hair_grey: 'hair_grey',
-  hair_cherry: 'brow_cherry',
-  hair_rose: 'brow_rose',
-  hair_violet: 'brow_violet',
-  hair_ocean: 'brow_ocean',
-  hair_mint: 'brow_mint',
-  hair_snow: 'brow_snow',
-};
-
-const HAIR_NEAR: Record<string, string> = {
-  Ponytail: 'Bun',
-  Braids: 'Long',
-  Afro: 'Curly',
-  TwoBlock: 'Crop',
-  Wolf: 'Tousled',
-  HalfBun: 'Long',
-};
 
 interface AvatarRigExtras {
   walk_stride: number;
@@ -57,100 +34,6 @@ interface FlatPart {
   si: Uint8Array;
   sw: Float32Array;
   index: number[];
-}
-
-function twoSwatch(a: string, b: string): Record<string, string> {
-  return { [a]: b, [`${a}_dk`]: `${b}_dk` };
-}
-
-function dressAvatar(o: HallAvatarAppearance): {
-  parts: string[];
-  swap: Record<string, string>;
-  body: 'Slim' | 'Regular' | 'Broad';
-} {
-  const acc = o.acc ?? [];
-  const hairCol = o.hairColor ?? 'hair_black';
-  const hasBeanie = acc.includes('Beanie');
-  const clothes = [`Top_${o.top}`, `Bottom_${o.bottom}`, 'Shoes'];
-  const parts = [
-    'Head',
-    `Face_${o.face ?? 'A'}`,
-    `Hair_${o.hair}${hasBeanie ? '_Hat' : ''}`,
-    'Hands',
-    ...clothes,
-    ...acc.map((a) => `Acc_${a}`),
-  ].map((p) => `Avatar_${p}`);
-
-  const paint = {
-    ...twoSwatch('rust', o.topColor),
-    ...twoSwatch('charcoal', o.bottomColor),
-    shoe_green: o.shoes ?? 'shoe_green',
-  };
-
-  const skinSwaps = Object.fromEntries(
-    SKIN_TONES.map((k) => [`skin1${k}`, `skin${o.skin}${k}`]),
-  );
-  const rawSwap: Record<string, string> = {
-    ...paint,
-    hair_black: hairCol,
-    brow: HAIR_BROW[hairCol] ?? 'hair_black',
-    ...skinSwaps,
-    ...twoSwatch('pack', o.packColor ?? 'pack'),
-    ...twoSwatch('beanie', o.hatColor ?? 'beanie'),
-  };
-
-  const swap = Object.fromEntries(
-    Object.entries(rawSwap).filter(([a, b]) => a !== b),
-  );
-  return { parts, swap, body: o.body ?? 'Regular' };
-}
-
-function smoothstep(a: number, b: number, x: number): number {
-  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
-  return t * t * (3 - 2 * t);
-}
-
-function applyBodyShape(
-  p: Float32Array,
-  body: 'Slim' | 'Regular' | 'Broad',
-  from: number,
-  to: number,
-): void {
-  const k = SHAPES[body];
-  for (let i = from; i < to; i += 3) {
-    const x = p[i];
-    const z = p[i + 1];
-    const y = -p[i + 2];
-    const sg = Math.sign(x);
-    const ax = Math.abs(x);
-    const s = (ax - 0.143) * 0.5 - (z - 0.988) * 0.8660254;
-    const arm = smoothstep(0.02, 0.08, s) * smoothstep(0.13, 0.17, ax) * smoothstep(0.5, 0.6, z);
-    const leg = 1 - smoothstep(0.5, 0.64, z);
-    const headKeep = 1 - smoothstep(1.09, 1.15, z);
-    const dx =
-      headKeep * k.w * Math.min(ax, 0.15) * (1 - leg) * (1 - smoothstep(0.1, 0.34, s) * arm);
-    const dy = headKeep * k.d * Math.min(0.12, Math.max(-0.12, y - 0.005)) * (1 - arm) * (1 - leg);
-    const cx = 0.143 + 0.5 * s;
-    const cz = 0.988 - 0.8660254 * s;
-    p[i] = x + sg * (dx + arm * k.arm * (ax - cx) + leg * k.leg * (ax - 0.082) * Math.min(1, ax / 0.05));
-    p[i + 2] = -(y + dy + arm * k.arm * (y - 0.01) + leg * k.leg * (y - 0.008));
-    p[i + 1] = z + arm * k.arm * (z - cz);
-  }
-}
-
-function applyHeadphoneGroove(p: Float32Array, from: number, to: number): void {
-  for (let i = from; i < to; i += 3) {
-    const dx = p[i];
-    const dy = p[i + 1] - 1.234;
-    const r = Math.hypot(dx / 0.22, dy / 0.246);
-    const t = Math.min(1, Math.max(0, (Math.abs(p[i + 2] + 0.018) - 0.034) / 0.032));
-    const k = 1 - t * t * (3 - 2 * t);
-    if (k > 0 && r > 1) {
-      const q = 1 + (1 / r - 1) * k;
-      p[i] = dx * q;
-      p[i + 1] = 1.234 + dy * q;
-    }
-  }
 }
 
 export interface HallAvatarInstance {
@@ -175,6 +58,7 @@ function disposeSceneMeshes(root: THREE.Object3D): void {
       obj.geometry.dispose();
       const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
       for (const m of mats) {
+        (m as THREE.MeshStandardMaterial | undefined)?.map?.dispose();
         m?.dispose();
       }
     }
@@ -185,12 +69,12 @@ function disposeSceneMeshes(root: THREE.Object3D): void {
  * Loads the base avatar rig, animation clips, and palette swatch lookup.
  */
 export async function loadAvatarFactory(
-  world: LoadedHallWorld,
+  worldOrPromise: LoadedHallWorld | Promise<LoadedHallWorld>,
   baseUrl: string,
   signal?: AbortSignal,
 ): Promise<LoadedAvatarFactory> {
   const gltfLoader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
-  const [gltf, paletteIndex] = await Promise.all([
+  const downloads = Promise.all([
     gltfLoader.loadAsync(baseUrl + HALL_ASSET_PATHS.avatar),
     fetch(baseUrl + HALL_ASSET_PATHS.palette, { signal }).then(async (res) => {
       if (!res.ok) {
@@ -199,6 +83,13 @@ export async function loadAvatarFactory(
       return (await res.json()) as Record<string, number>;
     }),
   ]);
+  const [[gltf, paletteIndex], world] = await Promise.all([downloads, worldOrPromise]).catch(
+    (err: unknown) => {
+      // A file that arrives after the failure is still released.
+      downloads.then(([late]) => disposeSceneMeshes(late.scene), () => {});
+      throw err;
+    },
+  );
 
   if (signal?.aborted) {
     disposeSceneMeshes(gltf.scene);
@@ -311,11 +202,7 @@ export async function loadAvatarFactory(
     }
   }
 
-  const mergeParts = (
-    use: readonly string[],
-    swap: Record<string, string>,
-    body: 'Slim' | 'Regular' | 'Broad',
-  ): THREE.BufferGeometry => {
+  const mergeParts = (use: readonly string[], plan: DressPlan): THREE.BufferGeometry => {
     const list = use.map((key) => {
       const part = flat[key];
       if (!part) throw new Error(`Missing avatar part: ${key}`);
@@ -339,24 +226,36 @@ export async function loadAvatarFactory(
 
     const uv = joinTyped('uv', 2, Float32Array);
     const col = joinTyped('col', 3, Float32Array);
-    const swapMap = new Map<number, number>();
-    for (const [fromKey, toKey] of Object.entries(swap)) {
-      const fromIdx = paletteIndex[fromKey];
-      const toIdx = paletteIndex[toKey];
-      if (fromIdx !== undefined && toIdx !== undefined) {
-        swapMap.set(fromIdx, toIdx);
+    const swapTable = (swaps: Record<string, string>): Map<number, number> => {
+      const map = new Map<number, number>();
+      for (const [fromKey, toKey] of Object.entries(swaps)) {
+        const fromIdx = paletteIndex[fromKey];
+        const toIdx = paletteIndex[toKey];
+        if (fromIdx !== undefined && toIdx !== undefined) map.set(fromIdx, toIdx);
       }
-    }
+      return map;
+    };
+    const swaps = swapTable(plan.swap);
+    const gloves = plan.hands ? swapTable(plan.hands) : null;
+    const hairCell = paletteIndex.hair_black;
 
     let vertIdx = 0;
-    list.forEach((part) => {
+    list.forEach((part, idx) => {
+      const map = gloves && /Hands/.test(use[idx]) ? gloves : swaps;
+      const tips = /_Hair_/.test(use[idx]) ? plan.tips : null;
       const end = vertIdx + part.n;
       for (; vertIdx < end; vertIdx++) {
-        const swatch = cellOf(uv[vertIdx * 2], uv[vertIdx * 2 + 1]);
-        const nextSwatch = swapMap.get(swatch);
-        if (nextSwatch !== undefined) {
-          uv[vertIdx * 2] = ((nextSwatch % 32) * 16 + 8) / 512;
-          uv[vertIdx * 2 + 1] = (384 + Math.floor(nextSwatch / 32) * 16 + 8) / 512;
+        const u = uv[vertIdx * 2];
+        const swatch = cellOf(u, uv[vertIdx * 2 + 1]);
+        if (tips && swatch === hairCell) {
+          // The dye fades in along the right half of the hair swatch.
+          const e = Math.min(1, Math.max(0, (((u * 512) % 16) - 8) / 4));
+          for (let c = 0; c < 3; c++) col[vertIdx * 3 + c] *= 1 + e * (tips[c] - 1);
+        }
+        const next = map.get(swatch);
+        if (next !== undefined) {
+          uv[vertIdx * 2] = ((next % 32) * 16 + 8) / 512;
+          uv[vertIdx * 2 + 1] = (384 + Math.floor(next / 32) * 16 + 8) / 512;
         }
       }
     });
@@ -366,11 +265,11 @@ export async function loadAvatarFactory(
     let posOffset = 0;
     list.forEach((part, idx) => {
       const end = posOffset + part.n * 3;
-      if (body !== 'Regular' && SHAPED_PART.test(use[idx])) {
-        applyBodyShape(pos, body, posOffset, end);
+      if (plan.body !== 'Regular' && SHAPED_PART_RE.test(use[idx])) {
+        shapeVertices(pos, plan.body, posOffset, end);
       }
       if (hasHeadphones && /Hair_(Afro|TwoBlock)/.test(use[idx])) {
-        applyHeadphoneGroove(pos, posOffset, end);
+        grooveHeadphoneHair(pos, posOffset, end);
       }
       posOffset = end;
     });
@@ -405,34 +304,76 @@ export async function loadAvatarFactory(
     return geom;
   };
 
+  let factoryDisposed = false;
+  const packs = new Map<string, Promise<void>>();
+  const loadedPacks = new Set<string>();
+
+  // One request per file and factory; a failed one stays failed.
+  const loadPack = (name: string): Promise<void> => {
+    let pack = packs.get(name);
+    if (!pack) {
+      pack = gltfLoader.loadAsync(`${baseUrl}${name}.glb`).then((file) => {
+        // Parts are copied into `flat`, so the file can be released at once.
+        try {
+          if (!factoryDisposed) {
+            decodeParts(findSkinnedParts(file.scene));
+            loadedPacks.add(name);
+          }
+        } finally {
+          disposeSceneMeshes(file.scene);
+        }
+      });
+      packs.set(name, pack);
+    }
+    return pack;
+  };
+
   const createAvatar = (appearance: HallAvatarAppearance): HallAvatarInstance => {
-    const safeAppearance: HallAvatarAppearance = {
-      ...appearance,
-      set: undefined,
-      hair: HAIR_NEAR[appearance.hair] ?? appearance.hair,
-    };
     const root = new THREE.Group();
     root.name = 'LocalAvatar';
     const clonedRig = cloneRig(bareRig);
     root.add(clonedRig);
 
-    const material = createProbedMaterial(world.palette, 0.45);
+    const material = createProbedMaterial(world.palette, 0.45) as THREE.MeshStandardMaterial;
     material.side = THREE.DoubleSide;
+    material.vertexColors = true; // baked shading and dyed hair tips
 
-    const dressed = dressAvatar(safeAppearance);
-    const nearGeom = mergeParts(dressed.parts, dressed.swap, dressed.body);
-    const farGeom = mergeParts(
-      dressed.parts.map((p) => `${p}_Far`),
-      dressed.swap,
-      dressed.body,
-    );
+    const build = (look: HallAvatarAppearance) => {
+      const plan = resolveDressPlan(look);
+      return {
+        body: plan.body,
+        near: mergeParts(plan.parts, plan),
+        far: mergeParts(plan.parts.map((p) => `${p}_Far`), plan),
+      };
+    };
 
-    const mesh = new THREE.SkinnedMesh(nearGeom, material);
+    const needed = requiredPackFiles(appearance);
+    const ready = needed.every((name) => loadedPacks.has(name));
+    let dressed = build(ready ? appearance : plainFallbackAppearance(appearance));
+    let detailed = true;
+    let disposed = false;
+
+    const mesh = new THREE.SkinnedMesh(dressed.near, material);
     mesh.name = 'Avatar';
     mesh.castShadow = true;
     mesh.receiveShadow = true;
     mesh.frustumCulled = false;
     root.add(mesh);
+
+    if (!ready) {
+      Promise.all(needed.map(loadPack))
+        .then(() => {
+          if (disposed || factoryDisposed) return;
+          const full = build(appearance);
+          dressed.near.dispose();
+          dressed.far.dispose();
+          dressed = full;
+          mesh.geometry = detailed ? full.near : full.far;
+        })
+        .catch((err: unknown) => {
+          console.warn('Hall avatar keeps the near look', err);
+        });
+    }
 
     const bones = boneNames
       .map((n) => clonedRig.getObjectByName(n))
@@ -513,15 +454,17 @@ export async function loadAvatarFactory(
       }
     };
 
-    const lod = (detailed: boolean): void => {
-      mesh.geometry = detailed ? nearGeom : farGeom;
+    const lod = (next: boolean): void => {
+      detailed = next;
+      mesh.geometry = detailed ? dressed.near : dressed.far;
     };
 
     const dispose = (): void => {
+      disposed = true;
       mixer.stopAllAction();
       mixer.uncacheRoot(clonedRig);
-      nearGeom.dispose();
-      farGeom.dispose();
+      dressed.near.dispose();
+      dressed.far.dispose();
       material.dispose();
       root.removeFromParent();
     };
@@ -539,6 +482,7 @@ export async function loadAvatarFactory(
   };
 
   const dispose = (): void => {
+    factoryDisposed = true;
     disposeSceneMeshes(gltf.scene);
   };
 
