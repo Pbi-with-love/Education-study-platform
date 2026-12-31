@@ -244,4 +244,91 @@ describe('088D1B recovery', () => {
     expect(hook.current.tables[0].anchorId).toBeNull();
     expect(hook.current.prefs.visibility).toBeNull();
   });
+
+  // A replacement read that never answers must not keep old names on screen.
+  function hanging(answer: () => { status: number; body: unknown }) {
+    const held: (() => void)[] = [];
+    let hang = false;
+    return {
+      held,
+      hang: () => { hang = true; },
+      route: () => (hang ? new Promise<{ status: number; body: unknown }>((r) => held.push(() => r(answer()))) : answer()),
+    };
+  }
+  const signals = (stub: ReturnType<typeof installFetchStub>, path: string) =>
+    stub.fetchMock.mock.calls.filter(([url]) => String(url).includes(path)).map(([, init]) => init!.signal!);
+
+  it('drops names at the 30 s boundary while a replacement table read hangs', async () => {
+    let name = 'Mira';
+    const seating = hanging(() => {
+      const res = seatingOk('e1');
+      res.body.tables[0].seats[0].displayName = name;
+      return res;
+    });
+    const stub = routes({ seating: seating.route });
+    const hook = renderHallData(base);
+    await synced();
+    await waitFor(() => expect(hook.current.tables[0].seats?.[0]?.name).toBe('Mira'));
+
+    seating.hang();
+    act(() => { hook.current.retry(); });
+    await waitFor(() => expect(seating.held).toHaveLength(1));
+    const hung = signals(stub, 'hall-seating')[1];
+    expect(hung.aborted).toBe(false);
+    expect(hook.current.tables[0].seats?.[0]?.name).toBe('Mira');
+
+    await act(async () => { await vi.advanceTimersByTimeAsync(30_001); });
+    expect(hook.current.tables[0].seats).toBeNull();
+    expect(hung.aborted).toBe(true);
+
+    // The read started by the expiry settles later and is shown; the hung one stays void.
+    await waitFor(() => expect(seating.held).toHaveLength(2));
+    name = 'Nam';
+    await act(async () => { seating.held[1](); });
+    await waitFor(() => expect(hook.current.tables[0].seats?.[0]?.name).toBe('Nam'));
+    name = 'Old';
+    await act(async () => { seating.held[0](); });
+    expect(hook.current.tables[0].seats?.[0]?.name).toBe('Nam');
+  });
+
+  it('drops friend tables at the 30 s boundary while a replacement friends read hangs', async () => {
+    const friends = hanging(() => ({
+      status: 200,
+      body: {
+        ok: true,
+        stamp: makeStamp('e1', 1, Date.now()),
+        friends: [{ userId: FRIEND_1, displayName: 'Sam', table: { roomId: ROOM_IDS[0], title: 'Room 1' } }],
+      },
+    }));
+    const stub = installFetchStub({
+      'GET /api/rooms/hall-seating?*': () => seatingOk('e1'),
+      'GET /api/social/friends': friends.route,
+      'GET /api/users/hall-preferences': () => ({ status: 200, body: makePrefs('e1', 1, 'public', 1, DEFAULT_LOOK, 1) }),
+    });
+    const hook = renderHallData(base);
+    await synced();
+    await waitFor(() => expect(hook.current.friends.list[0]?.table).not.toBeNull());
+
+    friends.hang();
+    // Reopening the Friends panel reads again.
+    hook.rerenderInput({ ...base, friendsWanted: false });
+    hook.rerenderInput(base);
+    await waitFor(() => expect(friends.held).toHaveLength(1));
+    const hung = signals(stub, '/api/social/friends')[1];
+
+    await act(async () => { await vi.advanceTimersByTimeAsync(30_001); });
+    expect(hook.current.friends.list[0].table).toBeNull();
+    expect(hung.aborted).toBe(true);
+  });
+
+  it('unsubscribes once when the hall closes', async () => {
+    routes();
+    const hook = renderHallData(base);
+    await synced();
+    hook.rerenderInput({ ...base, active: false });
+    expect(syncs().map((e) => e.args[0])).toEqual([
+      { scopes: ['tables', 'friends', 'preferences'] },
+      { scopes: [] },
+    ]);
+  });
 });
