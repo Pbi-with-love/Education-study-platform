@@ -49,6 +49,22 @@ class HallUnsupportedError extends Error {
   }
 }
 
+// Seated people farther than this from the camera use the low version; the gap stops flicker.
+const DETAIL_NEAR_M = 6;
+const DETAIL_GAP_M = 0.5;
+// Beyond this their shadow is a few pixels under a table and is not drawn.
+const SHADOW_M = 8;
+
+function disposeAvatar(avatar: HallAvatarInstance): void {
+  // avatar.dispose() keeps the bone texture of the skeleton.
+  avatar.mesh.skeleton?.dispose();
+  avatar.dispose();
+}
+
+function tablesKey(tables: Record<string, string | null>): string {
+  return JSON.stringify(Object.entries(tables).sort());
+}
+
 function normalizeBaseUrl(url: string): string {
   return url.endsWith('/') ? url : `${url}/`;
 }
@@ -120,8 +136,9 @@ export async function createHallRuntime(options: CreateHallRuntimeOptions): Prom
   let world: LoadedHallWorld | null = null;
   let avatarFactory: LoadedAvatarFactory | null = null;
   let localAvatar: HallAvatarInstance | null = null;
-  let seatedAvatars: HallAvatarInstance[] = [];
-  let seatedAnchorIds: string[] = [];
+  const seatedPeople = new Map<string, { anchorId: string; avatar: HallAvatarInstance; detailed: boolean }>();
+  let paintedTables = tablesKey(layout.tables);
+  let skippedSeconds = 0;
   let requestedSeated: readonly HallSeatedPerson[] = [];
   let maxSeated = 24;
   let halosMesh: THREE.Points | null = null;
@@ -236,9 +253,9 @@ export async function createHallRuntime(options: CreateHallRuntimeOptions): Prom
     if (contactsMesh) disposeMeshResources(contactsMesh);
     if (labelsMesh) disposeMeshResources(labelsMesh);
     if (ringMesh) disposeMeshResources(ringMesh);
-    for (const s of seatedAvatars) s.dispose();
-    seatedAvatars = [];
-    localAvatar?.dispose();
+    for (const s of seatedPeople.values()) disposeAvatar(s.avatar);
+    seatedPeople.clear();
+    if (localAvatar) disposeAvatar(localAvatar);
     avatarFactory?.dispose();
     world?.dispose();
     scene.clear();
@@ -299,6 +316,7 @@ export async function createHallRuntime(options: CreateHallRuntimeOptions): Prom
       paused = false;
       running = true;
       idleSeconds = 0;
+      skippedSeconds = 0;
       syncSizeFn?.();
       snapCameraFn?.();
       timer.reset();
@@ -408,7 +426,8 @@ export async function createHallRuntime(options: CreateHallRuntimeOptions): Prom
       return this.walkToClientPoint(clientX, clientY);
     },
     setTables(tablesMap: Record<string, string | null>) {
-      if (disposed || !places) return;
+      if (disposed || !places || tablesKey(tablesMap) === paintedTables) return;
+      paintedTables = tablesKey(tablesMap);
       const rev = ++labelRevision;
       const entries = buildLabelEntries(layout.subject, tablesMap, places);
       void createHallLabels(entries).then((nextLabels) => {
@@ -443,7 +462,7 @@ export async function createHallRuntime(options: CreateHallRuntimeOptions): Prom
       nextAvatar.light();
       if (localAvatar) {
         scene.remove(localAvatar.root);
-        localAvatar.dispose();
+        disposeAvatar(localAvatar);
       }
       localAvatar = nextAvatar;
       scene.add(localAvatar.root);
@@ -693,8 +712,8 @@ export async function createHallRuntime(options: CreateHallRuntimeOptions): Prom
         };
       }
       camera.updateMatrixWorld();
-      for (const [i, avatar] of seatedAvatars.entries()) {
-        const anchor = anchors[seatedAnchorIds[i]];
+      for (const { anchorId, avatar } of seatedPeople.values()) {
+        const anchor = anchors[anchorId];
         const box = anchor && headBox(avatar);
         if (box) anchor.heads = unite(anchor.heads, box);
       }
@@ -755,40 +774,54 @@ export async function createHallRuntime(options: CreateHallRuntimeOptions): Prom
     };
     checkNearestFn = checkNearest;
 
+    const setDetail = (person: { avatar: HallAvatarInstance; detailed: boolean }): void => {
+      const distance = camera.position.distanceTo(person.avatar.root.position);
+      person.detailed = distance < DETAIL_NEAR_M + (person.detailed ? DETAIL_GAP_M : -DETAIL_GAP_M);
+      person.avatar.lod(person.detailed);
+      person.avatar.mesh.castShadow = distance < SHADOW_M;
+    };
+
     const rebuildSeated = (): void => {
       if (disposed || !avatarFactory || !activePlaces || !activeMovement) return;
-      for (const s of seatedAvatars) {
-        scene.remove(s.root);
-        s.dispose();
+      const wanted = new Map(
+        requestedSeated
+          .filter((item) => Boolean(activePlaces.seats[item.anchorId]?.[item.chair]))
+          .map((item) => {
+            const [sx, sy] = activePlaces.seats[item.anchorId][item.chair];
+            const distance = Math.hypot(sx - activeMovement.pos[0], sy - activeMovement.pos[1]);
+            return { item, distance };
+          })
+          .sort((a, b) => a.distance - b.distance)
+          .slice(0, maxSeated)
+          .map(({ item }) => [`${item.anchorId}:${item.chair}`, item]),
+      );
+
+      // Only changed seats are touched: who stays keeps its avatar.
+      for (const [key, person] of seatedPeople) {
+        if (wanted.has(key)) continue;
+        scene.remove(person.avatar.root);
+        disposeAvatar(person.avatar);
+        seatedPeople.delete(key);
       }
-      seatedAvatars = [];
-      seatedAnchorIds = [];
 
-      const sorted = [...requestedSeated]
-        .filter((item) => Boolean(activePlaces.seats[item.anchorId]?.[item.chair]))
-        .sort((a, b) => {
-          const ta = activePlaces.tables[a.anchorId];
-          const tb = activePlaces.tables[b.anchorId];
-          if (!ta || !tb) return 0;
-          const da = Math.hypot(ta[0] - activeMovement.pos[0], ta[1] - activeMovement.pos[1]);
-          const db = Math.hypot(tb[0] - activeMovement.pos[0], tb[1] - activeMovement.pos[1]);
-          return da - db;
-        })
-        .slice(0, maxSeated);
-
-      for (const item of sorted) {
-        const seatPose = activePlaces.seats[item.anchorId]?.[item.chair];
-        if (!seatPose) continue;
-        const [sx, sy, sYawDeg] = seatPose;
-        const avatarInst = avatarFactory.createAvatar(DEFAULT_LOCAL_AVATAR);
-        avatarInst.root.position.copy(blenderToThree(sx, sy, floorElevation(sx)));
-        avatarInst.root.rotation.y = (sYawDeg * Math.PI) / 180;
-        avatarInst.play('SitRead', { fade: 0 });
-        avatarInst.mixer.update(0);
-        avatarInst.light();
-        scene.add(avatarInst.root);
-        seatedAvatars.push(avatarInst);
-        seatedAnchorIds.push(item.anchorId);
+      for (const [key, item] of wanted) {
+        if (seatedPeople.has(key)) continue;
+        const [sx, sy, sYawDeg] = activePlaces.seats[item.anchorId][item.chair];
+        const avatar = avatarFactory.createAvatar(DEFAULT_LOCAL_AVATAR);
+        avatar.root.position.copy(blenderToThree(sx, sy, floorElevation(sx)));
+        avatar.root.rotation.y = (sYawDeg * Math.PI) / 180;
+        avatar.play('SitRead', { fade: 0 });
+        avatar.mixer.update(0);
+        avatar.light();
+        scene.add(avatar.root);
+        // A seated pose barely moves, so bounds taken once let the renderer skip who is out of view.
+        avatar.root.updateMatrixWorld(true);
+        avatar.mesh.computeBoundingSphere?.();
+        if (avatar.mesh.boundingSphere) avatar.mesh.boundingSphere.radius *= 1.15;
+        avatar.mesh.frustumCulled = true;
+        const person = { anchorId: item.anchorId, avatar, detailed: true };
+        setDetail(person);
+        seatedPeople.set(key, person);
       }
       emitProjection(false);
     };
@@ -851,12 +884,13 @@ export async function createHallRuntime(options: CreateHallRuntimeOptions): Prom
         localAvatar.light();
         wasMovingLastFrame = true;
       } else if (wasMovingLastFrame || stepResult.stoppedMoving || stepResult.arrived) {
-        localAvatar.play('Stand');
+        localAvatar.play('Stand', reducedMotion ? { fade: 0 } : undefined);
         if (stepResult.arrived) localAvatar.light();
         wasMovingLastFrame = false;
       }
 
-      localAvatar.mixer.update(dt);
+      // Reduced motion: no idle animation, the learner stands still until walking.
+      localAvatar.mixer.update(reducedMotion && !stepResult.moving ? 0 : dt);
       ringMesh.visible = activeMovement.route.length > 0;
 
       contactMatrix
@@ -868,7 +902,7 @@ export async function createHallRuntime(options: CreateHallRuntimeOptions): Prom
         );
       contactsMesh.setMatrixAt(0, contactMatrix);
       let contactCount = 1;
-      for (const s of seatedAvatars) {
+      for (const { avatar: s } of seatedPeople.values()) {
         if (contactCount >= contactsMesh.instanceMatrix.count) break;
         contactMatrix
           .makeScale(0.56, 1, 0.56)
@@ -932,6 +966,7 @@ export async function createHallRuntime(options: CreateHallRuntimeOptions): Prom
       }
 
       world.cull(camera, width < 600 ? 0.5 : 0.55);
+      for (const person of seatedPeople.values()) setDetail(person);
       renderer.info.reset();
       renderer.render(scene, camera);
       frameCount += 1;
@@ -943,7 +978,7 @@ export async function createHallRuntime(options: CreateHallRuntimeOptions): Prom
       if (idleSeconds >= 2.0) {
         idleSkipToggle = !idleSkipToggle;
         if (idleSkipToggle) {
-          idleSeconds += rawDt;
+          skippedSeconds += rawDt;
           return;
         }
       }
@@ -965,7 +1000,8 @@ export async function createHallRuntime(options: CreateHallRuntimeOptions): Prom
         slowSeconds = Math.max(0, slowSeconds - rawDt * 0.5);
       }
 
-      const dt = clampFrameDelta(rawDt, paused);
+      const dt = clampFrameDelta(rawDt + skippedSeconds, paused);
+      skippedSeconds = 0;
       renderFrame(dt);
     };
 

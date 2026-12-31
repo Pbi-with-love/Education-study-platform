@@ -115,6 +115,20 @@ export const HallStage: React.FC<HallStageProps> = ({
   const initialLookRef = React.useRef<HallAvatarAppearance>(toHallAvatar(prefs.look));
   const tablesRef = React.useRef(tables);
   tablesRef.current = tables;
+  // The scene keeps the callbacks it is given once, so they read the current props from here.
+  const openRef = React.useRef({ onOpenRoom, onPanel });
+  openRef.current = { onOpenRoom, onPanel };
+  const attemptedVisibilityRef = React.useRef<'public' | 'private'>('private');
+
+  // Reduce motion: the system setting until the switch is used, for this visit only.
+  const [motionChoice, setMotionChoice] = React.useState<boolean | null>(null);
+  const [systemReduced] = React.useState(
+    () =>
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+  );
+  const motionReduced = motionChoice ?? (reducedMotion || systemReduced);
 
   const [controllerReady, setControllerReady] = React.useState(false);
   const [scenePhase, setScenePhase] = React.useState<HallPhase>('loading');
@@ -419,8 +433,8 @@ export const HallStage: React.FC<HallStageProps> = ({
       ctrl.onTablePick((anchorId) => {
         const hit = tablesRef.current.find((t) => t.anchorId === anchorId);
         if (hit) {
-          onOpenRoom(hit.roomId);
-          onPanel('preview');
+          openRef.current.onOpenRoom(hit.roomId);
+          openRef.current.onPanel('preview');
         }
       });
       ctrl.onNearestChange((anchorId) => {
@@ -428,7 +442,7 @@ export const HallStage: React.FC<HallStageProps> = ({
       });
       ctrl.onFrame(applyFrameProjection);
     },
-    [applyFrameProjection, onOpenRoom, onPanel],
+    [applyFrameProjection],
   );
 
   const handleStageKeyAction = React.useCallback(
@@ -491,6 +505,7 @@ export const HallStage: React.FC<HallStageProps> = ({
         onlineCount: t.online,
         maxCapacity: t.capacity,
         phase: mapRoomStateToPhase(t.state),
+        matches: t.matches,
         hostName: t.hostName,
         visibility: 'public',
         anchor: t.anchorId ? { xPct: 50, yPct: 50 } : undefined,
@@ -547,6 +562,7 @@ export const HallStage: React.FC<HallStageProps> = ({
 
   const handleVisibilityChange = React.useCallback(
     async (next: 'public' | 'private') => {
+      attemptedVisibilityRef.current = next;
       setVisibilityPending(true);
       setVisibilityError(null);
       try {
@@ -674,7 +690,7 @@ export const HallStage: React.FC<HallStageProps> = ({
             key={sceneRetryKey}
             layout={BLANK_HALL_LAYOUT}
             avatar={initialLookRef.current}
-            reducedMotion={reducedMotion}
+            reducedMotion={motionReduced}
             hideControls
             onExit2D={onListView}
             onPhaseChange={(phase) => setScenePhase(phase)}
@@ -713,12 +729,12 @@ export const HallStage: React.FC<HallStageProps> = ({
         tableQuery={tableSearch}
         friendQuery={friendQuery}
         activePanel={panel}
-        myTableVisibility={prefs.visibility ?? 'public'}
+        myTableVisibility={prefs.visibility}
         myTableVisibilityPending={visibilityPending}
         myTableVisibilityError={visibilityError}
-        onRetryMyTableVisibility={() => void handleVisibilityChange(prefs.visibility ?? 'public')}
+        onRetryMyTableVisibility={() => void handleVisibilityChange(attemptedVisibilityRef.current)}
         selfLabel={selfName}
-        reducedMotion={reducedMotion}
+        reducedMotion={motionReduced}
         keyboard="stage"
         sharedWalking={false}
         online={online}
@@ -764,13 +780,11 @@ export const HallStage: React.FC<HallStageProps> = ({
           setSearchDropdownOpen(true);
         }}
         onRetryTables={onRetry}
-        onRetryFriends={() => onFriendsWanted(true)}
-        onRetryPreview={() => {
-          if (openRoomId) onOpenRoom(openRoomId);
-        }}
+        onRetryFriends={onRetry}
+        onRetryPreview={onRetry}
         onLeaveCurrentTable={() => {}}
         onMyTableVisibilityChange={(next) => void handleVisibilityChange(next)}
-        onReducedMotionChange={() => {}}
+        onReducedMotionChange={setMotionChoice}
         onTableQueryChange={onTableSearch}
         onFriendQueryChange={setFriendQuery}
         onClearFilters={onClearFilters}

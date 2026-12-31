@@ -313,7 +313,10 @@ export const HallOverlay: React.FC<HallOverlayProps> = ({
     [dedupedTables],
   );
   const filteredTables = React.useMemo(
-    () => filterTables(dedupedTables, tableQuery, subjectFilter),
+    () =>
+      dedupedTables.some((t) => t.matches !== undefined)
+        ? dedupedTables.filter((t) => t.matches !== false)
+        : filterTables(dedupedTables, tableQuery, subjectFilter),
     [dedupedTables, subjectFilter, tableQuery],
   );
   const filteredFriends = React.useMemo(
@@ -417,6 +420,7 @@ export const HallOverlay: React.FC<HallOverlayProps> = ({
     (event: Event) => {
       event.preventDefault();
       const originalTrigger = triggerRef.current;
+      triggerRef.current = null;
       const trigger =
         originalTrigger === 'preview' ? previewButtonRef.current :
         originalTrigger === 'view' ? viewButtonRef.current :
@@ -430,6 +434,10 @@ export const HallOverlay: React.FC<HallOverlayProps> = ({
         trigger.focus();
       } else if (view === 'list') {
         listHeadingRef.current?.focus();
+      } else if (!originalTrigger && keyboard === 'stage') {
+        // Opened by a tap or E: nothing called openPanel, so the stage gets the focus back.
+        const stage = stageFallbackRef.current;
+        (stage?.querySelector<HTMLElement>('[role="application"]') ?? stage)?.focus();
       } else if (hallSearchInputRef.current && hallSearchInputRef.current.isConnected) {
         hallSearchInputRef.current.focus();
       } else {
@@ -437,7 +445,7 @@ export const HallOverlay: React.FC<HallOverlayProps> = ({
       }
       setSearchDropdownOpen(false);
     },
-    [view],
+    [keyboard, view],
   );
 
   const handleTogglePlanItem = React.useCallback(
@@ -500,6 +508,21 @@ export const HallOverlay: React.FC<HallOverlayProps> = ({
     : null;
 
   const hideBottomForSoftKeyboard = !isDesktop && searchInputFocused;
+
+  const quietCard =
+    roomsStatus === 'ready' && dedupedTables.length === 0 ? (
+      <div className="pointer-events-auto rounded-2xl border border-line bg-surface-1 p-4 text-sm space-y-2">
+        <p className="font-bold text-fg">The hall is quiet right now.</p>
+        <Button
+          type="button"
+          variant="secondary"
+          onClick={() => (onCreateRoom ? onCreateRoom() : onNavigate('rooms'))}
+        >
+          Create a room
+        </Button>
+      </div>
+    ) : null;
+  const hallCard = rejoinSlot ?? quietCard;
 
   return (
     <div
@@ -934,8 +957,8 @@ export const HallOverlay: React.FC<HallOverlayProps> = ({
                   </Button>
                 </div>
 
-                {!isShortHeight && rejoinSlot && (
-                  <div className="pointer-events-auto">{rejoinSlot}</div>
+                {!isShortHeight && hallCard && (
+                  <div className="pointer-events-auto">{hallCard}</div>
                 )}
               </div>
             )}
@@ -948,17 +971,8 @@ export const HallOverlay: React.FC<HallOverlayProps> = ({
                 <div className="pointer-events-auto xl:justify-self-start max-w-[304px]">
                   {rejoinSlot}
                 </div>
-              ) : roomsStatus === 'ready' && dedupedTables.length === 0 ? (
-                <div className="pointer-events-auto xl:justify-self-start max-w-[304px] rounded-2xl border border-line bg-surface-1 p-4 text-sm space-y-2">
-                  <p className="font-bold text-fg">The hall is quiet right now.</p>
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    onClick={() => (onCreateRoom ? onCreateRoom() : onNavigate('rooms'))}
-                  >
-                    Create a room
-                  </Button>
-                </div>
+              ) : quietCard ? (
+                <div className="xl:justify-self-start max-w-[304px]">{quietCard}</div>
               ) : (
                 <div className="pointer-events-auto xl:justify-self-start max-w-[304px] rounded-2xl border border-line bg-surface-1 px-4 py-3 text-sm">
                   <div className="flex items-center gap-2 font-bold text-fg">
@@ -1110,7 +1124,7 @@ export const HallOverlay: React.FC<HallOverlayProps> = ({
         onToggleStudyPlanItem={handleTogglePlanItem}
         onAddStudyPlanItem={handleAddPlanItem}
         studyPlanSlot={studyPlanSlot}
-        rejoinSlot={isShortHeight ? rejoinSlot : undefined}
+        rejoinSlot={isShortHeight ? (isDesktop ? rejoinSlot : hallCard) : undefined}
         navItems={navItems}
         onNavigateItem={onNavigateItem}
         sharedWalking={sharedWalking}

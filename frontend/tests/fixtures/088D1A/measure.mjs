@@ -131,6 +131,26 @@ try {
       failures += 1;
       console.log('page errors', errors);
     }
+    if (width === 375 || width === 320) {
+      // Empty hall: the quiet card is on the screen at 375, and inside the Nexus menu on the short 320 screen.
+      const empty = await browser.newPage({ viewport: { width, height }, hasTouch: true });
+      await empty.goto(`${URL}?scenario=empty`);
+      await empty.getByText('Opening the reading hall…').waitFor({ state: 'detached', timeout: 60000 });
+      await empty.waitForTimeout(1500);
+      if (width === 320) {
+        await empty.screenshot({ path: `${SHOTS}/empty-${width}x${height}.png` });
+        await empty.getByRole('button', { name: 'Nexus' }).click();
+        await empty.waitForTimeout(800);
+      }
+      const button = empty.getByRole('button', { name: 'Create a room' });
+      await button.scrollIntoViewIfNeeded();
+      const box = await button.boundingBox();
+      const inside = box.x >= 0 && box.y >= 0 && box.x + box.width <= width && box.y + box.height <= height && box.height >= 43.5;
+      if (!inside) failures += 1;
+      console.log(`${width}x${height} empty: Create a room`, JSON.stringify(box), inside ? 'ok' : 'FAIL');
+      await empty.screenshot({ path: `${SHOTS}/empty-${width === 320 ? 'menu-' : ''}${width}x${height}.png` });
+      await empty.close();
+    }
     await context.close();
   }
 } finally {

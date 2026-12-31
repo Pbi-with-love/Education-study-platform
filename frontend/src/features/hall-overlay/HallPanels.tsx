@@ -43,7 +43,7 @@ interface HallPanelsProps {
   friendQuery: string;
   filteredFriends: readonly HallFilteredFriend[];
   friendDiscovery: HallDiscoveryState;
-  myTableVisibility: HallVisibility;
+  myTableVisibility: HallVisibility | null;
   myTableVisibilityPending?: boolean;
   myTableVisibilityError?: string | null;
   selfLabel: string;
@@ -313,12 +313,12 @@ export const HallPanels: React.FC<HallPanelsProps> = ({
                   My table visibility
                 </Label>
                 <Select
-                  value={myTableVisibility}
+                  value={myTableVisibility ?? ''}
                   onValueChange={(v) => onMyTableVisibilityChange(v as HallVisibility)}
                   disabled={myTableVisibilityPending || !online}
                 >
                   <SelectTrigger id={visibilityId} aria-label="My table visibility">
-                    <SelectValue />
+                    <SelectValue placeholder="Not set" />
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="public">Public</SelectItem>

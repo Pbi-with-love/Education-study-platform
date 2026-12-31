@@ -35,6 +35,8 @@ export interface HallTableItem {
   hostName: string;
   visibility: HallVisibility;
   anchor?: HallTableAnchor;
+  /** Set when the server already filtered: false hides the table from search. */
+  matches?: boolean;
 }
 
 export interface HallFriendTableRef {
@@ -163,7 +165,7 @@ export interface HallOverlayProps {
   friendQuery?: string;
   activePanel?: HallPanel | null;
   initialPanel?: HallPanel | null;
-  myTableVisibility: HallVisibility;
+  myTableVisibility: HallVisibility | null; // null: not chosen yet
   myTableVisibilityPending?: boolean;
   myTableVisibilityError?: string | null;
   onRetryMyTableVisibility?: () => void;

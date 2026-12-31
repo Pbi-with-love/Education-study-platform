@@ -73,11 +73,14 @@ export const HallStageFixture: React.FC = () => {
 
   const preview = React.useMemo(() => buildPreview(tables, openRoomId), [tables, openRoomId]);
 
+  const [mounted, setMounted] = React.useState(true);
+
   React.useEffect(() => {
     (window as unknown as Record<string, unknown>).__hallStageFixture = {
       setScenario,
       setPanel,
       setOpenRoomId,
+      setMounted,
     };
     return () => {
       delete (window as unknown as Record<string, unknown>).__hallStageFixture;
@@ -86,7 +89,7 @@ export const HallStageFixture: React.FC = () => {
 
   return (
     <div className="h-dvh w-full overflow-hidden bg-surface">
-      <HallStage
+      {mounted && <HallStage
         tables={tables}
         friends={{
           status: scenario === 'missing' ? 'missing' : 'ready',
@@ -172,7 +175,7 @@ export const HallStageFixture: React.FC = () => {
         onRetry={() => setScenario('default')}
         onReady={() => {}}
         onUnsupported={() => {}}
-      />
+      />}
     </div>
   );
 };
