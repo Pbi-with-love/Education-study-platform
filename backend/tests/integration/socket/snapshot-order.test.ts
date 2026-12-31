@@ -197,7 +197,7 @@ test('two ends within the last read still tell the client that the snapshot sess
     await first;
     const second = waitFor(guest, 'session:ended');
     const requestId = crypto.randomUUID();
-    const { body: { sessionId } } = await api.post(path + '/join').set(account.auth).send({ requestId }).expect(200);
+    await api.post(path + '/join').set(account.auth).send({ requestId }).expect(200);
     await api.delete('/api/library/entries/' + requestId).set(account.auth).expect(200);
     await second;
   });
