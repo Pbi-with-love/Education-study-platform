@@ -1,6 +1,6 @@
 # 088D · Joining the 3D hall to Nexus
 
-Design note for 088D1, 088D2 and 088D3. Written 2026-12-31 at `a014e073`. The project style guide, the approved preview and the accessibility rules in spec 088 win over anything here.
+Design note for 088D1, 088D2 and 088D3. Written 2026-12-31 at `a014e073`. The project style guide, the approved preview and the accessibility rules in spec 088 win over anything here. Builders read sections 0–9 and their own row in section 8. Sections 10 and 11 are for the spec-writer and the lead.
 
 **The idea in one line:** the hall is a second way to look at Explore, not a second app. A place in the hall answers "which table, who is there, where was I". Reading, writing and settings stay on their own pages.
 
@@ -114,12 +114,7 @@ DOM order: List view, Nexus, search, Quick study, My study plan, bell, Friends, 
 
 **The 3D button in 2D** goes in the Quick study row (`FilterBar.tsx:108-110`): beside Quick study on phones, at the right end of the filter row from 640 px. Label "3D hall", variant `secondary`, a Lucide `Box` icon.
 
-```
-<div class="col-span-2 flex flex-wrap gap-2 sm:contents">
-  <div class="flex-1 sm:flex-none sm:border-r …"> Quick study </div>
-  <Button class="shrink-0 sm:order-last sm:ml-auto"> 3D hall </Button>
-</div>
-```
+Wrap both in `col-span-2 flex flex-wrap gap-2 sm:contents`. Quick study gets `flex-1 sm:flex-none`, the new button `shrink-0 sm:order-last sm:ml-auto`.
 
 I tried this in a scratch copy. It adds no row at 320, 375, 768 or 1440 px. The existing r2-076, r2-077 and r2-079 browser tests, the `03-explore` screenshot and 39 Explore unit tests pass unedited. Rejected: the Topbar (the title already wraps at 320 px) and the page header (adds a phone row).
 
@@ -155,7 +150,7 @@ It replaces the debug handle (`features/hall/types.ts:144-148`) as what the app 
 | `pause()`, `resume()` | Resume must also read the container size again. Resizes are ignored while paused (`sceneRuntime.ts:490-501`) |
 | `setTables({T1: name or null, …})` | Repaints the plates in place. Today a new `layout` rebuilds the whole renderer (`HallScene.tsx:357`) |
 | `setAvatar(appearance)` | Same reason |
-| `setSeated([{anchorId, chair}])` | Neutral seated avatars, still pose (`Avatar_SitRead` in `avatar.glb`), at most 24, nearest first |
+| `setSeated([{anchorId, chair}])` | Neutral seated avatars, still pose (`play('SitRead')`; the loader already reads every clip), at most 24, nearest first |
 | `goToTable(anchorId)` | Cuts to a free spot beside the table. Rejected: walking there, about 9 s from T1 to T8 |
 | `onFrame(project)` | Gives screen points for T1–T8 (tag height, not floor) when the camera moves |
 | `onTablePick(anchorId)`, `onNearestChange(anchorId or null)` | Taps on a table box are found today but only rejected (`sceneRuntime.ts:279-290`). Nearest means within 3.5 m, checked 5 times a second |
@@ -192,6 +187,8 @@ Filters highlight tables. They never move furniture or remove a table from its p
 | `HallOverlay.tsx:104-119` | Reads the window width; HallScene reads its container | Both use the hall container |
 | `HallPanels.tsx:329-345` | Only 3 destinations | The Sidebar list |
 | `effects.ts:189-271` | Long names are squeezed on the plates | Cut to 18 characters with "…" |
+| `hall/avatarLoader.ts:409-413` | Drops the saved outfit and swaps seven hair styles for a near one, always. Hair tips are ignored too. The learner would save a look and not see it in the hall | Load the hair and outfit packs. Keep the near look only while a pack loads or fails |
+| `AvatarEditor.tsx:161-165` | Any new `value` overwrites an unsaved draft. The contract says a background refresh keeps it | Take the new value only when nothing is unsaved |
 
 New overlay props, all optional so the 25 existing 088C tests keep passing unedited: `quickStudySlot`, `studyPlanSlot`, `filtersSlot`, `notificationsSlot`, `rejoinSlot`, `navItems`, `tagRef`, `keyboard="stage"`, `sharedWalking={false}`. `HallListView` stays in the folder, unused. Remove it later in a cleanup spec.
 
@@ -277,18 +274,77 @@ Type, all from existing tokens. Nothing is under 14 px, except the bell's own ba
 
 ## 8. Build order
 
-| Slice | Contains | Starts | Merges |
-|---|---|---|---|
-| **D1a** | View switch, 3D button, AppShell flag, lifted Quick study, scene controller, overlay slots and layout, search, Preview, Sit and Watch, states | Now | With D1b |
-| **D1b** | Seating, seated people, Friends, visibility, avatar editor, `hall:sync`, stale rules | After D1a, same worktree | After the live check with 092 |
-| **D2** | One request id, first-seat Public / Private choice, waiting and cancel, lost race, conflicts | After 091 is merged | After 092 |
-| **D3** | 3D table inside the live room | After D2 | – |
+**Decision: split, with at most two FE builders at a time.** It adds four specs, each with a review and a merge. It pays because slices that run together share no file, the joins are types that already compile, and only D1d has to wait for 092.
 
-**Entry in D1.** Sit and Watch call the existing `enterRoom(id, watching, {camera:false, microphone:false})`, then open `/rooms/:slug`, the same way Rejoin does (`app/router.tsx:135-142`). On a refusal, stay in Preview with the message. For a locked preview or any refusal other than full, show **Open room page**, where the existing texts explain it. D2 replaces the inside of this one function. Rejected: always going through the room page first, because it costs one more action than 2D.
+| Slice | Goal | Files it owns | Depends on | Can start |
+|---|---|---|---|---|
+| **D1a** Stage | One hall view: scene and overlay joined, driven by props | `features/hall/**` except `avatarLoader.ts`; `features/hall-overlay/**`; `features/hall-integration/view/**`; `frontend/tests/unit/088D1A.test.tsx`; `frontend/tests/fixtures/088D1A/**` | 088A, 088C, 089 | Now |
+| **D1b** Data | Seating, Friends, preferences, `hall:sync`, stale rules. No JSX | `services/hallService.ts`; `features/live/**`; `features/hall-integration/state/**`; `frontend/e2e/helpers/{mock-hall-api,fake-socket-io}.ts`; `frontend/tests/unit/088D1B.test.tsx` | 089, 090 | Now |
+| **D1c** Look | The saved look appears in the hall; the editor keeps an unsaved draft | `features/hall/avatarLoader.ts`; `features/hall-avatar/**`; `frontend/tests/unit/088D1C.test.tsx` | 088A, 088B | Now, but it queues for a builder |
+| **D1d** Assembly (today's file 088D1) | View switch, 3D button, slots, Preview, Sit and Watch, Edit avatar in Explore | `pages/Explore.tsx`; `app/{layout,router}.tsx`; `features/explore/**`; `components/layout/Sidebar.tsx`; `lib/preferences.ts`; `services/queries.ts`; `features/hall-integration/{HallView.tsx,index.ts}`; `frontend/tests/room/088D1.test.tsx`; `frontend/e2e/088D1.spec.ts`. Also faults in files of a–c, except `features/hall/index.ts` | D1a, D1b, D1c | After a–c. **Merges after the live check with 092** |
+| **D3a** Seated scene | One table with seated people, on `RoomSeating` fixtures | `features/hall/table/**` (new); one export line in `features/hall/index.ts`; `frontend/tests/unit/088D3A.test.tsx`; `frontend/tests/fixtures/088D3A/**` | D1a, D1c | After a and c, beside D1d. Needs no 091 or 092 |
+| **D2** Entry | One request id, first-seat Public / Private choice, waiting and cancel, lost race, conflicts | `features/{room,hall-integration,hall-overlay}/**`; `pages/{Explore,StudyRoom}.tsx`; `app/router.tsx`; its tests | D1d, 091 | Waits for 091. Merges after 092 |
+| **D3** Room | Put the seated scene into the live room | `features/room/components/**`; `features/{hall,hall-integration,hall-avatar}/**`; `pages/StudyRoom.tsx`; its tests | D2, D3a, 092 | Waits for 092 |
+
+**Order:** D1a + D1b, then D1c in the first free place, then D1d + D3a, then D2, then D3. The 091/092 worker is the third on this 8 GB machine. D1a, D1b, D1c and D3a can merge as soon as they pass review, because nothing in `app/`, `pages/` or `components/` imports hall code before D1d.
+
+| Candidate | Verdict | Why |
+|---|---|---|
+| (a) Scene and overlay | Confirmed, one builder | Labels, input and double controls each change both folders |
+| (b) State and data | Narrowed to server data | Explore already owns selection and filters (`pages/Explore.tsx:60-93`), and the view is in its URL. Both go to D1d |
+| (c) Avatar editor | Changed | The editor screen is finished and its save call belongs to D1b. The missing work is in the loader and the draft (last two rows of section 4) |
+| (d) Assembly | Confirmed, one builder | It alone owns Explore and the layout. Cutting it again frees nobody: both places are taken |
+| D3 scene early | Yes, after a and c | It needs the real outfits from D1c, and `hall/index.ts` from D1a. The swap inside `ActiveRoomView` still waits for D2 |
+
+**Frozen types.** I compiled them against today's contracts, overlay, editor and scene types. `HallPanel`, `HallPreviewState` and `HallActionState` stay as they are in `hall-overlay/types.ts`. `EditorLook` is the `AvatarAppearance` of `features/hall-avatar`; every other type is from `@nexus/contracts`.
+
+```ts
+type Loaded = 'idle' | 'loading' | 'ready' | 'error' | 'missing'; // missing: older backend (404)
+type HallTable = {
+  roomId: string; title: string; topic: string | null; description: string | null; hostName: string;
+  state: RoomState; online: number; capacity: number;
+  anchorId: AnchorId | null;                               // null: no place in the hall
+  seats: { seatId: SeatId; name: string | null }[] | null; // null: unknown or expired, "Updating…"
+  matches: boolean;                                        // false: hidden by the filters
+};
+type HallFriends = { status: Loaded; list: HallFriendsResponse['friends'] };
+type HallPrefs = { status: Loaded; visibility: 'public' | 'private' | null; look: AvatarAppearance }; // confirmed only when ready
+
+// D1b. Tables come in the order of results, then the rest of firstPage.
+type UseHallData = (input: {
+  active: boolean; userId: string; openRoomId: string | null; friendsWanted: boolean; // not active: no request, no sync
+  results: Room[]; firstPage: Room[];                      // current results; first unfiltered page
+}) => {
+  tables: HallTable[]; friends: HallFriends; prefs: HallPrefs; preview: HallPreviewState; retry(): void;
+  saveLook(next: EditorLook): Promise<AvatarAppearance>; saveVisibility(next: 'public' | 'private'): Promise<void>;
+};
+
+// D1a. No request, no router, no storage.
+type HallStageProps = {
+  tables: HallTable[]; friends: HallFriends; prefs: HallPrefs; preview: HallPreviewState; entry: HallActionState;
+  roomsStatus: Loaded; online: boolean; paused: boolean; reducedMotion: boolean; selfName: string;
+  tableSearch: string; onTableSearch(text: string): void; onClearFilters(): void;
+  openRoomId: string | null; onOpenRoom(roomId: string | null): void; onOpenRoomPage(roomId: string): void;
+  startRoomId: string | null; entryNote: string | null;    // Rejoin room to start beside; Quick study line
+  panel: HallPanel | null; onPanel(panel: HallPanel | null): void;
+  slots: Record<'quickStudy' | 'studyPlan' | 'filters' | 'trending' | 'pager' | 'notifications' | 'rejoin', ReactNode>;
+  nav: { id: string; label: string }[]; onNavigate(id: string): void; onListView(): void;
+  onSit(roomId: string): void; onWatch(roomId: string): void; onOpenProfile(userId: string): void;
+  onFriendsWanted(wanted: boolean): void; onVisibility(next: 'public' | 'private'): Promise<void>;
+  onEditLook(): void; onRetry(): void; onReady(): void; onUnsupported(): void; // first frame; no WebGL
+};
+```
+
+- D1b keeps its types in `state/types.ts`. D1a copies the shapes it needs into `view/types.ts`, so neither waits. D1d removes the copy.
+- D1c keeps the signature of `createAvatar(look)`. It returns an avatar at once in the near look and swaps the outfit in when its pack arrives, unless it was disposed. D1a and D3a need no change for it.
+- When a look save fails or conflicts, D1b reads the preferences again and rejects. The draft stays, and the next Save uses the new revision.
+- Nobody changes a frozen type alone. If one does not fit, ask the lead.
+
+**Entry in D1d.** Sit and Watch call the existing `enterRoom(id, watching, {camera:false, microphone:false})`, then open `/rooms/:slug`, the same way Rejoin does (`app/router.tsx:135-142`). On a refusal, stay in Preview with the message. For a locked preview or any refusal other than full, show **Open room page**, where the existing texts explain it. D2 replaces the inside of this one function. Rejected: always going through the room page first, because it costs one more action than 2D.
 
 Rejoin today passes the remembered camera and mic choice (`app/router.tsx:137-138`). From the hall, pass false for both. D2 settles it for 2D.
 
-**The mock seam.** Production code calls the real paths through `services/hallService.ts` and parses answers with the 089 schemas from `@nexus/contracts`. The fakes live in `frontend/e2e/helpers/mock-hall-api.ts` and `frontend/tests/fixtures/088D/`. Nothing in `src/` knows about them. When 092 lands, no production line changes.
+**The mock seam.** Production code calls the real paths through `services/hallService.ts` and parses answers with the 089 schemas from `@nexus/contracts`. The fakes live in `frontend/e2e/helpers/mock-hall-api.ts` and the test fixtures. Nothing in `src/` knows about them. When 092 lands, no production line changes.
 
 **Contract needs**
 
@@ -301,36 +357,55 @@ Rejoin today passes the remembered camera and mic choice (`app/router.tsx:137-13
 
 Most important first. Each is about behaviour.
 
-**D1a**
+**D1a** (fixtures, no network)
 
-1. Existing Explore, r2-076, r2-077, r2-079 and 088A–C tests pass unedited.
-2. Search and two filters set in 2D are the same in the hall and back; the URL differs only by `view`.
+1. Existing 088A and 088C tests pass unedited.
+2. Each control exists once: List view, Recenter, View, joystick, Preview.
+3. Search takes a click and typing while the scene loads and after it failed.
+4. Typing never walks. `E` and `/` work only on the stage and ignore Ctrl, Alt and Meta.
+5. With no rooms, no plate, tag or text shows a sample name.
+6. When `seats` turns null, the names leave the DOM and the people leave the scene.
+
+**D1b** (fake HTTP and socket)
+
+1. An expired stamp, a dropped socket or `hall:invalidate` clears names and friend tables at once. A late or older answer never brings one back.
+2. Both 11/12 preference orders from the contract end with both saves applied.
+3. An unset visibility stays null. A 404 gives `missing`, and tables without places.
+4. Friend text never reaches a request.
+
+**D1c:** a saved outfit, hair pack and tips are drawn in the hall; a failed pack keeps the near look; a refresh or a failed save keeps the draft; 088B tests pass unedited.
+
+**D1d**
+
+1. Existing Explore, r2-076, r2-077 and r2-079 tests pass unedited.
+2. Search and two filters set in 2D are the same in the hall and back; the URL differs only by `view`, and never holds friend text.
 3. A running Quick study keeps its time across 2D → hall → 2D, and its button shows in both.
 4. 2D downloads no three.js and nothing from `/hall/`.
 5. Back leaves the hall and stays in 2D, also when the hall is the remembered view.
-6. Each control exists once: List view, Recenter, View, joystick, Preview.
-7. Search takes a click and typing while the scene loads and after it failed.
-8. Tap a table → Preview of that room → Sit enters once, with camera and mic off.
-9. Typing never walks. `E` and `/` work only on the stage and ignore Ctrl, Alt and Meta.
-10. With no rooms, no plate, tag or text shows a sample name.
-11. A live notification still shows its toast in the hall.
-12. 320, 375, 768, 1024, 1440: no overlap, no sideways scroll, targets at least 44 px, axe clean.
+6. Tap a table → Preview of that room → Sit enters once, with camera and mic off.
+7. Edit avatar: Save, Cancel, two tabs in conflict. Only one scene draws.
+8. A live notification still shows its toast in the hall.
+9. 320, 375, 768, 1024, 1440: no overlap, no sideways scroll, targets at least 44 px, axe clean.
 
-**D1b**
-
-1. When a stamp expires, the socket drops or `hall:invalidate` arrives, names and friend tables leave the DOM and the scene.
-2. A late or older answer never brings a name back.
-3. Friend text never appears in the URL, history or a rooms request.
-4. An unset visibility shows as not chosen and acts as private.
-5. Avatar: Save, failed Save keeps the draft, Cancel, two tabs in conflict. Only one scene draws.
-6. A 404 from the hall endpoints leaves a working hall without places.
-
+**D3a:** people sit on the chairs of their `seatId`; seats past the six chairs draw nobody; mounting twice leaves one renderer.
 **D2:** two people race for the last seat; a lost answer never joins twice; no seat is shown before the matching snapshot; leaving a timer is announced before entry.
 **D3:** switching twice in a call keeps the call, chat draft, timer and seat; context loss returns to 2D in place; watchers never get looks.
 
 ## 10. Spec changes
 
-For the spec-writer. Line numbers at `a014e073`.
+For the spec-writer. Line numbers at `a014e073`. File names are suggestions; goal, files and order are in section 8, tests in section 9.
+
+| Spec | File | `depends_on` | `parallel_with` |
+|---|---|---|---|
+| D1a | New `088D1A-fe-hall-stage.md` | 088A, 088C, 089 | 088D1B, 088D1C |
+| D1b | New `088D1B-fe-hall-data.md` | 089, 090 | 088D1A, 088D1C |
+| D1c | New `088D1C-fe-hall-look.md` | 088A, 088B | 088D1A, 088D1B |
+| D1d | `088D1-fe-hall-discovery.md`, reduced to the assembly | 088D1A, 088D1B, 088D1C, 087 | 088D3A |
+| D3a | New `088D3A-fe-seated-scene.md` | 088D1A, 088D1C | 088D1 |
+| D2 | `088D2-fe-hall-entry.md` | 088D1, 091 | – |
+| D3 | `088D3-fe-seated-stage.md` | 088D2, 088D3A, 092 | – |
+
+Copy the frozen types into 088D1A and 088D1B word for word.
 
 **088**
 
@@ -346,19 +421,19 @@ For the spec-writer. Line numbers at `a014e073`.
 | 48 | "A lost renderer returns to the same selection in List" → "A failed scene keeps search, Friends and Preview working and offers Explore" |
 | 64 | "Require fresh Astra PASS" → "Require reviewer PASS" |
 
-**088D1**
+**088D1** (now D1d; lines 15–17 move mostly to 088D1A, 088D1B and 088D1C)
 
 | Line | Change to |
 |---|---|
-| 3 | `depends_on: ["087","088A","088B","088C","089","090"]`. Add: "Merges only after a live check with 092" |
+| 3 | `depends_on` as above, without 092. Add: "Merges only after a live check with 092" |
 | 5 | Add `docs/design/r3/integration.md` |
 | 8, 11 | Title "Explore in 2D and 3D". Goal: "Make the hall a second view of the existing Explore page. **Explore keeps every function it has today; HallListView and web_list do not replace it.** Entry uses the existing RoomProvider and room route." |
 | 14 | Remove `web_list`. Add: "Preview states that entry ends Quick study", "2D opens first; the choice is remembered per user; `?view=hall`", "one of each control" |
 | 15 | "Keep unplaced tables in List" → "Rooms without a place stay in search and in 2D". Add: "Tapping a table opens Preview" |
-| 16 | Add: "The live connection gains one method to send `hall:sync`" |
-| 17 | "List-first preference loads no Three.js" → "The 2D view loads no Three.js or hall assets" |
-| 23 | Scope add: `frontend/src/services/{hallService,queries}.ts`, `frontend/src/lib/preferences.ts`, `frontend/src/components/layout/Sidebar.tsx`, `frontend/src/features/live/`, `frontend/e2e/helpers/mock-hall-api.ts`, `frontend/tests/fixtures/088D/` |
-| 27 | Add: "Existing Explore and 088A–C tests stay unedited. Tests follow section 9 of the design note" |
+| 16 | Move to 088D1B. Add: "The live connection gains one method to send `hall:sync`" |
+| 17 | Packs, tips and suppression move to 088D1C, lost context to 088D1A. "List-first preference loads no Three.js" → "The 2D view loads no Three.js or hall assets" |
+| 23 | Replace the scope with the D1d files in section 8 |
+| 27 | Add: "Existing Explore and 088A–C tests stay unedited. Tests follow D1d in section 9 of the design note" |
 | 30 | Add: "Until 092, tests fake these answers at the HTTP boundary; no mock in `src/`" |
 | 46 | "switch to List" → "switch to Explore". Add 768 px |
 | 48 | "Reach List, Friends and Preview" → "Reach Explore, Friends and Preview" |
@@ -368,7 +443,7 @@ For the spec-writer. Line numbers at `a014e073`.
 | Line | Change to |
 |---|---|
 | 5 | Add `docs/design/r3/integration.md` |
-| 14 | "Legacy backends keep List" → "Legacy backends keep Explore". Add: "Replaces the inside of D1's one entry function" |
+| 14 | "Legacy backends keep List" → "Legacy backends keep Explore". Add: "Replaces the inside of 088D1's one entry function" |
 | 15 | Add: "Rejoin starts with camera and mic off in both views" |
 | 22 | Add `frontend/src/app/router.tsx` (the entry and Rejoin callbacks live there) |
 
@@ -378,6 +453,7 @@ For the spec-writer. Line numbers at `a014e073`.
 |---|---|
 | 5 | Add `docs/design/r3/integration.md` |
 | 14 | Add: "The room opens in the view the learner entered from" |
+| 15 | The seated scene comes from 088D3A; this spec only mounts it |
 | 46 | "List-only paths" → "2D-only paths" |
 
 **092 (needs the lead):** add the read of placed rooms from section 8, or record that tables of rooms outside the request stay blank.
@@ -390,4 +466,4 @@ For the spec-writer. Line numbers at `a014e073`.
 | 2 | No ordinary phone or laptop has been measured | Keep 2D first. Measure two devices before making 3D the default |
 | 3 | At launch the hall will often look empty: people appear only when seated, and walking together is step 4 | Accept it and keep the quiet, honest text. Do not add sample people |
 | 4 | Seeing a friend's table exists only in the hall, but the plan says 2D can do everything 3D can | After 092, open the same Friends panel from the People page as a small follow-up |
-| 5 | D1 is large and cannot merge before 092 | Build it as D1a and D1b in one worktree, and review the screenshots after D1a |
+| 5 | Slices tested on fixtures can still clash when joined | D1d is the only one allowed to repair them. Look at D1a's screenshots before D1d starts |
