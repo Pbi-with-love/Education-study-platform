@@ -43,8 +43,13 @@ const tables = async (viewer: Account, ...friends: Account[]) => {
   const list = (await friendsOf(viewer)).friends;
   return friends.map(who => list.find(row => row.userId === who.user.id)?.table);
 };
-const follow = (who: Account, whom: Account) =>
-  api.put('/api/social/following/' + whom.user.id).set(who.auth).expect(200);
+const share = (who: Account, sessions: boolean) =>
+  api.put('/api/social/sharing').set(who.auth).send({ sessions }).expect(200);
+/** Following somebody needs them to share something; being friends afterwards does not. */
+async function follow(who: Account, whom: Account) {
+  await share(whom, true);
+  await api.put('/api/social/following/' + whom.user.id).set(who.auth).expect(200);
+}
 async function befriend(a: Account, b: Account) {
   await follow(a, b);
   await follow(b, a);
@@ -223,6 +228,7 @@ test('friends are mutual follows only, without suspended accounts and without an
   for (const who of [zed, amy, removed, suspended]) await befriend(me, who);
   await api.delete('/api/social/followers/' + removed.user.id).set(me.auth).expect(200);
   await db.query("UPDATE users SET status='suspended' WHERE id=$1", [suspended.user.id]);
+  for (const who of [me, zed, amy]) await share(who, false);
   const { friends } = await friendsOf(me);
   expect(friends).toEqual([
     { userId: amy.user.id, displayName: 'Amy', table: null },
@@ -307,6 +313,7 @@ test('hall-rooms reaches past the first page, keeps the Room shape and a fixed n
   const viewer = await register();
   const quiet = await newRoom();
   const counted = async () => {
+    await settle();
     const spy = vi.spyOn(pg.Client.prototype, 'query');
     try {
       const rooms = await hallRooms(viewer);
@@ -342,6 +349,7 @@ test('hall seating and friends use a fixed number of queries', async () => {
   };
   const ids = [await seated()];
   const counted = async (work: () => Promise<unknown>) => {
+    await settle();
     const spy = vi.spyOn(pg.Client.prototype, 'query');
     try {
       await work();
@@ -426,6 +434,38 @@ test('invalidations reach every subscribed tab, stop on unsubscribe, and late su
   expect(all()).toEqual([[2, 2], [1, 1], [2, 0]]);
 });
 
+test('a seat tells friends only when it can change what they see', async () => {
+  const viewer = await register();
+  const anonymous = await named('Anon'), open = await named('Open');
+  await consent(anonymous, 'private');
+  await consent(open, 'public');
+  await befriend(viewer, anonymous);
+  await befriend(viewer, open);
+  const [first, second, locked] = [await newRoom(), await newRoom(), await newRoom()];
+  await db.query('UPDATE study_rooms SET preview_enabled=false WHERE id=$1', [locked.id]);
+  const mine = await watch(viewer), again = await watch(viewer);
+  async function visit(who: Account, roomId: string, friends: number) {
+    const before = [mine.count('friends'), again.count('friends')];
+    const seats = mine.count('tables');
+    await join(who, roomId);
+    const tab = await sit(who, roomId);
+    await grew(() => mine.count('tables'), seats);
+    expect([mine.count('friends'), again.count('friends')]).toEqual(before.map(n => n + friends));
+    const seated = mine.count('tables');
+    await leave(tab, roomId);
+    await grew(() => mine.count('tables'), seated);
+    expect([mine.count('friends'), again.count('friends')]).toEqual(before.map(n => n + 2 * friends));
+  }
+  await visit(anonymous, first.id, 0);
+  await visit(anonymous, second.id, 0);
+  await visit(open, first.id, 1);
+  await visit(open, locked.id, 0);
+  const before = mine.count('friends');
+  await consent(open, 'private', 1);
+  await grew(() => mine.count('friends'), before);
+  expect(mine.count('friends')).toBe(before + 1);
+});
+
 test('every listed change invalidates exactly the accounts whose view it touches', async () => {
   const viewer = await register(), stranger = await register();
   const who = await named('Cas');
@@ -457,7 +497,8 @@ test('every listed change invalidates exactly the accounts whose view it touches
   const command = async (value: boolean) => {
     const hostTab = await sit(host, room.id);
     await settle();
-    return () => hostTab.timeout(3000).emitWithAck('room:preview:set', { roomId: room.id, enabled: value });
+    return () => hostTab.timeout(3000).emitWithAck('room:preview:set',
+      { roomId: room.id, requestId: crypto.randomUUID(), enabled: value });
   };
   const lock = await command(false);
   await change(lock, both);
@@ -486,9 +527,9 @@ test('every listed change invalidates exactly the accounts whose view it touches
 
   const admin = await register();
   await db.query("UPDATE users SET role='admin' WHERE id=$1", [admin.user.id]);
-  await change(() => api.post(`/api/admin/users/${who.user.id}/suspension`).set(admin.auth)
+  await change(() => api.put(`/api/admin/users/${who.user.id}/suspension`).set(admin.auth)
     .send({ until: null, reason: 'test' }).expect(200), friendsOnly);
-  await change(() => api.post(`/api/admin/users/${who.user.id}/suspension/lift`).set(admin.auth)
+  await change(() => api.delete(`/api/admin/users/${who.user.id}/suspension`).set(admin.auth)
     .send({ reason: 'test' }).expect(200), friendsOnly);
   await change(() => api.delete('/api/users/me').set(who.auth).send({ password: 'password' }).expect(200), friendsOnly);
   await change(() => createRoom(stranger), tablesOnly);
