@@ -14,6 +14,7 @@ export function createApp({
   roomRoutes,
   sessionRoutes,
   userRoutes,
+  hallRoutes,
   topicRoutes,
   publicShareRoutes,
   notificationRoutes,
@@ -35,6 +36,7 @@ export function createApp({
   roomRoutes: Router[];
   sessionRoutes: Router;
   userRoutes: Router[];
+  hallRoutes?: Router;
   topicRoutes: Router;
   publicShareRoutes: Router;
   notificationRoutes: Router;
@@ -92,6 +94,7 @@ export function createApp({
   app.use('/api/invites', mount, authenticate, json, inviteRoutes);
   app.use('/api/rooms', mount, authenticate, json, ...roomRoutes);
   app.use('/api/sessions', mount, authenticate, json, sessionRoutes);
+  if (hallRoutes) app.use('/api/users', mount, hallRoutes);
   app.use('/api/users', mount, authenticate, json, ...userRoutes);
   app.use('/api/topics', mount, authenticate, json, topicRoutes);
 

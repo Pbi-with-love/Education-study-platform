@@ -10,6 +10,7 @@ import { assertUsable, createAuthService } from './services/service.ts';
 import { createProfileService } from './services/profile.ts';
 import { createPasswords } from './services/passwords.ts';
 import { createAccountService, type AccountPorts } from './services/account.ts';
+import { createHallPreferences, type HallPreferenceVersions } from './services/hallPreferences.ts';
 export { defaultAvatarUrl, type PublicProfile } from './services/profile.ts';
 export function createIdentityModule({
   pool, logger,
@@ -17,8 +18,10 @@ export function createIdentityModule({
   ensureRedis,
   activeTopics = async () => new Map(),
   account = {},
+  hallVersions,
 }: {
   account?: AccountPorts;
+  hallVersions?: HallPreferenceVersions;
   pool: Pool; logger?: import('../../platform/logger.ts').Logger;
   activeTopics?: ActiveTopics;
   config: typeof settings;
@@ -30,7 +33,9 @@ export function createIdentityModule({
   const profile = createProfileService(repo);
   const onboarding = createOnboardingService(repo, activeTopics);
   const accounts = createAccountService({ repo, passwords, logger, ...account });
+  const hallPreferences = hallVersions && createHallPreferences(repo, hallVersions, logger);
   return {
+    hallPreferences,
     setSuggested: repo.setSuggested,
     matchProfiles(ids: string[], tx?: Database, madeAt?: string) {
       return (tx ? repo.within(tx) : repo).matchProfiles(ids,madeAt);
@@ -58,7 +63,7 @@ export function createIdentityModule({
       await repo.saveNotificationPreferences(userId, partial);
     },
     topicIds: onboarding.topicIds,
-    ...createHttp(auth, { ...profile, onboarding }, config.nodeEnv === 'production', ensureRedis, logger, accounts),
+    ...createHttp(auth, { ...profile, onboarding }, config.nodeEnv === 'production', ensureRedis, logger, accounts, hallPreferences),
     authenticateSocket: auth.authenticateSocket,
     close: passwords.close,
     publicProfiles: profile.publicProfiles,

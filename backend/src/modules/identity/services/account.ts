@@ -4,6 +4,7 @@ import { forgetUser } from '../../../platform/events.ts';
 import { describeError, type Logger } from '../../../platform/logger.ts';
 import { lockAdmins, countAdmins, type AuthRepository } from '../repositories/repository.ts';
 import type { Passwords } from './passwords.ts';
+import { projectPreferences } from '../policies/hallPreferences.ts';
 
 /** What the other modules add to the export and to the deletion of an account. */
 export type AccountPorts = {
@@ -25,7 +26,10 @@ export function createAccountService({ repo, passwords, logger, exporters = {}, 
   function exportData(userId: string) {
     return repo.transaction(async (client, tx) => {
       await client.repeatableRead();
-      const data: Record<string, object> = { identity: await client.exportOwn(userId) };
+      const data: Record<string, object> = { identity: {
+        ...await client.exportOwn(userId),
+        hallPreferences: projectPreferences(await client.hallPreferences(userId)),
+      } };
       for (const [key, read] of Object.entries(exporters)) data[key] = await read(userId, tx);
       return data;
     });

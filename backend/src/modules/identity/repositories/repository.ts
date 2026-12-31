@@ -1,6 +1,7 @@
 import type { AdminUsersQuery, SystemRole, StudyLevel } from '@nexus/contracts';
 import { transactional, type Database } from '../../../platform/db.ts';
 import type { Pool } from 'pg';
+import { hallPreferenceQueries } from './hallPreferences.ts';
 import type { CurrentUser as AuthRow } from '../../../platform/currentUser.ts';
 const suspended = "(u.status='suspended' AND (u.suspended_until IS NULL OR u.suspended_until>clock_timestamp()))";
 const suspensionFields = `${suspended} AS suspended, u.suspended_until`;
@@ -28,6 +29,7 @@ export function changeZone(tx: Database, userId: string, zone: string) {
 
 function methods(db: Database) {
   return {
+    ...hallPreferenceQueries(db),
     async setSuggested(userId: string, on: boolean) {
       await db.query(`UPDATE user_profiles SET suggest_since=CASE WHEN $2 THEN clock_timestamp() END
         WHERE user_id=$1 AND (suggest_since IS NOT NULL)<>$2`, [userId,on]);
@@ -94,8 +96,8 @@ function methods(db: Database) {
       return db.query('SELECT 1 FROM users WHERE id=$1 FOR KEY SHARE', [userId]);
     },
     // Waits for transactions that are still writing rows which reference the user.
-    lockAccount(userId: string) {
-      return db.query('SELECT 1 FROM users WHERE id=$1 FOR UPDATE', [userId]);
+    lockAccount(userId: string, mode: 'share' | 'update' = 'update') {
+      return db.query(`SELECT 1 FROM users WHERE id=$1 FOR ${mode === 'share' ? 'SHARE' : 'UPDATE'}`, [userId]);
     },
     deleteUser(userId: string) {
       return db.query('DELETE FROM users WHERE id=$1', [userId]);
