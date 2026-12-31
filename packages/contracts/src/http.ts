@@ -1,5 +1,6 @@
 import { inputText } from './text.ts';
 import { z } from 'zod';
+import { entryRequestIdSchema, type RoomEntry } from './hall.ts';
 import type { ParticipantStatus, PomodoroCycleType, StudyPresence } from './socket.ts';
 
 const required = 'Email and password are required.';
@@ -33,6 +34,7 @@ export const createRoomSchema = z.object({
   topic: limited('topic', 100),
   roomType: z.enum(['focus', 'discussion', 'mixed', 'private', 'chill'], 'Invalid roomType.').optional(),
   difficultyLevel: z.enum(['beginner', 'intermediate', 'advanced'], 'Invalid difficultyLevel.').optional(),
+  requestId: entryRequestIdSchema.optional(),
 });
 const roomState = z.enum(['open', 'focusing', 'break']);
 export type RoomState = z.infer<typeof roomState>;
@@ -53,7 +55,13 @@ export const inviteParamsSchema = z.object({ inviteId: z.guid('Invalid inviteId.
 export const memberParamsSchema = roomParamsSchema.extend({ userId: z.guid('Invalid userId.').toLowerCase() });
 export const previewKeySchema = inputText();
 export const previewQuerySchema = z.object({ inviteCode: limited('inviteCode', 64) });
-export const joinRoomSchema = previewQuerySchema.extend({ silent: z.boolean().optional() });
+const legacyJoinRoomSchema = previewQuerySchema.extend({ silent: z.boolean().optional() });
+const visibleJoinRoomSchema = legacyJoinRoomSchema.extend({ requestId: entryRequestIdSchema.optional() });
+export const joinRoomSchema = z.union([
+  // Silent preflight retains the legacy shape, including its treatment of extra fields.
+  legacyJoinRoomSchema.extend({ silent: z.literal(true) }),
+  visibleJoinRoomSchema,
+]).transform((payload): z.output<typeof visibleJoinRoomSchema> => payload);
 export type JoinRoomPayload = z.infer<typeof joinRoomSchema>;
 export const memberCommandSchema = z.union([
   z.strictObject({ role: z.enum(['moderator', 'member']) }),
@@ -284,6 +292,7 @@ export interface RoomPreviewResponse {
   preview: Pick<Room, 'slug' | 'title' | 'description' | 'topic' | 'difficultyLevel' | 'roomType' |
     'visibility' | 'hostName' | 'maxCapacity' | 'participantCount' | 'state'> & {
     phase: import('./socket.ts').RoomPhase | null; timer: PomodoroState | null; serverTime: number;
+    previewEnabled?: boolean;
   } | null;
 }
 
@@ -310,7 +319,7 @@ export interface MeResponse { ok: boolean; user: SessionUser; }
 export interface LogoutResponse { ok: boolean; message: string; }
 export interface RoomLobbyResponse { ok: boolean; publicRooms: Room[]; hasMore: boolean; history: Room[]; }
 
-export interface CreateRoomResponse { ok: boolean; room: Room; }
+export interface CreateRoomResponse { ok: boolean; room: Room; entry?: RoomEntry; }
 export interface CloseRoomResponse { ok: boolean; roomId: string; message: string; }
 export interface LeaveRoomResponse { ok: boolean; message: string; }
 export interface KnowledgeFeedResponse { ok: boolean; feed: KnowledgeFeedItem[]; }
@@ -366,6 +375,7 @@ export interface JoinRoomResponse {
   sessionId: string | null;
   unlockedAchievement: UnlockedAchievement | null;
   messages: ChatMessage[];
+  entry?: RoomEntry;
 }
 
 export interface UserProfileResponse {

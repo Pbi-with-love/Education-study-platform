@@ -3,6 +3,10 @@ import { inputText } from './text.ts';
 import { z } from 'zod';
 import { mentionIdsSchema, type GroupMessage, type Notification } from './http.ts';
 import type { Goal, ChatMessage, Participant, PomodoroState, UnlockedAchievement } from './http.ts';
+import {
+  entryRequestIdSchema,
+  type HallInvalidate, type HallSync, type HallSyncResult, type RoomLeaveResult, type RoomSeating,
+} from './hall.ts';
 
 const status = z.enum(['coding', 'reading', 'stuck']);
 const studyPresenceSchema = z.object({
@@ -35,7 +39,8 @@ export type MediaJoin = MediaCredential & { screen?: MediaCredential; grantId: s
 export type MediaLeave = { status: 'pending' | 'stopped'; revision: number };
 export type MediaSourceResult = { status: 'pending' | 'active' | 'stopped'; revision: number };
 type MediaGrant = { roomId: string; grantId: string; mediaEpoch: number };
-type CommandData = { 'room:join': RoomSnapshot; 'room:preview:set': PreviewState;
+type CommandData = { 'room:join': RoomSnapshot; 'room:leave': RoomLeaveResult;
+  'room:preview:set': PreviewState;
   'media:join': MediaJoin; 'media:leave': MediaLeave; 'media:source': MediaSourceResult };
 
 export interface MediaCallCount {
@@ -63,6 +68,15 @@ const goal = z.object({
 });
 export type GoalInput = z.infer<typeof goal>;
 
+const legacyRoomJoin = room.extend({
+  sessionId: id.optional(),
+  inviteCode: inputText().max(64).optional(),
+  status: status.optional(),
+  studyPresence: studyPresenceSchema.optional(),
+  lurk: z.boolean().optional(),
+});
+const visibleRoomJoin = legacyRoomJoin.extend({ requestId: entryRequestIdSchema.optional() });
+
 export const clientEventSchemas = {
   'message:delete': room.extend({ messageId: id.toLowerCase() }),
   'question:delete': room.extend({ questionId: id.toLowerCase() }),
@@ -76,13 +90,10 @@ export const clientEventSchemas = {
     }),
   }),
   'goal:toggle': room.extend({ goalId: id.toLowerCase(), done: z.boolean() }),
-  'room:join': room.extend({
-    sessionId: id.optional(),
-    inviteCode: inputText().max(64).optional(),
-    status: status.optional(),
-    studyPresence: studyPresenceSchema.optional(),
-    lurk: z.boolean().optional(),
-  }),
+  'room:join': z.union([
+    legacyRoomJoin.extend({ lurk: z.literal(true) }),
+    visibleRoomJoin,
+  ]).transform((payload): z.output<typeof visibleRoomJoin> => payload),
   'room:leave': room.extend({ sessionId: id.nullish() }),
   'room:close': room,
   'room:preview:set': z.strictObject({
@@ -135,7 +146,9 @@ export type ClientToServerEvents = {
     payload: z.input<typeof clientEventSchemas[K]> & (K extends 'room:join' ? { mediaState?: Partial<LegacyFlags> } : unknown),
     ack?: (result: AckResult<K extends keyof CommandData ? CommandData[K] : unknown>) => void,
   ) => void;
-} & LegacyClientEvents;
+} & LegacyClientEvents & {
+  'hall:sync': (payload: HallSync, ack?: (result: AckResult<HallSyncResult>) => void) => void;
+};
 
 
 export type LiveParticipant = Omit<Participant, 'socketId'> & {
@@ -184,6 +197,8 @@ export interface RoomSnapshot {
   })[];
   serverTime: number;
   groupId: string | null;
+  seating?: RoomSeating | null;
+  entryRequestId?: string;
 }
 
 /** `chat:new`, and the ack data of `chat:send`. */
@@ -216,6 +231,8 @@ export interface ServerToClientEvents extends LegacySignals<{ roomId: string; so
   'group:changed': (payload: { groupId: string }) => void;
   'room:controller': (payload: { roomId: string; controllerUserId: string | null }) => void;
   'room:snapshot': (payload: RoomSnapshot) => void;
+  'room:seating': (payload: RoomSeating) => void;
+  'hall:invalidate': (payload: HallInvalidate) => void;
   'participant:joined': (payload: { roomId: string; participant: LiveParticipant }) => void;
   'participant:updated': (payload: { roomId: string; participant: LiveParticipant }) => void;
   'participant:left': (payload: { roomId: string; userId: string }) => void;
