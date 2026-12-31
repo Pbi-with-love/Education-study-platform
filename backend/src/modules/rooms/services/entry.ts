@@ -25,9 +25,8 @@ export function createEntry({
   repo,
   hasPass,
   identity,
-  sessions,
   groups,
-}: Pick<RoomDeps, 'repo' | 'hasPass' | 'identity' | 'sessions' | 'groups'>) {
+}: Pick<RoomDeps, 'repo' | 'hasPass' | 'identity' | 'groups'>) {
   async function entrant(client: ReturnType<RoomRepository['within']>, room: RoomRow | undefined,
     userId: string, code?: string, tx?: Database) {
     const isGroupMember = !!room?.group_id && await groups.isMember(room.group_id, userId, tx);
@@ -48,14 +47,14 @@ export function createEntry({
       return { denial: policy.canEnter(room,{...who,hasPass:true}), passViewer: true };
     return { denial, passViewer: false };
   }
-  async function checkEntry(userId: string, roomId: string, tx: Database, code?: string, silent = false) {
+  async function checkEntry(userId: string, roomId: string, tx: Database, code?: string, silent = false, lockAccount = true) {
     const client = repo.within(tx);
-    await identity.checkEntryAccount(userId, tx);
+    await identity.checkEntryAccount(userId, tx, lockAccount);
     await client.lockForEntry(roomId);
     const room = (await client.preview(roomId)).rows[0];
     const who = await entrant(client, room, userId, code, tx);
-    const places = silent ? { inside: false, insideCount: 0 } : await sessions.places(roomId, userId, tx);
-    const { denial, passViewer } = await decideEntry(room, { ...who, ...places, silent }, tx);
+    const { denial, passViewer } = await decideEntry(room, { ...who, inside: false, insideCount: 0, silent }, tx);
+    if (!silent && room?.group_id && !who.isGroupMember && !denial) throw entryError('INVITE_REQUIRED');
     if (denial) throw entryError(denial);
     return { room, memberStatus: who.memberStatus, passViewer };
   }
@@ -95,8 +94,13 @@ export function createEntry({
       const { denial, passViewer } = await silentAccess(roomId, userId, code, undefined, true);
       return !withPass && passViewer ? 'INVITE_REQUIRED' : denial;
     },
-    async recheckSocketMember(roomId: string, userId: string, lurk = false, code?: string): Promise<boolean | void> {
-      await identity.checkEntryAccount(userId);
+    async recheckSocketMember(roomId: string, userId: string, lurk = false, code?: string, tx?: Database): Promise<boolean | void> {
+      if (tx && !lurk) {
+        const { memberStatus } = await checkEntry(userId, roomId, tx, undefined, false, false);
+        if (memberStatus !== 'active') throw new AppError('NOT_A_MEMBER', undefined, 403);
+        return;
+      }
+      await identity.checkEntryAccount(userId, tx);
       if (lurk) {
         const { denial, passViewer } = await silentAccess(roomId, userId, code);
         if (denial) throw entryError(denial);

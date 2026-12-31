@@ -13,19 +13,12 @@ export function attendanceMethods(db: Database) {
         JOIN session_participants p ON p.session_id=s.id WHERE s.ended_at IS NULL AND p.user_id=ANY($1)`,
         [ids])).rows.map(row => row.id);
     },
-    pendingSeatElsewhere(roomId: string, userId: string) {
-      return db.query(
-        `SELECT 1 FROM session_participants p JOIN room_sessions s ON s.id=p.session_id
-         WHERE p.user_id=$2 AND s.room_id<>$1 AND s.ended_at IS NULL
-           AND p.participation_role='viewer' AND p.left_at IS NULL AND p.last_seen_at=p.joined_at
-           AND p.last_seen_at>=clock_timestamp()-interval '30 seconds'
-         LIMIT 1`, [roomId, userId]);
-    },
     places(roomId: string, userId: string) {
       return db.query<{ count: number; inside: boolean }>(
         `SELECT COUNT(*)::int AS count, COUNT(*) FILTER (WHERE p.user_id = $2) > 0 AS inside
          FROM room_sessions s JOIN session_participants p ON p.session_id = s.id
-         WHERE s.room_id = $1 AND s.ended_at IS NULL AND p.left_at IS NULL`,
+         WHERE s.room_id = $1 AND s.ended_at IS NULL AND p.left_at IS NULL
+           AND p.last_seen_at > clock_timestamp()-interval '30 seconds'`,
         [roomId, userId],
       );
     },
@@ -74,58 +67,53 @@ export function attendanceMethods(db: Database) {
         [roomId, userId, title, mode],
       );
     },
-    insertAttendance(sessionId: string, userId: string, role: string, refresh = false) {
-      // xmax is 0 only for a new row, not for a stay that continues.
-      return db.query<{ joined_at: Date; inserted: boolean }>(
+    insertAttendance(sessionId: string, userId: string, role: string, roomId: string, chair: number, legacyOwner: boolean) {
+      return db.query<{ id: string; joined_at: Date }>(
         `WITH stamp AS (SELECT clock_timestamp() AS t)
-         INSERT INTO session_participants AS p (session_id,user_id,joined_at,last_seen_at,participation_role)
-         SELECT $1,$2,t,t,$3 FROM stamp
-         ON CONFLICT (session_id,user_id) WHERE left_at IS NULL
-         DO UPDATE SET last_seen_at=EXCLUDED.last_seen_at
-         WHERE $4 AND p.last_seen_at > p.joined_at
-         RETURNING joined_at,xmax=0 AS inserted`,
-        [sessionId, userId, role, refresh],
+         INSERT INTO session_participants (session_id,user_id,joined_at,last_seen_at,participation_role,room_id,seat_number,legacy_owner)
+         SELECT $1,$2,t,t,$3,$4,$5,$6 FROM stamp
+         RETURNING id,joined_at`,
+        [sessionId, userId, role, roomId, chair, legacyOwner],
       );
     },
-    confirm(sessionId: string, userId: string) {
-      return db.query<{ seen: boolean }>(
-        `WITH stay AS (
-           SELECT id,last_seen_at>joined_at AS seen FROM session_participants
-           WHERE session_id=$1 AND user_id=$2 AND left_at IS NULL FOR NO KEY UPDATE
-         )
-         UPDATE session_participants p SET last_seen_at=clock_timestamp()
-         FROM stay WHERE p.id=stay.id RETURNING stay.seen`, [sessionId, userId],
-      );
+    confirm(holdId: string) {
+      return db.query(`UPDATE session_participants
+         SET last_seen_at=greatest(clock_timestamp(),joined_at+interval '1 microsecond')
+         WHERE id=$1 AND left_at IS NULL AND last_seen_at > clock_timestamp()-interval '30 seconds'`, [holdId]);
     },
-    heartbeat(sessions: string[], users: string[]) {
+    stampDrop(holdId: string, observedAt: Date) {
+      return db.query(`UPDATE session_participants
+        SET last_seen_at=greatest(last_seen_at,least(clock_timestamp(),$2))
+        WHERE id=$1 AND left_at IS NULL AND last_seen_at>joined_at`, [holdId, observedAt]);
+    },
+    heartbeat(holds: string[], observedAt: Date) {
       return db.query(
         `WITH visible AS (
-           SELECT p.id FROM session_participants p
-           JOIN unnest($1::uuid[], $2::uuid[]) AS v(session_id,user_id)
-             USING (session_id,user_id)
-           WHERE p.left_at IS NULL FOR NO KEY UPDATE OF p SKIP LOCKED
+           SELECT id FROM session_participants
+           WHERE id=ANY($1) AND left_at IS NULL AND last_seen_at>joined_at
+           FOR NO KEY UPDATE SKIP LOCKED
          )
-         UPDATE session_participants p SET last_seen_at=clock_timestamp()
-         FROM visible WHERE p.id=visible.id`, [sessions, users],
+         UPDATE session_participants p SET last_seen_at=greatest(p.last_seen_at,least(clock_timestamp(),$2))
+         FROM visible WHERE p.id=visible.id`, [holds, observedAt],
       );
     },
     staleRooms(roomId?: string) {
       return db.query<{ room_id: string }>(
         `SELECT DISTINCT s.room_id FROM room_sessions s JOIN session_participants p ON p.session_id=s.id
          WHERE s.ended_at IS NULL AND p.left_at IS NULL AND ($1::uuid IS NULL OR s.room_id=$1)
-           AND p.last_seen_at < clock_timestamp()-interval '30 seconds'`, [roomId],
+           AND p.last_seen_at <= clock_timestamp()-interval '30 seconds'`, [roomId],
       );
     },
-    closeStays(sessionId: string, userId: string | undefined, staleOnly: boolean, visible: string[]) {
-      return db.query<{ user_id: string; seen: boolean; joined_at: Date; left_at: Date }>(
+    closeStays(sessionId: string, userId: string | undefined, staleOnly: boolean, visible: string[], holdId?: string) {
+      return db.query<{ id: string; user_id: string; seen: boolean; joined_at: Date; left_at: Date }>(
         `UPDATE session_participants
-         SET left_at = CASE WHEN last_seen_at < clock_timestamp()-interval '30 seconds'
+         SET left_at = CASE WHEN last_seen_at=joined_at OR last_seen_at <= clock_timestamp()-interval '30 seconds'
                             THEN last_seen_at ELSE clock_timestamp() END
          WHERE session_id=$1 AND left_at IS NULL AND ($2::uuid IS NULL OR user_id=$2)
-           AND (NOT $3 OR last_seen_at < clock_timestamp()-interval '30 seconds')
-           AND user_id <> ALL($4::uuid[])
-         RETURNING user_id,last_seen_at>joined_at AS seen,joined_at,left_at`,
-        [sessionId, userId, staleOnly, visible],
+           AND (NOT $3 OR last_seen_at <= clock_timestamp()-interval '30 seconds')
+           AND user_id <> ALL($4::uuid[]) AND ($5::uuid IS NULL OR id=$5)
+         RETURNING id,user_id,last_seen_at>joined_at AS seen,joined_at,left_at`,
+        [sessionId, userId, staleOnly, visible, holdId],
       );
     },
     endSession(sessionId: string) {
@@ -153,6 +141,7 @@ export function attendanceMethods(db: Database) {
       return db.query<{ session_id: string; user_id: string | null; seen: boolean }>(
         `SELECT s.id AS session_id, p.user_id, p.last_seen_at>p.joined_at AS seen
          FROM room_sessions s LEFT JOIN session_participants p ON p.session_id=s.id AND p.left_at IS NULL
+           AND p.last_seen_at > clock_timestamp()-interval '30 seconds'
          WHERE s.room_id=$1 AND s.ended_at IS NULL`, [roomId],
       );
     },

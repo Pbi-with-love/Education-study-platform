@@ -3,6 +3,11 @@ import type { Database } from '../../../platform/db.ts';
 
 export function hallPreferenceQueries(db: Database) {
   return {
+    async seatedAppearances(ids: string[]) {
+      return (await db.query<{ user_id: string; catalog_version: number; appearance: unknown; appearance_revision: string }>(
+        `SELECT user_id,catalog_version,appearance,appearance_revision
+         FROM hall_preferences WHERE user_id=ANY($1)`, [ids])).rows;
+    },
     async hallPreferences(userId: string): Promise<HallPreferenceRow> {
       const { rows } = await db.query<Omit<HallPreferenceRow, 'visibilityRevision' | 'appearanceRevision'> & {
         visibilityRevision: string; appearanceRevision: string;

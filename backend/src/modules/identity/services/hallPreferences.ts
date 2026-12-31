@@ -1,3 +1,4 @@
+import type { Database } from '../../../platform/db.ts';
 import type { HallPreferences, HallStamp } from '@nexus/contracts';
 import { AppError } from '../../../platform/appError.ts';
 import { describeError, type Logger } from '../../../platform/logger.ts';
@@ -19,7 +20,8 @@ function revision(row: { visibilityRevision: number; appearanceRevision: number 
   return row.visibilityRevision + row.appearanceRevision;
 }
 
-export function createHallPreferences(repo: Pick<AuthRepository, 'transaction'>, versions: HallPreferenceVersions, logger?: Logger) {
+export function createHallPreferences(repo: Pick<AuthRepository, 'transaction'>, versions: HallPreferenceVersions, logger?: Logger,
+  appearanceChanged?: (userId: string, tx: Database) => Promise<(() => void) | undefined>) {
   async function verify<T>(work: () => Promise<T>, unavailable?: () => void) {
     try {
       return await work();
@@ -53,19 +55,21 @@ export function createHallPreferences(repo: Pick<AuthRepository, 'transaction'>,
     unavailable: versions.unavailable,
     async write(userId: string, change: PreferenceChange): Promise<HallPreferences> {
       let verified = false;
-      const result = await verify(() => repo.transaction(async client => {
+      const result = await verify(() => repo.transaction(async (client, tx) => {
         await requireAccount(client, userId, 'update');
         const stamp = versions.capture(userId);
         const current = await client.hallPreferences(userId);
         verified = true;
         const row = changePreference(current, change);
         if (row !== current) await client.saveHallPreferences(userId, row);
-        return { row, changed: row !== current, stamp };
+        const publish = row !== current && change.field === 'appearance' ? await appearanceChanged?.(userId, tx) : undefined;
+      return { row, changed: row !== current, stamp, publish };
       }), () => {
         // A failed save or commit leaves the previously verified snapshot unchanged.
         if (!verified) versions.unavailable(userId);
       });
       if (result.changed) versions.committed(userId, revision(result.row), change.field);
+      result.publish?.();
       return { ok: true, ...projectPreferences(result.row), stamp: result.stamp(revision(result.row)) };
     },
   };

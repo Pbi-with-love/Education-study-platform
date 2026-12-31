@@ -15,6 +15,7 @@ export function createApp({
   sessionRoutes,
   userRoutes,
   hallRoutes,
+  entryRoutes,
   topicRoutes,
   publicShareRoutes,
   notificationRoutes,
@@ -37,6 +38,7 @@ export function createApp({
   sessionRoutes: Router;
   userRoutes: Router[];
   hallRoutes?: Router;
+  entryRoutes: Router;
   topicRoutes: Router;
   publicShareRoutes: Router;
   notificationRoutes: Router;
@@ -93,6 +95,10 @@ export function createApp({
   app.use('/api/reports', mount, authenticate, json, reportRoutes);
   app.use('/api/invites', mount, authenticate, json, inviteRoutes);
   app.use('/api/rooms', mount, authenticate, json, ...roomRoutes);
+  app.use('/api/library/entries', mount, (_req, res, next) => {
+    res.set('Cache-Control', 'private, no-store');
+    next();
+  }, authenticate, json, entryRoutes);
   app.use('/api/sessions', mount, authenticate, json, sessionRoutes);
   if (hallRoutes) app.use('/api/users', mount, hallRoutes);
   app.use('/api/users', mount, authenticate, json, ...userRoutes);

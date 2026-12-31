@@ -1,3 +1,4 @@
+import { seatMethods } from './seats.ts';
 import { transactional, type Pool, type Database } from '../../../platform/db.ts';
 import { attendanceMethods } from './attendance.ts';
 import { pomodoroMethods } from './pomodoro.ts';
@@ -8,6 +9,7 @@ export type { TimerRow } from './pomodoro.ts';
 function methods(db: Database) {
   return {
     ...attendanceMethods(db),
+    ...seatMethods(db),
     ...pomodoroMethods(db),
     ...goalMethods(db),
     ...studyStatsMethods(db),

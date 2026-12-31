@@ -1,4 +1,4 @@
-import type { RoomState, RoomPhase, PomodoroState } from '@nexus/contracts';
+import type { RoomState, RoomPhase, PomodoroState, RoomEntry, ErrorCode } from '@nexus/contracts';
 import type { RoomRepository, RoomRow, LiveRooms } from '../repositories/repository.ts';
 import type { Database } from '../../../platform/db.ts';
 import type { Identity } from '../../identity/index.ts';
@@ -8,10 +8,15 @@ import crypto from 'node:crypto';
 export type ClosedStays = { ended: boolean; users: string[] };
 export type RoomSessions = {
   places(roomId: string, userId: string, tx: Database): Promise<{ insideCount: number; inside: boolean }>;
+  prepareCreate(userId: string, tx: Database, requestId: string | undefined, input: string,
+    departed: (roomId: string, departure: ClosedStays) => void): Promise<RoomEntry | undefined>;
   startSession(
-    room: { id: string; title: string; roomType: string; hostUserId: string },
-    tx: Database,
-  ): Promise<string>;
+    room: { id: string; title: string; roomType: string; hostUserId: string; capacity: number },
+    tx: Database, requestId?: string, input?: string,
+  ): Promise<RoomEntry>;
+  claim(userId: string, roomId: string, lurk: boolean): () => void;
+  entryConflicts(roomId: string, userId: string, capacity: number): Promise<{ join: ErrorCode | null; silent: ErrorCode | null }>;
+  announce(roomId: string, departure: ClosedStays): void;
   closeAttendance(roomId: string, userId: string, tx: Database): Promise<ClosedStays>;
   memberChanged(roomId: string, userId: string): Promise<void>;
   removeSockets(roomId: string, userId: string, reason: 'kicked' | 'banned' | 'left_group', result: ClosedStays): void;
