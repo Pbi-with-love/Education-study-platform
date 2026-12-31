@@ -2,8 +2,8 @@
 **Update in place.** Replace outdated lines. Never prepend updates or logs. Keep this file within 60 lines and each merged item on one line.
 
 ## START HERE
-- Integration branch `Pbi-with-love/r1-foundation` in `../r3-lead-integration`. HEAD before this docs commit was `236415bb`. Check current HEAD with `git rev-parse --short HEAD`.
-- 091 on base `e2b431b9` has uncommitted runtime changes. Sol stopped on the Team A credit limit before fixture corrections. Last reported run had 66 passes and 3 failures. Resume in ../091-be-chair-admission. Correct fixtures per `4e527372`, then Terra and Astra review.
+- Integration branch `Pbi-with-love/r1-foundation` in `../r3-lead-integration`. HEAD before this docs commit was `d9fb34f3`. Check current HEAD with `git rev-parse --short HEAD`.
+- 091 is blocked on Codex Team A and B credits. Fixture supplement committed at `00c50bb7` per `4e527372`; runtime edits remain uncommitted in `../091-be-chair-admission`. Last reported 66 passes / 3 failures predates the supplement. Resume Sol there, rerun affected tests, lint and types, then Terra and Astra. Orca scheduled no retry.
 - **Stop after 091.** This applies across account changes and overrides earlier instructions to continue automatically.
 
 ## Next in order
