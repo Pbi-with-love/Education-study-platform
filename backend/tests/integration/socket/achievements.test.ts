@@ -38,7 +38,11 @@ test('first join notifies both tabs only and replay awards and sends nothing', a
 
 test('six existing rooms catch up both milestones on next join', async () => {
   const who = await register();
-  for (let i = 0; i < 6; i++) await createRoom(who);
+  for (let i = 0; i < 6; i++) {
+    const requestId = crypto.randomUUID();
+    await createRoom(who, undefined, { requestId });
+    await api.delete('/api/library/entries/' + requestId).set(who.auth).expect(200);
+  }
   await db.query('UPDATE domain_events SET processed_at=clock_timestamp() WHERE user_id=$1', [who.user.id]);
   const room = await createRoom(await register());
   await api.post('/api/rooms/' + room.id + '/join').set(who.auth).expect(200);
