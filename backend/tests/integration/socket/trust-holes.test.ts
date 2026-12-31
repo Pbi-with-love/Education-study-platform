@@ -1,6 +1,6 @@
 import { expect, test, vi } from 'vitest';
 import { setup, connect, waitFor } from '../../helpers/socket.ts';
-import { createRoom, db, message } from '../../helpers/fixtures.ts';
+import { createRoom, db, message, register } from '../../helpers/fixtures.ts';
 
 test('removed and inactive memberships cannot join visibly', async () => {
   const { host, guest, ids, account } = await setup(false);
@@ -53,7 +53,7 @@ test('problem locks chat for everyone but permits repeated reactions', async () 
 
 test('cross-room and deleted messages reject both reaction operations without mutations', async () => {
   const { account, host, guest, ids } = await setup();
-  const other = await createRoom(account);
+  const other = await createRoom(await register());
   const received = vi.fn();
   guest.onAny(received);
   for (const messageId of [
@@ -103,9 +103,10 @@ test('switches require explicit leave and same join keeps phase and timer', asyn
   expect((await ask('room:join')).data).toMatchObject({ phase: 'SOLUTION', timer: { status: 'running' } });
   expect(await host.timeout(2000).emitWithAck('room:join', { ...ids, lurk: true }))
     .toMatchObject({ code: 'INVALID_STATE' });
-  const other = await createRoom(account);
+  const other = await createRoom(await register());
   const target = { roomId: other.id, sessionId: other.activeSessionId };
-  expect(await ask('room:join', target)).toMatchObject({ code: 'INVALID_STATE' });
+  await db.query('INSERT INTO room_members(room_id,user_id) VALUES($1,$2)', [other.id, account.user.id]);
+  expect(await ask('room:join', target)).toMatchObject({ code: 'ALREADY_SEATED' });
   const departed = waitFor(guest, 'room:user-left');
   expect(await ask('room:leave')).toEqual({ ok: true, data: { state: 'released' } });
   expect(await departed).toMatchObject({ socketId: host.id });

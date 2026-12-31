@@ -229,3 +229,16 @@ test('cutover ranks legacy stays deterministically, enforces both unique keys, a
     await db.query('DROP DATABASE ' + name);
   }
 }, 30_000);
+
+test('creating a room while seated writes no room, membership, session or seat', async () => {
+  const who = await register();
+  const room = await createRoom(await register());
+  await post(who, room.id).expect(200);
+  const counts = async () => (await db.query(`SELECT
+    (SELECT count(*) FROM study_rooms)::int AS rooms, (SELECT count(*) FROM room_members)::int AS members,
+    (SELECT count(*) FROM room_sessions)::int AS sessions, (SELECT count(*) FROM session_participants)::int AS seats`)).rows[0];
+  const before = await counts();
+  expect((await api.post('/api/rooms').set(who.auth).send({ title: 'Second' }).expect(409)).body.code)
+    .toBe('ALREADY_SEATED');
+  expect(await counts()).toEqual(before);
+});

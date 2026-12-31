@@ -175,7 +175,7 @@ test.each(['starts','pause vs timer','start vs leave'])('locked race: %s', async
       expect(await r.cycles()).toHaveLength(1);
       expect(await r.segments()).toEqual([expect.objectContaining({ ended_at: null })]);
     } else {
-      expect(answers[1]).toEqual({ ok: true });
+      expect(answers[1]).toEqual({ ok: true, data: { state: 'released' } });
       expect(answers[0].ok || answers[0].code === 'INVALID_STATE').toBe(true);
       expect((await r.cycles()).every(c => c.sync_status === 'cancelled')).toBe(true);
       expect((await r.segments()).every(p => p.ended_at)).toBe(true);
