@@ -3,25 +3,25 @@
 
 ## START HERE
 - Integration branch `Pbi-with-love/r1-foundation` in `../r3-lead-integration`. Check current HEAD with `git rev-parse --short HEAD`.
-- **Workflow since 2027-01-01:** Opus leads, designs, writes specs and reviews; Codex Sol (medium) builds BE and FE and ships, Codex Terra (medium) verifies, all through Orca. Antigravity is out of quota. See `CLAUDE.md`. R3 is on GitHub: branch `r3-integration`, merged into `main` by the user (PR #1).
+- Sol writes code and ships. Opus designs, writes specs and reviews. Terra verifies. At 45% weekly Claude usage, commit work in progress, update HANDOFF and stop all work.
 - Worker worktrees come from the main repo, where `r1-foundation` is old. Use `--base-branch r3-step2-reviewed` after fast-forwarding it.
-- **User decisions, 2026-12-31:** 092 starts only after 091 is merged. 088D design and then 088D1 run in parallel with 091 on mocked 089 schemas; 088D1 merges only after a live check with 092. FE flow: Opus medium designs, Hydrogen medium builds, Opus medium reviews. Antigravity is out of quota: Codex Sol builds FE and takes the fixes. Only the Blender designer runs at xhigh.
-- Halls (user, 2026-12-31): 4 in total, designed in `~/Documents/Anh_Tai/nexus-r3-halls/` by an Opus xhigh worker; the 3 new halls and the wider library are design only, for the user to approve; nothing of them enters the app until the first hall works in the app and the user says go. No performance measuring (user, 2027-01-01): there is no device to measure on; the interface has to work. 092 implements seven-day table reclamation when an active room is waiting.
 - 088D direction: the 2D view keeps every current Explore function, never the reduced 088C list. 3D is woven into existing Nexus functions for UX, not bolted on. Approved preview guides the look; pixel equality is not required. Existing Explore tests stay unedited. Switching views keeps search, filters, selected table and Quick study.
+- On phones, video shows only on the Video tab. The repository stays public and Public stays preselected on the first seat. Clicking a table walks there before opening Preview in the app and design previews.
 
-## Next in order
-1. Push to `r3-integration` (user approved it after the full run; not pushed yet).
-- User decisions (2027-01-01): stop at 45% weekly Claude use, write HANDOFF and stop all work. On phones, video shows only on the Video tab. The repository stays public and Public stays preselected on the first seat. Clicking a table walks there before opening Preview in the app and the design previews.
+## Active work at 2027-01-01 14:30
+- The user approved a wider library with 10 tables of 10 chairs each and a lighter hall. Sol is running 095 backend in `095-be-wide-library` and 096 frontend part A in `096-fe-wide-library`, based on 095.
+- 096 part B waits for the designer's asset list, which must include `crowd.glb`. Ship 095 and 096 in one merge. Stop the old server before applying migration 0035.
+- The Opus xhigh designer is working in `~/Documents/Anh_Tai/nexus-r3-halls` on `?hall=library2`. See the top of its `NOTES.md` for current state and next step. Three further hall designs await approval. Preview runs with `node preview/serve.mjs` on port 4190.
 
-## Open, waiting for the user
-- (a) The app's library has 8 tables with 6 chairs, so a room of ten shows 6 people in 3D. The user wanted 10 tables and up to 10 visible people; only a floor plan exists (`plan_library2` in `~/Documents/Anh_Tai/nexus-r3-halls`).
-- (b) The hall is over the triangle limits. Worst view: laptop 335,934 of 200,000, phone 284,468 of 100,000, phone seated 166,452 (before the new hair: 298,622 / 251,446 / 150,150). Preview detail rule: `scene.js` `who`/`whoSeated`.
-- (c) The three new halls are designs, not in the app. Halls preview (design only): clicks, 7 doors, interrupts and cameras retested by the lead on 2027-01-01 and working; `node preview/serve.mjs`, port 4190. Layout, style and which hall comes first still await the user. Known: after cafe to library a guest may stand in front of the camera; the library has no arch to the cafe.
-- (d) `GET /api/rooms` still lists public rooms the viewer is banned from: needs a contract line and a filter in `rooms/repositories/rooms.ts` `publicRooms`.
-- Full run on `59a29e40` (093, 088H, 088I merged; logs `/tmp/orca-batch5.WpKT66`): root typecheck and lint ok; backend 1665/1665 (238 files); frontend unit 2027/2028 (`tests/posts/editor.test.tsx:171` fails in the full run, file passes 19/19 alone); build ok, three.js outside the entry chunk; GPU e2e 257 passed, 0 failed, 102 skipped; LiveKit `webrtc-late` 2/2.
+## Integration status
+- GitHub `main` is `17ab7bbe` (PR #2, head `d985ef29`). CI was red because Chromium was missing for backend media tests, a fixture read the clock twice, and the secret scan reported a false positive. 094 fixes all three. GitHub CI has yet to rerun.
+- Full run on `59a29e40`: root typecheck, lint and build passed, with three.js outside the entry chunk. Backend 1665/1665, frontend 2027/2028 with the editor flake covered by 094, GPU e2e 257 passed and 102 skipped, and LiveKit `webrtc-late` 2/2.
+
 ## Operating rules
+- Everything in `/tmp` was lost at the 14:14 restart. The isolated stores and demo now live in `~/orca/nexus-test-stores`. After a restart, go there and source `env.sh`. Start `postgres -D pg -h 127.0.0.1 -p 55491 -k ''`, `redis-server --port 56391`, `demo/run.sh` and `node demo/bots.cjs` there.
 - Follow `CLAUDE.md`. Serialize heavy commands with `HEAVY_ALONE=1 bash scripts/heavy.sh`. Use isolated local stores only.
-- No push, Cloud, remote DB, .env, preview edits or new dependencies. Restore locked dependencies only where needed. FE: see `docs/agents/fe.md`. No Neon.
+- No push, Cloud, remote DB, .env, preview edits or new dependencies. Restore locked dependencies only where needed. See `docs/agents/fe.md` for frontend rules. No Neon. R2 work, deployment, remote migrations and paid services require approval.
+
 ## Merged
 - R2 through Wave 5 completed. Remaining R2 work is paused. The approved R3 step 0 preview includes skins, hair, colours and Shift movement.
 - 082–087 LiveKit: separate call and screen rooms, Watch admission, grants and revocation, camera and screen publication, webhooks, client, call views and count; it replaced mesh in the 2D room.
@@ -34,12 +34,13 @@
 - 088D3 (merge `9ccc9579`) puts the seated 3D stage in the live room. Live call, share and toggle checked with two seated and one watcher. Hall 1 is complete in the app.
 - 088F with 088E (merge `c49ecf22`) finishes seated room controls, recovery and chat, fixes avatar editor spacing and repairs browser specs.
 - 088G (merge `152ce11f`) walks to clicked tables and opens Preview on arrival. Batch 4 frontend typecheck, lint and build passed, with 48 unit tests passing in five files.
-- CI (merge `38ca1997`) installs the pinned, checksum-verified LiveKit server for backend media tests. The install step awaits verification on GitHub after an authorized push.
 - 093 (merge `142cdd47`) closes the six hall leftovers of 091/092: ban filtering of Friends signals, seat departure under a preview lock, replaced hold, coalesced table signals, bounded attendance reads, and the 082 Watch flake (its first receiver sample could be incomplete).
 - 088H (merge `d7f8f7cb`) stabilizes frontend tests and retries the seated 3D import after a failure. 088I (merge `59a29e40`) ships smoother hair and plants in hall 1 (nine GLBs, no code).
+- 094 (merge `3d5da5f8`) clears a published draft when publish completes as the reopened post form appears and fixes the three CI failures.
 
 ## Later
-- `webrtc-late` is opt-in (`LIVEKIT_E2E=1`); set a loopback `rtc.stun_servers` there. `tests/posts/editor.test.tsx:171` is intermittent in the full unit run.
+- Add a regression test where the learner types new text before the late answer arrives. Backend imports `playwright` without declaring it in `backend/package.json`.
+- `webrtc-late` is opt-in (`LIVEKIT_E2E=1`); set a loopback `rtc.stun_servers` there.
 - 088D3: header and action bar are not laid over the scene and the camera sits farther than `web_table.webp`; the 3D scene is only 269 px high at 1024x768. Real-device measurements deferred by the user.
 - 088D2: suspension while an entry is pending ends only by account change or the 25 s timeout; check the legacy-server guess at `RoomProvider.tsx:568`; the reconnecting state can show for up to 10 s during Leave; at 320x568 Sit down on the first seat needs a scroll.
 - Add `aria-expanded` to the hall searchbox. At 200% text on phones, learners must scroll to reach Rejoin.
@@ -47,12 +48,11 @@
 - Cap the replay buffer `missed` in `sessions/routes/socket.ts` and fail the join when exceeded. Clean up old `room_entry_attempts`. Add the delete-and-reaction slow-join case to `091.test.ts`, and a test that runs the event consumers after cutover (daily minutes, group week). ERD still lacks 0032, 0033 and 0034.
 - Media: retired rooms need tombstones beyond the token lifetime, deleted again when they reappear (two kicked people could meet in an emptied room, never with members; older than 091).
 
-## Awaiting user approval
-- R2 work, deployment, remote migrations and paid services need approval.
 ## Accepted exceptions
 - 085B partial source withdrawal can lag. The 2 s test limit is not a runtime guarantee. Kick, ban and call leave still require zero bytes.
 - 087 after an outage over 30 s, early Retry can return MEDIA_UNAVAILABLE or lack the screen room. Retry manually after cleanup on the same tab. Automatic retries still stop at 30 s.
 - Later backend fix: finish old room cleanup and verify both replacement rooms before admission.
+
 ## Before release
 - Verify LiveKit Cloud revoke_token_ts and signed webhook delivery. Configure webhook.urls for /api/media/webhook and match webhook.api_key to LIVEKIT_API_KEY. Keep 1 s reconciliation and room.auto_create=false.
 - Complete remaining live recovery and revocation checks, load testing and end-to-end hall verification. Regenerate the ERD after schema changes.
