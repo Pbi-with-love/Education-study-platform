@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
-import { joinFromLobby, leaveRoomButton } from './helpers/entry';
+import { joinFromLobby, leaveRoomButton, roomMoreButton } from './helpers/entry';
 import { installFakeSocketIo } from './helpers/fake-socket-io';
 import { installMockApi } from './helpers/mock-api';
 import { E2E_ORIGIN } from './helpers/origin';
@@ -83,12 +83,12 @@ async function assertPhoneMetadataLayout(
   expectedWatcherText: string | null,
   label: string,
 ) {
-  const inviteBtn = page.getByRole('button', { name: /^(Invite|Room menu)$/i });
+  const moreBtn = roomMoreButton(page);
   const leaveBtn = leaveRoomButton(page);
-  await expect(inviteBtn).toBeVisible();
+  await expect(moreBtn).toBeVisible();
   await expect(leaveBtn).toBeVisible();
 
-  const inviteBox = await inviteBtn.boundingBox();
+  const inviteBox = await moreBtn.boundingBox();
   const leaveBox = await leaveBtn.boundingBox();
   expect(inviteBox, `${label}: invite box`).not.toBeNull();
   expect(leaveBox, `${label}: leave box`).not.toBeNull();
@@ -256,16 +256,20 @@ test.describe('Spec 081: Responsive room header', () => {
     for (const btnName of [
       'Pause Pomodoro',
       'Cancel Pomodoro',
-      /microphone/i,
-      /camera/i,
-      /^Close$/i,
-      /^Room menu$/i,
+      /^Mic off$/,
+      /^Cam off$/,
+      /^More$/,
       /^Leave room$/i,
     ]) {
       const box = await page.getByRole('button', { name: btnName }).boundingBox();
       expect(box?.width ?? 0, `375 target width for ${String(btnName)}`).toBeGreaterThanOrEqual(44);
       expect(box?.height ?? 0, `375 target height for ${String(btnName)}`).toBeGreaterThanOrEqual(44);
     }
+    await roomMoreButton(page).click();
+    const closeBox = await page.getByRole('menuitem', { name: 'Close room', exact: true }).boundingBox();
+    expect(closeBox?.width ?? 0, '375 Close room target width').toBeGreaterThanOrEqual(44);
+    expect(closeBox?.height ?? 0, '375 Close room target height').toBeGreaterThanOrEqual(44);
+    await page.keyboard.press('Escape');
     await assertClean(page, '375 host 5 watchers active timer');
 
     // Resize back to 1440x900: compact header restored
