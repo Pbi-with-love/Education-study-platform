@@ -1,13 +1,17 @@
 # Architecture
 Owner: Opus. `shipper` updates it at Ship.
 
+## R3 hall projections (092)
+
+Rooms allocates tables on room creation and after attendance cleanup. Migration 0034 removes trigger-based placement and makes each room eligible for one placement across halls. Allocation uses a transaction lock and batched study times from Sessions to reclaim idle tables when active rooms are waiting. Rooms serves public hall rooms and seating. Social reads mutual follows and uses the same visibility rules as hall seating to resolve Friends locations. Tables invalidations use a shared revision and Friends invalidations are scoped to affected accounts.
+
 ## R3 hall preferences (090)
 
 Identity owns hall_preferences (0032) and returns visibility and appearance together. Authenticated hall:sync uses the existing socket pipeline even before room entry. Failed preference verification invalidates only the owner’s subscribed tabs. Room permissions remain separate.
 
 ## R3 seats and entry (091)
 
-Migration 0033 makes open attendance (`session_participants`, owned by sessions) the seat hold: one live hold per account and per room chair, enforced in PostgreSQL, with capacity checked by trigger. Sessions also owns room_entry_attempts (owned, cancellable entry requests) and room_seat_revisions. Rooms owns hall_table_placements (map version 1, anchors 1-8), kept by a trigger on study_rooms. Every entry path goes through one admission transaction. Public projections of seats and placements wait for 092.
+Migration 0033 makes open attendance (`session_participants`, owned by sessions) the seat hold: one live hold per account and per room chair, enforced in PostgreSQL, with capacity checked by trigger. Sessions also owns room_entry_attempts (owned, cancellable entry requests) and room_seat_revisions. Rooms owns hall_table_placements (map version 1, anchors 1–8). Every entry path goes through one admission transaction.
 
 ## R3 hall integration parts (088D1A/B/C)
 
