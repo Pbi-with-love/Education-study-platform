@@ -28,11 +28,15 @@ import { enterThroughPreview } from '../helpers/entry';
 
 const ROOM_ID = '11111111-1111-4111-8111-111111111111';
 const hallRoom = { ...fixturePublicRoom, id: ROOM_ID };
-const stamp = () => ({
-  epoch: 'e1', revision: 1,
-  serverTime: new Date().toISOString(),
-  validUntil: new Date(Date.now() + 30_000).toISOString(),
-});
+const stamp = () => {
+  // Both timestamps must use the same instant to stay within the 30-second contract limit.
+  const now = Date.now();
+  return {
+    epoch: 'e1', revision: 1,
+    serverTime: new Date(now).toISOString(),
+    validUntil: new Date(now + 30_000).toISOString(),
+  };
+};
 const prefs = (value: 'public' | 'private' | null = null) => ({
   status: 200,
   body: {
