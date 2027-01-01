@@ -2,6 +2,8 @@ import type { ReactNode } from 'react';
 import type { HallFriends, HallPrefs, HallTable, Loaded } from '../state/types';
 import type {
   HallActionState,
+  HallCurrentSession,
+  HallEntryControls,
   HallPanel,
   HallPreviewState,
 } from '../../hall-overlay';
@@ -14,6 +16,9 @@ export type HallStageProps = {
   prefs: HallPrefs;
   preview: HallPreviewState;
   entry: HallActionState;
+  entryControls?: HallEntryControls;
+  currentSession?: HallCurrentSession | null;
+  onLeaveCurrentTable?: () => void;
   roomsStatus: Loaded;
   online: boolean;
   paused: boolean;

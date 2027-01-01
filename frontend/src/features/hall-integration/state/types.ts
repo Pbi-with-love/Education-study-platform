@@ -18,7 +18,7 @@ export type HallTable = {
   matches: boolean;                                        // false: hidden by the filters
 };
 export type HallFriends = { status: Loaded; list: HallFriendsResponse['friends'] };
-export type HallPrefs = { status: Loaded; visibility: 'public' | 'private' | null; look: AvatarAppearance }; // confirmed only when ready
+export type HallPrefs = { status: Loaded; visibility: 'public' | 'private' | null; visibilityRevision?: number; look: AvatarAppearance }; // confirmed only when ready
 
 // D1b. Tables come in the order of results, then the rest of firstPage.
 export type UseHallData = (input: {
@@ -26,5 +26,5 @@ export type UseHallData = (input: {
   results: Room[]; firstPage: Room[];                      // current results; first unfiltered page
 }) => {
   tables: HallTable[]; friends: HallFriends; prefs: HallPrefs; preview: HallPreviewState; retry(): void;
-  saveLook(next: EditorLook): Promise<AvatarAppearance>; saveVisibility(next: 'public' | 'private'): Promise<void>;
+  saveLook(next: EditorLook): Promise<AvatarAppearance>; saveVisibility(next: 'public' | 'private', expectedRevision?: number): Promise<void>;
 };

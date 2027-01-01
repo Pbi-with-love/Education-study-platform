@@ -129,6 +129,8 @@ export function mapRoomPreview(roomId: string, response: RoomPreviewResponse): H
       join: response.join,
       silent: response.silent,
       previewEnabled: p.previewEnabled ?? true,
+      correlatedEntry: p.previewEnabled !== undefined,
+      isGroup: p.roomType === 'group',
       viewerCount: 0,
       isHost: false,
     },

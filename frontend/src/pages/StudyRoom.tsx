@@ -9,7 +9,6 @@ import type { HttpError } from '../lib/http';
 import { roomPreviewQueryOptions } from '../services/queries';
 import { createRoom } from '../services/roomService';
 import { enterRoomAsAdmin } from '../services/moderationService';
-import { getPreference } from '../lib/preferences';
 import {
   ActiveRoomView,
   initialCreateRoom,
@@ -114,16 +113,8 @@ const StudyRoom: React.FC<StudyRoomProps> = ({
       onRequireLogin?.();
       return;
     }
-    const rememberedWishes =
-      wishes ??
-      (lurk
-        ? { camera: false, microphone: false }
-        : {
-            camera: getPreference('camera', false),
-            microphone: getPreference('microphone', false),
-          });
     setActiveTab('video');
-    const entered = await roomCtx.enterRoom(targetRoomId, lurk, rememberedWishes, code, loggedVisit);
+    const entered = await roomCtx.enterRoom(targetRoomId, lurk, wishes, code, loggedVisit);
     if (!entered) {
       setAutoOpenInvite(false);
     }
@@ -219,6 +210,7 @@ const StudyRoom: React.FC<StudyRoomProps> = ({
           isJoining={roomCtx.isJoiningRoom !== null || isAdminEntering}
           errorMessage={roomCtx.errorMessage}
           onRetry={() => void previewQuery.refetch()}
+          onCancelEntry={roomCtx.isJoiningRoom ? cancelPendingJoin : undefined}
           onJoin={(roomId, camera, microphone) =>
             void handleEnterRoom(roomId, false, { camera, microphone }, inviteCode)
           }

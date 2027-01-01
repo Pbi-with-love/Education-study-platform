@@ -1,3 +1,4 @@
+import type { HallCurrentSession } from '../features/hall-overlay';
 import React, { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { AlertCircle, Box, LoaderCircle } from 'lucide-react';
@@ -50,6 +51,10 @@ export interface ExploreHall {
   /** Camera and microphone off. */
   enter: (roomId: string, slug: string, watching: boolean) => Promise<boolean>;
   errorMessage: string;
+  entryErrorCode?: string;
+  currentSession?: HallCurrentSession | null;
+  onCancelEntry?: () => void;
+  onLeaveCurrentTable?: () => Promise<void>;
 }
 
 interface ExploreProps {
@@ -472,6 +477,10 @@ const Explore: React.FC<ExploreProps> = ({
             }
             onEnter={hall.enter}
             errorMessage={hall.errorMessage}
+            entryErrorCode={hall.entryErrorCode}
+            currentSession={hall.currentSession}
+            onCancelEntry={hall.onCancelEntry}
+            onLeaveCurrentTable={hall.onLeaveCurrentTable}
             onOpenRoomPage={(slug) => onOpenRoom?.(slug)}
             onPreviewed={(roomId) => {
               previewedRef.current = roomId;

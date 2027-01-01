@@ -71,6 +71,9 @@ export const HallStage: React.FC<HallStageProps> = ({
   prefs,
   preview,
   entry,
+  entryControls,
+  currentSession,
+  onLeaveCurrentTable,
   roomsStatus,
   online,
   paused,
@@ -711,6 +714,8 @@ export const HallStage: React.FC<HallStageProps> = ({
         friends={overlayFriends}
         preview={preview}
         actionState={entry}
+        entryControls={entryControls}
+        currentSession={currentSession}
         tableDiscovery={{
           status:
             roomsStatus === 'loading'
@@ -783,7 +788,7 @@ export const HallStage: React.FC<HallStageProps> = ({
         onRetryTables={onRetry}
         onRetryFriends={onRetry}
         onRetryPreview={onRetry}
-        onLeaveCurrentTable={() => {}}
+        onLeaveCurrentTable={() => onLeaveCurrentTable?.()}
         onMyTableVisibilityChange={(next) => void handleVisibilityChange(next)}
         onReducedMotionChange={setMotionChoice}
         onTableQueryChange={onTableSearch}

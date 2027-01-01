@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { Room } from '@nexus/contracts';
 import { AvatarEditor, type AvatarAppearance } from '../hall-avatar';
-import type { HallActionState, HallPanel } from '../hall-overlay';
+import type { HallActionState, HallCurrentSession, HallPanel, HallVisibility } from '../hall-overlay';
+import { errorText } from '../../lib/errors';
 import { useLiveEvent } from '../live';
 import { useHallData, type Loaded } from './state';
 import { HallStage, type HallStageProps } from './view';
@@ -15,6 +16,10 @@ export type HallViewProps = {
   onRefreshRooms(): void;
   onEnter(roomId: string, slug: string, watching: boolean): Promise<boolean>;
   errorMessage: string;
+  entryErrorCode?: string;
+  currentSession?: HallCurrentSession | null;
+  onCancelEntry?: () => void;
+  onLeaveCurrentTable?: () => Promise<void>;
   onOpenRoomPage(slug: string): void;
   onPreviewed(roomId: string): void;
 } & Pick<
@@ -49,6 +54,10 @@ export function HallView({
   onRefreshRooms,
   onEnter,
   errorMessage,
+  entryErrorCode,
+  currentSession,
+  onCancelEntry,
+  onLeaveCurrentTable,
   onOpenRoomPage,
   onPreviewed,
   ...stage
@@ -59,7 +68,9 @@ export function HallView({
   const [friendsWanted, setFriendsWanted] = useState(false);
   const [editing, setEditing] = useState(false);
   const [entry, setEntry] = useState<HallActionState>({ status: 'idle' });
-  const enteringRef = useRef(false);
+  const actionRef = useRef<object | null>(null);
+  const [visibility, setVisibility] = useState<HallVisibility>('public');
+  const [visibilityUnconfirmed, setVisibilityUnconfirmed] = useState(false);
   const online = useSyncExternalStore(subscribeOnline, () => navigator.onLine);
 
   const data = useHallData({ active, userId, openRoomId, friendsWanted, results, firstPage });
@@ -72,23 +83,70 @@ export function HallView({
     if (openRoomId) onPreviewed(openRoomId);
   }, [openRoomId]);
 
+  const cancel = useCallback(() => {
+    if (!actionRef.current) return;
+    actionRef.current = null;
+    onCancelEntry?.();
+  }, [onCancelEntry]);
+  useEffect(() => cancel, [cancel]);
+
+  function cancelEntry() {
+    cancel();
+    setEntry({ status: 'idle' });
+  }
+
+  const publicTable = data.preview.data?.visibility === 'public' && !data.preview.data.isGroup;
+  const disclosure = publicTable && data.preview.data?.correlatedEntry
+    && data.prefs.status === 'ready' && data.prefs.visibility === null;
+
   const slugOf = (roomId: string): string =>
     [...results, ...firstPage].find((room) => room.id === roomId)?.slug ?? roomId;
 
   /** The one way into a table: Sit down and Watch silently. */
   async function enter(roomId: string, watching: boolean): Promise<void> {
-    if (enteringRef.current) return;
-    enteringRef.current = true;
+    if (actionRef.current) return;
+    const action = {};
+    actionRef.current = action;
+    setVisibilityUnconfirmed(false);
     setEntry({ status: 'pending', intent: watching ? 'watch' : 'sit', roomId });
-    let entered = false;
     try {
-      entered = await onEnter(roomId, slugOf(roomId), watching);
-    } finally {
-      enteringRef.current = false;
-      if (!entered) {
-        setEntry({ status: 'error', roomId });
-        data.retry(); // the Preview may show why
+      if (!watching && disclosure) {
+        try {
+          await data.saveVisibility(visibility, data.prefs.visibilityRevision);
+        } catch (error) {
+          if (actionRef.current !== action) return;
+          if (error && typeof error === 'object' && 'code' in error && error.code === 'INVALID_STATE') throw error;
+          setVisibilityUnconfirmed(true);
+        }
       }
+      if (actionRef.current !== action) return;
+      const entered = await onEnter(roomId, slugOf(roomId), watching);
+      if (!entered && actionRef.current === action) {
+        setEntry({ status: 'error', roomId });
+        data.retry();
+      }
+    } catch (error) {
+      if (actionRef.current === action) {
+        setEntry({ status: 'error', roomId, message: errorText(error) });
+      }
+    } finally {
+      if (actionRef.current === action) actionRef.current = null;
+    }
+  }
+
+  async function leave(roomId: string): Promise<void> {
+    if (actionRef.current || !onLeaveCurrentTable) return;
+    const action = {};
+    actionRef.current = action;
+    setEntry({ status: 'pending', intent: 'leave', roomId });
+    try {
+      await onLeaveCurrentTable();
+      if (actionRef.current === action) {
+        setEntry({ status: 'idle' });
+        data.retry();
+      }
+    } finally {
+      if (actionRef.current === action) actionRef.current = null;
     }
   }
 
@@ -97,7 +155,13 @@ export function HallView({
   const locked = data.preview.status === 'unavailable' && data.preview.retryable === false;
   const refused =
     (entry.status === 'error' && entry.roomId === openRoomId) || join?.allowed === false;
-  const offerRoomPage = locked || (refused && join?.code !== 'ROOM_FULL');
+  const attemptCode = entry.status === 'error' && !entry.message ? entryErrorCode : undefined;
+  const blocked = [attemptCode, join?.code].some((code) =>
+    code === 'ROOM_FULL' || code === 'ALREADY_SEATED' || code === 'INVALID_STATE');
+  const offerRoomPage = locked || (refused && !blocked && !currentSession);
+  const actionState: HallActionState = entry.status !== 'error' ? entry
+    : attemptCode === 'ROOM_FULL' ? { status: 'last_seat_lost', roomId: entry.roomId! }
+    : { ...entry, code: attemptCode, message: entry.message || errorMessage || undefined };
 
   async function saveLook(next: AvatarAppearance): Promise<AvatarAppearance> {
     const saved = await data.saveLook(next);
@@ -114,20 +178,35 @@ export function HallView({
           friends={data.friends}
           prefs={data.prefs}
           preview={data.preview}
-          entry={entry.status === 'error' ? { ...entry, message: errorMessage } : entry}
+          entry={actionState}
+          entryControls={{
+            visibility: publicTable && data.prefs.status === 'ready' ? data.prefs.visibility : null,
+            choice: disclosure ? visibility : null,
+            onChoice: setVisibility,
+            onCancel: cancelEntry,
+            savingFailed: visibilityUnconfirmed,
+          }}
+          currentSession={currentSession}
+          onLeaveCurrentTable={() => { if (openRoomId) void leave(openRoomId); }}
           online={online}
           paused={editing}
           reducedMotion={false}
           openRoomId={openRoomId}
           onOpenRoom={(roomId) => {
+            if (roomId === openRoomId) return;
+            cancelEntry();
             setOpenRoomId(roomId);
-            setEntry((current) => (current.status === 'pending' ? current : { status: 'idle' }));
+            setVisibility('public');
+            setVisibilityUnconfirmed(false);
           }}
           onOpenRoomPage={offerRoomPage ? (roomId) => onOpenRoomPage(slugOf(roomId)) : undefined}
           panel={panel}
           onPanel={(next) => {
             setPanel(next);
-            if (next !== 'preview') setOpenRoomId(null);
+            if (next !== 'preview') {
+              cancelEntry();
+              setOpenRoomId(null);
+            }
           }}
           onSit={(roomId) => void enter(roomId, false)}
           onWatch={(roomId) => void enter(roomId, true)}
