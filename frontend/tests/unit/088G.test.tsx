@@ -159,6 +159,7 @@ beforeEach(() => {
   Object.values(spies).forEach((s) => s.mockReset());
   Element.prototype.hasPointerCapture ??= () => false;
   Element.prototype.scrollIntoView ??= () => {};
+  Element.prototype.setPointerCapture = () => {};
   (globalThis as { WebGLRenderingContext?: unknown }).WebGLRenderingContext = function FakeGL() {};
   vi.spyOn(performance, 'now').mockImplementation(() => now);
   vi.spyOn(HTMLCanvasElement.prototype, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 1024, 768));
@@ -178,7 +179,8 @@ afterEach(() => {
 
 const stage = () => screen.getByRole('application', { name: /3D reading hall/ });
 const canvas = () => stage().querySelector('canvas')!;
-const self = () => world.avatars[0].position;
+// The stage applies the look once ready, which replaces the avatar.
+const self = () => world.avatars[world.avatars.length - 1].position;
 const panels = () => spies.onPanel.mock.calls.filter(([p]) => p === 'preview').length;
 
 async function mount(over: Partial<HallStageProps> = {}) {
@@ -256,7 +258,7 @@ describe('088G: a tapped table is walked to, then previewed', () => {
 
   it.each([
     ['a movement key', () => fireEvent.keyDown(stage(), { code: 'KeyA', key: 'a' })],
-    ['a floor click', () => tapAt(1.5, -4, 0)],
+    ['a floor click', () => tapAt(3, -4, 0)],
     ['Escape on the stage', () => fireEvent.keyDown(stage(), { key: 'Escape' })],
     ['Escape elsewhere', () => fireEvent.keyDown(document.body, { key: 'Escape' })],
     ['context loss', () => fireEvent(canvas(), new Event('webglcontextlost', { cancelable: true }))],
