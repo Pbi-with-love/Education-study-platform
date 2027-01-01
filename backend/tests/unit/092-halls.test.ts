@@ -14,7 +14,7 @@ const place = (rooms: PlacementRoom[], tables: Table[] = [], configured = two) =
 const nothing = { remove: [], add: [] };
 
 test('one hall with every anchor of the wire schema', () => {
-  expect(halls).toEqual([{ hall: 'library', mapVersion: 1, anchors: anchorIdSchema.options }]);
+  expect(halls).toEqual([{ hall: 'library', mapVersion: 2, anchors: anchorIdSchema.options }]);
 });
 
 test('free tables go by latest study, then creation, then id, in anchor order, also to idle rooms', () => {

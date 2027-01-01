@@ -43,7 +43,7 @@ export function createRoomService({
   async function getRoomLobby(userId: string, query: RoomsQuery = { page: 1 }) {
     const live = await sessions.liveRooms();
     const preferred = query.sort === 'for_you' ? await identity.topicIds(userId) : [];
-    const visible = (await repo.publicRooms(live, query, preferred)).rows;
+    const visible = (await repo.publicRooms(userId, live, query, preferred)).rows;
     const history = (await repo.history(userId)).rows;
     const all = [...visible, ...history];
     const hydrate = await listed(all, live);
