@@ -603,8 +603,13 @@ export const HallOverlay: React.FC<HallOverlayProps> = ({
                 ref={tagRef}
                 data-hall-tag="true"
                 style={tagStyle}
+                // A tap anywhere on the tag opens it; on phones it has no button of its own.
+                onClick={(e) => {
+                  if ((e.target as HTMLElement).closest('button')) return;
+                  handlePreviewRequest(selectedTable.roomId, 'preview');
+                }}
                 className={cn(
-                  'group pointer-events-auto absolute z-10 max-w-xs rounded-2xl border border-line bg-surface-1 p-3 text-fg data-[compact=true]:flex data-[compact=true]:items-center data-[compact=true]:gap-3 data-[compact=true]:py-2',
+                  'group pointer-events-auto cursor-pointer absolute z-10 max-w-xs rounded-2xl border border-line bg-surface-1 p-3 text-fg data-[compact=true]:flex data-[compact=true]:items-center data-[compact=true]:gap-3 data-[compact=true]:py-2',
                   tagRef
                     ? ''
                     : isDesktop
