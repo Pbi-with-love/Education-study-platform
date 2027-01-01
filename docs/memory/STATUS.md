@@ -9,7 +9,7 @@
 ## Next in order
 1. 092: public placements and Friends locations, under the user decisions in HANDOFF. It is next and may start.
 2. 088D1 assembly (mounts the merged 088D1A/B/C parts) is being built by Sonnet in worktree `088d1d-fe-hall-in-explore`; it merges only after a live check with 092.
-3. 088D3A waits until the user has seen the performance of the first hall.
+3. 088D3A may start as soon as a builder is free (it waited only for performance numbers, which the user dropped).
 
 ## Integration status
 - The 2D call is integrated. The hall is not reachable in the app yet (088D1A/B/C parts merged; 088D1 assembly is being built). Public placements and Friends locations await 092.

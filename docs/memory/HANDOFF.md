@@ -7,13 +7,13 @@
 - 091 is merged (`bb9db4f6`, reviewed `67401c15`). 091 is completely merged; the backend suite is green except the flaky 082 live test (suite fixes `f255036a`: 1625/1626).
 - Worker worktrees come from the main repo, where `r1-foundation` is old. Use `--base-branch r3-step2-reviewed` after fast-forwarding it.
 - **User decisions, 2026-12-31:** 092 starts only after 091 is merged. 088D design and then 088D1 run in parallel with 091 on mocked 089 schemas; 088D1 merges only after a live check with 092. FE flow: Opus medium designs, Hydrogen medium builds, Opus medium reviews. Antigravity is out of quota: until the user says otherwise `claude-sonnet-5-6` builds FE and takes the fixes. Only the Blender designer runs at xhigh.
-- Halls (user, 2026-12-31): 4 in total, designed in `~/Documents/Anh_Tai/nexus-r3-halls/` by an Opus xhigh worker; the 3 new halls and the wider library are design only, for the user to approve; nothing of them enters the app until the first hall runs in the app, its performance is measured and the user says go. A room nobody studied in for 7 days gives its table back (goes into 092, with the read of placed rooms; settle there how a second hall fits the placement table).
+- Halls (user, 2026-12-31): 4 in total, designed in `~/Documents/Anh_Tai/nexus-r3-halls/` by an Opus xhigh worker; the 3 new halls and the wider library are design only, for the user to approve; nothing of them enters the app until the first hall works in the app and the user says go. No performance measuring (user, 2027-01-01): there is no device to measure on; the interface has to work. A room nobody studied in for 7 days gives its table back (goes into 092, with the read of placed rooms; settle there how a second hall fits the placement table).
 - 088D direction: the 2D view keeps every current Explore function, never the reduced 088C list. 3D is woven into existing Nexus functions for UX, not bolted on. Approved preview guides the look; pixel equality is not required. Existing Explore tests stay unedited. Switching views keeps search, filters, selected table and Quick study.
 
 ## Next in order
 1. 092: public placements and Friends locations, under the user decisions in HANDOFF. It is next and may start.
 2. 088D1 assembly (mounts the merged 088D1A/B/C parts) is being built by Sonnet in worktree `088d1d-fe-hall-in-explore`; it merges only after a live check with 092.
-3. 088D3A waits until the user has seen the performance of the first hall.
+3. 088D3A may start as soon as a builder is free (it waited only for performance numbers, which the user dropped).
 
 ## Operating rules
 - Follow `CLAUDE.md`. Serialize heavy commands with `HEAVY_ALONE=1 bash scripts/heavy.sh`. Use isolated local stores only.
