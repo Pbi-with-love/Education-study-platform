@@ -106,7 +106,7 @@ export function createContainer(config: typeof settings, stream?: DestinationStr
     },
     notify: (userIds, groupId) => emitToUsers(userIds, 'group:changed', { groupId }) });
   const rooms = createRoomsModule({
-    pool, logger, now: Date.now,
+    pool, logger, now: Date.now, hall, authenticateHall: identity.authenticateHall,
     hallChanged: { tables: hall.invalidateTables, room: async () => hall.invalidateTables() },
     media,
     identity,
@@ -129,6 +129,9 @@ export function createContainer(config: typeof settings, stream?: DestinationStr
       livePreview: (id, userId) => sessions.livePreview(id, userId),
       liveRooms: (tx) => sessions.liveRooms(tx),
       studyTimes: (ids, tx) => sessions.studyTimes(ids, tx),
+      seatedHolds: (ids, tx) => sessions.seatedHolds(ids, tx),
+      seatedRooms: (ids) => sessions.seatedRooms(ids),
+      readyHolds: () => sessions.readyHolds(),
       watching: (id, userId) => sessions.watching(id, userId),
     },
     announceClosed: (id, userId, closed) => sessions.announceClosed(id, userId, closed),
@@ -155,7 +158,7 @@ export function createContainer(config: typeof settings, stream?: DestinationStr
   });
   const notifications = createNotificationsModule({ pool, identity, groups, rooms, sessions, discussion, emitToUsers });
   const social = createSocialModule({ pool, identity, rooms, sessions, discussion, studyActivity: progress.sharedActivity,
-    visibleDesk: progress.visibleDesk });
+    visibleDesk: progress.visibleDesk, hall, authenticateHall: identity.authenticateHall, logger });
   const eventHandlers = mergeHandlers(progress.eventHandlers, notifications.eventHandlers);
   const ticker = createTicker(logger);
   ticker.add('timer', 1000, sessions.timer);
@@ -216,6 +219,8 @@ export function createContainer(config: typeof settings, stream?: DestinationStr
     publicShareRoutes: progress.publicShareRoutes,
     notificationRoutes: notifications.notificationRoutes,
     socialRoutes: social.routes,
+    roomHallRoutes: rooms.hallRoutes,
+    friendRoutes: social.hallRoutes,
     boardRoutes: discussion.boardRoutes,
     noteRoutes: discussion.noteRoutes,
     mediaRoutes: config.media && createMediaRoutes(createNoticeReader(config.media), media.checkRoom),

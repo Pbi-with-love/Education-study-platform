@@ -49,6 +49,14 @@ function methods(db: Database) {
       return db.query(`DELETE FROM user_follows WHERE follower_user_id=$1 AND followed_user_id=$2
         AND (removed_at IS NOT NULL)=$3`, [a,b,removed]);
     },
+    // Everybody followed by one of these who follows them back.
+    async mutual(ids: string[]) {
+      return (await db.query<{id: string}>(`
+        SELECT DISTINCT f.followed_user_id AS id FROM user_follows f
+        JOIN user_follows b ON b.follower_user_id=f.followed_user_id AND b.followed_user_id=f.follower_user_id
+          AND b.removed_at IS NULL
+        WHERE f.follower_user_id=ANY($1) AND f.removed_at IS NULL`, [ids])).rows.map(row => row.id);
+    },
     async edges(id: string) {
       return (await db.query<{id: string; outgoing: boolean}>(`
         SELECT followed_user_id AS id,true AS outgoing FROM user_follows

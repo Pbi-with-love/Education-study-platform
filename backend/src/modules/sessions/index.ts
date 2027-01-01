@@ -75,6 +75,8 @@ export function createSessionsModule({
     exportData: service.exportData,
     openRooms: service.openRooms,
     studyTimes: service.studyTimes,
+    seatedHolds: service.seatedHolds, seatedRooms: service.seatedRooms,
+    readyHolds: () => new Set(sockets.visible().flatMap(tab => tab.holdId ?? [])),
     longestPresent: service.longestPresent,
     roomRoutes: createHttp(service),
     entryRoutes: createEntryRoutes(service),

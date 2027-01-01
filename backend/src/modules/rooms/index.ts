@@ -12,12 +12,17 @@ import { createPreviewControl } from './services/preview.ts';
 import { createRoomAccount } from './services/account.ts';
 import { createPlacement } from './services/placement.ts';
 import { describeError, type Logger } from '../../platform/logger.ts';
+import { hallReads, type HallAuthenticate, type HallProjection } from '../../platform/hallRead.ts';
+import { createHallView } from './services/hall.ts';
+import { createHallRoutes } from './routes/hall.http.ts';
+import { createListed } from './services/view.ts';
 export { entryError, roomClosedError, type RoomView, type RoomSessions, type ClosedStays } from './services/service.ts';
 export function createRoomsModule({
-  pool, reportedContent, logger, now, hallChanged,
+  pool, reportedContent, logger, now, hallChanged, hall, authenticateHall,
   ...deps
 }: { pool: Pool; reportedContent: ReportedContent; logger: Logger; now: () => number;
   hallChanged: { tables: () => void; room: (roomId: string) => Promise<void> };
+  hall: HallProjection; authenticateHall: HallAuthenticate;
 } & Omit<Parameters<typeof createRoomService>[0], 'repo' | 'created'>) {
   const repo = createRoomRepository(pool);
   const placeTables = createPlacement({ repo, sessions: deps.sessions, now, changed: hallChanged.tables });
@@ -31,6 +36,8 @@ export function createRoomsModule({
     await hallChanged.room(roomId);
   }
   const service = createRoomService({ repo, ...deps, created });
+  const hallView = createHallView({ repo, sessions: deps.sessions, identity: deps.identity,
+    listed: createListed(deps) });
   const {
     lockRoom,
     memberRoles,
@@ -49,6 +56,8 @@ export function createRoomsModule({
   } = service;
   return {
     placeTables,
+    friendTables: hallView.friendTables,
+    hallRoutes: createHallRoutes(hallView, hall, hallReads(hall, authenticateHall, logger)),
     async listedTopicIds(ids: string[], tx?: Database) {
       const { rows } = await (tx ? repo.within(tx) : repo).listTopics(ids);
       return new Set(rows.map(row => row.id));

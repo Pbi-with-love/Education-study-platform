@@ -319,6 +319,7 @@ export interface MeResponse { ok: boolean; user: SessionUser; }
 export interface LogoutResponse { ok: boolean; message: string; }
 export interface RoomLobbyResponse { ok: boolean; publicRooms: Room[]; hasMore: boolean; history: Room[]; }
 
+export interface HallRoomsResponse { ok: true; rooms: Room[]; }
 export interface CreateRoomResponse { ok: boolean; room: Room; entry?: RoomEntry; }
 export interface CloseRoomResponse { ok: boolean; roomId: string; message: string; }
 export interface LeaveRoomResponse { ok: boolean; message: string; }

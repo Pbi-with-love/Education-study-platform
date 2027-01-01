@@ -1,4 +1,4 @@
-import type { RoomState, RoomPhase, PomodoroState, RoomEntry, ErrorCode } from '@nexus/contracts';
+import type { RoomState, RoomPhase, PomodoroState, RoomEntry, ErrorCode, SeatId } from '@nexus/contracts';
 import type { RoomRepository, RoomRow, LiveRooms } from '../repositories/repository.ts';
 import type { Database } from '../../../platform/db.ts';
 import type { Identity } from '../../identity/index.ts';
@@ -30,6 +30,11 @@ export type RoomSessions = {
   }>;
   liveRooms(tx?: Database): Promise<LiveRooms>;
   watching(roomId: string, userId: string): boolean;
+  /** Confirmed, unexpired stays in these rooms, in chair order. */
+  seatedHolds(roomIds: string[], tx: Database): Promise<{ holdId: string; roomId: string; userId: string; seatId: SeatId }[]>;
+  seatedRooms(userIds: string[]): Promise<string[]>;
+  /** Stays with a ready tab, as of now. */
+  readyHolds(): Set<string>;
   studyTimes(roomIds: string[], tx: Database): Promise<Map<string, Pick<PlacementRoom, 'lastStayAt' | 'live' | 'held'>>>;
 };
 export type RoomDeps = {
@@ -37,7 +42,7 @@ export type RoomDeps = {
   media?: Pick<MediaAccess, 'markModeration' | 'moderation' | 'markPreview' | 'previewPending' | 'userLeft'>;
   groups: Pick<Groups, 'members' | 'isMember' | 'lock' | 'group' | 'requireMember' | 'placesFor'>;
   hasPass?: (userId: string, roomId: string, tx?: Database) => Promise<boolean>;
-  identity: Pick<Identity, 'checkEntryAccount' | 'requireAccount' | 'publicProfiles' | 'topicIds'>;
+  identity: Pick<Identity, 'checkEntryAccount' | 'requireAccount' | 'publicProfiles' | 'publicNames' | 'topicIds'>;
   sessions: RoomSessions;
   announceClosed: (roomId: string, userId: string | null, closed: ClosedStays) => void;
   /** After a room was made: hand out tables, then tell the hall. */

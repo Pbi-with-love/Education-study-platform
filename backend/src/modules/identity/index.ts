@@ -60,6 +60,10 @@ export function createIdentityModule({
       if (!row) throw new AppError('UNAUTHENTICATED');
       assertUsable(row);
     },
+    async publicNames(ids: string[], tx?: Database) {
+      const rows = await (tx ? repo.within(tx) : repo).publicNames(ids);
+      return new Map(rows.map(row => [row.user_id, row.display_name]));
+    },
     async suspendedIds(ids: string[], tx?: Database) {
       const rows = await (tx ? repo.within(tx) : repo).suspendedIds(ids);
       return new Set(rows.map(row => row.id));

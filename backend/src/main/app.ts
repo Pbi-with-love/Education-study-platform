@@ -22,7 +22,7 @@ export function createApp({
   boardRoutes,
   noteRoutes,
   postRoutes,
-  socialRoutes,
+  socialRoutes, roomHallRoutes, friendRoutes,
   mediaRoutes,
 }: {
   logger: import('../platform/logger.ts').Logger;
@@ -46,6 +46,8 @@ export function createApp({
   noteRoutes: Router;
   postRoutes: Router;
   socialRoutes: Router;
+  roomHallRoutes: Router;
+  friendRoutes: Router;
   mediaRoutes?: Router;
 }) {
   const app = express();
@@ -94,6 +96,7 @@ export function createApp({
   if (mediaRoutes) app.use('/api/media', mount, mediaRoutes);
   app.use('/api/reports', mount, authenticate, json, reportRoutes);
   app.use('/api/invites', mount, authenticate, json, inviteRoutes);
+  app.use('/api/rooms', mount, roomHallRoutes);
   app.use('/api/rooms', mount, authenticate, json, ...roomRoutes);
   app.use('/api/library/entries', mount, (_req, res, next) => {
     res.set('Cache-Control', 'private, no-store');
@@ -108,6 +111,7 @@ export function createApp({
   app.use('/api/board', mount, authenticate, json, boardRoutes);
   app.use('/api/notes', mount, authenticate, json, noteRoutes);
   app.use('/api/posts', mount, authenticate, json, postRoutes);
+  app.use('/api/social', mount, friendRoutes);
   app.use('/api/social', mount, authenticate, json, socialRoutes);
 
   app.use(errorHandler(logger));

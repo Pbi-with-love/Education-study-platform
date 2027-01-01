@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import type { MediaAccess } from '../../media/index.ts';
 import { admissionError, createAdmission } from './admission.ts';
-import { asEntry } from '../repositories/seats.ts';
+import { asEntry, seatId } from '../repositories/seats.ts';
 import { AppError } from '../../../platform/appError.ts';
 import { describeError, type Logger } from '../../../platform/logger.ts';
 import { controllerOf, stateOf } from '../policies/policy.ts';
@@ -508,6 +508,10 @@ export function createSessionService({
     return new Map(rows.map(row => [row.room_id,
       { lastStayAt: row.last_stay?.getTime() ?? null, live: row.live, held: row.held }]));
   }
+  async function seatedHolds(roomIds: string[], tx: Database) {
+    return (await repo.within(tx).confirmedHolds(roomIds)).map(row =>
+      ({ holdId: row.id, roomId: row.room_id, userId: row.user_id, seatId: seatId(row.seat_number) }));
+  }
   const openStaySince = async (userId: string) => (await repo.openStaySince(userId)).rows[0].since;
   async function openRooms(userId: string, tx: Database) {
     return (await repo.within(tx).openRooms(userId)).rows.map(row => row.room_id);
@@ -542,7 +546,8 @@ export function createSessionService({
     studyTotals,
     openStaySince,
     sessionUserIds,
-    openRooms, longestPresent, exportData, studyTimes,
+    openRooms, longestPresent, exportData, studyTimes, seatedHolds,
+    seatedRooms: (userIds: string[]) => repo.confirmedRooms(userIds),
   };
 }
 export type SessionService = ReturnType<typeof createSessionService>;

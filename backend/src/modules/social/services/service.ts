@@ -13,7 +13,7 @@ type StudyRow = {userId: string; id: string; at: string; roomId: string; studyMi
   focusMinutes: number; code: string; name: string; rarity: string};
 export type Ports = {
   identity: Pick<Identity, 'publicProfiles' | 'suspendedIds' | 'checkEntryAccount' | 'setSuggested' | 'matchProfiles' | 'matchCandidates'>;
-  rooms: Pick<Rooms, 'primaryTopics' | 'topicsByIds' | 'publicRoomIds' | 'reportConnections'>;
+  rooms: Pick<Rooms, 'primaryTopics' | 'topicsByIds' | 'publicRoomIds' | 'reportConnections' | 'friendTables'>;
   sessions: Pick<Sessions, 'reachedGoals' | 'liveSessionIds' | 'studyDayParts' | 'completedFocus'>;
   discussion: Pick<Discussion, 'publicNotesBy'>;
   visibleDesk: (userId: string) => Promise<Slots | null>;
