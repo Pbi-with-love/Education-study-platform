@@ -10,7 +10,8 @@ export function createMembers({
   sessions,
   authorize,
   media,
-}: Pick<RoomDeps, 'repo' | 'identity' | 'sessions' | 'media'> & { authorize: ReturnType<typeof createEntry>['authorize'] }) {
+  banChanged,
+}: Pick<RoomDeps, 'repo' | 'identity' | 'sessions' | 'media' | 'banChanged'> & { authorize: ReturnType<typeof createEntry>['authorize'] }) {
   function createInvite(userId: string, roomId: string) {
     return repo.transaction(async (client) => {
       await authorize(client, roomId, userId);
@@ -69,6 +70,7 @@ export function createMembers({
       const closed = removal ? await sessions.closeAttendance(roomId, userId, tx) : undefined;
       return { member: { userId, role, status }, closed, changed: target.role !== role };
     });
+    if (command === 'ban' || command === 'unban') banChanged?.(userId);
     if (closed) {
       const confirmed = media?.moderation(roomId, userId);
       sessions.removeSockets(roomId, userId, command === 'kick' ? 'kicked' : 'banned', closed);

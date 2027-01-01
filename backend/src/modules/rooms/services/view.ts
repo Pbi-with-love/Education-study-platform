@@ -47,6 +47,8 @@ export type RoomDeps = {
   announceClosed: (roomId: string, userId: string | null, closed: ClosedStays) => void;
   /** After a room was made: hand out tables, then tell the hall. */
   created?: (roomId: string) => Promise<void>;
+  previewChanged?: (roomId: string) => Promise<void>;
+  banChanged?: (userId: string) => void;
 };
 // A room whose host deleted their account has none.
 export const nameHost = (hostId: string | null, profile?: { displayName: string | null }) =>

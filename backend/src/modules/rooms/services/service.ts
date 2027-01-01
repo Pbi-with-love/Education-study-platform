@@ -32,11 +32,12 @@ export function createRoomService({
   announceClosed,
   groups,
   created,
+  banChanged,
 }: RoomDeps) {
   const listed = createListed({ identity });
   const { entrant, decideEntry, admitMember, authorize, readAccess, recheckSocketMember,
     requireSocketMember } = createEntry({ repo, hasPass, identity, groups, sessions });
-  const { createInvite, revokeInvite, getAccess, changeMember } = createMembers({ repo, identity, sessions, authorize, media });
+  const { createInvite, revokeInvite, getAccess, changeMember } = createMembers({ repo, identity, sessions, authorize, media, banChanged });
   const { archiveRoom, showGroupRoom, openGroupRoom, groupRoom } =
     createGroupRooms({ repo, sessions, groups, announceClosed, listed });
   async function getRoomLobby(userId: string, query: RoomsQuery = { page: 1 }) {

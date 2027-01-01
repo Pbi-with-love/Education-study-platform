@@ -19,11 +19,12 @@ export function createIdentityModule({
   ensureRedis,
   activeTopics = async () => new Map(),
   account = {},
-  hallVersions, appearanceChanged,
+  hallVersions, appearanceChanged, renamed,
 }: {
   account?: AccountPorts;
   hallVersions?: HallPreferenceVersions;
   appearanceChanged?: (userId: string, tx: Database) => Promise<(() => void) | undefined>;
+  renamed?: (userId: string) => Promise<void>;
   pool: Pool; logger?: import('../../platform/logger.ts').Logger;
   activeTopics?: ActiveTopics;
   config: typeof settings;
@@ -32,7 +33,7 @@ export function createIdentityModule({
   const repo = createAuthRepository(pool);
   const passwords = createPasswords(logger);
   const auth = createAuthService({ logger, repo, tokens: createTokens({ config, ensureRedis }), passwords });
-  const profile = createProfileService(repo);
+  const profile = createProfileService(repo, renamed);
   const onboarding = createOnboardingService(repo, activeTopics);
   const accounts = createAccountService({ repo, passwords, logger, ...account });
   const hallPreferences = hallVersions && createHallPreferences(repo, hallVersions, logger, appearanceChanged);

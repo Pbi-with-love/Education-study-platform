@@ -15,7 +15,7 @@ export function validTimeZone(zone: string | null) {
     return 'UTC';
   }
 }
-export function createProfileService(repo: AuthRepository) {
+export function createProfileService(repo: AuthRepository, renamed?: (userId: string) => Promise<void>) {
   async function publicProfiles(ids: string[], tx?: Database) {
     const profiles = new Map<string, PublicProfile>();
     if (!ids.length) return profiles;
@@ -63,6 +63,7 @@ export function createProfileService(repo: AuthRepository) {
     const update = (client: Pick<AuthRepository, 'update'>) =>
       client.update(displayName || null, bio || null, headline || null, username || null, userId);
 
+    const before = displayName ? (await publicProfiles([userId])).get(userId)?.displayName : undefined;
     let result;
     try {
       result = username === undefined ? await update(repo) : await repo.transaction(update);
@@ -76,6 +77,7 @@ export function createProfileService(repo: AuthRepository) {
     }
 
     const row = result.rows[0];
+    if (displayName && row.display_name !== before) await renamed?.(userId);
     return {
       ok: true,
       user: {

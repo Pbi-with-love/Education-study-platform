@@ -21,9 +21,9 @@ export function createRoomsModule({
   pool, reportedContent, logger, now, hallChanged, hall, authenticateHall,
   ...deps
 }: { pool: Pool; reportedContent: ReportedContent; logger: Logger; now: () => number;
-  hallChanged: { tables: () => void; room: (roomId: string) => Promise<void> };
+  hallChanged: { tables: () => void; room: (roomId: string) => Promise<void>; banChanged: (userId: string) => void };
   hall: HallProjection; authenticateHall: HallAuthenticate;
-} & Omit<Parameters<typeof createRoomService>[0], 'repo' | 'created'>) {
+} & Omit<Parameters<typeof createRoomService>[0], 'repo' | 'created' | 'banChanged' | 'previewChanged'>) {
   const repo = createRoomRepository(pool);
   const placeTables = createPlacement({ repo, sessions: deps.sessions, now, changed: hallChanged.tables });
   // A room is made whether or not its table could be handed out: the job tries again.
@@ -35,7 +35,7 @@ export function createRoomsModule({
     }
     await hallChanged.room(roomId);
   }
-  const service = createRoomService({ repo, ...deps, created });
+  const service = createRoomService({ repo, ...deps, created, banChanged: hallChanged.banChanged });
   const hallView = createHallView({ repo, sessions: deps.sessions, identity: deps.identity,
     listed: createListed(deps) });
   const {
@@ -56,6 +56,11 @@ export function createRoomsModule({
   } = service;
   return {
     placeTables,
+    async publicRoom(roomId: string) {
+      const room = (await repo.findRoom(roomId)).rows[0];
+      return room && room.visibility === 'public' && !room.group_id
+        ? { preview: room.preview_enabled !== false } : undefined;
+    },
     friendTables: hallView.friendTables,
     hallRoutes: createHallRoutes(hallView, hall, hallReads(hall, authenticateHall, logger)),
     async listedTopicIds(ids: string[], tx?: Database) {
@@ -68,7 +73,7 @@ export function createRoomsModule({
     reportConnections(userId: string, tx?: Database, only?: string[] | null) {
       return (tx ? repo.within(tx) : repo).reportConnections(userId,only);
     },
-    previewControl: createPreviewControl({ repo, ...deps }),
+    previewControl: createPreviewControl({ repo, ...deps, previewChanged: hallChanged.room }),
     mentionable: service.mentionable,
     async bannedAmong(roomId: string, userIds: string[], tx: Database) {
       const { rows } = await repo.within(tx).mentionCandidates(roomId, userIds);
