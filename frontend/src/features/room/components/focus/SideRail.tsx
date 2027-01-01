@@ -5,6 +5,7 @@ type RailTab = 'chat' | 'questions';
 
 interface SideRailProps {
   openQuestionCount: number;
+  unreadChat?: boolean;
   panelId: string;
   onOpen: (tab: RailTab) => void;
   buttonRef: (tab: RailTab, element: HTMLButtonElement | null) => void;
@@ -18,6 +19,7 @@ const ITEMS = [
 /** The folded right column, lg and up. Phones use MobileNav instead. */
 export const SideRail: React.FC<SideRailProps> = ({
   openQuestionCount,
+  unreadChat,
   panelId,
   onOpen,
   buttonRef,
@@ -39,6 +41,12 @@ export const SideRail: React.FC<SideRailProps> = ({
       >
         <Icon size={20} aria-hidden="true" />
         <span>{label}</span>
+        {tab === 'chat' && unreadChat && (
+          <>
+            <span className="size-2 shrink-0 rounded-full bg-primary" aria-hidden="true" />
+            <span className="sr-only">, unread messages</span>
+          </>
+        )}
         {tab === 'questions' && openQuestionCount > 0 && (
           <span className="tabular-nums text-primary">{openQuestionCount}</span>
         )}

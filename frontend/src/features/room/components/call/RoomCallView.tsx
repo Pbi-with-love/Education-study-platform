@@ -185,6 +185,7 @@ export const RoomCallView: React.FC<RoomCallViewProps> = ({
   disabledControls,
   studyArea,
   stage,
+  unreadChat = false,
   extraMoreItems,
   callbacks,
   layout = 'auto',
@@ -394,6 +395,13 @@ export const RoomCallView: React.FC<RoomCallViewProps> = ({
     </Button>
   );
 
+  const unreadMark = unreadChat && (
+    <>
+      <span className="size-2 shrink-0 rounded-full bg-primary" aria-hidden="true" />
+      <span className="sr-only">, unread messages</span>
+    </>
+  );
+
   const progressPercent = timer ? getClampedProgressPercent(timer.progress) : null;
   const hasAlert =
     call.status === 'error' ||
@@ -547,6 +555,7 @@ export const RoomCallView: React.FC<RoomCallViewProps> = ({
             >
               <MessageSquare size={16} aria-hidden="true" />
               Chat
+              {unreadMark}
             </Button>
           )}
 
@@ -874,6 +883,7 @@ export const RoomCallView: React.FC<RoomCallViewProps> = ({
           >
             <MessageSquare size={16} aria-hidden="true" />
             <span className="truncate max-w-full">Chat</span>
+            {unreadMark}
           </button>
 
           {renderMoreDropdown(
