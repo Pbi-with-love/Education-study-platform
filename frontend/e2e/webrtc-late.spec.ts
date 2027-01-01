@@ -11,18 +11,6 @@ import {
   fixtureUser,
 } from '../tests/helpers/fixtures';
 
-// A viewer never gets a media permission, so Chromium hides its local address behind mDNS and
-// two pages may not connect. This list replaces the one in the config, so it repeats its flags.
-test.use({
-  launchOptions: {
-    args: [
-      '--use-fake-ui-for-media-stream',
-      '--use-fake-device-for-media-stream',
-      '--disable-features=WebRtcHideLocalIpsWithMdns',
-    ],
-  },
-});
-
 type User = typeof fixtureUser;
 interface Tab {
   sid: string;
@@ -172,9 +160,19 @@ async function openTab(browser: Browser, relay: Relay, user: User, { silent = fa
   return page;
 }
 
+async function joinVideo(page: Page) {
+  await page.getByRole('button', { name: 'Join video', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Leave call', exact: true })).toBeVisible();
+}
+
+async function shareCamera(page: Page) {
+  await page.getByRole('button', { name: 'Cam off', exact: true }).click();
+  await page.getByRole('button', { name: 'Share camera', exact: true }).click();
+}
+
 const frames = (page: Page, name: string) =>
   page
-    .locator('[data-slot="video-tile"]', { hasText: name })
+    .locator('[data-slot="call-video-tile"]', { hasText: name })
     .locator('video')
     .evaluate((video: HTMLVideoElement) => video.getVideoPlaybackQuality().totalVideoFrames);
 
@@ -191,7 +189,8 @@ test.describe('Spec 028: media added after joining, between real pages', () => {
     const maya = await openTab(browser, relay, fixtureOtherUser);
     const viewer = await openTab(browser, relay, fixtureUser, { silent: true });
 
-    await alex.getByRole('button', { name: /^Turn camera on/i }).click();
+    for (const page of [alex, maya, viewer]) await joinVideo(page);
+    await shareCamera(alex);
 
     await expectFrames(maya, fixtureUser.displayName);
     await expectFrames(viewer, fixtureUser.displayName);
@@ -203,8 +202,10 @@ test.describe('Spec 028: media added after joining, between real pages', () => {
     test.setTimeout(120_000);
     const relay = createRelay();
     const maya = await openTab(browser, relay, fixtureOtherUser);
-    await maya.getByRole('button', { name: /^Turn camera on/i }).click();
+    await joinVideo(maya);
+    await shareCamera(maya);
     const older = await openTab(browser, relay, fixtureUser);
+    await joinVideo(older);
     const newer = await openTab(browser, relay, fixtureUser);
     await expect(older.getByText('Sound, mic and camera work in your other tab.')).toBeVisible();
     await expectFrames(older, fixtureOtherUser.displayName);
