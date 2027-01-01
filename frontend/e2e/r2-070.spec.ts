@@ -87,9 +87,12 @@ test.describe('Spec 070: Collapsible people sidebar on desktop', () => {
 
     // Call & moderation controls stay reachable
     await expect(page.getByRole('button', { name: 'Mic off', exact: true })).toBeVisible();
-    await roomMoreButton(page).click();
+    const more = roomMoreButton(page);
+    await more.click();
     await expect(page.getByRole('menuitem', { name: 'Manage room', exact: true })).toBeVisible();
     await page.keyboard.press('Escape');
+    await expect(page.getByRole('menu')).toBeHidden();
+    await expect(more).toBeFocused();
     await assertClean(page, '1440 people collapsed');
 
     // Restore via keyboard Space and confirm drafts preserved
