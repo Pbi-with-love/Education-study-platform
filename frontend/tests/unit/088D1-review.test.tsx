@@ -45,7 +45,8 @@ describe('088D1 review faults', () => {
     );
     const view = render(tree(false));
     act(() => {
-      pool.all[0].disconnect();
+      pool.all[0].connected = false;
+      pool.all[0].trigger('disconnect', 'transport close');
     });
     view.rerender(tree(true));
     expect(latest.friends.status).toBe('error');
