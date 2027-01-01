@@ -67,7 +67,7 @@ async function installSeatedSocket(page: Page) {
         serverTime: Date.now(),
         isLurker: Boolean(payload.lurk),
         seating: payload.lurk ? null : seating,
-        timer: { status: 'running', cycleType: 'focus', roomId: room.id, endsAt: Date.now() + 1_500_000, remainingMs: 1_500_000 },
+        timer: { status: 'running', cycleType: 'short_break', roomId: room.id, endsAt: Date.now() + 1_500_000, remainingMs: 1_500_000 },
         participants: [
           { ...fixtureSelfLiveParticipant, socketId: 'e2e-ns' },
           fixtureOtherLiveParticipant,
@@ -119,7 +119,7 @@ async function joinFromHall(page: Page) {
 const stage = (page: Page) => page.getByRole('img', { name: 'Your table in 3D' });
 const ready = (page: Page) => expect(stage(page)).toHaveAttribute('data-phase', 'ready', { timeout: 20_000 });
 const leave = (page: Page) => page.getByRole('button', { name: 'Leave room' });
-const draft = (page: Page) => page.locator('#room-side-panel').getByRole('textbox').first();
+const draft = (page: Page) => page.getByLabel('Chat message', { exact: true });
 
 async function shot(page: Page, name: string, width: number, height: number) {
   await waitForFiniteAnimations(page);
@@ -151,7 +151,7 @@ for (const [width, height] of sizes) {
       if (pass === 0) await shot(page, '2d', width, height);
       await page.getByRole('button', { name: 'Switch to 3D view' }).click();
       await ready(page);
-      await expect(page.locator('main canvas')).toHaveCount(1);
+      await expect(page.locator('canvas')).toHaveCount(1);
     }
     await expect(draft(page)).toHaveValue('half a thought');
     await expect(page.getByText(/^2[45]:\d\d$/).first()).toBeVisible();
