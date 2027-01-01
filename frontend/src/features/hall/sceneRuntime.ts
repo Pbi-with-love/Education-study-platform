@@ -637,7 +637,7 @@ export async function createHallRuntime(options: CreateHallRuntimeOptions): Prom
     scene.add(localAvatar.root);
     world.setLiveShadow?.(localAvatar.mesh);
 
-    contactsMesh = createContactShadow(28);
+    contactsMesh = createContactShadow(1);
     scene.add(contactsMesh);
 
     halosMesh = createLampHalos(places.lamps, 1.5, 0.5);
@@ -945,17 +945,6 @@ export async function createHallRuntime(options: CreateHallRuntimeOptions): Prom
           localAvatar.root.position.z,
         );
       contactsMesh.setMatrixAt(0, contactMatrix);
-      let contactCount = 1;
-      for (const { avatar: s } of seatedPeople.values()) {
-        if (contactCount >= contactsMesh.instanceMatrix.count) break;
-        if (!s.root.visible) continue;
-        contactMatrix
-          .makeScale(0.56, 1, 0.56)
-          .setPosition(s.root.position.x, s.root.position.y + 0.004, s.root.position.z);
-        contactsMesh.setMatrixAt(contactCount, contactMatrix);
-        contactCount += 1;
-      }
-      contactsMesh.count = contactCount;
       contactsMesh.instanceMatrix.needsUpdate = true;
 
       const targetCam = computeFollowCamera(
