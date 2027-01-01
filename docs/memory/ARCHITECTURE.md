@@ -15,7 +15,7 @@ Migration 0033 makes open attendance (`session_participants`, owned by sessions)
 
 ## R3 seated table scene (088D3A)
 
-`features/hall/table/HallTableScene` loads its Three.js runtime on mount and uses the hall's existing world and avatar loaders. It reconciles visible avatars from `RoomSeating` in the same renderer. 088D3 will attach it to the live room.
+`features/hall/table/HallTableScene` loads its Three.js runtime on mount and uses the hall's existing world and avatar loaders. It reconciles visible avatars from `RoomSeating` in the same renderer. In the live room (088D3), `pages/StudyRoom.tsx` mounts it through `features/room/components/SeatedStage.tsx` (rules in `stageRules.ts`, table anchor from `hall-integration/state/useTableAnchor.ts`), with a toggle between 2D and 3D.
 
 ## R3 hall discovery (088D1)
 
