@@ -5,7 +5,7 @@ import {
   fixtureSnapshot,
   fixtureUser,
 } from '../tests/helpers/fixtures';
-import { joinFromLobby } from './helpers/entry';
+import { joinFromLobby, leaveRoomButton } from './helpers/entry';
 import { installMockApi } from './helpers/mock-api';
 
 type StudyAvailability = 'focusing' | 'available' | 'need_help' | 'break' | 'away';
@@ -188,7 +188,7 @@ test.describe('Spec 063: study presence E2E', () => {
     await page.getByRole('button', { name: /Study Room/i }).first().click();
     await expect(page.getByText('Open study rooms')).toBeVisible();
     await joinFromLobby(page);
-    await expect(page.getByRole('button', { name: /^Leave$/i })).toBeVisible();
+    await expect(leaveRoomButton(page)).toBeVisible();
 
     // No forced prompt; legacy status falls back to Focusing with no inferred Coding activity
     await expect(page.getByRole('dialog')).toHaveCount(0);

@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import type { Question } from '@nexus/contracts';
-import { joinFromLobby } from './helpers/entry';
+import { joinFromLobby, leaveRoomButton, roomViews } from './helpers/entry';
 import { installFakeSocketIo } from './helpers/fake-socket-io';
 import { installMockApi } from './helpers/mock-api';
 import { fixtureOtherUser } from '../tests/helpers/fixtures';
@@ -29,7 +29,7 @@ async function loginAndEnterRoom(page: Page) {
   await expect(page.getByText('Explore the Network')).toBeVisible();
   await page.getByRole('button', { name: /Study Room/i }).first().click();
   await joinFromLobby(page);
-  await expect(page.getByRole('button', { name: /^Leave$/i })).toBeVisible();
+  await expect(leaveRoomButton(page)).toBeVisible();
 }
 
 const chatList = (page: Page) => page.locator('aside:has-text("Live Chat") .overflow-y-auto');
@@ -46,7 +46,7 @@ test.describe('Spec 027b leftovers', () => {
       const socket = await installFakeSocketIo(page, { messages: messages(30) });
       await installMockApi(page);
       await loginAndEnterRoom(page);
-      if (viewport.width < 1024) await page.getByRole('button', { name: /^Chat$/i }).click();
+      if (viewport.width < 1024) await roomViews(page).getByRole('button', { name: 'Chat', exact: true }).click();
       await expect(page.getByText('Init message 30', { exact: true })).toBeInViewport();
 
       socket.setChatAckMode('refuse', { code: 'RATE_LIMITED', message: 'Too many messages.' });

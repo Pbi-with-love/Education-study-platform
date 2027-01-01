@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { joinFromLobby } from './helpers/entry';
+import { joinFromLobby, leaveRoomButton, roomMoreButton } from './helpers/entry';
 import { installFakeSocketIo } from './helpers/fake-socket-io';
 import { installMockApi } from './helpers/mock-api';
 import { E2E_ORIGIN } from './helpers/origin';
@@ -145,7 +145,7 @@ async function loginAndEnterLongRoom(page: Page) {
   await page.goto('/rooms');
   await expect(page.getByText(LONG_TITLE)).toBeVisible();
   await joinFromLobby(page);
-  await expect(page.getByRole('button', { name: /^Leave$/i })).toBeVisible();
+  await expect(leaveRoomButton(page)).toBeVisible();
 }
 
 async function assertUnobstructedTargets(
@@ -182,7 +182,7 @@ async function assertUnobstructedTargets(
 }
 
 test.describe('Spec 081: Narrow-width pointer hit-testing and unobstructed controls', () => {
-  test('320px host genuine pointer cancel hits Cancel Pomodoro (not Unmute microphone), emits one cancel, leaves mic unchanged with zero media acquisition, and preserves 072 timer flow', async ({
+  test('320px host genuine pointer cancel hits Cancel Pomodoro (not Mic off), emits one cancel, leaves mic unchanged with zero media acquisition, and preserves 072 timer flow', async ({
     page,
   }) => {
     await page.setViewportSize({ width: 320, height: 667 });
@@ -206,28 +206,33 @@ test.describe('Spec 081: Narrow-width pointer hit-testing and unobstructed contr
 
     const pauseBtn = page.getByRole('button', { name: 'Pause Pomodoro' });
     const cancelBtn = page.getByRole('button', { name: 'Cancel Pomodoro' });
-    const micBtn = page.getByRole('button', { name: 'Unmute microphone' });
-    const camBtn = page.getByRole('button', { name: 'Turn camera on' });
-    const closeBtn = page.getByRole('button', { name: /^Close$/i });
-    const menuBtn = page.getByRole('button', { name: /^Room menu$/i });
-    const leaveBtn = page.getByRole('button', { name: /^Leave$/i });
+    const micBtn = page.getByRole('button', { name: 'Mic off', exact: true });
+    const camBtn = page.getByRole('button', { name: 'Cam off', exact: true });
+    const leaveBtn = leaveRoomButton(page);
 
     await assertUnobstructedTargets(
       page,
       [
         { name: 'Pause Pomodoro', locator: pauseBtn },
         { name: 'Cancel Pomodoro', locator: cancelBtn },
-        { name: 'Unmute microphone', locator: micBtn },
-        { name: 'Turn camera on', locator: camBtn },
-        { name: 'Close', locator: closeBtn },
-        { name: 'Room menu', locator: menuBtn },
+        { name: 'Mic off', locator: micBtn },
+        { name: 'Cam off', locator: camBtn },
+        { name: 'More', locator: roomMoreButton(page) },
         { name: 'Leave', locator: leaveBtn },
       ],
       '320 host active timer',
     );
+    await roomMoreButton(page).click();
+    await assertUnobstructedTargets(
+      page,
+      [{ name: 'Close room', locator: page.getByRole('menuitem', { name: 'Close room', exact: true }) }],
+      '320 host room menu',
+    );
+    await page.keyboard.press('Escape');
+
 
     const cancelCountBefore = await getSentEventCount(page, 'pomodoro:cancel');
-    const mediaEventsBefore = await getSentEventCount(page, 'participant:media');
+    const mediaEventsBefore = await getSentEventCount(page, 'media:source');
     const gumBefore = await getGumCallCount(page);
 
     // Genuine pointer click without force
@@ -235,11 +240,11 @@ test.describe('Spec 081: Narrow-width pointer hit-testing and unobstructed contr
 
     await expect(page.getByRole('button', { name: 'Start Pomodoro' })).toBeVisible();
     await expect(cancelBtn).toHaveCount(0);
-    await expect(page.getByRole('button', { name: 'Unmute microphone' })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Mute microphone', exact: true })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Mic off', exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Mic on', exact: true })).toHaveCount(0);
 
     expect(await getSentEventCount(page, 'pomodoro:cancel')).toBe(cancelCountBefore + 1);
-    expect(await getSentEventCount(page, 'participant:media')).toBe(mediaEventsBefore);
+    expect(await getSentEventCount(page, 'media:source')).toBe(mediaEventsBefore);
     expect(await getGumCallCount(page)).toBe(gumBefore);
 
     await assertClean(page, '320 host after genuine cancel');
@@ -284,21 +289,28 @@ test.describe('Spec 081: Narrow-width pointer hit-testing and unobstructed contr
       [
         { name: 'Pause Pomodoro', locator: page.getByRole('button', { name: 'Pause Pomodoro' }) },
         { name: 'Cancel Pomodoro', locator: page.getByRole('button', { name: 'Cancel Pomodoro' }) },
-        { name: 'Unmute microphone', locator: page.getByRole('button', { name: 'Unmute microphone' }) },
-        { name: 'Turn camera on', locator: page.getByRole('button', { name: 'Turn camera on' }) },
-        { name: 'Close', locator: page.getByRole('button', { name: /^Close$/i }) },
-        { name: 'Room menu', locator: page.getByRole('button', { name: /^Room menu$/i }) },
-        { name: 'Leave', locator: page.getByRole('button', { name: /^Leave$/i }) },
+        { name: 'Mic off', locator: page.getByRole('button', { name: 'Mic off', exact: true }) },
+        { name: 'Cam off', locator: page.getByRole('button', { name: 'Cam off', exact: true }) },
+        { name: 'More', locator: roomMoreButton(page) },
+        { name: 'Leave', locator: leaveRoomButton(page) },
       ],
       '375 host active timer',
     );
+    await roomMoreButton(page).click();
+    await assertUnobstructedTargets(
+      page,
+      [{ name: 'Close room', locator: page.getByRole('menuitem', { name: 'Close room', exact: true }) }],
+      '375 host room menu',
+    );
+    await page.keyboard.press('Escape');
+
     await assertClean(page, '375 host active timer');
 
     // Genuine cancel at 375px leaves mic untouched
     const gumBefore = await getGumCallCount(page);
     await page.getByRole('button', { name: 'Cancel Pomodoro' }).click();
     await expect(page.getByRole('button', { name: 'Start Pomodoro' })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Unmute microphone' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Mic off', exact: true })).toBeVisible();
     expect(await getGumCallCount(page)).toBe(gumBefore);
 
     // Desktop 1024x768 and 1440x900 stay compact <= 136px

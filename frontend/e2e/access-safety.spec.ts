@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
+import { openManageRoom, roomViews } from './helpers/entry';
 import { installFakeSocketIo } from './helpers/fake-socket-io';
 import { installMockApi } from './helpers/mock-api';
 
@@ -69,24 +70,15 @@ test.describe('Spec 029: room access, invites, roles, delete and report', () => 
 
       // Check header height at 1440 and 1024
       if (width >= 1024) {
-        const headerHeight = await page.evaluate(() => {
-          const leaveBtn = Array.from(document.querySelectorAll('button')).find(
-            (b) => b.textContent?.trim() === 'Leave',
-          );
-          const header = leaveBtn?.closest('.border-b')?.parentElement;
-          return header ? header.getBoundingClientRect().height : 0;
-        });
+        const headerHeight = await page
+          .getByRole('heading', { name: 'Private Graph Sprint', exact: true })
+          .evaluate((el) => el.closest('header')?.getBoundingClientRect().height ?? 0);
         expect(headerHeight).toBeGreaterThan(0);
         expect(headerHeight).toBeLessThanOrEqual(136);
       }
 
-      // Open Manage room (directly at 1440, via Room menu below 1280)
-      if (width >= 1280) {
-        await page.getByRole('button', { name: 'Manage room' }).click();
-      } else {
-        await page.getByRole('button', { name: 'Room menu' }).click();
-        await page.getByRole('menuitem', { name: 'Manage room' }).click();
-      }
+      // Open Manage room from the room controls
+      await openManageRoom(page);
 
       const manageDialog = page.getByRole('dialog', { name: 'Manage room' });
       await expect(manageDialog).toBeVisible();
@@ -105,7 +97,7 @@ test.describe('Spec 029: room access, invites, roles, delete and report', () => 
 
       // Open Report dialog on a chat message
       if (width < 1024) {
-        await page.getByRole('button', { name: /^Chat$/i }).click();
+        await roomViews(page).getByRole('button', { name: 'Chat', exact: true }).click();
       }
       const msgMenu = page.getByRole('button', { name: /Actions for message from/i }).first();
       await msgMenu.click();

@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
-import { joinFromLobby } from './helpers/entry';
+import { joinFromLobby, leaveRoomButton } from './helpers/entry';
 import { installFakeSocketIo } from './helpers/fake-socket-io';
 import { installMockApi } from './helpers/mock-api';
 import { fixtureOtherUser, fixtureUser } from '../tests/helpers/fixtures';
@@ -31,7 +31,7 @@ async function loginAndEnterRoom(page: Page, options?: { silent?: boolean }) {
   await page.goto('/rooms');
   await expect(page.getByText('DSA - Graph Sprint')).toBeVisible();
   await joinFromLobby(page, options);
-  await expect(page.getByRole('button', { name: /^Leave$/i })).toBeVisible();
+  await expect(leaveRoomButton(page)).toBeVisible();
 }
 
 test.describe('Spec 075: Private session question bookmarks', () => {
@@ -180,11 +180,11 @@ test.describe('Spec 075: Private session question bookmarks', () => {
     await expect(resCard.getByRole('button', { name: /1 answer/i, expanded: true })).toBeFocused();
 
     // Leave room and rejoin -> bookmarks reset to 0
-    await page.getByRole('button', { name: /^Leave$/i }).click();
+    await leaveRoomButton(page).click();
     await page.getByRole('button', { name: /Back to rooms/i }).click();
     await expect(page.getByText('DSA - Graph Sprint')).toBeVisible();
     await joinFromLobby(page);
-    await expect(page.getByRole('button', { name: /^Leave$/i })).toBeVisible();
+    await expect(leaveRoomButton(page)).toBeVisible();
     await page.getByRole('tab', { name: /Questions/i }).click();
     await expect(qSection.getByRole('button', { name: /^Bookmarked\b.*0$/i })).toBeVisible();
   });

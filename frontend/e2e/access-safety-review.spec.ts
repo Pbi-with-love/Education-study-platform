@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
+import { openManageRoom, roomViews } from './helpers/entry';
 import { installFakeSocketIo } from './helpers/fake-socket-io';
 import { installMockApi } from './helpers/mock-api';
 
@@ -92,12 +93,7 @@ test.describe('Spec 029 review round 1: full flows, keyboard, axe and screenshot
       await expect(banConfirm).not.toBeVisible();
 
       // 4. Manage room: all three tabs (Banned, Moderators, Reports) + Unban
-      if (width >= 1280) {
-        await page.getByRole('button', { name: 'Manage room' }).click();
-      } else {
-        await page.getByRole('button', { name: 'Room menu' }).click();
-        await page.getByRole('menuitem', { name: 'Manage room' }).click();
-      }
+      await openManageRoom(page);
       const manage = page.getByRole('dialog', { name: 'Manage room' });
       await expect(manage).toBeVisible();
       await expect(manage.getByText('Banned Learner')).toBeVisible();
@@ -126,7 +122,7 @@ test.describe('Spec 029 review round 1: full flows, keyboard, axe and screenshot
 
       // 5. Report dialog & Delete message
       if (width < 1024) {
-        await page.getByRole('button', { name: /^Chat$/i }).click();
+        await roomViews(page).getByRole('button', { name: 'Chat', exact: true }).click();
       }
       const msgMenu = page.getByRole('button', { name: /Actions for message from/i }).first();
       await msgMenu.click();
