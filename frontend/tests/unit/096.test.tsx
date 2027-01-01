@@ -86,6 +86,7 @@ const roomId = fixtureOtherLiveParticipant.userId;
 const seats = [{ seatId: 's10', name: fixtureUser.displayName }, { seatId: 's11', name: null }, { seatId: 's20', name: null }];
 const tag = {
   view: 'hall', layout: 'desktop', sceneSlot: null, activePanel: null, selectedRoomId: roomId,
+  selfLabel: fixtureUser.displayName,
   selectedTableSeats: seats, friends: [],
   tables: [{ roomId, title, subject: '', onlineCount: 3, maxCapacity: 20, visibility: 'public', phase: 'open' }],
   preview: { status: 'idle' }, actionState: { status: 'idle' }, onViewChange: vi.fn(),

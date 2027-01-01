@@ -109,7 +109,7 @@ const LOOK: AvatarAppearance = {
 const table = (n: number, over: Partial<HallTable> = {}): HallTable => ({
   roomId: `${n}${n}${n}${n}${n}${n}${n}${n}-1111-4111-8111-111111111111`,
   title: `Table ${n}`, topic: 'Algorithms', description: null, hostName: 'Lan', state: 'open',
-  online: 0, capacity: 6, anchorId: `T${n}` as HallTable['anchorId'], seats: [], matches: true, ...over,
+  online: 0, capacity: 6, anchorId: `L${n}` as HallTable['anchorId'], seats: [], matches: true, ...over,
 });
 
 const spies = { onPanel: vi.fn(), onSit: vi.fn(), onOpenRoom: vi.fn() };

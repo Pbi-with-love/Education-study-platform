@@ -1,15 +1,21 @@
 import { expect, test } from '@playwright/test';
-import { fixtureLobby, fixturePreview, fixturePublicRoom } from '../tests/helpers/fixtures';
+import { fixtureLobby, fixturePreview, fixturePublicRoom, fixtureUser } from '../tests/helpers/fixtures';
 import { installFakeSocketIo } from './helpers/fake-socket-io';
 import { installMockApi } from './helpers/mock-api';
 import { installMockHallApi } from './helpers/mock-hall-api';
 import { E2E_ORIGIN } from './helpers/origin';
 
-const room = { ...fixturePublicRoom, title: 'Graph Sprint' };
+const room = { ...fixturePublicRoom, title: 'Graph Sprint', id: '11111111-1111-4111-8111-111111111111' };
 const headers = { 'access-control-allow-origin': E2E_ORIGIN, 'access-control-allow-credentials': 'true' };
 
 async function setup(page: import('@playwright/test').Page) {
   await installMockApi(page);
+  await page.route('**/api/auth/refresh', (route) =>
+    route.fulfill({ json: { ok: true, accessToken: 'e2e-096', user: fixtureUser }, headers }),
+  );
+  await page.route('**/api/auth/me', (route) =>
+    route.fulfill({ json: { ok: true, user: fixtureUser }, headers }),
+  );
   await installFakeSocketIo(page);
   await page.route(/\/api\/rooms(\?.*)?$/, (route) =>
     route.fulfill({ json: { ...fixtureLobby, publicRooms: [room] }, headers }),
