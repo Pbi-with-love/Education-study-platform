@@ -4,3 +4,4 @@ export * from './sampleLayout';
 export * from './navigation';
 export * from './movement';
 export * from './lifecycle';
+export { HallTableScene, type HallTableSceneProps } from './table/HallTableScene';
