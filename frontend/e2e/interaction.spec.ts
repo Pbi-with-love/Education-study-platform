@@ -559,6 +559,10 @@ async function runStudyRoomSweep(page: Page, viewport: { width: number; height: 
     await auditScreen(page, `room-host@${tag}`);
   }
 
+  // The timer lives on the Video tab; a menu closed by the last sweep may still be leaving.
+  if (viewport.width < 1024) await roomViews(page).getByRole('button', { name: 'Video', exact: true }).click();
+  await expect(page.getByRole('menu')).toHaveCount(0);
+
   // Pomodoro menu
   await page.getByTitle('Start Pomodoro').click();
   await expect(page.getByRole('menu')).toBeVisible();
