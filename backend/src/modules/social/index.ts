@@ -1,5 +1,5 @@
 import { createRanking } from './services/ranking.ts';
-import type { Pool } from '../../platform/db.ts';
+import type { Database, Pool } from '../../platform/db.ts';
 import { createBuddies } from './services/buddies.ts';
 import { createHttp } from './routes/http.ts';
 import { createRepository } from './repositories/repository.ts';
@@ -15,7 +15,7 @@ export function createSocialModule({pool,hall,authenticateHall,logger,...ports}:
   return {
     routes: createHttp(createService(repo,ports),createBuddies(repo,ports),createRanking(repo,ports)),
     hallRoutes: createFriendRoutes(createFriends(repo,ports,hall), hallReads(hall,authenticateHall,logger)),
-    mutualIds: (ids: string[]) => repo.mutual(ids),
+    mutualIds: (ids: string[], tx?: Database) => (tx ? repo.within(tx) : repo).mutual(ids),
   };
 }
 

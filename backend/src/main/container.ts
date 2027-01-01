@@ -38,7 +38,7 @@ export function createContainer(config: typeof settings, stream?: DestinationStr
     seatedUsers: async (id) => (await sessions.seatedHolds([id], pool)).map(hold => hold.userId),
     seatedRooms: (id) => sessions.seatedRooms([id]),
     publicNames: (ids) => identity.publicNames(ids),
-    mutualIds: (ids) => social.mutualIds(ids),
+    mutualIds: (ids, tx) => social.mutualIds(ids, tx),
   });
   const checkMediaAccess: CheckMediaAccess = async (socket, roomId, tx) => {
     const { user, isLurker, sessionId } = socket.data;
@@ -99,7 +99,7 @@ export function createContainer(config: typeof settings, stream?: DestinationStr
       },
       releasers: [
         // First, while the follows are still there.
-        (id) => hallChanges.deleting(id),
+        (id, tx) => hallChanges.deleting(id, tx),
         (id, tx) => groups.releaseUser(id, tx),
         (id, tx) => rooms.account.release(id, tx),
         (id, tx) => sessions.release(id, tx),
