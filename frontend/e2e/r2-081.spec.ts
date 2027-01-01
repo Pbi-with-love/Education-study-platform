@@ -88,17 +88,17 @@ async function assertPhoneMetadataLayout(
   await expect(moreBtn).toBeVisible();
   await expect(leaveBtn).toBeVisible();
 
-  const inviteBox = await moreBtn.boundingBox();
+  const moreBox = await moreBtn.boundingBox();
   const leaveBox = await leaveBtn.boundingBox();
-  expect(inviteBox, `${label}: invite box`).not.toBeNull();
+  expect(moreBox, `${label}: More box`).not.toBeNull();
   expect(leaveBox, `${label}: leave box`).not.toBeNull();
 
-  // 44px touch targets and >= 8px separation between Invite and Leave
-  expect(inviteBox!.width).toBeGreaterThanOrEqual(44);
-  expect(inviteBox!.height).toBeGreaterThanOrEqual(44);
+  // 44px touch targets and >= 8px separation between More and Leave
+  expect(moreBox!.width).toBeGreaterThanOrEqual(44);
+  expect(moreBox!.height).toBeGreaterThanOrEqual(44);
   expect(leaveBox!.width).toBeGreaterThanOrEqual(44);
   expect(leaveBox!.height).toBeGreaterThanOrEqual(44);
-  expect(leaveBox!.x - (inviteBox!.x + inviteBox!.width)).toBeGreaterThanOrEqual(7.5);
+  expect(leaveBox!.x - (moreBox!.x + moreBox!.width)).toBeGreaterThanOrEqual(7.5);
 
   // Full topic remains visible and accessible via title attribute
   const topicEl = page.getByText(LONG_TOPIC, { exact: true });
@@ -107,7 +107,7 @@ async function assertPhoneMetadataLayout(
   const topicBox = await topicEl.boundingBox();
   expect(topicBox, `${label}: topic box`).not.toBeNull();
   expect(topicBox!.width).toBeGreaterThan(40);
-  expect(inviteBox!.x - (topicBox!.x + topicBox!.width)).toBeGreaterThanOrEqual(7.5);
+  expect(moreBox!.x - (topicBox!.x + topicBox!.width)).toBeGreaterThanOrEqual(7.5);
 
   if (expectedWatcherText) {
     const watcherEl = page.getByText(expectedWatcherText, { exact: true });
@@ -115,10 +115,10 @@ async function assertPhoneMetadataLayout(
     const watcherBox = await watcherEl.boundingBox();
     expect(watcherBox, `${label}: watcher box`).not.toBeNull();
 
-    // Must preserve >= 8px separation from Invite and Leave
+    // Must preserve >= 8px separation from More and Leave
     expect(
-      inviteBox!.x - (watcherBox!.x + watcherBox!.width),
-      `${label}: watcher-to-invite gap`,
+      moreBox!.x - (watcherBox!.x + watcherBox!.width),
+      `${label}: watcher-to-More gap`,
     ).toBeGreaterThanOrEqual(7.5);
     expect(
       leaveBox!.x - (watcherBox!.x + watcherBox!.width),
@@ -171,8 +171,8 @@ test.describe('Spec 081: Responsive room header', () => {
 
     // Viewer privacy & permissions: Watching badge visible, no participant controls
     await expect(page.getByText('Watching', { exact: true })).toBeVisible();
-    await expect(page.getByRole('button', { name: /microphone/i })).toHaveCount(0);
-    await expect(page.getByRole('button', { name: /camera/i })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /^Mic (?:on|off)$/ })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /^Cam (?:on|off)$/ })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Pause Pomodoro' })).toHaveCount(0);
 
     // 1 watcher at 375x812 (reproduces Wave 3 finding)

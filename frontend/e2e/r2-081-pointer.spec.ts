@@ -232,7 +232,7 @@ test.describe('Spec 081: Narrow-width pointer hit-testing and unobstructed contr
 
 
     const cancelCountBefore = await getSentEventCount(page, 'pomodoro:cancel');
-    const mediaEventsBefore = await getSentEventCount(page, 'participant:media');
+    const mediaEventsBefore = await getSentEventCount(page, 'media:source');
     const gumBefore = await getGumCallCount(page);
 
     // Genuine pointer click without force
@@ -244,7 +244,7 @@ test.describe('Spec 081: Narrow-width pointer hit-testing and unobstructed contr
     await expect(page.getByRole('button', { name: 'Mic on', exact: true })).toHaveCount(0);
 
     expect(await getSentEventCount(page, 'pomodoro:cancel')).toBe(cancelCountBefore + 1);
-    expect(await getSentEventCount(page, 'participant:media')).toBe(mediaEventsBefore);
+    expect(await getSentEventCount(page, 'media:source')).toBe(mediaEventsBefore);
     expect(await getGumCallCount(page)).toBe(gumBefore);
 
     await assertClean(page, '320 host after genuine cancel');
