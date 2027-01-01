@@ -11,7 +11,6 @@
 - Demo update remains pending, including migration 0035 and the server restart. The asset source library is in `~/Documents/Anh_Tai/nexus-r3-design`.
 - The designer's task is finished. Glasshouse, observatory and café stay design only.
 - 098 is still in work.
-- 100 is still in work. Its author will rebase and resolve conflicts in `HallView.tsx` and `sceneRuntime.ts`. Show the chair pull and sit after the server accepts the seat and before opening the room. Skip the animation with reduced motion. The existing `SitDown` clip is set up at `avatarLoader.ts:401`. The preview’s `chairIn` follows the `anim.chair_pull` curve in `scene.js`.
 - Codex works on the second team account selected in Orca. Claude is at 44% weekly. The user’s stop point is 45%.
 ## Integration status
 - GitHub `main` is `17ab7bbe` (PR #2, head `d985ef29`), where CI was red. 094 and 097 repair it; see PR #3 above.
@@ -39,6 +38,7 @@
 - 095 (`47aef48a`) and 096 (`3603fe94`) are merged in `cc226e77`.
 - 099 (merge `66786b21`) shows names and saved looks at public hall tables and removes the account visibility setting.
 - 101 (merge `50c3f17d`) repairs hall checks and uses table clicks in the walk-to-table browser spec.
+- 100 (merge `f82964a2`) animates sitting at the confirmed chair with a clear camera angle, then opens the room if the stay is still active. The Seated bar stays hidden during the animation. GPU Chromium passed 11 tests.
 ## Later
 - 096: pool avatars instead of creating and disposing them as the camera turns; measure frame rate on a real phone and a weak laptop (the one-off shadow refresh is above the triangle budget); remove unused `pickDrawnSeats` and `nearestTableAnchor`; fix "1 more people" screen-reader wording; check seat 10 at window tables on phones.
 - Add a regression test where the learner types new text before the late answer arrives. Backend imports `playwright` without declaring it in `backend/package.json`.

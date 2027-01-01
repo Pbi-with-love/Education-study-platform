@@ -1,7 +1,9 @@
 import React from 'react';
-import { act, render } from '@testing-library/react';
+import { act, render, renderHook } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { HallView, type HallViewProps } from '../../src/features/hall-integration/HallView';
+import type { HallSceneController } from '../../src/features/hall';
+import { useSitDown, type SitDown } from '../../src/features/hall-integration/view/useSitDown';
 import type { HallStageProps } from '../../src/features/hall-integration/view';
 
 // Spec 100: HallView hands the room-opening hook to onEnter only when the stage can animate a Sit down.
@@ -61,4 +63,17 @@ describe('100: entry', () => {
       expect(onEnter.mock.calls[0]).toHaveLength(3);
     },
   );
+});
+
+it('finishes and clears the animation state if starting it throws synchronously', async () => {
+  const sitRef = { current: null as SitDown | null };
+  const sitDown = vi.fn(() => { throw new Error('Renderer failed'); });
+  const controller = { current: { sitDown } as unknown as HallSceneController };
+  const tables = { current: [{ roomId: 'r1', anchorId: 'L1' }] as HallStageProps['tables'] };
+  const { result } = renderHook(() => useSitDown(sitRef, controller, tables, true));
+
+  await act(async () => { await expect(sitRef.current!('r1', 's01')).resolves.toBeUndefined(); });
+  expect(sitDown).toHaveBeenCalledOnce();
+  expect(result.current).toBe(false);
+  expect(document.documentElement).not.toHaveAttribute('data-hall-sitting');
 });

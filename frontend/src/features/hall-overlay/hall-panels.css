@@ -11,3 +11,7 @@
 html[data-hall-sitting] :is([data-slot='sheet-overlay'], [data-slot='sheet-content']) {
   opacity: 0 !important;
 }
+
+html[data-hall-sitting] [aria-label='Active study room bar'] {
+  display: none;
+}

@@ -248,6 +248,19 @@ describe('100: sitting down at the chair the server gave', () => {
     expect(sitting()).toBe(false);
   });
 
+  it('eases behind and beside the chair during the animation and restores the follow camera', async () => {
+    await ready();
+    tick(25);
+    const before = world.camera!.position.z - self().z;
+    sit();
+    tick(20);
+    const during = world.camera!.position.clone();
+    expect(-during.z).toBeGreaterThan(CHAIR[1] + 1);
+    expect(during.x).toBeGreaterThan(CHAIR[0] + 0.5);
+    tick(60);
+    expect(world.camera!.position.z - self().z).toBeCloseTo(before, 1);
+  });
+
   it.each([['a seat with no chair', 's11'], ['no seat', undefined]])('goes straight in with %s', async (_n, seat) => {
     await ready();
     const done = sit(seat);

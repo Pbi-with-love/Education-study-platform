@@ -195,7 +195,7 @@ interface RoomContextValue {
     wishes?: { camera: boolean; microphone: boolean },
     inviteCode?: string,
     isLoggedVisit?: boolean,
-    options?: { isAdminVisit?: boolean; onSeat?: (seatId: string) => void },
+    options?: { isAdminVisit?: boolean; onSeat?: (seatId: string | undefined, isStillSeated: () => boolean) => void },
   ) => Promise<boolean>;
   /** Watching that an admin's logged entry allows. */
   isLoggedVisit: boolean;
@@ -501,7 +501,7 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
       _wishes = { camera: false, microphone: false },
       inviteCode?: string,
       isLoggedEntry = false,
-      options?: { isAdminVisit?: boolean; onSeat?: (seatId: string) => void },
+      options?: { isAdminVisit?: boolean; onSeat?: (seatId: string | undefined, isStillSeated: () => boolean) => void },
     ): Promise<boolean> => {
       const user = currentUserRef.current;
       if (!user) return false;
@@ -747,7 +747,11 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
 
         void queryClient.invalidateQueries({ queryKey: ['me'] });
         const accepted = confirmation ? await confirmation : true;
-        if (accepted && data.entry) options?.onSeat?.(data.entry.seatId);
+        if (accepted) {
+          options?.onSeat?.(data.entry?.seatId, () =>
+            connectionRef.current === conn && currentUserRef.current?.id === user.id,
+          );
+        }
         return accepted;
       } catch (error) {
         if (isCurrent()) {

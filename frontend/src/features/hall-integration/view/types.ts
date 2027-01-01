@@ -10,6 +10,9 @@ import type {
 
 export type { HallFriends, HallPrefs, HallTable, Loaded };
 
+/** Resolves when the learner is seated, or at once where there is nothing to play. */
+export type SitDown = (roomId: string, seatId: string | undefined) => Promise<void>;
+
 export type HallStageProps = {
   tables: HallTable[];
   listOnly?: boolean;
@@ -51,6 +54,6 @@ export type HallStageProps = {
   onRetry(): void;
   onReady(): void;
   /** Filled while the hall can animate a Sit down. */
-  sitRef?: React.MutableRefObject<import('./useSitDown').SitDown | null>;
+  sitRef?: React.MutableRefObject<SitDown | null>;
   onUnsupported(): void;
 };

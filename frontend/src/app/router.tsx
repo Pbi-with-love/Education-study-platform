@@ -172,12 +172,17 @@ const ExploreRoute: React.FC = () => {
         onOpenProfile: (userId) => void navigate(`/people/${encodeURIComponent(userId)}`),
         enter: async (roomId, slug, watching, beforeShow) => {
           let seatId: string | undefined;
+          let isStillSeated: (() => boolean) | undefined;
           const entered = await room.enterRoom(
             roomId, watching, { camera: false, microphone: false }, undefined, false,
-            beforeShow && { onSeat: (id) => { seatId = id; } },
+            beforeShow && { onSeat: (id, checkStay) => {
+              seatId = id;
+              isStillSeated = checkStay;
+            } },
           );
           if (entered) {
             await beforeShow?.(seatId);
+            if (isStillSeated && !isStillSeated()) return false;
             void navigate(`/rooms/${encodeURIComponent(slug)}`, { state: { view: 'hall' } });
           }
           return entered;

@@ -1,9 +1,8 @@
 import * as React from 'react';
 import { DRAWN_CHAIRS, seatIndex, type HallSceneController } from '../../hall';
-import type { HallTable } from './types';
+import type { HallTable, SitDown } from './types';
 
-/** Resolves when the learner is seated, or at once where there is nothing to play. */
-export type SitDown = (roomId: string, seatId: string | undefined) => Promise<void>;
+export type { SitDown } from './types';
 
 const LONGEST_MS = 3000;
 
@@ -62,7 +61,11 @@ export function useSitDown(
       // Hides the Preview sheet without taking its pending text from screen readers.
       document.documentElement.dataset.hallSitting = '';
       setSitting(true);
-      if (!controllerRef.current?.sitDown?.(anchorId, chair, finish)) finish();
+      try {
+        if (!controllerRef.current?.sitDown?.(anchorId, chair, finish)) finish();
+      } catch {
+        finish();
+      }
     });
     return () => { sitRef.current = null; };
   }, [sitRef, enabled]);

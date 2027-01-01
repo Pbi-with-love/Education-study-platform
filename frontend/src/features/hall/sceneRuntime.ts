@@ -1056,13 +1056,16 @@ export async function createHallRuntime(options: CreateHallRuntimeOptions): Prom
       contactsMesh.setMatrixAt(0, contactMatrix);
       contactsMesh.instanceMatrix.needsUpdate = true;
 
-      const targetCam = computeFollowCamera(
-        activeMovement.pos,
-        activeMovement.yaw,
-        currentViewPreset(),
-        spawn2d,
-        activeNav,
-      );
+      const view = currentViewPreset();
+      const targetCam = sit?.done
+        ? computeFollowCamera(
+            [sit.pose[0], sit.pose[1]],
+            THREE.MathUtils.degToRad(sit.pose[2]),
+            { eye: [1.35, 1.95, 2.1], look: [0, 0.12, 0.65], fov: view.fov },
+            [0, 0],
+            activeNav,
+          )
+        : computeFollowCamera(activeMovement.pos, activeMovement.yaw, view, spawn2d, activeNav);
       currentCam = stepCamera(currentCam, targetCam, stepResult.deltaPos, dt, reducedMotion);
       applyCameraPose(currentCam);
 
