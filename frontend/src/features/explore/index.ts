@@ -1,6 +1,8 @@
 export { default as KnowledgeFeedSection } from './KnowledgeFeedSection';
 export { default as TrendingTopicsSection } from './TrendingTopicsSection';
-export { FilterBar } from './components/FilterBar';
+export { FilterBar, FilterSelects } from './components/FilterBar';
+export { QuickStudy } from './components/QuickStudy';
+export { useQuickStudy } from './useQuickStudy';
 export { RoomCard } from './components/RoomCard';
 export { RejoinCard } from './components/RejoinCard';
 export { StudyDeskHeader } from './components/StudyDeskHeader';

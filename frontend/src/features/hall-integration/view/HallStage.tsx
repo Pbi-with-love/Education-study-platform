@@ -194,11 +194,12 @@ export const HallStage: React.FC<HallStageProps> = ({
 
   // Move focus to the 3D stage once ready if focus has not moved away.
   React.useEffect(() => {
+    // A failed scene counts too: search and Friends still need their data.
+    if ((scenePhase === 'ready' || scenePhase === 'error') && !readyNotifiedRef.current) {
+      readyNotifiedRef.current = true;
+      onReady();
+    }
     if (scenePhase === 'ready') {
-      if (!readyNotifiedRef.current) {
-        readyNotifiedRef.current = true;
-        onReady();
-      }
       const active = document.activeElement;
       if (!active || active === document.body || active === stageRegionRef.current) {
         const appEl = stageRegionRef.current?.querySelector<HTMLElement>('[role="application"]');
@@ -722,7 +723,7 @@ export const HallStage: React.FC<HallStageProps> = ({
           status:
             friends.status === 'loading'
               ? 'pending'
-              : friends.status === 'error'
+              : friends.status === 'error' && friends.list.length === 0
                 ? 'error'
                 : 'idle',
         }}

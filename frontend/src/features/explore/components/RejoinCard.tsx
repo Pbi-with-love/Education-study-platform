@@ -10,6 +10,8 @@ interface RejoinCardProps {
   isJoining: boolean;
   errorMessage?: string;
   onRejoin: (room: LastSessionRoom) => void;
+  /** The narrow card over the 3D hall: text takes the width, Rejoin wraps below when it must. */
+  compact?: boolean;
 }
 
 const STATE_VARIANT: Record<RoomState, 'primary' | 'accent' | 'neutral'> = {
@@ -23,6 +25,7 @@ export const RejoinCard: React.FC<RejoinCardProps> = ({
   isJoining,
   errorMessage,
   onRejoin,
+  compact = false,
 }) => {
   const metaParts = [
     room.topic ?? 'General',
@@ -34,8 +37,16 @@ export const RejoinCard: React.FC<RejoinCardProps> = ({
 
   return (
     <section aria-label="Rejoin">
-      <Card className="p-3 sm:p-4 md:p-6 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 sm:gap-x-4 sm:gap-y-2">
-        <div className="col-span-2 sm:col-span-1 min-w-0 flex flex-wrap items-center gap-2">
+      <Card
+        className={
+          compact
+            ? 'p-3 flex flex-wrap items-center gap-x-3 gap-y-1'
+            : 'p-3 sm:p-4 md:p-6 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 sm:gap-x-4 sm:gap-y-2'
+        }
+      >
+        <div
+          className={`${compact ? 'w-full' : 'col-span-2 sm:col-span-1'} min-w-0 flex flex-wrap items-center gap-2`}
+        >
           <svg
             aria-hidden="true"
             focusable="false"
@@ -57,14 +68,20 @@ export const RejoinCard: React.FC<RejoinCardProps> = ({
             Status: {ROOM_STATE_LABELS[room.state]}
           </Badge>
         </div>
+        <div className={compact ? 'min-w-[min(11rem,100%)] flex-1' : 'contents'}>
         <h3 title={room.title} className="col-span-2 sm:col-span-1 min-w-0 text-base font-bold text-fg break-words line-clamp-2">
           {room.title}
         </h3>
         <p className="min-w-0 text-sm text-fg-muted break-words">{metaParts.join(' · ')}</p>
+        </div>
         <Button
           type="button"
           variant="soft"
-          className="shrink-0 sm:col-start-2 sm:row-start-1 sm:row-span-3 sm:self-center"
+          className={
+            compact
+              ? 'ml-auto shrink-0'
+              : 'shrink-0 sm:col-start-2 sm:row-start-1 sm:row-span-3 sm:self-center'
+          }
           disabled={!room.join.allowed || isJoining}
           aria-busy={isJoining || undefined}
           onClick={() => onRejoin(room)}

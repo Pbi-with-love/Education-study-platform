@@ -20,7 +20,7 @@ import {
 import { Switch } from '../../components/ui/switch';
 import { cn } from '../../lib/utils';
 import './hall-panels.css';
-import { formatNowLine, formatOccupancy, getAvatarInitials } from './rules';
+import { formatNowLine, formatOccupancy, friendLocationLabel, getAvatarInitials } from './rules';
 import type {
   HallActionState,
   HallCurrentSession,
@@ -179,10 +179,15 @@ export const HallPanels: React.FC<HallPanelsProps> = ({
         showCloseButton={false}
         onCloseAutoFocus={onCloseAutoFocus}
         style={{
-          ...(isDesktop && { top: '5rem', bottom: 'auto', right: '1.5rem' }),
+          ...(isDesktop && { top: 'var(--hall-panel-top, 5rem)', bottom: 'auto', right: '1.5rem' }),
           ...(reducedMotion && { animation: 'none', transition: 'none' }),
         }}
-        className={sheetClassName}
+        className={cn(
+          sheetClassName,
+          isDesktop &&
+            activePanel === 'preview' &&
+            'max-xl:[--hall-panel-top:8.5rem] max-xl:max-h-[calc(100dvh-10rem)]',
+        )}
       >
         {activePanel === 'preview' && (
           <PreviewPanelBody
@@ -280,7 +285,7 @@ export const HallPanels: React.FC<HallPanelsProps> = ({
                         {friend.displayName}
                       </p>
                       <p className="text-xs text-fg-muted break-words">
-                        {permittedTable ? permittedTable.title : 'Table not shared'}
+                        {friendLocationLabel(permittedTable, friendsStatus === 'error')}
                       </p>
                     </div>
                     {permittedTable ? (
@@ -403,14 +408,17 @@ export const HallPanels: React.FC<HallPanelsProps> = ({
                   </Button>
                 </>
               )}
-              <Button
-                type="button"
-                variant="secondary"
-                className="justify-start"
-                onClick={() => onOpenPanel('plan')}
-              >
-                My study plan
-              </Button>
+              {/* The app's own plan entry opens its editor itself: one tap. */}
+              {studyPlanSlot ?? (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  className="justify-start"
+                  onClick={() => onOpenPanel('plan')}
+                >
+                  My study plan
+                </Button>
+              )}
             </nav>
 
             {!isDesktop && rejoinSlot && (
@@ -664,6 +672,15 @@ const PreviewPanelBody: React.FC<PreviewPanelBodyProps> = ({
               <Button type="button" variant="secondary" onClick={onOtherTables}>
                 Other tables
               </Button>
+              {onOpenRoomPage && preview.roomId && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  onClick={() => onOpenRoomPage(preview.roomId!)}
+                >
+                  Open room page
+                </Button>
+              )}
             </div>
           </div>
         )}
@@ -683,7 +700,9 @@ const PreviewPanelBody: React.FC<PreviewPanelBodyProps> = ({
         <div className="min-w-0">
           <SheetTitle className="break-words">{data.title}</SheetTitle>
           <SheetDescription className="break-words">
-            {data.subject} · {data.visibility === 'public' ? 'Public' : 'Private'}
+            {[data.subject.trim(), data.visibility === 'public' ? 'Public' : 'Private']
+              .filter(Boolean)
+              .join(' · ')}
           </SheetDescription>
         </div>
         <Button type="button" variant="ghost" onClick={onClose}>

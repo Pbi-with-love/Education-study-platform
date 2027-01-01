@@ -8,6 +8,7 @@ import {
   type HallPreferences,
   type HallSeatingResponse,
   type HallStamp,
+  type Room,
 } from '@nexus/contracts';
 import { E2E_ORIGIN } from './origin';
 
@@ -17,6 +18,8 @@ export interface MockHallApiOptions {
   friends?: HallFriendsResponse['friends'];
   visibility?: 'public' | 'private' | null;
   look?: AvatarAppearance;
+  /** The placed rooms of GET /api/rooms/hall-rooms. Without it the route answers 404. */
+  hallRooms?: Room[];
 }
 
 const DEFAULT_LOOK: AvatarAppearance = {
@@ -70,6 +73,21 @@ export async function installMockHallApi(page: Page, options: MockHallApiOptions
       look: { catalogVersion: 1, revision: lookRev, appearance: look },
     });
   }
+
+  await page.route('**/api/rooms/hall-rooms', async (route) => {
+    if (route.request().method() === 'OPTIONS') {
+      return route.fulfill({ status: 204, headers: corsHeaders });
+    }
+    return route.fulfill({
+      status: options.hallRooms ? 200 : 404,
+      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify(
+        options.hallRooms
+          ? { ok: true, rooms: options.hallRooms }
+          : { ok: false, code: 'NOT_FOUND', message: 'Not found.' },
+      ),
+    });
+  });
 
   await page.route('**/api/rooms/hall-seating**', async (route) => {
     const req = route.request();

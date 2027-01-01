@@ -48,6 +48,14 @@ const desktopItems: NavItem[] = [
   { id: 'people', icon: Contact, label: 'Community' },
 ];
 
+/** Every destination of the bar, for surfaces that hide it (the 3D hall). */
+export const navDestinations = (isAdmin: boolean): { id: ScreenId | 'logout'; label: string }[] => [
+  ...desktopItems.map(({ id, label }) => ({ id, label })),
+  ...(isAdmin ? [{ id: 'admin' as const, label: 'Admin' }] : []),
+  { id: 'settings', label: 'Settings' },
+  { id: 'logout', label: 'Log out' },
+];
+
 const Sidebar: React.FC<SidebarProps> = ({ currentScreen, setScreen, onLogout, isAdmin }) => {
   return (
     <TooltipProvider delayDuration={0}>

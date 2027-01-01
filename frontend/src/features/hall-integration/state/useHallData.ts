@@ -331,6 +331,11 @@ export const useHallData: UseHallData = ({
   fetchPrefsRef.current = fetchPrefs;
   syncAndFetchRef.current = syncAndFetch;
 
+  // With no connection nothing can be read: say so instead of showing an empty list.
+  const showFriendsUnreachable = useCallback(() => {
+    setFriends((prev) => ({ ...prev, status: 'error' }));
+  }, []);
+
   // Main lifecycle: register listeners BEFORE sending hall:sync.
   useEffect(() => {
     if (!active || !userId) return;
@@ -369,6 +374,7 @@ export const useHallData: UseHallData = ({
       sentFriendsRef.current = false;
       genRef.current.sync += 1;
       clearAllProtected();
+      if (friendsWantedRef.current) showFriendsUnreachable();
     });
 
     void syncAndFetch();
@@ -406,6 +412,7 @@ export const useHallData: UseHallData = ({
     fetchPrefs,
     fetchPreview,
     fetchTables,
+    showFriendsUnreachable,
     syncAndFetch,
     userId,
     voidScope,
@@ -418,9 +425,10 @@ export const useHallData: UseHallData = ({
   // Friends wanted: read them, subscribing first if the last hall:sync left them out.
   useEffect(() => {
     if (!active || !userId || !friendsWanted) return;
-    if (sentFriendsRef.current) void fetchFriends();
+    if (!connection.isConnected()) showFriendsUnreachable(); // reconnecting reads them
+    else if (sentFriendsRef.current) void fetchFriends();
     else void syncAndFetch(syncedRef.current);
-  }, [active, fetchFriends, friendsWanted, syncAndFetch, userId]);
+  }, [active, connection, fetchFriends, friendsWanted, showFriendsUnreachable, syncAndFetch, userId]);
 
   useEffect(() => {
     if (!active || !userId) return;

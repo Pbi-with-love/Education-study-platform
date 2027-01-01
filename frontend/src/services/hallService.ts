@@ -9,6 +9,7 @@ import {
   type HallPreferences,
   type HallSeatingResponse,
   type HallVisibilityUpdate,
+  type Room,
 } from '@nexus/contracts';
 import { http } from '../lib/http';
 
@@ -61,4 +62,11 @@ export async function updateHallAppearance(
     body: JSON.stringify(body),
   });
   return hallPreferencesSchema.parse(raw);
+}
+
+/** The rooms that have a table (contract of spec 092; no shared schema yet). */
+export async function getHallRooms(signal?: AbortSignal): Promise<Room[]> {
+  const raw = await http<{ rooms?: Room[] }>('/api/rooms/hall-rooms', { signal });
+  if (!Array.isArray(raw.rooms)) throw new Error('Unexpected hall rooms answer.');
+  return raw.rooms;
 }
