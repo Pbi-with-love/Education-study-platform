@@ -199,4 +199,13 @@ describe('088F seated room finishing behavior', () => {
     await user.click(screen.getAllByRole('button', { name: 'More' })[0]!);
     expect(screen.queryByRole('menuitem', { name: 'Goals and timer' })).not.toBeInTheDocument();
   });
+  it('shows the desktop room topic once next to the people count', async () => {
+    await enter(userEvent.setup());
+    const header = screen.getByRole('heading', { name: 'DSA - Graph Sprint' }).closest('header')!;
+    const topic = within(header).getByText('Algorithms');
+    expect(topic).toHaveAttribute('title', 'Algorithms');
+    expect(topic).toHaveClass('truncate');
+    expect(topic.parentElement).toHaveTextContent('2 online');
+  });
+
 });
