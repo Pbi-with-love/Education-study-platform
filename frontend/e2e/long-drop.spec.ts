@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
-import { joinFromLobby, leaveRoomButton } from './helpers/entry';
+import { joinFromLobby, leaveRoomButton, roomViews } from './helpers/entry';
 import { installFakeSocketIo } from './helpers/fake-socket-io';
 import { installMockApi } from './helpers/mock-api';
 import { fixtureOtherUser } from '../tests/helpers/fixtures';
@@ -54,7 +54,7 @@ test.describe('Spec 027b: Long drop, reliable repeat, and history pagination', (
     await joinFromLobby(page);
     await expect(leaveRoomButton(page)).toBeVisible();
 
-    await page.getByRole('button', { name: /^Chat$/i }).click();
+    await roomViews(page).getByRole('button', { name: 'Chat', exact: true }).click();
     await expect(page.locator('#room-chat-input')).toBeVisible();
     await expect(page.getByText('Init message 20', { exact: true })).toBeVisible();
 
