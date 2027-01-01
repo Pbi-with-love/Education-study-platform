@@ -57,6 +57,7 @@ import {
   type MemberAction,
   type Role,
 } from '../state/moderation';
+import { useTableAnchor } from '../../hall-integration';
 import { buildGroupStatusSummary } from '../state/presence';
 import { openCount } from '../state/questions';
 import { isBreakLive, timerName } from '../state/rhythm';
@@ -67,6 +68,8 @@ import { ChatPanel } from './ChatPanel';
 import { MobileNav } from './MobileNav';
 import { ParticipantsSidebar } from './ParticipantsSidebar';
 import { RoomDialogs, type RoomDialogState } from './RoomDialogs';
+import { SeatedStage, STAGE_FAILURE_TEXT, type StageFailure } from './SeatedStage';
+import { hasDrawnSeat } from './stageRules';
 import {
   RoomCallView,
   type CallErrorView,
@@ -148,6 +151,8 @@ interface ActiveRoomViewProps {
   onDeleteMessage: (localId: string) => void;
   autoOpenInvite?: boolean;
   onConsumeAutoOpenInvite?: () => void;
+  stageView?: '2d' | '3d';
+  onStageViewChange?: (next: '2d' | '3d') => void;
 }
 
 const MediaTrackVideo: React.FC<{
@@ -342,6 +347,8 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
   onDeleteMessage,
   autoOpenInvite = false,
   onConsumeAutoOpenInvite,
+  stageView = '2d',
+  onStageViewChange,
 }) => {
   const {
     hasOlder,
@@ -385,7 +392,13 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
     enterDeepFocus,
     exitDeepFocus,
     setVisibleRemoteUsers,
+    seating,
   } = useRoom();
+
+  const drawnSeat = !isLurking && hasDrawnSeat(seating, currentUser.id);
+  const anchorId = useTableAnchor(room.id, sessionId, drawnSeat);
+  const [stageFailure, setStageFailure] = useState<StageFailure | null>(null);
+  const showStage = Boolean(anchorId) && stageView === '3d';
 
   const isAdminVisit = isAdminVisitProp ?? contextAdminVisit;
   const isStaff = myRole === 'host' || myRole === 'moderator';
@@ -1123,7 +1136,9 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
           tabIndex={0}
           aria-label="Room video and insights"
           className={`min-h-0 min-w-0 overflow-y-auto p-4 lg:p-6 space-y-4 ${
-            activeTab === 'video' ? 'block' : 'hidden lg:block'
+            showStage
+              ? `flex-col ${activeTab === 'video' ? 'flex' : 'hidden lg:flex'}`
+              : activeTab === 'video' ? 'block' : 'hidden lg:block'
           }`}
         >
           {isOlderTab && (
@@ -1258,17 +1273,38 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
             </div>
           )}
 
-          <Card>
-            <CardTitle>Room insight</CardTitle>
-            <p className="mt-2 text-sm text-fg-muted">
-              {buildGroupStatusSummary(participants)}
+          {stageFailure && (
+            <p role="status" className="rounded-xl bg-surface-2 px-4 py-3 text-sm text-fg-muted">
+              {STAGE_FAILURE_TEXT[stageFailure]}
             </p>
-            {!isLurking && myPresence?.activity && (
-              <p className="mt-2 text-xs text-fg">
-                Your activity: <span className="font-bold">{myPresence.activity}</span>
+          )}
+
+          {showStage && anchorId ? (
+            // Only while this page shows, so the app never draws two scenes.
+            isActive && (
+              <SeatedStage
+                anchorId={anchorId}
+                title={room.title}
+                seating={seating}
+                onFail={(failure) => {
+                  setStageFailure(failure);
+                  onStageViewChange?.('2d');
+                }}
+              />
+            )
+          ) : (
+            <Card>
+              <CardTitle>Room insight</CardTitle>
+              <p className="mt-2 text-sm text-fg-muted">
+                {buildGroupStatusSummary(participants)}
               </p>
-            )}
-          </Card>
+              {!isLurking && myPresence?.activity && (
+                <p className="mt-2 text-xs text-fg">
+                  Your activity: <span className="font-bold">{myPresence.activity}</span>
+                </p>
+              )}
+            </Card>
+          )}
         </section>
 
         {/* Folded with classes only: unmounting would lose the drafts. */}
@@ -1520,6 +1556,14 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
               shareScreen: isOlderTab,
             }}
             studyArea={studyArea}
+            stage={anchorId ? {
+              on: showStage,
+              first: showStage && activeTab === 'video',
+              onToggle: () => {
+                setStageFailure(null);
+                onStageViewChange?.(showStage ? '2d' : '3d');
+              },
+            } : undefined}
             extraMoreItems={extraMoreItems}
             titleRef={roomTitleRef}
             moreTriggerRef={moreButtonRef}

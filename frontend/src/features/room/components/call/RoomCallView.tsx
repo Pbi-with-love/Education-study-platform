@@ -184,6 +184,7 @@ export const RoomCallView: React.FC<RoomCallViewProps> = ({
   isCallColumnFolded = false,
   disabledControls,
   studyArea,
+  stage,
   extraMoreItems,
   callbacks,
   layout = 'auto',
@@ -382,6 +383,17 @@ export const RoomCallView: React.FC<RoomCallViewProps> = ({
     );
   };
 
+  const stageToggle = stage && (
+    <Button
+      type="button"
+      variant="secondary"
+      aria-label={`Switch to ${stage.on ? '2D' : '3D'} view`}
+      onClick={stage.onToggle}
+    >
+      {stage.on ? '2D' : '3D'}
+    </Button>
+  );
+
   const progressPercent = timer ? getClampedProgressPercent(timer.progress) : null;
   const hasAlert =
     call.status === 'error' ||
@@ -436,6 +448,7 @@ export const RoomCallView: React.FC<RoomCallViewProps> = ({
 
       <div className="justify-self-end flex items-center gap-2">
         {role === 'watch' && <Badge variant="neutral">Watching</Badge>}
+        {stageToggle}
       </div>
     </header>
   );
@@ -711,7 +724,10 @@ export const RoomCallView: React.FC<RoomCallViewProps> = ({
             </>
           )}
         </div>
-        <div className="shrink-0">{renderCallLifecycleAction()}</div>
+        <div className="shrink-0 flex items-center gap-2">
+          {stageToggle}
+          {renderCallLifecycleAction()}
+        </div>
       </div>
     </header>
   );
@@ -932,7 +948,9 @@ export const RoomCallView: React.FC<RoomCallViewProps> = ({
             isDesktop ? 'overflow-hidden max-lg:min-h-46' : 'overflow-y-auto'
           }`}>
             {!isDesktop && phoneMedia}
-            <div className={`flex min-h-46 flex-1 flex-col ${isDesktop ? 'lg:min-h-0' : ''}`}>
+            <div className={`flex flex-1 flex-col ${
+              isDesktop ? 'min-h-46 lg:min-h-0' : stage?.first ? 'order-first min-h-96' : 'min-h-46'
+            }`}>
               {studyArea}
             </div>
           </div>
