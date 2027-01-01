@@ -556,7 +556,7 @@ test.describe('Spec 031c: Study Room layout, look, and accessibility', () => {
       await page.setViewportSize({ width: 1440, height: 900 });
       await enterDefaultRoom(page);
 
-      const tiles = page.locator('[data-slot="video-tile"]');
+      const tiles = page.locator('[data-slot="call-video-tile"]');
       await expect(tiles).toHaveCount(totalPeople);
 
       const boxes: Array<{ x: number; y: number; width: number; height: number }> = [];
