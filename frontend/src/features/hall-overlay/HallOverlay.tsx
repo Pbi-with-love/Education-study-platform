@@ -974,15 +974,15 @@ export const HallOverlay: React.FC<HallOverlayProps> = ({
 
           {/* Bottom HUD */}
           {isDesktop ? (
-            <div data-hall-bottom-hud="true" className="pointer-events-none absolute inset-x-0 bottom-0 z-20 p-6 flex items-end justify-between gap-4 xl:grid xl:grid-cols-[1fr_auto_1fr] xl:items-end">
+            <div data-hall-bottom-hud="true" className="pointer-events-none absolute inset-x-0 bottom-0 z-20 p-6 flex flex-wrap items-end justify-between gap-4 xl:grid xl:grid-cols-[minmax(19rem,1fr)_auto_minmax(min-content,1fr)] xl:items-end">
               {rejoinSlot ? (
-                <div className="pointer-events-auto xl:justify-self-start max-w-[304px]">
+                <div className="pointer-events-auto xl:justify-self-start min-w-[min(19rem,100%)] max-w-[19rem]">
                   {rejoinSlot}
                 </div>
               ) : quietCard ? (
-                <div className="xl:justify-self-start max-w-[304px]">{quietCard}</div>
+                <div className="xl:justify-self-start min-w-[min(19rem,100%)] max-w-[19rem]">{quietCard}</div>
               ) : (
-                <div className="pointer-events-auto xl:justify-self-start max-w-[304px] rounded-2xl border border-line bg-surface-1 px-4 py-3 text-sm">
+                <div className="pointer-events-auto xl:justify-self-start min-w-[min(19rem,100%)] max-w-[19rem] rounded-2xl border border-line bg-surface-1 px-4 py-3 text-sm">
                   <div className="flex items-center gap-2 font-bold text-fg">
                     <MapPin className="size-4 text-fg-muted shrink-0" aria-hidden="true" />
                     <span>Reading Hall</span>
@@ -1004,7 +1004,7 @@ export const HallOverlay: React.FC<HallOverlayProps> = ({
                 </div>
               )}
 
-              <div className="pointer-events-auto xl:justify-self-center hidden md:flex items-center gap-3 rounded-2xl border border-line bg-surface-1 px-4 py-2 text-sm text-fg-muted">
+              <div className="pointer-events-auto xl:justify-self-center hidden md:flex flex-wrap justify-center items-center gap-3 rounded-2xl border border-line bg-surface-1 px-4 py-2 text-sm text-fg-muted">
                 <span className="inline-flex items-center gap-1">
                   <kbd className="rounded-lg border border-line bg-surface-2 px-2 py-1 text-fg">W</kbd>
                   <kbd className="rounded-lg border border-line bg-surface-2 px-2 py-1 text-fg">A</kbd>

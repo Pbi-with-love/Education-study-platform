@@ -435,7 +435,7 @@ const Explore: React.FC<ExploreProps> = ({
                 <StudyPlanEntry key={currentUser.id} currentUser={currentUser} />
               ),
               filters: (
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-2 gap-2 [&>button]:w-full">
                   <FilterSelects
                     filters={filters}
                     topics={allTopics}
