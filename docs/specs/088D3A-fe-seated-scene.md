@@ -2,7 +2,14 @@
 area: fe
 depends_on: ["088D1A", "088D1C"]
 parallel_with: ["088D1"]
-reads: [docs/design/r3/integration.md, docs/memory/CONVENTIONS.md, frontend/docs/style-guide.md, docs/memory/CONTRACTS.md]
+reads:
+  - docs/design/r3/integration.md § Scene controller
+  - docs/design/r3/integration.md § Data mapping
+  - docs/design/r3/integration.md § 5. States
+  - docs/design/r3/integration.md § 7. Performance and loading order
+  - docs/memory/CONTRACTS.md § room:snapshot, room:join ack and room:seating
+  - docs/memory/CONVENTIONS.md
+  - frontend/docs/style-guide.md
 ---
 
 # Spec 088D3A — Seated scene for one table
@@ -43,7 +50,7 @@ None. Uses the `RoomSeating` type of 089.
 
 ## Quality bar
 - Order of authority: `frontend/docs/style-guide.md` (Study lamp) first, then the design note, then the approved preview in `docs/design/r3/preview/screens/`. The preview guides the look; exact pixels are not required.
-- Follow the skills `ui-ux-pro-max:design`, `taste-skill:design-taste-frontend` and the CloudAI-X `threejs-*` skills. If you do not have them, the same rules are in the design note (sections 4 to 7) and the style guide.
+- The design note and the style guide already carry the rules of the design and `threejs-*` skills. Load one such skill only when a step is not covered there.
 
 ## Boundaries
 - Always: tests first, smallest diff that passes, `docs/memory/CONVENTIONS.md`, the import rules in `frontend/tests/unit/architecture.test.ts`.

@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { api, createRoom, db, register } from '../../helpers/fixtures.ts';
+import { api, createAndVacate, db, register } from '../../helpers/fixtures.ts';
 
 const path = '/api/users/onboarding';
 async function topic(active = true) {
@@ -49,7 +49,7 @@ test('for_you groups before paging and preserves filters and popular order', asy
   const who = await register(), q = crypto.randomUUID(), preferred = await topic();
   const matches: string[] = [], rest: string[] = [];
   for (let i = 0; i < 15; i++) {
-    const room = await createRoom(who, i % 2 ? undefined : preferred.name, { title: q });
+    const room = await createAndVacate(who, i % 2 ? undefined : preferred.name, { title: q });
     (i % 2 ? rest : matches).unshift(room.id);
   }
   const list = async (sort?: string, page = 1, level = 'intermediate') =>

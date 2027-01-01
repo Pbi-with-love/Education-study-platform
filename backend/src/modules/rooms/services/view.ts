@@ -1,10 +1,11 @@
-import type { RoomState, RoomPhase, PomodoroState, RoomEntry, ErrorCode } from '@nexus/contracts';
+import type { RoomState, RoomPhase, PomodoroState, RoomEntry, ErrorCode, SeatId } from '@nexus/contracts';
 import type { RoomRepository, RoomRow, LiveRooms } from '../repositories/repository.ts';
 import type { Database } from '../../../platform/db.ts';
 import type { Identity } from '../../identity/index.ts';
 import type { MediaAccess } from '../../media/index.ts';
 import type { Groups } from '../../groups/index.ts';
 import crypto from 'node:crypto';
+import type { PlacementRoom } from '../policies/halls.ts';
 export type ClosedStays = { ended: boolean; users: string[] };
 export type RoomSessions = {
   places(roomId: string, userId: string, tx: Database): Promise<{ insideCount: number; inside: boolean }>;
@@ -29,15 +30,25 @@ export type RoomSessions = {
   }>;
   liveRooms(tx?: Database): Promise<LiveRooms>;
   watching(roomId: string, userId: string): boolean;
+  /** Confirmed, unexpired stays in these rooms, in chair order. */
+  seatedHolds(roomIds: string[], tx: Database): Promise<{ holdId: string; roomId: string; userId: string; seatId: SeatId }[]>;
+  seatedRooms(userIds: string[]): Promise<string[]>;
+  /** Stays with a ready tab, as of now. */
+  readyHolds(): Set<string>;
+  studyTimes(roomIds: string[], tx: Database): Promise<Map<string, Pick<PlacementRoom, 'lastStayAt' | 'live' | 'held'>>>;
 };
 export type RoomDeps = {
   repo: RoomRepository;
   media?: Pick<MediaAccess, 'markModeration' | 'moderation' | 'markPreview' | 'previewPending' | 'userLeft'>;
   groups: Pick<Groups, 'members' | 'isMember' | 'lock' | 'group' | 'requireMember' | 'placesFor'>;
   hasPass?: (userId: string, roomId: string, tx?: Database) => Promise<boolean>;
-  identity: Pick<Identity, 'checkEntryAccount' | 'requireAccount' | 'publicProfiles' | 'topicIds'>;
+  identity: Pick<Identity, 'checkEntryAccount' | 'requireAccount' | 'publicProfiles' | 'publicNames' | 'topicIds'>;
   sessions: RoomSessions;
   announceClosed: (roomId: string, userId: string | null, closed: ClosedStays) => void;
+  /** After a room was made: hand out tables, then tell the hall. */
+  created?: (roomId: string) => Promise<void>;
+  previewChanged?: (roomId: string) => Promise<void>;
+  banChanged?: (userId: string) => void;
 };
 // A room whose host deleted their account has none.
 export const nameHost = (hostId: string | null, profile?: { displayName: string | null }) =>

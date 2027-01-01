@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { api, createRoom, db, register } from '../../helpers/fixtures.ts';
+import { api, createRoom, db, register, createAndVacate, vacate } from '../../helpers/fixtures.ts';
 import { connect } from '../../helpers/socket.ts';
 import { drain } from '../../helpers/events.ts';
 
@@ -31,15 +31,17 @@ test('public by slug and id, full, inside, online, last session and privacy', as
   expect(await watch.timeout(5000).emitWithAck('room:join', { roomId, lurk: true })).toMatchObject({ ok: true });
   await tab.timeout(5000).emitWithAck('pomodoro:start', { roomId, cycleType: 'long_break' });
   await drain();
+  const stranger = await register(); // no visit at all, so only the full room refuses it
   const before = await counts();
   const result = await preview(viewer, roomId);
-  expect(result).toEqual({ ok: true, roomId, join: denied('ROOM_FULL'), silent: allowed, preview: {
+  expect(result).toEqual({ ok: true, roomId, join: denied('INVALID_STATE'), silent: allowed, preview: {
     slug: room.slug, title: room.title, topic: room.topic, description: null, difficultyLevel: 'intermediate',
     roomType: 'focus', visibility: 'public', hostName: 'Ada', maxCapacity: 2, participantCount: 2,
-    state: 'break', phase: 'PROBLEM', serverTime: expect.any(Number),
+    state: 'break', phase: 'PROBLEM', serverTime: expect.any(Number), previewEnabled: true,
     timer: expect.objectContaining({ cycleType: 'long_break', status: 'running' }),
   } });
   expect(JSON.stringify(result)).not.toMatch(/ParticipantOnly|ViewerOnly/);
+  expect((await preview(stranger, roomId)).join).toEqual(denied('ROOM_FULL'));
   expect((await preview(member, roomId)).join).toEqual(allowed);
   expect((await api.get('/api/users/last-session').set(member.auth).expect(200)).body.room)
     .toMatchObject({ state: 'break', participantCount: 2, join: allowed });
@@ -53,7 +55,8 @@ test('private chill, valid, expired, foreign, member, host, banned and closed di
   const roomId = room.id;
   const invite = async (id: string) => (await api.post('/api/rooms/' + id + '/invites').set(host.auth).expect(201)).body.invite;
   const valid = await invite(roomId), expired = await invite(roomId);
-  const foreign = await invite((await createRoom(host, undefined, attrs)).id);
+  await vacate(host);
+  const foreign = await invite((await createAndVacate(host, undefined, attrs)).id);
   await db.query('UPDATE room_invites SET expires_at=clock_timestamp() WHERE id=$1', [expired.id]);
   async function refused(code: string, value?: string) {
     expect(await preview(guest, roomId, value)).toEqual({
@@ -67,6 +70,7 @@ test('private chill, valid, expired, foreign, member, host, banned and closed di
   expect(await preview(guest, roomId, valid.code)).toMatchObject(visible);
   expect(await preview(host, roomId)).toMatchObject(visible);
   await api.post('/api/rooms/' + roomId + '/join').set(guest.auth).send({ inviteCode: valid.code }).expect(200);
+  await vacate(guest); // a held chair excludes Watch (091)
   expect(await preview(guest, roomId)).toMatchObject(visible);
   await db.query("UPDATE room_members SET member_status='banned' WHERE room_id=$1 AND user_id=$2", [roomId, guest.user.id]);
   await refused('BANNED', valid.code);

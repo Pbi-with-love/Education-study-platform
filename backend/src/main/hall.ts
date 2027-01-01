@@ -11,6 +11,13 @@ export function createHall(epoch: string, now: () => number) {
   const projections = new Map<string, Pick<Versions, Projection>>();
   const preferences = new Map<string, PreferenceClock>();
   const empty = { tables: 0, friends: 0 };
+  // One counter for what everybody sees in the hall, so later subscribers count those changes too.
+  let tables = 0;
+
+  function views(userId: string) {
+    const own = projections.get(userId) ?? empty;
+    return { tables: tables + own.tables, friends: own.friends };
+  }
 
   function stamp(revision: number, time: number): HallStamp {
     return { epoch, revision, serverTime: new Date(time).toISOString(), validUntil: new Date(time + 30_000).toISOString() };
@@ -39,8 +46,7 @@ export function createHall(epoch: string, now: () => number) {
       tabs.set(socket, new Set(scopes));
       subscriptions.set(userId, tabs);
     }
-    const views = projections.get(userId) ?? empty;
-    return { epoch, revisions: { ...views, preferences: preferences.get(userId)?.known ?? 0 } };
+    return { epoch, revisions: { ...views(userId), preferences: preferences.get(userId)?.known ?? 0 } };
   }
 
   function preferenceClock(userId: string) {
@@ -93,14 +99,20 @@ export function createHall(epoch: string, now: () => number) {
     preferenceVersions: { capture, committed, unavailable },
     // Capture before the authorized read. A concurrent invalidation leaves the response at its old revision.
     projectionStamp(scope: Projection, userId: string) {
-      return stamp((projections.get(userId) ?? empty)[scope], now());
+      return stamp(views(userId)[scope], now());
     },
     invalidate(scope: Projection, userIds: Iterable<string>) {
       for (const userId of new Set(userIds)) {
         const revisions = projections.get(userId) ?? { ...empty };
         projections.set(userId, revisions);
-        publish(userId, scope, ++revisions[scope]);
+        revisions[scope]++;
+        publish(userId, scope, views(userId)[scope]);
       }
+    },
+    // shortcut: every viewer reads again on each change, group them per second above about 100 viewers.
+    invalidateTables() {
+      tables++;
+      for (const userId of subscriptions.keys()) publish(userId, 'tables', views(userId).tables);
     },
   };
 }

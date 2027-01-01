@@ -13,10 +13,11 @@ type StudyRow = {userId: string; id: string; at: string; roomId: string; studyMi
   focusMinutes: number; code: string; name: string; rarity: string};
 export type Ports = {
   identity: Pick<Identity, 'publicProfiles' | 'suspendedIds' | 'checkEntryAccount' | 'setSuggested' | 'matchProfiles' | 'matchCandidates'>;
-  rooms: Pick<Rooms, 'primaryTopics' | 'topicsByIds' | 'publicRoomIds' | 'reportConnections'>;
+  rooms: Pick<Rooms, 'primaryTopics' | 'topicsByIds' | 'publicRoomIds' | 'reportConnections' | 'friendTables'>;
   sessions: Pick<Sessions, 'reachedGoals' | 'liveSessionIds' | 'studyDayParts' | 'completedFocus'>;
   discussion: Pick<Discussion, 'publicNotesBy'>;
   visibleDesk: (userId: string) => Promise<Slots | null>;
+  friendsChanged?: (userIds: string[]) => Promise<void>;
   studyActivity: (type: 'session_studied' | 'achievement_earned', people: People, before: Before,
     limit: number, only?: {roomIds: string[]; notSessionIds: string[]}) => Promise<StudyRow[]>;
 };
@@ -24,7 +25,7 @@ export function person(userId: string, {username, displayName, avatarUrl}: Publi
   return { userId, username, displayName, avatarUrl };
 }
 
-export function createService(repo: Repository, { identity, rooms, sessions, discussion, studyActivity, visibleDesk }: Ports) {
+export function createService(repo: Repository, { identity, rooms, sessions, discussion, studyActivity, visibleDesk, friendsChanged }: Ports) {
   const allow = slidingWindow(20, 600_000);
   async function sharing(id: string, changes?: Partial<Sharing>) {
     return repo.transaction(async (client, tx) => {
@@ -41,7 +42,7 @@ export function createService(repo: Repository, { identity, rooms, sessions, dis
   async function change(me: string, target: string, action: List | 'follow') {
     const following = action === 'follow';
     const [a,b] = following || action === 'following' ? [me,target] : [target,me];
-    await repo.transaction(async (client,tx) => {
+    const written = await repo.transaction(async (client,tx) => {
       // Serialize the quota and sharing switches, including simultaneous reciprocal follows.
       for (const id of [...new Set([a,b])].sort()) await client.lock(id);
       await identity.checkEntryAccount(me,tx);
@@ -52,10 +53,7 @@ export function createService(repo: Repository, { identity, rooms, sessions, dis
         attempt();
         throw new AppError('INVALID_TARGET','You cannot target yourself.',403);
       }
-      if (action === 'following' || action === 'removed') {
-        await client.clear(a,b,action === 'removed');
-        return;
-      }
+      if (action === 'following' || action === 'removed') return client.clear(a,b,action === 'removed');
       try {
         await identity.checkEntryAccount(target,tx);
       } catch (error) {
@@ -73,8 +71,10 @@ export function createService(repo: Repository, { identity, rooms, sessions, dis
       if (!access(false,state.shares,state.removed).canFollow)
         throw new AppError('CANNOT_FOLLOW','You cannot follow this person right now.',403);
       if (await client.full(me)) throw new AppError('FOLLOW_LIMIT','You can follow up to 500 people.',409);
-      await client.follow(a,b);
+      return client.follow(a,b);
     });
+    // Lifting a removal changes nothing between the two.
+    if (written?.rowCount && action !== 'removed') await friendsChanged?.([me,target]);
     return { ok: true };
   }
 

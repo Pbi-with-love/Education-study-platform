@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { api, createRoom, db, error, iso, register, str } from '../../helpers/fixtures.ts';
+import { api, createRoom, db, error, iso, register, str, createAndVacate, vacate } from '../../helpers/fixtures.ts';
 
 type Account = Awaited<ReturnType<typeof register>>;
 const create = (user: Account, id: string) => api.post('/api/rooms/' + id + '/invites').set(user.auth);
@@ -31,7 +31,8 @@ test('reusable seven-day invites and membership surviving expiration', async () 
   await expire(b.id);
   await api.post('/api/rooms/' + room.id + '/join').set(guest.auth).expect(200);
   for (const user of [host, guest]) await join(user, room.id, 'bad').expect(200);
-  await join(guest, (await createRoom(host)).id, 'bad').expect(200);
+  await vacate(guest);
+  await join(guest, (await createAndVacate(await register())).id, 'bad').expect(200);
   for (const bad of [false, 'x'.repeat(65)]) await join(guest, room.id, bad).expect(400);
 });
 
@@ -41,6 +42,7 @@ test('all invalid invites give one refusal, no writes, and revocation preserves 
   const { id } = await createRoom(host, undefined, { visibility: 'private' });
   const expired = (await create(host, id).expect(201)).body.invite;
   const revoked = (await create(host, id)).body.invite;
+  await vacate(host);
   const other = (await create(host, (await createRoom(host)).id)).body.invite;
   await expire(expired.id);
   const time = async () => (await db.query(

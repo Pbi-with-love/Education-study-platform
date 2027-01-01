@@ -112,5 +112,6 @@ export function createHttp(
   }
   const hallRoutes = hallPreferences && createHallPreferencesRoutes(hallPreferences,
     createAuthenticate(auth, hallPreferences.unavailable));
-  return { authenticate, authRoutes, userRoutes, hallRoutes };
+  return { authenticate, authRoutes, userRoutes, hallRoutes,
+    authenticateHall: (unavailable: (userId: string) => void) => createAuthenticate(auth, unavailable) };
 }

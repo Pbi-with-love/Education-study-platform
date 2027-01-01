@@ -26,7 +26,8 @@ export function createEntry({
   hasPass,
   identity,
   groups,
-}: Pick<RoomDeps, 'repo' | 'hasPass' | 'identity' | 'groups'>) {
+  sessions,
+}: Pick<RoomDeps, 'repo' | 'hasPass' | 'identity' | 'groups' | 'sessions'>) {
   async function entrant(client: ReturnType<RoomRepository['within']>, room: RoomRow | undefined,
     userId: string, code?: string, tx?: Database) {
     const isGroupMember = !!room?.group_id && await groups.isMember(room.group_id, userId, tx);
@@ -54,7 +55,6 @@ export function createEntry({
     const room = (await client.preview(roomId)).rows[0];
     const who = await entrant(client, room, userId, code, tx);
     const { denial, passViewer } = await decideEntry(room, { ...who, inside: false, insideCount: 0, silent }, tx);
-    if (!silent && room?.group_id && !who.isGroupMember && !denial) throw entryError('INVITE_REQUIRED');
     if (denial) throw entryError(denial);
     return { room, memberStatus: who.memberStatus, passViewer };
   }
@@ -114,7 +114,11 @@ export function createEntry({
     },
     async requireSocketMember(roomId: string, userId: string, tx: Database, lurk = false, code?: string) {
       const { memberStatus, room, passViewer } = await checkEntry(userId, roomId, tx, lurk ? code : undefined, lurk);
-      if (!lurk && memberStatus !== 'active') throw new AppError('NOT_A_MEMBER');
+      if (!lurk && memberStatus !== 'active') {
+        // A non-member of a full room is told it is full; a chair is only counted for members later.
+        const { inside, insideCount } = await sessions.places(roomId, userId, tx);
+        throw !inside && insideCount >= room.max_capacity ? entryError('ROOM_FULL') : new AppError('NOT_A_MEMBER');
+      }
       return { room, passViewer };
     },
   };

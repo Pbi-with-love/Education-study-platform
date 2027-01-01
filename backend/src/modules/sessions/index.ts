@@ -15,12 +15,13 @@ export type { JoinMessage } from './services/service.ts';
 export type { SessionEvent } from './services/events.ts';
 export function createSessionsModule({
   pool, logger,
-  io, watchRevoked, media, looks,
+  io, watchRevoked, seatChanged, media, looks,
   publicProfiles, messagesWithReactions, roomQuestions, questionCounts, groups,
   ...ports
 }: SessionPorts & QuestionPorts & Pick<PresencePorts, 'publicProfiles' | 'messagesWithReactions'> & { groups: Pick<Groups, 'requireMember'>; pool: Pool; rooms: { previewControl: Rooms['previewControl'] };
   looks: import('../identity/index.ts').Identity['seatedLooks']; media?: Pick<MediaAccess, 'onTabLeft' | 'userLeft' | 'preview' | 'previewPending' | 'markPreview' | 'close' | 'flags' | 'replay' | 'markClosed' | 'markUser'>;
-  watchRevoked?: (roomId: string, revision: number) => void | Promise<void>; logger: import('../../platform/logger.ts').Logger; io: RoomServer }) {
+  watchRevoked?: (roomId: string, revision: number) => void | Promise<void>;
+  seatChanged?: (roomId: string, userId: string) => void; logger: import('../../platform/logger.ts').Logger; io: RoomServer }) {
   const repo = createSessionRepository(pool);
   const claim = createAdmission();
   const service = createSessionService({
@@ -37,7 +38,7 @@ export function createSessionsModule({
   const goals = createGoalService(repo);
   const summary = createSummaryService(repo, ports.rooms, publicProfiles, questionCounts, groups);
   const sockets = createSocketHandlers(io, { ...service, ...goals, roomQuestions }, pomodoro, logger,
-    { claim, preview: ports.rooms.previewControl, profiles: publicProfiles, revoked: watchRevoked, media });
+    { claim, preview: ports.rooms.previewControl, profiles: publicProfiles, revoked: watchRevoked, media, seatChanged });
   const { startSession, endSessions, liveRooms,
     studyDays, studySessions, studyTotals, openStaySince, sessionUserIds } = service;
   // Both account deletion and suspension close stays before announcing the departure.
@@ -74,6 +75,9 @@ export function createSessionsModule({
     release,
     exportData: service.exportData,
     openRooms: service.openRooms,
+    studyTimes: service.studyTimes,
+    seatedHolds: service.seatedHolds, seatedRooms: service.seatedRooms,
+    readyHolds: () => new Set(sockets.visible().flatMap(tab => tab.holdId ?? [])),
     longestPresent: service.longestPresent,
     roomRoutes: createHttp(service),
     entryRoutes: createEntryRoutes(service),

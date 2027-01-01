@@ -60,5 +60,5 @@ export async function setup(pair = true) {
       return a;
     });
   }
-  return { account, host, guest, ids, first, both };
+  return { account, member, host, guest, ids, first, both };
 }

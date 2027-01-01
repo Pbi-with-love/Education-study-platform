@@ -68,7 +68,7 @@ Never take lock 9133 while holding a room lock. Pass `now` in; only `container.t
 | Seat becomes ready, last tab drops, leave, expiry, kick, ban, suspension, close | sessions, after the commit or the tab change; not on a pending hold, a look save or a second tab | everyone, if the room is public | friends of these people |
 | Viewer banned or unbanned | `changeMember` | that viewer | that viewer |
 | Preview locked or unlocked, public room created or closed | `previewControl.set`, `createRoom`, close paths | everyone | friends of the people seated there |
-| Visibility choice saved | `versions.committed` with `field === 'visibility'` | everyone, if seated in a public room | their friends |
+| Visibility choice saved | `versions.committed` with `field === 'visibility'`, only if the value before or after is `public`; unset → private sends nothing (review, 2027-01-01) | everyone, if seated in a public room | their friends |
 | Display name changed | `updateUserProfile` | same | their friends |
 | Follow, unfollow, remove | social `change` | – | both people |
 | Suspended, suspension lifted, account deleted | admin `suspension`, account `releasers` | by the seat row | their friends; read them before deletion |

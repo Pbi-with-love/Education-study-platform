@@ -115,7 +115,7 @@ test('deleted messages are left out, a deleted one still works as a position', a
 
 test('before must be a message of this room, ids must be UUIDs', async () => {
   const room = await fixture();
-  const other = await createRoom(room.owner);
+  const other = await createRoom(await register());
   const { rows } = await db.query(
     "INSERT INTO room_messages(room_id,body) VALUES($1,'elsewhere') RETURNING id", [other.id]);
   const notFound = error('Message not found.', 'MESSAGE_NOT_FOUND');

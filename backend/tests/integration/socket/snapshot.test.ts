@@ -1,5 +1,6 @@
 import { expect, test, vi } from 'vitest';
-import { api, createRoom, db, register } from '../../helpers/fixtures.ts';
+import { roomSeatingSchema } from '@nexus/contracts';
+import { api, createRoom, db, register, vacate } from '../../helpers/fixtures.ts';
 import { connect, waitFor } from '../../helpers/socket.ts';
 
 type Client = Awaited<ReturnType<typeof connect>>;
@@ -33,11 +34,13 @@ test('snapshot equals ack and contains the last 50 messages with reactions', asy
   expect(ack).toEqual({ ok: true, data: await event });
   const { messages, ...snapshot } = ack.data;
   expect(snapshot).toEqual({ ...ids, isLurker: false, phase: 'PROBLEM', timer: null, viewerCount: 0, groupId: null, previewEnabled: true, previewRevision: 0, previewPending: false, goals: [], questions: [], myQuestions: { askedIds: [], votedIds: [] },
+    seating: { ...ids, seatRevision: expect.any(Number), seats: [{ seatId: 's01', userId: owner.user.id, connected: true, look: expect.any(Object) }] },
     controllerUserId: owner.user.id, serverTime: expect.any(Number), participants: [{
       userId: owner.user.id, displayName: 'Ada', username: owner.user.username, avatarUrl: owner.user.avatarUrl,
       headline: owner.user.headline, level: 1, role: 'host', connected: true, socketId: host.id,
       isMicOn: false, isCameraOn: false, isScreenSharing: false, status: 'reading',
     }] });
+  roomSeatingSchema.parse(ack.data.seating);
   expect(messages.map((m: { body: string }) => m.body)).toEqual(Array.from({ length: 50 }, (_, i) => String(i + 2)));
   expect(messages[0].reactions).toEqual([]);
   expect(messages[49]).toEqual({ id: messageId, body: '51', messageType: 'text', createdAt: expect.any(String),
@@ -79,6 +82,7 @@ test('viewers count once and never appear by name', async () => {
   const { host, guest, ids, member } = await fixture();
   const live = vi.fn();
   host.on('participant:joined', live).on('participant:updated', live).on('participant:left', live);
+  await vacate(member); // Watch and a held chair exclude each other (091)
   const tab = await connect(member.token);
   const added = waitFor(host, 'room:viewers');
   for (const socket of [guest, tab]) {

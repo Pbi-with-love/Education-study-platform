@@ -1,7 +1,7 @@
 import { expect, test, vi } from 'vitest';
 import { clientEventSchemas, type ClientToServerEvents } from '@nexus/contracts';
 import { setup, connect, waitFor } from '../../helpers/socket.ts';
-import { createRoom, db, message, register } from '../../helpers/fixtures.ts';
+import { createRoom, db, message, register, vacate } from '../../helpers/fixtures.ts';
 
 type Event = keyof typeof clientEventSchemas;
 async function counts() {
@@ -13,7 +13,7 @@ async function counts() {
 }
 
 test('every command enforces payload, room and role before effects', async () => {
-  const { host, guest, ids } = await setup(false);
+  const { member, host, guest, ids } = await setup(false);
   const outsider = await register();
   const other = await createRoom(outsider);
   const socket = await connect(outsider.token);
@@ -86,6 +86,7 @@ test('every command enforces payload, room and role before effects', async () =>
   expect(received).not.toHaveBeenCalled();
   expect(await counts()).toEqual(before);
   await host.timeout(2000).emitWithAck('room:phase:set', { ...room, phase: 'DISCUSSION' });
+  await vacate(member); // Watch and a held chair exclude each other (091)
   for (const lurk of [true, false]) {
     const presence = waitFor(host, lurk ? 'room:viewers' : 'room:presence');
     expect(await guest.timeout(2000).emitWithAck('room:join', { ...ids, lurk })).toMatchObject({ ok: true, data: { roomId: ids.roomId } });
@@ -126,7 +127,8 @@ test('every command enforces payload, room and role before effects', async () =>
         continue;
       }
       expect(await guest.timeout(2000).emitWithAck(event, payload), event).toEqual(
-        event === 'chat:send' ? { ok: true, data: expect.objectContaining({ body: 'hi', clientMessageId: null }) } : { ok: true },
+        event === 'chat:send' ? { ok: true, data: expect.objectContaining({ body: 'hi', clientMessageId: null }) }
+          : event === 'room:leave' ? { ok: true, data: { state: 'released' } } : { ok: true },
       );
     }
   }

@@ -31,11 +31,13 @@ export function createRoomService({
   sessions,
   announceClosed,
   groups,
+  created,
+  banChanged,
 }: RoomDeps) {
   const listed = createListed({ identity });
   const { entrant, decideEntry, admitMember, authorize, readAccess, recheckSocketMember,
-    requireSocketMember } = createEntry({ repo, hasPass, identity, groups });
-  const { createInvite, revokeInvite, getAccess, changeMember } = createMembers({ repo, identity, sessions, authorize, media });
+    requireSocketMember } = createEntry({ repo, hasPass, identity, groups, sessions });
+  const { createInvite, revokeInvite, getAccess, changeMember } = createMembers({ repo, identity, sessions, authorize, media, banChanged });
   const { archiveRoom, showGroupRoom, openGroupRoom, groupRoom } =
     createGroupRooms({ repo, sessions, groups, announceClosed, listed });
   async function getRoomLobby(userId: string, query: RoomsQuery = { page: 1 }) {
@@ -136,6 +138,7 @@ export function createRoomService({
         };
       });
       for (const [roomId, closed] of departures) sessions.announce(roomId, closed);
+      await created?.(result.room.id);
       return result;
     } finally {
       release?.();
@@ -175,8 +178,7 @@ export function createRoomService({
     const live = await sessions.livePreview(room.id, userId);
     const facts = { ...who, inside: false, insideCount: 0 };
     const decision = (code: ErrorCode | null) => ({ allowed: code === null, code });
-    const joinAccess = policy.canEnter(room, { ...facts, silent: false })
-      ?? (room.group_id && !who.isGroupMember ? 'INVITE_REQUIRED' : null);
+    const joinAccess = policy.canEnter(room, { ...facts, silent: false });
     const silentAccess = preview ? (await decideEntry(room, { ...facts, silent: true })).denial : joinAccess;
     const conflicts = await sessions.entryConflicts(room.id, userId, room.max_capacity);
     return { live, join: decision(joinAccess ?? conflicts.join), silent: decision(silentAccess ?? conflicts.silent),

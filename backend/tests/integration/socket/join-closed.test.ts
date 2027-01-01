@@ -1,6 +1,6 @@
 import { errors } from '../../helpers/boot.ts';
 import { expect, test, vi } from 'vitest';
-import { api, createRoom, db, register } from '../../helpers/fixtures.ts';
+import { api, createRoom, db, register, vacate } from '../../helpers/fixtures.ts';
 import { connect, expectNoEvent, waitFor } from '../../helpers/socket.ts';
 
 async function roomAndGuest() {
@@ -9,7 +9,7 @@ async function roomAndGuest() {
   const member = await register();
   await api.post('/api/rooms/' + room.id + '/join').set(member.auth).expect(200);
   const guest = await connect(member.token);
-  return { account, guest, ids: { roomId: room.id, sessionId: room.activeSessionId } };
+  return { account, member, guest, ids: { roomId: room.id, sessionId: room.activeSessionId } };
 }
 
 test.each([false, true])('archived room silently rejects join (lurk=%s)', async (lurk) => {
@@ -22,7 +22,8 @@ test.each([false, true])('archived room silently rejects join (lurk=%s)', async 
 });
 
 test.each([false, true])('active room accepts join (lurk=%s)', async (lurk) => {
-  const { guest, ids } = await roomAndGuest();
+  const { member, guest, ids } = await roomAndGuest();
+  if (lurk) await vacate(member); // Watch and a held chair exclude each other (091)
   const joined = waitFor(guest, 'room:joined');
   guest.emit('room:join', { ...ids, lurk });
   expect(await joined).toEqual({
