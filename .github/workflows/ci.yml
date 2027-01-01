@@ -53,6 +53,9 @@ jobs:
           printf '%s  %s\n' '29343c0fec9fd0ef87e68fd339eb7aae4b8c9c22217db7b5695bb0290f91eb54' "$archive" | sha256sum -c -
           tar -xzf "$archive" livekit-server
           printf '%s\n' "$livekit_dir" >> "$GITHUB_PATH"
+      - name: Install Chromium for media tests
+        working-directory: backend
+        run: npx playwright install --with-deps chromium
       - run: npm test -w backend
 
   frontend:
