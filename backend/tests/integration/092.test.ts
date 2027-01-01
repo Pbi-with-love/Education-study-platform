@@ -637,3 +637,33 @@ test('093 a banned friend gets no Friends invalidation or location when a Public
   expect((await hallSeating(viewer, [room.id])).tables).toEqual([]);
   expect(banned.count('friends')).toBe(0);
 });
+
+test('093 a departure overlapping a preview lock clears the last Friends location', async () => {
+  const host = await register(), viewer = await register(), who = await named('Leaving Friend');
+  const room = await createRoom(host);
+  const hostTab = await sit(host, room.id);
+  await consent(who, 'public');
+  await befriend(viewer, who);
+  await join(who, room.id);
+  const tab = await sit(who, room.id);
+  await settle();
+  const observer = await watch(viewer, ['friends']);
+  expect(await tables(viewer, who)).toEqual([{ roomId: room.id, title: room.title }]);
+
+  const gate = hold(sql => sql.includes('SELECT * FROM study_rooms WHERE id = $1 LIMIT 1'), 'before');
+  try {
+    const leaving = leave(tab, room.id);
+    await gate.held;
+    expect(await leaving).toMatchObject({ ok: true });
+    const locking = hostTab.timeout(5000).emitWithAck('room:preview:set',
+      { roomId: room.id, requestId: crypto.randomUUID(), enabled: false });
+    await vi.waitFor(async () => {
+      const roomState = await db.query('SELECT preview_enabled FROM study_rooms WHERE id=$1', [room.id]);
+      expect(roomState.rows[0].preview_enabled).toBe(false);
+    });
+    gate.release();
+    expect(await locking).toMatchObject({ ok: true });
+    await grew(() => observer.count('friends'), 0);
+    expect(await tables(viewer, who)).toEqual([null]);
+  } finally { gate.restore(); }
+});
