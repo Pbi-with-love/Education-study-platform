@@ -42,8 +42,9 @@ async function setup(page: Page) {
         userId: fixtureUser.id, seatId: 's01', connected: true,
         look: {
           catalogVersion: 1, revision: 1, appearance: {
-            skin: 3, face: 'A', hair: 'Bob', hairColor: 'hair_chest', top: 'Sweater',
+            skin: 3, face: 'A', body: 'Regular', hair: 'Bob', hairColor: 'hair_chest', top: 'Sweater',
             topColor: 'rust', bottom: 'Trousers', bottomColor: 'charcoal', acc: [],
+            shoes: 'shoe_green', packColor: 'pack', hatColor: 'beanie',
           },
         },
       }],
@@ -178,5 +179,20 @@ test('a phase button changes colour while pressed', async ({ page }) => {
   } finally {
     await page.mouse.move(1, 1);
     await page.mouse.up();
+  }
+});
+
+test('phone headers show one truncated room topic below the title', async ({ page }) => {
+  await setup(page);
+  await page.setViewportSize({ width: 375, height: 812 });
+  await enter(page);
+  for (const [width, height] of [[375, 812], [320, 667]]) {
+    await page.setViewportSize({ width, height });
+    const heading = page.getByRole('heading', { name: room.title });
+    const topic = page.locator('header').filter({ has: heading }).getByText(room.topic!, { exact: true });
+    await expect(topic).toHaveAttribute('title', room.topic!);
+    await expect(topic).toHaveCSS('white-space', 'nowrap');
+    await expect(topic).toHaveCSS('text-overflow', 'ellipsis');
+    expect((await topic.boundingBox())!.y).toBeGreaterThan((await heading.boundingBox())!.y);
   }
 });
