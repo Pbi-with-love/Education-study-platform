@@ -1,17 +1,20 @@
 import React from 'react';
 import { HelpCircle, MessageSquare, Users, Video } from 'lucide-react';
+import { ChatUnreadMark } from './ChatUnreadMark';
 import type { MobileTab } from '../types';
 
 interface MobileNavProps {
   activeTab: MobileTab;
   onSelectMobileTab: (tab: MobileTab) => void;
   questionOpenCount?: number;
+  unreadChat?: boolean;
 }
 
 export const MobileNav: React.FC<MobileNavProps> = ({
   activeTab,
   onSelectMobileTab,
   questionOpenCount = 0,
+  unreadChat = false,
 }) => {
   const tabClass = (tab: MobileTab) =>
     `flex-1 min-w-0 min-h-11 rounded-xl px-1 py-1 flex flex-col items-center justify-center gap-1 text-xs font-bold ${
@@ -52,6 +55,7 @@ export const MobileNav: React.FC<MobileNavProps> = ({
       >
         <MessageSquare size={16} aria-hidden="true" />
         <span>Chat</span>
+        {unreadChat && <ChatUnreadMark />}
       </button>
       <button
         type="button"

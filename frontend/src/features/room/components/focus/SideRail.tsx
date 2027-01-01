@@ -1,10 +1,12 @@
 import React from 'react';
 import { CircleHelp, MessageSquare } from 'lucide-react';
+import { ChatUnreadMark } from '../ChatUnreadMark';
 
 type RailTab = 'chat' | 'questions';
 
 interface SideRailProps {
   openQuestionCount: number;
+  unreadChat?: boolean;
   panelId: string;
   onOpen: (tab: RailTab) => void;
   buttonRef: (tab: RailTab, element: HTMLButtonElement | null) => void;
@@ -18,6 +20,7 @@ const ITEMS = [
 /** The folded right column, lg and up. Phones use MobileNav instead. */
 export const SideRail: React.FC<SideRailProps> = ({
   openQuestionCount,
+  unreadChat,
   panelId,
   onOpen,
   buttonRef,
@@ -39,6 +42,7 @@ export const SideRail: React.FC<SideRailProps> = ({
       >
         <Icon size={20} aria-hidden="true" />
         <span>{label}</span>
+        {tab === 'chat' && unreadChat && <ChatUnreadMark />}
         {tab === 'questions' && openQuestionCount > 0 && (
           <span className="tabular-nums text-primary">{openQuestionCount}</span>
         )}

@@ -2,7 +2,15 @@
 area: fe
 depends_on: ["088D1", "091"]
 parallel_with: []
-reads: [docs/design/r3/integration.md, docs/memory/CONVENTIONS.md, frontend/docs/style-guide.md, docs/memory/CONTRACTS.md]
+reads:
+  - docs/design/r3/integration.md § 2. Journeys and action counts
+  - docs/design/r3/integration.md § 5. States
+  - docs/memory/CONTRACTS.md § Room identity, placement and seat capacity
+  - docs/memory/CONTRACTS.md § Entry, attachment and release on existing routes
+  - docs/memory/CONTRACTS.md § GET /api/library/entries
+  - docs/memory/CONTRACTS.md § room:snapshot, room:join ack and room:seating
+  - docs/memory/CONVENTIONS.md
+  - frontend/docs/style-guide.md
 ---
 
 # Spec 088D2 — Join, recover and leave from any view
@@ -37,7 +45,7 @@ None. Uses 091 admission, the owned entry status and cancel, and 092 snapshots i
 
 ## Quality bar
 - Order of authority: `frontend/docs/style-guide.md` (Study lamp) first, then the design note, then the approved preview in `docs/design/r3/preview/screens/`. The preview guides the look; exact pixels are not required.
-- Follow the skills `ui-ux-pro-max:design`, `taste-skill:design-taste-frontend` and the CloudAI-X `threejs-*` skills. If you do not have them, the same rules are in the design note (sections 4 to 7) and the style guide.
+- The design note and the style guide already carry the rules of the design and `threejs-*` skills. Load one such skill only when a step is not covered there.
 
 ## Boundaries
 - Always: tests first, smallest diff that passes, `docs/memory/CONVENTIONS.md`, the import rules in `frontend/tests/unit/architecture.test.ts`.
@@ -45,7 +53,7 @@ None. Uses 091 admission, the owned entry status and cancel, and 092 snapshots i
 - Never: edit tests after the red commit, write `docs/memory` or `docs/specs`, edit or import the preview, read `.env`, use Cloud or remote databases, push or merge.
 
 ## Open questions
-- `joinRoom` in `frontend/src/services/roomService.ts` must send `requestId`, but section 8 of the note does not give this slice any file in `services/`. Default: the lead adds that file to the scope before dispatch; the builder does not start without it.
+None: `roomService.ts` is in the scope.
 
 ## Commands
 From the worktree root, one at a time. Only this spec's tests, the tests of files you changed, typecheck and lint; no whole suite.

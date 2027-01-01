@@ -4,6 +4,7 @@ import { matchPath, useLocation, useNavigate, useOutlet, useSearchParams } from 
 import Sidebar from '../components/layout/Sidebar';
 import Topbar from '../components/layout/Topbar';
 import { Button } from '../components/ui/button';
+import { cn } from '../lib/utils';
 import { GroupChatProvider } from '../features/groups';
 import { LiveProvider } from '../features/live';
 import { NotificationBell } from '../features/notifications';
@@ -103,6 +104,9 @@ const AppShellContent: React.FC<{ skipLobbyRedirectRef: React.MutableRefObject<b
 
   const pathnameRef = useRef(location.pathname);
   pathnameRef.current = location.pathname;
+  // Tidying a room's address keeps what the navigation carried (the view it came from).
+  const stateRef = useRef(location.state);
+  stateRef.current = location.state;
 
   const prevPathnameRef = useRef(location.pathname);
   const pageVisitRef = useRef(0);
@@ -136,6 +140,9 @@ const AppShellContent: React.FC<{ skipLobbyRedirectRef: React.MutableRefObject<b
       currentScreen === 'onboarding' ||
       currentScreen === 'settings' ||
       currentScreen === 'admin');
+
+  // The 3D hall is full screen. Not showChrome: that would remount Explore.
+  const isHall = isExploreRoute && searchParams.get('view') === 'hall';
 
   const searchQuery = isExploreRoute ? (searchParams.get('q') ?? '') : '';
 
@@ -213,7 +220,7 @@ const AppShellContent: React.FC<{ skipLobbyRedirectRef: React.MutableRefObject<b
     if (effectiveActiveRoomId) {
       skipLobbyRedirectRef.current = false;
       if (!isRoomsPath(pathnameRef.current)) return;
-      void navigate(`/rooms/${encodeURIComponent(effectiveActiveRoomSlug ?? effectiveActiveRoomId)}`, { replace: true });
+      void navigate(`/rooms/${encodeURIComponent(effectiveActiveRoomSlug ?? effectiveActiveRoomId)}`, { replace: true, state: stateRef.current });
       return;
     }
 
@@ -235,7 +242,7 @@ const AppShellContent: React.FC<{ skipLobbyRedirectRef: React.MutableRefObject<b
       isRoomsRoute &&
       (urlRoomId !== effectiveActiveRoomSlug || hasInviteQuery)
     ) {
-      void navigate(`/rooms/${encodeURIComponent(effectiveActiveRoomSlug ?? effectiveActiveRoomId)}`, { replace: true });
+      void navigate(`/rooms/${encodeURIComponent(effectiveActiveRoomSlug ?? effectiveActiveRoomId)}`, { replace: true, state: stateRef.current });
     }
   }, [currentUser, effectiveActiveRoomId, effectiveActiveRoomSlug, hasInviteQuery, isRoomsRoute, navigate, urlRoomId]);
 
@@ -251,8 +258,8 @@ const AppShellContent: React.FC<{ skipLobbyRedirectRef: React.MutableRefObject<b
 
   return (
     <AppShellContext.Provider value={contextValue}>
-      <div className={showChrome ? 'min-h-dvh flex bg-surface' : undefined}>
-        {showChrome && (
+      <div className={showChrome ? cn('flex bg-surface', isHall ? 'h-dvh' : 'min-h-dvh') : undefined}>
+        {showChrome && !isHall && (
           <Sidebar
             currentScreen={currentScreen}
             setScreen={setScreen}
@@ -262,7 +269,7 @@ const AppShellContent: React.FC<{ skipLobbyRedirectRef: React.MutableRefObject<b
         )}
 
         <div className={showChrome ? 'flex-1 min-w-0 flex flex-col' : undefined}>
-          {showChrome && (
+          {showChrome && !isHall && (
             <Topbar
               title={getPageTitle(currentScreen)}
               currentScreen={currentScreen}
@@ -277,7 +284,13 @@ const AppShellContent: React.FC<{ skipLobbyRedirectRef: React.MutableRefObject<b
 
           <div
             role={showChrome ? 'main' : undefined}
-            className={showChrome ? 'min-h-[calc(100dvh-var(--topbar-h))]' : undefined}
+            className={
+              showChrome
+                ? isHall
+                  ? 'flex-1 min-h-0'
+                  : 'min-h-[calc(100dvh-var(--topbar-h))]'
+                : undefined
+            }
           >
             {!showChrome ? (
               outlet
@@ -286,6 +299,7 @@ const AppShellContent: React.FC<{ skipLobbyRedirectRef: React.MutableRefObject<b
                 {!isRoomsRoute && outlet && (
                   <motion.div
                     key={pageKey}
+                    className={isHall ? 'h-full' : undefined}
                     initial={
                       prefersReducedMotion || currentScreen === 'summary'
                         ? false
@@ -318,7 +332,10 @@ const AppShellContent: React.FC<{ skipLobbyRedirectRef: React.MutableRefObject<b
             <div
               role="region"
               aria-label="Active study room bar"
-              className="sticky bottom-16 md:bottom-0 z-40 bg-surface-1 border-t border-line px-4 py-2 flex flex-wrap items-center justify-between gap-2"
+              className={cn(
+                'sticky md:bottom-0 z-40 bg-surface-1 border-t border-line px-4 py-2 flex flex-wrap items-center justify-between gap-2',
+                isHall ? 'bottom-0' : 'bottom-16',
+              )}
             >
               <div className="min-w-0 flex flex-wrap items-center gap-x-3 gap-y-1">
                 <span className="text-sm font-bold text-fg truncate" title={room.title}>

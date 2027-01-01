@@ -21,6 +21,7 @@ interface RoomPreviewProps {
   isJoining: boolean;
   errorMessage: string;
   onRetry: () => void;
+  onCancelEntry?: () => void;
   onJoin: (roomId: string, camera: boolean, microphone: boolean) => void;
   onWatch: (roomId: string) => void;
   onBackToRooms: () => void;
@@ -66,6 +67,7 @@ export const RoomPreview: React.FC<RoomPreviewProps> = ({
   isJoining,
   errorMessage,
   onRetry,
+  onCancelEntry,
   onJoin,
   onWatch,
   onBackToRooms,
@@ -239,6 +241,9 @@ export const RoomPreview: React.FC<RoomPreviewProps> = ({
   return (
     <Card aria-busy={!data && !failure} className="w-full max-w-[560px] mx-auto space-y-6">
       {content()}
+      {isJoining && onCancelEntry && (
+        <Button type="button" variant="secondary" onClick={onCancelEntry}>Cancel entry</Button>
+      )}
       <Button
         key="back"
         type="button"

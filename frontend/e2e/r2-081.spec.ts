@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
-import { joinFromLobby } from './helpers/entry';
+import { joinFromLobby, leaveRoomButton, roomMoreButton } from './helpers/entry';
 import { installFakeSocketIo } from './helpers/fake-socket-io';
 import { installMockApi } from './helpers/mock-api';
 import { E2E_ORIGIN } from './helpers/origin';
@@ -75,30 +75,34 @@ async function loginAndEnterLongRoom(page: Page) {
   await page.goto('/rooms');
   await expect(page.getByText(LONG_TITLE)).toBeVisible();
   await joinFromLobby(page);
-  await expect(page.getByRole('button', { name: /^Leave$/i })).toBeVisible();
+  await expect(leaveRoomButton(page)).toBeVisible();
 }
+
+const roomHeader = (page: Page) =>
+  page.locator('header').filter({ has: page.getByRole('heading', { name: LONG_TITLE, exact: true }) });
 
 async function assertPhoneMetadataLayout(
   page: Page,
   expectedWatcherText: string | null,
   label: string,
 ) {
-  const inviteBtn = page.getByRole('button', { name: /^(Invite|Room menu)$/i });
-  const leaveBtn = page.getByRole('button', { name: /^Leave$/i });
-  await expect(inviteBtn).toBeVisible();
+  const moreBtn = roomMoreButton(page);
+  const leaveBtn = leaveRoomButton(page);
+  await expect(moreBtn).toBeVisible();
   await expect(leaveBtn).toBeVisible();
 
-  const inviteBox = await inviteBtn.boundingBox();
+  const moreBox = await moreBtn.boundingBox();
   const leaveBox = await leaveBtn.boundingBox();
-  expect(inviteBox, `${label}: invite box`).not.toBeNull();
+  expect(moreBox, `${label}: More box`).not.toBeNull();
   expect(leaveBox, `${label}: leave box`).not.toBeNull();
 
-  // 44px touch targets and >= 8px separation between Invite and Leave
-  expect(inviteBox!.width).toBeGreaterThanOrEqual(44);
-  expect(inviteBox!.height).toBeGreaterThanOrEqual(44);
+  // 44px touch targets on separate rows
+  expect(moreBox!.width).toBeGreaterThanOrEqual(44);
+  expect(moreBox!.height).toBeGreaterThanOrEqual(44);
   expect(leaveBox!.width).toBeGreaterThanOrEqual(44);
   expect(leaveBox!.height).toBeGreaterThanOrEqual(44);
-  expect(leaveBox!.x - (inviteBox!.x + inviteBox!.width)).toBeGreaterThanOrEqual(7.5);
+  expect(leaveBox!.y + leaveBox!.height, `${label}: Leave must clear the More row`)
+    .toBeLessThanOrEqual(moreBox!.y);
 
   // Full topic remains visible and accessible via title attribute
   const topicEl = page.getByText(LONG_TOPIC, { exact: true });
@@ -107,18 +111,18 @@ async function assertPhoneMetadataLayout(
   const topicBox = await topicEl.boundingBox();
   expect(topicBox, `${label}: topic box`).not.toBeNull();
   expect(topicBox!.width).toBeGreaterThan(40);
-  expect(inviteBox!.x - (topicBox!.x + topicBox!.width)).toBeGreaterThanOrEqual(7.5);
+  expect(moreBox!.x - (topicBox!.x + topicBox!.width)).toBeGreaterThanOrEqual(7.5);
 
   if (expectedWatcherText) {
-    const watcherEl = page.getByText(expectedWatcherText, { exact: true });
+    const watcherEl = roomHeader(page).getByText(expectedWatcherText, { exact: true });
     await expect(watcherEl).toBeVisible();
     const watcherBox = await watcherEl.boundingBox();
     expect(watcherBox, `${label}: watcher box`).not.toBeNull();
 
-    // Must preserve >= 8px separation from Invite and Leave
+    // Must preserve >= 8px separation from More and Leave
     expect(
-      inviteBox!.x - (watcherBox!.x + watcherBox!.width),
-      `${label}: watcher-to-invite gap`,
+      moreBox!.x - (watcherBox!.x + watcherBox!.width),
+      `${label}: watcher-to-More gap`,
     ).toBeGreaterThanOrEqual(7.5);
     expect(
       leaveBox!.x - (watcherBox!.x + watcherBox!.width),
@@ -171,34 +175,34 @@ test.describe('Spec 081: Responsive room header', () => {
 
     // Viewer privacy & permissions: Watching badge visible, no participant controls
     await expect(page.getByText('Watching', { exact: true })).toBeVisible();
-    await expect(page.getByRole('button', { name: /microphone/i })).toHaveCount(0);
-    await expect(page.getByRole('button', { name: /camera/i })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /^Mic (?:on|off)$/ })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /^Cam (?:on|off)$/ })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Pause Pomodoro' })).toHaveCount(0);
 
     // 1 watcher at 375x812 (reproduces Wave 3 finding)
     socket.emit('room:viewers', { roomId: 'room-1', count: 1 });
-    await assertPhoneMetadataLayout(page, '1 person is watching', '375 viewer 1 watcher');
+    await assertPhoneMetadataLayout(page, '1 watching', '375 viewer 1 watcher');
     await assertClean(page, '375 viewer 1 watcher');
 
     // Many watchers at 375x812
     socket.emit('room:viewers', { roomId: 'room-1', count: 12 });
-    await assertPhoneMetadataLayout(page, '12 people are watching', '375 viewer 12 watchers');
+    await assertPhoneMetadataLayout(page, '12 watching', '375 viewer 12 watchers');
     await assertClean(page, '375 viewer 12 watchers');
 
     // Zero watchers at 375x812
     socket.emit('room:viewers', { roomId: 'room-1', count: 0 });
-    await expect(page.getByText(/is watching|are watching/i)).toHaveCount(0);
+    await expect(roomHeader(page).getByText(/^\d+ watching$/)).toHaveCount(0);
     await assertPhoneMetadataLayout(page, null, '375 viewer 0 watchers');
     await assertClean(page, '375 viewer 0 watchers');
 
     // Resize to 320px narrow phone with 1 watcher and 12 watchers
     await page.setViewportSize({ width: 320, height: 667 });
     socket.emit('room:viewers', { roomId: 'room-1', count: 1 });
-    await assertPhoneMetadataLayout(page, '1 person is watching', '320 viewer 1 watcher');
+    await assertPhoneMetadataLayout(page, '1 watching', '320 viewer 1 watcher');
     await assertClean(page, '320 viewer 1 watcher');
 
     socket.emit('room:viewers', { roomId: 'room-1', count: 12 });
-    await assertPhoneMetadataLayout(page, '12 people are watching', '320 viewer 12 watchers');
+    await assertPhoneMetadataLayout(page, '12 watching', '320 viewer 12 watchers');
     await assertClean(page, '320 viewer 12 watchers');
   });
 
@@ -217,7 +221,7 @@ test.describe('Spec 081: Responsive room header', () => {
     await loginAndEnterLongRoom(page);
     socket.emit('room:viewers', { roomId: 'room-1', count: 5 });
 
-    await expect(page.getByText('5 people are watching', { exact: true })).toBeVisible();
+    await expect(roomHeader(page).getByText('5 watching', { exact: true })).toBeVisible();
     await expect(page.getByText(LONG_TOPIC, { exact: true })).toHaveAttribute('title', LONG_TOPIC);
 
     // Desktop header stays compact <= 136px
@@ -247,25 +251,29 @@ test.describe('Spec 081: Responsive room header', () => {
     // Resize to 1024x768: compact desktop header preserved
     await page.setViewportSize({ width: 1024, height: 768 });
     expect(await getHeaderHeight()).toBeLessThanOrEqual(136);
-    await expect(page.getByText('5 people are watching', { exact: true })).toBeVisible();
+    await expect(roomHeader(page).getByText('5 watching', { exact: true })).toBeVisible();
     await assertClean(page, '1024 host 5 watchers active timer');
 
     // Resize to 375x812: mobile layout with call controls, timer controls, and >=8px gap
     await page.setViewportSize({ width: 375, height: 812 });
-    await assertPhoneMetadataLayout(page, '5 people are watching', '375 host 5 watchers active timer');
+    await assertPhoneMetadataLayout(page, '5 watching', '375 host 5 watchers active timer');
     for (const btnName of [
       'Pause Pomodoro',
       'Cancel Pomodoro',
-      /microphone/i,
-      /camera/i,
-      /^Close$/i,
-      /^Room menu$/i,
-      /^Leave$/i,
+      /^Mic off$/,
+      /^Cam off$/,
+      /^More$/,
+      /^Leave room$/i,
     ]) {
       const box = await page.getByRole('button', { name: btnName }).boundingBox();
       expect(box?.width ?? 0, `375 target width for ${String(btnName)}`).toBeGreaterThanOrEqual(44);
       expect(box?.height ?? 0, `375 target height for ${String(btnName)}`).toBeGreaterThanOrEqual(44);
     }
+    await roomMoreButton(page).click();
+    const closeBox = await page.getByRole('menuitem', { name: 'Close room', exact: true }).boundingBox();
+    expect(closeBox?.width ?? 0, '375 Close room target width').toBeGreaterThanOrEqual(44);
+    expect(closeBox?.height ?? 0, '375 Close room target height').toBeGreaterThanOrEqual(44);
+    await page.keyboard.press('Escape');
     await assertClean(page, '375 host 5 watchers active timer');
 
     // Resize back to 1440x900: compact header restored

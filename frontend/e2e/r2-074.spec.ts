@@ -3,12 +3,13 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import type { RoomPreviewResponse } from '@nexus/contracts';
 import { fixturePreview } from '../tests/helpers/fixtures';
 import { waitForFiniteAnimations } from './helpers/animations';
+import { expectDevicesOff, leaveRoomButton } from './helpers/entry';
 import { installFakeSocketIo } from './helpers/fake-socket-io';
 import { installMockApi } from './helpers/mock-api';
 import { E2E_ORIGIN } from './helpers/origin';
 
 const WCAG_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
-const QUIET_BUTTON = 'Join with camera & mic off';
+const SAVED_DEVICE_KEYS = ['nexus.preference.camera', 'nexus.preference.microphone'] as const;
 
 async function assertClean(page: Page, label: string) {
   const overflow = await page.evaluate(
@@ -52,20 +53,17 @@ async function getMediaRequests(page: Page): Promise<unknown[]> {
   return page.evaluate(() => (window as unknown as { __mediaRequests?: unknown[] }).__mediaRequests ?? []);
 }
 
-async function loginToPreview(page: Page, opts: { camera?: boolean; microphone?: boolean } = {}) {
-  await page.addInitScript(
-    ({ cam, mic }) => {
-      if (cam !== undefined) window.localStorage.setItem('nexus.preference.camera', String(cam));
-      if (mic !== undefined) window.localStorage.setItem('nexus.preference.microphone', String(mic));
-    },
-    { cam: opts.camera, mic: opts.microphone },
-  );
+async function loginToPreview(page: Page) {
   await page.goto('/login');
   await page.getByPlaceholder('you@example.com').fill('alex@example.com');
   await page.getByLabel('Password').fill('password123');
   await page.getByRole('button', { name: /Sign in/i }).click();
   await expect(page.getByText('Explore the Network')).toBeVisible();
 
+  // Seed once so a navigation cannot mask a change to the stored preferences.
+  await page.evaluate((keys) => {
+    keys.forEach((key) => localStorage.setItem(key, 'true'));
+  }, SAVED_DEVICE_KEYS);
   await page.goto('/rooms/dsa-graph-sprint');
   await expect(page.getByText('You see the chat only after joining.')).toBeVisible();
 }
@@ -85,7 +83,7 @@ async function overridePreview(page: Page, preview: RoomPreviewResponse) {
 }
 
 test.describe('Spec 074: Quiet member entry from RoomPreview', () => {
-  test('1440: joins with devices off without changing saved preferences, then verifies normal join and Watch silently', async ({
+  test('1440: joins with devices off without changing saved preferences, then verifies Watch silently', async ({
     page,
   }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
@@ -93,49 +91,38 @@ test.describe('Spec 074: Quiet member entry from RoomPreview', () => {
     await installMockApi(page);
     await installFakeSocketIo(page);
 
-    await loginToPreview(page, { camera: true, microphone: true });
+    await loginToPreview(page);
 
-    const quietBtn = page.getByRole('button', { name: QUIET_BUTTON });
-    await expect(quietBtn).toBeVisible();
-    await expect(page.getByText(/visible member/i)).toBeVisible();
-    await expect(page.getByText(/without changing your saved camera and mic settings/i)).toBeVisible();
+    const joinBtn = page.getByRole('button', { name: 'Join room', exact: true });
+    await expect(joinBtn).toBeVisible();
+    await expect(page.getByText('Mic and camera stay off until you join video.', { exact: true })).toBeVisible();
     await assertClean(page, '1440 preview with quiet entry');
 
     // Keyboard activate quiet entry
-    await quietBtn.focus();
-    await expect(quietBtn).toBeFocused();
+    await joinBtn.focus();
+    await expect(joinBtn).toBeFocused();
     await page.keyboard.press('Enter');
 
-    await expect(page.getByRole('button', { name: /^Leave$/i })).toBeVisible();
+    await expect(leaveRoomButton(page)).toBeVisible();
     await expect(page.getByPlaceholder('Send a message...')).toBeVisible();
+    await expectDevicesOff(page);
     expect(await getMediaRequests(page)).toHaveLength(0);
-
-    // Leave room and return to preview: saved preferences must still be on
-    await page.getByRole('button', { name: /^Leave$/i }).click();
-    await expect(page).toHaveURL(/\/sessions\/session-1\/summary/);
-
-    await page.goto('/rooms/dsa-graph-sprint');
-    await expect(page.getByRole('switch', { name: 'Camera' })).toBeChecked();
-    await expect(page.getByRole('switch', { name: 'Microphone' })).toBeChecked();
-    await expect(page.getByRole('button', { name: QUIET_BUTTON })).toBeVisible();
-
-    // Turning both switches off hides the quiet-entry button to avoid duplicates
-    await page.getByRole('switch', { name: 'Camera' }).click();
-    await page.getByRole('switch', { name: 'Microphone' }).click();
-    await expect(page.getByRole('button', { name: QUIET_BUTTON })).toHaveCount(0);
-
-    // Ordinary Join room still works
-    await page.getByRole('button', { name: 'Join room', exact: true }).click();
-    await expect(page.getByRole('button', { name: /^Leave$/i })).toBeVisible();
+    expect(await page.evaluate((keys) => keys.map((key) => localStorage.getItem(key)), SAVED_DEVICE_KEYS))
+      .toEqual(['true', 'true']);
 
     // Leave and test Watch silently
-    await page.getByRole('button', { name: /^Leave$/i }).click();
+    await leaveRoomButton(page).click();
     await expect(page).toHaveURL(/\/sessions\/session-1\/summary/);
 
     await page.goto('/rooms/dsa-graph-sprint');
-    await page.getByRole('button', { name: 'Watch silently' }).click();
-    await expect(page.getByRole('button', { name: /^Leave$/i })).toBeVisible();
+    const watchBtn = page.getByRole('button', { name: 'Watch silently', exact: true });
+    await expect(watchBtn).toBeVisible();
+    expect(await page.evaluate((keys) => keys.map((key) => localStorage.getItem(key)), SAVED_DEVICE_KEYS))
+      .toEqual(['true', 'true']);
+    await watchBtn.click();
+    await expect(leaveRoomButton(page)).toBeVisible();
     await expect(page.getByPlaceholder('Send a message...')).toHaveCount(0);
+    expect(await getMediaRequests(page)).toHaveLength(0);
   });
 
   test('1024: denied join disables quiet entry with refusal message while Watch silently stays available', async ({
@@ -152,11 +139,10 @@ test.describe('Spec 074: Quiet member entry from RoomPreview', () => {
       }),
     );
 
-    await loginToPreview(page, { camera: true, microphone: true });
+    await loginToPreview(page);
 
     await expect(page.getByText('This room is full. You can still watch silently.')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Join room', exact: true })).toBeDisabled();
-    await expect(page.getByRole('button', { name: QUIET_BUTTON })).toBeDisabled();
     await expect(page.getByRole('button', { name: 'Watch silently' })).toBeEnabled();
     await assertClean(page, '1024 denied preview');
   });
@@ -186,29 +172,28 @@ test.describe('Spec 074: Quiet member entry from RoomPreview', () => {
       return route.fallback();
     });
 
-    await loginToPreview(page, { camera: true, microphone: true });
+    await loginToPreview(page);
 
-    const quietBtn = page.getByRole('button', { name: QUIET_BUTTON });
-    await expect(quietBtn).toBeVisible();
+    const joinBtn = page.getByRole('button', { name: 'Join room', exact: true });
+    await expect(joinBtn).toBeVisible();
     await expectTouchTargets([
-      page.getByRole('switch', { name: 'Camera' }),
-      page.getByRole('switch', { name: 'Microphone' }),
-      page.getByRole('button', { name: 'Join room', exact: true }),
-      quietBtn,
+      joinBtn,
       page.getByRole('button', { name: 'Watch silently' }),
     ]);
     await assertClean(page, '375 preview with quiet entry');
 
     // First attempt fails -> error alert shown, button recovers
-    await quietBtn.click();
+    await joinBtn.click();
     await expect(page.getByRole('alert')).toBeVisible();
-    await expect(quietBtn).toBeEnabled();
+    await expect(joinBtn).toBeEnabled();
     await waitForFiniteAnimations(page);
     await assertClean(page, '375 preview after failed quiet join');
 
     // Retry succeeds with no device acquisition
-    await quietBtn.click();
-    await expect(page.getByRole('button', { name: /^Leave$/i })).toBeVisible();
+    await joinBtn.click();
+    await expect(leaveRoomButton(page)).toBeVisible();
+    await expectDevicesOff(page);
+    expect(joinAttempts).toBe(2);
     expect(await getMediaRequests(page)).toHaveLength(0);
   });
 });

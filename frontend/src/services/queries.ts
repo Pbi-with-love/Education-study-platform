@@ -1,5 +1,6 @@
 import { queryOptions } from '@tanstack/react-query';
 import { getOnboarding } from './accountService';
+import { getHallRooms } from './hallService';
 import { getKnowledgeFeed, getLastSession, getRoomLobby, getRoomPreview, getRooms } from './roomService';
 import { getSessionSummary } from './sessionService';
 import { getTopics, getTrendingTopics } from './topicService';
@@ -15,6 +16,19 @@ import {
 export const roomLobbyQueryOptions = queryOptions({
   queryKey: ['rooms', 'lobby'],
   queryFn: getRoomLobby,
+});
+
+export const hallRoomsQueryOptions = queryOptions({
+  queryKey: ['rooms', 'hall'],
+  queryFn: async ({ signal }) => {
+    try {
+      return await getHallRooms(signal);
+    } catch (error) {
+      // A backend without the route yet: the first unfiltered page of public rooms.
+      if ((error as { status?: number }).status !== 404) throw error;
+      return (await getRooms({})).publicRooms;
+    }
+  },
 });
 
 export function roomsQueryOptions(filters: {

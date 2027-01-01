@@ -121,6 +121,7 @@ export interface CallExtraMenuItem {
   label: string;
   disabled?: boolean;
   onSelect: () => void;
+  onCloseAutoFocus?: () => void;
 }
 
 export interface CallViewCallbacks {
@@ -154,6 +155,13 @@ export interface PhoneTileWindow {
 }
 
 export interface RoomCallViewProps {
+  unreadChat?: boolean;
+  /** The 2D/3D switch of the study stage; absent when 3D is not possible. */
+  stage?: {
+    on: boolean;
+    onToggle: () => void;
+    toggleRef?: React.Ref<HTMLButtonElement>;
+  };
   role: CallRole;
   room: CallRoomSummary;
   timer?: CallTimerView | null;
@@ -167,7 +175,7 @@ export interface RoomCallViewProps {
   isCallColumnFolded?: boolean;
   disabledControls?: CallDisabledControls;
   /** Preserved existing 2D study area content. */
-  studyArea: React.ReactNode;
+  studyArea: React.ReactNode | ((phoneMedia?: React.ReactNode) => React.ReactNode);
   /** Optional non-publish room overflow menu entries. */
   extraMoreItems?: readonly CallExtraMenuItem[];
   callbacks: CallViewCallbacks;

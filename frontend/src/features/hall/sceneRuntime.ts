@@ -20,6 +20,7 @@ import {
   stepCamera,
   stepMovement,
 } from './movement';
+import { nearestTableAnchor, pickDrawnSeats } from './drawnSeats';
 import { createHallNavigation } from './navigation';
 import { DEFAULT_HALL_LAYOUT, DEFAULT_LOCAL_AVATAR, HALL_LIGHT } from './sampleLayout';
 import type {
@@ -54,6 +55,8 @@ const DETAIL_NEAR_M = 6;
 const DETAIL_GAP_M = 0.5;
 // Beyond this their shadow is a few pixels under a table and is not drawn.
 const SHADOW_M = 8;
+// Every free spot around a table is within this distance of its top.
+const BESIDE_M = 0.6;
 
 function disposeAvatar(avatar: HallAvatarInstance): void {
   // avatar.dispose() keeps the bone texture of the skeleton.
@@ -67,6 +70,18 @@ function tablesKey(tables: Record<string, string | null>): string {
 
 function normalizeBaseUrl(url: string): string {
   return url.endsWith('/') ? url : `${url}/`;
+}
+
+/** Where a learner can stand beside the table at `[tx, ty]`. */
+function spotsBeside(tx: number, ty: number): Vec2[] {
+  return [
+    [tx - 1.55, ty],
+    [tx + 1.55, ty],
+    [tx, ty - 1.35],
+    [tx, ty + 1.35],
+    [tx - 1.55, ty - 1.2],
+    [tx + 1.55, ty - 1.2],
+  ];
 }
 
 function floorElevation(x: number): number {
@@ -141,6 +156,7 @@ export async function createHallRuntime(options: CreateHallRuntimeOptions): Prom
   let skippedSeconds = 0;
   let requestedSeated: readonly HallSeatedPerson[] = [];
   let maxSeated = 24;
+  let rankedFrom: [number, number] = [0, 0]; // where the drawn people were last chosen
   let halosMesh: THREE.Points | null = null;
   let shaftsMesh: THREE.Mesh | null = null;
   let contactsMesh: THREE.InstancedMesh | null = null;
@@ -157,6 +173,7 @@ export async function createHallRuntime(options: CreateHallRuntimeOptions): Prom
   let contextLostNotified = false;
   let initialized = false;
   let movement: MovementState | null = null;
+  let tableWalk: { route: Vec2[]; done: (arrived: boolean) => void } | null = null;
   let phase: HallPhase = 'loading';
   let running = false;
   let paused = false;
@@ -170,6 +187,7 @@ export async function createHallRuntime(options: CreateHallRuntimeOptions): Prom
   let nearestChangeCb: ((anchorId: string | null) => void) | null = null;
   let currentNearestAnchor: string | null = null;
   let nearestCheckElapsed = 0;
+  let roomAnchors: ReadonlySet<string> | null = null;
   let idleSeconds = 0;
   let idleSkipToggle = false;
   let slowSeconds = 0;
@@ -196,6 +214,23 @@ export async function createHallRuntime(options: CreateHallRuntimeOptions): Prom
   const isContextLostNow = (): boolean =>
     contextLost || Boolean(renderer.getContext?.()?.isContextLost?.());
 
+  // Any other input replaces or empties the route array; walking it through empties the same one.
+  const settleTableWalk = (): void => {
+    if (!tableWalk || !movement) return;
+    const { route, done } = tableWalk;
+    const replaced = movement.route !== route;
+    if (!replaced && route.length > 0) return;
+    tableWalk = null;
+    done(!replaced);
+  };
+
+  const showRing = (route: Vec2[]): void => {
+    const dest = route[route.length - 1];
+    if (!ringMesh) return;
+    ringMesh.position.copy(blenderToThree(dest[0], dest[1], floorElevation(dest[0]) + 0.012));
+    ringMesh.visible = true;
+  };
+
   const enterContextLost = (notifyIfNeeded: boolean): void => {
     contextLost = true;
     phase = 'context-lost';
@@ -205,6 +240,7 @@ export async function createHallRuntime(options: CreateHallRuntimeOptions): Prom
     if (movement) {
       resetMovementInput(movement, { clearRoute: true });
     }
+    settleTableWalk();
     if (notifyIfNeeded && !contextLostNotified) {
       contextLostNotified = true;
       onPhaseChange('context-lost', 'WebGL context lost');
@@ -333,6 +369,7 @@ export async function createHallRuntime(options: CreateHallRuntimeOptions): Prom
     clearInput(clearRoute = false) {
       if (!movement) return;
       resetMovementInput(movement, { clearRoute });
+      settleTableWalk();
     },
     setJoystick(x: number, y: number) {
       if (!movement) return;
@@ -380,11 +417,7 @@ export async function createHallRuntime(options: CreateHallRuntimeOptions): Prom
       const route = setWalkRoute(movement, nav, [targetX, targetY]);
       if (route.length === 0) return false;
 
-      const dest = route[route.length - 1];
-      if (ringMesh) {
-        ringMesh.position.copy(blenderToThree(dest[0], dest[1], floorElevation(dest[0]) + 0.012));
-        ringMesh.visible = true;
-      }
+      showRing(route);
       return true;
     },
     handleCanvasTap(clientX: number, clientY: number): boolean {
@@ -423,10 +456,15 @@ export async function createHallRuntime(options: CreateHallRuntimeOptions): Prom
         return true;
       }
 
+      // A floor tap ends a walk to a table, also when the tapped point cannot be walked to.
+      if (tableWalk) this.clearInput(true);
       return this.walkToClientPoint(clientX, clientY);
     },
     setTables(tablesMap: Record<string, string | null>) {
-      if (disposed || !places || tablesKey(tablesMap) === paintedTables) return;
+      if (disposed || !places) return;
+      roomAnchors = new Set(Object.keys(tablesMap).filter((id) => tablesMap[id]));
+      checkNearestFn?.();
+      if (tablesKey(tablesMap) === paintedTables) return;
       paintedTables = tablesKey(tablesMap);
       const rev = ++labelRevision;
       const entries = buildLabelEntries(layout.subject, tablesMap, places);
@@ -478,15 +516,7 @@ export async function createHallRuntime(options: CreateHallRuntimeOptions): Prom
       const coords = places.tables[anchorId];
       if (!coords) return;
       const [tx, ty] = coords;
-      const candidates: Vec2[] = [
-        [tx - 1.55, ty],
-        [tx + 1.55, ty],
-        [tx, ty - 1.35],
-        [tx, ty + 1.35],
-        [tx - 1.55, ty - 1.2],
-        [tx + 1.55, ty - 1.2],
-      ];
-      const spot = candidates.find(([cx, cy]) => nav!.free(cx, cy)) ?? movement.pos;
+      const spot = spotsBeside(tx, ty).find(([cx, cy]) => nav!.free(cx, cy)) ?? movement.pos;
       movement.pos = [spot[0], spot[1]];
       movement.route = [];
       movement.moving = false;
@@ -496,6 +526,32 @@ export async function createHallRuntime(options: CreateHallRuntimeOptions): Prom
       snapCameraFn?.();
       checkNearestFn?.();
       emitProjectionFn?.(true);
+    },
+    walkToTable(anchorId: string, done: (arrived: boolean) => void): boolean {
+      if (disposed || phase !== 'ready' || isContextLostNow() || !places || !movement || !nav) {
+        return false;
+      }
+      const coords = places.tables[anchorId];
+      if (!coords) return false;
+      this.clearInput(true);
+      const [tx, ty] = coords;
+      const [px, py] = movement.pos;
+      // The table top is 2.5 x 1.9 m.
+      if (Math.hypot(Math.max(0, Math.abs(px - tx) - 1.25), Math.max(0, Math.abs(py - ty) - 0.95)) <= BESIDE_M) {
+        return false;
+      }
+      const spots = spotsBeside(tx, ty)
+        .filter(([x, y]) => nav!.free(x, y))
+        .sort((a, b) => Math.hypot(a[0] - px, a[1] - py) - Math.hypot(b[0] - px, b[1] - py));
+      for (const spot of spots) {
+        const route = setWalkRoute(movement, nav, spot);
+        if (route.length === 0) continue;
+        tableWalk = { route, done };
+        idleSeconds = 0;
+        showRing(route);
+        return true;
+      }
+      return false;
     },
     onFrame(cb: ((projection: HallFrameProjection) => void) | null) {
       frameCb = cb;
@@ -576,11 +632,20 @@ export async function createHallRuntime(options: CreateHallRuntimeOptions): Prom
     throwIfAborted();
     if (isContextLostNow()) return returnLostRuntime();
 
-    world = await loadHallWorld(renderer, scene, baseUrl, signal);
+    // Both download together; the factory waits for the world only to light its avatars.
+    const worldPromise = loadHallWorld(renderer, scene, baseUrl, signal);
+    const factoryPromise = loadAvatarFactory(worldPromise, baseUrl, signal);
+    factoryPromise.then(
+      (factory) => {
+        if (disposed || signal?.aborted) factory.dispose();
+      },
+      () => {}, // awaited below; a failed world rejects both
+    );
+    world = await worldPromise;
     throwIfAborted();
     if (isContextLostNow()) return returnLostRuntime();
 
-    avatarFactory = await loadAvatarFactory(world, baseUrl, signal);
+    avatarFactory = await factoryPromise;
     throwIfAborted();
     if (isContextLostNow()) return returnLostRuntime();
 
@@ -756,20 +821,18 @@ export async function createHallRuntime(options: CreateHallRuntimeOptions): Prom
 
     const checkNearest = (): void => {
       if (!activePlaces || !activeMovement) return;
-      let bestId: string | null = null;
-      let bestDistSq = 3.5 * 3.5;
-      for (const [anchorId, [tx, ty]] of Object.entries(activePlaces.tables)) {
-        const dx = activeMovement.pos[0] - tx;
-        const dy = activeMovement.pos[1] - ty;
-        const dSq = dx * dx + dy * dy;
-        if (dSq <= bestDistSq) {
-          bestDistSq = dSq;
-          bestId = anchorId;
-        }
-      }
+      const bestId = nearestTableAnchor(activePlaces.tables, activeMovement.pos, roomAnchors, 3.5);
       if (bestId !== currentNearestAnchor) {
         currentNearestAnchor = bestId;
         nearestChangeCb?.(bestId);
+      }
+      // With more people than are drawn, who is drawn follows the learner.
+      const [px, py] = activeMovement.pos;
+      if (
+        requestedSeated.length > maxSeated &&
+        Math.hypot(px - rankedFrom[0], py - rankedFrom[1]) >= 1
+      ) {
+        rebuildSeatedFn?.();
       }
     };
     checkNearestFn = checkNearest;
@@ -783,17 +846,16 @@ export async function createHallRuntime(options: CreateHallRuntimeOptions): Prom
 
     const rebuildSeated = (): void => {
       if (disposed || !avatarFactory || !activePlaces || !activeMovement) return;
+      const candidates = requestedSeated
+        .filter((item) => Boolean(activePlaces.seats[item.anchorId]?.[item.chair]))
+        .map((item) => {
+          const [x, y] = activePlaces.seats[item.anchorId][item.chair];
+          return { key: `${item.anchorId}:${item.chair}`, x, y, item };
+        });
+      rankedFrom = [activeMovement.pos[0], activeMovement.pos[1]];
+      const drawn = pickDrawnSeats(candidates, rankedFrom, maxSeated, new Set(seatedPeople.keys()));
       const wanted = new Map(
-        requestedSeated
-          .filter((item) => Boolean(activePlaces.seats[item.anchorId]?.[item.chair]))
-          .map((item) => {
-            const [sx, sy] = activePlaces.seats[item.anchorId][item.chair];
-            const distance = Math.hypot(sx - activeMovement.pos[0], sy - activeMovement.pos[1]);
-            return { item, distance };
-          })
-          .sort((a, b) => a.distance - b.distance)
-          .slice(0, maxSeated)
-          .map(({ item }) => [`${item.anchorId}:${item.chair}`, item]),
+        candidates.filter((c) => drawn.has(c.key)).map((c) => [c.key, c.item]),
       );
 
       // Only changed seats are touched: who stays keeps its avatar.
@@ -892,6 +954,7 @@ export async function createHallRuntime(options: CreateHallRuntimeOptions): Prom
       // Reduced motion: no idle animation, the learner stands still until walking.
       localAvatar.mixer.update(reducedMotion && !stepResult.moving ? 0 : dt);
       ringMesh.visible = activeMovement.route.length > 0;
+      settleTableWalk();
 
       contactMatrix
         .makeScale(0.62, 1, 0.62)

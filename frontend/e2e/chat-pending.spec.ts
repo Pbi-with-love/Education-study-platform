@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
-import { joinFromLobby } from './helpers/entry';
+import { joinFromLobby, leaveRoomButton, roomViews } from './helpers/entry';
 import { installFakeSocketIo } from './helpers/fake-socket-io';
 import { installMockApi } from './helpers/mock-api';
 import { fixtureUser } from '../tests/helpers/fixtures';
@@ -20,12 +20,12 @@ async function loginAndEnterRoom(page: Page) {
   await page.getByRole('button', { name: /Study Room/i }).first().click();
   await expect(page.getByText('Open study rooms')).toBeVisible();
   await joinFromLobby(page);
-  await expect(page.getByRole('button', { name: /^Leave$/i })).toBeVisible();
+  await expect(leaveRoomButton(page)).toBeVisible();
 }
 
 async function openChatOnMobile(page: Page) {
   if ((page.viewportSize()?.width ?? 1440) < 1024) {
-    await page.getByRole('button', { name: /^Chat$/i }).click();
+    await roomViews(page).getByRole('button', { name: 'Chat', exact: true }).click();
   }
   await expect(page.locator('#room-chat-input')).toBeVisible();
 }

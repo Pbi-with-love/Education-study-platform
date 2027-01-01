@@ -360,10 +360,11 @@ export function AvatarEditor({
     >
       {/* Leave room for the options panel when the editor is short. */}
       <div
-        className="relative flex h-[min(50%,max(9.25rem,calc(100%_-_22rem)))] w-full shrink-0 flex-col overflow-hidden bg-surface lg:h-full lg:flex-1"
+        className="relative flex h-[min(50%,max(16.5rem,calc(100%_-_22rem)))] w-full shrink-0 flex-col overflow-hidden bg-surface lg:h-full lg:flex-1"
         style={isStaticMode ? { backgroundColor: STAGE_BG } : undefined}
       >
-        <div className="relative min-h-0 w-full flex-1">
+        {/* On phones the turntable buttons stand in a column beside the avatar, never on it. */}
+        <div className={`relative min-h-0 w-full flex-1 ${isStaticMode ? '' : 'max-lg:pr-16'}`}>
           {isStaticMode ? (
             <AvatarStaticPreview appearance={draft} pose={pose} className="h-full w-full" />
           ) : (
@@ -372,7 +373,7 @@ export function AvatarEditor({
         </div>
 
         {/* Pose bar (below canvas on mobile, bottom-centered with turntable on desktop) */}
-        <div className={`flex shrink-0 items-center justify-center gap-2 px-2 py-1 lg:pointer-events-none lg:absolute lg:inset-x-0 lg:bottom-3 lg:z-10 lg:flex-row lg:p-0 ${isStaticMode ? '' : 'max-sm:pr-16'}`}>
+        <div className="flex shrink-0 flex-wrap items-center justify-center gap-1 px-2 py-1 sm:gap-2 lg:pointer-events-none lg:absolute lg:inset-x-0 lg:bottom-3 lg:z-10 lg:flex-row lg:p-0">
           <fieldset className="pointer-events-auto flex items-center gap-1 rounded-2xl border border-line bg-surface-1 p-1">
             <legend className="sr-only">Pose</legend>
             {POSES.map((item) => (
@@ -385,7 +386,7 @@ export function AvatarEditor({
                   onChange={() => setPose(item.value)}
                   className="peer sr-only"
                 />
-                <span className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl px-3 py-2 text-sm font-normal text-fg-muted peer-checked:bg-surface-3 peer-checked:font-bold peer-checked:text-fg peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-focus peer-enabled:hover:text-fg">
+                <span className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl px-2 py-2 sm:px-3 text-sm font-normal text-fg-muted peer-checked:bg-surface-3 peer-checked:font-bold peer-checked:text-fg peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-focus peer-enabled:hover:text-fg">
                   {item.label}
                 </span>
               </label>
@@ -396,7 +397,7 @@ export function AvatarEditor({
             <div
               role="group"
               aria-label="Turntable view controls"
-              className="pointer-events-auto absolute right-2 top-1/2 flex -translate-y-1/2 flex-col gap-1 rounded-2xl border border-line bg-surface-1 px-1 lg:static lg:translate-y-0 lg:flex-row lg:gap-2 lg:py-1"
+              className="pointer-events-auto absolute right-1 top-1 flex flex-col gap-1 rounded-2xl border border-line bg-surface-1 px-1 lg:static lg:flex-row lg:gap-2 lg:py-1"
             >
               <Button
                 type="button"

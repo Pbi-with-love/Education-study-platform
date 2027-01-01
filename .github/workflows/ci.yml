@@ -43,6 +43,16 @@ jobs:
       - run: npm ci
       - run: npm run lint -w backend && npm run lint -w @nexus/contracts
       - run: npm run typecheck -w backend
+      - name: Install LiveKit server for media tests
+        run: |
+          livekit_dir=$(mktemp -d "$RUNNER_TEMP/livekit.XXXXXX")
+          cd "$livekit_dir"
+          archive=livekit_1.14.1_linux_amd64.tar.gz
+          curl --fail --silent --show-error --location --output "$archive" "https://github.com/livekit/livekit/releases/download/v1.14.1/$archive"
+          # SHA-256 from the v1.14.1 release's checksums.txt.
+          printf '%s  %s\n' '29343c0fec9fd0ef87e68fd339eb7aae4b8c9c22217db7b5695bb0290f91eb54' "$archive" | sha256sum -c -
+          tar -xzf "$archive" livekit-server
+          printf '%s\n' "$livekit_dir" >> "$GITHUB_PATH"
       - run: npm test -w backend
 
   frontend:

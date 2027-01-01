@@ -1,0 +1,598 @@
+{
+  "results": [
+    {
+      "phase": "setup",
+      "name": "fixtures",
+      "accounts": [
+        "A",
+        "B",
+        "C",
+        "Host"
+      ],
+      "room": "33d77604-d772-4f75-8022-6412d89c3df2",
+      "slug": "live-hall-desk-01-8276f530"
+    },
+    {
+      "phase": "a",
+      "name": "Explore, Metal hall, pointer walk, W, Preview, Sit and media off",
+      "status": "PASS",
+      "evidence": {
+        "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M2, Unspecified Version)",
+        "seat": {
+          "seatId": "s01",
+          "userId": "ec92d17b-5f9f-412f-b4bb-42da984dba27",
+          "connected": true,
+          "look": {
+            "catalogVersion": 1,
+            "revision": 1,
+            "appearance": {
+              "skin": 1,
+              "face": "A",
+              "body": "Regular",
+              "hair": "Tousled",
+              "hairColor": "hair_black",
+              "top": "Sweater",
+              "topColor": "sage",
+              "bottom": "Trousers",
+              "bottomColor": "charcoal",
+              "acc": [
+                "Headphones"
+              ],
+              "shoes": "shoe_green",
+              "packColor": "pack",
+              "hatColor": "beanie"
+            }
+          }
+        },
+        "elapsedMs": 208
+      }
+    },
+    {
+      "phase": "b",
+      "name": "Private seat is occupied anonymously in API and browser reads",
+      "status": "PASS",
+      "evidence": {
+        "B": {
+          "apiState": {
+            "tables": [
+              {
+                "roomId": "33d77604-d772-4f75-8022-6412d89c3df2",
+                "anchorId": "T1",
+                "seats": [
+                  {
+                    "seatId": "s01",
+                    "displayName": null
+                  }
+                ]
+              }
+            ],
+            "friends": [
+              {
+                "userId": "ec92d17b-5f9f-412f-b4bb-42da984dba27",
+                "displayName": "Hall Learner A",
+                "table": null
+              }
+            ]
+          },
+          "browserState": {
+            "table": {
+              "roomId": "33d77604-d772-4f75-8022-6412d89c3df2",
+              "anchorId": "T1",
+              "seats": [
+                {
+                  "seatId": "s01",
+                  "displayName": null
+                }
+              ]
+            },
+            "friend": {
+              "userId": "ec92d17b-5f9f-412f-b4bb-42da984dba27",
+              "displayName": "Hall Learner A",
+              "table": null
+            },
+            "seatingAt": 11551.301791,
+            "friendsAt": 14105.371291
+          }
+        },
+        "C": {
+          "apiState": {
+            "tables": [
+              {
+                "roomId": "33d77604-d772-4f75-8022-6412d89c3df2",
+                "anchorId": "T1",
+                "seats": [
+                  {
+                    "seatId": "s01",
+                    "displayName": null
+                  }
+                ]
+              }
+            ],
+            "friends": []
+          },
+          "browserState": {
+            "table": {
+              "roomId": "33d77604-d772-4f75-8022-6412d89c3df2",
+              "anchorId": "T1",
+              "seats": [
+                {
+                  "seatId": "s01",
+                  "displayName": null
+                }
+              ]
+            },
+            "seatingAt": 13910.299166,
+            "friendsAt": 14193.425041
+          }
+        }
+      }
+    },
+    {
+      "phase": "b",
+      "name": "Public update delivery",
+      "milliseconds": 643
+    },
+    {
+      "phase": "b",
+      "name": "Public name and mutual friend location arrive without reload",
+      "status": "PASS",
+      "evidence": {
+        "B": {
+          "browserState": {
+            "table": {
+              "roomId": "33d77604-d772-4f75-8022-6412d89c3df2",
+              "anchorId": "T1",
+              "seats": [
+                {
+                  "seatId": "s01",
+                  "displayName": "Hall Learner A"
+                }
+              ]
+            },
+            "friend": {
+              "userId": "ec92d17b-5f9f-412f-b4bb-42da984dba27",
+              "displayName": "Hall Learner A",
+              "table": {
+                "roomId": "33d77604-d772-4f75-8022-6412d89c3df2",
+                "title": "Live Hall Desk 01"
+              }
+            },
+            "seatingAt": 16279.480541,
+            "friendsAt": 16322.616125
+          },
+          "apiState": {
+            "tables": [
+              {
+                "roomId": "33d77604-d772-4f75-8022-6412d89c3df2",
+                "anchorId": "T1",
+                "seats": [
+                  {
+                    "seatId": "s01",
+                    "displayName": "Hall Learner A"
+                  }
+                ]
+              }
+            ],
+            "friends": [
+              {
+                "userId": "ec92d17b-5f9f-412f-b4bb-42da984dba27",
+                "displayName": "Hall Learner A",
+                "table": {
+                  "roomId": "33d77604-d772-4f75-8022-6412d89c3df2",
+                  "title": "Live Hall Desk 01"
+                }
+              }
+            ]
+          }
+        },
+        "C": {
+          "browserState": {
+            "table": {
+              "roomId": "33d77604-d772-4f75-8022-6412d89c3df2",
+              "anchorId": "T1",
+              "seats": [
+                {
+                  "seatId": "s01",
+                  "displayName": "Hall Learner A"
+                }
+              ]
+            },
+            "seatingAt": 16299.798416,
+            "friendsAt": 14193.425041
+          },
+          "apiState": {
+            "tables": [
+              {
+                "roomId": "33d77604-d772-4f75-8022-6412d89c3df2",
+                "anchorId": "T1",
+                "seats": [
+                  {
+                    "seatId": "s01",
+                    "displayName": "Hall Learner A"
+                  }
+                ]
+              }
+            ],
+            "friends": []
+          }
+        }
+      }
+    },
+    {
+      "phase": "b",
+      "name": "Public seat projects a name and a neutral avatar under contract 092",
+      "status": "PASS",
+      "evidence": "The public projection contained seat s01 and the name Hall Learner A. The saved sage look was available in A’s room snapshot and absent from the hall projection."
+    },
+    {
+      "phase": "b",
+      "name": "Public name is rendered on the stranger’s table tag",
+      "status": "PASS",
+      "evidence": "Hall Learner A"
+    },
+    {
+      "phase": "e",
+      "name": "Friends chip opens the exact room Preview",
+      "status": "PASS",
+      "evidence": "Live Hall Desk 01"
+    },
+    {
+      "phase": "b",
+      "name": "Private revocation clears name and Friends location within 2 seconds",
+      "status": "PASS",
+      "evidence": {
+        "write": {
+          "committedAt": 20224.861125,
+          "value": "private",
+          "revision": 3
+        },
+        "evidence": [
+          {
+            "label": "B",
+            "updateMs": 101,
+            "browserState": {
+              "table": {
+                "roomId": "33d77604-d772-4f75-8022-6412d89c3df2",
+                "anchorId": "T1",
+                "seats": [
+                  {
+                    "seatId": "s01",
+                    "displayName": null
+                  }
+                ]
+              },
+              "friend": {
+                "userId": "ec92d17b-5f9f-412f-b4bb-42da984dba27",
+                "displayName": "Hall Learner A",
+                "table": null
+              },
+              "seatingAt": 20295.619833,
+              "friendsAt": 20325.415416
+            },
+            "apiState": {
+              "tables": [
+                {
+                  "roomId": "33d77604-d772-4f75-8022-6412d89c3df2",
+                  "anchorId": "T1",
+                  "seats": [
+                    {
+                      "seatId": "s01",
+                      "displayName": null
+                    }
+                  ]
+                }
+              ],
+              "friends": [
+                {
+                  "userId": "ec92d17b-5f9f-412f-b4bb-42da984dba27",
+                  "displayName": "Hall Learner A",
+                  "table": null
+                }
+              ]
+            }
+          },
+          {
+            "label": "C",
+            "updateMs": 96,
+            "browserState": {
+              "table": {
+                "roomId": "33d77604-d772-4f75-8022-6412d89c3df2",
+                "anchorId": "T1",
+                "seats": [
+                  {
+                    "seatId": "s01",
+                    "displayName": null
+                  }
+                ]
+              },
+              "seatingAt": 20321.289625,
+              "friendsAt": 14193.425041
+            },
+            "apiState": {
+              "tables": [
+                {
+                  "roomId": "33d77604-d772-4f75-8022-6412d89c3df2",
+                  "anchorId": "T1",
+                  "seats": [
+                    {
+                      "seatId": "s01",
+                      "displayName": null
+                    }
+                  ]
+                }
+              ],
+              "friends": []
+            }
+          }
+        ],
+        "touchTagMs": 52
+      }
+    },
+    {
+      "phase": "c",
+      "name": "Host preview lock clears outsider occupancy and friend location",
+      "status": "PASS",
+      "evidence": {
+        "outside": {
+          "tables": [
+            {
+              "roomId": "33d77604-d772-4f75-8022-6412d89c3df2",
+              "anchorId": "T1",
+              "seats": []
+            }
+          ],
+          "friends": []
+        },
+        "friend": {
+          "tables": [
+            {
+              "roomId": "33d77604-d772-4f75-8022-6412d89c3df2",
+              "anchorId": "T1",
+              "seats": []
+            }
+          ],
+          "friends": [
+            {
+              "userId": "ec92d17b-5f9f-412f-b4bb-42da984dba27",
+              "displayName": "Hall Learner A",
+              "table": null
+            }
+          ]
+        },
+        "previewEnabled": null
+      }
+    },
+    {
+      "phase": "c",
+      "name": "Host preview lock retains placement while clearing outsider seats under contract 092",
+      "status": "PASS",
+      "evidence": "The locked room retained anchor T1 in hall-rooms and hall-seating. The outsider projection returned an empty seat list."
+    },
+    {
+      "phase": "c",
+      "name": "Full table refuses Sit and Watch takes no seat",
+      "status": "PASS",
+      "evidence": {
+        "join": {
+          "allowed": false,
+          "code": "ROOM_FULL"
+        },
+        "before": [
+          {
+            "roomId": "33d77604-d772-4f75-8022-6412d89c3df2",
+            "anchorId": "T1",
+            "seats": [
+              {
+                "seatId": "s01",
+                "displayName": "Hall Learner A"
+              },
+              {
+                "seatId": "s02",
+                "displayName": null
+              }
+            ]
+          }
+        ],
+        "after": [
+          {
+            "roomId": "33d77604-d772-4f75-8022-6412d89c3df2",
+            "anchorId": "T1",
+            "seats": [
+              {
+                "seatId": "s01",
+                "displayName": "Hall Learner A"
+              },
+              {
+                "seatId": "s02",
+                "displayName": null
+              }
+            ]
+          }
+        ],
+        "watcherSeating": null
+      }
+    },
+    {
+      "phase": "d",
+      "name": "Explicit Leave clears the seat and friend location without reload",
+      "status": "PASS",
+      "evidence": {
+        "last": {
+          "table": {
+            "roomId": "33d77604-d772-4f75-8022-6412d89c3df2",
+            "anchorId": "T1",
+            "seats": []
+          },
+          "friend": {
+            "userId": "ec92d17b-5f9f-412f-b4bb-42da984dba27",
+            "displayName": "Hall Learner A",
+            "table": null
+          },
+          "seatingAt": 23472.440916,
+          "friendsAt": 23512.788375
+        },
+        "elapsedMs": 104
+      }
+    },
+    {
+      "phase": "d",
+      "name": "20-second backend outage clears names and restart restores them",
+      "status": "PASS",
+      "evidence": {
+        "last": {
+          "table": {
+            "roomId": "33d77604-d772-4f75-8022-6412d89c3df2",
+            "anchorId": "T1",
+            "seats": [
+              {
+                "seatId": "s01",
+                "displayName": "Hall Learner A"
+              }
+            ]
+          },
+          "friend": {
+            "userId": "ec92d17b-5f9f-412f-b4bb-42da984dba27",
+            "displayName": "Hall Learner A",
+            "table": {
+              "roomId": "33d77604-d772-4f75-8022-6412d89c3df2",
+              "title": "Live Hall Desk 01"
+            }
+          },
+          "seatingAt": 55350.346041,
+          "friendsAt": 55350.436041
+        },
+        "elapsedMs": 6603
+      }
+    },
+    {
+      "phase": "d",
+      "name": "Logout removes A’s seat disclosure and Friends location",
+      "status": "PASS",
+      "evidence": {
+        "state": {
+          "last": {
+            "table": {
+              "roomId": "33d77604-d772-4f75-8022-6412d89c3df2",
+              "anchorId": "T1",
+              "seats": []
+            },
+            "friend": {
+              "userId": "ec92d17b-5f9f-412f-b4bb-42da984dba27",
+              "displayName": "Hall Learner A",
+              "table": null
+            },
+            "seatingAt": 55599.798958,
+            "friendsAt": 55658.365708
+          },
+          "elapsedMs": 102
+        },
+        "apiState": {
+          "tables": [
+            {
+              "roomId": "33d77604-d772-4f75-8022-6412d89c3df2",
+              "anchorId": "T1",
+              "seats": []
+            }
+          ],
+          "friends": [
+            {
+              "userId": "ec92d17b-5f9f-412f-b4bb-42da984dba27",
+              "displayName": "Hall Learner A",
+              "table": null
+            }
+          ]
+        }
+      }
+    },
+    {
+      "phase": "e",
+      "name": "Hall placements match hall-rooms and 2D includes overflow",
+      "status": "PASS",
+      "evidence": {
+        "placed": [
+          "Live Hall Desk 01",
+          "Live Hall Desk 02",
+          "Live Hall Desk 03",
+          "Live Hall Desk 04",
+          "Live Hall Desk 05",
+          "Live Hall Desk 06",
+          "Live Hall Desk 07",
+          "Live Hall Desk 08"
+        ],
+        "list": [
+          "Live Hall Desk 10",
+          "Live Hall Desk 09",
+          "Live Hall Desk 08",
+          "Live Hall Desk 07",
+          "Live Hall Desk 06",
+          "Live Hall Desk 05",
+          "Live Hall Desk 04",
+          "Live Hall Desk 03",
+          "Live Hall Desk 02",
+          "Live Hall Desk 01"
+        ]
+      }
+    },
+    {
+      "phase": "e",
+      "name": "Room search opens matching Preview",
+      "status": "PASS",
+      "evidence": "Live Hall Desk 01"
+    },
+    {
+      "phase": "e",
+      "name": "Room search preserves spaces when typed",
+      "status": "FAIL",
+      "error": "Expected values to be strictly equal:\n+ actual - expected\n\n+ 'LiveHallDesk01'\n- 'Live Hall Desk 01'\n       ^\n"
+    },
+    {
+      "phase": "f",
+      "name": "375×812 touch walk, tag, Preview and Sit",
+      "status": "PASS",
+      "evidence": {
+        "viewport": {
+          "width": 375,
+          "height": 812
+        },
+        "room": "live-hall-desk-01-8276f530"
+      }
+    }
+  ],
+  "errorsAndFailedRequests": [
+    "[a] A console error Failed to load resource: the server responded with a status of 404 (Not Found) http://127.0.0.1:43188/favicon.ico",
+    "[b] A preferences GET http://127.0.0.1:44188/api/rooms/hall-rooms net::ERR_ABORTED",
+    "[b] A preferences GET http://127.0.0.1:44188/api/users/hall-preferences net::ERR_ABORTED",
+    "[c] B GET http://127.0.0.1:44188/api/rooms/hall-rooms net::ERR_ABORTED",
+    "[c] B GET http://127.0.0.1:44188/api/rooms/hall-seating net::ERR_ABORTED",
+    "[c] B GET http://127.0.0.1:44188/api/social/friends net::ERR_ABORTED",
+    "[c] C GET http://127.0.0.1:44188/api/rooms/hall-rooms net::ERR_ABORTED",
+    "[c] C GET http://127.0.0.1:44188/api/rooms/hall-seating net::ERR_ABORTED",
+    "[d] A GET http://127.0.0.1:44188/api/rooms/hall-rooms net::ERR_ABORTED",
+    "[d] A POST http://127.0.0.1:44188/api/auth/refresh net::ERR_CONNECTION_REFUSED",
+    "[d] A console error Failed to load resource: net::ERR_CONNECTION_REFUSED http://127.0.0.1:44188/api/auth/refresh",
+    "[d] A console error WebSocket connection to 'ws://127.0.0.1:44188/socket.io/?EIO=4&transport=websocket' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED http://127.0.0.1:43188/node_modules/.vite/deps/socket__io-client.js",
+    "[d] A socket error Error in connection establishment: net::ERR_CONNECTION_REFUSED",
+    "[d] B console error WebSocket connection to 'ws://127.0.0.1:44188/socket.io/?EIO=4&transport=websocket' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED http://127.0.0.1:43188/node_modules/.vite/deps/socket__io-client.js",
+    "[d] B socket error Error in connection establishment: net::ERR_CONNECTION_REFUSED",
+    "[d] C console error WebSocket connection to 'ws://127.0.0.1:44188/socket.io/?EIO=4&transport=websocket' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED http://127.0.0.1:43188/node_modules/.vite/deps/socket__io-client.js",
+    "[d] C socket error Error in connection establishment: net::ERR_CONNECTION_REFUSED",
+    "[e] B GET http://127.0.0.1:44188/api/rooms/hall-rooms net::ERR_ABORTED",
+    "[e] B GET http://127.0.0.1:44188/api/rooms/hall-seating net::ERR_ABORTED"
+  ],
+  "screenshots": 11,
+  "typedSearchRetest": {
+    "status": "PASS",
+    "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M2, Unspecified Version)",
+    "trailingInput": "Live ",
+    "typedQuery": "Live Hall Desk 01",
+    "requestStatus": 200,
+    "matchingRooms": [
+      "Live Hall Desk 01"
+    ],
+    "preview": "Live Hall Desk 01",
+    "errorsAndFailedRequests": [
+      "Failed to load resource: the server responded with a status of 404 (Not Found) http://127.0.0.1:43189/favicon.ico"
+    ],
+    "screenshot": "artifacts/screenshots/088D1/live-search-1440x900.jpg"
+  }
+}

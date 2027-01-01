@@ -2,6 +2,7 @@ import { http } from '../lib/http';
 import type {
   CreateRoomPayload,
   CreateRoomResponse,
+  EntryStatusResponse,
   JoinRoomResponse,
   KnowledgeFeedResponse,
   LastSessionResponse,
@@ -27,10 +28,19 @@ export function joinRoom(
   roomId: string,
   silent = false,
   inviteCode?: string,
+  requestId?: string,
 ): Promise<JoinRoomResponse> {
   return http<JoinRoomResponse>(`/api/rooms/${encodeURIComponent(roomId)}/join`, {
     method: 'POST',
-    body: JSON.stringify(inviteCode ? { silent, inviteCode } : { silent }),
+    body: JSON.stringify({ silent, inviteCode, requestId: silent ? undefined : requestId }),
+    signal: requestId ? AbortSignal.timeout(8_000) : undefined,
+  });
+}
+
+export function getRoomEntry(requestId: string, method: 'GET' | 'DELETE' = 'GET'): Promise<EntryStatusResponse> {
+  return http<EntryStatusResponse>(`/api/library/entries/${encodeURIComponent(requestId)}`, {
+    method,
+    signal: AbortSignal.timeout(5_000),
   });
 }
 
@@ -61,7 +71,7 @@ export function getRooms(filters: Partial<RoomsQuery> = {}): Promise<RoomLobbyRe
   return http<RoomLobbyResponse>(`/api/rooms${search ? `?${search}` : ''}`);
 }
 
-export function getRoomPreview(room: string, inviteCode?: string): Promise<RoomPreviewResponse> {
+export function getRoomPreview(room: string, inviteCode?: string, signal?: AbortSignal): Promise<RoomPreviewResponse> {
   let decoded = room;
   try {
     decoded = decodeURIComponent(room);
@@ -71,6 +81,7 @@ export function getRoomPreview(room: string, inviteCode?: string): Promise<RoomP
   const query = inviteCode ? `?inviteCode=${encodeURIComponent(inviteCode)}` : '';
   return http<RoomPreviewResponse>(
     `/api/rooms/${encodeURIComponent(decoded)}/preview${query}`,
+    { signal },
   );
 }
 

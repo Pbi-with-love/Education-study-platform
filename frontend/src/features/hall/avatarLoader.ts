@@ -5,6 +5,7 @@ import { clone as cloneRig } from 'three/addons/utils/SkeletonUtils.js';
 
 import {
   grooveHeadphoneHair,
+  DEFAULT_APPEARANCE,
   plainFallbackAppearance,
   requiredPackFiles,
   resolveDressPlan,
@@ -348,8 +349,15 @@ export async function loadAvatarFactory(
     };
 
     const needed = requiredPackFiles(appearance);
-    const ready = needed.every((name) => loadedPacks.has(name));
-    let dressed = build(ready ? appearance : plainFallbackAppearance(appearance));
+    let ready = needed.every((name) => loadedPacks.has(name));
+    let dressed: ReturnType<typeof build>;
+    try {
+      dressed = build(ready ? appearance : plainFallbackAppearance(appearance));
+    } catch {
+      // A hair or top this build does not know (newer server): the default look, not a failed hall.
+      dressed = build(DEFAULT_APPEARANCE);
+      ready = true;
+    }
     let detailed = true;
     let disposed = false;
 
@@ -466,6 +474,7 @@ export async function loadAvatarFactory(
       dressed.near.dispose();
       dressed.far.dispose();
       material.dispose();
+      mesh.skeleton.dispose(); // frees the bone texture
       root.removeFromParent();
     };
 

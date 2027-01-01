@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLocation, useNavigate } from 'react-router';
@@ -9,7 +9,6 @@ import type { HttpError } from '../lib/http';
 import { roomPreviewQueryOptions } from '../services/queries';
 import { createRoom } from '../services/roomService';
 import { enterRoomAsAdmin } from '../services/moderationService';
-import { getPreference } from '../lib/preferences';
 import {
   ActiveRoomView,
   initialCreateRoom,
@@ -48,6 +47,20 @@ const StudyRoom: React.FC<StudyRoomProps> = ({
   const creatingRoomRef = useRef(false);
   const adminEntryGenRef = useRef(0);
   const adminEntryInFlightRef = useRef(false);
+
+  // A stay opens in the view the learner entered from, decided the first time the room page shows.
+  const [stageView, setStageView] = useState<'2d' | '3d'>('2d');
+  const stageStayRef = useRef<string | null>(null);
+  const stayRoomId = roomCtx.room?.id ?? null;
+  const fromHall = (location.state as { view?: string } | null)?.view === 'hall';
+  useLayoutEffect(() => {
+    if (!stayRoomId) {
+      stageStayRef.current = null;
+    } else if (isActive && stageStayRef.current !== stayRoomId) {
+      stageStayRef.current = stayRoomId;
+      setStageView(fromHall ? '3d' : '2d');
+    }
+  }, [fromHall, isActive, stayRoomId]);
 
   const setErrorMessage = roomCtx.setErrorMessage;
   const cancelPendingJoin = roomCtx.cancelPendingJoin;
@@ -114,16 +127,8 @@ const StudyRoom: React.FC<StudyRoomProps> = ({
       onRequireLogin?.();
       return;
     }
-    const rememberedWishes =
-      wishes ??
-      (lurk
-        ? { camera: false, microphone: false }
-        : {
-            camera: getPreference('camera', false),
-            microphone: getPreference('microphone', false),
-          });
     setActiveTab('video');
-    const entered = await roomCtx.enterRoom(targetRoomId, lurk, rememberedWishes, code, loggedVisit);
+    const entered = await roomCtx.enterRoom(targetRoomId, lurk, wishes, code, loggedVisit);
     if (!entered) {
       setAutoOpenInvite(false);
     }
@@ -219,6 +224,7 @@ const StudyRoom: React.FC<StudyRoomProps> = ({
           isJoining={roomCtx.isJoiningRoom !== null || isAdminEntering}
           errorMessage={roomCtx.errorMessage}
           onRetry={() => void previewQuery.refetch()}
+          onCancelEntry={roomCtx.isJoiningRoom ? cancelPendingJoin : undefined}
           onJoin={(roomId, camera, microphone) =>
             void handleEnterRoom(roomId, false, { camera, microphone }, inviteCode)
           }
@@ -334,6 +340,8 @@ const StudyRoom: React.FC<StudyRoomProps> = ({
       onReaction={(msgId, reaction) => void roomCtx.toggleReaction(msgId, reaction)}
       onRetryMessage={roomCtx.retryMessage}
       onDeleteMessage={roomCtx.deleteOutboxMessage}
+      stageView={stageView}
+      onStageViewChange={setStageView}
       autoOpenInvite={autoOpenInvite}
       onConsumeAutoOpenInvite={() => setAutoOpenInvite(false)}
     />

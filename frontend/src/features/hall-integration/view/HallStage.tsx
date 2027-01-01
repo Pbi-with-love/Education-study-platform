@@ -71,6 +71,9 @@ export const HallStage: React.FC<HallStageProps> = ({
   prefs,
   preview,
   entry,
+  entryControls,
+  currentSession,
+  onLeaveCurrentTable,
   roomsStatus,
   online,
   paused,
@@ -129,6 +132,12 @@ export const HallStage: React.FC<HallStageProps> = ({
       window.matchMedia('(prefers-reduced-motion: reduce)').matches,
   );
   const motionReduced = motionChoice ?? (reducedMotion || systemReduced);
+  const motionReducedRef = React.useRef(motionReduced);
+  motionReducedRef.current = motionReduced;
+  // The room of the table being walked to.
+  const [walkRoomId, setWalkRoomId] = React.useState<string | null>(null);
+  const walkRoomIdRef = React.useRef(walkRoomId);
+  walkRoomIdRef.current = walkRoomId;
 
   const [controllerReady, setControllerReady] = React.useState(false);
   const [scenePhase, setScenePhase] = React.useState<HallPhase>('loading');
@@ -194,11 +203,12 @@ export const HallStage: React.FC<HallStageProps> = ({
 
   // Move focus to the 3D stage once ready if focus has not moved away.
   React.useEffect(() => {
+    // A failed scene counts too: search and Friends still need their data.
+    if ((scenePhase === 'ready' || scenePhase === 'error') && !readyNotifiedRef.current) {
+      readyNotifiedRef.current = true;
+      onReady();
+    }
     if (scenePhase === 'ready') {
-      if (!readyNotifiedRef.current) {
-        readyNotifiedRef.current = true;
-        onReady();
-      }
       const active = document.activeElement;
       if (!active || active === document.body || active === stageRegionRef.current) {
         const appEl = stageRegionRef.current?.querySelector<HTMLElement>('[role="application"]');
@@ -227,6 +237,20 @@ export const HallStage: React.FC<HallStageProps> = ({
       ctrl.resume();
     }
   }, [paused, isTabHidden, panel, isCompact, controllerReady]);
+
+  // Escape, another panel or a hidden hall ends a walk to a table.
+  React.useEffect(() => {
+    if (!walkRoomId) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') controllerRef.current?.clearInput(true);
+    };
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+  }, [walkRoomId]);
+
+  React.useEffect(() => {
+    if ((panel !== null || paused) && walkRoomIdRef.current) controllerRef.current?.clearInput(true);
+  }, [panel, paused]);
 
   // Sync table plates in place.
   React.useEffect(() => {
@@ -282,12 +306,14 @@ export const HallStage: React.FC<HallStageProps> = ({
   }, [tables, nearestAnchorId]);
 
   const activeTagTable = React.useMemo(() => {
+    const walkedTo = walkRoomId && tables.find((t) => t.roomId === walkRoomId && t.anchorId !== null);
+    if (walkedTo) return walkedTo;
     if (openRoomId) {
       const openPlaced = tables.find((t) => t.roomId === openRoomId && t.anchorId !== null);
       if (openPlaced) return openPlaced;
     }
     return nearestTable;
-  }, [openRoomId, tables, nearestTable]);
+  }, [walkRoomId, openRoomId, tables, nearestTable]);
 
   const hasFilters = React.useMemo(
     () => tableSearch.trim() !== '' || tables.some((t) => !t.matches),
@@ -429,12 +455,30 @@ export const HallStage: React.FC<HallStageProps> = ({
     (ctrl: HallSceneController | null) => {
       controllerRef.current = ctrl;
       setControllerReady(Boolean(ctrl));
+      setWalkRoomId(null);
       if (!ctrl) return;
       ctrl.onTablePick((anchorId) => {
+        // Another table ends the walk, with or without a room of its own.
+        if (walkRoomIdRef.current) ctrl.clearInput(true);
         const hit = tablesRef.current.find((t) => t.anchorId === anchorId);
-        if (hit) {
+        if (!hit) return;
+        const open = () => {
           openRef.current.onOpenRoom(hit.roomId);
           openRef.current.onPanel('preview');
+        };
+        const walking =
+          !motionReducedRef.current &&
+          ctrl.walkToTable?.(anchorId, (arrived) => {
+            walkRoomIdRef.current = null;
+            setWalkRoomId(null);
+            const stillThere = tablesRef.current.some((t) => t.roomId === hit.roomId && t.anchorId === anchorId);
+            if (arrived && stillThere) open();
+          });
+        if (walking) {
+          walkRoomIdRef.current = hit.roomId;
+          setWalkRoomId(hit.roomId);
+        } else {
+          open();
         }
       });
       ctrl.onNearestChange((anchorId) => {
@@ -710,6 +754,8 @@ export const HallStage: React.FC<HallStageProps> = ({
         friends={overlayFriends}
         preview={preview}
         actionState={entry}
+        entryControls={entryControls}
+        currentSession={currentSession}
         tableDiscovery={{
           status:
             roomsStatus === 'loading'
@@ -722,7 +768,7 @@ export const HallStage: React.FC<HallStageProps> = ({
           status:
             friends.status === 'loading'
               ? 'pending'
-              : friends.status === 'error'
+              : friends.status === 'error' && friends.list.length === 0
                 ? 'error'
                 : 'idle',
         }}
@@ -782,7 +828,7 @@ export const HallStage: React.FC<HallStageProps> = ({
         onRetryTables={onRetry}
         onRetryFriends={onRetry}
         onRetryPreview={onRetry}
-        onLeaveCurrentTable={() => {}}
+        onLeaveCurrentTable={() => onLeaveCurrentTable?.()}
         onMyTableVisibilityChange={(next) => void handleVisibilityChange(next)}
         onReducedMotionChange={setMotionChoice}
         onTableQueryChange={onTableSearch}

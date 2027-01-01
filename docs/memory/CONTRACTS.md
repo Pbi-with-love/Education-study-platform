@@ -1215,7 +1215,7 @@ Status: 084 join, leave, revocation and renewal implemented. 085 publication and
 
 ## R3 step 3 · seated hall, appearance and Friends
 
-**Status: shared wire schemas implemented in 089 (fbfb87f1).** 090 implements owner preferences and sync. 091 implements seat admission, entry recovery, room seating, preview.previewEnabled and cutover (migration 0033). Public projections (hall seating, Friends locations, placement reads) remain requested under 092. Use [plan v2](../design/r3/README.md) over the older multiplayer draft, [experience](../design/r3/experience.md) for user flows, and [088](../specs/088-fe-threejs-hall.md), [088A](../specs/088A-fe-hall-scene.md), [088B](../specs/088B-fe-avatar-editor.md) and [088C](../specs/088C-fe-hall-overlay.md) for integration boundaries. Step 3 reuses authenticated HTTP and the existing Socket.IO pipeline. 088D depends on these BE changes, 083/087 and A–C. Full integration retains the device measurement and approval gates in 088. Colyseus movement is step 4.
+**Status: shared wire schemas implemented in 089 (fbfb87f1).** 090 implements owner preferences and sync. 091 implements seat admission, entry recovery, room seating, preview.previewEnabled and cutover (migration 0033). 092 implements public projections (hall rooms, hall seating, Friends locations), table and Friends invalidations, and seven-day table placement (migration 0034). Use [plan v2](../design/r3/README.md) over the older multiplayer draft, [experience](../design/r3/experience.md) for user flows, and [088](../specs/088-fe-threejs-hall.md), [088A](../specs/088A-fe-hall-scene.md), [088B](../specs/088B-fe-avatar-editor.md) and [088C](../specs/088C-fe-hall-overlay.md) for integration boundaries. Step 3 reuses authenticated HTTP and the existing Socket.IO pipeline. 088D depends on these BE changes, 083/087 and A–C. Full integration retains the device measurement and approval gates in 088. Colyseus movement is step 4.
 
 ### Room identity, placement and seat capacity
 
@@ -1263,7 +1263,7 @@ Preserve entry error precedence for unauthorized targets. For a permitted target
 - Request: Bearer, no parameters. For a client that does not know the ids of the placed rooms: `GET /api/rooms` is paged by popularity and can miss them.
 - Response: 200 `{ok:true, rooms: Room[]}` (`HallRoomsResponse`), the same `Room` as in `GET /api/rooms.publicRooms`. Holds the public, active, non-group rooms that have a table now, without those the caller is banned from, in hall and anchor order; never more than there are anchors. A room with preview locked is included, as in the public list. No anchors, seats or occupants: read those from hall-seating. Read again after a `tables` invalidation. `Cache-Control: private, no-store`.
 - Errors: 401 `UNAUTHENTICATED`, 403 `SUSPENDED` where applicable, 429 `RATE_LIMITED`, 503 `HALL_UNAVAILABLE`.
-- Status: requested (BE 092).
+- Status: implemented (092, 2ace838b).
 
 ### GET /api/rooms/hall-seating
 
@@ -1271,7 +1271,7 @@ Preserve entry error precedence for unauthorized targets. For a permitted target
 - Response: 200 `{ok:true,stamp:HallStamp,mapVersion:1,tables:[{roomId,anchorId,seats:[{seatId,displayName:string|null}]}]}`. Include only requested active public non-group rooms the caller may discover, excluding banned access. `anchorId` is one of `T1`–`T8` or null. A room with preview locked can retain its placement with `seats:[]`. An omitted room means remove its whole current hall projection, including any selection overlays and stale public preview. An empty seat list means clear the room's projected seats. Unknown and ineligible IDs are omitted identically. A response replaces only its requested set and never reveals unrelated rooms.
 - Project only confirmed, currently connected seated accounts with current permission and valid presence. When the account has confirmed Public consent, include its current permitted display name; otherwise send `displayName:null` and render the same neutral avatar as other hall seats. Public data includes no occupant identifiers, custom appearance, session ID, viewer count, watcher identity, pending or grace status, recent location, or other room-private state. A room host's existing listing attribution is independent of seated presence. Never present it as a label on a chair. Keep ordinary authorized room Preview for deep links, including private invites. Preview itself never supplies seat identities, looks or Watch names.
 - Errors: 400 `INVALID_INPUT`, 401 `UNAUTHENTICATED`, 403 `SUSPENDED` where applicable, 429 `RATE_LIMITED`, 503 `HALL_UNAVAILABLE` when the required current state cannot be verified. No cached fallback on failure.
-- Status: requested (BE).
+- Status: implemented (092, 2ace838b).
 
 ### GET /api/social/friends
 
@@ -1279,7 +1279,7 @@ Preserve entry error precedence for unauthorized targets. For a permitted target
 - Response: 200 `{ok:true,stamp:HallStamp,friends:[{userId,displayName,table:{roomId,title}|null}]}`. Return the caller's full mutual list, bounded by the existing 500-follow limit and ordered by display name then user ID. Select both active follow edges (`removed_at IS NULL`) between existing, unsuspended accounts. Independence from ranking opt-in, study feed, activity-sharing settings, buddy suggestions and history is required. Search the returned list locally and keep friend terms out of URLs and public room queries.
 - A table ref requires the same current public eligibility, viewer access, preview permission, ready seated presence and confirmed Public consent as a hall name. Overflow is permitted. Private, group, Watch, pending, disconnected, no consent and all other ineligible locations return identical `table:null` for an otherwise valid friend. Ineligible friendships or profiles are omitted without a reason. No status, seat, session, coordinates or last location. The client maps a non-null ref to the overlay's permitted table shape and opens the existing Preview, which rechecks access.
 - Errors: same read errors as hall seating. Return no cached friend locations on failure. Profile navigation for an eligible friend with no location uses the existing profile route.
-- Status: requested (BE).
+- Status: implemented (092, 2ace838b).
 
 ### GET /api/users/hall-preferences
 
@@ -1353,7 +1353,7 @@ In each delivery order below, the tab starts at preferences revision 10 with Pub
 - Produce each read and its watermark from a consistent verified state. A concurrent change makes the read old or forces a reread; it must never stamp old data with the new revision. Serialize authorization changes with final payload assembly or use a checked revision fence. On verification failure return `HALL_UNAVAILABLE` and invalidate affected live scopes. New named data always requires an authorized read after sync. Neither an ack watermark nor an invalidation can grant any permission.
 - On a newer invalidation, clear that scope's affected derived data before requesting replacements. For `tables`, clear seating, public selection detail and names and revalidate the visible list and selected Preview. For `friends`, clear stale locations and any Preview sourced only from them. For `preferences`, mark both fields unconfirmed and get the full snapshot as described above. Remove stale links and labels from the canvas, List, search results and accessibility tree. Old/equal invalidations are idempotent. Skipped revisions trigger the same full re-read for that scope.
 - Discard responses from an older account, connection, epoch, query/selection generation or revision below the latest watermark. Equal-revision responses for different requested table batches can be merged by requested IDs; after advancing the watermark, older batches are stale too. Hide when the socket disconnects, a fetch fails, the stamp expires or authority becomes uncertain. After reconnect, focus return with stale data or a missed event, reopen the scopes and replace from fresh HTTP; never replay saved names or friend locations. Revalidate active scopes on the 30 s freshness boundary in batches, allowing for request time and clock offset using the server stamp. A replacement failure leaves protected fields hidden. Keep hall and preference reads `Cache-Control: private, no-store`, including command results and reads of pending entries. A hall read failure leaves the existing study room available if its own socket and access remain valid.
-- Status: implemented for sync and owner preferences (090, b3607907). Table and Friends invalidations requested under 092.
+- Status: implemented for sync and owner preferences (090, b3607907). Table and Friends invalidations implemented in 092 (2ace838b).
 
 ### Cutover and consumer notes
 

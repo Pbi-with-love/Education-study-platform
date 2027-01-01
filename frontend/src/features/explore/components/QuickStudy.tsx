@@ -7,7 +7,7 @@ import { cn } from '../../../lib/utils';
 import {
   QUICK_STUDY_DURATIONS,
   formatQuickStudyTime,
-  useQuickStudy,
+  type useQuickStudy,
   type QuickStudyStatus,
 } from '../useQuickStudy';
 
@@ -39,8 +39,8 @@ const TIME_COLOR: Record<QuickStudyStatus, string> = {
   finished: 'text-success',
 };
 
-/** Compact solo countdown control mounted on Explore without leaving the page. */
-export const QuickStudy: React.FC = () => {
+/** Compact solo countdown control. The page owns the timer, so it outlives a change of view. */
+export const QuickStudy: React.FC<{ timer: ReturnType<typeof useQuickStudy> }> = ({ timer }) => {
   const [open, setOpen] = useState(false);
   const {
     durationMinutes,
@@ -51,7 +51,7 @@ export const QuickStudy: React.FC = () => {
     pause,
     resume,
     end,
-  } = useQuickStudy();
+  } = timer;
 
   const formattedTime = formatQuickStudyTime(remainingMs);
   const isLocked = status === 'running' || status === 'paused';

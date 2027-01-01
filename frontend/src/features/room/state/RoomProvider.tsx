@@ -24,12 +24,14 @@ import type {
   ReactionType,
   Room,
   RoomPhase,
+  RoomSeating,
+  RoomLeaveResult,
 } from '@nexus/contracts';
-import { getAccessToken, refreshSession, reportSuspension } from '../../../lib/http';
+import { getAccessToken, refreshSession, reportSuspension, type HttpError } from '../../../lib/http';
 import { disconnectSocket, getSocket, type TypedSocket } from '../../../lib/socket';
 import { getGroup, groupsQueryOptions } from '../../../services/groupService';
 import { invalidateNoteLists } from '../../../services/noteService';
-import { getMessages, joinRoom, leaveRoom } from '../../../services/roomService';
+import { getMessages, getRoomEntry, getRoomPreview, joinRoom, leaveRoom } from '../../../services/roomService';
 import { idsIn, type MentionCandidate } from '../../chat';
 import {
   createRoomMediaClient,
@@ -43,6 +45,7 @@ import type { RoomParticipant, StudyPresence } from '../types';
 import type { StayEndCause } from './afterStay';
 import { resolveStudyPresence, toLegacyStatus, validateActivity } from './presence';
 import { useFocusMode } from './useFocusMode';
+import { isUncertainEntry, matchesEntry } from './admission';
 import { errorText } from '../../../lib/errors';
 import {
   ackErrorText,
@@ -144,6 +147,7 @@ interface RoomContextValue {
   isHost: boolean;
   canControl: boolean;
   statusText: string;
+  seating: RoomSeating | null;
   statusLog: { id: number; text: string }[];
   viewerCount: number;
   previewEnabled: boolean;
@@ -157,6 +161,7 @@ interface RoomContextValue {
   focusHolding: boolean;
   openPanel: () => void;
   errorMessage: string;
+  entryErrorCode: string | undefined;
   setErrorMessage: (message: string) => void;
   isJoiningRoom: string | null;
   isLeaving: boolean;
@@ -195,7 +200,7 @@ interface RoomContextValue {
   /** Watching that an admin's logged entry allows. */
   isLoggedVisit: boolean;
   cancelPendingJoin: () => void;
-  leaveCurrentRoom: () => Promise<void>;
+  leaveCurrentRoom: (options?: { stayOnPage?: boolean }) => Promise<void>;
   setAccountClosing: (closing: boolean) => void;
   sendMessage: (body: string, questionId?: string | null) => boolean;
   retryMessage: (clientMessageId: string) => void;
@@ -257,6 +262,7 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
   const queryClient = useQueryClient();
   const [state, dispatch] = useReducer(roomReducer, initialRoomState);
   const [errorMessage, setErrorMessage] = useState('');
+  const [entryErrorCode, setEntryErrorCode] = useState<string>();
   const [isJoiningRoom, setIsJoiningRoom] = useState<string | null>(null);
   const [isLeaving, setIsLeaving] = useState(false);
   const [isClosingRoom, setIsClosingRoom] = useState(false);
@@ -280,6 +286,8 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
   const connectionRef = useRef<RoomConnection | null>(null);
   const mediaClientRef = useRef<ReturnType<typeof createRoomMediaClient> | null>(null);
   const joinAttemptIdRef = useRef(0);
+  const pendingEntryRef = useRef<{ cancel: () => void } | null>(null);
+  const ownedStayRef = useRef<{ modern: boolean; requestId?: string } | null>(null);
   const leavePromiseRef = useRef<Promise<void> | null>(null);
   const prevUserIdRef = useRef<string | null>(currentUser?.id ?? null);
   const retryingIdsRef = useRef<Set<string>>(new Set());
@@ -430,6 +438,7 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
       connectionRef.current = null;
     }
     setActiveSocket(null);
+    ownedStayRef.current = null;
     retryingIdsRef.current.clear();
     setIsDeepFocus(false);
     setCameraSlotFullDismissed(false);
@@ -457,6 +466,8 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
       prevUserIdRef.current = nextId;
       accountClosingRef.current = false;
       joinAttemptIdRef.current += 1;
+      pendingEntryRef.current?.cancel();
+      pendingEntryRef.current = null;
       leavePromiseRef.current = null;
       setIsLeaving(false);
       setIsJoiningRoom(null);
@@ -469,12 +480,17 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
   useEffect(() => {
     return () => {
       joinAttemptIdRef.current += 1;
+      pendingEntryRef.current?.cancel();
+      pendingEntryRef.current = null;
       cleanupStay();
     };
   }, [cleanupStay]);
 
   const cancelPendingJoin = useCallback(() => {
+    if (!pendingEntryRef.current) return;
     joinAttemptIdRef.current += 1;
+    pendingEntryRef.current.cancel();
+    pendingEntryRef.current = null;
     setIsJoiningRoom(null);
   }, []);
 
@@ -490,22 +506,80 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
       const user = currentUserRef.current;
       if (!user) return false;
 
+      if (pendingEntryRef.current) return false;
+
       const myJoinId = ++joinAttemptIdRef.current;
+      const isCurrent = () =>
+        joinAttemptIdRef.current === myJoinId && currentUserRef.current?.id === user.id;
+      let requestId: string | undefined;
+      let pendingConnection: RoomConnection | undefined;
+      let finishEntry: ((entered: boolean) => void) | undefined;
+      let timeout: ReturnType<typeof setTimeout> | undefined;
+      const pending = {
+        cancel: () => {
+          finishEntry?.(false);
+          const conn = pendingConnection;
+          if (connectionRef.current === conn) {
+            connectionRef.current = null;
+            setActiveSocket(null);
+          }
+          if (requestId && currentUserRef.current?.id === user.id) {
+            const cancellation = (async () => {
+              const cancel = async () => {
+                const { entry } = await getRoomEntry(requestId!, 'DELETE');
+                return entry.requestId === requestId && entry.state === 'seated' && entry.roomId === targetRoomId
+                  ? { roomId: entry.roomId, sessionId: entry.sessionId }
+                  : null;
+              };
+              if (conn) await conn.cancelEntry(cancel);
+              else await cancel();
+            })().catch(() => {
+              if (joinAttemptIdRef.current === myJoinId + 1 && currentUserRef.current?.id === user.id) {
+                setErrorMessage('Cancellation could not be confirmed. Check the table before trying again.');
+              }
+            }).finally(() => {
+              if (leavePromiseRef.current === cancellation) leavePromiseRef.current = null;
+            });
+            leavePromiseRef.current = cancellation;
+          } else {
+            conn?.stop();
+          }
+        },
+      };
+      pendingEntryRef.current = pending;
       setIsJoiningRoom(targetRoomId);
       setErrorMessage('');
+      setEntryErrorCode(undefined);
 
       try {
-        if (leavePromiseRef.current) {
-          await leavePromiseRef.current;
-        }
-        if (joinAttemptIdRef.current !== myJoinId || currentUserRef.current?.id !== user.id) {
-          return false;
+        if (leavePromiseRef.current) await leavePromiseRef.current;
+        if (!isCurrent()) return false;
+        const existing = stateRef.current;
+        if (existing.room && ownedStayRef.current?.modern) {
+          if (existing.room.id === targetRoomId && existing.isLurking === lurk && connectionRef.current?.isLive()) {
+            return true;
+          }
+          throw Object.assign(new Error('Leave your current table before entering this one.'), { code: 'ALREADY_SEATED' });
         }
 
-        const data = await joinRoom(targetRoomId, lurk, inviteCode);
+        // previewEnabled is the capability field added alongside correlated admission.
+        const preview = await getRoomPreview(targetRoomId, inviteCode, AbortSignal.timeout(3_000)).catch(() => null);
+        if (!isCurrent()) return false;
+        const modern = preview?.preview?.previewEnabled !== undefined || Boolean(preview?.join.allowed && !preview.preview);
+        requestId = modern && !lurk ? crypto.randomUUID() : undefined;
+        let data;
+        try {
+          data = await joinRoom(targetRoomId, lurk, inviteCode, requestId);
+        } catch (error) {
+          if (!requestId || !isCurrent() || !isUncertainEntry(error as HttpError)) throw error;
+          const { entry } = await getRoomEntry(requestId).catch(() => { throw error; });
+          if (!isCurrent() || !matchesEntry(entry, requestId, targetRoomId)) throw error;
+          // Replaying the same operation recovers the normal room envelope.
+          data = await joinRoom(targetRoomId, lurk, inviteCode, requestId);
+        }
 
-        if (joinAttemptIdRef.current !== myJoinId || currentUserRef.current?.id !== user.id) {
-          if (!lurk && data.sessionId) {
+        if (!isCurrent()) {
+          if (!requestId && !lurk && !data.entry && data.sessionId) {
             void leaveRoom(data.room.id, data.sessionId).catch(() => {});
           }
           return false;
@@ -514,28 +588,62 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
         cleanupStay();
         stayInviteCodeRef.current = inviteCode;
         setIsLoggedVisit(isLoggedEntry);
-
-        dispatch({
-          type: 'STAY_START',
-          room: data.room,
-          sessionId: data.sessionId,
-          myUserId: user.id,
-          isLurking: lurk,
-          isAdminVisit: isLoggedEntry || options?.isAdminVisit,
-          initialMessages: data.messages || [],
-        });
+        const needsSnapshot = modern || Boolean(data.entry);
+        const admit = () => {
+          ownedStayRef.current = { modern: needsSnapshot, requestId };
+          dispatch({
+            type: 'STAY_START',
+            room: data.room,
+            sessionId: data.sessionId,
+            myUserId: user.id,
+            isLurking: lurk,
+            isAdminVisit: isLoggedEntry || options?.isAdminVisit,
+            initialMessages: data.messages || [],
+          });
+        };
+        if (!needsSnapshot) admit();
 
         const stayRoomId = data.room.id;
         let staySessionId = data.sessionId;
+        let entered = !needsSnapshot;
+        const confirmation = needsSnapshot ? new Promise<boolean>((resolve) => {
+          finishEntry = resolve;
+          timeout = setTimeout(() => {
+            if (!isCurrent()) return;
+            setErrorMessage('Entry could not be confirmed. Try again.');
+            pending.cancel();
+          }, 25_000);
+        }) : null;
 
         const conn = createRoomConnection({
           getSocket: () => getSocket({ connect: false }),
           refreshSession,
           getAccessToken,
           isLoggedVisit: isLoggedEntry,
+          admission: {
+            modern: needsSnapshot,
+            userId: user.id,
+            requestId,
+            entry: data.entry,
+            checkOwnedEntry: requestId ? async () => {
+              try {
+                const { entry } = await getRoomEntry(requestId!);
+                return isCurrent() && matchesEntry(entry, requestId!, stayRoomId, data.entry);
+              } catch {
+                return false;
+              }
+            } : undefined,
+          },
           onSuspended: reportSuspension,
           isQuiet: () => accountClosingRef.current,
           onDispatch: (action) => {
+            if (!entered && !isCurrent()) return;
+            if (action.type === 'SNAPSHOT_APPLIED' && !entered) {
+              entered = true;
+              admit();
+              pendingConnection = undefined;
+              finishEntry?.(true);
+            }
             if (action.type === 'CONNECTION_DROPPED' || action.type === 'SNAPSHOT_APPLIED') {
               abortOlderFetch(true);
             }
@@ -554,6 +662,7 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
           onEnded: (reason) => {
             abortOlderFetch(true);
             connectionRef.current = null;
+            ownedStayRef.current = null;
             setActiveSocket(null);
             retryingIdsRef.current.clear();
             disconnectSocket();
@@ -569,6 +678,17 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
             void queryClient.invalidateQueries({ queryKey: ['rooms'] });
             void queryClient.invalidateQueries({ queryKey: ['me'] });
             void queryClient.invalidateQueries({ queryKey: ['sessions'] });
+
+            if (!entered) {
+              finishEntry?.(false);
+              if (reason.kind === 'lobby') {
+                setErrorMessage(reason.message);
+                setEntryErrorCode(reason.code);
+                if (requestId) void getRoomEntry(requestId, 'DELETE').catch(() => {});
+                void queryClient.invalidateQueries({ queryKey: ['rooms', 'preview'] });
+              }
+              if (reason.kind !== 'auth_lost') return;
+            }
 
             if (reason.kind === 'auth_lost') {
               dispatch({ type: 'STAY_ENDED' });
@@ -605,7 +725,7 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
             const confirmedPresence = selfEntry?.studyPresence;
             return {
               roomId: stayRoomId,
-              sessionId: s.sessionId ?? staySessionId ?? undefined,
+              sessionId: (entered ? s.sessionId : null) ?? staySessionId ?? undefined,
               lurk,
               ...(lurk && inviteCode ? { inviteCode } : {}),
               status: confirmedPresence
@@ -621,18 +741,24 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
         });
 
         connectionRef.current = conn;
+        if (needsSnapshot) pendingConnection = conn;
         conn.start();
         setActiveSocket(conn.getActiveSocket());
 
         void queryClient.invalidateQueries({ queryKey: ['me'] });
-        return true;
+        return confirmation ? await confirmation : true;
       } catch (error) {
-        if (joinAttemptIdRef.current === myJoinId) {
+        if (isCurrent()) {
+          const refusal = error as HttpError;
+          if (requestId && isUncertainEntry(refusal)) pending.cancel();
+          setEntryErrorCode(refusal.code);
           setErrorMessage(errorText(error));
           void queryClient.invalidateQueries({ queryKey: ['rooms', 'preview'] });
         }
         return false;
       } finally {
+        clearTimeout(timeout);
+        if (pendingEntryRef.current === pending) pendingEntryRef.current = null;
         if (joinAttemptIdRef.current === myJoinId) {
           setIsJoiningRoom(null);
         }
@@ -641,15 +767,50 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
     [abortOlderFetch, cleanupStay, queryClient],
   );
 
-  const leaveCurrentRoom = useCallback(async (): Promise<void> => {
-    joinAttemptIdRef.current += 1;
-    setIsJoiningRoom(null);
+  const leaveCurrentRoom = useCallback(async (options?: { stayOnPage?: boolean }): Promise<void> => {
+    if (leavePromiseRef.current) return leavePromiseRef.current;
+    cancelPendingJoin();
 
     const activeRoomId = stateRef.current.room?.id ?? null;
     const activeSessionId = stateRef.current.sessionId;
     const wasLurking = stateRef.current.isLurking;
     const conn = connectionRef.current;
     const sock = conn?.getActiveSocket();
+    const ownedStay = ownedStayRef.current;
+    if (ownedStay?.modern && conn && activeRoomId) {
+      const account = currentUserRef.current?.id;
+      setIsLeaving(true);
+      const leaving = (async () => {
+        const ack = await conn.leave(activeRoomId, activeSessionId);
+        const result = ack.ok ? ack.data as RoomLeaveResult | undefined : undefined;
+        let message: string = ROOM_MESSAGES.LEFT_ROOM;
+        if (result?.state === 'still_seated') message = 'Still seated in another tab.';
+        if (result?.state === 'still_watching') message = 'Still watching in another tab.';
+        if (!result) {
+          message = 'Leave could not be confirmed.';
+          if (ownedStay.requestId) {
+            const status = await getRoomEntry(ownedStay.requestId).catch(() => null);
+            if (status?.entry.state === 'released') message = ROOM_MESSAGES.LEFT_ROOM;
+          }
+        }
+        if (currentUserRef.current?.id !== account || connectionRef.current !== conn) return;
+        cleanupStay();
+        dispatch({ type: 'STAY_ENDED', statusText: message });
+        if (message !== ROOM_MESSAGES.LEFT_ROOM) toast(message);
+        void queryClient.invalidateQueries({ queryKey: ['rooms'] });
+        void queryClient.invalidateQueries({ queryKey: ['me'] });
+        void queryClient.invalidateQueries({ queryKey: ['sessions'] });
+        if (!options?.stayOnPage) onStayEndedRef.current?.({ sessionId: activeSessionId, cause: 'left', isLurking: wasLurking });
+      })().finally(() => {
+        if (leavePromiseRef.current === leaving) {
+          leavePromiseRef.current = null;
+          setIsLeaving(false);
+        }
+      });
+      leavePromiseRef.current = leaving;
+      return leaving;
+    }
+
 
     if (conn?.isLive() && sock && activeRoomId) {
       sock.emit('room:leave', { roomId: activeRoomId, sessionId: activeSessionId });
@@ -683,7 +844,7 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
 
     cleanupStay();
     dispatch({ type: 'STAY_ENDED', statusText: ROOM_MESSAGES.LEFT_ROOM });
-    onStayEndedRef.current?.({
+    if (!options?.stayOnPage) onStayEndedRef.current?.({
       sessionId: activeSessionId,
       cause: 'left',
       isLurking: wasLurking,
@@ -692,7 +853,7 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
     if (leavePromise) {
       await leavePromise;
     }
-  }, [cleanupStay, queryClient]);
+  }, [cancelPendingJoin, cleanupStay, queryClient]);
 
   const emitChatAck = useCallback(
     (
@@ -1311,6 +1472,7 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
     isHost,
     canControl,
     statusText: state.statusText,
+    seating: state.seating,
     statusLog: state.statusLog,
     viewerCount: state.viewerCount,
     previewEnabled: state.previewEnabled,
@@ -1324,6 +1486,7 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
     focusHolding: focus.holding,
     openPanel: focus.openPanel,
     errorMessage,
+    entryErrorCode,
     setErrorMessage,
     isJoiningRoom,
     isLeaving,

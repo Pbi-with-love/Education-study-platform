@@ -8,9 +8,18 @@ type PreferenceClock = { offset: number; known: number; sent: number; unavailabl
 
 export function createHall(epoch: string, now: () => number) {
   const subscriptions = new Map<string, Map<RoomSocket, Set<HallScope>>>();
+  const tableWatermarks = new WeakMap<RoomSocket, number>();
   const projections = new Map<string, Pick<Versions, Projection>>();
   const preferences = new Map<string, PreferenceClock>();
   const empty = { tables: 0, friends: 0 };
+  // One counter for what everybody sees in the hall, so later subscribers count those changes too.
+  let tables = 0;
+  let tableFlush: NodeJS.Timeout | undefined;
+
+  function views(userId: string) {
+    const own = projections.get(userId) ?? empty;
+    return { tables: tables + own.tables, friends: own.friends };
+  }
 
   function stamp(revision: number, time: number): HallStamp {
     return { epoch, revision, serverTime: new Date(time).toISOString(), validUntil: new Date(time + 30_000).toISOString() };
@@ -18,8 +27,12 @@ export function createHall(epoch: string, now: () => number) {
 
   function publish(userId: string, scope: HallScope, revision: number) {
     for (const [tab, scopes] of subscriptions.get(userId) ?? []) {
-      if (scopes.has(scope) && tab.connected && !tab.data.revoked)
-        tab.emit('hall:invalidate', { epoch, scope, revision });
+      if (!scopes.has(scope) || !tab.connected || tab.data.revoked) continue;
+      if (scope === 'tables') {
+        if (revision <= (tableWatermarks.get(tab) ?? 0)) continue;
+        tableWatermarks.set(tab, revision);
+      }
+      tab.emit('hall:invalidate', { epoch, scope, revision });
     }
   }
 
@@ -33,14 +46,19 @@ export function createHall(epoch: string, now: () => number) {
   function subscribe(socket: RoomSocket, scopes: HallScope[]): HallSyncResult {
     if (!socket.connected || socket.data.revoked) throw new AppError('UNAUTHENTICATED');
     const userId = socket.data.user.id;
+    const hadTables = subscriptions.get(userId)?.get(socket)?.has('tables');
     if (scopes.length === 0) remove(socket);
     else {
       const tabs = subscriptions.get(userId) ?? new Map();
       tabs.set(socket, new Set(scopes));
       subscriptions.set(userId, tabs);
     }
-    const views = projections.get(userId) ?? empty;
-    return { epoch, revisions: { ...views, preferences: preferences.get(userId)?.known ?? 0 } };
+    const revisions = views(userId);
+    // The watermark below makes a pending flush skip this tab, so send what it still owes now.
+    if (hadTables && scopes.includes('tables') && revisions.tables > (tableWatermarks.get(socket) ?? 0))
+      socket.emit('hall:invalidate', { epoch, scope: 'tables', revision: revisions.tables });
+    tableWatermarks.set(socket, revisions.tables);
+    return { epoch, revisions: { ...revisions, preferences: preferences.get(userId)?.known ?? 0 } };
   }
 
   function preferenceClock(userId: string) {
@@ -93,14 +111,23 @@ export function createHall(epoch: string, now: () => number) {
     preferenceVersions: { capture, committed, unavailable },
     // Capture before the authorized read. A concurrent invalidation leaves the response at its old revision.
     projectionStamp(scope: Projection, userId: string) {
-      return stamp((projections.get(userId) ?? empty)[scope], now());
+      return stamp(views(userId)[scope], now());
     },
     invalidate(scope: Projection, userIds: Iterable<string>) {
       for (const userId of new Set(userIds)) {
         const revisions = projections.get(userId) ?? { ...empty };
         projections.set(userId, revisions);
-        publish(userId, scope, ++revisions[scope]);
+        revisions[scope]++;
+        publish(userId, scope, views(userId)[scope]);
       }
+    },
+    // Advance on each change so a read started during a burst still gets its own watermark.
+    invalidateTables() {
+      tables++;
+      tableFlush ??= setTimeout(() => {
+        tableFlush = undefined;
+        for (const userId of subscriptions.keys()) publish(userId, 'tables', views(userId).tables);
+      }, 50).unref();
     },
   };
 }

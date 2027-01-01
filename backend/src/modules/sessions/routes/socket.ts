@@ -40,7 +40,8 @@ export function createSocketHandlers(
   pomodoro: HandlerDeps['pomodoro'], logger?: Logger,
   watchDeps?: Pick<Parameters<typeof createWatchHandlers>[0], 'preview' | 'profiles' | 'revoked'> &
     { claim: ReturnType<typeof createAdmission>;
-      media?: Pick<MediaAccess, 'onTabLeft' | 'userLeft' | 'preview' | 'previewPending' | 'markPreview' | 'close' | 'flags' | 'replay'> },
+      media?: Pick<MediaAccess, 'onTabLeft' | 'userLeft' | 'preview' | 'previewPending' | 'markPreview' | 'close' | 'flags' | 'replay'>;
+      seatChanged?: (roomId: string, userId: string, leftPreviewOpen?: boolean) => void },
 ) {
   const visits = new WeakMap<RoomSocket, RoomVisit>();
   const watchTraces = new WeakSet<RoomSocket>();
@@ -81,8 +82,11 @@ export function createSocketHandlers(
     const roomId = socket.data.roomId;
     const visit = visits.get(socket);
     if (roomId) watch?.forget(socket, roomId);
+    const seat = socket.data.ready && !socket.data.isLurker ? visit?.holdId : undefined;
+    const userId = socket.data.user.id;
     visits.delete(socket);
     clearRoom(socket);
+    if (roomId && seat && !readyTab(roomId, seat, socket)) watchDeps?.seatChanged?.(roomId, userId, visit?.previewEnabled);
     if (notifyMedia) watchDeps?.media?.onTabLeft(socket);
     if (release) visit?.release();
     else return visit?.release;
@@ -96,6 +100,12 @@ export function createSocketHandlers(
       if (socket?.data.roomId === roomId) sockets.push(socket);
     }
     return sockets;
+  }
+
+  /** Whether another tab still shows this stay. */
+  function readyTab(roomId: string, holdId: string, except: RoomSocket) {
+    return members(roomId).some(tab =>
+      tab !== except && tab.connected && tab.data.ready && visits.get(tab)?.holdId === holdId);
   }
 
   function visible(roomId?: string) {
@@ -314,6 +324,7 @@ export function createSocketHandlers(
       else watchTraces.delete(socket);
       const repeated = socket.data.ready;
       const existing = visits.get(socket);
+      const previousHoldId = existing?.holdId;
       const visit: RoomVisit = existing ?? { release: () => {} };
       const acquire = () => {
         if (!socket.connected || socket.data.revoked) throw new AppError('NOT_IN_ROOM');
@@ -460,7 +471,11 @@ export function createSocketHandlers(
                 roster.sessionId,
               );
             }
+            const appeared = !lurk && entry.holdId && (!repeated || entry.holdId !== previousHoldId) &&
+              !readyTab(roomId, entry.holdId, socket);
+            visit.previewEnabled = previewEnabled;
             socket.data.ready = true;
+            if (appeared) watchDeps?.seatChanged?.(roomId, user.id);
             announceViewers(roomId, before);
             const live = groupTiles(tabs(roomId), roster.stays, roster.roles);
             const participants = live.participants.map(participant => ({

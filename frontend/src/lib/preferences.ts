@@ -1,4 +1,4 @@
-export type PreferenceKey = 'focusMode' | 'camera' | 'microphone';
+export type PreferenceKey = 'focusMode' | 'camera' | 'microphone' | `hallView.${string}`;
 
 const memory = new Map<PreferenceKey, boolean>();
 

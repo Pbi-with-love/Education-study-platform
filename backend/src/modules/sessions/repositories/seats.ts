@@ -38,6 +38,42 @@ export function seatMethods(db: Database) {
       return (await db.query<Hold>(`SELECT ${columns} FROM session_participants p LEFT JOIN room_seat_revisions r USING (room_id) WHERE p.room_id=$1 AND ${live}
         ORDER BY p.seat_number`, [roomId])).rows;
     },
+    async confirmedHolds(roomIds: string[]) {
+      return (await db.query<{ id: string; user_id: string; room_id: string; seat_number: number }>(`
+        SELECT p.id,p.user_id,p.room_id,p.seat_number FROM session_participants p
+        JOIN room_sessions s ON s.id=p.session_id AND s.ended_at IS NULL
+        WHERE p.room_id=ANY($1) AND ${live} AND p.last_seen_at>p.joined_at
+        ORDER BY p.room_id,p.seat_number`, [roomIds])).rows;
+    },
+    async confirmedRooms(userIds: string[]) {
+      return (await db.query<{ room_id: string }>(`SELECT DISTINCT p.room_id FROM session_participants p
+        WHERE p.user_id=ANY($1) AND ${live} AND p.last_seen_at>p.joined_at`, [userIds])).rows.map(row => row.room_id);
+    },
+    async studyTimes(roomIds: string[]) {
+      // Search sessions newest first. Even legacy stays without room_id have a session.
+      const lastConfirmed = `SELECT max(coalesce(p.left_at,p.last_seen_at)) AS last_stay
+        FROM session_participants p WHERE p.session_id=s.id AND p.last_seen_at>p.joined_at`;
+      return (await db.query<{ room_id: string; last_stay: Date | null; live: boolean; held: boolean }>(`
+        SELECT room.id AS room_id, greatest(recent.last_stay, overlapping.last_stay) AS last_stay,
+          holds.live, holds.held
+        FROM unnest($1::uuid[]) room(id)
+        LEFT JOIN LATERAL (
+          SELECT s.id,s.started_at,stay.last_stay
+          FROM room_sessions s CROSS JOIN LATERAL (${lastConfirmed}) stay
+          WHERE s.room_id=room.id AND stay.last_stay IS NOT NULL
+          ORDER BY s.started_at DESC LIMIT 1
+        ) recent ON true
+        LEFT JOIN LATERAL (
+          SELECT max(stay.last_stay) AS last_stay
+          FROM room_sessions s CROSS JOIN LATERAL (${lastConfirmed}) stay
+          WHERE s.room_id=room.id AND s.id<>recent.id AND s.started_at<=recent.started_at
+            AND (s.ended_at IS NULL OR s.ended_at>recent.last_stay)
+        ) overlapping ON true
+        CROSS JOIN LATERAL (
+          SELECT coalesce(bool_or(p.last_seen_at>p.joined_at),false) AS live, count(*)>0 AS held
+          FROM session_participants p WHERE p.room_id=room.id AND ${live}
+        ) holds`, [roomIds])).rows;
+    },
     async seatRevision(roomId: string) {
       return Number((await db.query<{ revision: string }>(
         'SELECT revision FROM room_seat_revisions WHERE room_id=$1', [roomId])).rows[0]?.revision ?? 0);
@@ -80,12 +116,14 @@ export function seatMethods(db: Database) {
   };
 }
 
+export const seatId = (chair: number) => seatIdSchema.parse('s' + String(chair).padStart(2, '0'));
+
 export function asEntry(hold: Hold): RoomEntry {
   return {
     state: hold.confirmed ? 'seated' as const : 'pending' as const,
     roomId: hold.room_id,
     sessionId: hold.session_id,
-    seatId: seatIdSchema.parse('s' + String(hold.seat_number).padStart(2, '0')),
+    seatId: seatId(hold.seat_number),
     seatRevision: Number(hold.seat_revision),
   };
 }

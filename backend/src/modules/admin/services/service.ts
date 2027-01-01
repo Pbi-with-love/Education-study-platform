@@ -44,7 +44,8 @@ export async function changeRole(pool: Pool, change: Change, disconnect?: (id: s
 }
 
 export function createAdminService(pool: Pool, identity: Identity, rooms: Rooms, discussion: Discussion,
-  sessions: Pick<Sessions,'release'>, disconnect: (id:string) => void, groups: Pick<Groups,'group'>) {
+  sessions: Pick<Sessions,'release'>, disconnect: (id:string) => void, groups: Pick<Groups,'group'>,
+  suspensionChanged?: (id: string) => Promise<void>) {
   const { transaction } = transactional(pool,()=>({}));
   async function people(ids: (string|null)[], tx: Database) {
     const profiles = await identity.publicProfiles(ids.flatMap(id=>id ?? []),tx);
@@ -133,16 +134,18 @@ export function createAdminService(pool: Pool, identity: Identity, rooms: Rooms,
         if (!target.valid) throw new AppError('INVALID_INPUT');
         if (!lift && target.role === 'admin') throw new AppError('INVALID_TARGET','An admin cannot be suspended.',403);
         let after;
-        if (lift ? target.suspended : !target.suspended || !target.same) {
+        const changed = lift ? target.suspended : !target.suspended || !target.same;
+        if (changed) {
           await setSuspension(id,until,lift,tx);
           if (!lift) after = await sessions.release(id,tx,'suspension');
           await logAction(tx,{actor,action,targetType:'user',targetUser:id,reason:input.reason,reportId,expiresAt:until});
         }
-        return {user:(await findUsers({id},tx))[0],after};
+        return {user:(await findUsers({id},tx))[0],after,changed};
       });
       if (result.after) {
         try { result.after(); } finally { disconnect(id); }
       }
+      if (result.changed) await suspensionChanged?.(id);
       return {user:result.user};
     },
     reports: (actor: string, query: AdminReportsQuery) => transaction(async (_,tx)=>{
