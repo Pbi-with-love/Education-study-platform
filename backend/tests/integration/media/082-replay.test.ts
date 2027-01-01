@@ -26,7 +26,10 @@ test.each(['kick', 'ban', 'preview lock'] as const)('room rotation contains ever
     expect(attempt.refusal, name).toBeTruthy();
   }
   expect(result.retired).toHaveLength(rooms);
-  for (const caller of result.retired) expect(caller).toEqual({ bytesAfterRetirement: 0, state: 'disconnected' });
+  for (const caller of result.retired) {
+    expect(caller).toMatchObject({ bytesAfterRetirement: 0, state: 'disconnected' });
+    expect(caller.disconnectMs, 'deleteRoom answer to disconnect').toBeLessThan(1000);
+  }
   expect(result.validCredentials).toBe(rooms * 2);
   expect(result.oldRoomsListed).toBe(0);
   expect(result.members).toEqual([['control', 'publisher'], ['control', 'publisher']]);
