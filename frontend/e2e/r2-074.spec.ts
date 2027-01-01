@@ -9,7 +9,7 @@ import { installMockApi } from './helpers/mock-api';
 import { E2E_ORIGIN } from './helpers/origin';
 
 const WCAG_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
-const SAVED_DEVICE_KEYS = ['nexus:pref:camera', 'nexus:pref:microphone'] as const;
+const SAVED_DEVICE_KEYS = ['nexus.preference.camera', 'nexus.preference.microphone'] as const;
 
 async function assertClean(page: Page, label: string) {
   const overflow = await page.evaluate(

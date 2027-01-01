@@ -424,12 +424,17 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
   const anchorId = useTableAnchor(room.id, sessionId, drawnSeat, isActive && connection === 'live');
   const [stageFailure, setStageFailure] = useState<StageFailure | null>(null);
   const showStage = Boolean(anchorId) && stageView === '3d';
-  const [Stage, setStage] = useState<typeof import('./SeatedStage').SeatedStage | 'unavailable'>();
+  const [Stage, setStage] = useState<typeof import('./SeatedStage').SeatedStage | 'unavailable' | 'retry'>();
   useEffect(() => {
     // Defer the scene until the live room confirms it can offer a seated view.
-    if (!anchorId || Stage) return;
+    if (!anchorId || (Stage && Stage !== 'retry')) return;
     let current = true;
-    void import('./SeatedStage').then(
+    // A separate module URL gives the retry a fresh browser fetch after a chunk failure.
+    // shortcut: one fresh URL, and shared chunks keep theirs; reload the page if that proves too little.
+    const load = Stage === 'retry'
+      ? import.meta.glob<typeof import('./SeatedStage')>('./SeatedStage.tsx', { query: '?retry' })['./SeatedStage.tsx']()
+      : import('./SeatedStage');
+    void load.then(
       ({ SeatedStage }) => { if (current) setStage(() => SeatedStage); },
       () => { if (current) setStage('unavailable'); },
     );
@@ -1702,6 +1707,7 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
               toggleRef: stageToggleRef,
               onToggle: () => {
                 setStageFailure(null);
+                if (Stage === 'unavailable' && stageFailure) setStage('retry');
                 onStageViewChange?.(showStage ? '2d' : '3d');
               },
             } : undefined}

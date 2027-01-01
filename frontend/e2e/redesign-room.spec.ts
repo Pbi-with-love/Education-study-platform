@@ -523,12 +523,20 @@ test.describe('Spec 031c: Study Room layout, look, and accessibility', () => {
       await expect(peoplePane).toBeVisible();
       await expect(videoPane).toBeHidden();
       await expect(chatPane).toBeHidden();
+      if (vp.width === 375) {
+        const people = await peoplePane.boundingBox();
+        expect(people!.height, `375x812 People pane height=${people!.height}`).toBeGreaterThanOrEqual(420);
+      }
 
       // Switch to Chat
       await switchNav.getByRole('button', { name: /^Chat$/i }).click();
       await expect(chatPane).toBeVisible();
       await expect(videoPane).toBeHidden();
       await expect(peoplePane).toBeHidden();
+      if (vp.width === 375) {
+        const chat = await chatPane.boundingBox();
+        expect(chat!.height, `375x812 Chat pane height=${chat!.height}`).toBeGreaterThanOrEqual(420);
+      }
 
       // Back to Video
       await switchNav.getByRole('button', { name: /^Video$/i }).click();
