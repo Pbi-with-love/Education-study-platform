@@ -29,12 +29,13 @@ export const SeatedStage: React.FC<{
   const [phase, setPhase] = useState<HallPhase>('loading');
   const reducedMotion = useSyncExternalStore(subscribeMotion, prefersReducedMotion);
 
+  // First in the column and most of its height; goals and timer controls scroll below.
   return (
     <div
       role="img"
       aria-label="Your table in 3D"
       data-phase={phase}
-      className="relative flex-1 min-h-48 lg:min-h-60 overflow-hidden rounded-2xl border border-line bg-surface-2"
+      className="relative order-first h-full min-h-48 shrink-0 overflow-hidden rounded-2xl border border-line bg-surface-2 lg:h-3/4"
     >
       <div className="absolute inset-0">
         <HallTableScene

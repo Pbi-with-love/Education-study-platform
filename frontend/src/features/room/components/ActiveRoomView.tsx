@@ -1135,10 +1135,10 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
         <section
           tabIndex={0}
           aria-label="Room video and insights"
-          className={`min-h-0 min-w-0 overflow-y-auto p-4 lg:p-6 space-y-4 ${
+          className={`min-h-0 min-w-0 overflow-y-auto p-4 lg:p-6 ${
             showStage
-              ? `flex-col ${activeTab === 'video' ? 'flex' : 'hidden lg:flex'}`
-              : activeTab === 'video' ? 'block' : 'hidden lg:block'
+              ? `flex-col gap-4 ${activeTab === 'video' ? 'flex' : 'hidden lg:flex'}`
+              : `space-y-4 ${activeTab === 'video' ? 'block' : 'hidden lg:block'}`
           }`}
         >
           {isOlderTab && (

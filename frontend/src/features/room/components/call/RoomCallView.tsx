@@ -949,7 +949,7 @@ export const RoomCallView: React.FC<RoomCallViewProps> = ({
           }`}>
             {!isDesktop && phoneMedia}
             <div className={`flex flex-1 flex-col ${
-              isDesktop ? 'min-h-46 lg:min-h-0' : stage?.first ? 'order-first min-h-96' : 'min-h-46'
+              isDesktop ? 'min-h-46 lg:min-h-0' : stage?.first ? 'order-first min-h-80' : 'min-h-46'
             }`}>
               {studyArea}
             </div>
