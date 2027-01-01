@@ -619,3 +619,21 @@ test('migration 0034 keeps tables with their rooms, and Down restores the trigge
     await db.query('DROP DATABASE ' + name);
   }
 }, 30_000);
+
+test('093 a banned friend gets no Friends invalidation or location when a Public friend sits', async () => {
+  const viewer = await register(), allowed = await register(), who = await named('Public Friend');
+  const room = await newRoom();
+  await consent(who, 'public');
+  await befriend(viewer, who);
+  await befriend(allowed, who);
+  await db.query("INSERT INTO room_members (room_id,user_id,role,member_status) VALUES ($1,$2,'member','banned')",
+    [room.id, viewer.user.id]);
+  const banned = await watch(viewer, ['friends']), permitted = await watch(allowed, ['friends']);
+  await join(who, room.id);
+  await sit(who, room.id);
+  await grew(() => permitted.count('friends'), 0);
+  expect(await tables(allowed, who)).toEqual([{ roomId: room.id, title: room.title }]);
+  expect(await tables(viewer, who)).toEqual([null]);
+  expect((await hallSeating(viewer, [room.id])).tables).toEqual([]);
+  expect(banned.count('friends')).toBe(0);
+});
