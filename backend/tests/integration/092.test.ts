@@ -129,6 +129,7 @@ function hold(match: (sql: string) => boolean, when: 'before' | 'after') {
 }
 
 test('a name is shown only with saved public consent, and a private switch clears it', async () => {
+  await emptyHall();
   const viewer = await named('Viewer');
   const open = await named('Open Olu'), shy = await named('Shy Sam'), unset = await named('Unset Una');
   await consent(open, 'public');
@@ -163,6 +164,7 @@ test('a name is shown only with saved public consent, and a private switch clear
 });
 
 test('private, group, watched, pending, dropped, locked and banned seats show nothing', async () => {
+  await emptyHall();
   const viewer = await register(), friend = await named('Fay'), host = await register();
   await consent(friend, 'public');
   await befriend(viewer, friend);
@@ -339,6 +341,7 @@ test('hall-rooms reaches past the first page, keeps the Room shape and a fixed n
 });
 
 test('hall seating and friends use a fixed number of queries', async () => {
+  await emptyHall();
   const viewer = await register();
   const seated = async () => {
     const who = await named('Q');
@@ -365,6 +368,7 @@ test('hall seating and friends use a fixed number of queries', async () => {
 });
 
 test('a read held across a switch to private keeps the older revision', async () => {
+  await emptyHall();
   const viewer = await register(), who = await named('Held Hal');
   await consent(who, 'public');
   await befriend(viewer, who);
@@ -396,6 +400,7 @@ test('a read held across a switch to private keeps the older revision', async ()
 });
 
 test('invalidations reach every subscribed tab, stop on unsubscribe, and late subscribers see the raised revision', async () => {
+  await emptyHall();
   const viewer = await register(), other = await register(), late = await register();
   const who = await named('Ivy');
   await consent(who, 'public');
@@ -436,6 +441,7 @@ test('invalidations reach every subscribed tab, stop on unsubscribe, and late su
 });
 
 test('a seat tells friends only when it can change what they see', async () => {
+  await emptyHall();
   const viewer = await register();
   const anonymous = await named('Anon'), open = await named('Open');
   await consent(anonymous, 'private');
@@ -468,6 +474,7 @@ test('a seat tells friends only when it can change what they see', async () => {
 });
 
 test('every listed change invalidates exactly the accounts whose view it touches', async () => {
+  await emptyHall();
   const viewer = await register(), stranger = await register();
   const who = await named('Cas');
   await consent(who, 'public');
