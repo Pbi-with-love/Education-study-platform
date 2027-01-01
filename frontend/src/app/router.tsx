@@ -170,9 +170,14 @@ const ExploreRoute: React.FC = () => {
           else setScreen(destination as ScreenId);
         },
         onOpenProfile: (userId) => void navigate(`/people/${encodeURIComponent(userId)}`),
-        enter: async (roomId, slug, watching) => {
-          const entered = await room.enterRoom(roomId, watching, { camera: false, microphone: false });
+        enter: async (roomId, slug, watching, beforeShow) => {
+          let seatId: string | undefined;
+          const entered = await room.enterRoom(
+            roomId, watching, { camera: false, microphone: false }, undefined, false,
+            beforeShow && { onSeat: (id) => { seatId = id; } },
+          );
           if (entered) {
+            await beforeShow?.(seatId);
             void navigate(`/rooms/${encodeURIComponent(slug)}`, { state: { view: 'hall' } });
           }
           return entered;

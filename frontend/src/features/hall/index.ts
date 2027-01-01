@@ -5,3 +5,4 @@ export * from './navigation';
 export * from './movement';
 export * from './lifecycle';
 export { HallTableScene, type HallTableSceneProps } from './table/HallTableScene';
+export { DRAWN_CHAIRS, seatIndex } from './seatIndex';

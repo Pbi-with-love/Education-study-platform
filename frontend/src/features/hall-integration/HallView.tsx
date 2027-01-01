@@ -6,6 +6,7 @@ import { errorText } from '../../lib/errors';
 import { useLiveEvent } from '../live';
 import { useHallData, type Loaded } from './state';
 import { HallStage, type HallStageProps } from './view';
+import type { SitDown } from './view/useSitDown';
 
 export type HallViewProps = {
   userId: string;
@@ -14,7 +15,13 @@ export type HallViewProps = {
   firstPage: Room[];
   roomsStatus: Loaded;
   onRefreshRooms(): void;
-  onEnter(roomId: string, slug: string, watching: boolean): Promise<boolean>;
+  /** `beforeShow`: awaited once the server has accepted, before the room is shown. */
+  onEnter(
+    roomId: string,
+    slug: string,
+    watching: boolean,
+    beforeShow?: (seatId: string | undefined) => Promise<void> | undefined,
+  ): Promise<boolean>;
   errorMessage: string;
   entryErrorCode?: string;
   currentSession?: HallCurrentSession | null;
@@ -69,6 +76,7 @@ export function HallView({
   const [editing, setEditing] = useState(false);
   const [entry, setEntry] = useState<HallActionState>({ status: 'idle' });
   const actionRef = useRef<object | null>(null);
+  const sitRef = useRef<SitDown | null>(null);
   const online = useSyncExternalStore(subscribeOnline, () => navigator.onLine);
 
   const data = useHallData({ active, userId, openRoomId, friendsWanted, results, firstPage });
@@ -104,7 +112,11 @@ export function HallView({
     actionRef.current = action;
     setEntry({ status: 'pending', intent: watching ? 'watch' : 'sit', roomId });
     try {
-      const entered = await onEnter(roomId, slugOf(roomId), watching);
+      const slug = slugOf(roomId);
+      // Left the page before the answer: the stage is gone, so the room opens at once.
+      const entered = !watching && sitRef.current
+        ? await onEnter(roomId, slug, watching, (seatId) => sitRef.current?.(roomId, seatId))
+        : await onEnter(roomId, slug, watching);
       if (!entered && actionRef.current === action) {
         setEntry({ status: 'error', roomId });
         data.retry();
@@ -168,7 +180,9 @@ export function HallView({
             namedInHall: publicTable,
             onCancel: cancelEntry,
           }}
-          currentSession={currentSession}
+          // The join lands before the room opens: the Preview keeps its pending text.
+          currentSession={entry.status === 'pending' && entry.intent === 'sit' ? null : currentSession}
+          sitRef={sitRef}
           onLeaveCurrentTable={() => { if (openRoomId) void leave(openRoomId); }}
           online={online}
           paused={editing}

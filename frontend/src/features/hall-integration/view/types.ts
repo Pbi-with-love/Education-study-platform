@@ -50,5 +50,7 @@ export type HallStageProps = {
   onEditLook(): void;
   onRetry(): void;
   onReady(): void;
+  /** Filled while the hall can animate a Sit down. */
+  sitRef?: React.MutableRefObject<import('./useSitDown').SitDown | null>;
   onUnsupported(): void;
 };

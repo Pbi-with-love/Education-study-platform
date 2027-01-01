@@ -202,6 +202,17 @@ export async function createHallRuntime(options: CreateHallRuntimeOptions): Prom
   const lastCamQuat = new THREE.Quaternion(NaN, NaN, NaN, NaN);
   let tickHandler: (() => void) | null = null;
 
+  // Sitting down (spec 100). The pose is held after `done` until the learner walks again.
+  const PULL_S = 0.32;
+  const SIT_S = 2; // the SitDown clip
+  const PULL_M = 0.24;
+  let sit: { key: string; pose: Vec3; from: Vec2; heading: number; started: number; down: boolean; done: (() => void) | null } | null = null;
+  const endSit = (): void => {
+    const done = sit?.done;
+    if (sit) sit.done = null;
+    done?.();
+  };
+
   const isContextLostNow = (): boolean =>
     contextLost || Boolean(renderer.getContext?.()?.isContextLost?.());
 
@@ -232,6 +243,7 @@ export async function createHallRuntime(options: CreateHallRuntimeOptions): Prom
       resetMovementInput(movement, { clearRoute: true });
     }
     settleTableWalk();
+    endSit();
     if (notifyIfNeeded && !contextLostNotified) {
       contextLostNotified = true;
       onPhaseChange('context-lost', 'WebGL context lost');
@@ -266,6 +278,7 @@ export async function createHallRuntime(options: CreateHallRuntimeOptions): Prom
   const cleanupPartial = (): void => {
     if (disposed) return;
     disposed = true;
+    endSit();
     canvas.removeEventListener('webglcontextlost', onContextLost);
     canvas.removeEventListener('webglcontextrestored', onContextRestored);
     resizeObserver?.disconnect();
@@ -527,6 +540,22 @@ export async function createHallRuntime(options: CreateHallRuntimeOptions): Prom
         return true;
       }
       return false;
+    },
+    sitDown(anchorId: string, chair: number, done: () => void): boolean {
+      const pose = chair >= 0 && chair < DRAWN_CHAIRS ? places?.seats[anchorId]?.[chair] : undefined;
+      if (disposed || phase !== 'ready' || isContextLostNow() || !pose || !movement || !localAvatar) {
+        return false;
+      }
+      this.clearInput(true);
+      const [x, y] = movement.pos;
+      sit = {
+        key: `${anchorId}:${chair}`, pose, from: [x, y], heading: movement.heading,
+        started: performance.now(), down: false, done,
+      };
+      localAvatar.play('Stand', { fade: 0 });
+      // The join may already show this learner in the chair.
+      rebuildSeatedFn?.();
+      return true;
     },
     onFrame(cb: ((projection: HallFrameProjection) => void) | null) {
       frameCb = cb;
@@ -893,7 +922,8 @@ export async function createHallRuntime(options: CreateHallRuntimeOptions): Prom
       const next = new Map(requestedSeated.flatMap(({ anchorId, chair, look }) => {
         const pose = chair >= 0 && chair < DRAWN_CHAIRS ? activePlaces.seats[anchorId]?.[chair] : undefined;
         const appearance = look ?? DEFAULT_LOCAL_AVATAR;
-        return pose ? [[`${anchorId}:${chair}`, { anchorId, pose, appearance, lookKey: JSON.stringify(appearance) }] as const] : [];
+        return pose && sit?.key !== `${anchorId}:${chair}`
+          ? [[`${anchorId}:${chair}`, { anchorId, pose, appearance, lookKey: JSON.stringify(appearance) }] as const] : [];
       }));
       if (next.size !== occupied.size || [...next].some(([key, seat]) => occupied.get(key)?.lookKey !== seat.lookKey)) {
         world?.crowd?.setCasters([...next.values()].map(({ pose, appearance }) => ({ pose, appearance })));
@@ -950,10 +980,53 @@ export async function createHallRuntime(options: CreateHallRuntimeOptions): Prom
     let lastCutKey = '';
     let wasMovingLastFrame = false;
 
+    // Turn to the chair while it slides out, then sit while it slides back in.
+    const stepSit = (avatar: HallAvatarInstance): ReturnType<typeof stepMovement> => {
+      const { pose: [x, y, yaw], from, done } = sit!;
+      const [px, py] = activeMovement.pos;
+      const seconds = done ? (performance.now() - sit!.started) / 1000 : Infinity;
+      const angle = THREE.MathUtils.degToRad(yaw);
+      // Beside the chair, where the clip starts from; a learner across the hall is not slid through it.
+      const side: Vec2 = [x + 0.42 * Math.cos(angle), y + 0.42 * Math.sin(angle)];
+      const start = Math.hypot(side[0] - from[0], side[1] - from[1]) > 1.5 ? side : from;
+      const turn = Math.min(1, seconds / PULL_S);
+      let pos: Vec2 = [start[0] + (side[0] - start[0]) * turn, start[1] + (side[1] - start[1]) * turn];
+      let heading = sit!.heading + Math.atan2(Math.sin(angle - sit!.heading), Math.cos(angle - sit!.heading)) * turn;
+      if (turn < 1) {
+        world!.moveChair?.(sit!.pose, PULL_M * turn, 1 - turn);
+      } else {
+        pos = [x, y];
+        heading = angle;
+        if (!sit!.down) {
+          sit!.down = true;
+          avatar.play('SitDown', { fade: 0.12 });
+        }
+        const q = Math.min(1, (seconds - PULL_S) / SIT_S);
+        const u = Math.min(1, Math.max(0, (q - 0.76) / 0.24));
+        // Same curve as the clip's authored chair pull.
+        world!.moveChair?.(sit!.pose, PULL_M * (1 - u * u * (3 - 2 * u)), 0);
+        if (q >= 1) endSit();
+      }
+      activeMovement.pos = pos;
+      activeMovement.heading = heading;
+      avatar.light();
+      return { pos, heading, moving: false, speed: 0, arrived: false, startedMoving: false, stoppedMoving: false, deltaPos: [pos[0] - px, pos[1] - py] };
+    };
+
     const renderFrame = (dt: number): void => {
       if (!world || !localAvatar || !contactsMesh || !ringMesh) return;
 
-      const stepResult = stepMovement(activeMovement, activeNav, dt);
+      // Walking input releases the chair once seated; before that it is dropped.
+      if (sit && (activeMovement.keys.size > 0 || activeMovement.stick.some(Boolean) || activeMovement.route.length > 0)) {
+        if (sit.done) {
+          resetMovementInput(activeMovement, { clearRoute: true });
+        } else {
+          activeMovement.pos = sit.from;
+          sit = null;
+          wasMovingLastFrame = true;
+        }
+      }
+      const stepResult = sit ? stepSit(localAvatar) : stepMovement(activeMovement, activeNav, dt);
       const [ax, ay] = stepResult.pos;
       localAvatar.root.position.set(ax, floorElevation(ax), -ay);
       localAvatar.root.rotation.y = stepResult.heading;
@@ -969,7 +1042,7 @@ export async function createHallRuntime(options: CreateHallRuntimeOptions): Prom
       }
 
       // Reduced motion: no idle animation, the learner stands still until walking.
-      localAvatar.mixer.update(reducedMotion && !stepResult.moving ? 0 : dt);
+      localAvatar.mixer.update(reducedMotion && !stepResult.moving && !sit ? 0 : dt);
       ringMesh.visible = activeMovement.route.length > 0;
       settleTableWalk();
 
