@@ -3,12 +3,10 @@ import {
   hallFriendsResponseSchema,
   hallPreferencesSchema,
   hallSeatingResponseSchema,
-  hallVisibilityUpdateSchema,
   type HallAppearanceUpdate,
   type HallFriendsResponse,
   type HallPreferences,
   type HallSeatingResponse,
-  type HallVisibilityUpdate,
   type Room,
 } from '@nexus/contracts';
 import { http } from '../lib/http';
@@ -49,17 +47,6 @@ export async function getHallFriends(signal?: AbortSignal): Promise<HallFriendsR
 
 export async function getHallPreferences(signal?: AbortSignal): Promise<HallPreferences> {
   const raw = await http<unknown>('/api/users/hall-preferences', { signal });
-  return hallPreferencesSchema.parse(raw);
-}
-
-export async function updateHallVisibility(
-  payload: HallVisibilityUpdate,
-): Promise<HallPreferences> {
-  const body = hallVisibilityUpdateSchema.parse(payload);
-  const raw = await http<unknown>('/api/users/hall-visibility', {
-    method: 'PUT',
-    body: JSON.stringify(body),
-  });
   return hallPreferencesSchema.parse(raw);
 }
 

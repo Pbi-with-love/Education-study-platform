@@ -42,7 +42,7 @@ export type RoomDeps = {
   media?: Pick<MediaAccess, 'markModeration' | 'moderation' | 'markPreview' | 'previewPending' | 'userLeft'>;
   groups: Pick<Groups, 'members' | 'isMember' | 'lock' | 'group' | 'requireMember' | 'placesFor'>;
   hasPass?: (userId: string, roomId: string, tx?: Database) => Promise<boolean>;
-  identity: Pick<Identity, 'checkEntryAccount' | 'requireAccount' | 'publicProfiles' | 'publicNames' | 'topicIds'>;
+  identity: Pick<Identity, 'checkEntryAccount' | 'requireAccount' | 'publicProfiles' | 'publicNames' | 'seatedLooks' | 'topicIds'>;
   sessions: RoomSessions;
   announceClosed: (roomId: string, userId: string | null, closed: ClosedStays) => void;
   /** After a room was made: hand out tables, then tell the hall. */

@@ -150,11 +150,8 @@ export interface HallStudyPlanItem {
 }
 
 export interface HallEntryControls {
-  visibility: HallVisibility | null;
-  choice: HallVisibility | null;
-  onChoice: (choice: HallVisibility) => void;
+  namedInHall: boolean;
   onCancel: () => void;
-  savingFailed: boolean;
 }
 
 export interface HallOverlayProps {
@@ -178,10 +175,6 @@ export interface HallOverlayProps {
   friendQuery?: string;
   activePanel?: HallPanel | null;
   initialPanel?: HallPanel | null;
-  myTableVisibility: HallVisibility | null; // null: not chosen yet
-  myTableVisibilityPending?: boolean;
-  myTableVisibilityError?: string | null;
-  onRetryMyTableVisibility?: () => void;
   selfLabel: string;
   reducedMotion?: boolean;
   hasWalked?: boolean;
@@ -190,8 +183,7 @@ export interface HallOverlayProps {
   onAddStudyPlanItem?: (text: string) => void;
   onSelect: (roomId: string | null) => void;
   onPreview: (roomId: string) => void;
-  /** `disclosed` is the visibility choice that was on screen at the click. */
-  onSit: (roomId: string, disclosed?: HallVisibility) => void;
+  onSit: (roomId: string) => void;
   onWatch: (roomId: string) => void;
   onEditAvatar: () => void;
   onViewChange: (view: HallView) => void;
@@ -208,7 +200,6 @@ export interface HallOverlayProps {
   onRetryFriends: () => void;
   onRetryPreview: (roomId?: string) => void;
   onLeaveCurrentTable: (roomId: string) => void;
-  onMyTableVisibilityChange: (visibility: HallVisibility) => void;
   onReducedMotionChange: (reduced: boolean) => void;
   onTableQueryChange?: (query: string) => void;
   onSubjectFilterChange?: (subject: string) => void;

@@ -141,6 +141,7 @@ export interface HallDebugSnapshot {
 export interface HallSeatedPerson {
   anchorId: string;
   chair: number;
+  look: HallAvatarAppearance | null;
 }
 
 /** A rectangle in stage pixels. */

@@ -6,7 +6,6 @@ import {
   type Room,
   type RoomPreviewResponse,
   type RoomState,
-  type SeatId,
 } from '@nexus/contracts';
 import type { AvatarAppearance as EditorLook } from '../../hall-avatar';
 import type { HallPreviewState, HallTablePhase } from '../../hall-overlay';
@@ -14,7 +13,7 @@ import type { HallTable } from './types';
 
 export interface TableSeatingEntry {
   anchorId: AnchorId | null;
-  seats: { seatId: SeatId; name: string | null }[] | null;
+  seats: HallTable['seats'];
 }
 
 const MAX_SEATING_ROOMS = 24;

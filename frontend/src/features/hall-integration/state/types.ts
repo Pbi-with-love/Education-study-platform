@@ -14,11 +14,11 @@ export type HallTable = {
   roomId: string; title: string; topic: string | null; description: string | null; hostName: string;
   state: RoomState; online: number; capacity: number;
   anchorId: AnchorId | null;                               // null: no place in the hall
-  seats: { seatId: SeatId; name: string | null }[] | null; // null: unknown or expired, "Updating…"
+  seats: { seatId: SeatId; name: string | null; look: AvatarAppearance | null }[] | null; // null: unknown or expired, "Updating…"
   matches: boolean;                                        // false: hidden by the filters
 };
 export type HallFriends = { status: Loaded; list: HallFriendsResponse['friends'] };
-export type HallPrefs = { status: Loaded; visibility: 'public' | 'private' | null; visibilityRevision?: number; look: AvatarAppearance }; // confirmed only when ready
+export type HallPrefs = { status: Loaded; look: AvatarAppearance }; // confirmed only when ready
 
 // D1b. Tables come in the order of results, then the rest of firstPage.
 export type UseHallData = (input: {
@@ -27,5 +27,5 @@ export type UseHallData = (input: {
 }) => {
   listOnly: boolean;
   tables: HallTable[]; friends: HallFriends; prefs: HallPrefs; preview: HallPreviewState; retry(): void;
-  saveLook(next: EditorLook): Promise<AvatarAppearance>; saveVisibility(next: 'public' | 'private', expectedRevision?: number): Promise<void>;
+  saveLook(next: EditorLook): Promise<AvatarAppearance>;
 };

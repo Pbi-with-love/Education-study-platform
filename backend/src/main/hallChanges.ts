@@ -70,9 +70,10 @@ export function createHallChanges({ hall, logger, publicRoom, seatedUsers, seate
       // A departing seat can already be absent from the roster when preview is locked.
       await Promise.all(departures.get(roomId) ?? []);
     }),
-    visibility: (userId: string) => run(async () => {
-      if (await seatedInPublic(userId)) hall.invalidateTables();
-      await friendsOf([userId]);
+    look: (userId: string) => run(async () => {
+      if (!(await publicNames([userId])).has(userId)) return;
+      const rooms = await Promise.all((await seatedRooms(userId)).map(publicRoom));
+      if (rooms.some(room => room?.preview)) hall.invalidateTables();
     }),
     renamed: (userId: string) => run(async () => {
       if ((await publicNames([userId])).has(userId) && await seatedInPublic(userId)) hall.invalidateTables();
