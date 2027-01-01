@@ -6,7 +6,7 @@ import { createRepository } from './repositories/repository.ts';
 import { createService, type Ports } from './services/service.ts';
 import { createFriends } from './services/friends.ts';
 import { createFriendRoutes } from './routes/hall.http.ts';
-import { hallReads, type HallAuthenticate, type HallProjection } from '../../platform/hallRead.ts';
+import { hallReads, type HallAuthenticate, type HallProjection } from '../rooms/index.ts';
 import type { Logger } from '../../platform/logger.ts';
 
 export function createSocialModule({pool,hall,authenticateHall,logger,...ports}: Ports & { pool: Pool;

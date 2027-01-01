@@ -1,6 +1,6 @@
 import type { Database } from '../platform/db.ts';
 import { describeError, type Logger } from '../platform/logger.ts';
-import type { HallProjection } from '../platform/hallRead.ts';
+import type { HallProjection } from '../modules/rooms/index.ts';
 
 type Ports = {
   hall: Pick<HallProjection, 'invalidate'> & { invalidateTables: () => void };

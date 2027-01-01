@@ -1,4 +1,4 @@
-import type { HallProjection } from '../../../platform/hallRead.ts';
+import type { HallProjection } from '../../rooms/index.ts';
 import type { Repository } from '../repositories/repository.ts';
 import type { Ports } from './service.ts';
 

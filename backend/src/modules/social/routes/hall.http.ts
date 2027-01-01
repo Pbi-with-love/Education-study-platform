@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { route } from '../../../platform/http.ts';
-import type { hallReads } from '../../../platform/hallRead.ts';
+import type { hallReads } from '../../rooms/index.ts';
 import type { createFriends } from '../services/friends.ts';
 
 export function createFriendRoutes(friends: ReturnType<typeof createFriends>, reads: ReturnType<typeof hallReads>) {

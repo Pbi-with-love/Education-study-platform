@@ -12,9 +12,9 @@ import { createPreviewControl } from './services/preview.ts';
 import { createRoomAccount } from './services/account.ts';
 import { createPlacement } from './services/placement.ts';
 import { describeError, type Logger } from '../../platform/logger.ts';
-import { hallReads, type HallAuthenticate, type HallProjection } from '../../platform/hallRead.ts';
 import { createHallView } from './services/hall.ts';
-import { createHallRoutes } from './routes/hall.http.ts';
+import { createHallRoutes, hallReads, type HallAuthenticate, type HallProjection } from './routes/hall.http.ts';
+export { hallReads, type HallAuthenticate, type HallProjection } from './routes/hall.http.ts';
 import { createListed } from './services/view.ts';
 export { entryError, roomClosedError, type RoomView, type RoomSessions, type ClosedStays } from './services/service.ts';
 export function createRoomsModule({
