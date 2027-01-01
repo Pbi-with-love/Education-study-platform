@@ -14,6 +14,7 @@
 1. 092: public placements and Friends locations, under the user decisions in HANDOFF. It is next and may start.
 2. 088D1 assembly (mounts the merged 088D1A/B/C parts) is being built by Sonnet in worktree `088d1d-fe-hall-in-explore`; it merges only after a live check with 092.
 3. 088D3A may start as soon as a builder is free (it waited only for performance numbers, which the user dropped).
+4. CI on `main` is red (run 53067740512): 43 of 1626 backend tests fail only because the runner has no `livekit-server`; frontend and secrets pass. Small Sol task: install a pinned, checksum-checked LiveKit server in `.github/workflows/ci.yml`, the version the media tests expect. It runs on GitHub only after the user asks for a push.
 
 ## Operating rules
 - Follow `CLAUDE.md`. Serialize heavy commands with `HEAVY_ALONE=1 bash scripts/heavy.sh`. Use isolated local stores only.
