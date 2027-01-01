@@ -20,7 +20,7 @@ const seating: RoomSeating = {
   seatRevision: 5,
   seats: [{
     seatId: 's01', userId: fixtureUser.id, connected: true,
-    look: { catalogVersion: 1, revision: 0, appearance: DEFAULT_APPEARANCE },
+    look: { catalogVersion: 1, revision: 0, appearance: DEFAULT_APPEARANCE as RoomSeating['seats'][number]['look']['appearance'] },
   }],
 };
 
