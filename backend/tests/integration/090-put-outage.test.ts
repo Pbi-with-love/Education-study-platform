@@ -6,13 +6,11 @@ import { api, db, register } from '../helpers/fixtures.ts';
 import { connect } from '../helpers/socket.ts';
 
 const path = '/api/users/hall-';
-const writes = {
-  visibility: { value: 'public', expectedRevision: 1 },
-  appearance: { catalogVersion: 1, expectedRevision: 0, appearance: {
-    skin: 2, face: 'A', hair: 'Braids', top: 'Hoodie', topColor: 'sage',
-    bottom: 'Wide', bottomColor: 'charcoal', acc: [],
-  } },
+const look = {
+  skin: 2, face: 'A', hair: 'Braids', top: 'Hoodie', topColor: 'sage',
+  bottom: 'Wide', bottomColor: 'charcoal', acc: [],
 };
+const write = { catalogVersion: 1, expectedRevision: 1, appearance: look };
 
 async function sync(tab: Socket) {
   const result = await tab.timeout(2200).emitWithAck('hall:sync', { scopes: ['preferences'] });
@@ -28,8 +26,8 @@ function invalidations(tab: Socket) {
 
 async function fixture() {
   const owner = await register(), other = await register();
-  const seed = await api.put(path + 'visibility').set(owner.auth)
-    .send({ value: 'private', expectedRevision: 0 }).expect(200);
+  const seed = await api.put(path + 'appearance').set(owner.auth)
+    .send({ ...write, expectedRevision: 0, appearance: { ...look, hair: 'Long' } }).expect(200);
   const initial = hallPreferencesSchema.parse(seed.body);
   const first = await connect(owner.token), second = await connect(owner.token), stranger = await connect(other.token);
   const ownerEvents = [invalidations(first), invalidations(second)], otherEvents = invalidations(stranger);
@@ -37,14 +35,9 @@ async function fixture() {
   return { owner, first, second, stranger, initial, before, foreignBefore, ownerEvents, otherEvents };
 }
 
-const cases = (['visibility', 'appearance'] as const).flatMap(field => [
-  { field, failure: 'account recheck' },
-  { field, failure: 'current state read' },
-] as const);
-
-test.each(cases)('PUT $field clears only its owner subscriptions on $failure failure', async ({ field, failure }) => {
+test.each(['account recheck', 'current state read'])('a look PUT clears only its owner subscriptions on %s failure', async failure => {
   const { owner, first, second, stranger, initial, before, foreignBefore, ownerEvents, otherEvents } = await fixture();
-  const put = () => api.put(path + field).set(owner.auth).send(writes[field]);
+  const put = () => api.put(path + 'appearance').set(owner.auth).send(write);
   let response: Response;
   if (failure === 'account recheck') {
     const lock = await db.connect();
@@ -92,10 +85,9 @@ test.each(cases)('PUT $field clears only its owner subscriptions on $failure fai
   expect(otherEvents).toEqual([]);
   const recovered = hallPreferencesSchema.parse((await api.get(path + 'preferences').set(owner.auth).expect(200)).body);
   expect(recovered.stamp).toMatchObject({ epoch: before.epoch, revision: expectedRevision });
-  expect(recovered.visibility).toEqual(initial.visibility);
   expect(recovered.look).toEqual(initial.look);
 
-  await api.put(path + field).set(owner.auth).send({ ...writes[field], expectedRevision: 99 }).expect(409);
+  await api.put(path + 'appearance').set(owner.auth).send({ ...write, expectedRevision: 99 }).expect(409);
   expect(await sync(first)).toEqual(ownerSync);
   expect(await sync(second)).toEqual(peerSync);
   expect(ownerEvents).toEqual([[clear], [clear]]);
@@ -108,7 +100,7 @@ test('a failed preference save rolls back without invalidating either account', 
     CREATE TRIGGER refuse_090_put_save BEFORE INSERT OR UPDATE ON hall_preferences
     FOR EACH ROW EXECUTE FUNCTION refuse_090_put_save()`);
   try {
-    expect((await api.put(path + 'appearance').set(owner.auth).send(writes.appearance).expect(503)).body.code)
+    expect((await api.put(path + 'appearance').set(owner.auth).send(write).expect(503)).body.code)
       .toBe('HALL_UNAVAILABLE');
   } finally {
     await db.query('DROP TRIGGER refuse_090_put_save ON hall_preferences; DROP FUNCTION refuse_090_put_save()');
@@ -118,6 +110,5 @@ test('a failed preference save rolls back without invalidating either account', 
   expect(otherEvents).toEqual([]);
   const recovered = hallPreferencesSchema.parse((await api.get(path + 'preferences').set(owner.auth).expect(200)).body);
   expect(recovered.stamp.revision).toBe(initial.stamp.revision);
-  expect(recovered.visibility).toEqual(initial.visibility);
   expect(recovered.look).toEqual(initial.look);
 });

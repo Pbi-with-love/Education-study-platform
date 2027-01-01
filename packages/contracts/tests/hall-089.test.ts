@@ -77,24 +77,17 @@ test('appearance rejects unapproved choices, duplicated accessories and renderer
   expect(schema.safeParse({ skin: 1 }).success).toBe(false);
 });
 
-test('preference writes are strict and responses include both revisioned settings', () => {
-  const { hallVisibilityUpdateSchema, hallAppearanceUpdateSchema, hallPreferencesSchema } = contracts;
-  expect(hallVisibilityUpdateSchema).toBeDefined();
-  const visibility = { value: null, revision: 0 };
-  const write = { value: 'public', expectedRevision: 0 };
+test('a look write is strict and the response carries only the revisioned look', () => {
+  const { hallAppearanceUpdateSchema, hallPreferencesSchema } = contracts;
   const save = { catalogVersion: 1, expectedRevision: 3, appearance: baseAppearance };
-  const snapshot = { ok: true, stamp, visibility, look };
-  expect(hallVisibilityUpdateSchema.parse(write)).toEqual(write);
+  const snapshot = { ok: true, stamp, look };
   expect(hallAppearanceUpdateSchema.parse(save)).toEqual({ ...save, appearance });
   expect(hallPreferencesSchema.parse(snapshot)).toEqual(snapshot);
-  expect(hallPreferencesSchema.safeParse({ ...snapshot, visibility: { value: 'private', revision: 2 } }).success).toBe(true);
-  for (const invalid of [{ value: null }, { revision: 1 }, { expectedRevision: -1 }, { userId }, { stamp }]) {
-    expect(hallVisibilityUpdateSchema.safeParse({ ...write, ...invalid }).success).toBe(false);
-  }
+  expect(hallPreferencesSchema.safeParse({ ...snapshot, visibility: { value: 'private', revision: 2 } }).success).toBe(false);
   for (const invalid of [{ catalogVersion: 2 }, { expectedRevision: 1.1 }, { userId }, { revision: 0 }, { seatId: 's01' }]) {
     expect(hallAppearanceUpdateSchema.safeParse({ ...save, ...invalid }).success).toBe(false);
   }
-  expect(hallPreferencesSchema.safeParse({ ok: true, stamp, visibility }).success).toBe(false);
+  expect(hallPreferencesSchema.safeParse({ ok: true, stamp }).success).toBe(false);
   expect(hallPreferencesSchema.safeParse({ ...snapshot, look: { ...look, revision: -1 } }).success).toBe(false);
 });
 
@@ -236,8 +229,8 @@ test('library anchors follow table order and reject every version 1 anchor', () 
 test('public seating supports overflow and neutral seats while rejecting private details', () => {
   const schema = contracts.hallSeatingResponseSchema;
   expect(schema).toBeDefined();
-  const neutral = { seatId: 's01', displayName: null };
-  const named = { seatId: 's20', displayName: 'Mira' };
+  const neutral = { seatId: 's01', displayName: null, look: null };
+  const named = { seatId: 's20', displayName: 'Mira', look };
   const table = { roomId, anchorId: null, seats: [neutral, named] };
   const result = { ok: true, stamp, mapVersion: 2, tables: [table, { roomId: sessionId, anchorId: 'L10', seats: [] }] };
   expect(schema.parse(result)).toEqual(result);
@@ -245,8 +238,8 @@ test('public seating supports overflow and neutral seats while rejecting private
   expect(schema.safeParse({ ...result, mapVersion: 1 }).success).toBe(false);
   for (const invalid of [
     { anchorId: 'L11' }, { anchorId: 'L0' }, { anchorId: 'L01' }, { anchorId: undefined }, { sessionId },
-    { seats: [neutral, neutral] }, { seats: [{ seatId: 's01' }] },
-    { seats: [{ ...neutral, userId }] }, { seats: [{ ...neutral, look }] }, { seats: [{ ...neutral, connected: true }] },
+    { seats: [neutral, neutral] }, { seats: [{ seatId: 's01' }] }, { seats: [{ ...neutral, look }] }, { seats: [{ ...named, look: null }] },
+    { seats: [{ ...neutral, userId }] }, { seats: [{ ...neutral, connected: true }] },
     { seats: [{ ...neutral, seatId: 's00' }] }, { seats: [{ ...neutral, seatId: 's21' }] },
   ]) expect(schema.safeParse({ ...result, tables: [{ ...table, ...invalid }] }).success).toBe(false);
 });

@@ -3,7 +3,7 @@ import { Bell } from 'lucide-react';
 import { Button } from '../../../src/components/ui/button';
 import { HallStage, type HallTable, type Loaded } from '../../../src/features/hall-integration/view';
 import type { HallPanel, HallPreviewState } from '../../../src/features/hall-overlay';
-import { FIXTURE_LOOK, FIXTURE_TABLES } from './sampleData';
+import { FIXTURE_LOOK, FIXTURE_TABLES, MIXED_TABLES } from './sampleData';
 
 type Scenario = 'default' | 'empty' | 'stale' | 'loading' | 'error' | 'offline' | 'missing';
 
@@ -16,7 +16,7 @@ function parseParams() {
     panelParam && ['preview', 'friends', 'nav', 'avatar', 'view', 'plan'].includes(panelParam)
       ? (panelParam as HallPanel)
       : null;
-  return { scenario, reduced, panel };
+  return { scenario, reduced, panel, mixed: params.has('mixed') };
 }
 
 function buildPreview(tables: HallTable[], openRoomId: string | null): HallPreviewState {
@@ -52,12 +52,11 @@ export const HallStageFixture: React.FC = () => {
   const [panel, setPanel] = React.useState<HallPanel | null>(initial.panel);
   const [openRoomId, setOpenRoomId] = React.useState<string | null>(null);
   const [tableSearch, setTableSearch] = React.useState('');
-  const [visibility, setVisibility] = React.useState<'public' | 'private'>('public');
 
   const tables = React.useMemo<HallTable[]>(() => {
     if (scenario === 'empty') return [];
     const q = tableSearch.trim().toLowerCase();
-    return FIXTURE_TABLES.map((t) => ({
+    return (initial.mixed ? MIXED_TABLES : FIXTURE_TABLES).map((t) => ({
       ...t,
       seats: scenario === 'stale' ? null : t.seats,
       matches:
@@ -66,7 +65,7 @@ export const HallStageFixture: React.FC = () => {
         (t.topic?.toLowerCase().includes(q) ?? false) ||
         t.hostName.toLowerCase().includes(q),
     }));
-  }, [scenario, tableSearch]);
+  }, [initial.mixed, scenario, tableSearch]);
 
   const roomsStatus: Loaded =
     scenario === 'loading' ? 'loading' : scenario === 'error' ? 'error' : 'ready';
@@ -110,10 +109,10 @@ export const HallStageFixture: React.FC = () => {
         }}
         prefs={{
           status: scenario === 'missing' ? 'missing' : 'ready',
-          visibility,
           look: FIXTURE_LOOK,
         }}
         preview={preview}
+        entryControls={{ namedInHall: true, onCancel: () => {} }}
         entry={{ status: 'idle' }}
         roomsStatus={roomsStatus}
         online={scenario !== 'offline'}
@@ -168,9 +167,6 @@ export const HallStageFixture: React.FC = () => {
         onWatch={() => {}}
         onOpenProfile={() => {}}
         onFriendsWanted={() => {}}
-        onVisibility={async (next) => {
-          setVisibility(next);
-        }}
         onEditLook={() => {}}
         onRetry={() => setScenario('default')}
         onReady={() => {}}

@@ -61,7 +61,7 @@ function makeProps(over: Partial<HallStageProps> = {}): HallStageProps {
   return {
     tables: [table(1), table(2)],
     friends: { status: 'ready', list: [] },
-    prefs: { status: 'ready', visibility: 'public', look: LOOK },
+    prefs: { status: 'ready', look: LOOK },
     preview: { status: 'idle', roomId: null, data: null },
     entry: { status: 'idle' },
     roomsStatus: 'ready', online: true, paused: false, reducedMotion: false, selfName: 'An',
@@ -71,7 +71,7 @@ function makeProps(over: Partial<HallStageProps> = {}): HallStageProps {
     slots: { quickStudy: null, studyPlan: null, filters: null, trending: null, pager: null, notifications: null, rejoin: null },
     nav: [{ id: 'explore', label: 'Explore' }],
     onNavigate: vi.fn(), onListView: vi.fn(), onSit: vi.fn(), onWatch: vi.fn(), onOpenProfile: vi.fn(),
-    onFriendsWanted: vi.fn(), onVisibility: vi.fn().mockResolvedValue(undefined), onEditLook: vi.fn(),
+    onFriendsWanted: vi.fn(), onEditLook: vi.fn(),
     onRetry: vi.fn(), onReady: vi.fn(), onUnsupported: vi.fn(),
     ...over,
   };
@@ -107,36 +107,6 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.restoreAllMocks();
-});
-
-async function chooseVisibility(user: ReturnType<typeof userEvent.setup>, label: 'Public' | 'Private') {
-  screen.getByRole('combobox', { name: 'My table visibility' }).focus();
-  await user.keyboard('{Enter}');
-  await user.click(await screen.findByRole('option', { name: label }));
-}
-
-describe('088D1A review: visibility', () => {
-  it('retries exactly the value that failed', async () => {
-    const user = userEvent.setup();
-    const onVisibility = vi.fn().mockRejectedValueOnce(new Error('Could not save.')).mockResolvedValue(undefined);
-    render(<HallStage {...makeProps({ panel: 'friends', onVisibility })} />);
-
-    await chooseVisibility(user, 'Private');
-    await user.click(await screen.findByRole('button', { name: 'Retry' }));
-
-    expect(onVisibility.mock.calls).toEqual([['private'], ['private']]);
-  });
-
-  it.each(['Public', 'Private'] as const)('shows an unset visibility as unset and saves only a chosen %s', async (choice) => {
-    const user = userEvent.setup();
-    const onVisibility = vi.fn().mockResolvedValue(undefined);
-    render(<HallStage {...makeProps({ panel: 'friends', onVisibility, prefs: { status: 'ready', visibility: null, look: LOOK } })} />);
-
-    expect(screen.getByRole('combobox', { name: 'My table visibility' })).toHaveTextContent('Not set');
-    expect(onVisibility).not.toHaveBeenCalled();
-    await chooseVisibility(user, choice);
-    expect(onVisibility.mock.calls).toEqual([[choice.toLowerCase()]]);
-  });
 });
 
 describe('088D1A review: table tap and focus', () => {
@@ -346,11 +316,11 @@ describe('088D1A review: seated people', () => {
     }
   });
 
-  const a = { anchorId: 'L1', chair: 0 };
-  const b = { anchorId: 'L1', chair: 1 };
-  const far = { anchorId: 'L8', chair: 0 };
+  const a = { anchorId: 'L1', chair: 0, look: null };
+  const b = { anchorId: 'L1', chair: 1, look: null };
+  const far = { anchorId: 'L8', chair: 0, look: null };
 
-  it('keeps unchanged seats, builds only new ones and disposes the ones that left, skeleton included', async () => {
+  it('keeps unchanged seats, reuses a matching spare and disposes all skeletons at teardown', async () => {
     const { runtime, seated } = await startRuntime();
     runtime.setSeated!([a, b]);
     for (let i = 0; i < 20; i += 1) runtime.setSeated!([{ ...a }, { ...b }]);
@@ -358,11 +328,13 @@ describe('088D1A review: seated people', () => {
     expect(seated().map((s) => s.dispose.mock.calls.length)).toEqual([0, 0]);
 
     runtime.setSeated!([a, far]);
-    expect(seated()).toHaveLength(3);
+    expect(seated()).toHaveLength(2);
     const [first, second] = seated();
     expect(first.dispose).not.toHaveBeenCalled();
-    expect(second.dispose).toHaveBeenCalledTimes(1);
-    expect(second.mesh.skeleton.dispose).toHaveBeenCalledTimes(1);
+    expect(second.dispose).not.toHaveBeenCalled();
+    expect(second.mesh.skeleton.dispose).not.toHaveBeenCalled();
+    runtime.setSeated!([a, b]);
+    expect(seated()).toHaveLength(2);
 
     runtime.dispose();
     for (const s of seated()) expect(s.mesh.skeleton.dispose).toHaveBeenCalledTimes(1);

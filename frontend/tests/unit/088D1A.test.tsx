@@ -33,9 +33,9 @@ const SAMPLE_TABLES: HallTable[] = [
     capacity: 6,
     anchorId: 'L1',
     seats: [
-      { seatId: 's01', name: 'Lan' },
-      { seatId: 's02', name: 'Minh' },
-      { seatId: 's03', name: null },
+      { seatId: 's01', name: 'Lan', look: DEFAULT_LOOK },
+      { seatId: 's02', name: 'Minh', look: DEFAULT_LOOK },
+      { seatId: 's03', name: null, look: null },
     ],
     matches: true,
   },
@@ -58,7 +58,7 @@ function makeProps(overrides: Partial<HallStageProps> = {}): HallStageProps {
   return {
     tables: SAMPLE_TABLES,
     friends: { status: 'ready', list: [] },
-    prefs: { status: 'ready', visibility: 'public', look: DEFAULT_LOOK },
+    prefs: { status: 'ready', look: DEFAULT_LOOK },
     preview: { status: 'idle', roomId: null, data: null },
     entry: { status: 'idle' },
     roomsStatus: 'ready',
@@ -96,7 +96,6 @@ function makeProps(overrides: Partial<HallStageProps> = {}): HallStageProps {
     onWatch: vi.fn(),
     onOpenProfile: vi.fn(),
     onFriendsWanted: vi.fn(),
-    onVisibility: vi.fn().mockResolvedValue(undefined),
     onEditLook: vi.fn(),
     onRetry: vi.fn(),
     onReady: vi.fn(),
@@ -234,7 +233,7 @@ describe('088D1A HallStage', () => {
         {...makeProps({
           online: false,
           friends: { status: 'missing', list: [] },
-          prefs: { status: 'missing', visibility: null, look: DEFAULT_LOOK },
+          prefs: { status: 'missing', look: DEFAULT_LOOK },
           panel: 'preview',
           openRoomId: SAMPLE_TABLES[0].roomId,
           preview: {

@@ -18,9 +18,8 @@ async function named(displayName: string) {
   await rename(who, displayName);
   return who;
 }
-async function consent(who: Account, value: 'public' | 'private', revision = 0) {
-  await api.put('/api/users/hall-visibility').set(who.auth).send({ value, expectedRevision: revision }).expect(200);
-}
+const lookOf = (hair: string) => ({ skin: 1, face: 'A', hair, top: 'Sweater', topColor: 'rust',
+  bottom: 'Trousers', bottomColor: 'charcoal', acc: [] });
 const join = (who: Account, roomId: string, body: object = {}) =>
   api.post(`/api/rooms/${roomId}/join`).set(who.auth).send(body).expect(200);
 async function sit(who: Account, roomId: string, body: object = {}) {
@@ -128,45 +127,35 @@ function hold(match: (sql: string) => boolean, when: 'before' | 'after') {
   return { held: held.promise, release: () => proceed.resolve(), restore: () => { proceed.resolve(); spy.mockRestore(); } };
 }
 
-test('a name is shown only with saved public consent, and a private switch clears it', async () => {
+test('every seated person is named, without any personal choice', async () => {
   await emptyHall();
   const viewer = await named('Viewer');
-  const open = await named('Open Olu'), shy = await named('Shy Sam'), unset = await named('Unset Una');
-  await consent(open, 'public');
-  await consent(shy, 'private');
+  const open = await named('Open Olu'), shy = await named('Shy Sam');
   const room = await createRoom(await register());
-  for (const who of [open, shy, unset]) {
+  for (const who of [open, shy]) {
     await befriend(viewer, who);
     await join(who, room.id);
+    await sit(who, room.id);
   }
-  await sit(open, room.id);
-  await sit(shy, room.id);
-  await sit(unset, room.id);
   const body = await hallSeating(viewer, [room.id]);
   expect(Object.keys(body).sort()).toEqual(['mapVersion', 'ok', 'stamp', 'tables']);
   expect(Object.keys(body.tables[0]).sort()).toEqual(['anchorId', 'roomId', 'seats']);
   expect(body.tables[0].anchorId).toBe(await anchorOf(room.id));
   // The host's seat is still pending.
-  expect(body.tables[0].seats).toEqual([
+  expect(body.tables[0].seats.map(({ seatId, displayName }) => ({ seatId, displayName }))).toEqual([
     { seatId: 's02', displayName: 'Open Olu' },
-    { seatId: 's03', displayName: null },
-    { seatId: 's04', displayName: null },
+    { seatId: 's03', displayName: 'Shy Sam' },
   ]);
   const list = await friendsOf(viewer);
   expect(list.friends).toEqual([
     { userId: open.user.id, displayName: 'Open Olu', table: { roomId: room.id, title: 'Graphs' } },
-    { userId: shy.user.id, displayName: 'Shy Sam', table: null },
-    { userId: unset.user.id, displayName: 'Unset Una', table: null },
+    { userId: shy.user.id, displayName: 'Shy Sam', table: { roomId: room.id, title: 'Graphs' } },
   ]);
-  await consent(open, 'private', 1);
-  expect((await hallSeating(viewer, [room.id])).tables[0].seats.map(seat => seat.displayName)).toEqual([null, null, null]);
-  expect(await tables(viewer, open)).toEqual([null]);
 });
 
 test('private, group, watched, pending, dropped, locked and banned seats show nothing', async () => {
   await emptyHall();
   const viewer = await register(), friend = await named('Fay'), host = await register();
-  await consent(friend, 'public');
   await befriend(viewer, friend);
   const nothing = async (roomId: string, shown: 'omitted' | 'empty') => {
     const body = await hallSeating(viewer, [roomId, crypto.randomUUID()]);
@@ -345,7 +334,6 @@ test('hall seating and friends use a fixed number of queries', async () => {
   const viewer = await register();
   const seated = async () => {
     const who = await named('Q');
-    await consent(who, 'public');
     await befriend(viewer, who);
     const room = await createRoom(who);
     await sit(who, room.id);
@@ -367,35 +355,31 @@ test('hall seating and friends use a fixed number of queries', async () => {
   expect(await counted(() => friendsOf(viewer))).toBe(friends);
 });
 
-test('a read held across a switch to private keeps the older revision', async () => {
+test('a read held across a rename keeps the older revision', async () => {
   await emptyHall();
   const viewer = await register(), who = await named('Held Hal');
-  await consent(who, 'public');
   await befriend(viewer, who);
   const room = await createRoom(who);
   await sit(who, room.id);
   const observer = await watch(viewer);
-  let revision = 1;
+  let names = 0;
   for (const read of [
     () => hallSeating(viewer, [room.id]),
     () => friendsOf(viewer),
   ] as const) {
     const before = await read();
-    const gate = hold(sql => sql.includes('hall_preferences') && sql.includes('display_name'), 'after');
+    const gate = hold(sql => sql.includes('p.display_name FROM user_profiles'), 'after');
     try {
       const pending = read();
       await gate.held;
       const seen = observer.events.length;
-      await consent(who, 'private', revision++);
+      await rename(who, 'Held ' + ++names);
       await grew(() => observer.events.length, seen);
       gate.release();
       const stale = await pending;
       expect(stale.stamp.revision).toBe(before.stamp.revision);
       expect((await read()).stamp.revision).toBeGreaterThan(stale.stamp.revision);
     } finally { gate.restore(); }
-    const seen = observer.events.length;
-    await consent(who, 'public', revision++);
-    await grew(() => observer.events.length, seen);
   }
 });
 
@@ -403,7 +387,6 @@ test('invalidations reach every subscribed tab, stop on unsubscribe, and late su
   await emptyHall();
   const viewer = await register(), other = await register(), late = await register();
   const who = await named('Ivy');
-  await consent(who, 'public');
   await befriend(viewer, who);
   const hostAccount = await register();
   const room = await createRoom(hostAccount);
@@ -443,10 +426,7 @@ test('invalidations reach every subscribed tab, stop on unsubscribe, and late su
 test('a seat tells friends only when it can change what they see', async () => {
   await emptyHall();
   const viewer = await register();
-  const anonymous = await named('Anon'), open = await named('Open');
-  await consent(anonymous, 'private');
-  await consent(open, 'public');
-  await befriend(viewer, anonymous);
+  const open = await named('Open');
   await befriend(viewer, open);
   const [first, second, locked] = [await newRoom(), await newRoom(), await newRoom()];
   await db.query('UPDATE study_rooms SET preview_enabled=false WHERE id=$1', [locked.id]);
@@ -463,12 +443,11 @@ test('a seat tells friends only when it can change what they see', async () => {
     await grew(() => mine.count('tables'), seated);
     expect([mine.count('friends'), again.count('friends')]).toEqual(before.map(n => n + 2 * friends));
   }
-  await visit(anonymous, first.id, 0);
-  await visit(anonymous, second.id, 0);
   await visit(open, first.id, 1);
+  await visit(open, second.id, 1);
   await visit(open, locked.id, 0);
   const before = mine.count('friends');
-  await consent(open, 'private', 1);
+  await rename(open, 'Renamed');
   await grew(() => mine.count('friends'), before);
   expect(mine.count('friends')).toBe(before + 1);
 });
@@ -477,7 +456,6 @@ test('every listed change invalidates exactly the accounts whose view it touches
   await emptyHall();
   const viewer = await register(), stranger = await register();
   const who = await named('Cas');
-  await consent(who, 'public');
   const host = await register();
   const room = await createRoom(host);
   await vacate(host);
@@ -500,8 +478,9 @@ test('every listed change invalidates exactly the accounts whose view it touches
   await change(async () => { tab = await sit(who, room.id); }, both);
   await change(() => rename(who, 'Casey'), both);
   await change(() => rename(who, 'Casey'), none);
-  await change(() => consent(who, 'private', 1), both);
-  await change(() => consent(who, 'public', 2), both);
+  const look = (hair: string) => () => api.put('/api/users/hall-appearance').set(who.auth)
+    .send({ catalogVersion: 1, expectedRevision: 0, appearance: lookOf(hair) }).expect(200);
+  await change(look('Braids'), tablesOnly);
   const command = async (value: boolean) => {
     const hostTab = await sit(host, room.id);
     await settle();
@@ -623,7 +602,6 @@ test('migration 0034 keeps tables with their rooms, and Down restores the trigge
 test('093 a banned friend gets no Friends invalidation or location when a Public friend sits', async () => {
   const viewer = await register(), allowed = await register(), who = await named('Public Friend');
   const room = await newRoom();
-  await consent(who, 'public');
   await befriend(viewer, who);
   await befriend(allowed, who);
   await db.query("INSERT INTO room_members (room_id,user_id,role,member_status) VALUES ($1,$2,'member','banned')",
@@ -642,7 +620,6 @@ test('093 a departure overlapping a preview lock clears the last Friends locatio
   const host = await register(), viewer = await register(), who = await named('Leaving Friend');
   const room = await createRoom(host);
   const hostTab = await sit(host, room.id);
-  await consent(who, 'public');
   await befriend(viewer, who);
   await join(who, room.id);
   const tab = await sit(who, room.id);
