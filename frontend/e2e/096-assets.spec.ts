@@ -1,5 +1,5 @@
 import { PerspectiveCamera, Vector3 } from 'three';
-import probes from '../public/hall/probes.json';
+import probes from '../public/hall/probes.json' with { type: 'json' };
 import { expect, test, type Page, type WebSocketRoute } from '@playwright/test';
 import {
   fixtureJoinResponse,
