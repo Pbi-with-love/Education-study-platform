@@ -203,10 +203,13 @@ test.describe('Spec 031c Review Round 1 fixes', () => {
         await expect(page.getByRole('button', { name: 'Cancel Pomodoro' })).toBeVisible();
 
         const roomTitle = page.getByRole('heading', { name: fixturePublicRoom.title, exact: true });
-        const failures = await roomTitle.evaluate((title) => {
-          const header = title.closest('header');
-          const main = title.closest('main, [role="main"]');
-          if (!header || !main) return ['Room header not found'];
+        const header = page.locator('header').filter({ has: roomTitle });
+        if (vp.width === 375) {
+          await expect(header.getByRole('button', { name: 'Leave room', exact: true })).toBeVisible();
+        }
+        const failures = await header.evaluate((header) => {
+          const main = header.closest('main, [role="main"]');
+          if (!main) return ['Room header detached during resize'];
           const controls = Array.from(main.querySelectorAll<HTMLButtonElement>('button'));
           const moreButton = controls.find(
             (button) => button.getAttribute('aria-haspopup') === 'menu' && button.textContent?.trim() === 'More',
