@@ -67,6 +67,7 @@ A worker reads only its spec, the spec's `reads:` files and its area rules. Work
 
 ## Quota (user rule, 2026-12-25, updated 2026-12-31)
 - Codex out: `claude-sonnet-5-6` builds and `claude-haiku-5-5` verifies in the same worktree from the last commit, without asking.
+- Night of 2027-01-01 (user): when Claude's weekly use reaches 43%, stop: workers commit `wip(NNN)`, `HANDOFF.md` is brought up to date, nothing new starts, and the Mac goes to sleep.
 - Claude out: running Codex workers finish their spec and report; planning, review and merging wait for the reset, and no Codex lead starts. Everything stays committed (`wip(NNN)`), and work goes on after the reset.
 
 ## Handover
