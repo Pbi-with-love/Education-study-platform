@@ -21,6 +21,10 @@ Migration 0033 makes open attendance (`session_participants`, owned by sessions)
 
 `frontend/src/features/hall-integration/` has two halves: `view/` (HallStage: the 3D scene with table tags, fed by props) and `state/` (useHallData: tables, friends, preferences and preview from HallService, REST and the live connection's `syncHall`, which sends `hall:sync`). The overlay, scene and avatar editor carry the matching look changes. Explore mounts the hall as a second view, shares the public room query state and Quick study timer across both views, and sends Sit and Watch through the existing room entry flow.
 
+## R3 hall entry (088D2)
+
+Entry from either view goes through `RoomProvider`, with one request ID per action across HTTP and socket. A stay is shown only after a matching snapshot (rules in `features/room/state/admission.ts`: connected self seat, or a lurker snapshot for Watch); a lost answer is resolved by the owned entry status read, and a pending entry can be cancelled. Entry and Rejoin start with camera and mic off. This replaces the remembered device choice of spec 028 at entry.
+
 ## R3 hall overlay (088C)
 
 The standalone overlay in `frontend/src/features/hall-overlay/` supports discovery, friends, list and table preview. The fixture in `frontend/tests/fixtures/088C/` supplies mock state. Application wiring and live data remain pending.
