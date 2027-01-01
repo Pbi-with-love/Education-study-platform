@@ -157,42 +157,46 @@ it('drops a chosen note that was deleted while the form was open', async () => {
   expect(screen.getByRole('button', { name: 'Publish' })).toBeEnabled();
 });
 
-it('empties a form opened again while the publish was still running', async () => {
+async function startPendingPublish() {
   let answer!: (value: { body: unknown }) => void;
   stub.setRoute('POST', '/api/posts', () => new Promise((resolve) => { answer = resolve; }));
+  writePostDraft(fixtureUser.id, { title: 'My title', body: 'My words', noteIds: [noteId] });
   const user = userEvent.setup();
   renderAt('/posts/new');
-  await fill(user);
-  await user.click(await screen.findByRole('checkbox'));
-  await user.click(screen.getByRole('button', { name: 'Publish' }));
+  const publish = await screen.findByRole('button', { name: 'Publish' });
+  await waitFor(() => expect(publish).toBeEnabled());
+  await user.click(publish);
+  await waitFor(() => expect(posted()).toHaveLength(1));
   cleanup();
+  return () => answer({ body: { ok: true, post: makePost({ notes: [] }) } });
+}
+
+it('empties a form opened again while the publish was still running', async () => {
+  const answer = await startPendingPublish();
   renderAt('/posts/new');
   expect(await screen.findByRole('textbox', { name: 'Title' })).toHaveValue('My title');
   // The first app is gone, so only the draft can carry the answer to the second.
-  await act(async () => answer({ body: { ok: true, post: makePost({ notes: [] }) } }));
+  await act(async () => answer());
   expect(screen.getByRole('textbox', { name: 'Title' })).toHaveValue('');
   expect(screen.getByRole('textbox', { name: 'Text' })).toHaveValue('');
   expect(Object.values(window.sessionStorage).join('')).not.toContain('My title');
 });
 
 it('empties a reopened form when the answer lands as soon as it is on screen', async () => {
-  let answer!: (value: { body: unknown }) => void;
-  stub.setRoute('POST', '/api/posts', () => new Promise((resolve) => { answer = resolve; }));
-  const user = userEvent.setup();
-  renderAt('/posts/new');
-  await fill(user);
-  await user.click(await screen.findByRole('checkbox'));
-  await user.click(screen.getByRole('button', { name: 'Publish' }));
-  cleanup();
+  const answer = await startPendingPublish();
   // A MutationObserver runs between React's commit and its passive effects.
   const observer = new MutationObserver(() => {
     if (!screen.queryByRole('textbox', { name: 'Title' })) return;
     observer.disconnect();
-    answer({ body: { ok: true, post: makePost({ notes: [] }) } });
+    answer();
   });
   observer.observe(document.body, { childList: true, subtree: true });
-  renderAt('/posts/new');
-  expect(await screen.findByText('Published.')).toBeInTheDocument();
+  try {
+    renderAt('/posts/new');
+    expect(await screen.findByText('Published.')).toBeInTheDocument();
+  } finally {
+    observer.disconnect();
+  }
   expect(screen.getByRole('textbox', { name: 'Title' })).toHaveValue('');
   expect(screen.getByRole('textbox', { name: 'Text' })).toHaveValue('');
   expect(Object.values(window.sessionStorage).join('')).not.toContain('My title');
