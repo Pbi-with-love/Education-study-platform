@@ -32,6 +32,7 @@ import {
   SheetTitle,
 } from '../../../../components/ui/sheet';
 import { Switch } from '../../../../components/ui/switch';
+import { ChatUnreadMark } from '../ChatUnreadMark';
 import { CallStatusBanners } from './CallStatusBanners';
 import { CallTile } from './CallTile';
 import { CameraPreviewDialog } from './CameraPreviewDialog';
@@ -198,6 +199,7 @@ export const RoomCallView: React.FC<RoomCallViewProps> = ({
   const expandPanelButtonRef = useRef<HTMLButtonElement | null>(null);
   const foldPanelButtonRef = useRef<HTMLButtonElement | null>(null);
   const pendingFoldFocusRef = useRef<boolean | null>(null);
+  const moreCloseFocusRef = useRef<(() => void) | null>(null);
   const morePeopleButtonRef = useRef<HTMLButtonElement | null>(null);
 
   useEffect(() => {
@@ -355,7 +357,16 @@ export const RoomCallView: React.FC<RoomCallViewProps> = ({
     return (
       <DropdownMenu>
         <DropdownMenuTrigger asChild>{trigger}</DropdownMenuTrigger>
-        <DropdownMenuContent align="end">
+        <DropdownMenuContent
+          align="end"
+          onCloseAutoFocus={(event) => {
+            const focus = moreCloseFocusRef.current;
+            if (!focus) return;
+            moreCloseFocusRef.current = null;
+            event.preventDefault();
+            focus();
+          }}
+        >
           {includeShareScreen && (
             <DropdownMenuItem
               disabled={shareScreenDisabled}
@@ -372,7 +383,9 @@ export const RoomCallView: React.FC<RoomCallViewProps> = ({
               key={item.id}
               disabled={Boolean(item.disabled)}
               onSelect={() => {
-                if (!item.disabled) item.onSelect();
+                if (item.disabled) return;
+                moreCloseFocusRef.current = item.onCloseAutoFocus ?? null;
+                item.onSelect();
               }}
             >
               {item.label}
@@ -386,6 +399,7 @@ export const RoomCallView: React.FC<RoomCallViewProps> = ({
 
   const stageToggle = stage && (
     <Button
+      ref={stage.toggleRef}
       type="button"
       variant="secondary"
       aria-label={`Switch to ${stage.on ? '2D' : '3D'} view`}
@@ -393,13 +407,6 @@ export const RoomCallView: React.FC<RoomCallViewProps> = ({
     >
       {stage.on ? '2D' : '3D'}
     </Button>
-  );
-
-  const unreadMark = unreadChat && (
-    <>
-      <span className="size-2 shrink-0 rounded-full bg-primary" aria-hidden="true" />
-      <span className="sr-only">, unread messages</span>
-    </>
   );
 
   const progressPercent = timer ? getClampedProgressPercent(timer.progress) : null;
@@ -555,7 +562,7 @@ export const RoomCallView: React.FC<RoomCallViewProps> = ({
             >
               <MessageSquare size={16} aria-hidden="true" />
               Chat
-              {unreadMark}
+              {unreadChat && <ChatUnreadMark />}
             </Button>
           )}
 
@@ -883,7 +890,7 @@ export const RoomCallView: React.FC<RoomCallViewProps> = ({
           >
             <MessageSquare size={16} aria-hidden="true" />
             <span className="truncate max-w-full">Chat</span>
-            {unreadMark}
+            {unreadChat && <ChatUnreadMark />}
           </button>
 
           {renderMoreDropdown(

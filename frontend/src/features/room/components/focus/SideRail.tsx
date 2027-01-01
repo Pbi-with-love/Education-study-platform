@@ -1,5 +1,6 @@
 import React from 'react';
 import { CircleHelp, MessageSquare } from 'lucide-react';
+import { ChatUnreadMark } from '../ChatUnreadMark';
 
 type RailTab = 'chat' | 'questions';
 
@@ -41,12 +42,7 @@ export const SideRail: React.FC<SideRailProps> = ({
       >
         <Icon size={20} aria-hidden="true" />
         <span>{label}</span>
-        {tab === 'chat' && unreadChat && (
-          <>
-            <span className="size-2 shrink-0 rounded-full bg-primary" aria-hidden="true" />
-            <span className="sr-only">, unread messages</span>
-          </>
-        )}
+        {tab === 'chat' && unreadChat && <ChatUnreadMark />}
         {tab === 'questions' && openQuestionCount > 0 && (
           <span className="tabular-nums text-primary">{openQuestionCount}</span>
         )}

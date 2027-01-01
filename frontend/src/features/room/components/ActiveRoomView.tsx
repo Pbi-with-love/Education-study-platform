@@ -65,6 +65,7 @@ import { useLoggedVisit, useRoom, type CommandResult } from '../state/RoomProvid
 import type { ConnectionState, OutboxMessage, RoomMessage } from '../state/roomReducer';
 import type { MobileTab, RoomParticipant, StudyPresence } from '../types';
 import { ChatPanel } from './ChatPanel';
+import { advanceChatReadMarker, isNewChatMessage } from './chatReadMarker';
 import { MobileNav } from './MobileNav';
 import { ParticipantsSidebar } from './ParticipantsSidebar';
 import { RoomDialogs, type RoomDialogState } from './RoomDialogs';
@@ -406,7 +407,7 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
   } = useRoom();
 
   const drawnSeat = !isLurking && hasDrawnSeat(seating, currentUser.id);
-  const anchorId = useTableAnchor(room.id, sessionId, drawnSeat, `${connection}:${isActive}:${stageView}`);
+  const anchorId = useTableAnchor(room.id, sessionId, drawnSeat, isActive && connection === 'live');
   const [stageFailure, setStageFailure] = useState<StageFailure | null>(null);
   const showStage = Boolean(anchorId) && stageView === '3d';
 
@@ -496,6 +497,9 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
   const chatListRef = useRef<HTMLDivElement | null>(null);
   const questionsListRef = useRef<HTMLDivElement | null>(null);
   const panelRef = useRef<HTMLDivElement>(null);
+  const chatTabRef = useRef<HTMLButtonElement>(null);
+  const stageToggleRef = useRef<HTMLButtonElement>(null);
+  const goalsAndTimerRef = useRef<HTMLDivElement>(null);
   const railRefs = useRef<Partial<Record<'chat' | 'questions', HTMLButtonElement | null>>>({});
   const peopleCollapseBtnRef = useRef<HTMLButtonElement | null>(null);
   const peopleExpandBtnRef = useRef<HTMLButtonElement | null>(null);
@@ -556,23 +560,45 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
 
   const peopleFolded = showStage ? stagePeopleFolded : flatPeopleFolded;
   const setPeopleFolded = showStage ? setStagePeopleFolded : setFlatPeopleFolded;
+  // Below lg the tabs decide what shows; the folds are desktop classes only.
+  const isDesktop = useSyncExternalStore(subscribeDesktop, matchesDesktop);
+  const [previousStage, setPreviousStage] = useState(showStage);
+  // Capture focus while outgoing controls are still mounted.
+  const focused = document.activeElement;
+  if (previousStage !== showStage) {
+    setPreviousStage(showStage);
+    if (showStage && isDesktop && !focusFolded && panelRef.current?.contains(focused)) {
+      setStageChatOpen(true);
+    }
+  }
+
   // Focus mode folds chat in either view.
   const chatFolded = focusFolded || (showStage && !stageChatOpen);
+  const restoreRailFocus = !chatFolded && focused !== null &&
+    (focused === railRefs.current.chat || focused === railRefs.current.questions);
+  const restoreToggleFocus = !anchorId && focused !== null && focused === stageToggleRef.current;
+  useLayoutEffect(() => {
+    if (document.activeElement !== document.body) return;
+    if (restoreRailFocus && isDesktop) chatTabRef.current?.focus();
+    if (restoreToggleFocus || (restoreRailFocus && document.activeElement === document.body)) {
+      roomTitleRef.current?.focus();
+    }
+  }, [isDesktop, restoreRailFocus, restoreToggleFocus]);
 
   function openChat(): void {
     openPanel();
     setStageChatOpen(true);
   }
 
-  // Below lg the tabs decide what shows; the folds are desktop classes only.
-  const isDesktop = useSyncExternalStore(subscribeDesktop, matchesDesktop);
   const chatInView = isDesktop ? !chatFolded && rightTab === 'chat' : activeTab === 'chat';
-  const latestMessageId = messages.at(-1)?.id;
-  const [seenMessageId, setSeenMessageId] = useState(latestMessageId);
-  if ((chatInView || !showStage) && seenMessageId !== latestMessageId) setSeenMessageId(latestMessageId);
-  const unreadChat =
-    showStage && !chatInView && latestMessageId !== seenMessageId &&
-    messages.at(-1)?.senderUserId !== currentUser.id;
+  const latestMessage = messages.at(-1);
+  const [seenChat, setSeenChat] = useState(() => advanceChatReadMarker(undefined, messages));
+  if (chatInView || !showStage) {
+    const nextSeen = advanceChatReadMarker(seenChat, messages);
+    if (nextSeen !== seenChat) setSeenChat(nextSeen);
+  }
+  const unreadChat = showStage && !chatInView && latestMessage !== undefined &&
+    latestMessage.senderUserId !== currentUser.id && isNewChatMessage(latestMessage, seenChat);
 
   function restoreDialogFocus(useFallback = false) {
     if (!useFallback && dialogOpenerRef.current?.isConnected) {
@@ -1031,7 +1057,19 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
     },
   ];
   if (showStage) {
-    extraMoreItems.push({ id: 'insight', label: 'Room insight', onSelect: () => setIsInsightOpen(true) });
+    extraMoreItems.push(
+      {
+        id: 'goals-and-timer',
+        label: 'Goals and timer',
+        onSelect: () => onSelectMobileTab('video'),
+        onCloseAutoFocus: () => {
+          const controls = goalsAndTimerRef.current;
+          controls?.scrollIntoView?.({ block: 'nearest' });
+          controls?.focus({ preventScroll: true });
+        },
+      },
+      { id: 'insight', label: 'Room insight', onSelect: () => setIsInsightOpen(true) },
+    );
   }
   if (isStaff || room.visibility === 'public') {
     extraMoreItems.push({
@@ -1205,127 +1243,135 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
             </p>
           )}
 
-          {showGoalStrip && (
-            <GoalStrip
-              onSetGoals={handleOpenGoalForm}
-              onDismiss={() => setDismissedSessionId(sessionId)}
-            />
-          )}
+          <div
+            ref={goalsAndTimerRef}
+            role="group"
+            aria-label="Goals and timer"
+            tabIndex={showStage ? -1 : undefined}
+            className="shrink-0 space-y-4"
+          >
+            {showGoalStrip && (
+              <GoalStrip
+                onSetGoals={handleOpenGoalForm}
+                onDismiss={() => setDismissedSessionId(sessionId)}
+              />
+            )}
 
-          {(canControl || roomPhase !== null || pomodoroState !== null) && (
-            <div className="rounded-2xl bg-surface-1 border border-line px-4 py-3 flex flex-wrap items-center justify-between gap-3">
-              <div className="flex flex-wrap items-center gap-2 min-w-0">
-                {roomPhase === null ? (
-                  <Badge variant="neutral">Chill room</Badge>
-                ) : canControl ? (
-                  <div className="flex flex-wrap gap-1 bg-surface-2 p-1 rounded-xl">
-                    {PHASES.map((ph) => (
-                      <button
-                        key={ph}
-                        type="button"
-                        aria-label={PHASE_NAMES[ph]}
-                        aria-pressed={roomPhase === ph}
-                        onClick={() => onSetPhase(ph)}
-                        className={`min-h-11 px-3 rounded-lg text-xs font-bold ${
-                          roomPhase === ph
-                            ? PHASE_COLORS[ph]
-                            : 'text-fg-muted hover:text-fg hover:bg-surface-3'
-                        }`}
-                      >
-                        <span className="inline-block lowercase first-letter:uppercase">{ph}</span>
-                      </button>
-                    ))}
-                  </div>
-                ) : (
-                  <Badge
-                    variant={
-                      roomPhase === 'PROBLEM' ? 'warning' : roomPhase === 'SOLUTION' ? 'success' : 'info'
-                    }
-                  >
-                    <span className="inline-block lowercase first-letter:uppercase">{roomPhase}</span>
-                  </Badge>
-                )}
-                {phaseDescription && (
-                  <p className="text-xs text-fg-muted min-w-0">{phaseDescription}</p>
-                )}
-              </div>
-
-              <div className="flex items-center gap-2 shrink-0">
-                {canControl && pomodoroState && (
-                  <>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon"
-                      aria-label={pomodoroState.status === 'running' ? 'Pause Pomodoro' : 'Resume Pomodoro'}
-                      title={pomodoroState.status === 'running' ? 'Pause Pomodoro' : 'Resume Pomodoro'}
-                      onClick={onTogglePomodoro}
+            {(canControl || roomPhase !== null || pomodoroState !== null) && (
+              <div className="rounded-2xl bg-surface-1 border border-line px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+                <div className="flex flex-wrap items-center gap-2 min-w-0">
+                  {roomPhase === null ? (
+                    <Badge variant="neutral">Chill room</Badge>
+                  ) : canControl ? (
+                    <div className="flex flex-wrap gap-1 bg-surface-2 p-1 rounded-xl">
+                      {PHASES.map((ph) => (
+                        <button
+                          key={ph}
+                          type="button"
+                          aria-label={PHASE_NAMES[ph]}
+                          aria-pressed={roomPhase === ph}
+                          onClick={() => onSetPhase(ph)}
+                          className={`min-h-11 px-3 rounded-lg text-xs font-bold ${
+                            roomPhase === ph
+                              ? PHASE_COLORS[ph]
+                              : 'text-fg-muted hover:text-fg hover:bg-surface-3'
+                          }`}
+                        >
+                          <span className="inline-block lowercase first-letter:uppercase">{ph}</span>
+                        </button>
+                      ))}
+                    </div>
+                  ) : (
+                    <Badge
+                      variant={
+                        roomPhase === 'PROBLEM' ? 'warning' : roomPhase === 'SOLUTION' ? 'success' : 'info'
+                      }
                     >
-                      {pomodoroState.status === 'running' ? <Pause size={18} /> : <Play size={18} />}
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon"
-                      aria-label="Cancel Pomodoro"
-                      title="Cancel Pomodoro"
-                      onClick={onCancelPomodoro}
-                    >
-                      <StopCircle size={18} />
-                    </Button>
-                  </>
-                )}
+                      <span className="inline-block lowercase first-letter:uppercase">{roomPhase}</span>
+                    </Badge>
+                  )}
+                  {phaseDescription && (
+                    <p className="text-xs text-fg-muted min-w-0">{phaseDescription}</p>
+                  )}
+                </div>
 
-                {canControl && !pomodoroState && (
-                  <DropdownMenu
-                    modal={false}
-                    open={isActive && showPomodoroMenu}
-                    onOpenChange={onPomodoroMenuOpenChange}
-                  >
-                    <DropdownMenuTrigger asChild>
+                <div className="flex items-center gap-2 shrink-0">
+                  {canControl && pomodoroState && (
+                    <>
                       <Button
                         type="button"
-                        variant="secondary"
+                        variant="ghost"
                         size="icon"
-                        aria-label="Start Pomodoro"
-                        title="Start Pomodoro"
+                        aria-label={pomodoroState.status === 'running' ? 'Pause Pomodoro' : 'Resume Pomodoro'}
+                        title={pomodoroState.status === 'running' ? 'Pause Pomodoro' : 'Resume Pomodoro'}
+                        onClick={onTogglePomodoro}
                       >
-                        <Timer size={20} />
+                        {pomodoroState.status === 'running' ? <Pause size={18} /> : <Play size={18} />}
                       </Button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end" sideOffset={8} collisionPadding={16}>
-                      {[
-                        { heading: 'Start timer', presets: POMODORO_PRESETS.slice(0, 3), divider: false },
-                        { heading: 'Longer focus', presets: POMODORO_PRESETS.slice(3), divider: true },
-                      ].map(({ heading, presets, divider }) => (
-                        <React.Fragment key={heading}>
-                          <DropdownMenuLabel
-                            className={
-                              divider
-                                ? 'text-xs font-bold text-fg-muted px-2 py-2 border-t border-line mt-1 pt-2'
-                                : 'text-xs font-bold text-fg-muted px-2 py-2'
-                            }
-                          >
-                            {heading}
-                          </DropdownMenuLabel>
-                          {presets.map(([type, mins, label]) => (
-                            <DropdownMenuItem
-                              key={`${type}-${mins}`}
-                              onSelect={() => onStartPomodoro(type, mins)}
-                            >
-                              {label}
-                            </DropdownMenuItem>
-                          ))}
-                        </React.Fragment>
-                      ))}
-                    </DropdownMenuContent>
-                  </DropdownMenu>
-                )}
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        aria-label="Cancel Pomodoro"
+                        title="Cancel Pomodoro"
+                        onClick={onCancelPomodoro}
+                      >
+                        <StopCircle size={18} />
+                      </Button>
+                    </>
+                  )}
 
-                {pomodoroState && <FocusSwitch checked={focusEnabled} onCheckedChange={setFocusEnabled} />}
+                  {canControl && !pomodoroState && (
+                    <DropdownMenu
+                      modal={false}
+                      open={isActive && showPomodoroMenu}
+                      onOpenChange={onPomodoroMenuOpenChange}
+                    >
+                      <DropdownMenuTrigger asChild>
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          size="icon"
+                          aria-label="Start Pomodoro"
+                          title="Start Pomodoro"
+                        >
+                          <Timer size={20} />
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end" sideOffset={8} collisionPadding={16}>
+                        {[
+                          { heading: 'Start timer', presets: POMODORO_PRESETS.slice(0, 3), divider: false },
+                          { heading: 'Longer focus', presets: POMODORO_PRESETS.slice(3), divider: true },
+                        ].map(({ heading, presets, divider }) => (
+                          <React.Fragment key={heading}>
+                            <DropdownMenuLabel
+                              className={
+                                divider
+                                  ? 'text-xs font-bold text-fg-muted px-2 py-2 border-t border-line mt-1 pt-2'
+                                  : 'text-xs font-bold text-fg-muted px-2 py-2'
+                              }
+                            >
+                              {heading}
+                            </DropdownMenuLabel>
+                            {presets.map(([type, mins, label]) => (
+                              <DropdownMenuItem
+                                key={`${type}-${mins}`}
+                                onSelect={() => onStartPomodoro(type, mins)}
+                              >
+                                {label}
+                              </DropdownMenuItem>
+                            ))}
+                          </React.Fragment>
+                        ))}
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  )}
+
+                  {pomodoroState && <FocusSwitch checked={focusEnabled} onCheckedChange={setFocusEnabled} />}
+                </div>
               </div>
-            </div>
-          )}
+            )}
+          </div>
 
           {stageFailure && (
             <p role="status" className="rounded-xl bg-surface-2 px-4 py-3 text-sm text-fg-muted">
@@ -1375,7 +1421,7 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
           >
             <div className="hidden lg:block shrink-0 p-3 border-b border-line">
               <TabsList className="w-full">
-                <TabsTrigger value="chat">Chat</TabsTrigger>
+                <TabsTrigger ref={chatTabRef} value="chat">Chat</TabsTrigger>
                 <TabsTrigger value="questions">
                   <span>Questions</span>
                   {openQuestionCount > 0 && (
@@ -1608,6 +1654,7 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
             unreadChat={unreadChat}
             stage={anchorId ? {
               on: showStage,
+              toggleRef: stageToggleRef,
               first: showStage && activeTab === 'video',
               onToggle: () => {
                 setStageFailure(null);

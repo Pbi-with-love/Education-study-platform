@@ -121,6 +121,7 @@ export interface CallExtraMenuItem {
   label: string;
   disabled?: boolean;
   onSelect: () => void;
+  onCloseAutoFocus?: () => void;
 }
 
 export interface CallViewCallbacks {
@@ -154,9 +155,14 @@ export interface PhoneTileWindow {
 }
 
 export interface RoomCallViewProps {
-  /** The 2D/3D switch of the study stage; absent when 3D is not possible. `first`: above the tiles on phones. */
   unreadChat?: boolean;
-  stage?: { on: boolean; first: boolean; onToggle: () => void };
+  /** The 2D/3D switch of the study stage; absent when 3D is not possible. `first`: above the tiles on phones. */
+  stage?: {
+    on: boolean;
+    first: boolean;
+    onToggle: () => void;
+    toggleRef?: React.Ref<HTMLButtonElement>;
+  };
   role: CallRole;
   room: CallRoomSummary;
   timer?: CallTimerView | null;
