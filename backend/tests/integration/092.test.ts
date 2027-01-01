@@ -686,3 +686,31 @@ test('093 an already-ready tab joining with a different hold sends one tables in
   await grew(() => observer.count('tables'), 0);
   expect(observer.count('tables')).toBe(1);
 });
+
+test('093 a replacement hold whose first rejoin fails is signalled once the retry succeeds', async () => {
+  const host = await register(), viewer = await register(), who = await register();
+  const room = await createRoom(host);
+  await sit(host, room.id);
+  await join(who, room.id);
+  const tab = await sit(who, room.id);
+  await db.query('UPDATE session_participants SET left_at=now() WHERE user_id=$1 AND left_at IS NULL', [who.user.id]);
+  const observer = await watch(viewer, ['tables']);
+  const rejoin = () => tab.timeout(5000).emitWithAck('room:join', { roomId: room.id, requestId: crypto.randomUUID() });
+
+  const original = pg.Client.prototype.query as (...args: unknown[]) => Promise<unknown>;
+  let confirms = 0;
+  const spy = vi.spyOn(pg.Client.prototype, 'query').mockImplementation(function (this: pg.Client, ...args: unknown[]) {
+    if (String(args[0]).includes('SET last_seen_at=greatest(clock_timestamp(),joined_at') && ++confirms === 1)
+      return Promise.reject(new Error('confirm failed')) as never;
+    return original.apply(this, args) as never;
+  });
+  try {
+    expect(await rejoin()).toMatchObject({ ok: false });
+  } finally { spy.mockRestore(); }
+  // The failed rejoin detaches the tab, which is a departure of its own.
+  await grew(() => observer.count('tables'), 0);
+  expect(observer.count('tables')).toBe(1);
+  expect(await rejoin()).toMatchObject({ ok: true });
+  await grew(() => observer.count('tables'), 1);
+  expect(observer.count('tables')).toBe(2);
+});

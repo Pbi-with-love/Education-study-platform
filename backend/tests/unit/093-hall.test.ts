@@ -29,3 +29,22 @@ test('a burst of table changes sends each subscribed tab one current watermark',
     vi.useRealTimers();
   }
 });
+
+test('a tab that subscribes again before the flush gets its pending tables signal first', async () => {
+  vi.useFakeTimers();
+  try {
+    const hall = createHall('epoch', Date.now);
+    const emit = vi.fn();
+    const tab = { connected: true, data: { user: { id: 'viewer' } }, emit } as unknown as RoomSocket;
+    hall.subscribe(tab, ['tables']);
+    hall.invalidateTables();
+    hall.subscribe(tab, ['tables', 'friends']);
+    const revision = hall.projectionStamp('tables', 'viewer').revision;
+    expect(emit).toHaveBeenCalledExactlyOnceWith('hall:invalidate', { epoch: 'epoch', scope: 'tables', revision });
+
+    await vi.runAllTimersAsync();
+    expect(emit).toHaveBeenCalledTimes(1);
+  } finally {
+    vi.useRealTimers();
+  }
+});
