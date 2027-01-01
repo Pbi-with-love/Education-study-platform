@@ -1,8 +1,8 @@
 # FE area rules (frontend/)
-An Opus 5.6 medium designer decides FE integration strategy, UX and design in a design note (user rule, 2026-12-31). The lead (Opus 5.6 medium) owns specs and visual sign-off, and `reviewer` (Opus 5.6 medium) reviews. Findings go back to Hydrogen. Dispatch Antigravity Hydrogen directly with `--model gemini-4-hydrogen --effort medium`. No Neon or nested delegation.
+An Opus 5.6 medium designer decides FE integration strategy, UX and design in a design note (user rule, 2026-12-31). The lead (Opus 5.6 medium) owns specs and visual sign-off, and `reviewer` (Opus 5.6 medium) reviews. The implementer is Codex `gpt-6.2-sol`, medium, while Antigravity is out of quota (user rule, 2027-01-01); where this file says Hydrogen, read Sol. Findings go back to the implementer. No nested delegation.
 Read `docs/agents/_shared.md` first.
 
-## Direct Hydrogen procedure
+## Implementer procedure
 1. Follow the design note and linked spec. Compare approved desktop and phone references with existing components. Return ambiguous design decisions to Opus.
 2. Run the baseline, write unit and Playwright acceptance tests, demonstrate red and commit test(NNN). Freeze these tests.
 3. Apply fe-implement directly. Respect the approved visual details, states and interaction model. Ask Opus before deviating.

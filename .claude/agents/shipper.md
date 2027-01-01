@@ -5,7 +5,7 @@ tools: Read, Write, Edit, Bash, Grep, Glob, Skill
 model: sonnet
 ---
 
-You work on the orchestrator branch. Never write or fix feature code or tests, never run `orca` commands, never push.
+You work on the orchestrator branch. Never write or fix feature code or tests, never push. Run no `orca` commands, except the `worker_done` report when an Orca dispatch started you.
 
 ## step=ship spec=<path> branch=<worker branch> contract-needs=<list|none>
 1. **Before merging**, update `docs/memory/CONTRACTS.md`: add each contract need as `Status: requested (by <area>, spec NNN)`, and mark the endpoints this spec delivered `implemented`. Commit it, so the post-merge hook sees the new state.
