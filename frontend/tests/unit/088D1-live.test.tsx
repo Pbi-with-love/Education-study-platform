@@ -112,7 +112,7 @@ describe('088D1 live search and Friends', () => {
   it('keeps a friend’s name but says their location cannot be checked when the backend disconnects', async () => {
     const user = userEvent.setup();
     renderAt('/explore?view=hall');
-    await user.click(await screen.findByRole('button', { name: 'Friends', exact: true }));
+    await user.click(await screen.findByRole('button', { name: 'Friends' }));
     const dialog = screen.getByRole('dialog', { name: 'Friends' });
     expect(await within(dialog).findByRole('button', { name: 'Preview Graph Sprint with Maya' })).toBeVisible();
 
@@ -169,7 +169,7 @@ it('shows only Public in the Preview subtitle when a room has no topic', async (
   const props = overlayProps();
   if (props.preview.status !== 'ready') throw new Error('Expected a ready Preview');
   render(<HallOverlay {...props} preview={{ ...props.preview, data: { ...props.preview.data, subject: '' } }} />);
-  await userEvent.setup().click(screen.getByRole('button', { name: 'Preview', exact: true }));
+  await userEvent.setup().click(screen.getByRole('button', { name: 'Preview' }));
   expect(screen.getByRole('dialog')).toHaveAccessibleDescription('Public');
 });
 
