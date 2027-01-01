@@ -39,7 +39,7 @@ const seating = {
 };
 
 /** Both sockets. Only this spec needs seating, so the shared fake stays as it is. */
-async function installSeatedSocket(page: Page) {
+async function installSeatedSocket(page: Page, cycleType: 'focus' | 'short_break') {
   const sockets = new Set<WebSocketRoute>();
   const joins = { count: 0 };
   let down = false;
@@ -67,7 +67,7 @@ async function installSeatedSocket(page: Page) {
         serverTime: Date.now(),
         isLurker: Boolean(payload.lurk),
         seating: payload.lurk ? null : seating,
-        timer: { status: 'running', cycleType: 'short_break', roomId: room.id, endsAt: Date.now() + 1_500_000, remainingMs: 1_500_000 },
+        timer: { status: 'running', cycleType, roomId: room.id, endsAt: Date.now() + 1_500_000, remainingMs: 1_500_000 },
         participants: [
           { ...fixtureSelfLiveParticipant, socketId: 'e2e-ns' },
           fixtureOtherLiveParticipant,
@@ -85,10 +85,10 @@ async function installSeatedSocket(page: Page) {
   };
 }
 
-async function setup(page: Page) {
+async function setup(page: Page, cycleType: 'focus' | 'short_break' = 'short_break') {
   await installMockApi(page);
   await installMockHallApi(page, { hallRooms: [room], tables: [{ roomId: room.id, anchorId: 'T1', seats: [] }] });
-  const socket = await installSeatedSocket(page);
+  const socket = await installSeatedSocket(page, cycleType);
   const reply = (body: unknown) => ({
     json: body,
     headers: { 'access-control-allow-origin': E2E_ORIGIN, 'access-control-allow-credentials': 'true' },
@@ -170,6 +170,32 @@ for (const [width, height] of sizes) {
     await expect(draft(page)).toHaveCount(0);
   });
 }
+
+test('during a focus timer the draft survives the folded chat and the timer runs on', async ({ page }) => {
+  await setup(page, 'focus');
+  await joinFromHall(page);
+  await ready(page);
+  const focusMode = page.getByRole('switch', { name: 'Focus Mode' });
+  await expect(draft(page)).toBeHidden();
+  await focusMode.click();
+  await draft(page).fill('written before folding');
+  await focusMode.click();
+  await expect(draft(page)).toBeHidden();
+
+  const clock = page.getByText(/^2[45]:\d\d$/).first();
+  const started = await clock.innerText();
+  for (let pass = 0; pass < 2; pass += 1) {
+    await page.getByRole('button', { name: 'Switch to 2D view' }).click();
+    await page.getByRole('button', { name: 'Switch to 3D view' }).click();
+    await ready(page);
+  }
+  await expect(draft(page)).toBeHidden();
+  await expect.poll(() => clock.innerText()).not.toBe(started);
+  expect((await clock.innerText()) < started).toBe(true);
+
+  await focusMode.click();
+  await expect(draft(page)).toHaveValue('written before folding');
+});
 
 test('a lost graphics context returns to 2D in place and keeps focus', async ({ page }) => {
   const socket = await setup(page);
