@@ -531,7 +531,7 @@ export const RoomCallView: React.FC<RoomCallViewProps> = ({
                 variant="ghost"
                 className="px-2 xl:px-4 text-xs xl:text-base"
                 disabled={Boolean(disabledControls?.plan)}
-                onClick={() => callbacks.onOpenPlan?.()}
+                onClick={(event) => callbacks.onOpenPlan?.(event.currentTarget)}
               >
                 <FileText size={16} aria-hidden="true" />
                 Plan
@@ -869,7 +869,7 @@ export const RoomCallView: React.FC<RoomCallViewProps> = ({
           <button
             type="button"
             disabled={Boolean(disabledControls?.plan)}
-            onClick={() => callbacks.onOpenPlan?.()}
+            onClick={(event) => callbacks.onOpenPlan?.(event.currentTarget)}
             className="min-h-11 min-w-0 rounded-xl px-1 py-1 flex flex-col items-center justify-center gap-1 text-xs font-bold text-fg-muted enabled:hover:bg-surface-2 enabled:hover:text-fg enabled:active:bg-surface-3 disabled:text-fg-subtle disabled:cursor-not-allowed"
           >
             <FileText size={16} aria-hidden="true" />
