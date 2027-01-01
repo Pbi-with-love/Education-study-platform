@@ -136,7 +136,36 @@ describe('088D3 layout: the scene takes the study area', () => {
 
     await user.click(screen.getAllByRole('button', { name: 'More' })[0]);
     await user.click(await screen.findByRole('menuitem', { name: 'Room insight' }));
-    expect(within(await screen.findByRole('dialog')).getByText(/Focusing/)).toBeInTheDocument();
+    const insight = await screen.findByRole('dialog', { name: 'Room insight' });
+    expect(within(insight).getByText(/Focusing/)).toBeInTheDocument();
+    await user.click(within(insight).getByRole('button', { name: 'Close' }));
+    await waitFor(() => expect(insight).not.toBeInTheDocument());
+  });
+
+  it('opens the private study plan from Plan and restores focus after dismissal', async () => {
+    const user = userEvent.setup();
+    stub.setRoute('GET', '/api/users/study-plan', {
+      status: 200,
+      body: { ok: true, plan: {
+        version: 1, items: [{ id: 'task-1', text: 'Review graph notes', done: false }], currentId: null,
+      } },
+    });
+    await enter(user, { fromHall: false });
+    const opener = screen.getAllByRole('button', { name: 'Plan' })[0];
+
+    for (const dismiss of ['Close', 'Escape', 'Cancel']) {
+      await user.click(opener);
+      const sheet = await screen.findByRole('dialog', { name: 'My study plan' });
+      expect(await within(sheet).findByText('Review graph notes')).toBeInTheDocument();
+      expect(screen.getAllByRole('dialog', { hidden: true })).toEqual([sheet]);
+      if (dismiss === 'Escape') {
+        await user.keyboard('{Escape}');
+      } else {
+        await user.click(within(sheet).getByRole('button', { name: dismiss }));
+      }
+      await waitFor(() => expect(sheet).not.toBeInTheDocument());
+      await waitFor(() => expect(opener).toHaveFocus());
+    }
   });
 
   it('marks unread chat on the Chat controls until Chat is opened', async () => {

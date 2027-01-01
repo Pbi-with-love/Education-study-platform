@@ -139,7 +139,7 @@ export interface CallViewCallbacks {
   onKeepListening?: () => void;
   onRetry?: () => void;
   onToggleDeepFocus?: (nextEnabled: boolean) => void;
-  onOpenPlan?: () => void;
+  onOpenPlan?: (opener: HTMLButtonElement) => void;
   onOpenChat?: () => void;
   onLeaveRoom?: () => void;
   onTogglePreviewLock?: (nextLocked: boolean) => void;
