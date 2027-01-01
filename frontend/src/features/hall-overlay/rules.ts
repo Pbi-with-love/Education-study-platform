@@ -122,12 +122,12 @@ export function getPermittedFriendTable(
   return friend.table;
 }
 
-/** Filter friends without ever leaking private or revoked table names through search. */
 export function friendLocationLabel(table: HallFilteredFriend['permittedTable'], unavailable: boolean): string {
   if (unavailable) return 'Location can’t be checked right now.';
   return table?.title ?? 'Table not shared';
 }
 
+/** Filter friends without ever leaking private or revoked table names through search. */
 export function filterFriends(
   friends: readonly HallFriendItem[],
   query: string,
