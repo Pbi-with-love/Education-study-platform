@@ -20,7 +20,7 @@ import {
   fixtureUserFeed,
   fixtureUserProfile,
 } from '../tests/helpers/fixtures';
-import { PREVIEW_MARKER, joinFromLobby, leaveRoomButton } from './helpers/entry';
+import { PREVIEW_MARKER, joinFromLobby, leaveRoomButton, roomViews } from './helpers/entry';
 import { emptyBoardState, filledBoardState, installBoardMock, longBoardState } from './helpers/board';
 import { installAdminApi } from './helpers/admin';
 import { installFakeSocketIo } from './helpers/fake-socket-io';
@@ -513,7 +513,7 @@ test.describe('Screenshots capture (Spec 031b)', () => {
     await expect(page.getByText('Let us review Dijkstra complexity after this sprint.')).toBeVisible();
     await captureSizes(page, 'room-chat', false, async (width) => {
       if (width < 1024) {
-        const chatTab = page.getByRole('button', { name: /^Chat$/i });
+        const chatTab = roomViews(page).getByRole('button', { name: 'Chat', exact: true });
         if (await chatTab.isVisible()) {
           await chatTab.click();
         }

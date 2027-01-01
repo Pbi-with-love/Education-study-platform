@@ -4,7 +4,7 @@ import path from 'node:path';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { fixtureJoinResponse } from '../tests/helpers/fixtures';
-import { PREVIEW_MARKER, joinFromLobby, leaveRoomButton } from './helpers/entry';
+import { PREVIEW_MARKER, joinFromLobby, leaveRoomButton, roomViews } from './helpers/entry';
 import { waitForFiniteAnimations } from './helpers/animations';
 import { installFakeSocketIo } from './helpers/fake-socket-io';
 import { installMockApi } from './helpers/mock-api';
@@ -552,7 +552,7 @@ async function runStudyRoomSweep(page: Page, viewport: { width: number; height: 
     await page.getByRole('button', { name: /^People$/i }).click();
     await expect(page.getByText('Participants', { exact: true })).toBeVisible();
     await auditScreen(page, `room-people@${tag}`);
-    await page.getByRole('button', { name: /^Chat$/i }).click();
+    await roomViews(page).getByRole('button', { name: 'Chat', exact: true }).click();
     await expect(page.locator('#room-chat-input')).toBeVisible();
     await auditScreen(page, `room-chat@${tag}`);
   } else {

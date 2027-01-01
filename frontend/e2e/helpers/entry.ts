@@ -19,3 +19,16 @@ export async function joinFromLobby(page: Page, options: { silent?: boolean } = 
 export function leaveRoomButton(page: Page) {
   return page.getByRole('button', { name: 'Leave room', exact: true });
 }
+
+export function roomViews(page: Page) {
+  return page.getByRole('navigation', { name: 'Study room views', exact: true });
+}
+
+export function roomMoreButton(page: Page) {
+  return page.getByRole('button', { name: 'More', exact: true });
+}
+
+export async function openManageRoom(page: Page) {
+  await roomMoreButton(page).click();
+  await page.getByRole('menuitem', { name: 'Manage room', exact: true }).click();
+}

@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import type { Question } from '@nexus/contracts';
-import { joinFromLobby, leaveRoomButton } from './helpers/entry';
+import { joinFromLobby, leaveRoomButton, roomViews } from './helpers/entry';
 import { installFakeSocketIo } from './helpers/fake-socket-io';
 import { installMockApi } from './helpers/mock-api';
 import { fixtureOtherUser } from '../tests/helpers/fixtures';
@@ -46,7 +46,7 @@ test.describe('Spec 027b leftovers', () => {
       const socket = await installFakeSocketIo(page, { messages: messages(30) });
       await installMockApi(page);
       await loginAndEnterRoom(page);
-      if (viewport.width < 1024) await page.getByRole('button', { name: /^Chat$/i }).click();
+      if (viewport.width < 1024) await roomViews(page).getByRole('button', { name: 'Chat', exact: true }).click();
       await expect(page.getByText('Init message 30', { exact: true })).toBeInViewport();
 
       socket.setChatAckMode('refuse', { code: 'RATE_LIMITED', message: 'Too many messages.' });

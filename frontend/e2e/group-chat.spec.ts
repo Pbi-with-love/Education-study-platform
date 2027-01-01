@@ -343,6 +343,7 @@ test.describe('Spec 039: Group chat and mentions', () => {
       await page.setViewportSize(vp);
       const section = page.locator('section[aria-label="Group chat"]');
       await expect(section).toBeVisible();
+      await expect(input).toBeVisible();
       const sectionBox = await section.boundingBox();
       const inputBox = await input.boundingBox();
       expect(sectionBox).not.toBeNull();

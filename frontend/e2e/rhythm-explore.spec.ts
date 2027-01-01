@@ -3,7 +3,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import type { PomodoroState, RoomPreviewResponse } from '@nexus/contracts';
 import { waitForFiniteAnimations } from './helpers/animations';
-import { enterThroughPreview, PREVIEW_MARKER, leaveRoomButton } from './helpers/entry';
+import { enterThroughPreview, PREVIEW_MARKER, leaveRoomButton, roomViews } from './helpers/entry';
 import { installFakeSocketIo, type FakeSocketIoOptions } from './helpers/fake-socket-io';
 import { installMockApi } from './helpers/mock-api';
 import { fixturePreview } from '../tests/helpers/fixtures';
@@ -143,11 +143,11 @@ test.describe('Spec 028: Explore, preview, focus and break', () => {
     await enterThroughPreview(page);
     await expect(leaveRoomButton(page)).toBeVisible();
 
-    const chatTab = page.getByRole('button', { name: 'Chat', exact: true });
+    const chatTab = roomViews(page).getByRole('button', { name: 'Chat', exact: true });
     await chatTab.click();
     await expect(chatTab).toHaveAttribute('aria-pressed', 'true');
     socket.emit('pomodoro:sync', timer('focus'));
-    await expect(page.getByRole('button', { name: 'Video', exact: true })).toHaveAttribute(
+    await expect(roomViews(page).getByRole('button', { name: 'Video', exact: true })).toHaveAttribute(
       'aria-pressed',
       'true',
     );
