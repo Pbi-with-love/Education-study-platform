@@ -17,9 +17,9 @@ Migration 0033 makes open attendance (`session_participants`, owned by sessions)
 
 `features/hall/table/HallTableScene` loads its Three.js runtime on mount and uses the hall's existing world and avatar loaders. It reconciles visible avatars from `RoomSeating` in the same renderer. 088D3 will attach it to the live room.
 
-## R3 hall integration parts (088D1A/B/C)
+## R3 hall discovery (088D1)
 
-`frontend/src/features/hall-integration/` has two halves: `view/` (HallStage: the 3D scene with table tags, fed by props) and `state/` (useHallData: tables, friends, preferences and preview from HallService, REST and the live connection's `syncHall`, which sends `hall:sync`). The overlay, scene and avatar editor carry the matching look changes. No app route mounts it yet; 088D1 assembly is next.
+`frontend/src/features/hall-integration/` has two halves: `view/` (HallStage: the 3D scene with table tags, fed by props) and `state/` (useHallData: tables, friends, preferences and preview from HallService, REST and the live connection's `syncHall`, which sends `hall:sync`). The overlay, scene and avatar editor carry the matching look changes. Explore mounts the hall as a second view, shares the public room query state and Quick study timer across both views, and sends Sit and Watch through the existing room entry flow.
 
 ## R3 hall overlay (088C)
 

@@ -5,10 +5,10 @@
 - Integration branch `Pbi-with-love/r1-foundation` in `../r3-lead-integration`. Check current HEAD with `git rev-parse --short HEAD`.
 
 ## Next in order
-1. Run the live check of 088D1 assembly with 092 before merging `088d1d-fe-hall-in-explore`.
+1. 088D2 entry, followed by 088D3 seated 3D.
 
 ## Integration status
-- The 2D call is integrated. The hall is not reachable in the app yet (088D1A/B/C parts merged; 088D1 assembly is being built). 092 provides public placements and Friends locations. After approval, 088D1 connects Explore, 088D2 handles entry and 088D3 adds seated 3D while preserving the existing room session.
+- The 2D call is integrated. Explore opens the 3D hall with public placements and Friends locations from 092.
 - The First Room toast assertion is intermittent. Track separately from the accepted media exceptions.
 
 ## Merged
@@ -26,7 +26,6 @@
 - 087A standalone call views.
 - 087B authoritative call count.
 - 087 LiveKit replaced mesh in the 2D room.
-- ERD covers migrations through 0031; 0032, 0033 and 0034 are missing.
 - 088A standalone Three.js reading hall.
 - 088B standalone avatar editor.
 - 088C standalone hall controls and table preview.
@@ -34,7 +33,7 @@
 - 090 migration 0032, avatar preferences, visibility and authenticated hall sync.
 - 091 migration 0033, one live seat per account.
 - 092 (merge `275d87ad`) ships migration 0034, public hall rooms and seating, Friends locations, and table and Friends invalidations. Full backend suite: 1654/1657. The posts HTTP 500 came from the SQL_ASCII test database counting 120 accented characters as 240 bytes. The 092 hidden-seats case and 082 Watch proof passed both isolated reruns.
-- 088D1A/B/C hall stage, data and look in the frontend. The hall is not yet reachable in the app.
+- 088D1 (merge `9642f9de`) connects the 088D1A/B/C hall stage, data and look to Explore. The live check with 092 passed.
 - 088D3A (merge `6136618f`) adds the standalone seated table scene. 088D3 will mount it in the live room.
 - CI (merge `38ca1997`) installs the pinned, checksum-verified LiveKit server for backend media tests. The install step awaits verification on GitHub after an authorized push.
 
@@ -46,6 +45,7 @@
 - 087 after an outage over 30 s, early Retry can return MEDIA_UNAVAILABLE or lack the screen room. Retry manually after cleanup on the same tab. Automatic retries still stop at 30 s.
 
 ## Later
+- Add `aria-expanded` to the hall searchbox. At 200% text on phones, learners must scroll to reach Rejoin. Compare the seven browser specs outside 088D1 that failed in a stray GPU run with their results before 088D1.
 - Create PostgreSQL test databases with `createdb -T template0 -E UTF8 --locale=C`.
 - Finish old room cleanup and verify both replacement rooms before admission.
 - Leaving a seat just before a preview lock can miss a Friends invalidation for up to 30 s.
@@ -55,6 +55,6 @@
 
 ## Before release
 - Verify LiveKit Cloud revoke_token_ts and signed webhook delivery. Configure webhook.urls for /api/media/webhook and match webhook.api_key to LIVEKIT_API_KEY. Keep 1 s reconciliation and room.auto_create=false.
-- Complete remaining live recovery and revocation checks, load testing and end-to-end hall verification. Regenerate the ERD after schema changes.
+- Complete remaining live recovery and revocation checks, load testing and end-to-end hall verification. Regenerate the ERD, which still lacks migrations 0032–0034.
 - Measure 24 avatars on mid-range Android and an integrated-GPU laptop. Target p95 frame time ≤33 ms, initial transfer ≤4 MB and Sit to matching snapshot p95 ≤2 s.
 - Confirm deployed migration state and backup before any authorized rollout.
