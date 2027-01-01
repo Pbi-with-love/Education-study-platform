@@ -4,7 +4,6 @@
 ## START HERE
 - Integration branch `Pbi-with-love/r1-foundation` in `../r3-lead-integration`. Check current HEAD with `git rev-parse --short HEAD`.
 - **Workflow since 2027-01-01:** Opus leads, designs, writes specs and reviews; Codex Sol (medium) builds BE and FE and ships, Codex Terra (medium) verifies, all through Orca. Sonnet finishes 088D1. Antigravity is out of quota. See `CLAUDE.md`. R3 is on GitHub: branch `r3-integration`, merged into `main` by the user (PR #1); push again only when the user asks.
-- 091 is merged (`bb9db4f6`, reviewed `67401c15`). 091 is completely merged; the backend suite is green except the flaky 082 live test (suite fixes `f255036a`: 1625/1626).
 - Worker worktrees come from the main repo, where `r1-foundation` is old. Use `--base-branch r3-step2-reviewed` after fast-forwarding it.
 - **User decisions, 2026-12-31:** 092 starts only after 091 is merged. 088D design and then 088D1 run in parallel with 091 on mocked 089 schemas; 088D1 merges only after a live check with 092. FE flow: Opus medium designs, Hydrogen medium builds, Opus medium reviews. Antigravity is out of quota: Codex Sol builds FE and takes the fixes. Only the Blender designer runs at xhigh.
 - Halls (user, 2026-12-31): 4 in total, designed in `~/Documents/Anh_Tai/nexus-r3-halls/` by an Opus xhigh worker; the 3 new halls and the wider library are design only, for the user to approve; nothing of them enters the app until the first hall works in the app and the user says go. No performance measuring (user, 2027-01-01): there is no device to measure on; the interface has to work. 092 implements seven-day table reclamation when an active room is waiting.
@@ -12,8 +11,6 @@
 
 ## Next in order
 1. Run the live check of 088D1 assembly with 092 before merging `088d1d-fe-hall-in-explore`.
-2. 088D3A may start as soon as a builder is free (it waited only for performance numbers, which the user dropped).
-3. CI on `main` is red (run 53067740512): 43 of 1626 backend tests fail only because the runner has no `livekit-server`; frontend and secrets pass. Small Sol task: install a pinned, checksum-checked LiveKit server in `.github/workflows/ci.yml`, the version the media tests expect. It runs on GitHub only after the user asks for a push.
 
 Halls preview (design only): clicks, 7 doors, interrupts and cameras retested by the lead on 2027-01-01 and working; `node preview/serve.mjs`, port 4190. Waits for the user: layout and style, smoother hair and leaves, which hall first. Known: after cafe to library a guest may stand in front of the camera; the library has no arch to the cafe.
 
@@ -29,10 +26,13 @@ Halls preview (design only): clicks, 7 doors, interrupts and cameras retested by
 - 088A–C standalone reading hall, avatar editor, hall controls and table preview. 089 shared hall schemas.
 - 090 migration 0032, avatar preferences, visibility and authenticated hall sync.
 - 091 migration 0033, one live seat per account.
-- 092 (merge `275d87ad`) ships migration 0034, public hall rooms and seating, Friends locations, and table and Friends invalidations.
-- 088D1A/B/C hall stage, data and look in the frontend; the hall is not yet reachable in the app.
+- 092 (merge `275d87ad`) ships migration 0034, public hall rooms and seating, Friends locations, and table and Friends invalidations. Full backend suite: 1654/1657. The posts HTTP 500 came from the SQL_ASCII test database counting 120 accented characters as 240 bytes. The 092 hidden-seats case and 082 Watch proof passed both isolated reruns.
+- 088D1A/B/C hall stage, data and look in the frontend. The hall is not yet reachable in the app.
+- 088D3A (merge `6136618f`) adds the standalone seated table scene. 088D3 will mount it in the live room.
+- CI (merge `38ca1997`) installs the pinned, checksum-verified LiveKit server for backend media tests. The install step awaits verification on GitHub after an authorized push.
 
 ## Later
+- Create PostgreSQL test databases with `createdb -T template0 -E UTF8 --locale=C`.
 - Cap the replay buffer `missed` in `sessions/routes/socket.ts` and fail the join when exceeded. Clean up old `room_entry_attempts`.
 - Add the delete-and-reaction slow-join case to `091.test.ts`, and a test that runs the event consumers after cutover (daily minutes, group week). ERD still lacks 0032, 0033 and 0034.
 - Media: retired rooms need tombstones beyond the token lifetime, deleted again when they reappear (two kicked people could meet in an emptied room, never with members; older than 091).

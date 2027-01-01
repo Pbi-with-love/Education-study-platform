@@ -13,6 +13,10 @@ Identity owns hall_preferences (0032) and returns visibility and appearance toge
 
 Migration 0033 makes open attendance (`session_participants`, owned by sessions) the seat hold: one live hold per account and per room chair, enforced in PostgreSQL, with capacity checked by trigger. Sessions also owns room_entry_attempts (owned, cancellable entry requests) and room_seat_revisions. Rooms owns hall_table_placements (map version 1, anchors 1–8). Every entry path goes through one admission transaction.
 
+## R3 seated table scene (088D3A)
+
+`features/hall/table/HallTableScene` loads its Three.js runtime on mount and uses the hall's existing world and avatar loaders. It reconciles visible avatars from `RoomSeating` in the same renderer. 088D3 will attach it to the live room.
+
 ## R3 hall integration parts (088D1A/B/C)
 
 `frontend/src/features/hall-integration/` has two halves: `view/` (HallStage: the 3D scene with table tags, fed by props) and `state/` (useHallData: tables, friends, preferences and preview from HallService, REST and the live connection's `syncHall`, which sends `hall:sync`). The overlay, scene and avatar editor carry the matching look changes. No app route mounts it yet; 088D1 assembly is next.
