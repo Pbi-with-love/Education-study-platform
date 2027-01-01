@@ -8,11 +8,13 @@ type PreferenceClock = { offset: number; known: number; sent: number; unavailabl
 
 export function createHall(epoch: string, now: () => number) {
   const subscriptions = new Map<string, Map<RoomSocket, Set<HallScope>>>();
+  const tableWatermarks = new WeakMap<RoomSocket, number>();
   const projections = new Map<string, Pick<Versions, Projection>>();
   const preferences = new Map<string, PreferenceClock>();
   const empty = { tables: 0, friends: 0 };
   // One counter for what everybody sees in the hall, so later subscribers count those changes too.
   let tables = 0;
+  let tableFlush: NodeJS.Timeout | undefined;
 
   function views(userId: string) {
     const own = projections.get(userId) ?? empty;
@@ -25,8 +27,12 @@ export function createHall(epoch: string, now: () => number) {
 
   function publish(userId: string, scope: HallScope, revision: number) {
     for (const [tab, scopes] of subscriptions.get(userId) ?? []) {
-      if (scopes.has(scope) && tab.connected && !tab.data.revoked)
-        tab.emit('hall:invalidate', { epoch, scope, revision });
+      if (!scopes.has(scope) || !tab.connected || tab.data.revoked) continue;
+      if (scope === 'tables') {
+        if (revision <= (tableWatermarks.get(tab) ?? 0)) continue;
+        tableWatermarks.set(tab, revision);
+      }
+      tab.emit('hall:invalidate', { epoch, scope, revision });
     }
   }
 
@@ -46,7 +52,9 @@ export function createHall(epoch: string, now: () => number) {
       tabs.set(socket, new Set(scopes));
       subscriptions.set(userId, tabs);
     }
-    return { epoch, revisions: { ...views(userId), preferences: preferences.get(userId)?.known ?? 0 } };
+    const revisions = views(userId);
+    tableWatermarks.set(socket, revisions.tables);
+    return { epoch, revisions: { ...revisions, preferences: preferences.get(userId)?.known ?? 0 } };
   }
 
   function preferenceClock(userId: string) {
@@ -109,10 +117,13 @@ export function createHall(epoch: string, now: () => number) {
         publish(userId, scope, views(userId)[scope]);
       }
     },
-    // shortcut: every viewer reads again on each change, group them per second above about 100 viewers.
+    // Advance on each change so a read started during a burst still gets its own watermark.
     invalidateTables() {
       tables++;
-      for (const userId of subscriptions.keys()) publish(userId, 'tables', views(userId).tables);
+      tableFlush ??= setTimeout(() => {
+        tableFlush = undefined;
+        for (const userId of subscriptions.keys()) publish(userId, 'tables', views(userId).tables);
+      }, 50).unref();
     },
   };
 }
