@@ -78,6 +78,9 @@ async function loginAndEnterLongRoom(page: Page) {
   await expect(leaveRoomButton(page)).toBeVisible();
 }
 
+const roomHeader = (page: Page) =>
+  page.locator('header').filter({ has: page.getByRole('heading', { name: LONG_TITLE, exact: true }) });
+
 async function assertPhoneMetadataLayout(
   page: Page,
   expectedWatcherText: string | null,
@@ -110,7 +113,7 @@ async function assertPhoneMetadataLayout(
   expect(moreBox!.x - (topicBox!.x + topicBox!.width)).toBeGreaterThanOrEqual(7.5);
 
   if (expectedWatcherText) {
-    const watcherEl = page.getByText(expectedWatcherText, { exact: true });
+    const watcherEl = roomHeader(page).getByText(expectedWatcherText, { exact: true });
     await expect(watcherEl).toBeVisible();
     const watcherBox = await watcherEl.boundingBox();
     expect(watcherBox, `${label}: watcher box`).not.toBeNull();
@@ -177,28 +180,28 @@ test.describe('Spec 081: Responsive room header', () => {
 
     // 1 watcher at 375x812 (reproduces Wave 3 finding)
     socket.emit('room:viewers', { roomId: 'room-1', count: 1 });
-    await assertPhoneMetadataLayout(page, '1 person is watching', '375 viewer 1 watcher');
+    await assertPhoneMetadataLayout(page, '1 watching', '375 viewer 1 watcher');
     await assertClean(page, '375 viewer 1 watcher');
 
     // Many watchers at 375x812
     socket.emit('room:viewers', { roomId: 'room-1', count: 12 });
-    await assertPhoneMetadataLayout(page, '12 people are watching', '375 viewer 12 watchers');
+    await assertPhoneMetadataLayout(page, '12 watching', '375 viewer 12 watchers');
     await assertClean(page, '375 viewer 12 watchers');
 
     // Zero watchers at 375x812
     socket.emit('room:viewers', { roomId: 'room-1', count: 0 });
-    await expect(page.getByText(/is watching|are watching/i)).toHaveCount(0);
+    await expect(roomHeader(page).getByText(/^\d+ watching$/)).toHaveCount(0);
     await assertPhoneMetadataLayout(page, null, '375 viewer 0 watchers');
     await assertClean(page, '375 viewer 0 watchers');
 
     // Resize to 320px narrow phone with 1 watcher and 12 watchers
     await page.setViewportSize({ width: 320, height: 667 });
     socket.emit('room:viewers', { roomId: 'room-1', count: 1 });
-    await assertPhoneMetadataLayout(page, '1 person is watching', '320 viewer 1 watcher');
+    await assertPhoneMetadataLayout(page, '1 watching', '320 viewer 1 watcher');
     await assertClean(page, '320 viewer 1 watcher');
 
     socket.emit('room:viewers', { roomId: 'room-1', count: 12 });
-    await assertPhoneMetadataLayout(page, '12 people are watching', '320 viewer 12 watchers');
+    await assertPhoneMetadataLayout(page, '12 watching', '320 viewer 12 watchers');
     await assertClean(page, '320 viewer 12 watchers');
   });
 
@@ -217,7 +220,7 @@ test.describe('Spec 081: Responsive room header', () => {
     await loginAndEnterLongRoom(page);
     socket.emit('room:viewers', { roomId: 'room-1', count: 5 });
 
-    await expect(page.getByText('5 people are watching', { exact: true })).toBeVisible();
+    await expect(roomHeader(page).getByText('5 watching', { exact: true })).toBeVisible();
     await expect(page.getByText(LONG_TOPIC, { exact: true })).toHaveAttribute('title', LONG_TOPIC);
 
     // Desktop header stays compact <= 136px
@@ -247,12 +250,12 @@ test.describe('Spec 081: Responsive room header', () => {
     // Resize to 1024x768: compact desktop header preserved
     await page.setViewportSize({ width: 1024, height: 768 });
     expect(await getHeaderHeight()).toBeLessThanOrEqual(136);
-    await expect(page.getByText('5 people are watching', { exact: true })).toBeVisible();
+    await expect(roomHeader(page).getByText('5 watching', { exact: true })).toBeVisible();
     await assertClean(page, '1024 host 5 watchers active timer');
 
     // Resize to 375x812: mobile layout with call controls, timer controls, and >=8px gap
     await page.setViewportSize({ width: 375, height: 812 });
-    await assertPhoneMetadataLayout(page, '5 people are watching', '375 host 5 watchers active timer');
+    await assertPhoneMetadataLayout(page, '5 watching', '375 host 5 watchers active timer');
     for (const btnName of [
       'Pause Pomodoro',
       'Cancel Pomodoro',

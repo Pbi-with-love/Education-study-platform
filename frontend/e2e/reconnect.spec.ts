@@ -118,8 +118,8 @@ test.describe('Spec 022: Room reconnect flows', () => {
 
     // Verify order in chat
     const bodies = await page
-      .locator('aside')
-      .last()
+      .getByRole('complementary')
+      .filter({ has: page.getByText('Live Chat', { exact: true }) })
       .evaluate((aside) => aside.textContent || '');
     const i0 = bodies.indexOf('Welcome to the graph sprint!');
     const i1 = bodies.indexOf('Message before drop');
