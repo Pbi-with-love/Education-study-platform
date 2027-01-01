@@ -205,9 +205,13 @@ test.describe('Spec 031c Review Round 1 fixes', () => {
         const roomTitle = page.getByRole('heading', { name: fixturePublicRoom.title, exact: true });
         const failures = await roomTitle.evaluate((title) => {
           const header = title.closest('header');
-          const controls = Array.from(document.querySelectorAll<HTMLButtonElement>('main button'));
-          const moreButton = controls.find((button) => button.textContent?.trim() === 'More');
-          if (!header || !moreButton?.parentElement) return ['Room controls not found'];
+          const main = title.closest('main, [role="main"]');
+          if (!header || !main) return ['Room header not found'];
+          const controls = Array.from(main.querySelectorAll<HTMLButtonElement>('button'));
+          const moreButton = controls.find(
+            (button) => button.getAttribute('aria-haspopup') === 'menu' && button.textContent?.trim() === 'More',
+          );
+          if (!moreButton?.parentElement) return ['Room controls not found'];
 
           const buttons = new Set([
             ...header.querySelectorAll<HTMLButtonElement>('button'),
