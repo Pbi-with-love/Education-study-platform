@@ -64,12 +64,16 @@ import { fixtureLobby, fixturePreview, fixturePublicRoom, fixtureUser } from '..
 
 const ROOM_ID = '11111111-1111-4111-8111-111111111111';
 const hallRoom = { ...fixturePublicRoom, id: ROOM_ID };
-const stamp = () => ({
-  epoch: 'e1',
-  revision: 1,
-  serverTime: new Date().toISOString(),
-  validUntil: new Date(Date.now() + 30_000).toISOString(),
-});
+const stamp = () => {
+  // The contract caps validity at 30 seconds from the same server timestamp.
+  const now = Date.now();
+  return {
+    epoch: 'e1',
+    revision: 1,
+    serverTime: new Date(now).toISOString(),
+    validUntil: new Date(now + 30_000).toISOString(),
+  };
+};
 
 const emit = fakeSocket.emit.getMockImplementation()!;
 fakeSocket.emit.mockImplementation((event: string, ...args: unknown[]) => {

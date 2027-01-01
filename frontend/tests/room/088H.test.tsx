@@ -1,3 +1,4 @@
+import type { RoomSeating } from '@nexus/contracts';
 import { act, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { expect, it, vi } from 'vitest';
@@ -35,7 +36,7 @@ it('tries loading the seated stage again only when 3D is pressed after a failed 
         seatRevision: 1,
         seats: [{
           userId: fixtureUser.id, seatId: 's01', connected: true,
-          look: { catalogVersion: 1, revision: 1, appearance: DEFAULT_APPEARANCE },
+          look: { catalogVersion: 1, revision: 1, appearance: DEFAULT_APPEARANCE as RoomSeating['seats'][number]['look']['appearance'] },
         }],
       },
     });
