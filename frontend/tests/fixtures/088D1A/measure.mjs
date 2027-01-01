@@ -56,7 +56,7 @@ function check(label, m, { sheet = false, large = false } = {}) {
       if (c.left < side - 12.5 || c.right > m.view.w - 11.5) fail.push(`side margin: ${c.name} ${c.left}-${c.right}`);
     }
     assert.ok(m.frame?.self, `${label}: own avatar not measured`);
-    const heads = m.frame.anchors.T1.heads;
+    const heads = m.frame.anchors.L1.heads;
     assert.ok(heads, `${label}: seated heads not measured`);
     // With 200% text the label may have no room at all; then it is hidden, and Preview is in the bottom bar.
     if (!m.tag && !large) fail.push('tag not shown');
@@ -71,7 +71,7 @@ function check(label, m, { sheet = false, large = false } = {}) {
     for (const [i, a] of m.bars.entries()) for (const b of m.bars.slice(i + 1)) if (hits(a, b) && !/Use list instead/.test(a.name + b.name)) fail.push(`bar controls overlap: ${a.name} / ${b.name}`);
   }
   const round = (b) => b && Object.fromEntries(Object.entries(b).map(([k, v]) => [k, typeof v === 'number' ? Math.round(v) : v]));
-  console.log(label, JSON.stringify({ tag: round(m.tag), self: round(m.frame?.self), heads: round(m.frame?.anchors.T1.heads), chips: m.chips.length }), fail.length ? `FAIL\n  ${fail.join('\n  ')}` : 'ok');
+  console.log(label, JSON.stringify({ tag: round(m.tag), self: round(m.frame?.self), heads: round(m.frame?.anchors.L1.heads), chips: m.chips.length }), fail.length ? `FAIL\n  ${fail.join('\n  ')}` : 'ok');
   return fail.length;
 }
 

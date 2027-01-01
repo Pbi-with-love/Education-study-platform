@@ -31,7 +31,7 @@ const SAMPLE_TABLES: HallTable[] = [
     state: 'focusing',
     online: 3,
     capacity: 6,
-    anchorId: 'T1',
+    anchorId: 'L1',
     seats: [
       { seatId: 's01', name: 'Lan' },
       { seatId: 's02', name: 'Minh' },
@@ -48,7 +48,7 @@ const SAMPLE_TABLES: HallTable[] = [
     state: 'open',
     online: 0,
     capacity: 10,
-    anchorId: 'T2',
+    anchorId: 'L2',
     seats: [],
     matches: true,
   },

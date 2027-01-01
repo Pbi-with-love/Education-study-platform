@@ -48,7 +48,7 @@ async function setup(page: Page) {
     visibility: 'public',
     tables: ROOMS.map((room, i) => ({
       roomId: room.id,
-      anchorId: (['T1', 'T2', 'T3'] as const)[i],
+      anchorId: (['L1', 'L2', 'L3'] as const)[i],
       seats: i === 0 ? [{ seatId: 's01', displayName: 'Lan' }] : [],
     })),
   });

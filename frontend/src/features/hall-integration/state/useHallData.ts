@@ -4,6 +4,7 @@ import {
   getHallFriends,
   getHallPreferences,
   getHallSeating,
+  HALL_MAP_VERSION,
   updateHallAppearance,
   updateHallVisibility,
 } from '../../../services/hallService';
@@ -44,6 +45,8 @@ export const useHallData: UseHallData = ({
   const connection = useLiveConnection();
 
   const [seatingMap, setSeatingMap] = useState<Map<string, TableSeatingEntry> | null>(null);
+  const unsupportedMap = useRef(false);
+  const [listOnly, setListOnly] = useState(false);
   const [seatingMissing, setSeatingMissing] = useState(false);
   const [friends, setFriends] = useState<HallFriends>(INITIAL_FRIENDS);
   const [prefs, setPrefs] = useState<HallPrefs>(INITIAL_PREFS);
@@ -217,11 +220,17 @@ export const useHallData: UseHallData = ({
 
   const fetchTables = useCallback(async () => {
     const ids = seatingRoomIdsRef.current;
-    if (ids.length === 0) return;
+    if (unsupportedMap.current || ids.length === 0) return;
     await readScope(
       'tables',
       (signal) => getHallSeating(ids, signal),
       (res) => {
+        if (res.mapVersion !== HALL_MAP_VERSION) {
+          unsupportedMap.current = true;
+          setListOnly(true);
+          setSeatingMap(null);
+          return;
+        }
         setSeatingMissing(false);
         setSeatingMap(
           new Map(
@@ -399,6 +408,8 @@ export const useHallData: UseHallData = ({
       voidScope('preferences');
       setSeatingMap(null);
       setSeatingMissing(false);
+      unsupportedMap.current = false;
+      setListOnly(false);
       setFriends(INITIAL_FRIENDS);
       setPrefs(INITIAL_PREFS);
       setPreview(IDLE_PREVIEW);
@@ -500,6 +511,7 @@ export const useHallData: UseHallData = ({
   );
 
   return {
+    listOnly,
     tables,
     friends,
     prefs,

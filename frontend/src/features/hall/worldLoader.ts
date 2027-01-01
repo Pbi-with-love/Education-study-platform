@@ -3,41 +3,24 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
 
-import { HALL_ASSET_PATHS, HALL_LIGHT } from './sampleLayout';
-import type { HallPlaces, Vec2 } from './types';
-
-const FAR_AT: Record<string, number> = {
-  Table_Chair: 6,
-  Table_6: 8,
-  Table_Lamp: 6,
-  Hall_Balustrade: 6.5,
-  Hall_Window: 8,
-  Hall_Shelf: 8,
-  Prop_Plant_A: 6,
-  Prop_Plant_B: 6,
-  Prop_Vine: 8,
-  Prop_Globe: 7,
-  Prop_BookRow_A: 7.5,
-  Prop_BookRow_B: 7.5,
-  Prop_BookRow_C: 7.5,
-};
-
-const CASTS_PATTERN = /^(Hall_SunBlock|Hall_Window|Table_(?!Nameplate)|Prop_Plant|Hall_Sign)/;
-const AMB_VEC3 = HALL_LIGHT.amb.map((v) => v.toFixed(3)).join(', ');
+import { createHallCrowd, type HallCrowd } from './crowdLoader';
+import { parseHallPlaces } from './places';
+import { HALL_ASSET_PATHS } from './sampleLayout';
+import type { HallLighting, HallPlaces, Vec2, Vec3 } from './types';
 
 let toneMappingPatched = false;
 
 /**
  * Patches Three.js CustomToneMapping once to match the approved neutral + desaturated look.
  */
-export function ensureCustomToneMapping(): void {
+export function ensureCustomToneMapping(saturation: number): void {
   if (toneMappingPatched) return;
   const target = 'vec3 CustomToneMapping( vec3 color ) { return color; }';
   if (THREE.ShaderChunk.tonemapping_pars_fragment.includes(target)) {
     THREE.ShaderChunk.tonemapping_pars_fragment =
       THREE.ShaderChunk.tonemapping_pars_fragment.replace(
         target,
-        `vec3 CustomToneMapping( vec3 color ) { color = NeutralToneMapping( color ); return mix( vec3( dot( color, vec3( .2126, .7152, .0722 ) ) ), color, ${HALL_LIGHT.sat.toFixed(2)} ); }`,
+        `vec3 CustomToneMapping( vec3 color ) { color = NeutralToneMapping( color ); return mix( vec3( dot( color, vec3( .2126, .7152, .0722 ) ) ), color, ${saturation.toFixed(3)} ); }`,
       );
   }
   toneMappingPatched = true;
@@ -46,8 +29,9 @@ export function ensureCustomToneMapping(): void {
 /**
  * Wraps a shared material with baked probe irradiance scaling and optional avatar rim lighting.
  */
-export function createProbedMaterial(mat: THREE.Material, rim = 0): THREE.Material {
+export function createProbedMaterial(mat: THREE.Material, amb: Vec3 | undefined, rim = 0): THREE.Material {
   const cloned = mat.clone();
+  const ambient = amb?.map((v) => v.toFixed(3)).join(', ') ?? '1.0';
   const probeUniform = { value: new THREE.Vector3(1, 1, 1) };
   cloned.userData.probe = probeUniform;
   cloned.onBeforeCompile = (shader) => {
@@ -65,7 +49,7 @@ export function createProbedMaterial(mat: THREE.Material, rim = 0): THREE.Materi
       .replace('#include <common>', '#include <common>\nvarying vec3 vProbe;')
       .replace(
         '#include <lights_fragment_maps>',
-        `#include <lights_fragment_maps>\nirradiance *= vProbe * vec3(${AMB_VEC3}); radiance *= vProbe${rim ? ' * (gl_FrontFacing ? 1. : 1. - .75 * vCloth)' : ''};`,
+        `#include <lights_fragment_maps>\nirradiance *= vProbe * vec3(${ambient}); radiance *= vProbe${rim ? ' * (gl_FrontFacing ? 1. : 1. - .75 * vCloth)' : ''};`,
       );
     if (rim) {
       shader.vertexShader = shader.vertexShader
@@ -83,7 +67,7 @@ export function createProbedMaterial(mat: THREE.Material, rim = 0): THREE.Materi
         );
     }
   };
-  cloned.customProgramCacheKey = () => `probed${rim}`;
+  cloned.customProgramCacheKey = () => `probed${rim}:${ambient}`;
   return cloned;
 }
 
@@ -91,21 +75,23 @@ function createLitShellMaterial(
   mat: THREE.Material,
   lightMap: THREE.Texture,
   envMap: THREE.Texture,
+  light: HallLighting,
   sheen: number,
 ): THREE.Material {
   const cloned = mat.clone();
+  const ambient = light.amb.map((v) => v.toFixed(3)).join(', ');
   if (cloned instanceof THREE.MeshStandardMaterial) {
     cloned.lightMap = lightMap;
-    cloned.lightMapIntensity = HALL_LIGHT.lmScale * Math.PI;
+    cloned.lightMapIntensity = light.lmScale * Math.PI;
     cloned.envMap = envMap;
   }
   cloned.onBeforeCompile = (shader) => {
     shader.fragmentShader = shader.fragmentShader.replace(
       '#include <lights_fragment_maps>',
-      `#include <lights_fragment_maps>\nirradiance = lightMapIrradiance * vec3(${AMB_VEC3}); radiance *= ${sheen.toFixed(2)} * clamp(dot(lightMapIrradiance, vec3(.33)) / 3.0, 0.0, 1.0);`,
+      `#include <lights_fragment_maps>\nirradiance = lightMapIrradiance * vec3(${ambient}); radiance *= ${sheen.toFixed(2)} * clamp(dot(lightMapIrradiance, vec3(.33)) / 3.0, 0.0, 1.0);`,
     );
   };
-  cloned.customProgramCacheKey = () => `lit${sheen}`;
+  cloned.customProgramCacheKey = () => `lit${sheen}:${ambient}`;
   return cloned;
 }
 
@@ -115,7 +101,9 @@ class PlacedInstancedSet {
   readonly count: number;
   readonly farAt: number;
   readonly matrices: THREE.Matrix4[];
-  readonly farMatrices?: THREE.Matrix4[];
+  readonly transforms: THREE.Matrix4[][];
+  readonly tinyAt: number;
+  readonly shadowLevels: THREE.InstancedMesh[] = [];
   readonly spheres: THREE.Sphere[];
   readonly probes: Float32Array;
   readonly levels: THREE.InstancedMesh[];
@@ -126,9 +114,12 @@ class PlacedInstancedSet {
     list: THREE.Mesh[],
     mat: THREE.Material,
     casts: boolean,
+    farAt: number,
+    tinyAt: number,
     avg: readonly [number, number, number],
     refMesh: THREE.Mesh | undefined,
     farMesh: THREE.Mesh | undefined,
+    tinyMesh: THREE.Mesh | undefined,
     root: THREE.Group,
     disposables: { geometries: THREE.BufferGeometry[]; materials: THREE.Material[] },
   ) {
@@ -139,14 +130,16 @@ class PlacedInstancedSet {
     this.name = name;
     this.casts = casts;
     this.count = n;
-    this.farAt = farMesh ? (FAR_AT[name] ?? 8) : Infinity;
+    this.farAt = farMesh && refMesh ? farAt : Infinity;
+    this.tinyAt = tinyMesh && farMesh && refMesh ? tinyAt : Infinity;
     this.matrices = list.map((o) => o.matrixWorld.clone());
     this.spheres = this.matrices.map((m) => (baseGeom.boundingSphere ?? new THREE.Sphere()).clone().applyMatrix4(m));
 
-    if (farMesh && refMesh) {
-      const offset = refMesh.matrixWorld.clone().invert().multiply(farMesh.matrixWorld);
-      this.farMatrices = this.matrices.map((m) => m.clone().multiply(offset));
-    }
+    const levels = refMesh && farMesh ? [farMesh, ...(tinyMesh ? [tinyMesh] : [])] : [];
+    this.transforms = [this.matrices, ...levels.map((level) => {
+      const offset = refMesh!.matrixWorld.clone().invert().multiply(level.matrixWorld);
+      return this.matrices.map((matrix) => matrix.clone().multiply(offset));
+    })];
 
     this.probes = new Float32Array(n * 3);
     list.forEach((o, i) => {
@@ -156,9 +149,7 @@ class PlacedInstancedSet {
       }
     });
 
-    const levelGeoms = [baseGeom, farMesh?.geometry].filter(
-      (geo): geo is THREE.BufferGeometry => Boolean(geo),
-    );
+    const levelGeoms = [baseGeom, ...levels.map((level) => level.geometry)];
     const receivesShadow = mat instanceof THREE.MeshStandardMaterial;
 
     this.levels = levelGeoms.map((geo, levelIdx) => {
@@ -169,8 +160,8 @@ class PlacedInstancedSet {
         new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3),
       );
       const mesh = new THREE.InstancedMesh(clonedGeo, mat, n);
-      mesh.name = `${name}${levelIdx ? '_Far' : ''}`;
-      mesh.castShadow = casts;
+      mesh.name = `${name}${['', '_Far', '_Tiny'][levelIdx]}`;
+      mesh.castShadow = false;
       mesh.receiveShadow = receivesShadow;
       mesh.frustumCulled = false;
       mesh.matrixAutoUpdate = false;
@@ -184,29 +175,41 @@ class PlacedInstancedSet {
         mesh.customDepthMaterial = depthMat;
         disposables.materials.push(depthMat);
       }
+      if (casts && levelIdx < 2) {
+        const shadow = new THREE.InstancedMesh(clonedGeo, mat, n);
+        shadow.name = `${mesh.name}_Shadow`;
+        shadow.layers.set(1);
+        shadow.frustumCulled = false;
+        shadow.castShadow = true;
+        shadow.customDepthMaterial = mesh.customDepthMaterial;
+        this.transforms[levelIdx].forEach((matrix, i) => shadow.setMatrixAt(i, matrix));
+        root.add(shadow);
+        this.shadowLevels.push(shadow);
+      }
       root.add(mesh);
       return mesh;
     });
   }
 
   cull(frustum: THREE.Frustum, eye: THREE.Vector3, detail: number): void {
-    const counts = [0, 0];
-    const testSphere = new THREE.Sphere();
+    const counts = [0, 0, 0];
+    const phone = detail < 0.5;
+    const shadowLevel = phone && this.shadowLevels.length > 1 ? 1 : 0;
+    this.shadowLevels.forEach((mesh, i) => { mesh.visible = i === shadowLevel; });
+    const dropDistance = /^Prop_(Mug|Book(?!Row)|Laptop|Notebook|Herb|Carafe|Cup|Cake|Koi)/.test(this.name)
+      ? (phone ? 9.3 : 15) : Infinity;
 
     for (let i = 0; i < this.count; i++) {
       if (this.hidden?.has(i)) continue;
-      testSphere.copy(this.spheres[i]);
-      if (this.casts) testSphere.radius += 2.2;
-      if (!frustum.intersectsSphere(testSphere)) continue;
+      const bounds = this.spheres[i];
+      const distance = eye.distanceTo(bounds.center);
+      if (!frustum.intersectsSphere(bounds) || distance > dropDistance) continue;
 
-      const useFar =
-        this.farMatrices &&
-        this.levels.length > 1 &&
-        eye.distanceTo(this.spheres[i].center) - this.spheres[i].radius * 0.5 > this.farAt * detail;
-      const levelIdx = useFar ? 1 : 0;
+      const edge = distance - bounds.radius * 0.5;
+      const levelIdx = edge > this.tinyAt * detail ? 2 : edge > this.farAt * detail ? 1 : 0;
       const mesh = this.levels[levelIdx];
       const slot = counts[levelIdx]++;
-      mesh.setMatrixAt(slot, useFar && this.farMatrices ? this.farMatrices[i] : this.matrices[i]);
+      mesh.setMatrixAt(slot, this.transforms[levelIdx][i]);
 
       const attr = mesh.geometry.attributes.aProbe as THREE.InstancedBufferAttribute;
       const arr = attr.array as Float32Array;
@@ -231,8 +234,11 @@ export interface LoadedHallWorld {
   env: THREE.Texture;
   places: HallPlaces;
   palette: THREE.Material;
+  crowd?: HallCrowd;
   probeAt(x: number, z: number, h?: number, out?: THREE.Vector3): THREE.Vector3;
   cull(camera: THREE.Camera, detail?: number): void;
+  setLiveShadow(mesh: THREE.Mesh | null): void;
+  refreshShadows(): void;
   hidePlants(list: readonly Vec2[]): void;
   dispose(): void;
 }
@@ -260,7 +266,7 @@ function disposeObjectSubtree(root: THREE.Object3D): void {
 
 function nameOfObject(obj: THREE.Object3D): string {
   const parentName = obj.parent?.name ?? '';
-  const raw = /^(Hall|Prop|Table)_/.test(parentName) ? parentName : obj.name;
+  const raw = /^(Hall|Prop|Table|Plant|Place)_/.test(parentName) ? parentName : obj.name;
   return raw.replace(/\d{3}$/, '');
 }
 
@@ -277,24 +283,33 @@ export async function loadHallWorld(
   const texLoader = new THREE.TextureLoader();
   const hdrLoader = new HDRLoader();
 
-  const [gltf, lightMap, hdr, places] = await Promise.all([
+  const response = await fetch(baseUrl + HALL_ASSET_PATHS.probes, { signal });
+  if (!response.ok) throw new Error(`Failed to fetch hall probes (${response.status})`);
+  const places = parseHallPlaces(await response.json());
+  const light = places.light;
+  const castPattern = new RegExp(`^(?:${places.casts})`);
+  const [gltf, lightMap, hdr, crowdFile, crowdPalette] = await Promise.all([
     gltfLoader.loadAsync(baseUrl + HALL_ASSET_PATHS.hall),
     texLoader.loadAsync(baseUrl + HALL_ASSET_PATHS.lightmap),
     hdrLoader.loadAsync(baseUrl + HALL_ASSET_PATHS.env),
-    fetch(baseUrl + HALL_ASSET_PATHS.probes, { signal }).then(async (res) => {
-      if (!res.ok) {
-        throw new Error(`Failed to fetch hall probes (${res.status})`);
-      }
-      return (await res.json()) as HallPlaces;
-    }),
+    places.crowd ? gltfLoader.loadAsync(baseUrl + 'crowd.glb') : undefined,
+    places.crowd ? fetch(baseUrl + HALL_ASSET_PATHS.palette, { signal }).then(async (res) => {
+      if (!res.ok) throw new Error(`Failed to fetch crowd palette (${res.status})`);
+      return (await res.json()) as Record<string, number>;
+    }) : undefined,
   ]);
 
   if (signal?.aborted) {
     lightMap.dispose();
     hdr.dispose();
     disposeObjectSubtree(gltf.scene);
+    if (crowdFile) disposeObjectSubtree(crowdFile.scene);
     throw new DOMException('Aborted', 'AbortError');
   }
+
+  ensureCustomToneMapping(light.sat);
+  renderer.toneMapping = THREE.CustomToneMapping;
+  renderer.toneMappingExposure = light.exposure;
 
   lightMap.flipY = false;
   lightMap.colorSpace = THREE.SRGBColorSpace;
@@ -345,16 +360,16 @@ export async function loadHallWorld(
       if (orig.name === 'Nexus_Garden') {
         created = new THREE.MeshBasicMaterial({
           map: orig.emissiveMap,
-          color: new THREE.Color(1, 0.88, 0.74).multiplyScalar(HALL_LIGHT.garden),
+          color: new THREE.Color(1, 0.88, 0.74).multiplyScalar(light.garden),
         });
       } else if (orig.name === 'Nexus_Glow') {
         created = new THREE.MeshBasicMaterial({
-          color: new THREE.Color(...HALL_LIGHT.glow),
+          color: new THREE.Color(...light.glow),
         });
       } else if (isShell) {
-        created = createLitShellMaterial(orig, lightMap, env, orig.name === 'Nexus_Carpet' ? 0 : 0.55);
+        created = createLitShellMaterial(orig, lightMap, env, light, orig.name === 'Nexus_Carpet' ? 0 : light.sheen);
       } else {
-        const probedMat = createProbedMaterial(orig);
+        const probedMat = createProbedMaterial(orig, light.amb);
         if (probedMat instanceof THREE.MeshStandardMaterial) {
           probedMat.envMap = env;
         }
@@ -362,10 +377,10 @@ export async function loadHallWorld(
       }
     } else if (orig.name === 'Nexus_Glow') {
       created = new THREE.MeshBasicMaterial({
-        color: new THREE.Color(...HALL_LIGHT.glow),
+        color: new THREE.Color(...light.glow),
       });
     } else {
-      created = createProbedMaterial(orig);
+      created = createProbedMaterial(orig, light.amb);
     }
 
     mats[key] = created;
@@ -385,7 +400,7 @@ export async function loadHallWorld(
     const mat = Array.isArray(obj.material) ? obj.material[0] : obj.material;
     if (!mat) return;
     const name = nameOfObject(obj);
-    if (/_(Far|Ref)$/.test(name)) {
+    if (/_(Far|Tiny|Ref)$/.test(name)) {
       refs.set(name + mat.name, obj);
     } else {
       const k = obj.geometry.uuid;
@@ -401,7 +416,7 @@ export async function loadHallWorld(
     if (!origMat) continue;
     const name = nameOfObject(first);
     const glow = origMat.name === 'Nexus_Glow';
-    const casts = CASTS_PATTERN.test(name) && !glow;
+    const casts = castPattern.test(name) && !glow;
 
     if (name === 'Hall_SunBlock') {
       const sunBlockMat = new THREE.MeshBasicMaterial({
@@ -436,9 +451,12 @@ export async function loadHallWorld(
           list,
           matFor(origMat, false),
           casts,
+          places.farAt[name] ?? 8,
+          places.tinyAt?.[name] ?? 16,
           avg,
           refs.get(`${name}_Ref${origMat.name}`),
           refs.get(`${name}_Far${origMat.name}`),
+          refs.get(`${name}_Tiny${origMat.name}`),
           root,
           disposables,
         ),
@@ -448,31 +466,69 @@ export async function loadHallWorld(
 
   scene.add(root);
 
-  const sun = new THREE.DirectionalLight(
-    new THREE.Color(...HALL_LIGHT.sunColor),
-    HALL_LIGHT.sun,
-  );
-  const sunDir = new THREE.Vector3(...HALL_LIGHT.dir).normalize();
-  sun.target.position.set(-1, 0, 0);
-  sun.position.copy(sun.target.position).addScaledVector(sunDir, -20);
-  sun.castShadow = true;
-  sun.shadow.mapSize.set(2048, 2048);
-  sun.shadow.camera.left = -12;
-  sun.shadow.camera.right = 12;
-  sun.shadow.camera.top = 7;
-  sun.shadow.camera.bottom = -7;
-  sun.shadow.camera.near = 1;
-  sun.shadow.camera.far = 40;
-  sun.shadow.bias = -0.0007;
-  sun.shadow.normalBias = 0.03;
-  sun.shadow.radius = 1.6;
-  scene.add(sun, sun.target);
+  const sunDir = new THREE.Vector3(...light.dir).normalize();
+  const [left, right, top, bottom] = light.shadow;
+  const makeSun = (power: number, size: number) => {
+    const source = new THREE.DirectionalLight(new THREE.Color(...light.sunColor), power);
+    source.target.position.set(...light.target);
+    source.position.copy(source.target.position).addScaledVector(sunDir, -24);
+    source.castShadow = true;
+    source.shadow.mapSize.set(size, size);
+    Object.assign(source.shadow.camera, { left, right, top, bottom, near: 1, far: 52 });
+    source.shadow.camera.updateProjectionMatrix();
+    source.shadow.bias = -0.0007;
+    source.shadow.normalBias = 0.03;
+    source.shadow.radius = 1.6;
+    scene.add(source, source.target);
+    return source;
+  };
+  const sun = makeSun(light.sun, 2048);
+  sun.shadow.camera.layers.set(1);
+  root.traverse((object) => { if (!object.name.endsWith('_Shadow')) object.layers.enable(1); });
+  sun.shadow.autoUpdate = false;
+  sun.shadow.needsUpdate = true;
+
+  let liveSun: THREE.DirectionalLight | undefined;
+  let liveMesh: THREE.Mesh | undefined;
+  const liveTarget = new THREE.Vector3();
+  const setLiveShadow = (mesh: THREE.Mesh | null): void => {
+    if (mesh === liveMesh) return;
+    if (!mesh) {
+      liveMesh?.layers.disable(2);
+      liveMesh = undefined;
+      if (liveSun) liveSun.visible = false;
+      sun.intensity = light.sun;
+      return;
+    }
+    // Layer zero stays visible to the scene camera. The two shadow cameras
+    // use separate layers so the live shadow never redraws seated people.
+    if (!liveSun) {
+      liveSun = makeSun(light.sun * 0.3, 1024);
+      liveSun.shadow.camera.layers.set(2);
+      Object.assign(liveSun.shadow.camera, { left: -3.2, right: 3.2, top: 3.2, bottom: -3.2 });
+      liveSun.shadow.camera.updateProjectionMatrix();
+    }
+    liveSun.visible = true;
+    sun.intensity = light.sun * 0.7;
+    liveMesh?.layers.disable(2);
+    liveMesh = mesh;
+    mesh.layers.disable(1);
+    mesh.layers.enable(2);
+    mesh.castShadow = true;
+  };
+
+  const refreshShadows = () => { sun.shadow.needsUpdate = true; };
 
   const frustum = new THREE.Frustum();
   const pvMatrix = new THREE.Matrix4();
   const lastSeenMatrix = new THREE.Matrix4();
 
   const cull = (camera: THREE.Camera, detail = 1): void => {
+    if (liveSun && liveMesh) {
+      liveMesh.getWorldPosition(liveTarget);
+      liveSun.target.position.copy(liveTarget);
+      liveSun.position.copy(liveTarget).addScaledVector(sunDir, -24);
+    }
     camera.updateMatrixWorld();
     pvMatrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     if (pvMatrix.equals(lastSeenMatrix)) return;
@@ -485,7 +541,7 @@ export async function loadHallWorld(
 
   const hidePlants = (list: readonly Vec2[]): void => {
     for (const s of sets) {
-      if (/^Prop_Plant/.test(s.name)) {
+      if (/^(?:Prop_Plant|Plant_)/.test(s.name)) {
         const hiddenIndices: number[] = [];
         s.spheres.forEach((sphere, idx) => {
           if (list.some(([x, y]) => Math.hypot(sphere.center.x - x, sphere.center.z + y) < 0.5)) {
@@ -526,12 +582,22 @@ export async function loadHallWorld(
     Object.values(mats)[0] ??
     new THREE.MeshStandardMaterial();
 
+  const crowd = crowdFile && crowdPalette
+    ? createHallCrowd(
+      crowdFile, createProbedMaterial(palette, light.amb), crowdPalette, probeAt,
+      Object.values(places.seats).reduce((total, seats) => total + seats.length, 0),
+    ) : undefined;
+  if (crowd) scene.add(crowd.root);
+
   const dispose = (): void => {
     root.removeFromParent();
-    sun.removeFromParent();
-    sun.target.removeFromParent();
-    sun.shadow.map?.dispose();
-    sun.dispose();
+    crowd?.dispose();
+    for (const set of sets) for (const mesh of [...set.levels, ...set.shadowLevels]) mesh.dispose();
+    for (const source of [sun, liveSun]) {
+      source?.removeFromParent();
+      source?.target.removeFromParent();
+      source?.dispose();
+    }
     for (const g of disposables.geometries) g.dispose();
     for (const m of disposables.materials) m.dispose();
     disposeObjectSubtree(gltf.scene);
@@ -545,9 +611,12 @@ export async function loadHallWorld(
     env,
     places,
     palette,
+    crowd,
     probeAt,
     cull,
     hidePlants,
+    setLiveShadow,
+    refreshShadows,
     dispose,
   };
 }

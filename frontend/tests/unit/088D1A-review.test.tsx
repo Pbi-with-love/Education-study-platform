@@ -1,3 +1,4 @@
+import probes from '../fixtures/096/probes.json';
 import React from 'react';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -53,7 +54,7 @@ const LOOK: AvatarAppearance = {
 const table = (n: number, over: Partial<HallTable> = {}): HallTable => ({
   roomId: `${n}${n}${n}${n}${n}${n}${n}${n}-1111-4111-8111-111111111111`,
   title: `Table ${n}`, topic: 'Algorithms', description: null, hostName: 'Lan', state: 'open',
-  online: 0, capacity: 6, anchorId: `T${n}` as HallTable['anchorId'], seats: [], matches: true, ...over,
+  online: 0, capacity: 6, anchorId: `L${n}` as HallTable['anchorId'], seats: [], matches: true, ...over,
 });
 
 function makeProps(over: Partial<HallStageProps> = {}): HallStageProps {
@@ -145,7 +146,7 @@ describe('088D1A review: table tap and focus', () => {
     const { rerender } = render(<HallStage {...makeProps(stale)} />);
     rerender(<HallStage {...makeProps(current)} />);
 
-    act(() => scene.tablePick!('T2'));
+    act(() => scene.tablePick!('L2'));
 
     expect(current.onOpenRoom).toHaveBeenCalledWith(table(2).roomId);
     expect(current.onPanel).toHaveBeenCalledWith('preview');
@@ -164,9 +165,9 @@ describe('088D1A review: table tap and focus', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
 
     stage.focus();
-    if (how === 'tap') act(() => scene.tablePick!('T1'));
+    if (how === 'tap') act(() => scene.tablePick!('L1'));
     else {
-      act(() => scene.nearest!('T1'));
+      act(() => scene.nearest!('L1'));
       fireEvent.keyDown(stage, { key: 'e' });
     }
     await user.click(await screen.findByRole('button', { name: 'Close' }));
@@ -298,11 +299,12 @@ async function startRuntime() {
   vi.doMock('../../src/features/hall/worldLoader', () => ({
     ensureCustomToneMapping: () => {},
     loadHallWorld: async () => ({
-      places: {
+      places: { ...probes,
         lamps: [], sign: [], plants: [], props: {}, grid: [1, 1, 1, 0, 0, 1], v: [1, 1, 1],
-        // T1 is at the spawn, T8 far down the hall.
-        tables: { T1: [0, -6], T8: [0, 30] },
-        seats: { T1: [seat(0, -6), seat(1, -6)], T8: [seat(0, 30)] },
+        // L1 is at the spawn, L8 far down the hall.
+        tables: { L1: [0, -6], L8: [0, 30] },
+        solids: [[0, -6, 1.24, 0.6], [0, 30, 1.24, 0.6]],
+        seats: { L1: [seat(0, -6), seat(1, -6)], L8: [seat(0, 30)] },
       },
       probeAt: () => ({}), cull: () => {}, hidePlants: () => {}, dispose: () => {},
     }),
@@ -344,9 +346,9 @@ describe('088D1A review: seated people', () => {
     }
   });
 
-  const a = { anchorId: 'T1', chair: 0 };
-  const b = { anchorId: 'T1', chair: 1 };
-  const far = { anchorId: 'T8', chair: 0 };
+  const a = { anchorId: 'L1', chair: 0 };
+  const b = { anchorId: 'L1', chair: 1 };
+  const far = { anchorId: 'L8', chair: 0 };
 
   it('keeps unchanged seats, builds only new ones and disposes the ones that left, skeleton included', async () => {
     const { runtime, seated } = await startRuntime();

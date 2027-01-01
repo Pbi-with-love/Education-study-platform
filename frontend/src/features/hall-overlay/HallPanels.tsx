@@ -1,3 +1,4 @@
+import { SeatOverflow } from '../hall/SeatOverflow';
 import * as React from 'react';
 import { Check, Plus } from 'lucide-react';
 import { Button } from '../../components/ui/button';
@@ -39,6 +40,7 @@ interface HallPanelsProps {
   isDesktop: boolean;
   preview: HallPreviewState;
   previewModel: HallPreviewModel;
+  previewOverflow?: number;
   actionState: HallActionState;
   entryControls?: HallEntryControls;
   currentSession: HallCurrentSession | null;
@@ -102,6 +104,7 @@ export const HallPanels: React.FC<HallPanelsProps> = ({
   isDesktop,
   preview,
   previewModel,
+  previewOverflow = 0,
   actionState,
   entryControls,
   currentSession,
@@ -196,6 +199,7 @@ export const HallPanels: React.FC<HallPanelsProps> = ({
           <PreviewPanelBody
             preview={preview}
             previewModel={previewModel}
+            previewOverflow={previewOverflow}
             actionState={actionState}
             entryControls={entryControls}
             currentSession={currentSession}
@@ -592,6 +596,7 @@ export const HallPanels: React.FC<HallPanelsProps> = ({
 interface PreviewPanelBodyProps {
   preview: HallPreviewState;
   previewModel: HallPreviewModel;
+  previewOverflow?: number;
   actionState: HallActionState;
   entryControls?: HallEntryControls;
   currentSession: HallCurrentSession | null;
@@ -609,6 +614,7 @@ interface PreviewPanelBodyProps {
 const PreviewPanelBody: React.FC<PreviewPanelBodyProps> = ({
   preview,
   previewModel,
+  previewOverflow = 0,
   actionState,
   entryControls,
   currentSession,
@@ -724,6 +730,7 @@ const PreviewPanelBody: React.FC<PreviewPanelBodyProps> = ({
           <dt className="text-fg-muted">People</dt>
           <dd className="font-bold text-fg tabular-nums text-right">
             {formatOccupancy(data.onlineCount, data.maxCapacity)}
+            {previewOverflow > 0 && <span className="ml-2"><SeatOverflow count={previewOverflow} /></span>}
           </dd>
         </div>
         <div className="flex items-center justify-between gap-4 py-3 text-sm">

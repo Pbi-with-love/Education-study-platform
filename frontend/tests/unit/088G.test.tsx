@@ -1,3 +1,4 @@
+import probes from '../fixtures/096/probes.json';
 import React from 'react';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -17,8 +18,8 @@ const world = vi.hoisted(() => ({
   ring: null as import('three').Object3D | null,
 }));
 
-// T1 is far ahead of the spawn, T3 is right beside it.
-const TABLES = { T1: [0, 0], T3: [0, -5] } as Record<string, [number, number]>;
+// L1 is far ahead of the spawn, L3 is right beside it.
+const TABLES = { L1: [0, 0], L3: [0, -5] } as Record<string, [number, number]>;
 
 vi.mock('three', async () => {
   const actual = await vi.importActual<typeof import('three')>('three');
@@ -46,7 +47,7 @@ vi.mock('three', async () => {
 vi.mock('../../src/features/hall/worldLoader', () => ({
   ensureCustomToneMapping: () => {},
   loadHallWorld: async () => ({
-    places: { lamps: [], sign: [], plants: [], props: {}, grid: [1, 1, 1, 0, 0, 1], v: [1, 1, 1], tables: TABLES, seats: {} },
+    places: { ...probes, lamps: [], sign: [], plants: [], props: {}, grid: [1, 1, 1, 0, 0, 1], v: [1, 1, 1], tables: TABLES, seats: {}, solids: [[0, 0, 1.24, 0.6], [0, 0, 1, 1], [0, -5, 1.24, 0.6], [0, -5, 1, 1]] },
     probeAt: () => ({}),
     cull: () => {},
     hidePlants: () => {},
@@ -108,7 +109,7 @@ const LOOK: AvatarAppearance = {
 const table = (n: number, over: Partial<HallTable> = {}): HallTable => ({
   roomId: `${n}${n}${n}${n}${n}${n}${n}${n}-1111-4111-8111-111111111111`,
   title: `Table ${n}`, topic: 'Algorithms', description: null, hostName: 'Lan', state: 'open',
-  online: 0, capacity: 6, anchorId: `T${n}` as HallTable['anchorId'], seats: [], matches: true, ...over,
+  online: 0, capacity: 6, anchorId: `L${n}` as HallTable['anchorId'], seats: [], matches: true, ...over,
 });
 
 const spies = { onPanel: vi.fn(), onSit: vi.fn(), onOpenRoom: vi.fn() };
@@ -207,7 +208,7 @@ function tapAt(x: number, y: number, z: number) {
   fireEvent.pointerUp(canvas(), at);
 }
 
-const tapTable = (id: 'T1' | 'T3') => tapAt(TABLES[id][0], TABLES[id][1], 0.8);
+const tapTable = (id: 'L1' | 'L3') => tapAt(TABLES[id][0], TABLES[id][1], 0.8);
 
 /** Long enough for any walk in this hall. */
 const finish = () => tick(300);
@@ -215,7 +216,7 @@ const finish = () => tick(300);
 describe('088G: a tapped table is walked to, then previewed', () => {
   it('opens one Preview only on arrival, beside the table, without sitting', async () => {
     await mount();
-    tapTable('T1');
+    tapTable('L1');
     expect(world.goals).toHaveLength(1);
     expect(panels()).toBe(0);
     tick(5);
@@ -228,7 +229,7 @@ describe('088G: a tapped table is walked to, then previewed', () => {
     expect(panels()).toBe(1);
     expect(spies.onOpenRoom).toHaveBeenLastCalledWith(table(1).roomId);
     expect(spies.onSit).not.toHaveBeenCalled();
-    // The nearest point beside T1 from the spawn is on its near side.
+    // The nearest point beside L1 from the spawn is on its near side.
     expect(self().x).toBeCloseTo(0, 1);
     expect(-self().z).toBeCloseTo(-1.35, 1);
     await waitFor(() => expect(screen.getByRole('dialog').contains(document.activeElement)).toBe(true));
@@ -236,7 +237,7 @@ describe('088G: a tapped table is walked to, then previewed', () => {
 
   it('opens at once when already beside the table', async () => {
     await mount();
-    tapTable('T3');
+    tapTable('L3');
     expect(panels()).toBe(1);
     expect(world.goals).toHaveLength(0);
   });
@@ -244,14 +245,14 @@ describe('088G: a tapped table is walked to, then previewed', () => {
   it('opens at once when there is no route', async () => {
     await mount();
     world.noRoute = true;
-    tapTable('T1');
+    tapTable('L1');
     expect(panels()).toBe(1);
   });
 
   it('opens at once with reduced motion', async () => {
     reduce = true;
     await mount();
-    tapTable('T1');
+    tapTable('L1');
     expect(panels()).toBe(1);
     expect(world.goals).toHaveLength(0);
   });
@@ -264,7 +265,7 @@ describe('088G: a tapped table is walked to, then previewed', () => {
     ['context loss', () => fireEvent(canvas(), new Event('webglcontextlost', { cancelable: true }))],
   ])('is cancelled by %s', async (_name, cancel) => {
     await mount();
-    tapTable('T1');
+    tapTable('L1');
     tick(3);
     act(() => {
       cancel();
@@ -277,7 +278,7 @@ describe('088G: a tapped table is walked to, then previewed', () => {
   it('is cancelled by the joystick', async () => {
     desktop = false;
     await mount();
-    tapTable('T1');
+    tapTable('L1');
     tick(3);
     const joystick = screen.getByRole('application', { name: /Movement joystick/ });
     fireEvent.pointerDown(joystick, { pointerId: 2, clientX: 30, clientY: 0 });
@@ -289,7 +290,7 @@ describe('088G: a tapped table is walked to, then previewed', () => {
 
   it('is cancelled by opening another panel', async () => {
     await mount();
-    tapTable('T1');
+    tapTable('L1');
     tick(3);
     await userEvent.setup().click(screen.getByRole('button', { name: 'Friends' }));
     finish();
@@ -298,9 +299,9 @@ describe('088G: a tapped table is walked to, then previewed', () => {
 
   it('is replaced by a tap on another table', async () => {
     await mount();
-    tapTable('T1');
+    tapTable('L1');
     tick(3);
-    tapTable('T3');
+    tapTable('L3');
     finish();
     expect(panels()).toBe(1);
     expect(spies.onOpenRoom).toHaveBeenCalledTimes(1);
@@ -309,7 +310,7 @@ describe('088G: a tapped table is walked to, then previewed', () => {
 
   it('is cancelled by leaving the hall', async () => {
     const view = await mount();
-    tapTable('T1');
+    tapTable('L1');
     tick(3);
     const loop = world.loop!;
     view.unmount();
@@ -322,7 +323,7 @@ describe('088G: a tapped table is walked to, then previewed', () => {
 
   it('opens nothing when the room is gone on arrival', async () => {
     const view = await mount();
-    tapTable('T1');
+    tapTable('L1');
     tick(3);
     view.rerender(<Host tables={[table(3)]} />);
     finish();
@@ -332,7 +333,7 @@ describe('088G: a tapped table is walked to, then previewed', () => {
 
   it('does nothing for a table without a room', async () => {
     await mount({ tables: [table(3)] });
-    tapTable('T1');
+    tapTable('L1');
     finish();
     expect(world.goals).toHaveLength(0);
     expect(panels()).toBe(0);

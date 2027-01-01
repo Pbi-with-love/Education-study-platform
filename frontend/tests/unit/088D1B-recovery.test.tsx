@@ -148,7 +148,7 @@ function routes(over: { seating?: () => unknown; friendsRev?: number; prefs404?:
 function seatingOk(epoch: string) {
   return {
     status: 200,
-    body: { ok: true, stamp: makeStamp(epoch, 1, Date.now()), mapVersion: 1, tables: [{ roomId: ROOM_IDS[0], anchorId: 'T1', seats: [{ seatId: 's01', displayName: 'Mira' }] }] },
+    body: { ok: true, stamp: makeStamp(epoch, 1, Date.now()), mapVersion: 2, tables: [{ roomId: ROOM_IDS[0], anchorId: 'L1', seats: [{ seatId: 's01', displayName: 'Mira' }] }] },
   };
 }
 const syncs = () => pool.all[0].emitted.filter((e) => e.event === 'hall:sync');

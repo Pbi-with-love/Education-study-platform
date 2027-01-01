@@ -14,11 +14,14 @@ import {
 import { http } from '../lib/http';
 
 const MAX_SEATING_ROOMS = 24;
+export const HALL_MAP_VERSION = 2;
+
+type HallSeatingRead = Omit<HallSeatingResponse, 'mapVersion'> & { mapVersion: number };
 
 export async function getHallSeating(
   roomIds: string[],
   signal?: AbortSignal,
-): Promise<HallSeatingResponse> {
+): Promise<HallSeatingRead> {
   const seen = new Set<string>();
   const params = new URLSearchParams();
   for (const id of roomIds) {
@@ -29,6 +32,13 @@ export async function getHallSeating(
     if (seen.size >= MAX_SEATING_ROOMS) break;
   }
   const raw = await http<unknown>(`/api/rooms/hall-seating?${params.toString()}`, { signal });
+  if (typeof raw === 'object' && raw !== null && 'mapVersion' in raw &&
+      typeof raw.mapVersion === 'number' && Number.isSafeInteger(raw.mapVersion) &&
+      raw.mapVersion !== HALL_MAP_VERSION) {
+    // An unfamiliar placement format can still carry a valid freshness stamp.
+    const response = hallSeatingResponseSchema.parse({ ...raw, mapVersion: HALL_MAP_VERSION, tables: [] });
+    return { ...response, mapVersion: raw.mapVersion };
+  }
   return hallSeatingResponseSchema.parse(raw);
 }
 

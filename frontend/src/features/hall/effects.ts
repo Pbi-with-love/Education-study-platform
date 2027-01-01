@@ -14,6 +14,7 @@ export interface HallLabelEntry {
   text: string;
   matrix: THREE.Matrix4;
   width: number;
+  height?: number;
 }
 
 type RadialStop = readonly [number, number, number, number, number];
@@ -194,10 +195,10 @@ export function formatHallPlateText(text: string): string {
  */
 export async function createHallLabels(
   list: readonly HallLabelEntry[],
-  options: { cols?: number; rows?: number; w?: number; h?: number } = {},
+  options: { cols?: number; rows?: number; w?: number; h?: number; color?: string } = {},
 ): Promise<THREE.Mesh> {
   const cols = options.cols ?? 2;
-  const rows = options.rows ?? 8;
+  const rows = options.rows ?? Math.max(1, Math.ceil(list.length / cols));
   const w = options.w ?? 512;
   const h = options.h ?? 128;
 
@@ -216,7 +217,7 @@ export async function createHallLabels(
   const v = new THREE.Vector3();
 
   if (ctx) {
-    ctx.fillStyle = new THREE.Color(0xf6e7c4).getStyle();
+    ctx.fillStyle = options.color ?? '#f6e7c4';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.font = '700 84px "Bricolage Grotesque"';
@@ -226,7 +227,7 @@ export async function createHallLabels(
     const cx = i % cols;
     const cy = Math.floor(i / cols);
     const halfW = entry.width / 2;
-    const halfH = (halfW * h) / w;
+    const halfH = entry.height === undefined ? halfW * h / w : entry.height / 2;
     const baseIndex = pos.length / 3;
 
     if (ctx) {

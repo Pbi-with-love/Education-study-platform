@@ -1,4 +1,3 @@
-import { DEFAULT_HALL_LAYOUT } from './sampleLayout';
 import type {
   CameraPose,
   CameraViewPreset,
@@ -49,7 +48,7 @@ function remainingRouteLength(pos: Vec2, route: readonly Vec2[]): number {
  * Initializes movement state at the given Blender spawn `[x, y, headingDeg]`.
  */
 export function createMovementState(
-  spawn: readonly [number, number, number] = DEFAULT_HALL_LAYOUT.spawn,
+  spawn: readonly [number, number, number],
 ): MovementState {
   return {
     keys: new Set(),
@@ -317,12 +316,12 @@ export function computeFollowCamera(
     const t = i / 24;
     const cx = x + (ex - x) * t;
     const cy = y + (ey - y) * t;
-    if (!nav.isCameraClear(cx, clamp(cy, -10.44, 99)) || cy < -10.66) {
+    if (!nav.isCameraClear(cx, cy)) {
       k = Math.max(0.08, (i - 1) / 24);
       break;
     }
   }
-  if (Math.abs(ey + 10.62) < 0.02 && Math.abs(yaw) < 0.01) {
+  if (x === spawn[0] && y === spawn[1] && Math.abs(yaw) < 0.01) {
     k = 1;
   }
 

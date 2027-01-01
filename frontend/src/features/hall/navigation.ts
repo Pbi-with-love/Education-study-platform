@@ -1,50 +1,22 @@
 import type { HallNavigation, HallPlaces, Vec2 } from './types';
 
-type Box2D = readonly [number, number, number, number];
+import { distanceToSolid } from './tableGeometry';
+import type { HallSolid } from './types';
 
 const DEFAULT_RADIUS = 0.24;
 const CELL_SIZE = 0.2;
-const GRID_X0 = -5;
-const GRID_Y0 = -10.8;
-const GRID_W = 64;
-const GRID_H = 140;
 
-const ROOMS: readonly Box2D[] = [
-  [-4.72, -10.45, 4.72, 10.6],
-  [4.72, -10.4, 7.45, 10.4],
-  [-1.9, 10.6, 1.9, 14.5],
-  [-1.3, 14.5, 1.3, 16.6],
-];
+/** Obstacle-aware navigation in Blender floor coordinates. */
+export function createHallNavigation(places: Pick<HallPlaces, 'rooms' | 'solids' | 'tall' | 'floor'>): HallNavigation {
+  const [GRID_X0, GRID_Y0, maxX, maxY] = places.floor;
+  const GRID_W = Math.ceil((maxX - GRID_X0) / CELL_SIZE);
+  const GRID_H = Math.ceil((maxY - GRID_Y0) / CELL_SIZE);
 
-function makeBox(x: number, y: number, hx: number, hy: number): Box2D {
-  return [x - hx, y - hy, x + hx, y + hy];
-}
+  const clearOf = (boxes: readonly HallSolid[], x: number, y: number, radius: number) =>
+    places.rooms.some(([x0, y0, x1, y1]) => x > x0 && x < x1 && y > y0 && y < y1) &&
+    boxes.every((box) => distanceToSolid(x, y, box) > radius);
 
-function inRoom(x: number, y: number): boolean {
-  return ROOMS.some(([x0, y0, x1, y1]) => x > x0 && x < x1 && y > y0 && y < y1);
-}
-
-/**
- * Creates obstacle-aware floor navigation and camera clearance checks in Blender floor coordinates.
- */
-export function createHallNavigation(places: Pick<HallPlaces, 'tables' | 'plants'>): HallNavigation {
-  const tableCoords = Object.values(places.tables);
-  const solid: Box2D[] = [
-    ...tableCoords.flatMap(([x, y]) => [makeBox(x, y, 1.24, 0.6), makeBox(x, y, 1.0, 1.0)]),
-    ...places.plants.map(([x, y]) => makeBox(x, y, 0.24, 0.24)),
-    ...Array.from({ length: 7 }, (_, i) => makeBox(5, -10.8 + i * 3.6, 0.27, 0.27)),
-  ];
-
-  const free = (x: number, y: number, radius = DEFAULT_RADIUS): boolean => {
-    if (!inRoom(x, y)) return false;
-    const rSq = radius * radius;
-    for (const [minX, minY, maxX, maxY] of solid) {
-      const dx = x - Math.max(minX, Math.min(maxX, x));
-      const dy = y - Math.max(minY, Math.min(maxY, y));
-      if (dx * dx + dy * dy < rSq) return false;
-    }
-    return true;
-  };
+  const free = (x: number, y: number, radius = DEFAULT_RADIUS) => clearOf(places.solids, x, y, radius);
 
   const slide = (p: Vec2, dx: number, dy: number): Vec2 => {
     if (free(p[0] + dx, p[1] + dy)) return [p[0] + dx, p[1] + dy];
@@ -185,9 +157,7 @@ export function createHallNavigation(places: Pick<HallPlaces, 'tables' | 'plants
     return out.slice(1);
   };
 
-  const isCameraClear = (x: number, y: number): boolean =>
-    free(x, y, 0.02) ||
-    tableCoords.some(([tx, ty]) => Math.abs(x - tx) < 1.3 && Math.abs(y - ty) < 1.05);
+  const isCameraClear = (x: number, y: number) => clearOf(places.tall, x, y, 0.02);
 
   return { free, step, path, isCameraClear };
 }

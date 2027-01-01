@@ -175,6 +175,7 @@ export function HallView({
       <div className="h-full w-full" inert={editing}>
         <HallStage
           {...stage}
+          listOnly={data.listOnly}
           tables={data.tables}
           friends={data.friends}
           prefs={data.prefs}

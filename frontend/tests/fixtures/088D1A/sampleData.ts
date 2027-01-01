@@ -27,7 +27,7 @@ export const FIXTURE_TABLES: HallTable[] = [
     state: 'focusing',
     online: 3,
     capacity: 6,
-    anchorId: 'T1',
+    anchorId: 'L1',
     seats: [
       { seatId: 's01', name: 'Lan' },
       { seatId: 's02', name: 'Minh' },
@@ -44,7 +44,7 @@ export const FIXTURE_TABLES: HallTable[] = [
     state: 'open',
     online: 2,
     capacity: 8,
-    anchorId: 'T2',
+    anchorId: 'L2',
     seats: [
       { seatId: 's01', name: 'Huy' },
       { seatId: 's02', name: 'Trang' },
@@ -60,7 +60,7 @@ export const FIXTURE_TABLES: HallTable[] = [
     state: 'break',
     online: 0,
     capacity: 10,
-    anchorId: 'T3',
+    anchorId: 'L3',
     seats: [],
     matches: true,
   },

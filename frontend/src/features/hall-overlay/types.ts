@@ -35,6 +35,7 @@ export interface HallTableItem {
   hostName: string;
   visibility: HallVisibility;
   anchor?: HallTableAnchor;
+  seats?: readonly { seatId: string; name: string | null }[] | null;
   /** Set when the server already filtered: false hides the table from search. */
   matches?: boolean;
 }
@@ -158,6 +159,7 @@ export interface HallEntryControls {
 
 export interface HallOverlayProps {
   view: HallView;
+  canSwitchToHall?: boolean;
   layout?: HallLayout;
   sceneSlot: React.ReactNode;
   movementSlot?: React.ReactNode;

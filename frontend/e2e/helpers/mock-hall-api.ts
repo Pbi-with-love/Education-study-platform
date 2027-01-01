@@ -99,7 +99,7 @@ export async function installMockHallApi(page: Page, options: MockHallApiOptions
     const body = hallSeatingResponseSchema.parse({
       ok: true,
       stamp: makeStamp(epoch, tablesRev),
-      mapVersion: 1,
+      mapVersion: 2,
       tables: tables.filter((t) => requestedIds.has(t.roomId.toLowerCase())),
     });
     return route.fulfill({
