@@ -4,6 +4,9 @@ import { expect, test, vi } from 'vitest';
 import { HallStage, type HallStageProps, type HallTable } from '../../src/features/hall-integration/view';
 import { SeatOverflow } from '../../src/features/hall/SeatOverflow';
 import { avatarAppearanceSchema } from '@nexus/contracts';
+import probes from '../fixtures/096/probes.json';
+import { seatedDrawLimits } from '../../src/features/hall/drawnSeats';
+import type { HallAvatarAppearance } from '../../src/features/hall/types';
 
 const DEFAULT_APPEARANCE = avatarAppearanceSchema.parse({
   skin: 1, face: 'A', hair: 'Tousled', top: 'Sweater', topColor: 'rust',
@@ -130,4 +133,145 @@ test('the overflow label handles singular and plural', () => {
   expect(screen.getByText('1 more person')).toBeInTheDocument();
   view.rerender(<SeatOverflow count={2} />);
   expect(screen.getByText('2 more people')).toBeInTheDocument();
+});
+
+
+test('the hall reuses out-of-view avatars by look, caps spares and disposes them at teardown', async () => {
+  vi.resetModules();
+  const three = await vi.importActual<typeof import('three')>('three');
+  const { detail, simple } = seatedDrawLimits(375, 'hall', true);
+  const limit = detail + simple;
+  const frustum = vi.spyOn(three.Frustum.prototype, 'intersectsSphere').mockReturnValue(true);
+  let frame: (() => void) | null = null;
+  let now = 1000;
+  const clock = vi.spyOn(performance, 'now').mockImplementation(() => now);
+  vi.stubGlobal('WebGLRenderingContext', function FakeGL() {});
+  vi.doMock('three', () => ({
+    ...three,
+    WebGLRenderer: class {
+      shadowMap = { enabled: false, type: 0 };
+      info = { autoReset: true, render: { calls: 0, triangles: 0 }, reset() {} };
+      setPixelRatio() {}
+      setSize() {}
+      setAnimationLoop(callback: (() => void) | null) { frame = callback; }
+      async compileAsync() {}
+      render() {}
+      dispose() {}
+      getContext() { return { isContextLost: () => false, getExtension: () => null }; }
+    },
+  }));
+  vi.doMock('../../src/features/hall/worldLoader', () => ({
+    ensureCustomToneMapping: () => {},
+    loadHallWorld: async () => ({
+      places: {
+        ...probes,
+        lamps: [], sign: [], plants: [], props: {},
+        tables: { L1: [0, -6] },
+        solids: [[0, -6, 1.24, 0.6]],
+        seats: { L1: Array.from({ length: 10 }, (_, chair) => [chair / 8, -6, 0]) },
+      },
+      crowd: { show: vi.fn(), setCasters: vi.fn() },
+      probeAt: () => ({}), cull: () => {}, hidePlants: () => {}, dispose: () => {},
+    }),
+  }));
+  const makeAvatar = (look: HallAvatarAppearance) => ({
+    look,
+    root: new three.Group(),
+    mesh: { castShadow: true, frustumCulled: false, boundingSphere: null, computeBoundingSphere: vi.fn(), skeleton: { dispose: vi.fn() } },
+    mixer: { update: vi.fn() },
+    play: vi.fn(), stride: vi.fn(), light: vi.fn(), lod: vi.fn(), dispose: vi.fn(),
+  });
+  const created: ReturnType<typeof makeAvatar>[] = [];
+  const seated = () => created.slice(1);
+  const allocated = () => seated().filter(avatar => avatar.dispose.mock.calls.length === 0);
+  let peak = 0;
+  vi.doMock('../../src/features/hall/avatarLoader', () => ({
+    loadAvatarFactory: async () => ({
+      createAvatar: (look: HallAvatarAppearance) => {
+        const avatar = makeAvatar(look);
+        created.push(avatar);
+        peak = Math.max(peak, allocated().length);
+        return avatar;
+      },
+      dispose: () => {},
+    }),
+  }));
+  vi.doMock('../../src/features/hall/effects', () => {
+    const mesh = () => new three.InstancedMesh(new three.BufferGeometry(), new three.MeshBasicMaterial(), 28);
+    return {
+      createContactShadow: mesh, createLampHalos: mesh, createSunShafts: mesh, createTargetRing: mesh,
+      createHallLabels: async () => mesh(),
+    };
+  });
+  vi.doMock('../../src/features/hall/navigation', () => ({
+    createHallNavigation: () => ({ free: () => true, isCameraClear: () => true }),
+  }));
+
+  let runtime: Awaited<ReturnType<typeof import('../../src/features/hall/sceneRuntime').createHallRuntime>> | undefined;
+  try {
+    const { createHallRuntime } = await import('../../src/features/hall/sceneRuntime');
+    const stage = document.createElement('div');
+    Object.defineProperties(stage, { clientWidth: { value: 375 }, clientHeight: { value: 812 } });
+    runtime = await createHallRuntime({ canvas: document.createElement('canvas'), stage, onPhaseChange: vi.fn() });
+    runtime.setReducedMotion(true);
+    runtime.start();
+    const turn = (angle: number) => {
+      runtime!.turn(angle);
+      now += 16;
+      frame!();
+    };
+
+    const seat = { anchorId: 'L1', chair: 0, look: firstLook };
+    runtime.setSeated!([seat]);
+    const [first] = seated();
+    expect(first.root.visible).toBe(true);
+    frustum.mockReturnValue(false);
+    turn(Math.PI);
+    expect(first.root.visible).toBe(false);
+    expect(first.dispose).not.toHaveBeenCalled();
+    frustum.mockReturnValue(true);
+    turn(-Math.PI);
+    expect(first.root.visible).toBe(true);
+    expect(seated()).toHaveLength(1);
+    expect(first.dispose).not.toHaveBeenCalled();
+
+    const changed = { ...firstLook, skin: 3 };
+    runtime.setSeated!([{ ...seat, look: changed }]);
+    expect(seated()).toHaveLength(2);
+    const replacement = seated()[1];
+    expect(replacement.look).toEqual(changed);
+    expect(replacement.root.visible).toBe(true);
+    expect(replacement.root.position.equals(first.root.position)).toBe(true);
+    expect(first.root.visible).toBe(false);
+
+    const full = Array.from({ length: 10 }, (_, chair) => ({
+      ...seat,
+      chair,
+      look: { ...changed, skin: 1 + chair % 5, face: chair < 5 ? 'B' as const : 'C' as const },
+    }));
+    runtime.setSeated!(full);
+    expect(allocated()).toHaveLength(limit);
+    expect(peak).toBe(limit);
+
+    frustum.mockImplementation(sphere => sphere.center.x === 0);
+    turn(Math.PI / 2);
+    expect(allocated().filter(avatar => avatar.root.visible)).toHaveLength(1);
+    expect(allocated()).toHaveLength(limit);
+    const beforeTeardown = [...seated()];
+    runtime.dispose();
+    for (const avatar of beforeTeardown) {
+      expect(avatar.dispose).toHaveBeenCalledTimes(1);
+      expect(avatar.mesh.skeleton.dispose).toHaveBeenCalledTimes(1);
+    }
+  } finally {
+    runtime?.dispose();
+    frustum.mockRestore();
+    clock.mockRestore();
+    vi.unstubAllGlobals();
+    vi.doUnmock('three');
+    vi.doUnmock('../../src/features/hall/worldLoader');
+    vi.doUnmock('../../src/features/hall/avatarLoader');
+    vi.doUnmock('../../src/features/hall/effects');
+    vi.doUnmock('../../src/features/hall/navigation');
+  }
 });
