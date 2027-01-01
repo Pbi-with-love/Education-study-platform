@@ -61,7 +61,7 @@ async function hallRooms(viewer: Account) {
   return res.body.rooms as { id: string }[];
 }
 const placements = async () => (await db.query<{ room_id: string; hall: string; anchor: string }>(
-  'SELECT room_id,hall,anchor FROM hall_table_placements ORDER BY anchor')).rows;
+  'SELECT room_id,hall,anchor FROM hall_table_placements ORDER BY substr(anchor,2)::int')).rows;
 const anchorOf = async (roomId: string) => (await placements()).find(row => row.room_id === roomId)?.anchor ?? null;
 /** Rooms of earlier tests share the database. */
 async function emptyHall() {
@@ -79,11 +79,11 @@ const studied = (who: Account, roomId: string, days: number) => db.query(`INSERT
 async function newRoom(extra: object = {}) {
   return createAndVacate(await register(), undefined, extra);
 }
-/** Eight tables taken by rooms made 30+n days ago, the first one longest idle. */
+/** Ten tables taken by rooms made 30+n days ago, the first one longest idle. */
 async function fullIdleHall() {
   await emptyHall();
   const rooms = [];
-  for (let i = 0; i < 8; i++) rooms.push(await newRoom());
+  for (let i = 0; i < 10; i++) rooms.push(await newRoom());
   for (const [i, room] of rooms.entries()) await age(room.id, 40 - i);
   expect((await placements()).map(row => row.anchor)).toEqual(anchorIdSchema.options);
   return rooms;
@@ -241,26 +241,26 @@ test('friends are mutual follows only, without suspended accounts and without an
   await api.get('/api/social/friends').expect(401);
 });
 
-test('two rooms get different tables, a ninth waits, a closed table is passed on, a restart moves nobody', async () => {
+test('two rooms get different tables, an eleventh waits, a closed table is passed on, a restart moves nobody', async () => {
   await emptyHall();
   const viewer = await register();
   const pair = await Promise.all([newRoom(), newRoom()]);
-  expect((await placements()).map(row => row.anchor)).toEqual(['T1', 'T2']);
+  expect((await placements()).map(row => row.anchor)).toEqual(['L1', 'L2']);
   const host = await register();
   const first = await createAndVacate(host);
-  for (let i = 0; i < 5; i++) await newRoom();
+  for (let i = 0; i < 7; i++) await newRoom();
   expect((await placements()).map(row => row.anchor)).toEqual(anchorIdSchema.options);
   expect((await placements()).every(row => row.hall === 'library')).toBe(true);
-  const ninth = await newRoom();
-  expect(await anchorOf(ninth.id)).toBeNull();
-  expect((await hallSeating(viewer, [ninth.id])).tables).toEqual([{ roomId: ninth.id, anchorId: null, seats: [] }]);
+  const eleventh = await newRoom();
+  expect(await anchorOf(eleventh.id)).toBeNull();
+  expect((await hallSeating(viewer, [eleventh.id])).tables).toEqual([{ roomId: eleventh.id, anchorId: null, seats: [] }]);
   const freed = await anchorOf(first.id);
   await api.post(`/api/rooms/${first.id}/close`).set(host.auth).send({}).expect(200);
   // Nothing of a closed room shows before the next run.
   expect((await hallSeating(viewer, [first.id])).tables).toEqual([]);
   expect((await hallRooms(viewer)).map(row => row.id)).not.toContain(first.id);
   await runJob('attendance');
-  expect(await anchorOf(ninth.id)).toBe(freed);
+  expect(await anchorOf(eleventh.id)).toBe(freed);
   const before = await placements();
   await restart();
   await runJob('attendance');
@@ -272,19 +272,19 @@ test('an idle room yields only to an active one and gets no table back ahead of 
   const rooms = await fullIdleHall();
   const idle = await newRoom();
   // A new room is active: it takes the longest idle table as it is made.
-  expect(await anchorOf(idle.id)).toBe('T1');
+  expect(await anchorOf(idle.id)).toBe('L1');
   expect(await anchorOf(rooms[0].id)).toBeNull();
   await age(idle.id, 20);
   await runJob('attendance');
   // Only idle rooms wait now.
   expect(await anchorOf(rooms[0].id)).toBeNull();
-  expect(await anchorOf(idle.id)).toBe('T1');
+  expect(await anchorOf(idle.id)).toBe('L1');
   const members = await register();
   for (const room of [...rooms.slice(1), idle]) await studied(members, room.id, 1);
   await studied(members, rooms[0].id, 2);
   await runJob('attendance');
   expect(await anchorOf(rooms[0].id)).toBeNull();
-  expect(await placements()).toHaveLength(8);
+  expect(await placements()).toHaveLength(10);
 });
 
 test('a room someone sits down in while tables are reassigned keeps its table', async () => {
@@ -303,12 +303,12 @@ test('a room someone sits down in while tables are reassigned keeps its table', 
     gate.release();
     await run;
   } finally { gate.restore(); }
-  expect(await anchorOf(rooms[0].id)).toBe('T1');
+  expect(await anchorOf(rooms[0].id)).toBe('L1');
   expect(await anchorOf(waiting.id)).toBeNull();
   await runJob('attendance');
-  expect(await anchorOf(rooms[0].id)).toBe('T1');
+  expect(await anchorOf(rooms[0].id)).toBe('L1');
   expect(await anchorOf(rooms[1].id)).toBeNull();
-  expect(await anchorOf(waiting.id)).toBe('T2');
+  expect(await anchorOf(waiting.id)).toBe('L2');
 });
 
 test('hall-rooms reaches past the first page, keeps the Room shape and a fixed number of queries', async () => {
@@ -324,7 +324,7 @@ test('hall-rooms reaches past the first page, keeps the Room shape and a fixed n
     } finally { spy.mockRestore(); }
   };
   const one = await counted();
-  for (let i = 0; i < 7; i++) await newRoom();
+  for (let i = 0; i < 9; i++) await newRoom();
   for (let i = 0; i < 6; i++) {
     const host = await register();
     await createRoom(host);
@@ -332,12 +332,12 @@ test('hall-rooms reaches past the first page, keeps the Room shape and a fixed n
   }
   const lobby = (await api.get('/api/rooms').set(viewer.auth).expect(200)).body;
   expect(lobby.publicRooms.map((row: { id: string }) => row.id)).not.toContain(quiet.id);
-  const eight = await counted();
-  expect(eight.rooms).toHaveLength(8);
-  expect(eight.rooms[0].id).toBe(quiet.id);
-  expect(eight.rooms.map(row => row.id)).toEqual((await placements()).map(row => row.room_id));
-  expect(eight.queries).toBe(one.queries);
-  expect(Object.keys(eight.rooms[0]).sort()).toEqual(Object.keys(lobby.publicRooms[0]).sort());
+  const ten = await counted();
+  expect(ten.rooms).toHaveLength(10);
+  expect(ten.rooms[0].id).toBe(quiet.id);
+  expect(ten.rooms.map(row => row.id)).toEqual((await placements()).map(row => row.room_id));
+  expect(ten.queries).toBe(one.queries);
+  expect(Object.keys(ten.rooms[0]).sort()).toEqual(Object.keys(lobby.publicRooms[0]).sort());
 });
 
 test('hall seating and friends use a fixed number of queries', async () => {
