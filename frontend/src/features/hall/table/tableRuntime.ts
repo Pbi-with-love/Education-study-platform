@@ -153,8 +153,8 @@ export function createTableRuntime(
       plate = mesh;
       scene.add(mesh);
       needsRender = true;
-    }).catch((error: unknown) => {
-      if (version === plateVersion) fail(error);
+    }).catch(() => {
+      // The table's physical plate remains blank if its lettering cannot be painted.
     });
   }
 
@@ -186,7 +186,7 @@ export function createTableRuntime(
     }
   }
 
-  function update(props: HallTableSceneProps) {
+  function applyUpdate(props: HallTableSceneProps) {
     if (!world || !factory || !lifecycle.isCurrent(loadToken)) return;
     const nextTable = world.places.tables[props.anchorId];
     if (!nextTable) {
@@ -307,7 +307,7 @@ export function createTableRuntime(
     if (loadedWorld.status === 'rejected') throw loadedWorld.reason;
     if (loadedFactory.status === 'rejected') throw loadedFactory.reason;
 
-    update(readProps());
+    applyUpdate(readProps());
     if (!lifecycle.markReady(token)) return;
     lifecycle.startLoop();
     if (!lifecycle.getState().contextLost) report('ready');
@@ -321,5 +321,14 @@ export function createTableRuntime(
   }
 
   startLoad();
-  return { update, dispose };
+  return {
+    update(props: HallTableSceneProps) {
+      try {
+        applyUpdate(props);
+      } catch (error) {
+        fail(error);
+      }
+    },
+    dispose,
+  };
 }
