@@ -5,15 +5,18 @@
 - Integration branch `Pbi-with-love/r1-foundation` in `../r3-lead-integration`. Check current HEAD with `git rev-parse --short HEAD`.
 
 ## Next in order
-1. Integrate 093 (backend leftovers), then 088H (frontend test stability).
-2. Run the full suites once after both are merged.
-3. Push to `r3-integration` after the user approves the full run.
-- User decisions (2027-01-01): the repository stays public and Public stays preselected on the first seat. Clicking a table walks there before opening Preview in the app and the design previews.
-- Smooth hair and leaves are approved. A designer is working on them in `~/Documents/Anh_Tai/nexus-r3-halls`.
+1. Push to `r3-integration` (user approved it after the full run; not pushed yet).
+- User decisions (2027-01-01): stop at 45% weekly Claude use, write HANDOFF and stop all work. On phones, video shows only on the Video tab. The repository stays public and Public stays preselected on the first seat. Clicking a table walks there before opening Preview in the app and the design previews.
+
+## Open, waiting for the user
+- (a) The app's library has 8 tables with 6 chairs, so a room of ten shows 6 people in 3D. The user wanted 10 tables and up to 10 visible people; only a floor plan exists (`plan_library2` in `~/Documents/Anh_Tai/nexus-r3-halls`).
+- (b) The hall is over the triangle limits. Worst view: laptop 335,934 of 200,000, phone 284,468 of 100,000, phone seated 166,452 (before the new hair: 298,622 / 251,446 / 150,150). Preview detail rule: `scene.js` `who`/`whoSeated`.
+- (c) The three new halls are designs, not in the app.
+- (d) `GET /api/rooms` still lists public rooms the viewer is banned from: needs a contract line and a filter in `rooms/repositories/rooms.ts` `publicRooms`.
 
 ## Integration status
-- The 2D call is integrated. Explore opens the 3D hall with public placements and Friends locations from 092. The First Room toast assertion is intermittent. Track separately from the accepted media exceptions.
-- Full runs on `8ad6c56c` (before 088D2; logs `/tmp/orca-088d1-verify.Rx2FvW`): backend 1656/1657 (082-replay Watch case flaky, passes alone); frontend unit 1968/1969 (style-rules: `AvatarEditor.tsx:367` and `:400` spacing, from 088D1); build ok, three.js outside the entry chunk; e2e 159 passed, 77 failed, 100 skipped. 60 of the 77 look for a button `Leave` that spec 087 named `Leave room` before the hall; the other 17 are not explained one by one. 088E repaired the old browser specs after this run.
+- The 2D call is integrated. Explore opens the 3D hall with public placements and Friends locations from 092. The First Room toast assertion is intermittent.
+- Full run on `59a29e40` (093, 088H, 088I merged; logs `/tmp/orca-batch5.WpKT66`): root typecheck and lint ok; backend 1665/1665 (238 files); frontend unit 2027/2028 (`tests/posts/editor.test.tsx:171` fails in the full run, file passes 19/19 alone); build ok, three.js outside the entry chunk; GPU e2e 257 passed, 0 failed, 102 skipped; LiveKit `webrtc-late` 2/2.
 
 ## Merged
 - R2 through Wave 5 completed. Remaining R2 work is paused. The approved R3 step 0 preview includes skins, hair, colours and Shift movement.
@@ -31,6 +34,10 @@
 - 088F with 088E (merge `c49ecf22`) finishes seated room controls, recovery and chat, fixes avatar editor spacing and repairs browser specs.
 - 088G (merge `152ce11f`) walks to clicked tables and opens Preview on arrival. Batch 4 frontend typecheck, lint and build passed, with 48 unit tests passing in five files.
 - CI (merge `38ca1997`) installs the pinned, checksum-verified LiveKit server for backend media tests. The install step awaits verification on GitHub after an authorized push.
+- 093 (merge `142cdd47`) closes the six hall leftovers of 091/092: ban filtering of Friends signals, seat departure under a preview lock, replaced hold, coalesced table signals, bounded attendance reads, and the 082 Watch flake (its first receiver sample could be incomplete).
+- 088H (merge `d7f8f7cb`) stabilizes frontend tests and retries the seated 3D import after a failure.
+- 088I (merge `59a29e40`) ships smoother hair and plants in hall 1 (nine GLBs, no code).
+
 ## Awaiting user approval
 - New specs, R2 work, deployment, remote migrations and paid services need approval. Real-device measurements are deferred.
 
@@ -39,17 +46,12 @@
 - 087 after an outage over 30 s, early Retry can return MEDIA_UNAVAILABLE or lack the screen room. Retry manually after cleanup on the same tab. Automatic retries still stop at 30 s.
 
 ## Later
-- On phones, display video tiles only on the Video tab and keep call audio playing across tabs.
-- 088D3: header and action bar are not laid over the scene and the camera sits farther than `web_table.webp`; the 3D scene is only 269 px high at 1024x768. Real-device measurements deferred by the user. The three new halls stay design only until the user approves.
+- `webrtc-late` is opt-in (`LIVEKIT_E2E=1`); set a loopback `rtc.stun_servers` there. `tests/posts/editor.test.tsx:171` is intermittent in the full unit run.
+- 088D3: header and action bar are not laid over the scene and the camera sits farther than `web_table.webp`; the 3D scene is only 269 px high at 1024x768. Real-device measurements deferred by the user.
 - 088D2: suspension while an entry is pending ends only by account change or the 25 s timeout; check the legacy-server guess at `RoomProvider.tsx:568`; the reconnecting state can show for up to 10 s during Leave; at 320x568 Sit down on the first seat needs a scroll.
-- The 088D1 hall-load unit test failed once in a shared run.
-- Add `aria-expanded` to the hall searchbox. At 200% text on phones, learners must scroll to reach Rejoin. Compare the seven browser specs outside 088D1 that failed in a stray GPU run with their results before 088D1.
+- Add `aria-expanded` to the hall searchbox. At 200% text on phones, learners must scroll to reach Rejoin.
 - Create PostgreSQL test databases with `createdb -T template0 -E UTF8 --locale=C`.
 - Finish old room cleanup and verify both replacement rooms before admission.
-- Leaving a seat just before a preview lock can miss a Friends invalidation for up to 30 s.
-- A viewer banned from a room still gets a Friends invalidation when a Public friend sits there.
-- A ready tab that rejoins with a new hold sends no invalidation.
-- `studyTimes` reads the full stay history every 10 s once more than eight public rooms exist.
 
 ## Before release
 - Verify LiveKit Cloud revoke_token_ts and signed webhook delivery. Configure webhook.urls for /api/media/webhook and match webhook.api_key to LIVEKIT_API_KEY. Keep 1 s reconciliation and room.auto_create=false.
