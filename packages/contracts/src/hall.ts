@@ -10,7 +10,7 @@ export const seatIdSchema = z.enum([
   's01', 's02', 's03', 's04', 's05', 's06', 's07', 's08', 's09', 's10',
   's11', 's12', 's13', 's14', 's15', 's16', 's17', 's18', 's19', 's20',
 ]);
-export const anchorIdSchema = z.enum(['T1', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'T8']);
+export const anchorIdSchema = z.enum(['L1', 'L2', 'L3', 'L4', 'L5', 'L6', 'L7', 'L8', 'L9', 'L10']);
 export type SeatId = z.infer<typeof seatIdSchema>;
 export type AnchorId = z.infer<typeof anchorIdSchema>;
 
@@ -126,7 +126,7 @@ const hallTableSchema = z.strictObject({
 export const hallSeatingResponseSchema = z.strictObject({
   ok: z.literal(true),
   stamp: hallStampSchema,
-  mapVersion: z.literal(1),
+  mapVersion: z.literal(2),
   tables: z.array(hallTableSchema).max(maxHallTables)
     .refine(tables => new Set(tables.map(table => table.roomId.toLowerCase())).size === tables.length, 'Duplicate room.')
     .refine(tables => {
