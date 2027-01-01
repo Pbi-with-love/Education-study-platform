@@ -225,18 +225,26 @@ test('hall seating query accepts one or up to 24 repeated IDs and deduplicates n
   }
 });
 
+test('library anchors follow table order and reject every version 1 anchor', () => {
+  const anchors = Array.from({ length: 10 }, (_, index) => 'L' + (index + 1));
+  expect(contracts.anchorIdSchema.options).toEqual(anchors);
+  for (const anchor of anchors) expect(contracts.anchorIdSchema.parse(anchor)).toBe(anchor);
+  for (let index = 1; index <= 8; index++)
+    expect(contracts.anchorIdSchema.safeParse('T' + index).success).toBe(false);
+});
+
 test('public seating supports overflow and neutral seats while rejecting private details', () => {
   const schema = contracts.hallSeatingResponseSchema;
   expect(schema).toBeDefined();
   const neutral = { seatId: 's01', displayName: null };
   const named = { seatId: 's20', displayName: 'Mira' };
   const table = { roomId, anchorId: null, seats: [neutral, named] };
-  const result = { ok: true, stamp, mapVersion: 1, tables: [table, { roomId: sessionId, anchorId: 'T8', seats: [] }] };
+  const result = { ok: true, stamp, mapVersion: 2, tables: [table, { roomId: sessionId, anchorId: 'L10', seats: [] }] };
   expect(schema.parse(result)).toEqual(result);
   expect(schema.parse({ ...result, tables: [] }).tables).toEqual([]);
-  expect(schema.safeParse({ ...result, mapVersion: 2 }).success).toBe(false);
+  expect(schema.safeParse({ ...result, mapVersion: 1 }).success).toBe(false);
   for (const invalid of [
-    { anchorId: 'T9' }, { anchorId: 'T0' }, { anchorId: 'T01' }, { anchorId: undefined }, { sessionId },
+    { anchorId: 'L11' }, { anchorId: 'L0' }, { anchorId: 'L01' }, { anchorId: undefined }, { sessionId },
     { seats: [neutral, neutral] }, { seats: [{ seatId: 's01' }] },
     { seats: [{ ...neutral, userId }] }, { seats: [{ ...neutral, look }] }, { seats: [{ ...neutral, connected: true }] },
     { seats: [{ ...neutral, seatId: 's00' }] }, { seats: [{ ...neutral, seatId: 's21' }] },
