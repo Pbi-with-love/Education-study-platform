@@ -1,21 +1,19 @@
 # Project status
 **Update in place.** Replace outdated lines. Never prepend updates or logs. Keep this file within 60 lines and each merged item on one line.
-
 ## START HERE
 - Integration branch `Pbi-with-love/r1-foundation` in `../r3-lead-integration`. Check current HEAD with `git rev-parse --short HEAD`.
 - Sol writes code and ships. Opus designs, writes specs and reviews. At 45% weekly Claude usage, commit work in progress, update HANDOFF and stop all work.
 - On phones, video shows only on the Video tab. The repository stays public and Public stays preselected on the first seat. Clicking a table walks there before opening Preview in the app and design previews.
-
-## Active work at 2027-01-01 14:30
-- The user approved a wider library with 10 tables of 10 chairs each and a lighter hall. Sol is running 095 backend in `095-be-wide-library` and 096 frontend part A in `096-fe-wide-library`, based on 095.
-- 096 part B waits for the designer's asset list, which must include `crowd.glb`. Ship 095 and 096 in one merge. Stop the old server before applying migration 0035.
-- The Opus xhigh designer is working in `~/Documents/Anh_Tai/nexus-r3-halls` on `?hall=library2`. See the top of its `NOTES.md` for current state and next step.
-
+## Active work at 2027-01-01 15:20
+- PR #3 (`r3-integration` to `main`, approved by the user) is merged only if its CI is green: `~/orca/nexus-test-stores/merge-when-green.sh <pr> <sha>`. 094 and 097 repair CI.
+- 095 (`47aef48a`) and 096 (`3603fe94`, forked at `7e059209`, merges without conflict) have reviewer PASS and are NOT merged: they wait for the user's approval of the new library (preview `http://127.0.0.1:4190/preview/?hall=library2`).
+- After approval: merge both in one go, run full suites once, stop the old server, run migration 0035, start the new server, update the demo. Putting it into `main` needs a separate yes.
+- The designer's task is finished. Glasshouse, observatory and café stay design only.
+- Codex is out until 2027-01-01 19:18 EET. Claude is at 44% weekly; all work stops at 45% by the user's rule. No worker is running.
 ## Integration status
-- GitHub `main` is `17ab7bbe` (PR #2, head `d985ef29`). CI was red because Chromium was missing for backend media tests, a fixture read the clock twice, and the secret scan reported a false positive. 094 fixes all three. GitHub CI has yet to rerun.
+- GitHub `main` is `17ab7bbe` (PR #2, head `d985ef29`), where CI was red. 094 and 097 repair it; see PR #3 above.
 - The 2D call is integrated. Explore opens the 3D hall with public placements and Friends locations from 092. The First Room toast assertion is intermittent.
 - Full run on `59a29e40`: root typecheck, lint and build passed, with three.js outside the entry chunk. Backend 1665/1665, frontend 2027/2028 with the editor flake covered by 094, GPU e2e 257 passed and 102 skipped, and LiveKit `webrtc-late` 2/2.
-
 ## Merged
 - R2 through Wave 5 completed. Remaining R2 work is paused. The approved R3 step 0 preview includes skins, hair, colours and Shift movement.
 - 082 local LiveKit proof established separate call and screen rooms and rotation on revocation.
@@ -36,15 +34,14 @@
 - 088H (merge `d7f8f7cb`) stabilizes frontend tests and retries the seated 3D import after a failure.
 - 088I (merge `59a29e40`) ships smoother hair and plants in hall 1 (nine GLBs, no code).
 - 094 (merge `3d5da5f8`) clears a published draft when publish completes as the reopened post form appears and fixes the three CI failures.
-
+- 097 (merge `c0c3e247`) steadies timing in frontend tests and one backend media test: frontend 2030/2030 twice, the backend file 10/10, typecheck and lint passed on `6adfa9ee`.
 ## Awaiting user approval
 - New specs, R2 work, deployment, remote migrations and paid services need approval. Real-device measurements are deferred.
-
 ## Accepted exceptions
 - 085B partial source withdrawal can lag. The 2 s test limit is not a runtime guarantee. Kick, ban and call leave still require zero bytes.
 - 087 after an outage over 30 s, early Retry can return MEDIA_UNAVAILABLE or lack the screen room. Retry manually after cleanup on the same tab. Automatic retries still stop at 30 s.
-
 ## Later
+- 096: pool avatars instead of creating and disposing them as the camera turns; measure frame rate on a real phone and a weak laptop (the one-off shadow refresh is above the triangle budget); remove unused `pickDrawnSeats` and `nearestTableAnchor`; fix "1 more people" screen-reader wording; everybody looks the same (server sends names only); check seat 10 at window tables on phones.
 - Add a regression test where the learner types new text before the late answer arrives. Backend imports `playwright` without declaring it in `backend/package.json`.
 - `webrtc-late` is opt-in (`LIVEKIT_E2E=1`); set a loopback `rtc.stun_servers` there.
 - 088D3: header and action bar are not laid over the scene and the camera sits farther than `web_table.webp`; the 3D scene is only 269 px high at 1024x768. Real-device measurements deferred by the user.
@@ -52,7 +49,6 @@
 - Add `aria-expanded` to the hall searchbox. At 200% text on phones, learners must scroll to reach Rejoin.
 - Create PostgreSQL test databases with `createdb -T template0 -E UTF8 --locale=C`.
 - Finish old room cleanup and verify both replacement rooms before admission.
-
 ## Before release
 - Verify LiveKit Cloud revoke_token_ts and signed webhook delivery. Configure webhook.urls for /api/media/webhook and match webhook.api_key to LIVEKIT_API_KEY. Keep 1 s reconciliation and room.auto_create=false.
 - Complete remaining live recovery and revocation checks, load testing and end-to-end hall verification. Regenerate the ERD, which still lacks migrations 0032–0034.
