@@ -126,4 +126,6 @@ One term per line: `Term` — meaning. Same names in specs, tests and code.
 - `Media grant` — server authorization for one account, room session, role and connected tab. A `mediaEpoch` identifies the generation of that session's media room.
 - `Hall` — one 3D space with a fixed set of tables; today only `library` (spec 092).
 - `Anchor` — a fixed place for a table in a hall, `L1` to `L10` (spec 095; `T1` to `T8` before). `Placement` — which room holds which anchor (`hall_table_placements`, spec 092).
+- `Named in the hall` — a seated person whose name and `Look` the hall shows: ready, not suspended, at a public, active, non-group table with preview open. The room's type decides, not a personal choice (spec 099).
+- `Look` — a person's saved avatar (`AvatarLook`, `hall_preferences.appearance`, spec 090).
 - `Idle room` — a public room without a confirmed stay in the last 7 days and older than 7 days; gives its table to an active room that waits (spec 092).
