@@ -4,12 +4,13 @@
 - Integration branch `Pbi-with-love/r1-foundation` in `../r3-lead-integration`. Check current HEAD with `git rev-parse --short HEAD`.
 - Sol writes code and ships. Opus designs, writes specs and reviews. At 45% weekly Claude usage, commit work in progress, update HANDOFF and stop all work.
 - On phones, video shows only on the Video tab. The repository stays public and Public stays preselected on the first seat. Clicking a table walks there before opening Preview in the app and design previews.
-## Active work at 2027-01-01 15:20
+## Active work
 - PR #3 (`r3-integration` to `main`, approved by the user) is merged only if its CI is green: `~/orca/nexus-test-stores/merge-when-green.sh <pr> <sha>`. 094 and 097 repair CI.
-- 095 (`47aef48a`) and 096 (`3603fe94`) are merged (`cc226e77`, not yet on `main`). Full run: typecheck, lint, build and contracts pass, backend 1668/1668, frontend 2056/2058 (`architecture.test.ts:221`, `style-rules.test.ts:153` from `hall/effects.ts:220`), 088*/096* GPU e2e 39 passed, 2 failed (`088G.spec.ts:94`, `:118`).
-- Then, without asking for the design again: merge both in one go, run full suites once, stop the old server, run migration 0035, start the new server, update the demo. Putting it into `main` needs a separate yes.
+- Demo update remains pending, including migration 0035 and the server restart. The asset source library is in `~/Documents/Anh_Tai/nexus-r3-design`.
 - The designer's task is finished. Glasshouse, observatory and café stay design only.
-- Codex is out until 2027-01-01 19:18 EET. Claude is at 44% weekly; all work stops at 45% by the user's rule. No worker is running.
+- 098 is still in work.
+- 100 is still in work. Its author will rebase and resolve conflicts in `HallView.tsx` and `sceneRuntime.ts`. Show the chair pull and sit after the server accepts the seat and before opening the room. Skip the animation with reduced motion.
+- Codex works on the second team account selected in Orca. Claude is at 44% weekly. The user’s stop point is 45%.
 ## Integration status
 - GitHub `main` is `17ab7bbe` (PR #2, head `d985ef29`), where CI was red. 094 and 097 repair it; see PR #3 above.
 - The 2D call is integrated. Explore opens the 3D hall with public placements and Friends locations from 092. The First Room toast assertion is intermittent.
@@ -35,13 +36,16 @@
 - 088I (merge `59a29e40`) ships smoother hair and plants in hall 1 (nine GLBs, no code).
 - 094 (merge `3d5da5f8`) clears a published draft when publish completes as the reopened post form appears and fixes the three CI failures.
 - 097 (merge `c0c3e247`) steadies timing in frontend tests and one backend media test: frontend 2030/2030 twice, the backend file 10/10, typecheck and lint passed on `6adfa9ee`.
+- 095 (`47aef48a`) and 096 (`3603fe94`) are merged in `cc226e77`.
+- 099 (merge `66786b21`) shows names and saved looks at public hall tables and removes the account visibility setting.
+- 101 (merge `50c3f17d`) repairs hall checks and uses table clicks in the walk-to-table browser spec.
 ## Awaiting user approval
 - New specs, R2 work, deployment, remote migrations and paid services need approval. Real-device measurements are deferred.
 ## Accepted exceptions
 - 085B partial source withdrawal can lag. The 2 s test limit is not a runtime guarantee. Kick, ban and call leave still require zero bytes.
 - 087 after an outage over 30 s, early Retry can return MEDIA_UNAVAILABLE or lack the screen room. Retry manually after cleanup on the same tab. Automatic retries still stop at 30 s.
 ## Later
-- 096: pool avatars instead of creating and disposing them as the camera turns; measure frame rate on a real phone and a weak laptop (the one-off shadow refresh is above the triangle budget); remove unused `pickDrawnSeats` and `nearestTableAnchor`; fix "1 more people" screen-reader wording; everybody looks the same (server sends names only); check seat 10 at window tables on phones.
+- 096: pool avatars instead of creating and disposing them as the camera turns; measure frame rate on a real phone and a weak laptop (the one-off shadow refresh is above the triangle budget); remove unused `pickDrawnSeats` and `nearestTableAnchor`; fix "1 more people" screen-reader wording; check seat 10 at window tables on phones.
 - Add a regression test where the learner types new text before the late answer arrives. Backend imports `playwright` without declaring it in `backend/package.json`.
 - `webrtc-late` is opt-in (`LIVEKIT_E2E=1`); set a loopback `rtc.stun_servers` there.
 - 088D3: header and action bar are not laid over the scene and the camera sits farther than `web_table.webp`; the 3D scene is only 269 px high at 1024x768. Real-device measurements deferred by the user.
