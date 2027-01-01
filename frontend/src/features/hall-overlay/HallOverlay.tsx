@@ -557,6 +557,7 @@ export const HallOverlay: React.FC<HallOverlayProps> = ({
         <div
           ref={setMergedStageRef}
           tabIndex={-1}
+          role="region"
           aria-label="Reading hall"
           className="relative h-full w-full overflow-hidden outline-none"
         >
