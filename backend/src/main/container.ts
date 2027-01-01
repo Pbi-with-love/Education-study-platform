@@ -39,6 +39,7 @@ export function createContainer(config: typeof settings, stream?: DestinationStr
     seatedRooms: (id) => sessions.seatedRooms([id]),
     publicNames: (ids) => identity.publicNames(ids),
     mutualIds: (ids, tx) => social.mutualIds(ids, tx),
+    bannedAmong: (id, ids) => rooms.bannedAmong(id, ids, pool),
   });
   const checkMediaAccess: CheckMediaAccess = async (socket, roomId, tx) => {
     const { user, isLurker, sessionId } = socket.data;

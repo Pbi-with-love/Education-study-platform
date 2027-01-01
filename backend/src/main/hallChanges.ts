@@ -11,10 +11,11 @@ type Ports = {
   seatedRooms: (userId: string) => Promise<string[]>;
   publicNames: (userIds: string[]) => Promise<Map<string, string>>;
   mutualIds: (userIds: string[], tx?: Database) => Promise<string[]>;
+  bannedAmong: (roomId: string, userIds: string[]) => Promise<Set<string>>;
 };
 
 /** Who has to read the hall again after a change. Nothing here may fail the change itself. */
-export function createHallChanges({ hall, logger, publicRoom, seatedUsers, seatedRooms, publicNames, mutualIds }: Ports) {
+export function createHallChanges({ hall, logger, publicRoom, seatedUsers, seatedRooms, publicNames, mutualIds, bannedAmong }: Ports) {
   const running = new Set<Promise<void>>();
   function run(work: () => Promise<void>) {
     const done: Promise<void> = work().catch(error => {
@@ -26,6 +27,12 @@ export function createHallChanges({ hall, logger, publicRoom, seatedUsers, seate
     return done;
   }
   const friendsOf = async (userIds: string[]) => hall.invalidate('friends', await mutualIds(userIds));
+  async function friendsAtRoom(roomId: string, userIds: string[]) {
+    const friends = await mutualIds(userIds);
+    if (!friends.length) return;
+    const banned = await bannedAmong(roomId, friends);
+    hall.invalidate('friends', friends.filter(id => !banned.has(id)));
+  }
   const seatedInPublic = async (userId: string) =>
     (await Promise.all((await seatedRooms(userId)).map(publicRoom))).some(Boolean);
 
@@ -39,14 +46,14 @@ export function createHallChanges({ hall, logger, publicRoom, seatedUsers, seate
       if (!room) return;
       hall.invalidateTables();
       // Friends hear of it only if they could see it: else the signal would point at an anonymous seat.
-      if (room.preview && (await publicNames([userId])).has(userId)) await friendsOf([userId]);
+      if (room.preview && (await publicNames([userId])).has(userId)) await friendsAtRoom(roomId, [userId]);
     }),
     /** A public room was made or closed, or its preview locked or unlocked. */
     room: (roomId: string) => run(async () => {
       if (!await publicRoom(roomId)) return;
       hall.invalidateTables();
       const named = await publicNames(await seatedUsers(roomId));
-      if (named.size) await friendsOf([...named.keys()]);
+      if (named.size) await friendsAtRoom(roomId, [...named.keys()]);
     }),
     visibility: (userId: string) => run(async () => {
       if (await seatedInPublic(userId)) hall.invalidateTables();
