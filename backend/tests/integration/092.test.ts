@@ -185,6 +185,7 @@ test('private, group, watched, pending, dropped, locked and banned seats show no
   const group = await createGroup(owner);
   await db.query('INSERT INTO group_members (group_id,user_id) VALUES ($1,$2)', [group.id, friend.user.id]);
   const groupRoom = (await api.post(gurl(group.id, '/room')).set(owner.auth).expect(201)).body.room;
+  await join(friend, groupRoom.id);
   const inGroup = await sit(friend, groupRoom.id);
   await nothing(groupRoom.id, 'omitted');
   await leave(inGroup, groupRoom.id);
