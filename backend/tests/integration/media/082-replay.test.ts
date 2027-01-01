@@ -35,7 +35,16 @@ test.each(['kick', 'ban', 'preview lock'] as const)('room rotation contains ever
 }, 90000);
 
 test('Watch cannot enter the screen room or receive its track', async () => {
-  const result = await runScreenRoomDenial();
+  const result = await runScreenRoomDenial(page => page.evaluate(() => {
+    const sample = window.sampleWatchProof;
+    window.sampleWatchProof = async () => {
+      window.sampleWatchProof = sample;
+      const evidence = await sample();
+      // Model a native sample that cannot yet prove absence while preserving any observed screen media.
+      if (evidence.screen.bytes !== 0 || evidence.screen.frames !== 0) return evidence;
+      return { ...evidence, screen: { ...evidence.screen, bytes: null, frames: null } };
+    };
+  }));
   console.info('Screen room denial evidence', JSON.stringify(result));
   expect(Object.keys(result.attempts)).toHaveLength(6);
   for (const [name, attempt] of Object.entries(result.attempts)) {

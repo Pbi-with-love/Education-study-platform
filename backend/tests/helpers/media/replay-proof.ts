@@ -140,7 +140,7 @@ export async function runRotationReplay(action: Revocation) {
   });
 }
 
-export async function runScreenRoomDenial() {
+export async function runScreenRoomDenial(prepareRefreshedPage?: (page: Page) => Promise<void>) {
   return withLocalMediaRoom(`av-${randomUUID()}`, async (av) => {
     const { service } = av;
     const screen = await av.provision(`screen-${randomUUID()}`);
@@ -168,7 +168,9 @@ export async function runScreenRoomDenial() {
     const attempts: Attempts = {};
     try {
       for (const [kind, jwt] of Object.entries({ ...tokens, forged })) {
-        attempts[`${kind}, naming the screen room`] = await attemptEntry(await av.openClient(), {
+        const namedRoom = await av.openClient();
+        if (kind === 'refreshed') await prepareRefreshedPage?.(namedRoom);
+        attempts[`${kind}, naming the screen room`] = await attemptEntry(namedRoom, {
           jwt, requestedRoom: screen.name, explicitTracks,
         });
         attempts[`${kind}, explicit screen track`] = await attemptEntry(await av.openClient(), { jwt, explicitTracks });
