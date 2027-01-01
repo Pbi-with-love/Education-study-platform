@@ -196,3 +196,51 @@ test('phone headers show one truncated room topic below the title', async ({ pag
     expect((await topic.boundingBox())!.y).toBeGreaterThan((await heading.boundingBox())!.y);
   }
 });
+
+for (const [width, height] of [[375, 812], [320, 568]]) {
+  test(`phone 3D keeps the scene first with the tiles under it at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await setup(page);
+    await enter(page);
+    await page.getByRole('button', { name: 'Switch to 3D view' }).click();
+    await expect(stage(page)).toHaveAttribute('data-phase', 'ready', { timeout: 20_000 });
+    const canvas = stage(page).locator('canvas');
+    await canvas.evaluate((el) => { el.dataset.kept = 'yes'; });
+
+    const box = async (locator: Locator) => (await locator.boundingBox())!;
+    const area = await box(study(page));
+    const scene = await box(stage(page));
+    const bottom = area.y + area.height;
+    expect(Math.abs(scene.y - area.y)).toBeLessThanOrEqual(1);
+    expect(Math.abs(scene.height - Math.max(Math.min(192, area.height * 0.8), area.height * 0.6))).toBeLessThanOrEqual(2);
+    const tile = study(page).getByText('You', { exact: true });
+    const pause = study(page).getByRole('button', { name: 'Pause Pomodoro' });
+    if (width === 375) {
+      for (const shown of [tile, study(page).getByRole('button', { name: 'More people' }),
+        study(page).getByRole('button', { name: 'Deep focus' })]) {
+        const at = await box(shown);
+        expect(at.y).toBeGreaterThanOrEqual(scene.y + scene.height);
+        expect(at.y + at.height).toBeLessThanOrEqual(bottom);
+      }
+    } else {
+      // The tile's frame begins right under the scene; its lower part may need a scroll.
+      expect(bottom - (scene.y + scene.height)).toBeGreaterThanOrEqual(8);
+    }
+    expect((await box(pause)).y).toBeGreaterThan((await box(tile)).y);
+
+    await page.getByRole('button', { name: 'More', exact: true }).first().click();
+    await page.getByRole('menuitem', { name: 'Goals and timer' }).click();
+    await expect.poll(() => hitsCenter(pause)).toBe(true);
+    await expect(page.getByRole('button', { name: 'Leave room' })).toBeInViewport();
+
+    const nav = page.getByRole('navigation', { name: 'Study room views' });
+    await nav.getByRole('button', { name: 'Chat', exact: true }).click();
+    await nav.getByRole('button', { name: 'Video', exact: true }).click();
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.setViewportSize({ width, height });
+    await expect(canvas).toHaveAttribute('data-kept', 'yes');
+
+    await page.getByRole('button', { name: 'Switch to 2D view' }).click();
+    expect((await box(pause)).y).toBeLessThan((await box(tile)).y);
+  });
+}
