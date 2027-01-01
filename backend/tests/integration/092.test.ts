@@ -667,3 +667,22 @@ test('093 a departure overlapping a preview lock clears the last Friends locatio
     expect(await tables(viewer, who)).toEqual([null]);
   } finally { gate.restore(); }
 });
+
+test('093 an already-ready tab joining with a different hold sends one tables invalidation', async () => {
+  const host = await register(), viewer = await register(), who = await register();
+  const room = await createRoom(host);
+  await sit(host, room.id);
+  await join(who, room.id);
+  const tab = await sit(who, room.id);
+  const old = await db.query('UPDATE session_participants SET left_at=now() WHERE user_id=$1 AND left_at IS NULL RETURNING id',
+    [who.user.id]);
+  expect(old.rowCount).toBe(1);
+
+  const observer = await watch(viewer, ['tables']);
+  const result = await tab.timeout(5000).emitWithAck('room:join', { roomId: room.id, requestId: crypto.randomUUID() });
+  expect(result).toMatchObject({ ok: true });
+  const current = await db.query('SELECT id FROM session_participants WHERE user_id=$1 AND left_at IS NULL', [who.user.id]);
+  expect(current.rows[0].id).not.toBe(old.rows[0].id);
+  await grew(() => observer.count('tables'), 0);
+  expect(observer.count('tables')).toBe(1);
+});
