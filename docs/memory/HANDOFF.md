@@ -1,25 +1,50 @@
-# Handover: what is left, in order
-Writer: the lead of the moment (Claude Opus or Astra). A new lead starts here. How to work: `docs/agents/astra-lead.md` (Codex flow) or `CLAUDE.md`.
+# Lead handoff
+**Update in place.** Replace outdated lines. Never prepend updates or logs. Keep this file within 60 lines and each merged item on one line.
 
-## State (2026-12-25, evening): GOAL REACHED, STOPPED
-- **27 of 34 insights are complete, merged and seen live. The user's stop is reached: start no spec, round or worker until the user says so.** Claude Opus is the lead (`CLAUDE.md`, "Now"); nothing is running.
-- Orchestrator branch `Pbi-with-love/r1-foundation`, not pushed. `main` is older (8d0dc67). All specs up to 060 are merged (048 f5668a4, 053 828dc09, 054 e995382 and 94e76e4, 060 de58de0).
-- Last results: typecheck, lint and build pass; contracts 126 of 126; frontend units 1620 of 1620; backend 1373 of 1373 (at 381ae48, unchanged since). Last whole e2e run: 162 passed, 100 skipped, 3 failed; repaired, see task 1 for the newest run.
-- Live check of 048, 053, 054 and 060: no fault. Set by SQL there and so not seen live: focus time from a real timer, the end of a 7-day challenge, the surprise draw.
-- The insight E7 counts without audience voting and AI judging, which are not built.
-- The user's demo: ports 3100 and 4100, database `education_online_demo`. Never use another agent's browser, server or test database.
-- `node_modules` of the merged worktrees up to 057 were removed to free the disk (`npm ci` brings them back).
+## START HERE
+- Integration branch `Pbi-with-love/r1-foundation` in `../r3-lead-integration`. HEAD before this docs commit was `3bcb2517`. Check current HEAD with `git rev-parse --short HEAD`.
+- **Workflow since 2026-12-31:** Opus leads, designs and reviews, Sonnet builds BE, Haiku verifies, Hydrogen builds FE. No Codex. See `CLAUDE.md`.
+- 091 is merged (`bb9db4f6`, reviewed `67401c15`). 091 is completely merged; the backend suite is green except the flaky 082 live test (suite fixes `f255036a`: 1625/1626).
+- Worker worktrees come from the main repo, where `r1-foundation` is old. Use `--base-branch r3-step2-reviewed` after fast-forwarding it.
+- **User decisions, 2026-12-31:** 092 starts only after 091 is merged. 088D design and then 088D1 run in parallel with 091 on mocked 089 schemas; 088D1 merges only after a live check with 092. FE flow: Opus medium designs, Hydrogen medium builds, Opus medium reviews. Antigravity is out of quota: until the user says otherwise `claude-sonnet-5-6` builds FE and takes the fixes. Only the Blender designer runs at xhigh.
+- Halls (user, 2026-12-31): 4 in total, designed in `~/Documents/Anh_Tai/nexus-r3-halls/` by an Opus xhigh worker; the 3 new halls and the wider library are design only, for the user to approve; nothing of them enters the app until the first hall works in the app and the user says go. No performance measuring (user, 2027-01-01): there is no device to measure on; the interface has to work. A room nobody studied in for 7 days gives its table back (goes into 092, with the read of placed rooms; settle there how a second hall fits the placement table).
+- 088D direction: the 2D view keeps every current Explore function, never the reduced 088C list. 3D is woven into existing Nexus functions for UX, not bolted on. Approved preview guides the look; pixel equality is not required. Existing Explore tests stay unedited. Switching views keeps search, filters, selected table and Quick study.
 
-## Tasks (none may start without the user's yes)
-1. Done 2026-12-25: spec 061, folders inside the backend modules (merge 8c01700). Backend 1383 of 1384 (`group-week.test.ts` timed out under load, passes alone 7 of 7), whole e2e 165 passed, 100 skipped, 0 failed. **Stopped again: nothing starts without the user.** Later: import from `entry.ts`, `view.ts` and `reports.ts` directly and drop the re-exports in `rooms/services/service.ts`.
-2. Consent for a quote carries `postVersion` but no post id: a note that moves to another post with the same version while the dialog is open gets an "Agree" for a post nobody read. An optional `postId` closes it (contract: requested).
-3. Long files: frontend only: `features/room/state/{RoomProvider.tsx,roomReducer.ts,roomConnection.ts}`, `ActiveRoomView.tsx`.
-4. The other small points: `STATUS.md` and `OVERNIGHT.md`, "Later".
-5. Not possible now, they need material, keys or decisions: E4, E10, E13, E14, E15, E16, E18.
+## Next in order
+1. 092: public placements and Friends locations, under the user decisions in HANDOFF. It is next and may start.
+2. 088D1 assembly (mounts the merged 088D1A/B/C parts) is being built by Sonnet in worktree `088d1d-fe-hall-in-explore`; it merges only after a live check with 092.
+3. 088D3A may start as soon as a builder is free (it waited only for performance numbers, which the user dropped).
 
-## Waiting for the user (do not start)
-- Push to `main`; migrations 0003 to 0028 on Supabase (`backend/migrations/README.md`, backup first); the new database password; the README rewrite (it does not name `npm run admin:grant -w backend -- <email>`).
-- Defaults in use until the user says otherwise: silent viewers see video; old messages stay without a name after an account is deleted; deleting a group deletes its open reports; 041's text "nobody else sees it" is not true for a note shared with the group.
+## Operating rules
+- Follow `CLAUDE.md`. Serialize heavy commands with `HEAVY_ALONE=1 bash scripts/heavy.sh`. Use isolated local stores only.
+- No push, Cloud, remote DB, .env, preview edits or new dependencies. Restore locked dependencies only where needed.
+- FE: see `docs/agents/fe.md`. No Neon.
 
-## Numbers
-Next free migration 0029, next free spec 061.
+## Merged
+- R2 through Wave 5 completed. Remaining R2 work is paused.
+- R3 step 0 approved preview includes skins, hair, colours and Shift movement.
+- 082–087 LiveKit: separate call and screen rooms, Watch admission, grants and revocation, camera and screen publication, webhooks, client, call views and count; it replaced mesh in the 2D room.
+- 088A–C standalone reading hall, avatar editor, hall controls and table preview. 089 shared hall schemas.
+- 090 migration 0032, avatar preferences, visibility and authenticated hall sync.
+- 091 migration 0033, one live seat per account.
+- 088D1A/B/C hall stage, data and look in the frontend; the hall is not yet reachable in the app.
+
+## Later
+- Cap the replay buffer `missed` in `sessions/routes/socket.ts` and fail the join when exceeded. Clean up old `room_entry_attempts`.
+- Add the delete-and-reaction slow-join case to `091.test.ts`, and a test that runs the event consumers after cutover (daily minutes, group week). ERD still lacks 0032 and 0033.
+- Media: retired rooms need tombstones beyond the token lifetime, deleted again when they reappear (two kicked people could meet in an emptied room, never with members; older than 091).
+- 082 watch-proof should print its evidence and tell "telemetry incomplete" from "received screen".
+- `GET /api/rooms` still lists rooms the viewer is banned from.
+
+## Awaiting user approval
+- 088D2 and 088D3 builds, 092 and R2 work: start only as the user decisions above allow; otherwise ask.
+- Real-device measurements are deferred. Deployment, remote migrations and paid services need separate approval.
+## Accepted exceptions
+- 085B partial source withdrawal can lag. The 2 s test limit is not a runtime guarantee. Kick, ban and call leave still require zero bytes.
+- 087 after an outage over 30 s, early Retry can return MEDIA_UNAVAILABLE or lack the screen room. Retry manually after cleanup on the same tab. Automatic retries still stop at 30 s.
+- Later backend fix: finish old room cleanup and verify both replacement rooms before admission.
+## Before release
+- Verify LiveKit Cloud revoke_token_ts and signed webhook delivery. Configure webhook.urls for /api/media/webhook and match webhook.api_key to LIVEKIT_API_KEY. Keep 1 s reconciliation and room.auto_create=false.
+- Complete remaining live recovery and revocation checks, load testing and end-to-end hall verification. Regenerate the ERD after schema changes.
+- Measure 24 avatars on mid-range Android and an integrated-GPU laptop. Target p95 frame time ≤33 ms, initial transfer ≤4 MB and Sit to matching snapshot p95 ≤2 s.
+- Confirm deployed migration state and backup before any authorized rollout.

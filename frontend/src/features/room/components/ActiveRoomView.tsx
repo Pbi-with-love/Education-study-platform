@@ -1,7 +1,15 @@
-import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { flushSync } from 'react-dom';
-import { MonitorSmartphone, WifiOff } from 'lucide-react';
+import {
+  MonitorSmartphone,
+  Moon,
+  Pause,
+  Play,
+  StopCircle,
+  Timer,
+  WifiOff,
+} from 'lucide-react';
 import { toast } from 'sonner';
 import type {
   AuthUser,
@@ -15,7 +23,31 @@ import type {
   Room,
   RoomPhase,
 } from '@nexus/contracts';
+import { Badge } from '../../../components/ui/badge';
+import { Button } from '../../../components/ui/button';
+import { Card, CardTitle } from '../../../components/ui/card';
+import {
+  Dialog,
+  DialogContent,
+  DialogTitle,
+} from '../../../components/ui/dialog';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuTrigger,
+} from '../../../components/ui/dropdown-menu';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../../../components/ui/tabs';
+import { StudyPlanEntry } from '../../study-plan';
+import {
+  BREAK_OPEN_TEXT,
+  PHASES,
+  PHASE_COLORS,
+  PHASE_DESCRIPTIONS,
+  PHASE_NAMES,
+  POMODORO_PRESETS,
+} from '../constants';
 import { useRoomAccess } from '../hooks/useRoomAccess';
 import { ROOM_MESSAGES } from '../state/messages';
 import {
@@ -25,17 +57,29 @@ import {
   type MemberAction,
   type Role,
 } from '../state/moderation';
+import { buildGroupStatusSummary } from '../state/presence';
 import { openCount } from '../state/questions';
-import { useRoom, type CommandResult } from '../state/RoomProvider';
+import { isBreakLive, timerName } from '../state/rhythm';
+import { useLoggedVisit, useRoom, type CommandResult } from '../state/RoomProvider';
 import type { ConnectionState, OutboxMessage, RoomMessage } from '../state/roomReducer';
-import type { MobileTab, RoomParticipant } from '../types';
-import { useLoggedVisit } from '../state/RoomProvider';
-import { RoomHeader } from './RoomHeader';
-import { RoomDialogs, type RoomDialogState } from './RoomDialogs';
-import { ParticipantsSidebar } from './ParticipantsSidebar';
-import { VideoGrid } from './VideoGrid';
+import type { MobileTab, RoomParticipant, StudyPresence } from '../types';
 import { ChatPanel } from './ChatPanel';
 import { MobileNav } from './MobileNav';
+import { ParticipantsSidebar } from './ParticipantsSidebar';
+import { RoomDialogs, type RoomDialogState } from './RoomDialogs';
+import {
+  RoomCallView,
+  type CallErrorView,
+  type CallExtraMenuItem,
+  type CallLifecycleView,
+  type CallTileParticipant,
+  type CallTimerView,
+  type CallWatchView,
+  type CameraPreviewView,
+  type SharedScreenView,
+} from './call';
+import { FocusSwitch } from './focus/FocusSwitch';
+import { PeopleToggle } from './focus/PeopleToggle';
 import { SideRail } from './focus/SideRail';
 import { GoalStrip } from './goals/GoalStrip';
 import { QuestionsPanel } from './questions/QuestionsPanel';
@@ -65,7 +109,12 @@ interface ActiveRoomViewProps {
   visibleCount: number;
   connectedCount: number;
   myStatus: ParticipantStatus;
+  myPresence?: StudyPresence;
+  isUpdatingPresence?: boolean;
+  presenceError?: string;
+  onClearPresenceError?: () => void;
   onSetStatus: (status: ParticipantStatus) => void;
+  onUpdatePresence?: (next: StudyPresence) => Promise<CommandResult>;
   isMicOn: boolean;
   isCameraOn: boolean;
   hasLocalStream: boolean;
@@ -101,6 +150,140 @@ interface ActiveRoomViewProps {
   onConsumeAutoOpenInvite?: () => void;
 }
 
+const MediaTrackVideo: React.FC<{
+  track: MediaStreamTrack;
+  muted?: boolean;
+  className?: string;
+  label: string;
+}> = ({ track, muted = false, className = 'h-full w-full object-cover', label }) => {
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+
+  useEffect(() => {
+    const el = videoRef.current;
+    if (!el) return;
+    if (typeof MediaStream !== 'undefined') {
+      el.srcObject = new MediaStream([track]);
+    }
+    return () => {
+      el.srcObject = null;
+    };
+  }, [track]);
+
+  return (
+    <video
+      ref={videoRef}
+      autoPlay
+      playsInline
+      muted={muted}
+      aria-label={label}
+      className={className}
+    />
+  );
+};
+
+const RemoteAudioTrack: React.FC<{
+  track: MediaStreamTrack;
+  playbackCallbacks: Set<() => void>;
+  onPlaybackBlocked: (trackId: string, blocked: boolean) => void;
+}> = ({ track, playbackCallbacks, onPlaybackBlocked }) => {
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+
+  useEffect(() => {
+    const el = audioRef.current;
+    if (!el || typeof MediaStream === 'undefined') return;
+    el.srcObject = new MediaStream([track]);
+    let attempt = 0;
+    const play = async () => {
+      const currentAttempt = ++attempt;
+      let blocked = false;
+      try {
+        await el.play();
+      } catch {
+        blocked = true;
+      }
+      if (currentAttempt === attempt) onPlaybackBlocked(track.id, blocked);
+    };
+
+    playbackCallbacks.add(play);
+    void play();
+    return () => {
+      attempt += 1;
+      playbackCallbacks.delete(play);
+      el.srcObject = null;
+      onPlaybackBlocked(track.id, false);
+    };
+  }, [track, playbackCallbacks, onPlaybackBlocked]);
+
+  return <audio ref={audioRef} className="hidden" />;
+};
+
+function mapCallError(errorCode: string | null | undefined): CallErrorView | null {
+  if (!errorCode || errorCode === 'MEDIA_IN_USE') return null;
+  switch (errorCode) {
+    case 'MEDIA_UNAVAILABLE':
+      return { message: 'Video service is temporarily unavailable.', retryable: true };
+    case 'denied':
+      return { message: 'Permission denied to join the call.', retryable: true };
+    case 'busy':
+      return { message: 'Media service is busy. Please try again.', retryable: true };
+    case 'timed_out':
+      return { message: 'Connection timed out. Please try again.', retryable: true };
+    default:
+      return { message: 'Unable to connect to the call.', retryable: true };
+  }
+}
+
+type DeviceSourceKey = 'microphone' | 'camera' | 'screen_share';
+type DeviceErrorCode = 'denied' | 'busy' | 'unavailable';
+
+const DEVICE_ERROR_CONFIG: Record<
+  DeviceSourceKey,
+  {
+    source: 'mic' | 'camera' | 'screen';
+    messages: Record<DeviceErrorCode, string>;
+  }
+> = {
+  microphone: {
+    source: 'mic',
+    messages: {
+      denied: 'Microphone permission denied. Allow microphone access in your browser and try again.',
+      busy: 'Microphone is busy in another app. Close it and try again.',
+      unavailable: 'No microphone was found on this device.',
+    },
+  },
+  camera: {
+    source: 'camera',
+    messages: {
+      denied: 'Camera permission denied. Allow camera access in your browser and try again.',
+      busy: 'Camera is busy in another app. Close it and try again.',
+      unavailable: 'No camera was found on this device.',
+    },
+  },
+  screen_share: {
+    source: 'screen',
+    messages: {
+      denied: 'Screen sharing permission denied. Allow screen sharing in your browser and try again.',
+      busy: 'Screen sharing is currently busy. Please try again.',
+      unavailable: 'Screen sharing is unavailable on this browser.',
+    },
+  },
+};
+
+function mapDeviceError(
+  sources: Record<DeviceSourceKey, { errorCode: string | null }> | undefined,
+  sourceOrder: readonly DeviceSourceKey[] = ['microphone', 'camera', 'screen_share'],
+): CallErrorView | null {
+  if (!sources) return null;
+  for (const key of sourceOrder) {
+    const errorCode = sources[key].errorCode;
+    if (errorCode === 'denied' || errorCode === 'busy' || errorCode === 'unavailable') {
+      const { source, messages } = DEVICE_ERROR_CONFIG[key];
+      return { message: messages[errorCode], retryable: false, source };
+    }
+  }
+  return null;
+}
+
 export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
   currentUser,
   room,
@@ -126,13 +309,12 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
   visibleCount,
   connectedCount,
   myStatus,
+  myPresence,
+  isUpdatingPresence,
+  presenceError,
+  onClearPresenceError,
   onSetStatus,
-  isMicOn,
-  isCameraOn,
-  hasLocalStream,
-  bindLocalVideo,
-  onToggleMic,
-  onToggleCamera,
+  onUpdatePresence,
   isClosingRoom,
   onCloseRoom,
   onLeaveRoom,
@@ -170,6 +352,8 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
     loadOlderMessages,
     statusLog,
     isOlderTab,
+    focusEnabled,
+    setFocusEnabled,
     focusFolded,
     focusHolding,
     openPanel,
@@ -179,16 +363,159 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
     isAdminVisit: contextAdminVisit,
     deleteMessage,
     deleteQuestion,
+    viewerCount,
+    callState,
+    previewEnabled,
+    previewPending,
+    watchers,
+    isDeepFocus,
+    joinCall,
+    cancelJoinCall,
+    leaveCall,
+    playCallAudio,
+    toggleCallMic,
+    previewCamera,
+    cancelCameraPreview,
+    shareCamera,
+    stopCamera,
+    startScreenShare,
+    stopScreenShare,
+    dismissCameraSlotFull,
+    setPreviewLocked,
+    enterDeepFocus,
+    exitDeepFocus,
+    setVisibleRemoteUsers,
   } = useRoom();
+
   const isAdminVisit = isAdminVisitProp ?? contextAdminVisit;
   const isStaff = myRole === 'host' || myRole === 'moderator';
   const [dialog, setDialog] = useState<RoomDialogState>(null);
+  const deepFocusDescriptionId = useId();
+  const [deepFocusConfirmOpen, setDeepFocusConfirmOpen] = useState(false);
+  const [isPlanDialogOpen, setIsPlanDialogOpen] = useState(false);
+  const [isCallColumnFolded, setIsCallColumnFolded] = useState(false);
+  const [peopleFolded, setPeopleFolded] = useState(false);
+  const [rightTab, setRightTab] = useState<'chat' | 'questions'>(() =>
+    activeTab === 'questions' ? 'questions' : 'chat',
+  );
+  const [playbackCallbacks] = useState(() => new Set<() => void>());
+  const [blockedAudioIds, setBlockedAudioIds] = useState<Set<string>>(() => new Set());
+  const handleAudioPlaybackBlocked = useCallback((trackId: string, blocked: boolean) => {
+    setBlockedAudioIds((prev) => {
+      const has = prev.has(trackId);
+      if (blocked === has) return prev;
+      const next = new Set(prev);
+      if (blocked) next.add(trackId);
+      else next.delete(trackId);
+      return next;
+    });
+  }, []);
+
+  const [deviceErrorOrder, setDeviceErrorOrder] = useState<DeviceSourceKey[]>([
+    'microphone',
+    'camera',
+    'screen_share',
+  ]);
+  const prevSourceErrorsRef = useRef<Record<DeviceSourceKey, string | null>>({
+    microphone: null,
+    camera: null,
+    screen_share: null,
+  });
+  const bumpDeviceErrorOrder = useCallback((key: DeviceSourceKey) => {
+    setDeviceErrorOrder((prev) =>
+      prev[0] === key ? prev : [key, ...prev.filter((k) => k !== key)],
+    );
+  }, []);
+
+  useEffect(() => {
+    const sources = callState?.sources;
+    if (!sources) return;
+    for (const key of ['microphone', 'camera', 'screen_share'] as const) {
+      const nextCode = sources[key].errorCode;
+      const prevCode = prevSourceErrorsRef.current[key];
+      if (
+        (nextCode === 'denied' || nextCode === 'busy' || nextCode === 'unavailable') &&
+        prevCode !== nextCode
+      ) {
+        bumpDeviceErrorOrder(key);
+      }
+      prevSourceErrorsRef.current[key] = nextCode ?? null;
+    }
+  }, [
+    callState?.sources,
+    callState?.sources?.microphone.errorCode,
+    callState?.sources?.camera.errorCode,
+    callState?.sources?.screen_share.errorCode,
+    bumpDeviceErrorOrder,
+  ]);
+
+  const prevDeepFocusRef = useRef(Boolean(isDeepFocus));
+  const exitFocusButtonRef = useRef<HTMLButtonElement | null>(null);
+  const deepFocusButtonRef = useRef<HTMLButtonElement | null>(null);
+
+  useEffect(() => {
+    const prev = prevDeepFocusRef.current;
+    const next = Boolean(isDeepFocus);
+    prevDeepFocusRef.current = next;
+    if (!prev && next) {
+      exitFocusButtonRef.current?.focus();
+    } else if (prev && !next) {
+      (deepFocusButtonRef.current ?? roomTitleRef.current)?.focus();
+    }
+  }, [isDeepFocus]);
+
   const roomTitleRef = useRef<HTMLHeadingElement | null>(null);
+  const moreButtonRef = useRef<HTMLButtonElement | null>(null);
   const peopleListRef = useRef<HTMLDivElement | null>(null);
   const chatListRef = useRef<HTMLDivElement | null>(null);
   const questionsListRef = useRef<HTMLDivElement | null>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const railRefs = useRef<Partial<Record<'chat' | 'questions', HTMLButtonElement | null>>>({});
+  const peopleCollapseBtnRef = useRef<HTMLButtonElement | null>(null);
+  const peopleExpandBtnRef = useRef<HTMLButtonElement | null>(null);
   const dialogOpenerRef = useRef<HTMLElement | null>(null);
   const dialogFallbackRef = useRef<HTMLElement | null>(null);
+  const viewRef = useRef({ activeTab, rightTab, onSelectMobileTab });
+  viewRef.current = { activeTab, rightTab, onSelectMobileTab };
+
+  useEffect(() => {
+    setPeopleFolded(false);
+  }, [room.id]);
+
+  useEffect(() => {
+    if (activeTab === 'chat' || activeTab === 'questions') {
+      setRightTab(activeTab);
+    }
+  }, [activeTab]);
+
+  useLayoutEffect(() => {
+    if (!focusFolded) return;
+    const view = viewRef.current;
+    const panel = panelRef.current;
+    if (panel?.contains(document.activeElement)) {
+      railRefs.current[view.rightTab]?.focus();
+      // Below lg the rail is hidden and takes no focus: the Video button is the bar there.
+      if (panel.contains(document.activeElement)) {
+        document
+          .querySelector<HTMLElement>('nav[aria-label="Study room views"] [data-view="video"]')
+          ?.focus();
+      }
+    }
+    if (view.activeTab === 'chat' || view.activeTab === 'questions') {
+      view.onSelectMobileTab('video');
+    }
+  }, [focusFolded]);
+
+  useEffect(() => {
+    if (!setVisibleRemoteUsers) return;
+    if (isDeepFocus) {
+      setVisibleRemoteUsers([]);
+      return;
+    }
+    setVisibleRemoteUsers(
+      participants.filter((p) => p.userId !== currentUser.id).map((p) => p.userId),
+    );
+  }, [currentUser.id, isDeepFocus, participants, setVisibleRemoteUsers]);
 
   useEffect(() => {
     if (autoOpenInvite && room.visibility !== 'public' && isStaff) {
@@ -199,8 +526,8 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
     }
   }, [autoOpenInvite, isStaff, onConsumeAutoOpenInvite, room.visibility]);
 
-  function restoreDialogFocus() {
-    if (dialogOpenerRef.current?.isConnected) {
+  function restoreDialogFocus(useFallback = false) {
+    if (!useFallback && dialogOpenerRef.current?.isConnected) {
       dialogOpenerRef.current.focus();
     } else if (dialogFallbackRef.current?.isConnected) {
       dialogFallbackRef.current.focus();
@@ -228,7 +555,6 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
         shouldClose = true;
       }
     } else if (dialog.kind === 'confirm_delete_message') {
-      // An accepted answer can be outside the loaded chat.
       const msg =
         messages.find((m) => m.id === dialog.messageId) ??
         questions.find((q) => q.acceptedAnswer?.messageId === dialog.messageId)?.acceptedAnswer;
@@ -273,7 +599,7 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
     if (shouldClose) {
       setDialog(null);
       queueMicrotask(() => {
-        restoreDialogFocus();
+        restoreDialogFocus(true);
       });
     }
   }, [
@@ -394,12 +720,12 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
       });
     }
   }
+
   const isReconnecting = connection === 'reconnecting';
   const isLoggedVisit = useLoggedVisit();
   const [dismissedSessionId, setDismissedSessionId] = useState<string | null>(null);
   const [isGoalFormOpen, setIsGoalFormOpen] = useState(false);
   const [goalFormFocusKey, setGoalFormFocusKey] = useState(0);
-  const [rightTab, setRightTab] = useState<'chat' | 'questions'>('chat');
   const [askAnonymous, setAskAnonymous] = useState(false);
   const [expandedQuestionIds, setExpandedQuestionIds] = useState<string[]>([]);
   const [focusQuestionRequest, setFocusQuestionRequest] = useState<{
@@ -407,44 +733,30 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
     seq: number;
   } | null>(null);
 
-  useEffect(() => {
-    if (activeTab === 'chat' || activeTab === 'questions') {
-      setRightTab(activeTab);
-    }
-  }, [activeTab]);
-
   const myGoals = goalsByUserId[currentUser.id] ?? [];
   const stripDismissed = dismissedSessionId !== null && dismissedSessionId === sessionId;
   const showGoalStrip = !isLurking && myGoals.length === 0 && !stripDismissed && !isGoalFormOpen;
-  // The question count waits while Focus Mode holds.
   const openQuestionCount = focusHolding ? 0 : openCount(questions);
-
-  const panelRef = useRef<HTMLDivElement>(null);
-  const railRefs = useRef<Partial<Record<'chat' | 'questions', HTMLButtonElement | null>>>({});
-  const viewRef = useRef({ activeTab, rightTab, onSelectMobileTab });
-  viewRef.current = { activeTab, rightTab, onSelectMobileTab };
-
-  useLayoutEffect(() => {
-    if (!focusFolded) return;
-    const view = viewRef.current;
-    const panel = panelRef.current;
-    if (panel?.contains(document.activeElement)) {
-      railRefs.current[view.rightTab]?.focus();
-      // Below lg the rail is hidden and takes no focus: the Video button is the bar there.
-      if (panel.contains(document.activeElement)) {
-        document
-          .querySelector<HTMLElement>('nav[aria-label="Study room views"] [data-view="video"]')
-          ?.focus();
-      }
-    }
-    if (view.activeTab === 'chat' || view.activeTab === 'questions') {
-      view.onSelectMobileTab('video');
-    }
-  }, [focusFolded]);
 
   function handleSelectMobileTab(tab: MobileTab): void {
     if (tab === 'chat' || tab === 'questions') openPanel();
+    if (tab === 'people') setPeopleFolded(false);
     onSelectMobileTab(tab);
+  }
+
+  function handleCollapsePeople(): void {
+    flushSync(() => {
+      setPeopleFolded(true);
+      if (activeTab === 'people') onSelectMobileTab('video');
+    });
+    peopleExpandBtnRef.current?.focus();
+  }
+
+  function handleExpandPeople(): void {
+    flushSync(() => {
+      setPeopleFolded(false);
+    });
+    peopleCollapseBtnRef.current?.focus();
   }
 
   function handleOpenFromRail(tab: 'chat' | 'questions'): void {
@@ -456,6 +768,7 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
   }
 
   function handleOpenGoalForm(): void {
+    setPeopleFolded(false);
     setIsGoalFormOpen(true);
     setGoalFormFocusKey((k) => k + 1);
     onSelectMobileTab('people');
@@ -478,46 +791,247 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
     );
   }
 
-  return (
-    <div className="h-[calc(100dvh-var(--topbar-h)-64px)] md:h-[calc(100dvh-var(--topbar-h))] flex flex-col overflow-hidden bg-surface">
-      <RoomHeader
-        room={room}
-        roomPhase={roomPhase}
-        isLurking={isLurking}
-        isHost={isHost}
-        canControl={canControl}
-        pomodoroState={pomodoroState}
-        formattedPomodoroTime={formattedPomodoroTime}
-        showPomodoroMenu={isActive && showPomodoroMenu}
-        onPomodoroMenuOpenChange={onPomodoroMenuOpenChange}
-        onStartPomodoro={onStartPomodoro}
-        onTogglePomodoro={onTogglePomodoro}
-        onCancelPomodoro={onCancelPomodoro}
-        onSetPhase={onSetPhase}
-        isMicOn={isMicOn}
-        isCameraOn={isCameraOn}
-        onToggleMic={onToggleMic}
-        onToggleCamera={onToggleCamera}
-        isClosingRoom={isClosingRoom}
-        onCloseRoom={onCloseRoom}
-        onLeaveRoom={onLeaveRoom}
-        isStaff={isStaff}
-        titleRef={roomTitleRef}
-        onOpenInvite={(triggerEl) => {
-          access.setActionError('');
-          dialogOpenerRef.current = triggerEl ?? null;
-          dialogFallbackRef.current = roomTitleRef.current;
-          setDialog({ kind: 'invite' });
-        }}
-        onOpenManage={(triggerEl) => {
-          access.setActionError('');
-          dialogOpenerRef.current = triggerEl ?? null;
-          dialogFallbackRef.current = roomTitleRef.current;
-          setDialog({ kind: 'manage' });
-        }}
-      />
+  const confirmedMicOn = callState?.sources.microphone.status === 'active';
+  const confirmedCameraOn = callState?.sources.camera.status === 'active';
+  const confirmedScreenSharing = callState?.sources.screen_share.status === 'active';
 
-      {/* No live region: it stands there from the start of the visit. */}
+  const mappedCallStatus: CallLifecycleView['status'] = (() => {
+    const status = callState?.status ?? 'idle';
+    if (status === 'joining' || status === 'reconnecting') return 'connecting';
+    if (status === 'connected') return 'connected';
+    if (status === 'failed' && callState?.anotherTabActive) return 'idle';
+    if (status === 'failed' || status === 'timed_out') return 'error';
+    return 'idle';
+  })();
+
+  const callError =
+    (callState?.status === 'revoked' && !callState.revocationPending
+      ? { message: 'Your call access ended.', retryable: false }
+      : mapCallError(callState?.errorCode)) ??
+    (!isLurking && callState?.status === 'connected'
+      ? mapDeviceError(callState.sources, deviceErrorOrder)
+      : null);
+
+  const callView: CallLifecycleView = {
+    status: mappedCallStatus,
+    inCallCount: callState?.inCallCount ?? 0,
+    audioPlaybackBlocked: Boolean(callState?.audioPlaybackBlocked) || blockedAudioIds.size > 0,
+    pendingDisconnect: callState?.revocationPending ?? false,
+    anotherTabActive: callState?.anotherTabActive ?? false,
+    error: callError,
+  };
+
+  const timerView: CallTimerView | null = pomodoroState
+    ? {
+        formattedTime: formattedPomodoroTime,
+        cycleLabel: timerName(pomodoroState.cycleType),
+        phaseLabel: roomPhase ? PHASE_NAMES[roomPhase] : null,
+        kind: pomodoroState.cycleType,
+        paused: pomodoroState.status === 'paused',
+      }
+    : null;
+
+  const callParticipants: CallTileParticipant[] = useMemo(() => {
+    const mapped = participants.map((p) => {
+      const isSelf = p.userId === currentUser.id;
+      const peer = callState?.peersByUserId?.[p.userId];
+      const peerSources = peer?.sources ?? [];
+      const tileMicOn = isSelf ? confirmedMicOn : peerSources.includes('microphone');
+      const tileCameraOn = isSelf ? confirmedCameraOn : peerSources.includes('camera');
+      const videoTrack = isSelf ? callState?.localCameraTrack : (peer?.videoTrack ?? null);
+      const displayName = isSelf ? 'You' : p.displayName || p.username;
+      return {
+        userId: p.userId,
+        displayName,
+        avatarUrl: p.avatarUrl,
+        isSelf,
+        isMicOn: tileMicOn,
+        isCameraOn: tileCameraOn,
+        connected: p.connected,
+        videoNode:
+          tileCameraOn && videoTrack ? (
+            <MediaTrackVideo
+              track={videoTrack}
+              muted={isSelf}
+              label={`${displayName} camera`}
+            />
+          ) : undefined,
+      };
+    });
+
+    if (!isLurking && !mapped.some((p) => p.userId === currentUser.id)) {
+      const localTrack = callState?.localCameraTrack ?? null;
+      mapped.unshift({
+        userId: currentUser.id,
+        displayName: 'You',
+        avatarUrl: currentUser.avatarUrl,
+        isSelf: true,
+        isMicOn: confirmedMicOn,
+        isCameraOn: confirmedCameraOn,
+        connected: true,
+        videoNode:
+          confirmedCameraOn && localTrack ? (
+            <MediaTrackVideo
+              track={localTrack}
+              muted
+              label="You camera"
+            />
+          ) : undefined,
+      });
+    }
+
+    return mapped;
+  }, [
+    callState?.localCameraTrack,
+    callState?.peersByUserId,
+    confirmedCameraOn,
+    confirmedMicOn,
+    currentUser.avatarUrl,
+    currentUser.id,
+    isLurking,
+    participants,
+  ]);
+
+  const sharedScreen: SharedScreenView | null = useMemo(() => {
+    if (isLurking) return null;
+    if (confirmedScreenSharing && callState?.localScreenTrack) {
+      return {
+        presenterId: currentUser.id,
+        presenterName: 'You',
+        isLocal: true,
+        contentNode: (
+          <MediaTrackVideo
+            track={callState.localScreenTrack}
+            muted
+            className="h-full w-full object-contain bg-surface"
+            label="Your shared screen"
+          />
+        ),
+      };
+    }
+    const peers = callState?.peersByUserId ?? {};
+    for (const [peerUserId, peer] of Object.entries(peers)) {
+      if (peer.sources.includes('screen_share') || peer.screenTrack) {
+        const match = participants.find((p) => p.userId === peerUserId);
+        const presenterName =
+          match?.displayName || match?.username || seenNames[peerUserId] || 'Participant';
+        return {
+          presenterId: peerUserId,
+          presenterName,
+          isLocal: false,
+          contentNode: peer.screenTrack ? (
+            <MediaTrackVideo
+              track={peer.screenTrack}
+              className="h-full w-full object-contain bg-surface"
+              label={`${presenterName} shared screen`}
+            />
+          ) : undefined,
+        };
+      }
+    }
+    return null;
+  }, [
+    callState?.localScreenTrack,
+    callState?.peersByUserId,
+    confirmedScreenSharing,
+    currentUser.id,
+    isLurking,
+    participants,
+    seenNames,
+  ]);
+
+  const cameraPreview: CameraPreviewView = {
+    status:
+      callState?.sources.camera.status === 'requesting'
+        ? 'loading'
+        : callState?.sources.camera.status === 'previewing'
+          ? 'open'
+          : 'closed',
+    previewNode: callState?.localPreviewTrack ? (
+      <MediaTrackVideo
+        track={callState.localPreviewTrack}
+        muted
+        label="Private camera preview"
+      />
+    ) : undefined,
+  };
+
+  const watchView: CallWatchView = {
+    count: viewerCount,
+    watchers: isHost ? watchers : undefined,
+    previewLocked: isHost ? !(previewEnabled ?? true) : undefined,
+    previewPending: isHost ? Boolean(previewPending) : undefined,
+  };
+
+  const extraMoreItems: CallExtraMenuItem[] = [
+    {
+      id: 'people',
+      label: `People (${visibleCount})`,
+      onSelect: () => {
+        setPeopleFolded(false);
+        onSelectMobileTab('people');
+      },
+    },
+    {
+      id: 'questions',
+      label: openQuestionCount > 0 ? `Questions (${openQuestionCount})` : 'Questions',
+      onSelect: () => {
+        openPanel();
+        setRightTab('questions');
+        onSelectMobileTab('questions');
+      },
+    },
+  ];
+  if (isStaff || room.visibility === 'public') {
+    extraMoreItems.push({
+      id: 'invite',
+      label: 'Invite',
+      onSelect: () => {
+        access.setActionError('');
+        dialogOpenerRef.current = moreButtonRef.current;
+        dialogFallbackRef.current = roomTitleRef.current;
+        setDialog({ kind: 'invite' });
+      },
+    });
+  }
+  if (isStaff) {
+    extraMoreItems.push({
+      id: 'manage',
+      label: 'Manage room',
+      onSelect: () => {
+        access.setActionError('');
+        dialogOpenerRef.current = moreButtonRef.current;
+        dialogFallbackRef.current = roomTitleRef.current;
+        setDialog({ kind: 'manage' });
+      },
+    });
+  }
+  if (isHost) {
+    extraMoreItems.push({
+      id: 'close-room',
+      label: isClosingRoom ? 'Closing...' : 'Close room',
+      disabled: isClosingRoom,
+      onSelect: onCloseRoom,
+    });
+  }
+
+  function handleRequestDeepFocus(): void {
+    const status = callState?.status ?? 'idle';
+    if (status === 'connected' || status === 'joining' || status === 'reconnecting') {
+      setDeepFocusConfirmOpen(true);
+      return;
+    }
+    void enterDeepFocus?.();
+  }
+
+  const phaseDescription = isBreakLive(pomodoroState)
+    ? BREAK_OPEN_TEXT
+    : roomPhase
+      ? PHASE_DESCRIPTIONS[roomPhase]
+      : null;
+
+  const studyArea = (
+    <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
       {isLoggedVisit && (
         <p className="shrink-0 bg-surface-2 border-b border-line px-4 lg:px-6 py-2 text-xs text-fg-muted">
           Admin visit. This entry is logged with your reason.
@@ -540,7 +1054,6 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
             <span>{ROOM_MESSAGES.RECONNECTING_BANNER}</span>
           </>
         )}
-        {/* Stays mounted through a drop, so that old entries are not read again. */}
         <div className="sr-only">
           {statusLog.map((entry) => (
             <p key={entry.id}>{entry.text}</p>
@@ -548,20 +1061,32 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
         </div>
       </div>
 
-      <MobileNav
-        activeTab={activeTab}
-        onSelectMobileTab={handleSelectMobileTab}
-        questionOpenCount={openQuestionCount}
-      />
-
       <div
         className={`flex-1 min-h-0 grid grid-cols-1 grid-rows-[minmax(0,1fr)] overflow-hidden ${
-          focusFolded
-            ? 'lg:grid-cols-[216px_minmax(0,1fr)_72px] xl:grid-cols-[240px_minmax(0,1fr)_88px]'
-            : 'lg:grid-cols-[216px_minmax(0,1fr)_320px] xl:grid-cols-[240px_minmax(0,1fr)_344px]'
+          peopleFolded
+            ? focusFolded
+              ? 'lg:grid-cols-[72px_minmax(0,1fr)_72px] xl:grid-cols-[88px_minmax(0,1fr)_88px]'
+              : 'lg:grid-cols-[72px_minmax(0,1fr)_320px] xl:grid-cols-[88px_minmax(0,1fr)_344px]'
+            : focusFolded
+              ? 'lg:grid-cols-[216px_minmax(0,1fr)_72px] xl:grid-cols-[240px_minmax(0,1fr)_88px]'
+              : 'lg:grid-cols-[216px_minmax(0,1fr)_320px] xl:grid-cols-[240px_minmax(0,1fr)_344px]'
         }`}
       >
+        {peopleFolded && (
+          <PeopleToggle
+            visibleCount={visibleCount}
+            panelId="room-people-panel"
+            onExpand={handleExpandPeople}
+            buttonRef={peopleExpandBtnRef}
+          />
+        )}
+
         <ParticipantsSidebar
+          panelId="room-people-panel"
+          isFolded={peopleFolded}
+          onCollapse={handleCollapsePeople}
+          collapseButtonRef={peopleCollapseBtnRef}
+          roomId={room.id}
           currentUser={currentUser}
           participants={participants}
           visibleCount={visibleCount}
@@ -569,14 +1094,19 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
           isHost={isHost}
           myRole={myRole}
           myStatus={myStatus}
+          myPresence={myPresence}
+          isUpdatingPresence={isUpdatingPresence}
+          presenceError={presenceError}
+          onClearPresenceError={onClearPresenceError}
           busyMemberKey={access.busyKey}
           listRef={peopleListRef}
           onMemberAction={(action, target, triggerEl) =>
             void handleMemberAction(action, target, triggerEl)
           }
           onSetStatus={onSetStatus}
-          isMicOn={isMicOn}
-          isCameraOn={isCameraOn}
+          onUpdatePresence={onUpdatePresence}
+          isMicOn={confirmedMicOn}
+          isCameraOn={confirmedCameraOn}
           activeTab={activeTab}
           goalsByUserId={goalsByUserId}
           seenNames={seenNames}
@@ -592,7 +1122,9 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
         <section
           tabIndex={0}
           aria-label="Room video and insights"
-          className={`min-h-0 min-w-0 overflow-y-auto p-4 lg:p-6 space-y-4 ${activeTab === 'video' ? 'block' : 'hidden lg:block'}`}
+          className={`min-h-0 min-w-0 overflow-y-auto p-4 lg:p-6 space-y-4 ${
+            activeTab === 'video' ? 'block' : 'hidden lg:block'
+          }`}
         >
           {isOlderTab && (
             <p
@@ -603,25 +1135,140 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
               Sound, mic and camera work in your other tab.
             </p>
           )}
+
           {showGoalStrip && (
             <GoalStrip
               onSetGoals={handleOpenGoalForm}
               onDismiss={() => setDismissedSessionId(sessionId)}
             />
           )}
-          <VideoGrid
-            isLurking={isLurking}
-            currentUser={currentUser}
-            bindLocalVideo={bindLocalVideo}
-            hasLocalStream={hasLocalStream}
-            isCameraOn={isCameraOn}
-            isMicOn={isMicOn}
-            participants={participants}
-            connectedCount={connectedCount}
-            roomPhase={roomPhase}
-            pomodoroState={pomodoroState}
-            formattedPomodoroTime={formattedPomodoroTime}
-          />
+
+          {(canControl || roomPhase !== null || pomodoroState !== null) && (
+            <div className="rounded-2xl bg-surface-1 border border-line px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center gap-2 min-w-0">
+                {roomPhase === null ? (
+                  <Badge variant="neutral">Chill room</Badge>
+                ) : canControl ? (
+                  <div className="flex flex-wrap gap-1 bg-surface-2 p-1 rounded-xl">
+                    {PHASES.map((ph) => (
+                      <button
+                        key={ph}
+                        type="button"
+                        aria-label={PHASE_NAMES[ph]}
+                        aria-pressed={roomPhase === ph}
+                        onClick={() => onSetPhase(ph)}
+                        className={`min-h-11 px-3 rounded-lg text-xs font-bold ${
+                          roomPhase === ph
+                            ? PHASE_COLORS[ph]
+                            : 'text-fg-muted hover:text-fg hover:bg-surface-3'
+                        }`}
+                      >
+                        <span className="inline-block lowercase first-letter:uppercase">{ph}</span>
+                      </button>
+                    ))}
+                  </div>
+                ) : (
+                  <Badge
+                    variant={
+                      roomPhase === 'PROBLEM' ? 'warning' : roomPhase === 'SOLUTION' ? 'success' : 'info'
+                    }
+                  >
+                    <span className="inline-block lowercase first-letter:uppercase">{roomPhase}</span>
+                  </Badge>
+                )}
+                {phaseDescription && (
+                  <p className="text-xs text-fg-muted min-w-0">{phaseDescription}</p>
+                )}
+              </div>
+
+              <div className="flex items-center gap-2 shrink-0">
+                {canControl && pomodoroState && (
+                  <>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      aria-label={pomodoroState.status === 'running' ? 'Pause Pomodoro' : 'Resume Pomodoro'}
+                      title={pomodoroState.status === 'running' ? 'Pause Pomodoro' : 'Resume Pomodoro'}
+                      onClick={onTogglePomodoro}
+                    >
+                      {pomodoroState.status === 'running' ? <Pause size={18} /> : <Play size={18} />}
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      aria-label="Cancel Pomodoro"
+                      title="Cancel Pomodoro"
+                      onClick={onCancelPomodoro}
+                    >
+                      <StopCircle size={18} />
+                    </Button>
+                  </>
+                )}
+
+                {canControl && !pomodoroState && (
+                  <DropdownMenu
+                    modal={false}
+                    open={isActive && showPomodoroMenu}
+                    onOpenChange={onPomodoroMenuOpenChange}
+                  >
+                    <DropdownMenuTrigger asChild>
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="icon"
+                        aria-label="Start Pomodoro"
+                        title="Start Pomodoro"
+                      >
+                        <Timer size={20} />
+                      </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end" sideOffset={8} collisionPadding={16}>
+                      {[
+                        { heading: 'Start timer', presets: POMODORO_PRESETS.slice(0, 3), divider: false },
+                        { heading: 'Longer focus', presets: POMODORO_PRESETS.slice(3), divider: true },
+                      ].map(({ heading, presets, divider }) => (
+                        <React.Fragment key={heading}>
+                          <DropdownMenuLabel
+                            className={
+                              divider
+                                ? 'text-xs font-bold text-fg-muted px-2 py-2 border-t border-line mt-1 pt-2'
+                                : 'text-xs font-bold text-fg-muted px-2 py-2'
+                            }
+                          >
+                            {heading}
+                          </DropdownMenuLabel>
+                          {presets.map(([type, mins, label]) => (
+                            <DropdownMenuItem
+                              key={`${type}-${mins}`}
+                              onSelect={() => onStartPomodoro(type, mins)}
+                            >
+                              {label}
+                            </DropdownMenuItem>
+                          ))}
+                        </React.Fragment>
+                      ))}
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                )}
+
+                {pomodoroState && <FocusSwitch checked={focusEnabled} onCheckedChange={setFocusEnabled} />}
+              </div>
+            </div>
+          )}
+
+          <Card>
+            <CardTitle>Room insight</CardTitle>
+            <p className="mt-2 text-sm text-fg-muted">
+              {buildGroupStatusSummary(participants)}
+            </p>
+            {!isLurking && myPresence?.activity && (
+              <p className="mt-2 text-xs text-fg">
+                Your activity: <span className="font-bold">{myPresence.activity}</span>
+              </p>
+            )}
+          </Card>
         </section>
 
         {/* Folded with classes only: unmounting would lose the drafts. */}
@@ -713,6 +1360,8 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
               }
             >
               <QuestionsPanel
+                roomId={room.id}
+                sessionId={sessionId}
                 selfName={currentUser.displayName || currentUser.username}
                 currentUserId={currentUser.id}
                 mentionCandidates={mentionCandidates}
@@ -765,6 +1414,212 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
           />
         )}
       </div>
+
+      <MobileNav
+        activeTab={activeTab}
+        onSelectMobileTab={handleSelectMobileTab}
+        questionOpenCount={openQuestionCount}
+      />
+    </div>
+  );
+
+  return (
+    <div
+      className="h-[calc(100dvh-var(--topbar-h)-64px)] md:h-[calc(100dvh-var(--topbar-h))] flex flex-col overflow-hidden bg-surface"
+    >
+      {callState?.remoteAudioTracks?.map((track) => (
+        <RemoteAudioTrack
+          key={track.id}
+          track={track}
+          playbackCallbacks={playbackCallbacks}
+          onPlaybackBlocked={handleAudioPlaybackBlocked}
+        />
+      ))}
+
+      {isDeepFocus ? (
+        <div className="flex-1 min-h-0 flex flex-col items-center justify-center p-6 bg-surface text-center">
+          <div className="w-full max-w-md rounded-2xl bg-surface-1 border border-line p-6 space-y-6">
+            <div className="space-y-2">
+              <div className="inline-flex items-center gap-2 text-xs font-bold text-fg-muted">
+                <Moon size={16} aria-hidden="true" />
+                <span>Deep focus</span>
+              </div>
+              <h1 className="font-display text-2xl font-bold text-fg" title={room.title}>
+                {room.title}
+              </h1>
+              <p className="text-xs text-fg-muted">Mic off · Camera off</p>
+            </div>
+
+            {timerView && (
+              <div className="py-2 space-y-1">
+                <p
+                  className={`font-mono text-3xl font-bold tabular-nums ${
+                    timerView.paused
+                      ? 'text-fg-muted'
+                      : timerView.kind === 'focus'
+                        ? 'text-timer-focus'
+                        : 'text-timer-break'
+                  }`}
+                >
+                  {timerView.formattedTime}
+                </p>
+                <p className="text-xs text-fg-muted">{timerView.cycleLabel}</p>
+              </div>
+            )}
+
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-3">
+              <StudyPlanEntry currentUser={currentUser} />
+              <Button
+                ref={exitFocusButtonRef}
+                type="button"
+                variant="default"
+                onClick={() => void exitDeepFocus?.()}
+              >
+                Exit focus
+              </Button>
+              <Button
+                type="button"
+                variant="destructive"
+                aria-label="Leave room"
+                onClick={onLeaveRoom}
+              >
+                Leave
+              </Button>
+            </div>
+          </div>
+        </div>
+      ) : (
+        <div className="flex-1 min-h-0">
+          <RoomCallView
+            role={isLurking ? 'watch' : isHost ? 'host' : 'member'}
+            room={{
+              title: room.title,
+              onlineCount: connectedCount,
+              maxCapacity: room.maxCapacity,
+              topic: room.topic ?? undefined,
+            }}
+            timer={timerView}
+            call={callView}
+            media={{
+              isMicOn: confirmedMicOn,
+              isCameraOn: confirmedCameraOn,
+              isScreenSharing: confirmedScreenSharing,
+              isScreenSharePending: callState?.sources.screen_share.status === 'pending',
+              cameraSlotFull: callState?.cameraSlotFull ?? false,
+              canShareScreen: !isLurking,
+            }}
+            participants={callParticipants}
+            watch={watchView}
+            sharedScreen={sharedScreen}
+            cameraPreview={cameraPreview}
+            isDeepFocus={Boolean(isDeepFocus)}
+            isCallColumnFolded={isCallColumnFolded}
+            disabledControls={{
+              mic: isOlderTab,
+              camera: isOlderTab,
+              shareScreen: isOlderTab,
+            }}
+            studyArea={studyArea}
+            extraMoreItems={extraMoreItems}
+            titleRef={roomTitleRef}
+            moreTriggerRef={moreButtonRef}
+            deepFocusButtonRef={deepFocusButtonRef}
+            callbacks={{
+              onJoinCall: () => void joinCall?.(),
+              onCancelJoin: () => cancelJoinCall?.(),
+              onLeaveCall: () => void leaveCall?.(),
+              onPlayAudio: () => {
+                playbackCallbacks.forEach((play) => play());
+                void playCallAudio?.();
+              },
+              onToggleMic: (next) => {
+                if (next) bumpDeviceErrorOrder('microphone');
+                void toggleCallMic?.(next);
+              },
+              onPreviewCamera: () => {
+                bumpDeviceErrorOrder('camera');
+                void previewCamera?.();
+              },
+              onCancelCameraPreview: () => cancelCameraPreview?.(),
+              onShareCamera: () => {
+                bumpDeviceErrorOrder('camera');
+                void shareCamera?.();
+              },
+              onStopCamera: () => void stopCamera?.(),
+              onShareScreen: () => {
+                bumpDeviceErrorOrder('screen_share');
+                void startScreenShare?.();
+              },
+              onStopScreenShare: () => void stopScreenShare?.(),
+              onKeepListening: () => dismissCameraSlotFull?.(),
+              onRetry: () => void joinCall?.(),
+              onToggleDeepFocus: (next) => {
+                if (next) {
+                  handleRequestDeepFocus();
+                } else {
+                  void exitDeepFocus?.();
+                }
+              },
+              onOpenPlan: () => setIsPlanDialogOpen(true),
+              onOpenChat: () => {
+                openPanel();
+                setRightTab('chat');
+                onSelectMobileTab('chat');
+              },
+              onLeaveRoom: onLeaveRoom,
+              onTogglePreviewLock: (nextLocked) => void setPreviewLocked?.(nextLocked),
+              onFoldChange: setIsCallColumnFolded,
+            }}
+          />
+        </div>
+      )}
+
+      <Dialog open={deepFocusConfirmOpen} onOpenChange={setDeepFocusConfirmOpen}>
+        <DialogContent
+          aria-describedby={deepFocusDescriptionId}
+          onCloseAutoFocus={(event) => {
+            event.preventDefault();
+            (exitFocusButtonRef.current ?? deepFocusButtonRef.current ?? roomTitleRef.current)?.focus();
+          }}
+        >
+          <div className="space-y-2">
+            <DialogTitle className="text-xl font-bold text-fg">
+              Leave the call and focus?
+            </DialogTitle>
+            <p id={deepFocusDescriptionId} className="text-sm text-fg-muted">
+              Entering Deep focus ends the call and turns off your mic, camera, and screen share.
+            </p>
+          </div>
+          <div className="mt-4 flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() => setDeepFocusConfirmOpen(false)}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              variant="default"
+              onClick={() => {
+                setDeepFocusConfirmOpen(false);
+                void enterDeepFocus?.();
+              }}
+            >
+              Leave call and focus
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={isPlanDialogOpen} onOpenChange={setIsPlanDialogOpen}>
+        <DialogContent>
+          <div className="space-y-4">
+            <DialogTitle className="text-xl font-bold text-fg">My study plan</DialogTitle>
+            <StudyPlanEntry currentUser={currentUser} layout="stacked" />
+          </div>
+        </DialogContent>
+      </Dialog>
 
       <RoomDialogs
         isActive={isActive}

@@ -118,7 +118,6 @@ describe('Spec 060: room:authors-cleared socket lifecycle (roomConnection)', () 
         roomId: fixturePublicRoom.id,
         sessionId: 'session-1',
         lurk: false,
-        mediaState: { isMicOn: false, isCameraOn: false },
         status: 'coding',
       }),
     });

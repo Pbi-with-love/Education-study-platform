@@ -1,8 +1,9 @@
 import { test, expect } from 'vitest';
 import { setup, waitFor, expectNoEvent } from '../../helpers/socket.ts';
-import { str } from '../../helpers/fixtures.ts';
+import { str, vacate } from '../../helpers/fixtures.ts';
 test('visible joins, silent lurkers, host phase, leave and disconnect', async () => {
-  const { account, host, guest, ids, first, both } = await setup(false);
+  const { account, member, host, guest, ids, first, both } = await setup(false);
+  await vacate(member); // Watch and a held chair exclude each other (091)
   const { roomId } = ids;
   const base = {
     ...ids,
@@ -51,7 +52,7 @@ test('visible joins, silent lurkers, host phase, leave and disconnect', async ()
       userId: str,
       username: str,
       avatarUrl: str,
-      isMicOn: true,
+      isMicOn: false,
     },
   });
   expect(await presence).toEqual({ roomId, participants: [participant, (await notice).participant] });

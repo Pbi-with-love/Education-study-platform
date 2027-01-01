@@ -19,7 +19,6 @@ function makeError(status: number, message: string, code?: string) {
 describe('features/room/state/roomConnection', () => {
   let fakeSocket: FakeSocket;
   let token: string | null;
-  let mediaState: { isMicOn: boolean; isCameraOn: boolean };
   let myStatus: ParticipantStatus;
   let sessionId: string;
   let refreshMock: ReturnType<typeof vi.fn<() => Promise<{ accessToken: string }>>>;
@@ -43,7 +42,6 @@ describe('features/room/state/roomConnection', () => {
         roomId: fixturePublicRoom.id,
         sessionId,
         lurk: false,
-        mediaState: { ...mediaState },
         status: myStatus,
       }),
     });
@@ -60,7 +58,6 @@ describe('features/room/state/roomConnection', () => {
     vi.useFakeTimers();
     fakeSocket = createFakeSocket();
     token = 'initial-tok';
-    mediaState = { isMicOn: true, isCameraOn: false };
     myStatus = 'coding';
     sessionId = 'session-1';
     refreshMock = vi.fn(async () => {
@@ -93,7 +90,6 @@ describe('features/room/state/roomConnection', () => {
       roomId: fixturePublicRoom.id,
       sessionId: 'session-1',
       lurk: false,
-      mediaState: { isMicOn: true, isCameraOn: false },
       status: 'coding',
     });
 
@@ -125,8 +121,7 @@ describe('features/room/state/roomConnection', () => {
     const conn = setup();
     await goLive(conn);
 
-    // Update status/media before drop
-    mediaState = { isMicOn: false, isCameraOn: true };
+    // Update status before drop
     myStatus = 'stuck';
     fakeSocket.emitted.length = 0;
     order.length = 0;
@@ -141,7 +136,6 @@ describe('features/room/state/roomConnection', () => {
       roomId: fixturePublicRoom.id,
       sessionId: 'session-1',
       lurk: false,
-      mediaState: { isMicOn: false, isCameraOn: true },
       status: 'stuck',
     });
 
@@ -150,19 +144,15 @@ describe('features/room/state/roomConnection', () => {
     conn.stop();
   });
 
-  it('sends participant:media if media changed between room:join and snapshot', async () => {
+  it('never emits legacy participant:media or mediaState on room:join', async () => {
     const conn = setup();
     conn.start();
-    mediaState = { isMicOn: false, isCameraOn: true };
     fakeSocket.answerJoin(fixtureSnapshot);
     await Promise.resolve();
 
-    const mediaEmit = fakeSocket.emitted.find((e) => e.event === 'participant:media');
-    expect(mediaEmit?.args[0]).toEqual({
-      roomId: fixturePublicRoom.id,
-      isMicOn: false,
-      isCameraOn: true,
-    });
+    const joinEmit = fakeSocket.emitted.find((e) => e.event === 'room:join');
+    expect((joinEmit?.args[0] as Record<string, unknown>)?.mediaState).toBeUndefined();
+    expect(fakeSocket.emitted.find((e) => e.event === 'participant:media')).toBeUndefined();
     conn.stop();
   });
 

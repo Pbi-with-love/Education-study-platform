@@ -1,17 +1,18 @@
 import { CommandFailure, describeError, type Logger } from './logger.ts';
-import { clientEventSchemas, type AckResult, type RoomSnapshot, type ClientToServerEvents } from '@nexus/contracts';
+import { clientEventSchemas, hallSyncSchema, type AckResult, type ClientToServerEvents } from '@nexus/contracts';
 import type { RoomSocket, Data } from './socket.ts';
 import { AppError } from './appError.ts';
 import { slidingWindow } from './limiter.ts';
 export { AppError };
 
-type Event = keyof ClientToServerEvents;
+const eventSchemas = { ...clientEventSchemas, 'hall:sync': hallSyncSchema };
+type Event = keyof typeof eventSchemas;
 type Payload<K extends Event> = Parameters<ClientToServerEvents[K]>[0];
-type Context<K extends Event> = K extends 'room:join'
+type Context<K extends Event> = K extends 'room:join' | 'hall:sync'
   ? Data
   : Data & { roomId: string; sessionId: string };
 type Ack = (result: AckResult) => void;
-type Work = () => void | Promise<void | RoomSnapshot>;
+type Work = () => unknown;
 
 function refusal(error: AppError): AckResult {
   return { ok: false, code: error.code, message: error.message, ...(error.until !== undefined && { until: error.until }) };
@@ -67,7 +68,7 @@ export function createPipeline<Access>(
     function receive(raw: unknown, callback?: Ack) {
       const ack =
         typeof raw === 'function' ? (raw as Ack) : typeof callback === 'function' ? callback : undefined;
-      const privateEvent = event.startsWith('question:') ||
+      const privateEvent = event.startsWith('media:') || event.startsWith('question:') ||
         (event === 'chat:send' && typeof raw === 'object' && raw !== null && 'questionId' in raw);
       if (!allow(socket.id)) {
         const limited = refusal(new AppError('RATE_LIMITED'));
@@ -78,15 +79,16 @@ export function createPipeline<Access>(
       enqueue(
         event,
         async () => {
-          const parsed = clientEventSchemas[event].safeParse(raw);
+          const parsed = eventSchemas[event].safeParse(raw);
           if (!parsed.success) throw new AppError('INVALID_INPUT');
           const context = { ...socket.data };
-          if (event !== 'room:join' && parsed.data.roomId !== context.roomId)
+          const roomEvent = event !== 'hall:sync' && event !== 'room:join';
+          if (roomEvent && event !== 'media:leave' && (!('roomId' in parsed.data) || parsed.data.roomId !== context.roomId))
             throw new AppError('NOT_IN_ROOM');
           await checkRole(level, event);
           if (socket.data.revoked) return;
           // Closing a room can evict a socket during an asynchronous host lookup.
-          if (event !== 'room:join' && context.roomId !== socket.data.roomId)
+          if (roomEvent && context.roomId !== socket.data.roomId)
             throw new AppError('NOT_IN_ROOM');
           if (limit && !limit(context.user.id)) throw new AppError('RATE_LIMITED');
           return handler(parsed.data as Payload<K>, context as Context<K>);

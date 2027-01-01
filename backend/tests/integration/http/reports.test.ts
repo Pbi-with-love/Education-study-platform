@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { api, createRoom, db, register } from '../../helpers/fixtures.ts';
+import { api, createRoom, db, register, vacate } from '../../helpers/fixtures.ts';
 import { connect } from '../../helpers/socket.ts';
 
 type Account = Awaited<ReturnType<typeof register>>;
@@ -44,13 +44,14 @@ test('copies before and after deletion, repeat keeps first, list roles and self 
 
 test('target, reason, room and entry refusals', async () => {
   const { host, member, viewer, post, message, question } = await scene();
-  const other = await createRoom(host);
+  const other = await createRoom(await register());
   for (const [type, id] of [['question', question], ['message', message], ['user', member.user.id]]) {
     expect((await post(member, type, id).expect(403)).body.code).toBe('INVALID_TARGET');
     expect((await post(viewer, type, id, 'reason', other.id).expect(404)).body.code)
       .toBe((type === 'user' ? 'MEMBER' : type.toUpperCase()) + '_NOT_FOUND');
   }
   for (const reason of ['', ' ', 'x'.repeat(501)]) await post(viewer, 'message', message, reason).expect(400);
+  await vacate(host);
   const privateRoom = await createRoom(host, undefined, { visibility: 'private' });
   expect((await post(viewer, 'user', host.user.id, 'x', privateRoom.id).expect(403)).body.code).toBe('INVITE_REQUIRED');
   expect((await post(viewer, 'user', host.user.id, 'x', crypto.randomUUID()).expect(404)).body.code).toBe('ROOM_NOT_FOUND');

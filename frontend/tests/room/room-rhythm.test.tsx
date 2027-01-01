@@ -7,27 +7,27 @@ import { createFakeSocket } from '../helpers/fake-socket';
 
 const fakeSocket = createFakeSocket();
 vi.mock('socket.io-client', () => ({ io: () => fakeSocket }));
+vi.mock('../../src/features/room/media/livekitAdapter', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../src/features/room/media/livekitAdapter')>();
+  const { createFakeLiveKitAdapter } = await import('../helpers/fake-livekit');
+  return { ...actual, createLiveKitRoomAdapter: createFakeLiveKitAdapter };
+});
 
 import { setAccessToken } from '../../src/lib/http';
 import {
-  answerJoin,
   emit,
   endTimer,
   enterRoom,
   installAppStub,
-  renderAt,
-  ROOM_PATH,
   runningTimer,
   sendTimer,
   sent,
 } from '../helpers/app';
-import { enterThroughPreview } from '../helpers/entry';
 import { fixtureOtherLiveParticipant, fixtureSelfLiveParticipant } from '../helpers/fixtures';
 import { mockMedia } from '../helpers/media';
 
 const LOCKED = 'Chat opens in the next phase or in a break.';
 const BREAK_OPEN = 'Break. Chat is open.';
-const LIMIT = '4 cameras are already on. Try again when someone turns theirs off.';
 
 const chatInput = () => screen.queryByPlaceholderText('Send a message...');
 const cameraPeople = (count: number): LiveParticipant[] => [
@@ -109,7 +109,7 @@ describe('spec 028: the rhythm of the room screen', () => {
     ['long_break', 'Long break'],
   ] as const)('names a %s timer', async (cycleType, name) => {
     await enter({ timer: runningTimer(cycleType) });
-    expect(screen.getAllByText(name, { exact: true }).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(new RegExp(`^${name}(\\s·|$)`)).length).toBeGreaterThan(0);
     expect(document.body).not.toHaveTextContent(/short_break|long_break/);
   });
 
@@ -148,7 +148,7 @@ describe('spec 028: the rhythm of the room screen', () => {
       ],
     });
 
-    expect(screen.getByText('1 stuck, 2 coding, 1 reading')).toBeInTheDocument();
+    expect(screen.getByText('1 Need help, 3 Focusing')).toBeInTheDocument();
     expect(document.body).not.toHaveTextContent('Group is');
   });
 
@@ -157,56 +157,91 @@ describe('spec 028: the rhythm of the room screen', () => {
     expect(screen.getByText('Nobody else is here yet.')).toBeInTheDocument();
   });
 
-  async function enterWithCamera(participants: LiveParticipant[]) {
-    renderAt(ROOM_PATH);
-    await user.click(await screen.findByRole('switch', { name: 'Camera' }));
-    await enterThroughPreview(user);
-    await answerJoin(fakeSocket, { participants });
-    expect(await screen.findByText('Live Chat')).toBeInTheDocument();
+  async function joinCall(participants: LiveParticipant[]) {
+    await enter({ participants });
+    await user.click(screen.getByRole('button', { name: /^Join video$/i }));
+    await waitFor(() =>
+      expect(fakeSocket.pendingAcks.some((p) => p.event === 'media:join')).toBe(true),
+    );
+    await act(async () => {
+      fakeSocket.answerAck('media:join', {
+        ok: true,
+        data: {
+          url: 'ws://127.0.0.1:7880',
+          token: 'lk-rhythm',
+          expiresAt: '2026-12-30T23:59:59.000Z',
+          grantId: '11111111-1111-4111-8111-111111111111',
+          mediaEpoch: 1,
+        },
+      });
+    });
+    await screen.findByRole('button', { name: /Leave call/i });
   }
 
-  it('does not ask for the camera when four others have one on at entry', async () => {
-    await enterWithCamera(cameraPeople(4));
-
-    expect(await screen.findByText(LIMIT)).toBeInTheDocument();
-    expect(media.getUserMedia).not.toHaveBeenCalled();
-  });
-
-  it('turns on the fourth camera', async () => {
-    await enterWithCamera(cameraPeople(3));
-
-    await screen.findByRole('button', { name: /^Turn camera off/i });
-    expect(screen.queryByText(LIMIT)).not.toBeInTheDocument();
-  });
-
-  it('refuses a fifth camera switched on in the room, and keeps the mic working', async () => {
+  it('does not ask for the camera on entry even when four others have cameras on', async () => {
     await enter({ participants: cameraPeople(4) });
-
-    await user.click(screen.getByRole('button', { name: /^Turn camera on/i }));
-    expect(await screen.findByText(LIMIT)).toBeInTheDocument();
     expect(media.getUserMedia).not.toHaveBeenCalled();
-
-    await user.click(screen.getByRole('button', { name: /^Unmute microphone/i }));
-    expect(await screen.findByRole('button', { name: /^Mute microphone/i })).toBeInTheDocument();
   });
 
-  it('stops a camera that is granted after the room filled up with four', async () => {
-    media.restore();
-    media = mockMedia({ hold: true });
-    await enter({ participants: cameraPeople(3) });
-    await user.click(screen.getByRole('button', { name: /^Turn camera on/i }));
-    await waitFor(() => expect(media.pending).toHaveLength(1));
-    await emit(fakeSocket, 'participant:updated', {
-      roomId: 'room-1',
-      participant: cameraPeople(4)[4],
-    });
-
+  it('turns on the fourth camera via private preview and server media:source confirmation', async () => {
+    await joinCall(cameraPeople(3));
+    await user.click(screen.getByRole('button', { name: /^Cam off$/i }));
+    const dialog = await screen.findByRole('dialog');
+    await user.click(within(dialog).getByRole('button', { name: /^Share camera$/i }));
+    await waitFor(() =>
+      expect(fakeSocket.pendingAcks.some((p) => p.event === 'media:source')).toBe(true),
+    );
     await act(async () => {
-      media.pending[0].grant();
+      fakeSocket.answerAck('media:source', { ok: true, data: { status: 'active', revision: 1 } });
     });
+    await screen.findByRole('button', { name: /^Cam on$/i });
+  });
 
+  it('handles server SOURCE_FULL for a fifth camera with Keep listening, and keeps the mic working', async () => {
+    await joinCall(cameraPeople(4));
+    await user.click(screen.getByRole('button', { name: /^Cam off$/i }));
+    const dialog = await screen.findByRole('dialog');
+    await user.click(within(dialog).getByRole('button', { name: /^Share camera$/i }));
+    await waitFor(() =>
+      expect(fakeSocket.pendingAcks.some((p) => p.event === 'media:source')).toBe(true),
+    );
+    await act(async () => {
+      fakeSocket.answerAck('media:source', {
+        ok: false,
+        code: 'SOURCE_FULL',
+        message: 'No camera slots available.',
+      });
+    });
+    expect(await screen.findByText(/No camera slots available/i)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /Keep listening/i }));
+
+    await user.click(screen.getByRole('button', { name: /^Mic off$/i }));
+    await waitFor(() =>
+      expect(fakeSocket.pendingAcks.some((p) => p.event === 'media:source')).toBe(true),
+    );
+    await act(async () => {
+      fakeSocket.answerAck('media:source', { ok: true, data: { status: 'active', revision: 2 } });
+    });
+    await screen.findByRole('button', { name: /^Mic on$/i });
+  });
+
+  it('stops a camera track when server refuses with SOURCE_FULL after preview', async () => {
+    await joinCall(cameraPeople(3));
+    await user.click(screen.getByRole('button', { name: /^Cam off$/i }));
+    const dialog = await screen.findByRole('dialog');
+    await user.click(within(dialog).getByRole('button', { name: /^Share camera$/i }));
+    await waitFor(() =>
+      expect(fakeSocket.pendingAcks.some((p) => p.event === 'media:source')).toBe(true),
+    );
+    await act(async () => {
+      fakeSocket.answerAck('media:source', {
+        ok: false,
+        code: 'SOURCE_FULL',
+        message: 'No camera slots available.',
+      });
+    });
     await waitFor(() => expect(media.tracks[0].stop).toHaveBeenCalled());
-    expect(await screen.findByText(LIMIT)).toBeInTheDocument();
-    expect(within(document.body).getByRole('button', { name: /^Turn camera on/i })).toBeInTheDocument();
+    expect(await screen.findByText(/No camera slots available/i)).toBeInTheDocument();
+    expect(within(document.body).getByRole('button', { name: /^Cam off$/i })).toBeInTheDocument();
   });
 });

@@ -1,6 +1,7 @@
 import { inputText } from './text.ts';
 import { z } from 'zod';
-import type { ParticipantStatus, PomodoroCycleType } from './socket.ts';
+import { entryRequestIdSchema, type RoomEntry } from './hall.ts';
+import type { ParticipantStatus, PomodoroCycleType, StudyPresence } from './socket.ts';
 
 const required = 'Email and password are required.';
 const titleRequired = 'Room title is required.';
@@ -33,6 +34,7 @@ export const createRoomSchema = z.object({
   topic: limited('topic', 100),
   roomType: z.enum(['focus', 'discussion', 'mixed', 'private', 'chill'], 'Invalid roomType.').optional(),
   difficultyLevel: z.enum(['beginner', 'intermediate', 'advanced'], 'Invalid difficultyLevel.').optional(),
+  requestId: entryRequestIdSchema.optional(),
 });
 const roomState = z.enum(['open', 'focusing', 'break']);
 export type RoomState = z.infer<typeof roomState>;
@@ -53,7 +55,13 @@ export const inviteParamsSchema = z.object({ inviteId: z.guid('Invalid inviteId.
 export const memberParamsSchema = roomParamsSchema.extend({ userId: z.guid('Invalid userId.').toLowerCase() });
 export const previewKeySchema = inputText();
 export const previewQuerySchema = z.object({ inviteCode: limited('inviteCode', 64) });
-export const joinRoomSchema = previewQuerySchema.extend({ silent: z.boolean().optional() });
+const legacyJoinRoomSchema = previewQuerySchema.extend({ silent: z.boolean().optional() });
+const visibleJoinRoomSchema = legacyJoinRoomSchema.extend({ requestId: entryRequestIdSchema.optional() });
+export const joinRoomSchema = z.union([
+  // Silent preflight retains the legacy shape, including its treatment of extra fields.
+  legacyJoinRoomSchema.extend({ silent: z.literal(true) }),
+  visibleJoinRoomSchema,
+]).transform((payload): z.output<typeof visibleJoinRoomSchema> => payload);
 export type JoinRoomPayload = z.infer<typeof joinRoomSchema>;
 export const memberCommandSchema = z.union([
   z.strictObject({ role: z.enum(['moderator', 'member']) }),
@@ -131,6 +139,7 @@ export interface Participant {
   isCameraOn: boolean;
   isScreenSharing: boolean;
   status: ParticipantStatus;
+  studyPresence?: StudyPresence;
 }
 
 export interface PomodoroState {
@@ -283,6 +292,7 @@ export interface RoomPreviewResponse {
   preview: Pick<Room, 'slug' | 'title' | 'description' | 'topic' | 'difficultyLevel' | 'roomType' |
     'visibility' | 'hostName' | 'maxCapacity' | 'participantCount' | 'state'> & {
     phase: import('./socket.ts').RoomPhase | null; timer: PomodoroState | null; serverTime: number;
+    previewEnabled?: boolean;
   } | null;
 }
 
@@ -309,7 +319,7 @@ export interface MeResponse { ok: boolean; user: SessionUser; }
 export interface LogoutResponse { ok: boolean; message: string; }
 export interface RoomLobbyResponse { ok: boolean; publicRooms: Room[]; hasMore: boolean; history: Room[]; }
 
-export interface CreateRoomResponse { ok: boolean; room: Room; }
+export interface CreateRoomResponse { ok: boolean; room: Room; entry?: RoomEntry; }
 export interface CloseRoomResponse { ok: boolean; roomId: string; message: string; }
 export interface LeaveRoomResponse { ok: boolean; message: string; }
 export interface KnowledgeFeedResponse { ok: boolean; feed: KnowledgeFeedItem[]; }
@@ -331,6 +341,25 @@ export const deskSchema = z.strictObject({
   isVisible: z.boolean().optional(),
   surprisesOn: z.boolean().optional(),
 }).refine(value => Object.keys(value).length > 0);
+
+const studyPlanItemId = z.uuidv4().refine(id => id === id.toLowerCase(), 'Use a lowercase item ID.');
+const studyPlanItemSchema = z.strictObject({
+  id: studyPlanItemId,
+  text: z.string().refine(value => !/[\p{Cc}\p{Zl}\p{Zp}]/u.test(value), 'Use single-line item text without control characters.')
+    .trim().refine(value => value.length >= 1 && value.length <= 160, 'Item text must be 1–160 UTF-16 units.'),
+  done: z.boolean(),
+});
+export const studyPlanSchema = z.strictObject({
+  version: z.int().nonnegative(),
+  items: z.array(studyPlanItemSchema).max(30),
+  currentId: studyPlanItemId.nullable(),
+}).refine(({ items }) => new Set(items.map(item => item.id)).size === items.length, 'Item IDs must be distinct.')
+  .refine(({ currentId, items }) => currentId === null || items.some(item => item.id === currentId && !item.done),
+    { path: ['currentId'], message: 'The current item must be an unfinished item in the plan.' });
+export const studyPlanResponseSchema = z.strictObject({ ok: z.literal(true), plan: studyPlanSchema });
+export type StudyPlan = z.infer<typeof studyPlanSchema>;
+export type StudyPlanResponse = z.infer<typeof studyPlanResponseSchema>;
+
 export interface UserFeedResponse { ok: boolean; feed: ActivityFeedItem[]; }
 export interface TrendingTopicsResponse { ok: boolean; topics: TrendingTopic[]; }
 
@@ -346,6 +375,7 @@ export interface JoinRoomResponse {
   sessionId: string | null;
   unlockedAchievement: UnlockedAchievement | null;
   messages: ChatMessage[];
+  entry?: RoomEntry;
 }
 
 export interface UserProfileResponse {

@@ -47,6 +47,16 @@ export async function createRoom(account: Awaited<ReturnType<typeof register>>, 
   expect(res.body.ok).toBe(true);
   return res.body.room;
 }
+/** Frees the account's chair but leaves the session open: one live seat per account (091). */
+export async function vacate(account: Awaited<ReturnType<typeof register>>) {
+  await db.query(`UPDATE session_participants SET left_at=greatest(joined_at,last_seen_at)
+    WHERE user_id=$1 AND left_at IS NULL`, [account.user.id]);
+}
+export async function createAndVacate(...args: Parameters<typeof createRoom>) {
+  const room = await createRoom(...args);
+  await vacate(args[0]);
+  return room;
+}
 export async function message(roomId: string, sessionId: string) {
   const { rows } = await db.query(
     "INSERT INTO room_messages(room_id,session_id,body,message_type) VALUES($1,$2,'hello','text') RETURNING id",

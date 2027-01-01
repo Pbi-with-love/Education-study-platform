@@ -3,40 +3,79 @@ import { inputText } from './text.ts';
 import { z } from 'zod';
 import { mentionIdsSchema, type GroupMessage, type Notification } from './http.ts';
 import type { Goal, ChatMessage, Participant, PomodoroState, UnlockedAchievement } from './http.ts';
+import {
+  entryRequestIdSchema,
+  type HallInvalidate, type HallSync, type HallSyncResult, type RoomLeaveResult, type RoomSeating,
+} from './hall.ts';
 
 const status = z.enum(['coding', 'reading', 'stuck']);
+const studyPresenceSchema = z.object({
+  availability: z.enum(['focusing', 'available', 'need_help', 'break', 'away']),
+  activity: z.string().refine(value => !/\p{Cc}/u.test(value), 'Invalid activity.')
+    .trim().min(1).refine(value => value.length <= 80, 'Activity is too long.').optional(),
+});
 const phase = z.enum(['PROBLEM', 'DISCUSSION', 'SOLUTION', 'SUMMARY']);
 const cycleType = z.enum(['focus', 'short_break', 'long_break']);
 const reaction = z.enum(['👍', '🤯', '❓', '🔥', '💯']);
 
 export type ParticipantStatus = z.infer<typeof status>;
+export type StudyPresence = z.infer<typeof studyPresenceSchema>;
 export type RoomPhase = z.infer<typeof phase>;
 export type PomodoroCycleType = z.infer<typeof cycleType>;
 export type ReactionType = z.infer<typeof reaction>;
 
 const id = z.guid();
 const room = z.object({ roomId: id.toLowerCase() });
-const media = { isMicOn: z.boolean(), isCameraOn: z.boolean() };
 const reactionEvent = room.extend({ messageId: id, reaction });
-const signal = room.extend({ targetSocketId: inputText().min(1).max(64) });
-const description = z.object({
-  type: z.enum(['offer', 'answer', 'pranswer', 'rollback']),
-  sdp: inputText().optional(),
-});
-const candidate = z.object({
-  candidate: inputText().optional(),
-  sdpMid: inputText().nullish(),
-  sdpMLineIndex: z.number().nullish(),
-  usernameFragment: inputText().nullish(),
-});
-const descriptionEvent = signal.extend({ description });
-const candidateEvent = signal.extend({ candidate });
+const requestId = z.uuid().toLowerCase()
+  .refine(value => value !== 'ffffffff-ffff-ffff-ffff-ffffffffffff' && value !== '00000000-0000-0000-0000-000000000000');
+const mediaJoin = z.strictObject({ ...room.shape, requestId });
+const mediaLeave = mediaJoin.extend({ grantId: requestId, mediaEpoch: z.int().positive() });
+const mediaSource = z.enum(['microphone', 'camera', 'screen_share']);
+export type MediaSource = z.infer<typeof mediaSource>;
+
+export type MediaCredential = { url: string; token: string; expiresAt: string };
+export type MediaJoin = MediaCredential & { screen?: MediaCredential; grantId: string; mediaEpoch: number };
+export type MediaLeave = { status: 'pending' | 'stopped'; revision: number };
+export type MediaSourceResult = { status: 'pending' | 'active' | 'stopped'; revision: number };
+type MediaGrant = { roomId: string; grantId: string; mediaEpoch: number };
+type CommandData = { 'room:join': RoomSnapshot; 'room:leave': RoomLeaveResult;
+  'room:preview:set': PreviewState;
+  'media:join': MediaJoin; 'media:leave': MediaLeave; 'media:source': MediaSourceResult };
+
+export interface MediaCallCount {
+  roomId: string;
+  sessionId: string;
+  mediaEpoch: number | null;
+  revision: number;
+  count: number;
+}
+
+export interface MediaState {
+  roomId: string;
+  sessionId: string;
+  mediaEpoch: number;
+  revision: number;
+  userId: string;
+  identity: string;
+  screenIdentity?: string;
+  sources: MediaSource[];
+}
 
 const goal = z.object({
   id: id.toLowerCase().optional(),
   text: inputText().trim().min(1).refine(text => [...text].length <= 200),
 });
 export type GoalInput = z.infer<typeof goal>;
+
+const legacyRoomJoin = room.extend({
+  sessionId: id.optional(),
+  inviteCode: inputText().max(64).optional(),
+  status: status.optional(),
+  studyPresence: studyPresenceSchema.optional(),
+  lurk: z.boolean().optional(),
+});
+const visibleRoomJoin = legacyRoomJoin.extend({ requestId: entryRequestIdSchema.optional() });
 
 export const clientEventSchemas = {
   'message:delete': room.extend({ messageId: id.toLowerCase() }),
@@ -51,19 +90,22 @@ export const clientEventSchemas = {
     }),
   }),
   'goal:toggle': room.extend({ goalId: id.toLowerCase(), done: z.boolean() }),
-  'room:join': room.extend({
-    sessionId: id.optional(),
-    inviteCode: inputText().max(64).optional(),
-    mediaState: z.object({ ...media, isScreenSharing: z.boolean() }).partial().optional(),
-    status: status.optional(),
-    lurk: z.boolean().optional(),
-  }),
+  'room:join': z.union([
+    legacyRoomJoin.extend({ lurk: z.literal(true) }),
+    visibleRoomJoin,
+  ]).transform((payload): z.output<typeof visibleRoomJoin> => payload),
   'room:leave': room.extend({ sessionId: id.nullish() }),
   'room:close': room,
+  'room:preview:set': z.strictObject({
+    ...room.shape,
+    requestId,
+    enabled: z.boolean(),
+  }),
+  'media:join': mediaJoin,
+  'media:leave': mediaLeave,
+  'media:source': mediaLeave.extend({ source: mediaSource, enabled: z.boolean() }),
   'room:phase:set': room.extend({ phase }),
-  'participant:status': room.extend({ status }),
-  'participant:media': room.extend(media),
-  'participant:screen-share': room.extend({ isScreenSharing: z.boolean() }),
+  'participant:status': room.extend({ status, studyPresence: studyPresenceSchema.optional() }),
   'chat:send': room.extend({
     sessionId: id,
     body: inputText().trim().min(1).max(4000),
@@ -81,24 +123,33 @@ export const clientEventSchemas = {
   'pomodoro:pause': room,
   'pomodoro:resume': room,
   'pomodoro:cancel': room,
-  'webrtc:offer': descriptionEvent,
-  'webrtc:answer': descriptionEvent,
-  'webrtc:ice-candidate': candidateEvent,
-  'screen-share:offer': descriptionEvent,
-  'screen-share:answer': descriptionEvent,
-  'screen-share:ice-candidate': candidateEvent,
+};
+
+// Compatibility for the pre-087 frontend. The runtime command schemas are authoritative.
+type LegacyFlags = Pick<Participant, 'isMicOn' | 'isCameraOn' | 'isScreenSharing'>;
+type LegacyDescription = { type: 'offer' | 'answer' | 'pranswer' | 'rollback'; sdp?: string };
+type LegacyCandidate = { candidate?: string; sdpMid?: string | null; sdpMLineIndex?: number | null; usernameFragment?: string | null };
+type LegacySignals<T> = {
+  [K in 'webrtc' | 'screen-share' as `${K}:${'offer' | 'answer'}`]:
+    (payload: T & { description: LegacyDescription }) => void;
+} & {
+  [K in 'webrtc' | 'screen-share' as `${K}:ice-candidate`]:
+    (payload: T & { candidate: LegacyCandidate }) => void;
+};
+type LegacyClientEvents = LegacySignals<{ roomId: string; targetSocketId: string }> & {
+  'participant:media': (payload: { roomId: string } & Omit<LegacyFlags, 'isScreenSharing'>, ack?: (result: AckResult) => void) => void;
+  'participant:screen-share': (payload: { roomId: string } & Pick<LegacyFlags, 'isScreenSharing'>) => void;
 };
 
 export type ClientToServerEvents = {
   [K in keyof typeof clientEventSchemas]: (
-    payload: z.input<typeof clientEventSchemas[K]>,
-    ack?: (result: AckResult<K extends 'room:join' ? RoomSnapshot : unknown>) => void,
+    payload: z.input<typeof clientEventSchemas[K]> & (K extends 'room:join' ? { mediaState?: Partial<LegacyFlags> } : unknown),
+    ack?: (result: AckResult<K extends keyof CommandData ? CommandData[K] : unknown>) => void,
   ) => void;
+} & LegacyClientEvents & {
+  'hall:sync': (payload: HallSync, ack?: (result: AckResult<HallSyncResult>) => void) => void;
 };
 
-type Source = { roomId: string; sourceSocketId: string };
-type DescriptionEvent = (payload: Source & { description: z.infer<typeof description> }) => void;
-type CandidateEvent = (payload: Source & { candidate: z.infer<typeof candidate> }) => void;
 
 export type LiveParticipant = Omit<Participant, 'socketId'> & {
   role: 'host' | 'moderator' | 'member';
@@ -121,6 +172,11 @@ export interface Question {
 }
 export interface MyQuestions { askedIds: string[]; votedIds: string[] }
 
+export interface PreviewState {
+  enabled: boolean;
+  revision: number;
+  pending: boolean;
+}
 export interface RoomSnapshot {
   questions: Question[];
   myQuestions: MyQuestions;
@@ -133,11 +189,16 @@ export interface RoomSnapshot {
   timer: PomodoroState | null;
   participants: LiveParticipant[];
   viewerCount: number;
+  previewEnabled: boolean;
+  previewRevision: number;
+  previewPending: boolean;
   messages: (ChatMessage & {
     reactions: { reaction: string; userId: string; username: string }[];
   })[];
   serverTime: number;
   groupId: string | null;
+  seating?: RoomSeating | null;
+  entryRequestId?: string;
 }
 
 /** `chat:new`, and the ack data of `chat:send`. */
@@ -148,7 +209,14 @@ export type NewChatMessage = ChatMessage & {
   clientMessageId: string | null;
 };
 
-export interface ServerToClientEvents {
+export interface ServerToClientEvents extends LegacySignals<{ roomId: string; sourceSocketId: string }> {
+  'participant:media': (payload: { roomId: string; participant: Participant }) => void;
+  'participant:screen-share': (payload: { roomId: string; participant: Participant }) => void;
+  'media:source-status': (payload: MediaGrant & MediaSourceResult & { source: MediaSource }) => void;
+  'media:state': (payload: MediaState) => void;
+  'media:call-count': (payload: MediaCallCount) => void;
+  'media:revoked': (payload: MediaGrant & { pending: boolean }) => void;
+  'media:rejoin': (payload: MediaGrant & { nextMediaEpoch: number }) => void;
   'message:deleted': (payload: { roomId: string; messageId: string }) => void;
   'question:deleted': (payload: { roomId: string; questionId: string }) => void;
   'question:updated': (payload: { roomId: string; question: Question }) => void;
@@ -163,10 +231,16 @@ export interface ServerToClientEvents {
   'group:changed': (payload: { groupId: string }) => void;
   'room:controller': (payload: { roomId: string; controllerUserId: string | null }) => void;
   'room:snapshot': (payload: RoomSnapshot) => void;
+  'room:seating': (payload: RoomSeating) => void;
+  'hall:invalidate': (payload: HallInvalidate) => void;
   'participant:joined': (payload: { roomId: string; participant: LiveParticipant }) => void;
   'participant:updated': (payload: { roomId: string; participant: LiveParticipant }) => void;
   'participant:left': (payload: { roomId: string; userId: string }) => void;
   'room:viewers': (payload: { roomId: string; count: number }) => void;
+  'room:preview': (payload: { roomId: string } & PreviewState) => void;
+  'room:watch-ended': (payload: { roomId: string }) => void;
+  'room:watchers': (payload: { roomId: string; revision: number;
+    watchers: { userId: string; displayName: string }[] }) => void;
   'member:removed': (payload: { roomId: string; userId: string; reason: 'kicked' | 'banned' | 'left_group' }) => void;
   'room:joined': (payload: {
     roomId: string;
@@ -188,8 +262,6 @@ export interface ServerToClientEvents {
     userId: string;
     status: ParticipantStatus;
   }) => void;
-  'participant:media': (payload: { roomId: string; participant: Participant }) => void;
-  'participant:screen-share': (payload: { roomId: string; participant: Participant }) => void;
   'chat:new': (payload: NewChatMessage) => void;
   'reaction:new': (payload: {
     roomId: string;
@@ -212,10 +284,4 @@ export interface ServerToClientEvents {
     message: string;
   }) => void;
   'room:close:error': (payload: { roomId: string; message: string }) => void;
-  'webrtc:offer': DescriptionEvent;
-  'webrtc:answer': DescriptionEvent;
-  'webrtc:ice-candidate': CandidateEvent;
-  'screen-share:offer': DescriptionEvent;
-  'screen-share:answer': DescriptionEvent;
-  'screen-share:ice-candidate': CandidateEvent;
 }

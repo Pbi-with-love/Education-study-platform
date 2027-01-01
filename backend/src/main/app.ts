@@ -14,6 +14,8 @@ export function createApp({
   roomRoutes,
   sessionRoutes,
   userRoutes,
+  hallRoutes,
+  entryRoutes,
   topicRoutes,
   publicShareRoutes,
   notificationRoutes,
@@ -21,6 +23,7 @@ export function createApp({
   noteRoutes,
   postRoutes,
   socialRoutes,
+  mediaRoutes,
 }: {
   logger: import('../platform/logger.ts').Logger;
   allowedOrigin: string;
@@ -34,6 +37,8 @@ export function createApp({
   roomRoutes: Router[];
   sessionRoutes: Router;
   userRoutes: Router[];
+  hallRoutes?: Router;
+  entryRoutes: Router;
   topicRoutes: Router;
   publicShareRoutes: Router;
   notificationRoutes: Router;
@@ -41,6 +46,7 @@ export function createApp({
   noteRoutes: Router;
   postRoutes: Router;
   socialRoutes: Router;
+  mediaRoutes?: Router;
 }) {
   const app = express();
   app.use(traceRequests(logger, ['/api/board']));
@@ -84,10 +90,17 @@ export function createApp({
   app.use('/api/groups', mount, authenticate, json, ...groupRoutes);
   // Without an account: no authenticate, and nothing else may be mounted here.
   app.use('/api/shares', mount, publicShareRoutes);
+  // Called by the SFU: no account, its signature is checked on the raw body.
+  if (mediaRoutes) app.use('/api/media', mount, mediaRoutes);
   app.use('/api/reports', mount, authenticate, json, reportRoutes);
   app.use('/api/invites', mount, authenticate, json, inviteRoutes);
   app.use('/api/rooms', mount, authenticate, json, ...roomRoutes);
+  app.use('/api/library/entries', mount, (_req, res, next) => {
+    res.set('Cache-Control', 'private, no-store');
+    next();
+  }, authenticate, json, entryRoutes);
   app.use('/api/sessions', mount, authenticate, json, sessionRoutes);
+  if (hallRoutes) app.use('/api/users', mount, hallRoutes);
   app.use('/api/users', mount, authenticate, json, ...userRoutes);
   app.use('/api/topics', mount, authenticate, json, topicRoutes);
 

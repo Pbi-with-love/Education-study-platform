@@ -19,8 +19,9 @@ async function fixture() {
 test('anonymous viewer count, reconnect and every write is read only', async () => {
   const {a,owner,host,roomId,sessionId} = await fixture(), ids = {roomId,sessionId};
   const inviteCode = (await api.post('/api/rooms/'+roomId+'/invites').set(owner.auth)).body.invite.code;
-  const events:unknown[] = [];
-  host.onAny((event,data)=>{ if (event!=='achievement:unlocked') events.push([event,data]); });
+  const events:unknown[] = [], watcherLists = vi.fn();
+  host.on('room:watchers', watcherLists);
+  host.onAny((event,data)=>{ if (!['achievement:unlocked', 'room:watchers'].includes(event)) events.push([event,data]); });
   async function visit(token:string,code?:string) {
     const tab = await connect(token);
     const up = waitFor(host,'room:viewers');
@@ -31,18 +32,23 @@ test('anonymous viewer count, reconnect and every write is read only', async () 
       for (const [event,payload] of Object.entries({
         'goal:set':{goals:[{text:'a'}]},'goal:toggle':{goalId:questionId,done:true},'room:close':{},
         'room:phase:set':{phase:'SOLUTION'},'pomodoro:start':ids,'pomodoro:pause':{},'pomodoro:resume':{},'pomodoro:cancel':{},
-        'participant:status':{status:'coding'},'participant:media':{isMicOn:true,isCameraOn:false},
-        'participant:screen-share':{isScreenSharing:true},'question:ask':{body:'q',isAnonymous:true},
+        'participant:status':{status:'coding'},
+        'question:ask':{body:'q',isAnonymous:true},
         'question:vote':{questionId,vote:true},'chat:send':{...ids,body:'hi'},'question:accept':{questionId,messageId},
         'message:delete':{messageId},'question:delete':{questionId},'reaction:send':{messageId,reaction:'🔥'},
         'reaction:remove':{messageId,reaction:'🔥'},
       })) expect(await tab.timeout(5000).emitWithAck(event,{...room,...payload}),event).toMatchObject({code:'READ_ONLY'});
     }
     const down = waitFor(host,'room:viewers'), changed = waitFor(host,'room:controller');
-    expect(await tab.emitWithAck('room:leave',{roomId})).toEqual({ok:true});
+    expect(await tab.emitWithAck('room:leave',{roomId})).toEqual({ ok: true, data: { state: 'released' } });
     expect(await down).toEqual({roomId,count:0});
     await changed;
     tab.disconnect();
+    if (code) expect(watcherLists).toHaveBeenCalledWith(expect.objectContaining({
+      watchers: [expect.objectContaining({ displayName: 'Ada' })],
+    }));
+    else expect(watcherLists).not.toHaveBeenCalled();
+    watcherLists.mockClear();
     return events.splice(0);
   }
   const ordinary = await visit((await register()).token,inviteCode);
@@ -102,4 +108,22 @@ test('pass expires between admission and the socket recheck', async () => {
     expect(await tab.emitWithAck('room:join',{roomId,lurk:true})).toMatchObject({code:'INVITE_REQUIRED'});
     expect(await tab.emitWithAck('room:leave',{roomId})).toMatchObject({code:'NOT_IN_ROOM'});
   } finally { spy.mockRestore(); }
+});
+
+
+test('a preview lock preserves audited inspection and exempts it from ordinary watcher identities', async () => {
+  const { a, host, roomId } = await fixture();
+  const tab = await connect(a.token);
+  const list = vi.fn(), ended = vi.fn();
+  host.on('room:watchers', list);
+  tab.on('room:watch-ended', ended);
+  expect(await tab.emitWithAck('room:join', { roomId, lurk: true })).toMatchObject({ ok: true });
+  const result = await host.timeout(5000).emitWithAck('room:preview:set', {
+    roomId, enabled: false, requestId: crypto.randomUUID(),
+  });
+  expect(result).toMatchObject({ ok: true, data: { enabled: false } });
+  expect(await tab.emitWithAck('room:join', { roomId, lurk: true })).toMatchObject({ ok: true });
+  expect((await api.post('/api/rooms/' + roomId + '/join').set(a.auth).send({ silent: true })).status).toBe(200);
+  expect(ended).not.toHaveBeenCalled();
+  expect(list.mock.calls.every(([event]) => event.watchers.length === 0)).toBe(true);
 });

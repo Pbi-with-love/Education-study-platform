@@ -1,13 +1,12 @@
-import type { LiveParticipant, PomodoroState, RoomPhase } from '@nexus/contracts';
+import type { PomodoroState, RoomPhase } from '@nexus/contracts';
 import { describe, expect, it } from 'vitest';
-import { canTurnCameraOn, refusalText } from '../../src/features/room/state/entry';
+import { refusalText } from '../../src/features/room/state/entry';
 import {
   isChatLocked,
   isFocusRunning,
   onTimerChange,
   timerName,
 } from '../../src/features/room/state/rhythm';
-import { fixtureOtherLiveParticipant, fixtureSelfLiveParticipant } from '../helpers/fixtures';
 
 function timer(
   cycleType: PomodoroState['cycleType'],
@@ -99,41 +98,6 @@ describe('onTimerChange (design 2.3)', () => {
     ['reconnect', focus, otherFocus],
   ] as const)('switched off: %s does nothing', (_name, prev, next) => {
     expect(onTimerChange(prev, next, false)).toEqual(nothing);
-  });
-});
-
-describe('camera limit (spec 028)', () => {
-  const me = fixtureSelfLiveParticipant.userId;
-  const others = (count: number, extra: Partial<LiveParticipant> = {}): LiveParticipant[] =>
-    Array.from({ length: count }, (_, i) => ({
-      ...fixtureOtherLiveParticipant,
-      userId: `user-cam-${i}`,
-      socketId: `sock-cam-${i}`,
-      isCameraOn: true,
-      connected: true,
-      ...extra,
-    }));
-
-  it.each([
-    [3, true],
-    [4, false],
-    [5, false],
-  ])('%i other cameras on: allowed = %s', (count, allowed) => {
-    expect(canTurnCameraOn(others(count), me)).toBe(allowed);
-  });
-
-  it('does not count people who are disconnected or have the camera off', () => {
-    const list = [
-      ...others(3),
-      ...others(1, { userId: 'gone', connected: false }),
-      ...others(1, { userId: 'dark', isCameraOn: false }),
-    ];
-    expect(canTurnCameraOn(list, me)).toBe(true);
-  });
-
-  it('does not count my own camera', () => {
-    const list = [...others(3), { ...fixtureSelfLiveParticipant, isCameraOn: true }];
-    expect(canTurnCameraOn(list, me)).toBe(true);
   });
 });
 

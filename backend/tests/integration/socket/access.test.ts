@@ -1,9 +1,9 @@
 import { expect, test, vi } from 'vitest';
 import { clientEventSchemas, type ClientToServerEvents } from '@nexus/contracts';
 import { setup, connect, waitFor } from '../../helpers/socket.ts';
-import { createRoom, db, message, register } from '../../helpers/fixtures.ts';
+import { createRoom, db, message, register, vacate } from '../../helpers/fixtures.ts';
 
-type Event = keyof ClientToServerEvents;
+type Event = keyof typeof clientEventSchemas;
 async function counts() {
   return (
     await db.query(`SELECT (SELECT count(*) FROM room_messages) messages,
@@ -13,7 +13,7 @@ async function counts() {
 }
 
 test('every command enforces payload, room and role before effects', async () => {
-  const { host, guest, ids } = await setup(false);
+  const { member, host, guest, ids } = await setup(false);
   const outsider = await register();
   const other = await createRoom(outsider);
   const socket = await connect(outsider.token);
@@ -23,23 +23,18 @@ test('every command enforces payload, room and role before effects', async () =>
     messageId: await message(ids.roomId, ids.sessionId),
     reaction: '🔥',
   } as const;
-  const target = { ...room, targetSocketId: host.id! };
-  const offer = { ...target, description: { type: 'offer' } } as const;
-  const answer = { ...target, description: { type: 'answer' } } as const;
-  const ice = { ...target, candidate: {} };
   const rows = {
     'room:join': [ids, 'viewer'],
     'goal:set': [{ ...room, goals: [{ text: 'a' }] }, 'member'],
     'goal:toggle': [{ ...room, goalId: crypto.randomUUID() as string, done: true }, 'member'],
     'room:close': [room, 'host'],
+    'room:preview:set': [{ ...room, requestId: crypto.randomUUID(), enabled: false }, 'host'],
     'room:phase:set': [{ ...room, phase: 'SOLUTION' }, 'controller'],
     'pomodoro:start': [ids, 'controller'],
     'pomodoro:pause': [room, 'controller'],
     'pomodoro:resume': [room, 'controller'],
     'pomodoro:cancel': [room, 'controller'],
     'participant:status': [{ ...room, status: 'coding' }, 'member'],
-    'participant:media': [{ ...room, isMicOn: true, isCameraOn: false }, 'member'],
-    'participant:screen-share': [{ ...room, isScreenSharing: true }, 'member'],
     'question:ask': [{ ...room, body: 'q', isAnonymous: true }, 'member'],
     'question:vote': [{ ...room, questionId: crypto.randomUUID() as string, vote: true }, 'member'],
     'chat:send': [{ ...ids, body: 'hi', questionId: crypto.randomUUID() as string }, 'member'],
@@ -48,13 +43,12 @@ test('every command enforces payload, room and role before effects', async () =>
     'question:delete': [{ ...room, questionId: crypto.randomUUID() as string }, 'member'],
     'reaction:send': [reaction, 'member'],
     'reaction:remove': [reaction, 'member'],
-    'screen-share:offer': [offer, 'viewer'],
-    'screen-share:answer': [answer, 'viewer'],
-    'screen-share:ice-candidate': [ice, 'viewer'],
-    'webrtc:offer': [offer, 'viewer'],
-    'webrtc:answer': [answer, 'viewer'],
-    'webrtc:ice-candidate': [ice, 'viewer'],
+    'media:source': [{
+      ...room, requestId: crypto.randomUUID(), grantId: crypto.randomUUID(), mediaEpoch: 1, source: 'camera', enabled: true,
+    }, 'viewer'],
     'room:leave': [room, 'viewer'],
+    'media:join': [{ ...room, requestId: crypto.randomUUID() }, 'viewer'],
+    'media:leave': [{ ...room, requestId: crypto.randomUUID(), grantId: crypto.randomUUID(), mediaEpoch: 1 }, 'viewer'],
   } satisfies { [K in Event]: [Parameters<ClientToServerEvents[K]>[0], 'controller' | 'host' | 'member' | 'viewer'] };
   const events = Object.keys(rows) as Event[];
   expect(events.slice().sort()).toEqual(Object.keys(clientEventSchemas).sort());
@@ -92,6 +86,7 @@ test('every command enforces payload, room and role before effects', async () =>
   expect(received).not.toHaveBeenCalled();
   expect(await counts()).toEqual(before);
   await host.timeout(2000).emitWithAck('room:phase:set', { ...room, phase: 'DISCUSSION' });
+  await vacate(member); // Watch and a held chair exclude each other (091)
   for (const lurk of [true, false]) {
     const presence = waitFor(host, lurk ? 'room:viewers' : 'room:presence');
     expect(await guest.timeout(2000).emitWithAck('room:join', { ...ids, lurk })).toMatchObject({ ok: true, data: { roomId: ids.roomId } });
@@ -121,8 +116,19 @@ test('every command enforces payload, room and role before effects', async () =>
     for (const event of Object.keys(rows) as Event[]) {
       const [payload, level] = rows[event];
       if (event === 'room:join' || level === 'controller' || level === 'host' || (lurk && level === 'member')) continue;
+      if (event === 'media:source') {
+        expect(await guest.timeout(2000).emitWithAck(event, payload)).toMatchObject({
+          ok: false, code: lurk ? 'READ_ONLY' : 'INVALID_STATE',
+        });
+        continue;
+      }
+      if (event === 'media:join' || event === 'media:leave') {
+        expect((await guest.timeout(2000).emitWithAck(event, payload)).ok).toBe(false);
+        continue;
+      }
       expect(await guest.timeout(2000).emitWithAck(event, payload), event).toEqual(
-        event === 'chat:send' ? { ok: true, data: expect.objectContaining({ body: 'hi', clientMessageId: null }) } : { ok: true },
+        event === 'chat:send' ? { ok: true, data: expect.objectContaining({ body: 'hi', clientMessageId: null }) }
+          : event === 'room:leave' ? { ok: true, data: { state: 'released' } } : { ok: true },
       );
     }
   }

@@ -8,6 +8,7 @@ import { createTopicService } from './services/topics.ts';
 import { createReportService, type ReportedContent } from './services/reports.ts';
 import { createHttp } from './routes/http.ts';
 import { registerClose, roleGuard } from './routes/socket.ts';
+import { createPreviewControl } from './services/preview.ts';
 import { createRoomAccount } from './services/account.ts';
 export { entryError, roomClosedError, type RoomView, type RoomSessions, type ClosedStays } from './services/service.ts';
 export function createRoomsModule({
@@ -43,6 +44,7 @@ export function createRoomsModule({
     reportConnections(userId: string, tx?: Database, only?: string[] | null) {
       return (tx ? repo.within(tx) : repo).reportConnections(userId,only);
     },
+    previewControl: createPreviewControl({ repo, ...deps }),
     mentionable: service.mentionable,
     async bannedAmong(roomId: string, userIds: string[], tx: Database) {
       const { rows } = await repo.within(tx).mentionCandidates(roomId, userIds);
@@ -65,6 +67,7 @@ export function createRoomsModule({
     lockRoom,
     memberRoles,
     admitMember,
+    checkEntryAccount: service.checkEntryAccount,
     touchMember,
     recheckSocketMember,
     requireSocketMember,

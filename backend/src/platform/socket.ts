@@ -13,6 +13,7 @@ export type Data = {
   isLurker?: boolean;
   participant?: Participant;
   ready?: boolean;
+  roomVisit?: object;
   closed?: boolean;
   revoked?: boolean;
   passViewer?: boolean;

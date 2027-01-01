@@ -3,8 +3,10 @@ import { Mic, MicOff, Sparkles } from 'lucide-react';
 import type { AuthUser, PomodoroState, RoomPhase } from '@nexus/contracts';
 import { Card } from '../../../components/ui/card';
 import { PHASE_NAMES } from '../constants';
-import type { RoomParticipant } from '../types';
+import { buildGroupStatusSummary } from '../state/presence';
 import { timerName } from '../state/rhythm';
+import type { RoomParticipant, StudyPresence } from '../types';
+import { PresenceBadge } from './presence/PresenceBadge';
 import { TileFrame, VideoTile } from './VideoTile';
 
 interface VideoGridProps {
@@ -14,6 +16,7 @@ interface VideoGridProps {
   hasLocalStream: boolean;
   isCameraOn: boolean;
   isMicOn: boolean;
+  myPresence?: StudyPresence;
   participants: RoomParticipant[];
   connectedCount: number;
   roomPhase: RoomPhase | null;
@@ -28,6 +31,7 @@ export const VideoGrid: React.FC<VideoGridProps> = ({
   hasLocalStream,
   isCameraOn,
   isMicOn,
+  myPresence,
   participants,
   connectedCount,
   roomPhase,
@@ -43,13 +47,8 @@ export const VideoGrid: React.FC<VideoGridProps> = ({
         : 'grid grid-cols-1 @[440px]:grid-cols-2 @[840px]:grid-cols-3 gap-4';
 
   const selfName = currentUser.displayName || currentUser.username;
-
-  const others = participants.filter((p) => p.connected);
-  const statusSummary = (['stuck', 'coding', 'reading'] as const)
-    .map((status) => ({ status, count: others.filter((p) => p.status === status).length }))
-    .filter(({ count }) => count > 0)
-    .map(({ status, count }) => `${count} ${status}`)
-    .join(', ');
+  const selfPresence = myPresence ?? { availability: 'focusing' as const };
+  const statusSummary = buildGroupStatusSummary(participants);
 
   return (
     <div className="@container space-y-4">
@@ -60,6 +59,7 @@ export const VideoGrid: React.FC<VideoGridProps> = ({
               name={selfName}
               avatarUrl={currentUser.avatarUrl}
               showAvatar={!hasLocalStream || !isCameraOn}
+              activity={selfPresence.activity}
               video={
                 <video
                   ref={bindLocalVideo}
@@ -71,6 +71,7 @@ export const VideoGrid: React.FC<VideoGridProps> = ({
                 />
               }
             >
+              <PresenceBadge availability={selfPresence.availability} />
               <span className={`inline-flex items-center gap-1 text-xs ${isMicOn ? 'text-fg' : 'text-fg-subtle'}`}>
                 {isMicOn ? <Mic size={16} aria-hidden="true" /> : <MicOff size={16} aria-hidden="true" />}
                 {isMicOn ? 'Mic' : 'Muted'}
@@ -87,6 +88,7 @@ export const VideoGrid: React.FC<VideoGridProps> = ({
               isMicOn={p.isMicOn}
               avatarUrl={p.avatarUrl}
               status={p.status}
+              studyPresence={p.studyPresence}
               connected={p.connected}
             />
           ))}
@@ -119,7 +121,7 @@ export const VideoGrid: React.FC<VideoGridProps> = ({
           </div>
           <div className="space-y-1">
             <p className="text-sm font-bold text-fg">Group status</p>
-            <p>{statusSummary || 'Nobody else is here yet.'}</p>
+            <p>{statusSummary}</p>
           </div>
         </div>
       </Card>

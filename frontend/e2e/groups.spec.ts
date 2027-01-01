@@ -233,7 +233,7 @@ test('list, invitations and a filled group with long names and 12 members', asyn
   await expect(page.getByText('3 people online')).toBeVisible();
   await atAllSizes(page, 'page-filled');
 
-  await page.getByRole('button', { name: 'Invite' }).click();
+  await page.getByRole('button', { name: 'Invite', exact: true }).click();
   await expect(page.getByText('This group is full (12 people).')).toBeVisible();
   await atAllSizes(page, 'invite-full');
   await page.keyboard.press('Escape');

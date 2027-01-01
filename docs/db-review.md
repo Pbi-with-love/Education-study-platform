@@ -2,7 +2,9 @@
 
 > Update: finding 1 fixed (spec 001); findings 6 and 7 resolved by dropping the 21 unused tables and Prisma (spec 004, D7 done, D8 obsolete). D1–D6 still open, pending the user's DB redesign.
 
-Scope: `backend/schema.sql` (source of truth, 38 tables) against the queries in `backend/src`. Plan only: nothing below is applied until the user approves it.
+For the current schema, see the [migration-derived ERD](database-design.md).
+
+Historical scope: `backend/schema.sql` (38 tables at review time) against the queries in `backend/src`. Plan only: nothing below is applied until the user approves it.
 
 ## Verdict
 The model is sound (3NF, FKs, CHECKs, UUID keys, `updated_at` triggers). It will not scale as-is on the hot paths below, and more than half of it is unused.

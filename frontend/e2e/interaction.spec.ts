@@ -474,7 +474,7 @@ async function auditScreen(page: Page, screenName: string, scopeSelector?: strin
   }
 }
 
-async function runFullScreenSweep(page: Page, viewport: { width: number; height: number }, tag: string) {
+async function runPublicAuthSweep(page: Page, viewport: { width: number; height: number }, tag: string) {
   await page.setViewportSize(viewport);
 
   // Landing
@@ -496,7 +496,9 @@ async function runFullScreenSweep(page: Page, viewport: { width: number; height:
   await page.goto('/this-route-does-not-exist-031d');
   await expect(page.getByText('Page not found')).toBeVisible();
   await auditScreen(page, `404@${tag}`);
+}
 
+async function runAppNavigationSweep(page: Page, viewport: { width: number; height: number }, tag: string) {
   // Login -> Explore (also exercise Clear search button on desktop where search input is visible)
   await loginToExplore(page, viewport);
   if (viewport.width >= 640) {
@@ -524,6 +526,10 @@ async function runFullScreenSweep(page: Page, viewport: { width: number; height:
   await auditScreen(page, `edit-dialog@${tag}`, '[role="dialog"]');
   await page.getByRole('button', { name: /^Cancel$/i }).click();
   await expect(page.getByRole('dialog')).toBeHidden();
+}
+
+async function runStudyRoomSweep(page: Page, viewport: { width: number; height: number }, tag: string) {
+  await loginToExplore(page, viewport);
 
   // Lobby
   await page.getByRole('button', { name: /Study Room/i }).first().click();
@@ -567,14 +573,38 @@ test.describe('Interaction feedback: cursor, hover, press, states (Spec 031d)', 
     await installFakeSocketIo(page);
   });
 
-  test('1-3. Cursor, hover (>=10 Delta E, no layout shift), and press at 1440', async ({ page }) => {
+  test('1-3a. Cursor, hover (>=10 Delta E, no layout shift), and press at 1440 (public & auth)', async ({ page }) => {
     test.setTimeout(120_000);
-    await runFullScreenSweep(page, DESKTOP, '1440');
+    await runPublicAuthSweep(page, DESKTOP, '1440');
   });
 
-  test('1-3. Cursor, hover (>=10 Delta E, no layout shift), and press at 375', async ({ page }) => {
-    test.setTimeout(240_000);
-    await runFullScreenSweep(page, MOBILE, '375');
+  test('1-3b. Cursor, hover (>=10 Delta E, no layout shift), and press at 1440 (explore, dashboard, profile)', async ({
+    page,
+  }) => {
+    test.setTimeout(120_000);
+    await runAppNavigationSweep(page, DESKTOP, '1440');
+  });
+
+  test('1-3c. Cursor, hover (>=10 Delta E, no layout shift), and press at 1440 (study room)', async ({ page }) => {
+    test.setTimeout(120_000);
+    await runStudyRoomSweep(page, DESKTOP, '1440');
+  });
+
+  test('1-3a. Cursor, hover (>=10 Delta E, no layout shift), and press at 375 (public & auth)', async ({ page }) => {
+    test.setTimeout(120_000);
+    await runPublicAuthSweep(page, MOBILE, '375');
+  });
+
+  test('1-3b. Cursor, hover (>=10 Delta E, no layout shift), and press at 375 (explore, dashboard, profile)', async ({
+    page,
+  }) => {
+    test.setTimeout(120_000);
+    await runAppNavigationSweep(page, MOBILE, '375');
+  });
+
+  test('1-3c. Cursor, hover (>=10 Delta E, no layout shift), and press at 375 (study room)', async ({ page }) => {
+    test.setTimeout(120_000);
+    await runStudyRoomSweep(page, MOBILE, '375');
   });
 
   test('4. Non-clickable cards, Explore rows, lobby rows, and people rows do not react on hover', async ({
@@ -724,10 +754,10 @@ test.describe('Interaction feedback: cursor, hover, press, states (Spec 031d)', 
     const peopleBtn = page.getByRole('button', { name: /^People$/i });
     await peopleBtn.tap();
     await expect(page.getByText('Participants', { exact: true })).toBeVisible();
-    const readingBtn = page.getByRole('button', { name: /Reading/i });
-    await readingBtn.tap();
+    const availableBtn = page.getByRole('button', { name: /^Available$/i });
+    await availableBtn.tap();
     await waitForTransition(page);
-    const toggleTransform = await readingBtn.evaluate((el) => {
+    const toggleTransform = await availableBtn.evaluate((el) => {
       const s = window.getComputedStyle(el);
       return { transform: s.transform, translate: s.translate, scale: s.scale, rotate: s.rotate };
     });
@@ -878,7 +908,7 @@ test.describe('Interaction feedback: cursor, hover, press, states (Spec 031d)', 
     await expect(page.getByRole('button', { name: /^Leave$/i })).toBeVisible();
     await waitForTransition(page);
     await checkContrastHoverAndPress(page.getByRole('button', { name: /^Leave$/i }), 'Button destructive');
-    await checkContrastHoverAndPress(page.getByRole('button', { name: /Coding/i }), 'Room toggle');
+    await checkContrastHoverAndPress(page.getByRole('button', { name: /^Available$/i }), 'Room toggle');
 
     await page.getByTitle('Start Pomodoro').click();
     await expect(page.getByRole('menu')).toBeVisible();

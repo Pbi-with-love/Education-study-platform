@@ -35,7 +35,13 @@ describe('app/room-routing', () => {
 
   beforeEach(() => {
     fakeSocket.reset();
-    (navigator.mediaDevices.getUserMedia as ReturnType<typeof vi.fn>).mockClear();
+    Object.defineProperty(navigator, 'mediaDevices', {
+      configurable: true,
+      writable: true,
+      value: {
+        getUserMedia: vi.fn().mockRejectedValue(new Error('Permission denied')),
+      },
+    });
     setAccessToken(null);
     stub = installFetchStub({
       'POST /api/auth/refresh': {
@@ -240,7 +246,7 @@ describe('app/room-routing', () => {
     await waitFor(() => expect(window.location.pathname).toBe('/rooms/dsa-graph-sprint'));
 
     // Leave room -> replaces with summary, then Back to rooms -> /rooms
-    await user.click(screen.getByRole('button', { name: /^Leave$/i }));
+    await user.click(screen.getByRole('button', { name: /^Leave room$/i }));
     await waitFor(() => expect(window.location.pathname).toBe('/sessions/session-1/summary'));
     await user.click(await screen.findByRole('button', { name: /Back to rooms/i }));
     expect(await screen.findByText('Open study rooms')).toBeInTheDocument();

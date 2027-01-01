@@ -1,0 +1,759 @@
+// Generated from PostgreSQL. See dictionary.md for exact DDL constraints and indexes.
+
+Table users {
+  id "uuid" [pk, not null, default: `uuid_generate_v4()`]
+  email "citext" [not null, unique]
+  password_hash "text"
+  status "character varying(20)" [not null, default: `'active'::character varying`]
+  onboarding_stage "character varying(30)" [not null, default: `'new'::character varying`]
+  last_seen_at "timestamp with time zone" [default: `CURRENT_TIMESTAMP`]
+  created_at "timestamp with time zone" [not null, default: `CURRENT_TIMESTAMP`]
+  updated_at "timestamp with time zone" [not null, default: `CURRENT_TIMESTAMP`]
+  role "character varying(20)" [not null, default: `'user'::character varying`]
+  suspended_until "timestamp with time zone"
+}
+
+Table user_profiles {
+  user_id "uuid" [pk, not null]
+  username "character varying(50)" [not null, unique]
+  display_name "character varying(100)"
+  avatar_url "text"
+  bio "text"
+  headline "character varying(150)"
+  timezone "character varying(80)"
+  locale "character varying(20)"
+  level "integer" [not null, default: `1`]
+  reputation_score "numeric(8,2)" [not null, default: `0`]
+  visibility "character varying(20)" [not null, default: `'public'::character varying`]
+  created_at "timestamp with time zone" [not null, default: `CURRENT_TIMESTAMP`]
+  updated_at "timestamp with time zone" [not null, default: `CURRENT_TIMESTAMP`]
+  topic_ids "uuid[]" [not null, default: `'{}'::uuid[]`]
+  study_level "character varying(20)"
+  study_goal "character varying(300)"
+  suggest_since "timestamp with time zone"
+}
+
+Table user_settings {
+  user_id "uuid" [pk, not null]
+  theme "character varying(20)" [not null, default: `'dark'::character varying`]
+  allow_dm "boolean" [not null, default: `true`]
+  allow_room_invites "boolean" [not null, default: `true`]
+  focus_mode_auto_mute "boolean" [not null, default: `false`]
+  notification_preferences "jsonb" [not null, default: `'{}'::jsonb`]
+  updated_at "timestamp with time zone" [not null, default: `CURRENT_TIMESTAMP`]
+}
+
+Table topics {
+  id "uuid" [pk, not null, default: `uuid_generate_v4()`]
+  slug "character varying(100)" [not null, unique]
+  name "character varying(100)" [not null]
+  description "text"
+  category "character varying(50)"
+  level_hint "character varying(20)"
+  is_active "boolean" [not null, default: `true`]
+  created_at "timestamp with time zone" [not null, default: `CURRENT_TIMESTAMP`]
+}
+
+Table user_topic_progress {
+  id "uuid" [pk, not null, default: `uuid_generate_v4()`]
+  user_id "uuid" [not null]
+  topic_id "uuid" [not null]
+  proficiency_score "numeric(5,2)" [not null, default: `0`]
+  confidence_score "numeric(5,2)" [not null, default: `0`]
+  total_minutes "integer" [not null, default: `0`]
+  sessions_joined "integer" [not null, default: `0`]
+  last_studied_at "timestamp with time zone"
+  updated_at "timestamp with time zone" [not null, default: `CURRENT_TIMESTAMP`]
+  indexes {
+    (user_id, topic_id) [unique]
+  }
+}
+
+Table share_links {
+  code "character varying(22)" [pk, not null]
+  user_id "uuid" [not null]
+  show_name "boolean" [not null]
+  badge_codes "text[]" [not null]
+  study_minutes "integer"
+  focus_minutes "integer"
+  streak_days "integer"
+  created_at "timestamp with time zone" [not null, default: `clock_timestamp()`]
+}
+
+TableGroup Identity_and_topics {
+  users
+  user_profiles
+  user_settings
+  topics
+  user_topic_progress
+  share_links
+}
+
+Table study_rooms {
+  id "uuid" [pk, not null, default: `uuid_generate_v4()`]
+  host_user_id "uuid"
+  title "character varying(160)" [not null]
+  slug "character varying(180)" [not null, unique]
+  description "text"
+  room_type "character varying(30)" [not null, default: `'focus'::character varying`]
+  difficulty_level "character varying(20)"
+  max_capacity "integer" [not null, default: `10`]
+  visibility "character varying(20)" [not null, default: `'public'::character varying`]
+  status "character varying(20)" [not null, default: `'active'::character varying`]
+  has_video "boolean" [not null, default: `true`]
+  has_whiteboard "boolean" [not null, default: `true`]
+  language_code "character varying(10)" [not null, default: `'en'::character varying`]
+  cover_image_url "text"
+  created_at "timestamp with time zone" [not null, default: `CURRENT_TIMESTAMP`]
+  updated_at "timestamp with time zone" [not null, default: `CURRENT_TIMESTAMP`]
+  group_id "uuid"
+  preview_enabled "boolean" [not null, default: `true`]
+  preview_revision "integer" [not null, default: `0`]
+}
+
+Table room_members {
+  id "uuid" [pk, not null, default: `uuid_generate_v4()`]
+  room_id "uuid" [not null]
+  user_id "uuid" [not null]
+  role "character varying(20)" [not null, default: `'member'::character varying`]
+  member_status "character varying(20)" [not null, default: `'active'::character varying`]
+  joined_at "timestamp with time zone" [not null, default: `CURRENT_TIMESTAMP`]
+  last_joined_at "timestamp with time zone" [not null, default: `CURRENT_TIMESTAMP`]
+  notification_level "character varying(20)" [not null, default: `'all'::character varying`]
+  indexes {
+    (room_id, user_id) [unique]
+  }
+}
+
+Table room_topics {
+  room_id "uuid" [not null]
+  topic_id "uuid" [not null]
+  is_primary "boolean" [not null, default: `false`]
+  indexes {
+    (room_id, topic_id) [pk]
+  }
+}
+
+Table room_invites {
+  id "uuid" [pk, not null, default: `uuid_generate_v4()`]
+  room_id "uuid" [not null]
+  code "text" [not null, unique]
+  created_by "uuid"
+  created_at "timestamp with time zone" [not null, default: `statement_timestamp()`]
+  expires_at "timestamp with time zone" [not null]
+  revoked_at "timestamp with time zone"
+}
+
+TableGroup Rooms {
+  study_rooms
+  room_members
+  room_topics
+  room_invites
+}
+
+Table room_sessions {
+  id "uuid" [pk, not null, default: `uuid_generate_v4()`]
+  room_id "uuid" [not null]
+  started_by_user_id "uuid"
+  title "character varying(160)"
+  session_mode "character varying(20)" [not null, default: `'focus'::character varying`]
+  started_at "timestamp with time zone" [not null, default: `CURRENT_TIMESTAMP`]
+  ended_at "timestamp with time zone"
+  peak_participants "integer" [not null, default: `0`]
+  total_messages "integer" [not null, default: `0`]
+  total_focus_minutes "integer" [not null, default: `0`]
+  phase "text" [not null, default: `'PROBLEM'::text`]
+}
+
+Table session_participants {
+  id "uuid" [pk, not null, default: `uuid_generate_v4()`]
+  session_id "uuid" [not null]
+  user_id "uuid" [not null]
+  joined_at "timestamp with time zone" [not null, default: `CURRENT_TIMESTAMP`]
+  left_at "timestamp with time zone"
+  participation_role "character varying(20)" [not null, default: `'viewer'::character varying`]
+  focus_minutes "integer" [not null, default: `0`]
+  contribution_score "numeric(8,2)" [not null, default: `0`]
+  last_seen_at "timestamp with time zone" [not null, default: `now()`]
+}
+
+Table session_goals {
+  id "uuid" [pk, not null, default: `uuid_generate_v4()`]
+  session_id "uuid" [not null]
+  user_id "uuid" [not null]
+  position "smallint" [not null]
+  body "character varying(200)" [not null]
+  is_done "boolean" [not null, default: `false`]
+  first_done_at "timestamp with time zone"
+  created_at "timestamp with time zone" [not null, default: `clock_timestamp()`]
+  indexes {
+    (session_id, user_id, position) [unique]
+  }
+}
+
+Table pomodoro_cycles {
+  id "uuid" [pk, not null, default: `uuid_generate_v4()`]
+  room_id "uuid" [not null]
+  session_id "uuid"
+  started_by_user_id "uuid"
+  cycle_type "character varying(20)" [not null]
+  duration_minutes "integer" [not null]
+  started_at "timestamp with time zone" [not null, default: `CURRENT_TIMESTAMP`]
+  ended_at "timestamp with time zone"
+  sync_status "character varying(20)" [not null, default: `'running'::character varying`]
+  ends_at "timestamp with time zone"
+  remaining_ms "integer"
+}
+
+Table pomodoro_segments {
+  id "uuid" [pk, not null, default: `uuid_generate_v4()`]
+  cycle_id "uuid" [not null]
+  started_at "timestamp with time zone" [not null]
+  ended_at "timestamp with time zone"
+}
+
+TableGroup Sessions_and_focus {
+  room_sessions
+  session_participants
+  session_goals
+  pomodoro_cycles
+  pomodoro_segments
+}
+
+Table media_epochs {
+  session_id "uuid" [pk, not null]
+  epoch "integer" [not null]
+}
+
+Table media_provider_rooms {
+  name "uuid" [pk, not null]
+  room_id "uuid" [not null]
+  session_id "uuid" [not null]
+  kind "text" [not null]
+  retiring "boolean" [not null, default: `false`]
+  preview_revocation "boolean" [not null, default: `false`]
+}
+
+Table media_provider_participants {
+  identity "uuid" [pk, not null]
+  room_name "uuid" [not null]
+  retiring "boolean" [not null, default: `false`]
+}
+
+TableGroup Media_calls {
+  media_epochs
+  media_provider_rooms
+  media_provider_participants
+}
+
+Table room_messages {
+  id "uuid" [pk, not null, default: `uuid_generate_v4()`]
+  room_id "uuid"
+  session_id "uuid"
+  sender_user_id "uuid"
+  thread_root_message_id "uuid"
+  message_type "character varying(20)" [not null, default: `'text'::character varying`]
+  body "text"
+  attachments "jsonb" [not null, default: `'[]'::jsonb`]
+  mentions "jsonb" [not null, default: `'[]'::jsonb`]
+  is_edited "boolean" [not null, default: `false`]
+  edited_at "timestamp with time zone"
+  deleted_at "timestamp with time zone"
+  created_at "timestamp with time zone" [not null, default: `CURRENT_TIMESTAMP`]
+  client_message_id "uuid"
+  question_id "uuid"
+  hidden_at "timestamp with time zone"
+  group_id "uuid"
+}
+
+Table message_reactions {
+  message_id "uuid" [not null]
+  user_id "uuid" [not null]
+  reaction_code "character varying(20)" [not null]
+  created_at "timestamp with time zone" [not null, default: `CURRENT_TIMESTAMP`]
+  indexes {
+    (message_id, user_id, reaction_code) [pk]
+  }
+}
+
+Table message_mentions {
+  message_id "uuid" [not null]
+  user_id "uuid" [not null]
+  indexes {
+    (message_id, user_id) [pk]
+  }
+}
+
+Table questions {
+  id "uuid" [pk, not null, default: `uuid_generate_v4()`]
+  room_id "uuid" [not null]
+  session_id "uuid" [not null]
+  author_user_id "uuid"
+  body "character varying(1000)" [not null]
+  is_anonymous "boolean" [not null]
+  accepted_message_id "uuid"
+  created_at "timestamp with time zone" [not null, default: `clock_timestamp()`]
+  deleted_at "timestamp with time zone"
+  hidden_at "timestamp with time zone"
+}
+
+Table question_votes {
+  question_id "uuid" [not null]
+  user_id "uuid" [not null]
+  created_at "timestamp with time zone" [not null, default: `clock_timestamp()`]
+  indexes {
+    (question_id, user_id) [pk]
+  }
+}
+
+Table board_questions {
+  id "uuid" [pk, not null, default: `gen_random_uuid()`]
+  question_id "uuid" [unique]
+  author_user_id "uuid"
+  is_anonymous "boolean" [not null]
+  topic_id "uuid" [not null]
+  body "character varying(1000)" [not null]
+  hidden_at "timestamp with time zone"
+  created_at "timestamp with time zone" [not null, default: `clock_timestamp()`]
+}
+
+Table board_answers {
+  id "uuid" [pk, not null, default: `gen_random_uuid()`]
+  board_question_id "uuid" [not null]
+  author_user_id "uuid"
+  body "character varying(4000)" [not null]
+  is_accepted "boolean" [not null, default: `false`]
+  removed_at "timestamp with time zone"
+  hidden_at "timestamp with time zone"
+  created_at "timestamp with time zone" [not null, default: `clock_timestamp()`]
+  indexes {
+    (board_question_id, author_user_id) [unique]
+  }
+}
+
+TableGroup Messages_and_questions {
+  room_messages
+  message_reactions
+  message_mentions
+  questions
+  question_votes
+  board_questions
+  board_answers
+}
+
+Table study_groups {
+  id "uuid" [pk, not null, default: `uuid_generate_v4()`]
+  name "character varying(60)" [not null]
+  icon "character varying(20)" [not null]
+  color "character varying(20)" [not null]
+  time_zone "character varying(80)" [not null]
+  owner_user_id "uuid" [not null]
+  invite_code "text" [unique]
+  invite_expires_at "timestamp with time zone"
+  created_at "timestamp with time zone" [not null, default: `clock_timestamp()`]
+  weekly_goal_minutes "integer"
+  challenge_code "text" [unique]
+  challenge_expires_at "timestamp with time zone"
+}
+
+Table group_members {
+  group_id "uuid" [not null]
+  user_id "uuid" [not null]
+  joined_at "timestamp with time zone" [not null, default: `clock_timestamp()`]
+  role "character varying(20)" [not null, default: `'member'::character varying`]
+  indexes {
+    (group_id, user_id) [pk]
+  }
+}
+
+Table group_invitations {
+  group_id "uuid" [not null]
+  user_id "uuid" [not null]
+  invited_by "uuid"
+  created_at "timestamp with time zone" [not null, default: `clock_timestamp()`]
+  indexes {
+    (group_id, user_id) [pk]
+  }
+}
+
+Table user_follows {
+  follower_user_id "uuid" [not null]
+  followed_user_id "uuid" [not null]
+  created_at "timestamp with time zone" [not null, default: `clock_timestamp()`]
+  removed_at "timestamp with time zone"
+  indexes {
+    (follower_user_id, followed_user_id) [pk]
+  }
+}
+
+Table buddy_lists {
+  user_id "uuid" [pk, not null]
+  next_at "timestamp with time zone" [not null]
+}
+
+Table buddy_suggestions {
+  user_id "uuid" [not null]
+  suggested_user_id "uuid" [not null]
+  topic_ids "uuid[]" [not null]
+  study_level "character varying(20)"
+  day_part "character varying(20)"
+  made_at "timestamp with time zone" [not null]
+  dismissed_at "timestamp with time zone"
+  position "smallint" [not null, default: `0`]
+  indexes {
+    (user_id, suggested_user_id) [pk]
+  }
+}
+
+Table activity_feed {
+  id "bigint" [pk, not null, default: `nextval('activity_feed_id_seq'::regclass)`]
+  user_id "uuid" [not null]
+  actor_user_id "uuid"
+  activity_type "character varying(40)" [not null]
+  entity_type "character varying(40)" [not null]
+  entity_id "uuid"
+  summary "text" [not null]
+  metadata "jsonb" [not null, default: `'{}'::jsonb`]
+  created_at "timestamp with time zone" [not null, default: `CURRENT_TIMESTAMP`]
+  source_key "character varying(100)"
+  indexes {
+    (user_id, source_key) [unique]
+  }
+}
+
+Table activity_sharing {
+  user_id "uuid" [not null]
+  kind "character varying(20)" [not null]
+  since "timestamp with time zone" [not null, default: `clock_timestamp()`]
+  indexes {
+    (user_id, kind) [pk]
+  }
+}
+
+TableGroup Groups_and_social {
+  study_groups
+  group_members
+  group_invitations
+  user_follows
+  buddy_lists
+  buddy_suggestions
+  activity_feed
+  activity_sharing
+}
+
+Table study_plans {
+  user_id "uuid" [pk, not null]
+  version "bigint" [not null]
+  items "json" [not null]
+  current_id "uuid"
+}
+
+Table notes {
+  id "uuid" [pk, not null, default: `gen_random_uuid()`]
+  owner_user_id "uuid" [not null]
+  message_id "uuid" [not null]
+  is_shared "boolean" [not null, default: `false`]
+  public_status "character varying(10)" [not null, default: `'none'::character varying`]
+  public_at "timestamp with time zone"
+  created_at "timestamp with time zone" [not null, default: `clock_timestamp()`]
+  post_id "uuid"
+  indexes {
+    (owner_user_id, message_id) [unique]
+  }
+}
+
+Table posts {
+  id "uuid" [pk, not null, default: `gen_random_uuid()`]
+  author_user_id "uuid" [not null]
+  title "character varying(120)" [not null]
+  body "character varying(10000)" [not null]
+  version "integer" [not null, default: `1`]
+  published_at "timestamp with time zone" [not null, default: `clock_timestamp()`]
+  edited_at "timestamp with time zone"
+  hidden_at "timestamp with time zone"
+}
+
+Table post_marks {
+  post_id "uuid" [not null]
+  user_id "uuid" [not null]
+  is_counted "boolean" [not null]
+  created_at "timestamp with time zone" [not null, default: `clock_timestamp()`]
+  indexes {
+    (post_id, user_id) [pk]
+  }
+}
+
+TableGroup Study_materials {
+  study_plans
+  notes
+  posts
+  post_marks
+}
+
+Table achievements {
+  id "uuid" [pk, not null, default: `uuid_generate_v4()`]
+  code "character varying(50)" [not null, unique]
+  name "character varying(100)" [not null]
+  description "text"
+  icon_name "character varying(50)"
+  rarity "character varying(20)"
+  condition_type "character varying(30)"
+  condition_value "integer"
+  created_at "timestamp with time zone" [not null, default: `CURRENT_TIMESTAMP`]
+}
+
+Table user_achievements {
+  id "uuid" [pk, not null, default: `uuid_generate_v4()`]
+  user_id "uuid" [not null]
+  achievement_id "uuid" [not null]
+  earned_at "timestamp with time zone" [not null, default: `CURRENT_TIMESTAMP`]
+  context_data "jsonb" [not null, default: `'{}'::jsonb`]
+  indexes {
+    (user_id, achievement_id) [unique]
+  }
+}
+
+Table user_daily_metrics {
+  user_id "uuid" [not null]
+  metric_date "date" [not null]
+  total_study_minutes "integer" [not null, default: `0`]
+  focus_minutes "integer" [not null, default: `0`]
+  collaboration_minutes "integer" [not null, default: `0`]
+  rooms_joined "integer" [not null, default: `0`]
+  messages_sent "integer" [not null, default: `0`]
+  contributions_made "integer" [not null, default: `0`]
+  topics_covered "integer" [not null, default: `0`]
+  streak_day_hit "boolean" [not null, default: `false`]
+  indexes {
+    (user_id, metric_date) [pk]
+  }
+}
+
+Table group_weeks {
+  group_id "uuid" [not null]
+  week_start "date" [not null]
+  created_at "timestamp with time zone" [not null, default: `clock_timestamp()`]
+  indexes {
+    (group_id, week_start) [pk]
+  }
+}
+
+Table group_focus {
+  cycle_id "uuid" [pk, not null]
+  group_id "uuid" [not null]
+  started_at "timestamp with time zone" [not null]
+  ended_at "timestamp with time zone" [not null]
+  seconds "integer" [not null]
+}
+
+Table group_challenges {
+  id "uuid" [pk, not null, default: `uuid_generate_v4()`]
+  challenger_group_id "uuid" [not null]
+  opponent_group_id "uuid" [not null]
+  starts_at "timestamp with time zone" [not null]
+  ends_at "timestamp with time zone" [not null]
+  stopped_at "timestamp with time zone"
+}
+
+Table friend_ranking {
+  user_id "uuid" [pk, not null]
+  since "timestamp with time zone" [not null, default: `clock_timestamp()`]
+}
+
+Table desks {
+  user_id "uuid" [pk, not null]
+  slots "text[]" [not null, default: `ARRAY[NULL::text, NULL::text, NULL::text, NULL::text, NULL::text, NULL::text]`]
+  is_visible "boolean" [not null, default: `false`]
+  surprises_on "boolean" [not null, default: `true`]
+}
+
+Table surprise_draws {
+  user_id "uuid" [not null]
+  day "date" [not null]
+  item_key "character varying(40)"
+  created_at "timestamp with time zone" [not null, default: `clock_timestamp()`]
+  indexes {
+    (user_id, day) [pk]
+  }
+}
+
+TableGroup Progress_and_challenges {
+  achievements
+  user_achievements
+  user_daily_metrics
+  group_weeks
+  group_focus
+  group_challenges
+  friend_ranking
+  desks
+  surprise_draws
+}
+
+Table domain_events {
+  id "bigint" [pk, not null, increment]
+  type "text" [not null]
+  room_id "uuid"
+  session_id "uuid"
+  user_id "uuid"
+  payload "jsonb" [not null, default: `'{}'::jsonb`]
+  created_at "timestamp with time zone" [not null, default: `clock_timestamp()`]
+  processed_at "timestamp with time zone"
+  attempts "integer" [not null, default: `0`]
+  last_error "text"
+}
+
+Table notifications {
+  id "uuid" [pk, not null, default: `gen_random_uuid()`]
+  user_id "uuid" [not null]
+  type "character varying(40)" [not null]
+  actor_user_id "uuid"
+  room_id "uuid"
+  group_id "uuid"
+  message_id "uuid"
+  question_id "uuid"
+  source_key "character varying(120)" [not null]
+  created_at "timestamp with time zone" [not null, default: `clock_timestamp()`]
+  read_at "timestamp with time zone"
+  note_id "uuid"
+  board_question_id "uuid"
+  indexes {
+    (user_id, source_key) [unique]
+  }
+}
+
+Table reports {
+  id "uuid" [pk, not null, default: `uuid_generate_v4()`]
+  room_id "uuid"
+  reporter_user_id "uuid"
+  reported_user_id "uuid"
+  target_type "character varying(20)" [not null]
+  target_id "uuid" [not null]
+  reason "character varying(500)" [not null]
+  content "text"
+  is_anonymous "boolean" [not null, default: `false`]
+  created_at "timestamp with time zone" [not null, default: `clock_timestamp()`]
+  status "character varying(20)" [not null, default: `'open'::character varying`]
+  handled_by "uuid"
+  handled_at "timestamp with time zone"
+  note "character varying(500)"
+  group_id "uuid"
+  is_counted "boolean" [not null, default: `false`]
+  indexes {
+    (reporter_user_id, group_id, target_type, target_id) [unique]
+    (reporter_user_id, room_id, target_type, target_id) [unique]
+  }
+}
+
+Table admin_actions {
+  id "uuid" [pk, not null, default: `uuid_generate_v4()`]
+  actor_user_id "uuid"
+  action "character varying(40)" [not null]
+  target_type "character varying(20)" [not null]
+  target_id "uuid"
+  target_user_id "uuid"
+  report_id "uuid"
+  reason "character varying(500)" [not null]
+  created_at "timestamp with time zone" [not null, default: `clock_timestamp()`]
+  expires_at "timestamp with time zone"
+}
+
+TableGroup Events_and_moderation {
+  domain_events
+  notifications
+  reports
+  admin_actions
+}
+
+Ref: users.id < activity_feed.actor_user_id [delete: set null, update: no action]
+Ref: users.id < activity_feed.user_id [delete: cascade, update: no action]
+Ref: users.id < activity_sharing.user_id [delete: cascade, update: no action]
+Ref: users.id < admin_actions.actor_user_id [delete: set null, update: no action]
+Ref: reports.id < admin_actions.report_id [delete: set null, update: no action]
+Ref: users.id < admin_actions.target_user_id [delete: set null, update: no action]
+Ref: users.id < board_answers.author_user_id [delete: set null, update: no action]
+Ref: board_questions.id < board_answers.board_question_id [delete: cascade, update: no action]
+Ref: users.id < board_questions.author_user_id [delete: set null, update: no action]
+Ref: questions.id - board_questions.question_id [delete: set null, update: no action]
+Ref: topics.id < board_questions.topic_id [delete: no action, update: no action]
+Ref: users.id - buddy_lists.user_id [delete: cascade, update: no action]
+Ref: users.id < buddy_suggestions.suggested_user_id [delete: cascade, update: no action]
+Ref: users.id < buddy_suggestions.user_id [delete: cascade, update: no action]
+Ref: users.id - desks.user_id [delete: cascade, update: no action]
+Ref: users.id - friend_ranking.user_id [delete: cascade, update: no action]
+Ref: study_groups.id < group_challenges.challenger_group_id [delete: cascade, update: no action]
+Ref: study_groups.id < group_challenges.opponent_group_id [delete: cascade, update: no action]
+Ref: study_groups.id < group_focus.group_id [delete: cascade, update: no action]
+Ref: study_groups.id < group_invitations.group_id [delete: cascade, update: no action]
+Ref: users.id < group_invitations.invited_by [delete: set null, update: no action]
+Ref: users.id < group_invitations.user_id [delete: cascade, update: no action]
+Ref: study_groups.id < group_members.group_id [delete: cascade, update: no action]
+Ref: users.id < group_members.user_id [delete: cascade, update: no action]
+Ref: study_groups.id < group_weeks.group_id [delete: cascade, update: no action]
+Ref: room_sessions.id - media_epochs.session_id [delete: cascade, update: no action]
+Ref: media_provider_rooms.name < media_provider_participants.room_name [delete: cascade, update: no action]
+Ref: room_messages.id < message_mentions.message_id [delete: cascade, update: no action]
+Ref: users.id < message_mentions.user_id [delete: cascade, update: no action]
+Ref: room_messages.id < message_reactions.message_id [delete: cascade, update: no action]
+Ref: users.id < message_reactions.user_id [delete: cascade, update: no action]
+Ref: room_messages.id < notes.message_id [delete: cascade, update: no action]
+Ref: users.id < notes.owner_user_id [delete: cascade, update: no action]
+Ref: posts.id < notes.post_id [delete: set null, update: no action]
+Ref: users.id < notifications.actor_user_id [delete: set null, update: no action]
+Ref: board_questions.id < notifications.board_question_id [delete: cascade, update: no action]
+Ref: study_groups.id < notifications.group_id [delete: cascade, update: no action]
+Ref: room_messages.id < notifications.message_id [delete: cascade, update: no action]
+Ref: notes.id < notifications.note_id [delete: cascade, update: no action]
+Ref: questions.id < notifications.question_id [delete: cascade, update: no action]
+Ref: study_rooms.id < notifications.room_id [delete: cascade, update: no action]
+Ref: users.id < notifications.user_id [delete: cascade, update: no action]
+Ref: study_rooms.id < pomodoro_cycles.room_id [delete: cascade, update: no action]
+Ref: room_sessions.id < pomodoro_cycles.session_id [delete: set null, update: no action]
+Ref: users.id < pomodoro_cycles.started_by_user_id [delete: set null, update: no action]
+Ref: pomodoro_cycles.id < pomodoro_segments.cycle_id [delete: cascade, update: no action]
+Ref: posts.id < post_marks.post_id [delete: cascade, update: no action]
+Ref: users.id < post_marks.user_id [delete: cascade, update: no action]
+Ref: users.id < posts.author_user_id [delete: cascade, update: no action]
+Ref: questions.id < question_votes.question_id [delete: cascade, update: no action]
+Ref: users.id < question_votes.user_id [delete: cascade, update: no action]
+Ref: room_messages.id < questions.accepted_message_id [delete: set null, update: no action]
+Ref: users.id < questions.author_user_id [delete: set null, update: no action]
+Ref: study_rooms.id < questions.room_id [delete: cascade, update: no action]
+Ref: room_sessions.id < questions.session_id [delete: cascade, update: no action]
+Ref: study_groups.id < reports.group_id [delete: cascade, update: no action]
+Ref: users.id < reports.handled_by [delete: set null, update: no action]
+Ref: users.id < reports.reported_user_id [delete: set null, update: no action]
+Ref: users.id < reports.reporter_user_id [delete: set null, update: no action]
+Ref: study_rooms.id < reports.room_id [delete: cascade, update: no action]
+Ref: users.id < room_invites.created_by [delete: set null, update: no action]
+Ref: study_rooms.id < room_invites.room_id [delete: cascade, update: no action]
+Ref: study_rooms.id < room_members.room_id [delete: cascade, update: no action]
+Ref: users.id < room_members.user_id [delete: cascade, update: no action]
+Ref: study_groups.id < room_messages.group_id [delete: cascade, update: no action]
+Ref: questions.id < room_messages.question_id [delete: set null, update: no action]
+Ref: study_rooms.id < room_messages.room_id [delete: cascade, update: no action]
+Ref: users.id < room_messages.sender_user_id [delete: set null, update: no action]
+Ref: room_sessions.id < room_messages.session_id [delete: set null, update: no action]
+Ref: room_messages.id < room_messages.thread_root_message_id [delete: set null, update: no action]
+Ref: study_rooms.id < room_sessions.room_id [delete: cascade, update: no action]
+Ref: users.id < room_sessions.started_by_user_id [delete: set null, update: no action]
+Ref: study_rooms.id < room_topics.room_id [delete: cascade, update: no action]
+Ref: topics.id < room_topics.topic_id [delete: cascade, update: no action]
+Ref: room_sessions.id < session_goals.session_id [delete: cascade, update: no action]
+Ref: users.id < session_goals.user_id [delete: cascade, update: no action]
+Ref: room_sessions.id < session_participants.session_id [delete: cascade, update: no action]
+Ref: users.id < session_participants.user_id [delete: cascade, update: no action]
+Ref: users.id < share_links.user_id [delete: cascade, update: no action]
+Ref: users.id < study_groups.owner_user_id [delete: no action, update: no action]
+Ref: users.id - study_plans.user_id [delete: cascade, update: no action]
+Ref: study_groups.id < study_rooms.group_id [delete: set null, update: no action]
+Ref: users.id < study_rooms.host_user_id [delete: set null, update: no action]
+Ref: users.id < surprise_draws.user_id [delete: cascade, update: no action]
+Ref: achievements.id < user_achievements.achievement_id [delete: cascade, update: no action]
+Ref: users.id < user_achievements.user_id [delete: cascade, update: no action]
+Ref: users.id < user_daily_metrics.user_id [delete: cascade, update: no action]
+Ref: users.id < user_follows.followed_user_id [delete: cascade, update: no action]
+Ref: users.id < user_follows.follower_user_id [delete: cascade, update: no action]
+Ref: users.id - user_profiles.user_id [delete: cascade, update: no action]
+Ref: users.id - user_settings.user_id [delete: cascade, update: no action]
+Ref: topics.id < user_topic_progress.topic_id [delete: cascade, update: no action]
+Ref: users.id < user_topic_progress.user_id [delete: cascade, update: no action]

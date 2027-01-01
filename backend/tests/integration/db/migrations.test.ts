@@ -120,14 +120,14 @@ async function checkRepair(db: pg.Client) {
     .toEqual([
       { title: 'ended', end_date: '2024-01-02' },
       { title: 'new', end_date: '2025-01-05' },
-      { title: 'old', end_date: null },
+      { title: 'old', end_date: '2025-01-02' },
     ]);
   expect((await db.query({
     text: `SELECT joined_at::date::text,left_at::date::text,last_seen_at::date::text
            FROM session_participants ORDER BY joined_at`, rowMode: 'array',
   })).rows).toEqual([
     ['2024-01-01', '2024-01-01', '2024-01-01'],
-    ['2025-01-01', null, '2025-01-01'],
+    ['2025-01-01', '2025-01-01', '2025-01-01'],
     ['2025-01-02', '2025-01-02', '2025-01-02'],
     ['2025-01-03', '2025-01-03', '2025-01-03'],
     ['2025-01-04', '2025-01-05', '2025-01-05'],
@@ -141,11 +141,13 @@ async function checkRepair(db: pg.Client) {
 
 async function checkGuards(db: pg.Client) {
   const open = () => db.query('INSERT INTO room_sessions(room_id) SELECT id FROM study_rooms');
-  const join = () => db.query(`INSERT INTO session_participants(session_id,user_id)
-    SELECT s.id,u.id FROM room_sessions s CROSS JOIN users u WHERE ended_at IS NULL
+  const join = () => db.query(`INSERT INTO session_participants(session_id,user_id,room_id,seat_number)
+    SELECT s.id,u.id,s.room_id,1 FROM room_sessions s CROSS JOIN users u WHERE ended_at IS NULL
     RETURNING last_seen_at`);
+  expect((await open()).rowCount).toBe(1);
   await expect(open()).rejects.toMatchObject({ code: '23505', constraint: 'uq_room_sessions_open' });
-  await expect(join()).rejects.toMatchObject({ code: '23505', constraint: 'uq_session_participants_open' });
+  expect((await join()).rowCount).toBe(1);
+  await expect(join()).rejects.toMatchObject({ code: '23505' });
   const misplaced = { code: '23514', constraint: 'message_place' };
   await expect(db.query('INSERT INTO room_messages DEFAULT VALUES')).rejects.toMatchObject(misplaced);
   await expect(db.query(`WITH g AS (

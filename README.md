@@ -221,23 +221,14 @@ Users set their own status visible to all room participants:
 
 ## Database Schema Overview
 
-PostgreSQL database hosted on Supabase. Full design: [`docs/database-design.md`](docs/database-design.md)
+The [PostgreSQL ERD](docs/database-design.md) groups the schema by feature and links to every table.
+Use the [data dictionary](docs/erd/dictionary.md) for column definitions, constraints, indexes and triggers.
+Open the [offline explorer](docs/erd/explorer.html) locally to follow references, or import
+[the DBML model](docs/erd/nexus.dbml) into dbdiagram.io.
 
-### Core Tables
-
-| Domain | Tables |
-|--------|--------|
-| Identity | `users`, `user_profiles`, `auth_accounts`, `user_settings` |
-| Learning Graph | `topics`, `topic_relations`, `user_topic_progress` |
-| Rooms | `study_rooms`, `room_topics`, `room_members`, `room_invites` |
-| Sessions | `room_sessions`, `session_participants` |
-| Collaboration | `room_messages`, `message_reactions`, `shared_notes`, `whiteboards` |
-| Focus | `pomodoro_cycles`, `pomodoro_participants` |
-| AI | `ai_interactions`, `ai_room_summaries`, `ai_user_insights`, `ai_stuck_signals` |
-| Social | `user_connections`, `direct_conversations`, `direct_messages` |
-| Achievements | `achievements`, `user_achievements`, `user_contributions`, `activity_feed` |
-| Notifications | `notifications` |
-| Analytics | `event_logs`, `user_daily_metrics`, `user_weekly_summaries`, `room_daily_metrics` |
+After changing [SQL migrations](backend/migrations/), regenerate the diagrams with
+`python3 scripts/erd/generate.py` and verify them with `python3 scripts/erd/generate.py --check`.
+Both commands use a disposable PostgreSQL 17 cluster and leave application databases untouched.
 
 ---
 

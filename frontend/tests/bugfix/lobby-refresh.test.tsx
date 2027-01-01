@@ -156,7 +156,7 @@ describe('bugfix/lobby-refresh', () => {
       fakeSocket.answerJoin(fixtureSnapshot);
     });
 
-    await user.click(screen.getByRole('button', { name: /^Leave$/i }));
+    await user.click(screen.getByRole('button', { name: /^Leave room$/i }));
 
     await waitFor(() => {
       expect(screen.getByText('Open study rooms')).toBeInTheDocument();

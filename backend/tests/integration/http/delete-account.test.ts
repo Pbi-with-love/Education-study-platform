@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import { createClient } from 'redis';
 import { redisUrl } from '../../helpers/env.ts';
-import { api, db, register, createRoom } from '../../helpers/fixtures.ts';
+import { api, db, register, createRoom, createAndVacate, vacate } from '../../helpers/fixtures.ts';
 import { client, connect, waitFor } from '../../helpers/socket.ts';
 import { logs, restart } from '../../helpers/boot.ts';
 import { drain } from '../../helpers/events.ts';
@@ -111,14 +111,17 @@ test('cookie, login, grace, access and handshake invalidated and names reusable'
 
 test('multiple rooms choose oldest moderator then visible stay, close viewer only, preserve archive', async () => {
   const owner = await register(), older = await register(), newer = await register();
-  const [a,b,c,d] = await Promise.all(Array.from({length:4},()=>createRoom(owner)));
+  const [a,b,c,d] = [await createAndVacate(owner), await createAndVacate(owner),
+    await createAndVacate(owner), await createAndVacate(owner)];
   for (const room of [a,b]) for (const user of [older,newer]) {
     const url = '/api/rooms/'+room.id;
     await api.post(url+'/join').set(user.auth).expect(200);
     if (room===a) await api.patch(url+'/members/'+user.user.id).set(owner.auth).send({role:'moderator'}).expect(200);
+    if (room===a) await vacate(user);
     else expect((await (await connect(user.token)).emitWithAck('room:join',{roomId:room.id})).ok).toBe(true);
   }
-  expect((await (await connect(newer.token)).emitWithAck('room:join',{roomId:c.id,lurk:true})).ok).toBe(true);
+  const viewer = await register();
+  expect((await (await connect(viewer.token)).emitWithAck('room:join',{roomId:c.id,lurk:true})).ok).toBe(true);
   await api.post('/api/rooms/'+d.id+'/close').set(owner.auth).expect(200);
   await remove(owner).expect(200);
   for (const room of [a,b]) {

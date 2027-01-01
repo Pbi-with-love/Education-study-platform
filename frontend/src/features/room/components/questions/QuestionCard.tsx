@@ -8,6 +8,7 @@ import type { OlderState, OutboxMessage, RoomMessage } from '../../state/roomRed
 import type { MentionCandidate } from '../../../chat';
 import { ContentMenu } from '../moderation/ContentMenu';
 import { AnswerList } from './AnswerList';
+import { QuestionBookmark } from './QuestionBookmark';
 
 interface QuestionCardProps {
   question: Question;
@@ -30,10 +31,15 @@ interface QuestionCardProps {
   onVote: (questionId: string, vote: boolean) => void;
   onAcceptAnswer: (questionId: string, messageId: string) => void;
   onSendAnswer: (questionId: string, body: string) => boolean;
+  answerDraft?: string;
+  onAnswerDraftChange?: (value: string) => void;
   onRetryMessage: (clientMessageId: string) => void;
   onDeleteMessage: (clientMessageId: string) => void;
   cardRef?: (el: HTMLElement | null) => void;
   answersButtonRef?: (el: HTMLButtonElement | null) => void;
+  isBookmarked: boolean;
+  onToggleBookmark: (questionId: string) => void;
+  bookmarkButtonRef?: (el: HTMLButtonElement | null) => void;
   myRole?: Role;
   currentUserId?: string;
   mentionCandidates?: readonly MentionCandidate[];
@@ -74,10 +80,15 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
   onVote,
   onAcceptAnswer,
   onSendAnswer,
+  answerDraft,
+  onAnswerDraftChange,
   onRetryMessage,
   onDeleteMessage,
   cardRef,
   answersButtonRef,
+  isBookmarked,
+  onToggleBookmark,
+  bookmarkButtonRef,
   myRole = 'member',
   currentUserId,
   mentionCandidates = [],
@@ -91,6 +102,7 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
     setHasExpanded(true);
   }
   const answerLabel = `${question.answerCount} ${question.answerCount === 1 ? 'answer' : 'answers'}`;
+  const bodyId = `question-body-${question.id}`;
 
   return (
     <article ref={cardRef} data-question-id={question.id} className="py-4 space-y-3">
@@ -131,7 +143,7 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
         </div>
       </div>
 
-      <p className="text-sm text-fg whitespace-pre-wrap break-words [overflow-wrap:anywhere]">
+      <p id={bodyId} className="text-sm text-fg whitespace-pre-wrap break-words [overflow-wrap:anywhere]">
         {question.body}
       </p>
 
@@ -155,20 +167,29 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
           </span>
         )}
 
-        <Button
-          ref={(el) => {
-            localAnswersBtnRef.current = el;
-            answersButtonRef?.(el);
-          }}
-          type="button"
-          variant="ghost"
-          className="text-sm px-2"
-          aria-expanded={isExpanded}
-          onClick={() => onToggleExpand(question.id)}
-        >
-          <MessageSquare size={16} aria-hidden="true" />
-          <span className="tabular-nums">{answerLabel}</span>
-        </Button>
+        <div className="flex items-center gap-1">
+          <QuestionBookmark
+            questionId={question.id}
+            describedById={bodyId}
+            isBookmarked={isBookmarked}
+            onToggle={onToggleBookmark}
+            buttonRef={bookmarkButtonRef}
+          />
+          <Button
+            ref={(el) => {
+              localAnswersBtnRef.current = el;
+              answersButtonRef?.(el);
+            }}
+            type="button"
+            variant="ghost"
+            className="text-sm px-2"
+            aria-expanded={isExpanded}
+            onClick={() => onToggleExpand(question.id)}
+          >
+            <MessageSquare size={16} aria-hidden="true" />
+            <span className="tabular-nums">{answerLabel}</span>
+          </Button>
+        </div>
       </div>
 
       {hasExpanded && (
@@ -190,6 +211,8 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
             chatLocked={chatLocked}
             onAcceptAnswer={onAcceptAnswer}
             onSendAnswer={onSendAnswer}
+            answerDraft={answerDraft}
+            onAnswerDraftChange={onAnswerDraftChange}
             onRetryMessage={onRetryMessage}
             onDeleteMessage={onDeleteMessage}
             onRestoreFocus={() => localAnswersBtnRef.current?.focus()}

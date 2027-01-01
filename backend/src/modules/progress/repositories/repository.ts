@@ -1,5 +1,5 @@
 import { transactional, type Pool, type Database } from '../../../platform/db.ts';
-import type { UnlockedAchievement } from '@nexus/contracts';
+import type { StudyPlan, UnlockedAchievement } from '@nexus/contracts';
 import { ACHIEVEMENTS } from '../policies/achievements.ts';
 import { DESK_SLOTS } from '../policies/desk.ts';
 type Rule = typeof ACHIEVEMENTS[number];
@@ -113,9 +113,29 @@ function methods(db: Database) {
         [userId, since, JSON.stringify(sessions)],
       );
     },
+    async studyPlan(userId: string): Promise<StudyPlan | undefined> {
+      const { rows } = await db.query<StudyPlan>(
+        'SELECT version::double precision AS version, items, current_id AS "currentId" FROM study_plans WHERE user_id=$1',
+        [userId]);
+      return rows[0];
+    },
+    async saveStudyPlan(userId: string, plan: StudyPlan) {
+      // Only version zero can create a row. Later writes compare and replace it in one statement.
+      const result = await db.query(
+        plan.version === 0
+          ? `INSERT INTO study_plans(user_id,version,items,current_id) VALUES($1,$2::bigint+1,$3,$4)
+             ON CONFLICT (user_id) DO NOTHING`
+          : `UPDATE study_plans SET version=version+1,items=$3,current_id=$4
+             WHERE user_id=$1 AND version=$2 AND version<9007199254740991`,
+        [userId, plan.version, JSON.stringify(plan.items), plan.currentId],
+      );
+      return result.rowCount === 1;
+    },
     async ownData(userId: string) {
       const rows = async (sql: string) => (await db.query(sql, [userId])).rows;
+      const studyPlan = await this.studyPlan(userId);
       return {
+        ...(studyPlan && { studyPlan }),
         dailyMetrics: await rows(`SELECT to_char(metric_date,'YYYY-MM-DD') AS date,total_study_minutes AS "studyMinutes",
           focus_minutes AS "focusMinutes",rooms_joined AS "roomsJoined",streak_day_hit AS "streakDay"
           FROM user_daily_metrics WHERE user_id=$1 ORDER BY metric_date`),

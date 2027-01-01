@@ -99,7 +99,8 @@ describe('Spec 029 review round 1: Group A behaviour', () => {
       snapshot: { participants: [{ ...fixtureSelfLiveParticipant, role: 'host' }] },
     });
 
-    await user.click(screen.getByRole('button', { name: /^Invite$/i }));
+    await user.click(screen.getByRole('button', { name: /^More$/i }));
+    await user.click(await screen.findByRole('menuitem', { name: /^Invite$/i }));
     const dialog = await screen.findByRole('dialog', { name: /Invite people/i });
     await user.click(within(dialog).getByRole('button', { name: /Create invite link/i }));
 
@@ -179,7 +180,8 @@ describe('Spec 029 review round 1: Group A behaviour', () => {
     });
 
     // Open Manage room -> Reports -> Delete confirm on msg-del-2 -> emit message:deleted -> confirm closes
-    await user.click(screen.getByRole('button', { name: 'Manage room' }));
+    await user.click(screen.getByRole('button', { name: /^More$/i }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Manage room' }));
     const manage = await screen.findByRole('dialog', { name: 'Manage room' });
     await user.click(within(manage).getByRole('tab', { name: 'Reports' }));
     await user.click(await within(manage).findByRole('button', { name: 'Delete' }));
@@ -259,8 +261,8 @@ describe('Spec 029 review round 1: Group A behaviour', () => {
     await user.click(screen.getByRole('button', { name: `Actions for ${fixtureOtherUser.displayName}` }));
     await user.click(await screen.findByRole('menuitem', { name: 'Make moderator' }));
 
-    // A6: open Invite from Room menu -> Escape -> focus returns to Room menu
-    const roomMenuBtn = screen.getByRole('button', { name: 'Room menu' });
+    // A6: open Invite from More menu -> Escape -> focus returns to More
+    const roomMenuBtn = screen.getByRole('button', { name: /^More$/i });
     await user.click(roomMenuBtn);
     await user.click(await screen.findByRole('menuitem', { name: 'Invite' }));
     const inviteDialog = await screen.findByRole('dialog', { name: /Invite people/i });

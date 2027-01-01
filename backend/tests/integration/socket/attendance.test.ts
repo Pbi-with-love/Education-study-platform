@@ -13,12 +13,13 @@ async function fixture() {
   const room = await createRoom(owner);
   const ids = { roomId: room.id, sessionId: room.activeSessionId };
   const path = '/api/rooms/' + room.id;
-  const join = () => api.post(path + '/join').set(member.auth).expect(200);
-  await join();
+  const join = (requestId?: string) => api.post(path + '/join').set(member.auth).send({ requestId }).expect(200);
+  const requestId = crypto.randomUUID();
+  await join(requestId);
   const host = await connect(owner.token);
   const guest = await connect(member.token);
   expect(await ask(host, 'room:join', ids)).toMatchObject({ ok: true });
-  return { owner, member, ids, path, host, guest, join };
+  return { owner, member, ids, path, host, guest, join, requestId };
 }
 
 async function stays(roomId: string) {
@@ -95,6 +96,8 @@ test('only the last visible tab can leave', async () => {
 test('one statement renews every visible room, skips viewers and failure prevents sweeping', async () => {
   const a = await fixture();
   const b = await fixture();
+  await ask(a.guest, 'room:join', a.ids);
+  await ask(a.guest, 'room:leave', a.ids);
   await ask(a.guest, 'room:join', { ...a.ids, lurk: true });
   const viewer = (await stays(a.ids.roomId))[1];
   expect(viewer.left_at).toBeTruthy();
@@ -167,9 +170,11 @@ test('viewer needs no place, stays after kick ends session and cannot restore a 
   await db.query('UPDATE study_rooms SET max_capacity=2 WHERE id=$1', [ids.roomId]);
   await ask(host, 'room:leave', ids);
   const other = await register();
-  await api.post(path + '/join').set(other.auth).expect(200);
+  const requestId = crypto.randomUUID();
+  await api.post(path + '/join').set(other.auth).send({ requestId }).expect(200);
   expect((await ask(host, 'room:join', { ...ids, lurk: true })).data.viewerCount).toBe(1);
-  await api.post(path + '/leave').set(other.auth).send(ids).expect(200);
+  await api.delete('/api/library/entries/' + requestId).set(other.auth)
+    .expect(200, { ok: true, entry: { requestId, state: 'released' } });
   const left = waitFor(host, 'participant:left');
   await api.patch(path + '/members/' + member.user.id).set(owner.auth).send({ action: 'kick' }).expect(200);
   expect(await left).toMatchObject({ userId: member.user.id });
@@ -178,12 +183,13 @@ test('viewer needs no place, stays after kick ends session and cannot restore a 
   expect((await ask(host, 'room:join', { ...ids, lurk: true })).data).toMatchObject({
     sessionId: null, participants: [], viewerCount: 1,
   });
-  expect(await ask(host, 'room:leave', ids)).toEqual({ ok: true });
+  expect(await ask(host, 'room:leave', ids)).toEqual({ ok: true, data: { state: 'released' } });
 });
 
 test.each([true, false])('last leave races entry, same user=%s', async (same) => {
-  const { host, guest, owner, member, ids, path } = await fixture();
-  await api.post(path + '/leave').set(member.auth).send(ids).expect(200);
+  const { host, guest, owner, member, ids, requestId } = await fixture();
+  await api.delete('/api/library/entries/' + requestId).set(member.auth)
+    .expect(200, { ok: true, entry: { requestId, state: 'released' } });
   const next = same ? await connect(owner.token) : guest;
   const locker = await db.connect();
   const blocked = (n: number) => vi.waitFor(async () => {

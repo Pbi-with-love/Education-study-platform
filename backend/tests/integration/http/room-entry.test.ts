@@ -9,8 +9,9 @@ import { fake } from '../../unit/fakes.ts';
 type Account = Awaited<ReturnType<typeof register>>;
 
 const join = (user: Account, roomId: string) => api.post(`/api/rooms/${roomId}/join`).set(user.auth);
-const leave = (user: Account, roomId: string, sessionId: string) =>
-  api.post(`/api/rooms/${roomId}/leave`).set(user.auth).send({ sessionId }).expect(200);
+const cancel = (user: Account, requestId: string) =>
+  api.delete(`/api/library/entries/${requestId}`).set(user.auth)
+    .expect(200, { ok: true, entry: { requestId, state: 'released' } });
 const ban = (roomId: string, user: Account) =>
   db.query("UPDATE room_members SET member_status='banned' WHERE room_id=$1 AND user_id=$2", [
     roomId,
@@ -65,20 +66,22 @@ test.each(['private', 'unlisted'])('a %s room takes only its host and active mem
   await refused(member, room.id, ...invite);
 });
 
-test('a full room lets in only the host and people already inside', async () => {
+test('a full room lets in only current seat holders, including after the host leaves', async () => {
   const owner = await register();
-  const room = await createRoom(owner);
+  const hostRequest = crypto.randomUUID();
+  const room = await createRoom(owner, undefined, { requestId: hostRequest });
   await set(room.id, 'max_capacity', 2);
   const [first, second] = [await register(), await register()];
-  await join(first, room.id).expect(200);
-  await join(first, room.id).expect(200);
+  const firstRequest = crypto.randomUUID();
+  await join(first, room.id).send({ requestId: firstRequest }).expect(200);
+  await join(first, room.id).send({ requestId: firstRequest }).expect(200);
   await refused(second, room.id, ...full);
-  await leave(first, room.id, room.activeSessionId);
+  await cancel(first, firstRequest);
   await join(second, room.id).expect(200);
   await refused(first, room.id, ...full);
-  await leave(owner, room.id, room.activeSessionId);
+  await cancel(owner, hostRequest);
   await join(first, room.id).expect(200);
-  await join(owner, room.id).expect(200);
+  await refused(owner, room.id, ...full);
 });
 
 test('joining never changes a role, and a new row is host only for the host', async () => {
@@ -149,8 +152,9 @@ async function entrant(kind: string, roomId: string, sessionId: string) {
     };
   }
   // A socket entrant is an active member whose attendance is closed.
-  await join(user, roomId).expect(200);
-  await leave(user, roomId, sessionId);
+  const requestId = crypto.randomUUID();
+  await join(user, roomId).send({ requestId }).expect(200);
+  await cancel(user, requestId);
   const socket = await connect(user.token);
   return {
     user, socket,

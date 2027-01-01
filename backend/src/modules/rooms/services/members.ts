@@ -9,7 +9,8 @@ export function createMembers({
   identity,
   sessions,
   authorize,
-}: Pick<RoomDeps, 'repo' | 'identity' | 'sessions'> & { authorize: ReturnType<typeof createEntry>['authorize'] }) {
+  media,
+}: Pick<RoomDeps, 'repo' | 'identity' | 'sessions' | 'media'> & { authorize: ReturnType<typeof createEntry>['authorize'] }) {
   function createInvite(userId: string, roomId: string) {
     return repo.transaction(async (client) => {
       await authorize(client, roomId, userId);
@@ -64,11 +65,18 @@ export function createMembers({
 
       if (target.role !== role || target.member_status !== status)
         await client.updateMember(roomId, userId, role, status);
+      if (removal) await media?.markModeration(tx, roomId, userId);
       const closed = removal ? await sessions.closeAttendance(roomId, userId, tx) : undefined;
       return { member: { userId, role, status }, closed, changed: target.role !== role };
     });
-    if (closed) sessions.removeSockets(roomId, userId, command === 'kick' ? 'kicked' : 'banned', closed);
-    else if (changed) await sessions.memberChanged(roomId, userId);
+    if (closed) {
+      const confirmed = media?.moderation(roomId, userId);
+      sessions.removeSockets(roomId, userId, command === 'kick' ? 'kicked' : 'banned', closed);
+      await confirmed;
+    } else if (changed) {
+      media?.userLeft(roomId, userId);
+      await sessions.memberChanged(roomId, userId);
+    }
     return { ok: true, member };
   }
   return { createInvite, revokeInvite, getAccess, changeMember };

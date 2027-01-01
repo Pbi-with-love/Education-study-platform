@@ -38,7 +38,7 @@ test.each(['private','unlisted','banned','public','full','closed'])('four routes
   const visibility = ['private','unlisted'].includes(mode) ? mode : 'public';
   const room = await createRoom(host,undefined,{visibility:mode==='unlisted' ? 'private' : visibility,maxCapacity:2}), id = room.id;
   if (mode==='unlisted') await db.query("UPDATE study_rooms SET visibility='unlisted' WHERE id=$1",[id]);
-  const other = await createRoom(host);
+  const other = await createRoom(await register());
   if (mode==='banned') await db.query("INSERT INTO room_members(room_id,user_id,member_status) VALUES($1,$2,'banned')",[id,a.user.id]);
   if (mode==='full') await api.post('/api/rooms/'+id+'/join').set(ordinary.auth).expect(200);
   if (mode==='closed') {

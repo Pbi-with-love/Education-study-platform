@@ -289,7 +289,7 @@ describe('Pending chat messages, Leave without quiz, and WebRTC first offer (Spe
     expect(screen.getByText('Not sent')).toBeInTheDocument();
 
     // Leave ends stay and clears outbox -> opens summary -> Back to rooms
-    await user.click(screen.getByRole('button', { name: /^Leave$/i }));
+    await user.click(screen.getByRole('button', { name: /^Leave room$/i }));
     await waitFor(() => expect(window.location.pathname).toBe('/sessions/session-1/summary'));
     await user.click(await screen.findByRole('button', { name: /Back to rooms/i }));
     await waitFor(() => expect(window.location.pathname).toBe('/rooms'));
@@ -309,7 +309,7 @@ describe('Pending chat messages, Leave without quiz, and WebRTC first offer (Spe
     const user = userEvent.setup();
     await enterRoom(user);
 
-    await user.click(screen.getByRole('button', { name: /^Leave$/i }));
+    await user.click(screen.getByRole('button', { name: /^Leave room$/i }));
 
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     await waitFor(() => expect(window.location.pathname).toBe('/sessions/session-1/summary'));
@@ -318,39 +318,6 @@ describe('Pending chat messages, Leave without quiz, and WebRTC first offer (Spe
     expect(
       stub.calls.some((c) => c.method === 'POST' && c.path === '/api/rooms/room-1/leave'),
     ).toBe(true);
-  });
-
-  it('sends the first webrtc:offer once even when room:join snapshot resolves synchronously before React sets activeSocket', async () => {
-    const user = userEvent.setup();
-    // Simulate server answering room:join synchronously inside conn.start() before setActiveSocket commits
-    const origEmit = fakeSocket.emit.getMockImplementation();
-    fakeSocket.emit.mockImplementation((event: string, ...args: unknown[]) => {
-      const res = origEmit ? origEmit(event, ...args) : fakeSocket;
-      if (event === 'room:join') {
-        const last = args[args.length - 1];
-        if (typeof last === 'function') {
-          (last as (r: unknown) => void)({ ok: true, data: fixtureSnapshot });
-        }
-      }
-      return res;
-    });
-
-    render(<App />);
-    expect(await screen.findByText('DSA - Graph Sprint')).toBeInTheDocument();
-    await joinFromLobby(user);
-    expect(await screen.findByText('Live Chat')).toBeInTheDocument();
-
-    await waitFor(() => {
-      const offers = fakeSocket.emitted.filter((e) => e.event === 'webrtc:offer');
-      expect(offers).toHaveLength(1);
-      expect((offers[0].args[0] as { targetSocketId: string }).targetSocketId).toBe('sock-maya');
-    });
-
-    // No duplicate second offer after settling
-    await act(async () => {
-      await Promise.resolve();
-    });
-    expect(fakeSocket.emitted.filter((e) => e.event === 'webrtc:offer')).toHaveLength(1);
   });
 
   it('mounts a polite live region in ChatPanel before any failure occurs and reads only failure text', async () => {

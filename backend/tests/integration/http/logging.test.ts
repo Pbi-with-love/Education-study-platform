@@ -23,7 +23,7 @@ test('request id, patterns, refusals, CORS and unmatched', async () => {
 });
 
 test('database failures share request and event ids without detail', async () => {
-  const who = await register(), room = await createRoom(who);
+  const who = await register(), creator = await register(), room = await createRoom(who);
   const tab = await connect(who.token), roomId = room.id;
   await tab.emitWithAck('room:join',{ roomId });
   await tab.emitWithAck('room:phase:set',{ roomId, phase:'DISCUSSION' });
@@ -33,7 +33,7 @@ test('database failures share request and event ids without detail', async () =>
     CREATE TRIGGER refuse026b BEFORE INSERT ON study_rooms FOR EACH ROW EXECUTE FUNCTION refuse026b()`);
   try {
     const offset = logs().length;
-    const response = await api.post('/api/rooms').set(who.auth).send({ title:'secret026b' }).expect(500);
+    const response = await api.post('/api/rooms').set(creator.auth).send({ title:'secret026b' }).expect(500);
     expect(await tab.emitWithAck('chat:send',{roomId,sessionId:room.activeSessionId,body:'secret026b'})).toMatchObject({code:'INTERNAL'});
     const lines = logs().slice(offset);
     const err = { code:'P0001', stack:expect.any(String) };

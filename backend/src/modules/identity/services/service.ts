@@ -201,9 +201,12 @@ export function createAuthService({
     return { ok: true, user: sanitizeUser(user) };
   }
 
-  async function authenticate(token: string) {
+  async function authenticate(token: string, lookupFailed?: (userId: string) => void) {
     const payload = verifyAccessToken(token);
-    const result = await repo.activeUser(payload.sub);
+    const result = await repo.activeUser(payload.sub).catch((error: unknown) => {
+      lookupFailed?.(payload.sub);
+      throw error;
+    });
 
     if (result.rows[0]) assertUsable(result.rows[0]);
     return result.rows[0];

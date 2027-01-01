@@ -240,7 +240,7 @@ describe('LiveProvider (<App />)', () => {
     });
 
     // Leave room -> back to 1 open socket (live)
-    await user.click(screen.getByRole('button', { name: /^Leave$/i }));
+    await user.click(screen.getByRole('button', { name: /^Leave room$/i }));
     await waitFor(() => expect(window.location.pathname).toBe('/sessions/session-1/summary'));
     expect(pool.openSockets()).toHaveLength(1);
     expect(pool.openSockets()[0]).toBe(liveSock);

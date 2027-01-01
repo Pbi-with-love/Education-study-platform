@@ -96,7 +96,7 @@ describe('Spec 027: Session Summary (<App />)', () => {
     );
 
     await enterRoom(user);
-    await user.click(screen.getByRole('button', { name: /^Leave$/i }));
+    await user.click(screen.getByRole('button', { name: /^Leave room$/i }));
 
     // Opens immediately while leave is still in flight; buttons are already visible
     await waitFor(() => expect(window.location.pathname).toBe('/sessions/session-1/summary'));
@@ -132,7 +132,7 @@ describe('Spec 027: Session Summary (<App />)', () => {
     await enterRoom(user);
     const lobbyCallsBefore = stub.calls.filter((c) => c.method === 'GET' && c.path === '/api/rooms').length;
 
-    await user.click(screen.getByRole('button', { name: /^Leave$/i }));
+    await user.click(screen.getByRole('button', { name: /^Leave room$/i }));
     await waitFor(() => expect(window.location.pathname).toBe('/sessions/session-1/summary'));
 
     await user.click(screen.getByRole('button', { name: /Back to rooms/i }));
@@ -267,7 +267,7 @@ describe('Spec 027: Session Summary (<App />)', () => {
     });
     expect(await screen.findByText('Live Chat')).toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: /^Leave$/i }));
+    await user.click(screen.getByRole('button', { name: /^Leave room$/i }));
     await waitFor(() => expect(window.location.pathname).toBe('/rooms'));
   });
 

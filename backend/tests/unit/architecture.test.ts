@@ -2,12 +2,13 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { join, dirname, relative } from 'node:path';
 import { test, expect } from 'vitest';
 
-const order = ['identity', 'groups', 'rooms', 'sessions', 'discussion', 'progress', 'admin', 'notifications', 'social'];
+const order = ['media', 'identity', 'groups', 'rooms', 'sessions', 'discussion', 'progress', 'admin', 'notifications', 'social'];
 const owners: Record<string, string> = {
   admin_actions: 'admin',
   users: 'identity',
   user_profiles: 'identity',
   user_settings: 'identity',
+  hall_preferences: 'identity',
   study_groups: 'groups',
   group_members: 'groups',
   group_invitations: 'groups',
@@ -19,6 +20,9 @@ const owners: Record<string, string> = {
   topics: 'rooms',
   room_sessions: 'sessions',
   session_participants: 'sessions',
+  room_entry_attempts: 'sessions',
+  room_seat_revisions: 'sessions',
+  hall_table_placements: 'rooms',
   session_goals: 'sessions',
   pomodoro_segments: 'sessions',
   pomodoro_cycles: 'sessions',
@@ -37,6 +41,7 @@ const owners: Record<string, string> = {
   activity_feed: 'progress',
   group_weeks: 'progress',
   share_links: 'progress',
+  study_plans: 'progress',
   desks: 'progress', surprise_draws: 'progress',
   group_challenges: 'groups',
   group_focus: 'progress',
@@ -44,6 +49,9 @@ const owners: Record<string, string> = {
   user_follows: 'social', activity_sharing: 'social',
   friend_ranking: 'social',
   buddy_lists: 'social', buddy_suggestions: 'social',
+  media_epochs: 'media',
+  media_provider_rooms: 'media',
+  media_provider_participants: 'media',
   domain_events: 'platform',
 };
 const folders = ['routes', 'services', 'repositories', 'policies', 'cache'];

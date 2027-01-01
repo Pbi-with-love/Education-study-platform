@@ -1,8 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { AlertCircle, LoaderCircle } from 'lucide-react';
-import type { LastSessionRoom } from '@nexus/contracts';
-import { Page, PageHeader } from '../components/layout/Page';
+import type { AuthUser, LastSessionRoom } from '@nexus/contracts';
+import { Page } from '../components/layout/Page';
 import { Button } from '../components/ui/button';
 import { Card } from '../components/ui/card';
 import {
@@ -15,6 +15,7 @@ import {
   Pager,
   RejoinCard,
   RoomCard,
+  StudyDeskHeader,
   TrendingTopicsSection,
 } from '../features/explore';
 import { OnboardingCard, persistOnboarding } from '../features/onboarding';
@@ -29,6 +30,7 @@ import {
 } from '../services/queries';
 
 interface ExploreProps {
+  currentUser?: AuthUser | null;
   /** The query string of the address. Without it the filters live in the page. */
   search?: string;
   onSearchChange?: (search: string, replace: boolean) => void;
@@ -45,6 +47,7 @@ interface ExploreProps {
 const TYPING_DELAY_MS = 300;
 
 const Explore: React.FC<ExploreProps> = ({
+  currentUser = null,
   search: urlSearch,
   onSearchChange,
   onOpenRoom,
@@ -87,6 +90,7 @@ const Explore: React.FC<ExploreProps> = ({
   const [isRejoining, setIsRejoining] = useState(false);
   const [onboardingDismissed, setOnboardingDismissed] = useState(false);
   const [isSkippingOnboarding, setIsSkippingOnboarding] = useState(false);
+  const [hasLoadedOnce, setHasLoadedOnce] = useState(false);
 
   const rooms = roomsQuery.data?.publicRooms ?? [];
   const page = filters.page ?? 1;
@@ -98,12 +102,18 @@ const Explore: React.FC<ExploreProps> = ({
     if (isStalePage) changeSearch(toSearch({ ...filters, page: undefined }), true);
   }, [isStalePage]);
 
-  const isFirstLoad =
-    (!roomsQuery.isFetched && !roomsQuery.isPlaceholderData) ||
-    !topicsQuery.isFetched ||
-    !feedQuery.isFetched ||
-    !onboardingQuery.isFetched ||
-    Boolean(rejoin && !lastSessionQuery.isFetched);
+  const initialDataReady =
+    (roomsQuery.isFetched || roomsQuery.isPlaceholderData) &&
+    topicsQuery.isFetched &&
+    feedQuery.isFetched &&
+    onboardingQuery.isFetched &&
+    (!rejoin || lastSessionQuery.isFetched);
+  useEffect(() => {
+    if (initialDataReady && !hasLoadedOnce) {
+      setHasLoadedOnce(true);
+    }
+  }, [initialDataReady, hasLoadedOnce]);
+  const isFirstLoad = !hasLoadedOnce && !initialDataReady;
   const hasError = [roomsQuery, topicsQuery, feedQuery].some(
     (query) => query.isFetched && query.data === undefined,
   );
@@ -184,10 +194,7 @@ const Explore: React.FC<ExploreProps> = ({
 
   return (
     <Page>
-      <PageHeader
-        title="Explore the Network"
-        description="Discover active study nodes and trending knowledge clusters."
-      />
+      <StudyDeskHeader currentUser={currentUser} />
 
       {hasError && (
         <div className="bg-danger-tint text-danger rounded-2xl p-4 flex items-center gap-3 mb-6">
@@ -196,7 +203,7 @@ const Explore: React.FC<ExploreProps> = ({
         </div>
       )}
 
-      <div className="space-y-8 md:space-y-12">
+      <div className="space-y-3 sm:space-y-8 md:space-y-12">
         {showRejoin && (
           <RejoinCard
             room={lastSession}
@@ -215,7 +222,7 @@ const Explore: React.FC<ExploreProps> = ({
         )}
 
         <section>
-          <div className="flex items-center gap-2 mb-4">
+          <div className="flex items-center gap-2 mb-2 sm:mb-4">
             <h3
               ref={headingRef}
               tabIndex={-1}

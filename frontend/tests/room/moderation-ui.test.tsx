@@ -163,7 +163,8 @@ describe('Spec 029 piece 10: ReportDialog and ManageRoomDialog', () => {
       },
     });
 
-    await user.click(screen.getByRole('button', { name: 'Manage room' }));
+    await user.click(screen.getByRole('button', { name: /^More$/i }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Manage room' }));
     const dialog = await screen.findByRole('dialog', { name: 'Manage room' });
 
     // Banned tab -> Unban -> empty state

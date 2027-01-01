@@ -1,6 +1,6 @@
 import { expect, test, vi } from 'vitest';
 import { setup, connect, waitFor } from '../../helpers/socket.ts';
-import { createRoom, db, message } from '../../helpers/fixtures.ts';
+import { createRoom, db, message, register } from '../../helpers/fixtures.ts';
 
 test('removed and inactive memberships cannot join visibly', async () => {
   const { host, guest, ids, account } = await setup(false);
@@ -53,7 +53,7 @@ test('problem locks chat for everyone but permits repeated reactions', async () 
 
 test('cross-room and deleted messages reject both reaction operations without mutations', async () => {
   const { account, host, guest, ids } = await setup();
-  const other = await createRoom(account);
+  const other = await createRoom(await register());
   const received = vi.fn();
   guest.onAny(received);
   for (const messageId of [
@@ -85,38 +85,6 @@ test('cross-room and deleted messages reject both reaction operations without mu
   expect(received).not.toHaveBeenCalled();
 });
 
-test('signals reach only the requested peer, including a lurking peer', async () => {
-  const { host, guest, account, ids } = await setup(false);
-  await guest.timeout(2000).emitWithAck('room:join', { ...ids, lurk: true });
-  const other = await createRoom(account);
-  const remote = await connect(account.token),
-    idle = await connect(account.token);
-  await remote
-    .timeout(2000)
-    .emitWithAck('room:join', { roomId: other.id, sessionId: other.activeSessionId });
-  for (const prefix of ['webrtc', 'screen-share']) {
-    for (const action of ['offer', 'answer', 'ice-candidate']) {
-      const [from, to] = action === 'answer' ? [host, guest] : [guest, host];
-      const event = prefix + ':' + action;
-      const data =
-        action === 'ice-candidate'
-          ? { candidate: { candidate: 'ice' } }
-          : { description: { type: action } };
-      const received = waitFor(to, event);
-      from.emit(event, { ...ids, ...data, targetSocketId: to.id });
-      expect(await received).toEqual({ roomId: ids.roomId, sourceSocketId: from.id, ...data });
-      const leak = vi.fn();
-      for (const s of [to, remote, idle]) s.on(event, leak);
-      for (const targetSocketId of [remote.id, idle.id, ids.roomId]) {
-        expect(
-          await from.timeout(2000).emitWithAck(event, { ...ids, ...data, targetSocketId }),
-        ).toMatchObject({ code: 'PEER_NOT_FOUND' });
-      }
-      expect(leak).not.toHaveBeenCalled();
-    }
-  }
-});
-
 test('join queues status immediately, malformed fire-and-forget events do not break it', async () => {
   const { host, guest, ids } = await setup(false);
   const seen = waitFor(host, 'participant:status');
@@ -127,29 +95,23 @@ test('join queues status immediately, malformed fire-and-forget events do not br
   expect(await seen).toMatchObject({ status: 'coding', socketId: guest.id });
 });
 
-test('switches leave the old room and mode, same join keeps phase and timer', async () => {
+test('switches require explicit leave and same join keeps phase and timer', async () => {
   const { host, guest, account, ids } = await setup();
+  const ask = (event: string, input = ids) => host.timeout(2000).emitWithAck(event, input);
   await host.timeout(2000).emitWithAck('room:phase:set', { ...ids, phase: 'SOLUTION' });
-  await host.timeout(2000).emitWithAck('pomodoro:start', ids);
-  const joined = waitFor(host, 'room:joined');
-  host.emit('room:join', ids);
-  expect(await joined).toMatchObject({ phase: 'SOLUTION', pomodoroState: { status: 'running' } });
-  const left = waitFor(guest, 'room:user-left');
-  await host.timeout(2000).emitWithAck('room:join', { ...ids, lurk: true });
-  expect(await left).toMatchObject({ socketId: host.id });
-  expect(await host.timeout(2000).emitWithAck('pomodoro:cancel', ids)).toEqual({ ok: true });
-  await host.timeout(2000).emitWithAck('room:join', ids);
-  const other = await createRoom(account);
+  await ask('pomodoro:start');
+  expect((await ask('room:join')).data).toMatchObject({ phase: 'SOLUTION', timer: { status: 'running' } });
+  expect(await host.timeout(2000).emitWithAck('room:join', { ...ids, lurk: true }))
+    .toMatchObject({ code: 'INVALID_STATE' });
+  const other = await createRoom(await register());
+  const target = { roomId: other.id, sessionId: other.activeSessionId };
+  await db.query('INSERT INTO room_members(room_id,user_id) VALUES($1,$2)', [other.id, account.user.id]);
+  expect(await ask('room:join', target)).toMatchObject({ code: 'ALREADY_SEATED' });
   const departed = waitFor(guest, 'room:user-left');
-  await host
-    .timeout(2000)
-    .emitWithAck('room:join', { roomId: other.id, sessionId: other.activeSessionId });
-  await departed;
-  const leak = vi.fn();
-  host.on('participant:status', leak);
-  await guest.timeout(2000).emitWithAck('participant:status', { ...ids, status: 'coding' });
-  expect(await host.timeout(2000).emitWithAck('room:leave', ids)).toMatchObject({ code: 'NOT_IN_ROOM' });
-  expect(leak).not.toHaveBeenCalled();
+  expect(await ask('room:leave')).toEqual({ ok: true, data: { state: 'released' } });
+  expect(await departed).toMatchObject({ socketId: host.id });
+  expect(await ask('room:join', target)).toMatchObject({ ok: true });
+  expect(await ask('room:leave')).toMatchObject({ code: 'NOT_IN_ROOM' });
 });
 
 test('join and chat use the open session even with forged ids', async () => {

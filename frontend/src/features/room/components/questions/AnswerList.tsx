@@ -28,6 +28,8 @@ interface AnswerListProps {
   chatLocked: boolean;
   onAcceptAnswer: (questionId: string, messageId: string) => void;
   onSendAnswer: (questionId: string, body: string) => boolean;
+  answerDraft?: string;
+  onAnswerDraftChange?: (value: string) => void;
   onRetryMessage: (clientMessageId: string) => void;
   onDeleteMessage: (clientMessageId: string) => void;
   onRestoreFocus?: () => void;
@@ -60,6 +62,8 @@ export const AnswerList: React.FC<AnswerListProps> = ({
   chatLocked,
   onAcceptAnswer,
   onSendAnswer,
+  answerDraft,
+  onAnswerDraftChange,
   onRetryMessage,
   onDeleteMessage,
   onRestoreFocus,
@@ -67,7 +71,9 @@ export const AnswerList: React.FC<AnswerListProps> = ({
   onMessageAction,
   onPinAnswer,
 }) => {
-  const [draft, setDraft] = useState('');
+  const [localDraft, setLocalDraft] = useState('');
+  const draft = answerDraft ?? localDraft;
+  const setDraft = onAnswerDraftChange ?? setLocalDraft;
   const pendingAcceptIdRef = useRef<string | null>(null);
   const loadOlderRef = useRef<HTMLButtonElement | null>(null);
   const loadOlderHadFocusRef = useRef(false);

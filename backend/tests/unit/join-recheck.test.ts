@@ -26,7 +26,7 @@ test.each(['NOT_A_MEMBER', 'BANNED', 'ROOM_CLOSED', 'NOT_IN_ROOM'] as const)(
         socket.data.roomId = null;
       }),
     };
-    const handlers = createSocketHandlers({ to } as unknown as RoomServer, sessions, fake({}));
+    const handlers = createSocketHandlers({ to, sockets: {} } as unknown as RoomServer, sessions, fake({}));
     handlers.registerSocket(serverSocket, createPipeline(serverSocket, async () => {}));
     const ack = await new Promise((resolve) => socket.emit('room:join', ids, resolve));
     expect(ack).toMatchObject({ ok: false, code });

@@ -1,4 +1,4 @@
-import { readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import { expect, test } from 'vitest';
 
@@ -221,9 +221,9 @@ test('frontend boundaries hold on real src/', () => {
   expect(violations(files)).toEqual([]);
 });
 
-test('useWebRtc does not keep a localStreamRefRef indirection', () => {
-  const src = readFileSync('src/features/room/media/useWebRtc.ts', 'utf8');
-  expect(src).not.toContain('localStreamRefRef');
+test('legacy useWebRtc and useLocalMedia modules are removed (Spec 087)', () => {
+  expect(existsSync('src/features/room/media/useWebRtc.ts')).toBe(false);
+  expect(existsSync('src/features/room/media/useLocalMedia.ts')).toBe(false);
 });
 
 const planted: Record<string, { files: Record<string, string>; expected: string }> = {

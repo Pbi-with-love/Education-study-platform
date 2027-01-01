@@ -165,7 +165,7 @@ describe('achievement:unlocked socket event (<App />)', () => {
     await waitFor(() => {
       expect(screen.queryByText('First Room')).not.toBeInTheDocument();
     });
-    await user.click(screen.getByRole('button', { name: /^Leave$/i }));
+    await user.click(screen.getByRole('button', { name: /^Leave room$/i }));
     await waitFor(() => expect(window.location.pathname).toBe('/sessions/session-1/summary'));
     await user.click(await screen.findByRole('button', { name: /Back to rooms/i }));
     await waitFor(() => expect(window.location.pathname).toBe('/rooms'));

@@ -69,13 +69,13 @@ const LandingFeatures: React.FC<LandingFeaturesProps> = ({
 
       <Card className="lg:col-span-4 flex flex-col justify-between h-full">
         <div>
-          <CardTitle className="mb-2">Study status</CardTitle>
+          <CardTitle className="mb-2">Study presence</CardTitle>
           <p className="text-sm text-fg-muted max-w-prose leading-relaxed">
-            Set your status to coding, reading, or stuck so others in the room can see what you are doing.
+            Share your availability and an optional activity so others in the room know when you are open to collaborate.
           </p>
         </div>
         <p className="mt-4 text-xs text-fg-subtle">
-          {['Coding', 'Reading', 'Stuck'].join(' · ')}
+          {['Focusing', 'Available', 'Need help', 'Taking a break', 'Away'].join(' · ')}
         </p>
       </Card>
 

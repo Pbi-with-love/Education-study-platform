@@ -26,7 +26,7 @@ const ANOTHER_SESSION = 'The last session ended while you were away. You are in 
 
 const region = () => screen.getByRole('status');
 const videos = () =>
-  [...document.querySelectorAll<HTMLVideoElement>('[data-slot="video-tile"] video')];
+  [...document.querySelectorAll<HTMLVideoElement>('[data-slot="call-video-tile"] video')];
 const me = (overrides: Partial<LiveParticipant> = {}): LiveParticipant => ({
   ...fixtureSelfLiveParticipant,
   ...overrides,
@@ -56,46 +56,31 @@ describe('spec 028: tabs, viewers and the live region', () => {
   const myTab = (socketId: string) =>
     emit(fakeSocket, 'participant:updated', { roomId: 'room-1', participant: me({ socketId }) });
 
-  async function bothOn() {
-    await user.click(screen.getByRole('button', { name: /^Unmute microphone/i }));
-    await user.click(await screen.findByRole('button', { name: /^Turn camera on/i }));
-    await screen.findByRole('button', { name: /^Turn camera off/i });
-    fakeSocket.emitted.length = 0;
-  }
-
-  it('in the older tab stops mic and camera, mutes the others and says why', async () => {
+  it('in the older tab keeps mic and camera off and disabled and explains why', async () => {
     await enterRoom(user, fakeSocket);
-    await bothOn();
 
     await myTab('sock-newer-tab');
 
     expect(screen.getByText(OTHER_TAB_LINE)).toBeInTheDocument();
-    const mic = screen.getByRole('button', { name: /microphone/i });
-    const camera = screen.getByRole('button', { name: /camera/i });
+    const mic = screen.getByRole('button', { name: /^Mic off$/i });
+    const camera = screen.getByRole('button', { name: /^Cam off$/i });
     for (const button of [mic, camera]) {
       expect(button).toBeDisabled();
-      expect(button).toHaveAccessibleDescription(OTHER_TAB_LINE);
     }
-    expect(videos().length).toBeGreaterThan(0);
-    expect(videos().every((v) => v.muted)).toBe(true);
-    expect(media.tracks.every((t) => t.stop.mock.calls.length > 0)).toBe(true);
-    expect(sent(fakeSocket, 'participant:media')).toEqual([
-      expect.objectContaining({ isMicOn: false, isCameraOn: false }),
-    ]);
+    expect(sent(fakeSocket, 'participant:media')).toHaveLength(0);
   });
 
-  it('plays sound and enables the buttons again when it is the newest, with mic and camera still off', async () => {
+  it('clears the older-tab notice when it becomes the newest tab, keeping devices off until Join video', async () => {
     await enterRoom(user, fakeSocket);
-    await bothOn();
     await myTab('sock-newer-tab');
+    expect(screen.getByText(OTHER_TAB_LINE)).toBeInTheDocument();
 
     await myTab('fake-socket-id');
 
     expect(screen.queryByText(OTHER_TAB_LINE)).not.toBeInTheDocument();
-    const mic = screen.getByRole('button', { name: /^Unmute microphone/i });
-    expect(mic).toBeEnabled();
-    expect(screen.getByRole('button', { name: /^Turn camera on/i })).toBeEnabled();
-    expect(videos().some((v) => !v.muted)).toBe(true);
+    expect(screen.getByRole('button', { name: /^Join video$/i })).toBeEnabled();
+    expect(screen.getByRole('button', { name: /^Mic off$/i })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /^Cam off$/i })).toBeDisabled();
   });
 
   it('never treats a viewer as an older tab', async () => {
@@ -118,27 +103,27 @@ describe('spec 028: tabs, viewers and the live region', () => {
     expect(screen.queryByPlaceholderText('Send a message...')).not.toBeInTheDocument();
   });
 
-  it('counts the viewers without saying who, and shows nothing at zero', async () => {
+  it('counts the viewers without saying who, and shows 0 watching at zero for host', async () => {
     await enterRoom(user, fakeSocket);
-    expect(screen.queryByText(/watching/i)).not.toBeInTheDocument();
+    expect(screen.getByText('0 watching')).toBeInTheDocument();
 
     await emit(fakeSocket, 'room:viewers', { roomId: 'room-1', count: 1 });
-    expect(screen.getByText(/1 person is watching/)).toBeInTheDocument();
+    expect(screen.getAllByText('1 watching').length).toBeGreaterThanOrEqual(1);
     await emit(fakeSocket, 'room:viewers', { roomId: 'room-1', count: 3 });
-    expect(screen.getByText(/3 people are watching/)).toBeInTheDocument();
+    expect(screen.getAllByText('3 watching').length).toBeGreaterThanOrEqual(1);
     await emit(fakeSocket, 'room:viewers', { roomId: 'room-1', count: 0 });
-    expect(screen.queryByText(/watching/i)).not.toBeInTheDocument();
+    expect(screen.getByText('0 watching')).toBeInTheDocument();
   });
 
   it('shows the count from the snapshot', async () => {
     await enterRoom(user, fakeSocket, { snapshot: { viewerCount: 2 } });
-    expect(screen.getByText(/2 people are watching/)).toBeInTheDocument();
+    expect(screen.getAllByText('2 watching').length).toBeGreaterThanOrEqual(1);
   });
 
   it('shows no status sentence in my own tile', async () => {
     await enterRoom(user, fakeSocket);
 
-    const tiles = [...document.querySelectorAll<HTMLElement>('[data-slot="video-tile"]')];
+    const tiles = [...document.querySelectorAll<HTMLElement>('[data-slot="call-video-tile"]')];
     for (const tile of tiles) {
       expect(tile).not.toHaveTextContent(/You are in the room|Connected live|Voice, camera/);
     }

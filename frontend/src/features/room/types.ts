@@ -1,4 +1,29 @@
-import type { AuthUser, LiveParticipant, ReactionType, SystemRole } from '@nexus/contracts';
+import type {
+  AuthUser,
+  ClientToServerEvents,
+  LiveParticipant,
+  ReactionType,
+  SystemRole,
+} from '@nexus/contracts';
+
+export type StudyAvailability = 'focusing' | 'available' | 'need_help' | 'break' | 'away';
+
+export interface StudyPresence {
+  availability: StudyAvailability;
+  activity?: string;
+}
+
+export type LiveParticipantWithPresence = LiveParticipant & {
+  studyPresence?: StudyPresence;
+};
+
+export type RoomJoinInput = Parameters<ClientToServerEvents['room:join']>[0] & {
+  studyPresence?: StudyPresence;
+};
+
+export type ParticipantStatusInput = Parameters<ClientToServerEvents['participant:status']>[0] & {
+  studyPresence?: StudyPresence;
+};
 
 export interface StudyRoomProps {
   currentUser: (AuthUser & { role?: SystemRole }) | null;
@@ -9,7 +34,7 @@ export interface StudyRoomProps {
   onBackToRooms?: () => void;
 }
 
-export interface RoomParticipant extends LiveParticipant {
+export interface RoomParticipant extends LiveParticipantWithPresence {
   stream?: MediaStream | null;
 }
 

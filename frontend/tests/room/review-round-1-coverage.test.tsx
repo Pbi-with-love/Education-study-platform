@@ -383,7 +383,8 @@ describe('Spec 029 review round 1: Group C missing spec coverage', () => {
     ]);
 
     // Manage room: list error -> Try again -> empty Reports -> Refresh -> Ban from Reports
-    await user.click(screen.getByRole('button', { name: 'Manage room' }));
+    await user.click(screen.getByRole('button', { name: /^More$/i }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Manage room' }));
     const manage = await screen.findByRole('dialog', { name: 'Manage room' });
     expect(await within(manage).findByRole('button', { name: 'Try again' })).toBeInTheDocument();
     await user.click(within(manage).getByRole('button', { name: 'Try again' }));

@@ -1,6 +1,46 @@
 # Architecture
 Owner: Opus. `shipper` updates it at Ship.
 
+## R3 hall preferences (090)
+
+Identity owns hall_preferences (0032) and returns visibility and appearance together. Authenticated hall:sync uses the existing socket pipeline even before room entry. Failed preference verification invalidates only the owner’s subscribed tabs. Room permissions remain separate.
+
+## R3 seats and entry (091)
+
+Migration 0033 makes open attendance (`session_participants`, owned by sessions) the seat hold: one live hold per account and per room chair, enforced in PostgreSQL, with capacity checked by trigger. Sessions also owns room_entry_attempts (owned, cancellable entry requests) and room_seat_revisions. Rooms owns hall_table_placements (map version 1, anchors 1-8), kept by a trigger on study_rooms. Every entry path goes through one admission transaction. Public projections of seats and placements wait for 092.
+
+## R3 hall integration parts (088D1A/B/C)
+
+`frontend/src/features/hall-integration/` has two halves: `view/` (HallStage: the 3D scene with table tags, fed by props) and `state/` (useHallData: tables, friends, preferences and preview from HallService, REST and the live connection's `syncHall`, which sends `hall:sync`). The overlay, scene and avatar editor carry the matching look changes. No app route mounts it yet; 088D1 assembly is next.
+
+## R3 hall overlay (088C)
+
+The standalone overlay in `frontend/src/features/hall-overlay/` supports discovery, friends, list and table preview. The fixture in `frontend/tests/fixtures/088C/` supplies mock state. Application wiring and live data remain pending.
+
+## R3 avatar editor (088B)
+
+The standalone editor in `frontend/src/features/hall-avatar/` previews the shared hall assets in 3D with a static fallback. The fixture in `frontend/tests/fixtures/088B/` exercises editing and saving. Application wiring remains with 088D.
+
+## R3 reading hall (088A)
+
+The standalone React scene in `frontend/src/features/hall/` loads Three.js r188 lazily and uses the Blender assets in `frontend/public/hall/`. The fixture at `frontend/tests/fixtures/088A/` uses a local layout. The application still opens the existing 2D room. Spec 088D owns integration.
+
+## R3 room client (086)
+
+The room media client owns joining, source state and cleanup. The LiveKit adapter isolates SDK calls. 087 connects this client to the 2D room on explicit join. Seated callers use separate LiveKit rooms for calls and screens. Watch receives only the call room. Chat, seats and timers continue independently during media outages.
+
+## R3 media webhook (085C)
+
+Signed LiveKit events at POST /api/media/webhook request an authoritative room check. The periodic one-second check remains enabled. Shutdown waits for queued checks, room rotations and grant cleanup before closing stores.
+
+## R3 media publication (085B)
+
+The backend now manages source reservations, permissions and track reconciliation. Source state comes from the media provider. The frontend adapter stays inactive through 086 until 087 replaces mesh. See spec 085 Decisions for the approved partial withdrawal exception.
+
+## R3 media provider (084A, historical)
+
+The isolated backend media module exposes provider types through its index. The LiveKit adapter signs restricted initial grants and maps provider management calls. There is no runtime registration yet. 084B owns room authorization, selection of opaque targets and application wiring.
+
 ## Stack (as of 2026-12-24, after spec 014)
 - npm workspaces (spec 013): `packages/*`, `backend`, `frontend`; Node >= 22.18; one root `package-lock.json`, `npm install` at the root. Root `test`, `typecheck`, `build` run in every workspace.
 - `packages/contracts` (`@nexus/contracts`): the one source of HTTP and socket shapes (Zod schemas in `src/http.ts`, `src/socket.ts`), loaded from TypeScript source with no build step. FE imports types only; BE parses every client socket event with them (spec 015); HTTP bodies and `:roomId`/`sessionId` params too (spec 015b). `src/errors.ts` has `ErrorCode` and `AckResult`.
@@ -200,6 +240,8 @@ One deployable, modules that could be split later. Checked by `backend/tests/uni
 ### Clean code
 Small functions named after what they do; one reason to change per file; no duplicated rule (one policy function, called by HTTP and socket); no dead code, no commented-out code, no `any`; errors are thrown as typed `HttpError`/`AppError` with a `code`, not swallowed. No abstraction with a single user, except the module door and ports above.
 
+Loose coupling (user rule, 2026-12-29): the "Loose coupling" rule in `docs/agents/_shared.md` is part of this section, so the reviewer checks it too. FAIL when new logic breaks it; code from before the rule goes under "Later".
+
 ### Rules
 1. **Socket commands go through one pipeline:** Zod parse → the socket is in that room → role check → rate limit → service → ack `{ ok: true, data }` or `{ ok: false, code, message }`. Room and session come from `socket.data` (set by `room:join`), never trusted from the payload. Signalling events check that both sockets are in the same room.
 2. **HTTP and socket call the same service function.** Closing a room exists once.
@@ -211,3 +253,4 @@ Small functions named after what they do; one reason to change per file; no dupl
 8. **Who controls the room** is computed when a command arrives, not stored: the host if present (or away for less than 2 minutes), else a present moderator, else the member who has been present longest.
 9. **Leaving the page is not leaving the room:** opening the dashboard keeps the user in the room, as today.
 10. **Private rooms never leak:** the knowledge feed and lobby only read public rooms; the preview shows a private room only to someone who may watch it.
+11. **Watch presence (083).** Rooms persist preview settings and revisions. Sessions serialize admission by account and count ready Watch tabs once per account. Only the current host receives the named list. On departure, include a ready tab already removed from Socket.IO when comparing counts and replay the current host list even when empty. Watch creates no attendance.

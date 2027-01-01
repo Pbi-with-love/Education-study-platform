@@ -130,20 +130,21 @@ test('room visibility and capacity', () => {
 const room = { roomId: crypto.randomUUID() };
 const session = { ...room, sessionId: crypto.randomUUID() };
 const message = { ...room, messageId: crypto.randomUUID() };
-const signal = { ...room, targetSocketId: 't' };
-const ice = { ...signal, candidate: { candidate: 'ice' } };
-const offer = { ...signal, description: { type: 'offer' } };
-const answer = { ...signal, description: { type: 'answer', sdp: 'sdp' } };
 const events = {
   'room:join': [room, { ...room, sessionId: 'bad' }],
   'room:leave': [{ ...room, sessionId: null }, { ...room, sessionId: 1 }],
   'goal:set': [{ ...room, goals: [{ text: 'a' }] }, { ...room, goals: [{ id: 'bad', text: 'a' }] }],
   'goal:toggle': [{ ...room, goalId: session.sessionId, done: true }, { ...room, goalId: session.sessionId, done: 1 }],
   'room:close': [room, { roomId: '' }],
+  'room:preview:set': [{ ...room, requestId: '4b9cbb1b-fec5-4359-9de3-48f709374505', enabled: false },
+    { ...room, requestId: 'invalid', enabled: false }],
+  'media:join': [{ ...room, requestId: room.roomId }, { ...room, requestId: room.roomId, role: 'seated' }],
+  'media:leave': [{ ...room, requestId: room.roomId, grantId: room.roomId, mediaEpoch: 1 },
+    { ...room, requestId: room.roomId, grantId: room.roomId, mediaEpoch: 0 }],
+  'media:source': [{ ...room, requestId: room.roomId, grantId: room.roomId, mediaEpoch: 1, source: 'camera', enabled: true },
+    { ...room, requestId: room.roomId, grantId: room.roomId, mediaEpoch: 1, source: 'screen_share_audio', enabled: true }],
   'room:phase:set': [{ ...room, phase: 'PROBLEM' }, { ...room, phase: 'unknown' }],
   'participant:status': [{ ...room, status: 'reading' }, { ...room, status: 'unknown' }],
-  'participant:media': [{ ...room, isMicOn: false, isCameraOn: true }, { ...room, isMicOn: false }],
-  'participant:screen-share': [{ ...room, isScreenSharing: true }, room],
   'message:delete': [message, room],
   'question:delete': [{ ...room, questionId: session.sessionId }, room],
   'question:ask': [{ ...room, body: 'q', isAnonymous: false }, { ...room, body: 'q' }],
@@ -156,12 +157,6 @@ const events = {
   'pomodoro:pause': [room, {}],
   'pomodoro:resume': [room, {}],
   'pomodoro:cancel': [room, {}],
-  'webrtc:offer': [offer, { ...signal, description: { type: 'unknown' } }],
-  'webrtc:answer': [answer, signal],
-  'screen-share:offer': [offer, { ...offer, targetSocketId: '' }],
-  'screen-share:answer': [answer, signal],
-  'webrtc:ice-candidate': [ice, { ...signal, candidate: { sdpMLineIndex: '1' } }],
-  'screen-share:ice-candidate': [ice, signal],
 } satisfies Record<keyof typeof clientEventSchemas, [unknown, unknown]>;
 
 for (const event of Object.keys(events) as (keyof typeof events)[]) {
@@ -192,7 +187,6 @@ test('socket identifiers, media and size limits', () => {
   expect(clientEventSchemas['room:leave'].safeParse({ roomId: 'bad' }).success).toBe(false);
   expect(clientEventSchemas['chat:send'].safeParse({ ...session, body: 'x'.repeat(4001) }).success).toBe(false);
   expect(clientEventSchemas['pomodoro:start'].safeParse({ ...room, durationMinutes: 181 }).success).toBe(false);
-  expect(clientEventSchemas['webrtc:offer'].safeParse({ ...offer, targetSocketId: 'x'.repeat(65) }).success).toBe(false);
 });
 
 for (const [schema, input, message] of [
@@ -249,4 +243,13 @@ test('summary, silent socket invite and explore queries', () => {
   expect(roomsQuerySchema.parse({ ...filters, q: ' a ', page: '100' })).toEqual({ ...filters, q: 'a', page: 100 });
   expect(roomsQuerySchema.parse({})).toEqual({ page: 1 });
   expect(roomsQuerySchema.safeParse({ page: '101' }).success).toBe(false);
+});
+
+
+test('preview commands require a UUID and boolean and refuse unknown fields', () => {
+  const schema = clientEventSchemas['room:preview:set'];
+  const valid = { ...room, requestId: '4b9cbb1b-fec5-4359-9de3-48f709374505', enabled: true };
+  for (const input of [{ ...valid, hostUserId: room.roomId }, { ...valid, enabled: 'true' },
+    { ...valid, requestId: undefined }, { ...valid, requestId: 'ffffffff-ffff-ffff-ffff-ffffffffffff' }])
+    expect(schema.safeParse(input).success).toBe(false);
 });

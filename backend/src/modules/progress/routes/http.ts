@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { route, validate } from '../../../platform/http.ts';
 import { AppError } from '../../../platform/appError.ts';
-import { emptyBodySchema, groupParamsSchema, metricsQuerySchema } from '@nexus/contracts';
+import { emptyBodySchema, groupParamsSchema, metricsQuerySchema, studyPlanSchema } from '@nexus/contracts';
 import type { ProgressService } from '../services/service.ts';
 export function createUserRoutes(service: ProgressService) {
   const router = Router();
@@ -31,6 +31,10 @@ export function createUserRoutes(service: ProgressService) {
   );
   router.get('/desk', route(async (req, res) => res.json(await service.getDesk(req.user.id))));
   router.put('/desk', route(async (req, res) => res.json(await service.putDesk(req.user.id, req.body))));
+  router.get('/study-plan', route(async (req, res) =>
+    res.set('Cache-Control', 'no-store').json(await service.getStudyPlan(req.user.id))));
+  router.put('/study-plan', validate(studyPlanSchema), route(async (req, res) =>
+    res.json(await service.putStudyPlan(req.user.id, req.body))));
   return router;
 }
 export function createGroupRoutes(service: ProgressService) {

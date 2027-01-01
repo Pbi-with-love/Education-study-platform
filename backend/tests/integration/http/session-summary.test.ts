@@ -13,7 +13,7 @@ async function fixture() {
   const path = '/api/rooms/' + room.id;
   const ids = { roomId: room.id, sessionId: room.activeSessionId };
   async function join(who: Account, lurk = false) {
-    if (who !== owner) await api.post(path + '/join').set(who.auth).expect(200);
+    if (who !== owner) await api.post(path + '/join').set(who.auth).send({ silent: lurk }).expect(200);
     const socket = await connect(who.token);
     const ask = (event: string, data = {}) => socket.timeout(2500).emitWithAck(event, { ...ids, ...data });
     expect(await ask('room:join', { lurk })).toMatchObject({ ok: true });
@@ -102,7 +102,7 @@ test('unknown, absent, viewer and HTTP-only share 404, ban 403, malformed 400, a
 });
 
 test('read-only summary uses equal query counts for 2 and 8', async () => {
-  const { owner, sessionId } = await fixture();
+  const { owner, sessionId, roomId } = await fixture();
   async function measure(n: number) {
     const spy = vi.spyOn(pg.Client.prototype, 'query');
     try {
@@ -115,8 +115,9 @@ test('read-only summary uses equal query counts for 2 and 8', async () => {
   }
   let two = 0;
   for (let n = 2; n <= 8; n++) {
-    await db.query(`INSERT INTO session_participants(session_id,user_id,joined_at,last_seen_at)
-      VALUES ($1,$2,clock_timestamp()-interval '1 minute',clock_timestamp())`, [sessionId,(await register()).user.id]);
+    await db.query(`INSERT INTO session_participants(session_id,user_id,joined_at,last_seen_at,room_id,seat_number)
+      VALUES ($1,$2,clock_timestamp()-interval '1 minute',clock_timestamp(),$3,$4)`,
+    [sessionId,(await register()).user.id,roomId,n]);
     if (n === 2) two = await measure(n);
   }
   expect(two).toBeGreaterThan(0);

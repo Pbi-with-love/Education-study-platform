@@ -1,0 +1,91 @@
+import { seatIdSchema, type RoomEntry } from '@nexus/contracts';
+import type { Database } from '../../../platform/db.ts';
+
+export type Hold = {
+  id: string;
+  user_id: string;
+  room_id: string;
+  session_id: string;
+  seat_number: number;
+  confirmed: boolean;
+  legacy_owner: boolean;
+  seat_revision: string;
+};
+type Attempt = {
+  room_id: string | null;
+  hold_id: string | null;
+  action: 'create' | 'join' | 'socket' | null;
+  input: string | null;
+  cancelled: boolean;
+};
+
+const live = "p.left_at IS NULL AND p.last_seen_at > clock_timestamp()-interval '30 seconds'";
+const columns = 'p.id,p.user_id,p.room_id,p.session_id,p.seat_number,p.last_seen_at>p.joined_at AS confirmed,p.legacy_owner,coalesce(r.revision,0) AS seat_revision';
+
+export function seatMethods(db: Database) {
+  return {
+    lockAdmission(userId: string) {
+      return db.query('SELECT pg_advisory_xact_lock(9134,hashtext($1))', [userId]);
+    },
+    async priorRoom(userId: string) {
+      return (await db.query<{ room_id: string }>(
+        'SELECT room_id FROM session_participants WHERE user_id=$1 AND left_at IS NULL', [userId])).rows[0]?.room_id;
+    },
+    async hold(userId: string) {
+      return (await db.query<Hold>(`SELECT ${columns} FROM session_participants p LEFT JOIN room_seat_revisions r USING (room_id) WHERE p.user_id=$1 AND ${live}`, [userId])).rows[0];
+    },
+    async roomHolds(roomId: string) {
+      return (await db.query<Hold>(`SELECT ${columns} FROM session_participants p LEFT JOIN room_seat_revisions r USING (room_id) WHERE p.room_id=$1 AND ${live}
+        ORDER BY p.seat_number`, [roomId])).rows;
+    },
+    async seatRevision(roomId: string) {
+      return Number((await db.query<{ revision: string }>(
+        'SELECT revision FROM room_seat_revisions WHERE room_id=$1', [roomId])).rows[0]?.revision ?? 0);
+    },
+    async bumpSeating(roomId: string) {
+      return Number((await db.query<{ revision: string }>(`INSERT INTO room_seat_revisions (room_id,revision)
+        VALUES ($1,1) ON CONFLICT (room_id) DO UPDATE SET revision=room_seat_revisions.revision+1
+        RETURNING revision`, [roomId])).rows[0].revision);
+    },
+    closeEndedStays(roomId: string) {
+      return db.query(`UPDATE session_participants p SET left_at=greatest(p.joined_at,least(p.last_seen_at,s.ended_at))
+        FROM room_sessions s WHERE s.id=p.session_id AND p.room_id=$1 AND p.left_at IS NULL AND s.ended_at IS NOT NULL`,
+      [roomId]);
+    },
+    async availableChair(roomId: string, capacity: number) {
+      return (await db.query<{ chair: number }>(`SELECT chair FROM generate_series(1,least($2::int,20)) chair
+        WHERE NOT EXISTS (SELECT 1 FROM session_participants
+          WHERE room_id=$1 AND seat_number=chair AND left_at IS NULL)
+        ORDER BY chair LIMIT 1`, [roomId, capacity])).rows[0]?.chair;
+    },
+    async attempt(userId: string, requestId: string) {
+      return (await db.query<Attempt>(`SELECT room_id,hold_id,action,input,cancelled FROM room_entry_attempts
+        WHERE user_id=$1 AND request_id=$2`, [userId, requestId])).rows[0];
+    },
+    markLegacyOwner(holdId: string) {
+      return db.query('UPDATE session_participants SET legacy_owner=true WHERE id=$1', [holdId]);
+    },
+    bindAttempt(userId: string, requestId: string, hold: Hold, action: Attempt['action'], input: string | null) {
+      return db.query(`INSERT INTO room_entry_attempts (user_id,request_id,room_id,hold_id,action,input)
+        VALUES ($1,$2,$3,$4,$5,$6)`, [userId, requestId, hold.room_id, hold.id, action, input]);
+    },
+    cancelAttempt(userId: string, requestId: string) {
+      return db.query(`INSERT INTO room_entry_attempts (user_id,request_id,cancelled) VALUES ($1,$2,true)
+        ON CONFLICT (user_id,request_id) DO UPDATE SET cancelled=true`, [userId, requestId]);
+    },
+    async hasAttempts(holdId: string) {
+      return Boolean((await db.query('SELECT 1 FROM room_entry_attempts WHERE hold_id=$1 AND NOT cancelled LIMIT 1',
+        [holdId])).rowCount);
+    },
+  };
+}
+
+export function asEntry(hold: Hold): RoomEntry {
+  return {
+    state: hold.confirmed ? 'seated' as const : 'pending' as const,
+    roomId: hold.room_id,
+    sessionId: hold.session_id,
+    seatId: seatIdSchema.parse('s' + String(hold.seat_number).padStart(2, '0')),
+    seatRevision: Number(hold.seat_revision),
+  };
+}

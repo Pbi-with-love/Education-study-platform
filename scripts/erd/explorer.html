@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nexus · PostgreSQL schema</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f6f7f4;color:#182f33;font:15px/1.5 system-ui,sans-serif}
+header{background:#12373c;color:white;padding:22px 4vw;display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
+header b{letter-spacing:.14em}header span{color:#c1dfd9}
+main{max-width:1480px;margin:auto;padding:28px 4vw;display:grid;grid-template-columns:235px minmax(0,1fr);gap:32px}
+aside{position:sticky;top:15px;max-height:calc(100vh - 45px);overflow:auto;padding-right:10px}
+input,select{width:100%;padding:10px;border:1px solid #aebebd;background:white;border-radius:6px;font:inherit}
+input{position:sticky;top:0}
+a{display:block;color:#12605e;text-decoration:none;padding:5px 8px;overflow-wrap:anywhere;border-radius:5px}
+a:hover,a:focus-visible{background:#e2eee8;text-decoration:underline}
+a[aria-current]{background:#17665c;color:white}
+h1,h2,h3,p{margin:0 0 12px}
+h1{font-size:clamp(23px,3vw,34px);letter-spacing:-.03em;overflow-wrap:anywhere}
+h2{font-size:17px}h3,small{font-size:12px;color:#516469}
+h3{margin:16px 0 4px;letter-spacing:.07em;text-transform:uppercase}
+section{min-width:0}
+article,.links>div{border:1px solid #d6dfdb;background:white;border-radius:10px;padding:18px;overflow:auto}
+.links{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin:18px 0}
+.links>div{max-height:350px;border-top:3px solid #208473}
+.links>div+div{border-top-color:#bd722f}
+.links a{border-bottom:1px solid #e8efec}
+small{display:block}
+table{width:100%;border-collapse:collapse;text-align:left;white-space:nowrap;font-size:14px}
+th,td{border-bottom:1px solid #e2e8e5;padding:9px}
+th{background:#edf4f1}td:first-child,code{font:13px/1.7 ui-monospace,monospace}
+td:first-child{font-weight:bold}
+details{margin-top:20px}summary{cursor:pointer;font-weight:600}
+code{display:block;overflow-wrap:anywhere;margin-top:12px}
+select{display:none}
+@media(max-width:820px){main,.links{grid-template-columns:100%;gap:14px}aside{display:none}select{display:block}article,.links>div{padding:12px}}
+</style>
+<header><b>NEXUS / DATA MODEL</b><span id="counts"></span><span>PostgreSQL 17 · __VERSION__</span></header>
+<main>
+<aside><input type="search" aria-label="Find a table" placeholder="Find a table"><nav></nav></aside>
+<select aria-label="Choose a table"></select>
+<section aria-live="polite">
+<h1></h1>
+<p id="summary"></p>
+<div class="links"><div id="outgoing"></div><div id="incoming"></div></div>
+<article><h2>Columns</h2>
+<table><thead><tr><th>Name</th><th>Key</th><th>Type</th><th>Nullable</th><th>Default / identity</th></tr></thead><tbody></tbody></table>
+<details><summary>Constraints, indexes and triggers</summary><div id="sql"></div></details>
+</article>
+</section>
+</main>
+<script>
+const groups = __GROUPS__;
+const schema = __SCHEMA__;
+const $ = selector => document.querySelector(selector);
+function add(parent,tag,text){
+  const node=document.createElement(tag);
+  node.textContent=text;
+  parent.append(node);
+  return node;
+}
+const edges=Object.entries(schema).flatMap(([name,t])=>t.constraints.filter(c=>c.kind==='f').map(c=>({...c,name})));
+$('#counts').textContent=Object.keys(schema).length+' tables · '+edges.length+' foreign keys';
+for(const [group,names] of Object.entries(groups)){
+  const opt=add($('select'),'optgroup','');
+  opt.label=group;
+  for(const name of names) add(opt,'option',name);
+}
+function list(){
+  const nav=$('nav');
+  nav.replaceChildren();
+  for(const [group,names] of Object.entries(groups)){
+    const hits=names.filter(name=>name.includes($('input').value.trim().toLowerCase()));
+    if(!hits.length) continue;
+    add(nav,'h3',group);
+    for(const name of hits){
+      const a=add(nav,'a',name);
+      a.href='#'+name;
+      if(name===$('select').value) a.setAttribute('aria-current','page');
+    }
+  }
+  if(!nav.children.length) add(nav,'p','No matching table');
+}
+function render(){
+  const hash=location.hash.slice(1);
+  const name=Object.hasOwn(schema,hash)?hash:'study_rooms';
+  const t=schema[name];
+  $('select').value=name;
+  list();
+  $('h1').textContent=name;
+  $('#summary').textContent=Object.keys(groups).find(g=>groups[g].includes(name))+' · '+t.columns.length+' columns';
+  for(const [panel,inward] of [['#outgoing',false],['#incoming',true]]){
+    const box=$(panel);
+    box.replaceChildren();
+    const refs=edges.filter(c=>(inward?c.parent:c.name)===name);
+    add(box,'h2',(inward?'Referenced by':'References')+' · '+refs.length);
+    for(const c of refs){
+      const target=inward?c.name:c.parent;
+      const a=add(box,'a',target);
+      a.href='#'+target;
+      add(a,'small',c.keys.join()+' → '+c.refs.join()+' · on delete '+({a:'no action',r:'restrict',c:'cascade',n:'set null',d:'set default'})[c.delete]);
+    }
+    if(!refs.length) add(box,'small','No declared foreign keys in this direction');
+  }
+  $('tbody').replaceChildren();
+  for(const col of t.columns){
+    const row=add($('tbody'),'tr','');
+    const keys=t.constraints.filter(k=>'pfu'.includes(k.kind)&&k.keys.includes(col.name))
+      .map(k=>({p:'PK',f:'FK',u:'UK'})[k.kind]+(k.keys.length>1?' (part)':''));
+    for(const value of [col.name,keys.join(', '),col.type,col.required?'No':'Yes',col.identity?'Identity':col.default??'—']) add(row,'td',value);
+  }
+  $('#sql').replaceChildren();
+  for(const sql of [...t.constraints.map(c=>c.name+' · '+c.sql),...t.indexes||[],...t.triggers||[]]) add($('#sql'),'code',sql);
+  $('details').open=false;
+}
+$('input').oninput=list;
+$('select').onchange=e=>location.hash=e.target.value;
+window.onhashchange=()=>{render();window.scrollTo(0,0)};
+render();
+</script>
+</html>
