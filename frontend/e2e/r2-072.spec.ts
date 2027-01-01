@@ -75,9 +75,12 @@ test.describe('Spec 072: Exam sprint timers', () => {
     // Pick Study sprint (50m) via keyboard
     await page.keyboard.press('Enter');
     await expect(menu).toBeVisible();
-    await page.keyboard.press('ArrowDown');
-    await page.keyboard.press('ArrowDown');
-    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('Home');
+    await expect(menu.getByRole('menuitem', { name: 'Focus (25m)', exact: true })).toBeFocused();
+    for (const name of ['Short break (5m)', 'Long break (15m)', 'Study sprint (50m)']) {
+      await page.keyboard.press('ArrowDown');
+      await expect(menu.getByRole('menuitem', { name, exact: true })).toBeFocused();
+    }
     await page.keyboard.press('Enter');
 
     await expect(page.getByText(/50:00|49:59/).first()).toBeVisible();
