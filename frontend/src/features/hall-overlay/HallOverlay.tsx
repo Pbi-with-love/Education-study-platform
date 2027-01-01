@@ -823,7 +823,8 @@ export const HallOverlay: React.FC<HallOverlayProps> = ({
                       onClick={(e) => openPanel('avatar', e.currentTarget)}
                       className="inline-flex size-12 items-center justify-center rounded-full border-2 border-primary bg-surface-2 text-base font-bold text-fg enabled:hover:bg-surface-2-hover"
                     >
-                      {getAvatarInitials(selfLabel)}
+                      {/* Drawn by CSS: initials are not the name of the button. */}
+                      <span aria-hidden="true" data-initials={getAvatarInitials(selfLabel)} className="before:content-[attr(data-initials)]" />
                     </button>
                   )}
                 </div>
@@ -865,7 +866,8 @@ export const HallOverlay: React.FC<HallOverlayProps> = ({
                         onClick={(e) => openPanel('avatar', e.currentTarget)}
                         className="pointer-events-auto inline-flex size-12 items-center justify-center rounded-full border-2 border-primary bg-surface-2 text-sm font-bold text-fg enabled:hover:bg-surface-2-hover"
                       >
-                        {getAvatarInitials(selfLabel)}
+                        {/* Drawn by CSS: initials are not the name of the button. */}
+                      <span aria-hidden="true" data-initials={getAvatarInitials(selfLabel)} className="before:content-[attr(data-initials)]" />
                       </button>
                     )}
                   </div>
@@ -946,7 +948,7 @@ export const HallOverlay: React.FC<HallOverlayProps> = ({
                   )}
                 </div>
 
-                <div className="pointer-events-auto grid grid-cols-2 gap-2">
+                <div className="pointer-events-auto grid grid-cols-[repeat(auto-fit,minmax(9rem,1fr))] gap-2">
                   {quickStudySlot ?? (
                     <Button type="button" variant="secondary" onClick={onQuickStudy}>
                       Quick study

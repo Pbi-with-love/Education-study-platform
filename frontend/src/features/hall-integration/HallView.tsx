@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { Room } from '@nexus/contracts';
 import { AvatarEditor, type AvatarAppearance } from '../hall-avatar';
 import type { HallActionState, HallPanel } from '../hall-overlay';
