@@ -98,6 +98,11 @@ orca orchestration worker-start --environment local --task <fe> --worktree new-c
 
 ## Token rules
 - Ponytail: smallest spec and smallest diff; no features nobody asked for.
+- **Ponytail for every prompt to Codex (user rule, 2027-01-01).** Before each Sol or Terra call Opus cuts the input to what changes the result:
+  - Dispatch text: role, spec path, base SHA, and only facts the files do not have. Never repeat rules, spec text or history.
+  - `reads:` names sections (`CONTRACTS.md § GET /api/rooms/hall-seating`), not whole big files. `CONTRACTS.md` alone is about 140 kB.
+  - Fix rounds: file:line, what is wrong, the expected result, the one test to run. Continue the same dispatch while it holds useful context; a new spec gets a new worker.
+  - Never cut: acceptance criteria, scope, privacy and security cases, test commands.
 - CodeGraph (the user opted in): after the first spec that adds code is merged, run `codegraph init` once. From then on, `codegraph_explore` comes before Read/Grep for every agent.
 - Subagent replies are 3–5 lines. Review the diff; do not re-read whole files.
 - Subagents: only `researcher`, `spec-writer`, `reviewer`, `shipper`. Subagents cannot spawn subagents, so research happens before `spec-writer`.

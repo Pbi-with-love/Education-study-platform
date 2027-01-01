@@ -1,7 +1,7 @@
 # Hard rules for every worker (any agent, any area)
 Breaking one = Task failed.
 
-1. **Read only what you need:** the spec, the files in its `reads:` front-matter, and your area file. If `.codegraph/` exists, run `codegraph explore "<symbols>"` before opening source files.
+1. **Read only what you need:** the spec, what its `reads:` front-matter names, and your area file. An entry `file § Heading` means that section only; never print `CONTRACTS.md`, `ARCHITECTURE.md`, `GLOSSARY.md` or a design note whole. Print one section with `awk -v h='<heading text>' '/^#/{n=match($0,/[^#]/)-1; if(p&&n<=l)exit; if(index($0,h)){p=1;l=n}} p' <file>`. Limit test output to the failures and the last 20 lines. If `.codegraph/` exists, run `codegraph explore "<symbols>"` before opening source files.
 2. **Scope:** edit only the spec's `Scope.May edit`. Never edit `docs/memory/`, `docs/specs/`, `.claude/`, `CLAUDE.md`, `AGENTS.md`, `GEMINI.md`, or the other area's folder.
 3. **Contract is frozen while you work:** `docs/memory/CONTRACTS.md` is read-only and does not change mid-task. If you need an API the contract lacks, stub or mock it **inside your own area**, finish your spec, and list it under **Contract needs** in `worker_done`. Never wait for the other area, and never ask for a mid-task contract change. Use `orca orchestration ask` only for a new dependency, an edit outside scope, or a spec you cannot finish at all without the change; in that last case Opus stops the task and re-specs it.
 4. **Test-first:** commit `test(NNN): <slug>` with the tests red, then make them green. After the red commit, never edit, delete, skip or weaken those tests.
