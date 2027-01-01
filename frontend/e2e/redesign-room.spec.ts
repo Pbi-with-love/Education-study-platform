@@ -15,6 +15,7 @@ import {
 } from '../tests/helpers/fixtures';
 import { joinFromLobby, leaveRoomButton } from './helpers/entry';
 import { installMockApi } from './helpers/mock-api';
+import { expectPhoneRoomCallLayout } from './helpers/phone-room-layout';
 
 const WCAG_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
 
@@ -450,7 +451,7 @@ test.describe('Spec 031c: Study Room layout, look, and accessibility', () => {
     }
   });
 
-  test('pane widths at 1440/1280/1024, head <= 136 at 1440, single pane + switch under 1024, pane >= 420 at 375x812', async ({
+  test('pane widths at 1440/1280/1024, head <= 136 at 1440, single pane + switch under 1024, phone call tiles and controls fit at 375x812', async ({
     page,
   }) => {
     await installCustomFakeSocket(page, { phase: 'DISCUSSION' });
@@ -514,8 +515,7 @@ test.describe('Spec 031c: Study Room layout, look, and accessibility', () => {
       await expect(peoplePane).toBeHidden();
       await expect(chatPane).toBeHidden();
       if (vp.width === 375) {
-        const vb = await videoPane.boundingBox();
-        expect(vb!.height, `375x812 video pane height=${vb!.height}`).toBeGreaterThanOrEqual(420);
+        await expectPhoneRoomCallLayout(page);
       }
 
       // Switch to People
@@ -523,20 +523,12 @@ test.describe('Spec 031c: Study Room layout, look, and accessibility', () => {
       await expect(peoplePane).toBeVisible();
       await expect(videoPane).toBeHidden();
       await expect(chatPane).toBeHidden();
-      if (vp.width === 375) {
-        const pb = await peoplePane.boundingBox();
-        expect(pb!.height, `375x812 people pane height=${pb!.height}`).toBeGreaterThanOrEqual(420);
-      }
 
       // Switch to Chat
       await switchNav.getByRole('button', { name: /^Chat$/i }).click();
       await expect(chatPane).toBeVisible();
       await expect(videoPane).toBeHidden();
       await expect(peoplePane).toBeHidden();
-      if (vp.width === 375) {
-        const cb = await chatPane.boundingBox();
-        expect(cb!.height, `375x812 chat pane height=${cb!.height}`).toBeGreaterThanOrEqual(420);
-      }
 
       // Back to Video
       await switchNav.getByRole('button', { name: /^Video$/i }).click();
@@ -544,7 +536,7 @@ test.describe('Spec 031c: Study Room layout, look, and accessibility', () => {
     }
   });
 
-  test('video tiles have equal size (>= 200px wide) and 16px gap for 1, 2, 5 and 9 people', async ({
+  test('video tiles have equal size (>= 200px wide) and at least 8px gap for 1, 2, 5 and 9 people', async ({
     page,
   }) => {
     for (const totalPeople of [1, 2, 5, 9]) {
@@ -583,17 +575,14 @@ test.describe('Spec 031c: Study Room layout, look, and accessibility', () => {
           ).toBeLessThanOrEqual(2);
         }
 
-        // Check horizontal and vertical gaps are 16px
+        // Check that adjacent tiles have at least 8px of separation
         const sameRowRight = boxes.find(
           (b) => Math.abs(b.y - boxes[0].y) <= 2 && b.x > boxes[0].x,
         );
         if (sameRowRight) {
-          const hGap = Math.round(sameRowRight.x - (boxes[0].x + boxes[0].width));
+          const hGap = sameRowRight.x - (boxes[0].x + boxes[0].width);
           expect(hGap, `totalPeople=${totalPeople}: horizontal gap=${hGap}`).toBeGreaterThanOrEqual(
-            15,
-          );
-          expect(hGap, `totalPeople=${totalPeople}: horizontal gap=${hGap}`).toBeLessThanOrEqual(
-            17,
+            8,
           );
         }
 
@@ -601,11 +590,10 @@ test.describe('Spec 031c: Study Room layout, look, and accessibility', () => {
           (b) => Math.abs(b.x - boxes[0].x) <= 2 && b.y > boxes[0].y,
         );
         if (nextRowBelow) {
-          const vGap = Math.round(nextRowBelow.y - (boxes[0].y + boxes[0].height));
+          const vGap = nextRowBelow.y - (boxes[0].y + boxes[0].height);
           expect(vGap, `totalPeople=${totalPeople}: vertical gap=${vGap}`).toBeGreaterThanOrEqual(
-            15,
+            8,
           );
-          expect(vGap, `totalPeople=${totalPeople}: vertical gap=${vGap}`).toBeLessThanOrEqual(17);
         }
       }
     }

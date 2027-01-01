@@ -32,3 +32,11 @@ export async function openManageRoom(page: Page) {
   await roomMoreButton(page).click();
   await page.getByRole('menuitem', { name: 'Manage room', exact: true }).click();
 }
+
+export async function expectDevicesOff(page: Page) {
+  for (const name of ['Mic off', 'Cam off']) {
+    const control = page.getByRole('button', { name, exact: true });
+    await expect(control).toBeVisible();
+    await expect(control).toHaveAttribute('aria-pressed', 'false');
+  }
+}

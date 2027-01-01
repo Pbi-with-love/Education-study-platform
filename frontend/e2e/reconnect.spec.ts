@@ -6,6 +6,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { joinFromLobby, leaveRoomButton } from './helpers/entry';
 import { installFakeSocketIo } from './helpers/fake-socket-io';
 import { installMockApi } from './helpers/mock-api';
+import { expectPhoneRoomCallLayout } from './helpers/phone-room-layout';
 import { fixtureUser } from '../tests/helpers/fixtures';
 
 const WCAG_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
@@ -171,7 +172,7 @@ test.describe('Spec 022: Room reconnect flows', () => {
     expect(fs.existsSync(SCREENSHOT_PATH)).toBe(true);
   });
 
-  test('2b. At 375x812 with a two-line title, running timer, and host view, the open pane is >= 420 px', async ({
+  test('2b. At 375x812 a long title is truncated and call controls fit with an active timer', async ({
     page,
   }) => {
     await installMockApi(page);
@@ -186,7 +187,7 @@ test.describe('Spec 022: Room reconnect flows', () => {
       },
     });
 
-    const twoLineTitle = 'Distributed Consensus and Graph Algorithms Practice Session';
+    const longTitle = 'Distributed Consensus and Graph Algorithms Practice Session';
     await page.route('http://127.0.0.1:4999/api/rooms/room-1/join', async (route) => {
       await route.fulfill({
         status: 200,
@@ -196,7 +197,7 @@ test.describe('Spec 022: Room reconnect flows', () => {
           ok: true,
           room: {
             id: 'room-1',
-            title: twoLineTitle,
+            title: longTitle,
             slug: 'dsa-graph-sprint',
             description: 'Focused graph algorithms practice with live discussion.',
             roomType: 'focus',
@@ -222,17 +223,14 @@ test.describe('Spec 022: Room reconnect flows', () => {
     await page.setViewportSize({ width: 375, height: 812 });
     await loginAndEnterRoom(page);
 
-    const titleBox = await page.getByRole('heading', { name: twoLineTitle }).boundingBox();
-    expect(titleBox, 'Two-line title heading must be visible').toBeTruthy();
-    expect(titleBox!.height, 'Title must wrap to two lines at 375 px').toBeGreaterThanOrEqual(40);
+    const title = page.getByRole('heading', { name: longTitle, exact: true });
+    await expect(title).toBeVisible();
+    await expect(title).toHaveAttribute('title', longTitle);
+    await expect(title).toHaveCSS('text-overflow', 'ellipsis');
+    await expect(title).toHaveCSS('white-space', 'nowrap');
+    expect(await title.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
 
-    const videoPane = page.locator('section[aria-label="Room video and insights"]');
-    const paneBox = await videoPane.boundingBox();
-    expect(paneBox, 'Open video pane must be visible').toBeTruthy();
-    expect(
-      paneBox!.height,
-      `At 375x812 with 2-line title + running timer, pane height=${paneBox!.height} must be >= 420`,
-    ).toBeGreaterThanOrEqual(420);
+    await expectPhoneRoomCallLayout(page);
   });
 
   for (const statusCase of [

@@ -3,7 +3,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import type { PomodoroState, RoomPreviewResponse } from '@nexus/contracts';
 import { waitForFiniteAnimations } from './helpers/animations';
-import { enterThroughPreview, PREVIEW_MARKER, leaveRoomButton, roomViews } from './helpers/entry';
+import { enterThroughPreview, expectDevicesOff, PREVIEW_MARKER, leaveRoomButton, roomViews } from './helpers/entry';
 import { installFakeSocketIo, type FakeSocketIoOptions } from './helpers/fake-socket-io';
 import { installMockApi } from './helpers/mock-api';
 import { fixturePreview } from '../tests/helpers/fixtures';
@@ -134,14 +134,18 @@ test.describe('Spec 028: Explore, preview, focus and break', () => {
     await page.getByRole('button', { name: /^View room/ }).first().click();
     await expect(page.getByText(PREVIEW_MARKER)).toBeVisible();
     await expectTargets([
-      page.getByRole('switch', { name: 'Camera' }),
-      page.getByRole('switch', { name: 'Microphone' }),
       page.getByRole('button', { name: 'Join room', exact: true }),
       page.getByRole('button', { name: 'Watch silently' }),
     ]);
     await check(page, 'open preview');
     await enterThroughPreview(page);
     await expect(leaveRoomButton(page)).toBeVisible();
+
+    await expectDevicesOff(page);
+    await expectTargets([
+      page.getByRole('button', { name: 'Cam off', exact: true }),
+      page.getByRole('button', { name: 'Mic off', exact: true }),
+    ]);
 
     const chatTab = roomViews(page).getByRole('button', { name: 'Chat', exact: true });
     await chatTab.click();

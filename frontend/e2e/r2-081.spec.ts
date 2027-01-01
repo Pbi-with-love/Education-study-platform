@@ -96,12 +96,13 @@ async function assertPhoneMetadataLayout(
   expect(moreBox, `${label}: More box`).not.toBeNull();
   expect(leaveBox, `${label}: leave box`).not.toBeNull();
 
-  // 44px touch targets and >= 8px separation between More and Leave
+  // 44px touch targets on separate rows
   expect(moreBox!.width).toBeGreaterThanOrEqual(44);
   expect(moreBox!.height).toBeGreaterThanOrEqual(44);
   expect(leaveBox!.width).toBeGreaterThanOrEqual(44);
   expect(leaveBox!.height).toBeGreaterThanOrEqual(44);
-  expect(leaveBox!.x - (moreBox!.x + moreBox!.width)).toBeGreaterThanOrEqual(7.5);
+  expect(leaveBox!.y + leaveBox!.height, `${label}: Leave must clear the More row`)
+    .toBeLessThanOrEqual(moreBox!.y);
 
   // Full topic remains visible and accessible via title attribute
   const topicEl = page.getByText(LONG_TOPIC, { exact: true });
