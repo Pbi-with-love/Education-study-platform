@@ -1,3 +1,4 @@
+import probes from '../fixtures/096/probes.json';
 import React from 'react';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -248,12 +249,12 @@ describe('088A review regressions: early WebGL context loss during async load', 
         root: { removeFromParent: vi.fn() },
         sun: {},
         env: {},
-        places: {
+        places: { ...probes,
           lamps: [],
           sign: [[-4.81, 0, 3.3, 1.3]],
           plants: [],
           props: {},
-          tables: { T1: [-2.85, -5.4] },
+          tables: { L1: [-2.85, -5.4] },
           seats: {},
           grid: [1, 1, 1, 0, 0, 1],
           v: [1, 1, 1],

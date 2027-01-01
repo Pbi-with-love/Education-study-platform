@@ -125,7 +125,7 @@ describe('spec 088D1: Explore in 2D and 3D', () => {
     stub.setRoute('GET', '/api/rooms/hall-rooms', { status: 200, body: { ok: true, rooms: [hallRoom] } });
     stub.setRoute('GET', '/api/rooms/hall-seating?*', () => ({
       status: 200,
-      body: { ok: true, stamp: stamp(), mapVersion: 1, tables: [{ roomId: ROOM_ID, anchorId: 'T1', seats: [] }] },
+      body: { ok: true, stamp: stamp(), mapVersion: 2, tables: [{ roomId: ROOM_ID, anchorId: 'L1', seats: [] }] },
     }));
     stub.setRoute('GET', '/api/users/hall-preferences', () => ({
       status: 200,
@@ -161,11 +161,11 @@ describe('spec 088D1: Explore in 2D and 3D', () => {
     await open(search);
     await user.click(screen.getByRole('button', { name: '3D hall' }));
     await screen.findByLabelText('Reading hall');
-    await waitFor(() => expect(scene.tables.T1).toBe(hallRoom.title));
+    await waitFor(() => expect(scene.tables.L1).toBe(hallRoom.title));
   }
 
   async function previewByTap() {
-    await act(async () => scene.tap!('T1'));
+    await act(async () => scene.tap!('L1'));
     return await screen.findByRole('button', { name: 'Sit down' });
   }
 
@@ -248,7 +248,7 @@ describe('spec 088D1: Explore in 2D and 3D', () => {
 
     await user.click(screen.getByRole('button', { name: '3D hall' }));
     await screen.findByLabelText('Reading hall');
-    await waitFor(() => expect(scene.tables.T1).toBe(hallRoom.title));
+    await waitFor(() => expect(scene.tables.L1).toBe(hallRoom.title));
     expect(screen.getByRole('button', { name: /^Quick study · \d\d:\d\d$/ })).toBeInTheDocument();
     await previewByTap();
     expect(screen.getByText('Your Quick study timer ends when you enter a table.')).toBeInTheDocument();

@@ -30,7 +30,7 @@ const messages = Array.from({ length: 100 }, (_, i) => ({
 
 async function setup(page: Page) {
   await installMockApi(page);
-  await installMockHallApi(page, { tables: [{ roomId: room.id, anchorId: 'T1', seats: [] }] });
+  await installMockHallApi(page, { tables: [{ roomId: room.id, anchorId: 'L1', seats: [] }] });
   const socket = await installFakeSocketIo(page, {
     sessionId,
     messages,

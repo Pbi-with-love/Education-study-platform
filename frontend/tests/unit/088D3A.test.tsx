@@ -1,3 +1,4 @@
+import probes from '../fixtures/096/probes.json';
 import React from 'react';
 import { act, fireEvent, render, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
@@ -63,7 +64,7 @@ beforeEach(async () => {
   const { Group, Mesh } = await import('three');
   mocks.createLabels.mockResolvedValue(new Mesh());
   mocks.loadWorld.mockResolvedValue({
-    places: { tables: { T1: [-2.85, -5.4] }, seats: { T1: chairPositions }, lamps: [] },
+    places: { ...probes, tables: { L1: [-2.85, -5.4] }, seats: { L1: chairPositions }, lamps: [] },
     cull: vi.fn(),
     dispose: mocks.removeWorld,
   });
@@ -85,7 +86,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-const props = { anchorId: 'T1', title: '', seating: null, reducedMotion: false } as const;
+const props = { anchorId: 'L1', title: '', seating: null, reducedMotion: false } as const;
 
 it('maps connected seat IDs to chair transforms and draws only saved occupants inside the layout', async () => {
   const onPhaseChange = vi.fn();
@@ -99,7 +100,7 @@ it('maps connected seat IDs to chair transforms and draws only saved occupants i
   expect(person.root.position.toArray()).toEqual([-2.85, 0, 4.64]);
   expect(person.root.rotation.y).toBeCloseTo(Math.PI);
   expect(person.play).toHaveBeenCalledWith('SitRead', { fade: 0 });
-  expect(mocks.createLabels.mock.calls[0][0]).toEqual([expect.objectContaining({ text: 'Language lab' })]);
+  expect(mocks.createLabels.mock.calls[0][0]).toEqual([expect.objectContaining({ text: 'Language lab' }), expect.objectContaining({ text: 'Language lab' })]);
 });
 
 it('moves, redresses, adds and removes occupants with one renderer, and clears on null', async () => {

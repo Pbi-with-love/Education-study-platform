@@ -181,8 +181,8 @@ describe('088D1B hallService & liveConnection', () => {
     const validSeating: HallSeatingResponse = {
       ok: true,
       stamp: makeStamp('e1', 1),
-      mapVersion: 1,
-      tables: [{ roomId: ROOM_IDS[0], anchorId: 'T1', seats: [{ seatId: 's01', displayName: 'Mira' }] }],
+      mapVersion: 2,
+      tables: [{ roomId: ROOM_IDS[0], anchorId: 'L1', seats: [{ seatId: 's01', displayName: 'Mira' }] }],
     };
     const stub = installFetchStub({
       'GET /api/rooms/hall-seating?*': { status: 200, body: validSeating },
@@ -202,7 +202,7 @@ describe('088D1B hallService & liveConnection', () => {
     });
 
     const seating = await getHallSeating([ROOM_IDS[0], ROOM_IDS[0]]);
-    expect(seating.tables[0].anchorId).toBe('T1');
+    expect(seating.tables[0].anchorId).toBe('L1');
     expect(stub.calls.find((c) => c.url.includes('/api/rooms/hall-seating'))?.url).toContain(
       `roomId=${ROOM_IDS[0]}`,
     );
@@ -272,11 +272,11 @@ describe('088D1B useHallData', () => {
         body: {
           ok: true,
           stamp: makeStamp('e1', 1),
-          mapVersion: 1,
+          mapVersion: 2,
           tables: [
-            { roomId: ROOM_IDS[2], anchorId: 'T3', seats: [{ seatId: 's01', displayName: 'Ada' }] },
-            { roomId: ROOM_IDS[15], anchorId: 'T4', seats: [] },
-            { roomId: ROOM_IDS[0], anchorId: 'T1', seats: [] },
+            { roomId: ROOM_IDS[2], anchorId: 'L3', seats: [{ seatId: 's01', displayName: 'Ada' }] },
+            { roomId: ROOM_IDS[15], anchorId: 'L4', seats: [] },
+            { roomId: ROOM_IDS[0], anchorId: 'L1', seats: [] },
           ],
         },
       },
@@ -372,8 +372,8 @@ describe('088D1B useHallData', () => {
           body: {
             ok: true,
             stamp: makeStamp('e1', seatingRev, Date.now()),
-            mapVersion: 1,
-            tables: [{ roomId: ROOM_IDS[0], anchorId: 'T1', seats: [{ seatId: 's01', displayName: `Mira-${seatingRev}` }] }],
+            mapVersion: 2,
+            tables: [{ roomId: ROOM_IDS[0], anchorId: 'L1', seats: [{ seatId: 's01', displayName: `Mira-${seatingRev}` }] }],
           },
         };
       },
@@ -438,8 +438,8 @@ describe('088D1B useHallData', () => {
         body: {
           ok: true,
           stamp: makeStamp('e1', 2, Date.now()),
-          mapVersion: 1,
-          tables: [{ roomId: ROOM_IDS[0], anchorId: 'T1', seats: [{ seatId: 's01', displayName: 'StaleMira' }] }],
+          mapVersion: 2,
+          tables: [{ roomId: ROOM_IDS[0], anchorId: 'L1', seats: [{ seatId: 's01', displayName: 'StaleMira' }] }],
         },
       });
     });
@@ -497,7 +497,7 @@ describe('088D1B useHallData', () => {
     installFetchStub({
       'GET /api/rooms/hall-seating?*': {
         status: 200,
-        body: { ok: true, stamp: makeStamp('e1', 1), mapVersion: 1, tables: [] },
+        body: { ok: true, stamp: makeStamp('e1', 1), mapVersion: 2, tables: [] },
       },
       'GET /api/users/hall-preferences': () => ({ status: 200, body: serverPrefs }),
       'PUT /api/users/hall-visibility': () => ({
@@ -580,8 +580,8 @@ describe('088D1B useHallData', () => {
                 body: {
                   ok: true,
                   stamp: makeStamp('e1', 2),
-                  mapVersion: 1,
-                  tables: [{ roomId: ROOM_IDS[0], anchorId: 'T2', seats: [] }],
+                  mapVersion: 2,
+                  tables: [{ roomId: ROOM_IDS[0], anchorId: 'L2', seats: [] }],
                 },
               },
       'GET /api/social/friends': { status: 404, body: { ok: false, message: 'Not found' } },
@@ -625,7 +625,7 @@ describe('088D1B useHallData', () => {
       hook.current.retry();
     });
     await waitFor(() => {
-      expect(hook.current.tables[0].anchorId).toBe('T2');
+      expect(hook.current.tables[0].anchorId).toBe('L2');
       expect(hook.current.tables[0].seats).toEqual([]);
     });
   });
@@ -634,7 +634,7 @@ describe('088D1B useHallData', () => {
     const stub = installFetchStub({
       'GET /api/rooms/hall-seating?*': {
         status: 200,
-        body: { ok: true, stamp: makeStamp('e1', 1), mapVersion: 1, tables: [] },
+        body: { ok: true, stamp: makeStamp('e1', 1), mapVersion: 2, tables: [] },
       },
       'GET /api/social/friends': {
         status: 200,

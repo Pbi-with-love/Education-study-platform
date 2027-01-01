@@ -11,7 +11,7 @@ const scene = vi.hoisted(() => ({ title: null as string | null, tap: null as nul
 vi.mock('../../src/features/hall/sceneRuntime', () => ({
   createHallRuntime: async () => new Proxy({
     onTablePick: (cb: (id: string) => void) => { scene.tap = cb; },
-    setTables: (tables: Record<string, string | null>) => { scene.title = tables.T1 ?? null; },
+    setTables: (tables: Record<string, string | null>) => { scene.title = tables.L1 ?? null; },
     getSnapshot: () => ({ phase: 'ready' }),
     walkToClientPoint: () => false,
     projectFloorPoint: () => ({ x: 0, y: 0, visible: false }),
@@ -68,7 +68,7 @@ describe('088D2 review: a visibility write needs a choice that was on screen', (
     stub.setRoute('GET', '/api/rooms/hall-rooms', { status: 200, body: { ok: true, rooms: [hallRoom] } });
     stub.setRoute('GET', '/api/rooms/hall-seating?*', () => ({
       status: 200,
-      body: { ok: true, stamp: stamp(), mapVersion: 1, tables: [{ roomId: ROOM_ID, anchorId: 'T1', seats: [] }] },
+      body: { ok: true, stamp: stamp(), mapVersion: 2, tables: [{ roomId: ROOM_ID, anchorId: 'L1', seats: [] }] },
     }));
     stub.setRoute('GET', '/api/users/hall-preferences', () => prefs());
     stub.setRoute('PUT', '/api/users/hall-visibility', () => prefs('public'));
@@ -92,7 +92,7 @@ describe('088D2 review: a visibility write needs a choice that was on screen', (
     renderAt('/explore');
     await user.click(await screen.findByRole('button', { name: '3D hall' }));
     await waitFor(() => expect(scene.title).toBe(hallRoom.title));
-    await act(async () => scene.tap!('T1'));
+    await act(async () => scene.tap!('L1'));
     await screen.findByRole('button', { name: 'Sit down' });
   }
 

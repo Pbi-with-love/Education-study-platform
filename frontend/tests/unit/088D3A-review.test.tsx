@@ -1,3 +1,4 @@
+import probes from '../fixtures/096/probes.json';
 import { act, render, waitFor } from '@testing-library/react';
 import { Mesh } from 'three';
 import { beforeEach, expect, it, vi } from 'vitest';
@@ -28,7 +29,7 @@ vi.mock('three', async (importOriginal) => ({
 vi.mock('../../src/features/hall/worldLoader', () => ({
   ensureCustomToneMapping: vi.fn(),
   loadHallWorld: async () => ({
-    places: { tables: { T1: [-2.85, -5.4] }, seats: { T1: [[-3.59, -4.64, 0]] } },
+    places: { ...probes, tables: { L1: [-2.85, -5.4] }, seats: { L1: [[-3.59, -4.64, 0]] } },
     cull: vi.fn(),
     dispose: vi.fn(),
   }),
@@ -42,7 +43,7 @@ vi.mock('../../src/features/hall/effects', () => ({
   createHallLabels: mocks.createLabels,
 }));
 
-const props = { anchorId: 'T1', title: '', seating: null, reducedMotion: false } as const;
+const props = { anchorId: 'L1', title: '', seating: null, reducedMotion: false } as const;
 
 beforeEach(() => {
   vi.resetAllMocks();

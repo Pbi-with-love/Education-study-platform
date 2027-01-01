@@ -45,7 +45,7 @@ const seating = {
   seats: [{ seatId: 's01', userId: 'user-1', connected: true, look }],
 } as unknown as RoomSeating;
 const seatedSnapshot = { seating, participants: [fixtureSelfLiveParticipant, fixtureOtherLiveParticipant] };
-const place = { ok: true, tables: [{ roomId: 'room-1', anchorId: 'T1', seats: [] }] };
+const place = { ok: true, tables: [{ roomId: 'room-1', anchorId: 'L1', seats: [] }] };
 
 const panel = () => document.getElementById('room-side-panel')!;
 const rail = () => screen.queryByRole('group', { name: 'Chat and questions' });

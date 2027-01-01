@@ -15,7 +15,7 @@ const sizes = [[1440, 900], [1024, 768], [768, 1024], [375, 812], [320, 568]] as
 async function setup(page: Page) {
   await installMockApi(page);
   await installFakeSocketIo(page);
-  await installMockHallApi(page, { hallRooms: [room], tables: [{ roomId: room.id, anchorId: 'T1', seats: [] }] });
+  await installMockHallApi(page, { hallRooms: [room], tables: [{ roomId: room.id, anchorId: 'L1', seats: [] }] });
   const reply = (body: unknown, status = 200) => ({
     status, json: body,
     headers: { 'access-control-allow-origin': E2E_ORIGIN, 'access-control-allow-credentials': 'true' },
