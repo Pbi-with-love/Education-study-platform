@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { avatarAppearanceSchema, type Room } from '@nexus/contracts';
 import * as THREE from 'three';
+import probes from '../public/hall/probes.json' with { type: 'json' };
 import { fixtureLobby, fixturePreview, fixturePublicRoom, fixtureUser } from '../tests/helpers/fixtures';
 import { installFakeSocketIo } from './helpers/fake-socket-io';
 import { installMockApi } from './helpers/mock-api';
@@ -18,6 +19,10 @@ const seatLook = {
 
 const API = 'http://127.0.0.1:4999/api';
 const CORS = { 'access-control-allow-origin': E2E_ORIGIN, 'access-control-allow-credentials': 'true' };
+
+const GRAPH_ANCHOR = 'L1';
+const READING_ANCHOR = 'L5'; // L2 is outside the phone camera's view from spawn.
+const ALGEBRA_ANCHOR = 'L3';
 
 const ROOMS = ['Graph Sprint', 'Quiet Reading', 'Linear Algebra Club'].map(
   (title, i) =>
@@ -47,7 +52,7 @@ async function setup(page: Page) {
     hallRooms: ROOMS,
     tables: ROOMS.map((room, i) => ({
       roomId: room.id,
-      anchorId: (['L1', 'L2', 'L3'] as const)[i],
+      anchorId: ([GRAPH_ANCHOR, READING_ANCHOR, ALGEBRA_ANCHOR] as const)[i],
       seats: i === 0 ? [{ seatId: 's01', displayName: 'Lan', look: seatLook }] : [],
     })),
   });
@@ -56,13 +61,14 @@ async function setup(page: Page) {
 const stage = (page: Page) => page.getByRole('application', { name: /3D reading hall/ });
 
 /** Where the top of a table (positions from probes.json) is on screen, seen from the spawn. */
-async function tablePoint(page: Page, [x, y]: [number, number]) {
+async function tablePoint(page: Page, anchor: keyof typeof probes.tables) {
   const box = (await stage(page).locator('canvas').boundingBox())!;
-  const phone = box.width < 600;
-  const camera = new THREE.PerspectiveCamera(phone ? 62 : 45, box.width / box.height, 0.1, 120);
-  camera.position.set(0.28, phone ? 2.05 : 1.9, 10.62);
-  camera.lookAt(phone ? -1.3 : -0.58, phone ? 0.75 : 0.6, phone ? 0 : -2);
+  const { fov, eye, look } = box.width < 600 ? probes.views.hero_phone : probes.views.hero;
+  const camera = new THREE.PerspectiveCamera(fov, box.width / box.height, 0.1, 120);
+  camera.position.set(eye[0], eye[2], -eye[1]);
+  camera.lookAt(look[0], look[2], -look[1]);
   camera.updateMatrixWorld();
+  const [x, y] = probes.tables[anchor];
   const p = new THREE.Vector3(x, 0.8, -y).project(camera);
   const point = { x: box.x + ((p.x + 1) / 2) * box.width, y: box.y + ((1 - p.y) / 2) * box.height };
   // The table itself is under the pointer, no tag or bar.
@@ -101,7 +107,7 @@ test.describe('Spec 088G: walk to a table, then Preview', () => {
 
   test('a mouse click walks to the table; a movement key cancels', async ({ page }, info) => {
     await open(page);
-    const first = await tablePoint(page, [-2.85, 1.8]);
+    const first = await tablePoint(page, ALGEBRA_ANCHOR);
     await walkThenPreview(page, () => page.mouse.click(first.x, first.y), 'Linear Algebra Club', (n) => info.outputPath(`${n}-1440.png`));
     await page.keyboard.press('Escape');
     await expect(page.getByRole('dialog')).toHaveCount(0);
@@ -110,7 +116,7 @@ test.describe('Spec 088G: walk to a table, then Preview', () => {
     await page.reload();
     await expect(stage(page)).toHaveAttribute('tabindex', '0', { timeout: 20_000 });
     await page.waitForTimeout(1500);
-    const again = await tablePoint(page, [-2.85, 1.8]);
+    const again = await tablePoint(page, ALGEBRA_ANCHOR);
     await page.mouse.click(again.x, again.y);
     await page.waitForTimeout(500);
     await page.keyboard.down('s');
@@ -125,7 +131,7 @@ test.describe('Spec 088G: walk to a table, then Preview', () => {
 
     test('a tap walks to the table, then opens Preview', async ({ page }, info) => {
       await open(page);
-      const point = await tablePoint(page, [-2.85, -1.8]);
+      const point = await tablePoint(page, READING_ANCHOR);
       await walkThenPreview(page, () => page.touchscreen.tap(point.x, point.y), 'Quiet Reading', (n) => info.outputPath(`${n}-375.png`));
     });
   });

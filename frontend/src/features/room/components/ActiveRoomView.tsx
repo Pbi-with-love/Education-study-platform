@@ -1436,6 +1436,7 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
                 anchorId={anchorId}
                 title={room.title}
                 seating={seating}
+                selfId={currentUser.id}
                 onFail={(failure) => {
                   setStageFailure(failure);
                   onStageViewChange?.('2d');

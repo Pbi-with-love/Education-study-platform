@@ -4,8 +4,7 @@ import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
 import { Label } from '../../components/ui/label';
 import { cn } from '../../lib/utils';
-import { SeatOverflow } from '../hall/SeatOverflow';
-import { DRAWN_CHAIRS, overflowSeats, seatIndex } from '../hall/seatIndex';
+import { DRAWN_CHAIRS, SeatOverflow, overflowSeats, seatIndex } from '../hall';
 import { HallListView } from './HallListView';
 import { HallPanels } from './HallPanels';
 import {
