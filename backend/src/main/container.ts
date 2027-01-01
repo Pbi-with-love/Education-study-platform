@@ -22,6 +22,7 @@ import { createLogger, type DestinationStream } from '../platform/logger.ts';
 import { slidingWindow } from '../platform/limiter.ts';
 import { createApp } from './app.ts';
 import { createHall } from './hall.ts';
+import { createHallChanges } from './hallChanges.ts';
 
 export function createContainer(config: typeof settings, stream?: DestinationStream, chance: (max: number) => number = randomInt,
   provider: MediaProvider | undefined = createConfiguredLiveKitProvider(config.media)) {
@@ -30,6 +31,15 @@ export function createContainer(config: typeof settings, stream?: DestinationStr
   const pool = createPool(config.databaseUrl, config.nodeEnv === 'production', logger);
   const ensureRedis = createRedis(config.redisUrl, logger);
   const hall = createHall(randomUUID(), Date.now);
+  // The ports are looked up when a change happens: every module exists by then.
+  const hallChanges = createHallChanges({
+    hall, logger,
+    publicRoom: (id) => rooms.publicRoom(id),
+    seatedUsers: async (id) => (await sessions.seatedHolds([id], pool)).map(hold => hold.userId),
+    seatedRooms: (id) => sessions.seatedRooms([id]),
+    publicNames: (ids) => identity.publicNames(ids),
+    mutualIds: (ids, tx) => social.mutualIds(ids, tx),
+  });
   const checkMediaAccess: CheckMediaAccess = async (socket, roomId, tx) => {
     const { user, isLurker, sessionId } = socket.data;
     const { room, passViewer } = await rooms.requireSocketMember(roomId, user.id, tx, !!isLurker);
@@ -63,7 +73,15 @@ export function createContainer(config: typeof settings, stream?: DestinationStr
       socket.disconnect(true);
     }
   }
-  const identity = createIdentityModule({ logger, pool, config, ensureRedis, hallVersions: hall.preferenceVersions,
+  const identity = createIdentityModule({ logger, pool, config, ensureRedis, renamed: hallChanges.renamed,
+    hallVersions: {
+      ...hall.preferenceVersions,
+      committed(userId, revision, field, shown) {
+        hall.preferenceVersions.committed(userId, revision);
+        // A signal for a choice nobody can see would point at an anonymous seat.
+        if (field === 'visibility' && shown) void hallChanges.visibility(userId);
+      },
+    },
     appearanceChanged: (id, tx) => sessions.appearanceChanged(id, tx),
     activeTopics: (ids, tx) => rooms.topicsByIds(ids, true, tx),
     account: {
@@ -81,6 +99,8 @@ export function createContainer(config: typeof settings, stream?: DestinationStr
         },
       },
       releasers: [
+        // First, while the follows are still there.
+        (id, tx) => hallChanges.deleting(id, tx),
         (id, tx) => groups.releaseUser(id, tx),
         (id, tx) => rooms.account.release(id, tx),
         (id, tx) => sessions.release(id, tx),
@@ -106,7 +126,8 @@ export function createContainer(config: typeof settings, stream?: DestinationStr
     },
     notify: (userIds, groupId) => emitToUsers(userIds, 'group:changed', { groupId }) });
   const rooms = createRoomsModule({
-    pool,
+    pool, logger, now: Date.now, hall, authenticateHall: identity.authenticateHall,
+    hallChanged: { tables: hall.invalidateTables, room: hallChanges.room, banChanged: hallChanges.banChanged },
     media,
     identity,
     groups,
@@ -127,9 +148,16 @@ export function createContainer(config: typeof settings, stream?: DestinationStr
       longestPresent: (id, userId, tx) => sessions.longestPresent(id, userId, tx),
       livePreview: (id, userId) => sessions.livePreview(id, userId),
       liveRooms: (tx) => sessions.liveRooms(tx),
+      studyTimes: (ids, tx) => sessions.studyTimes(ids, tx),
+      seatedHolds: (ids, tx) => sessions.seatedHolds(ids, tx),
+      seatedRooms: (ids) => sessions.seatedRooms(ids),
+      readyHolds: () => sessions.readyHolds(),
       watching: (id, userId) => sessions.watching(id, userId),
     },
-    announceClosed: (id, userId, closed) => sessions.announceClosed(id, userId, closed),
+    announceClosed: (id, userId, closed) => {
+      sessions.announceClosed(id, userId, closed);
+      void hallChanges.room(id);
+    },
   });
   const sessions = createSessionsModule({ logger, media,
     pool,
@@ -138,6 +166,7 @@ export function createContainer(config: typeof settings, stream?: DestinationStr
     groups,
     publicProfiles: identity.publicProfiles,
     looks: identity.seatedLooks,
+    seatChanged: (roomId, userId) => void hallChanges.seat(roomId, userId),
     suspendedIds: identity.suspendedIds,
     roomQuestions: (id, userId) => discussion.roomQuestions(id, userId),
     questionCounts: (id) => discussion.questionCounts(id),
@@ -153,11 +182,14 @@ export function createContainer(config: typeof settings, stream?: DestinationStr
   });
   const notifications = createNotificationsModule({ pool, identity, groups, rooms, sessions, discussion, emitToUsers });
   const social = createSocialModule({ pool, identity, rooms, sessions, discussion, studyActivity: progress.sharedActivity,
-    visibleDesk: progress.visibleDesk });
+    visibleDesk: progress.visibleDesk, friendsChanged: hallChanges.followChanged, hall, authenticateHall: identity.authenticateHall, logger });
   const eventHandlers = mergeHandlers(progress.eventHandlers, notifications.eventHandlers);
   const ticker = createTicker(logger);
   ticker.add('timer', 1000, sessions.timer);
-  ticker.add('attendance', 10_000, sessions.attendance);
+  ticker.add('attendance', 10_000, async () => {
+    await sessions.attendance();
+    await rooms.placeTables();
+  });
   ticker.add('watch', 1000, sessions.refreshWatch);
   ticker.add('media', 1000, media.reconcile);
   ticker.add('events', 1000, async () => {
@@ -199,7 +231,7 @@ export function createContainer(config: typeof settings, stream?: DestinationStr
     authenticate: identity.authenticate,
     authRoutes: identity.authRoutes,
     groupRoutes: [groups.groupRoutes, rooms.groupRoutes, sessions.groupRoutes, discussion.groupRoutes, progress.groupRoutes],
-    adminRoutes: createAdminModule(pool,identity,rooms,discussion,sessions,disconnectUser,groups),
+    adminRoutes: createAdminModule(pool,identity,rooms,discussion,sessions,disconnectUser,groups,hallChanges.suspension),
     inviteRoutes: rooms.inviteRoutes,
     reportRoutes: rooms.reportRoutes,
     sessionRoutes: sessions.sessionRoutes,
@@ -211,6 +243,8 @@ export function createContainer(config: typeof settings, stream?: DestinationStr
     publicShareRoutes: progress.publicShareRoutes,
     notificationRoutes: notifications.notificationRoutes,
     socialRoutes: social.routes,
+    roomHallRoutes: rooms.hallRoutes,
+    friendRoutes: social.hallRoutes,
     boardRoutes: discussion.boardRoutes,
     noteRoutes: discussion.noteRoutes,
     mediaRoutes: config.media && createMediaRoutes(createNoticeReader(config.media), media.checkRoom),
@@ -221,6 +255,7 @@ export function createContainer(config: typeof settings, stream?: DestinationStr
     rebuildProgress: progress.rebuild,
     async drain() {
       await Promise.all([...queues].map((drain) => drain()));
+      await hallChanges.drain();
     },
     async closeStores() {
       await media.drain();

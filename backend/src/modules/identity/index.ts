@@ -19,11 +19,12 @@ export function createIdentityModule({
   ensureRedis,
   activeTopics = async () => new Map(),
   account = {},
-  hallVersions, appearanceChanged,
+  hallVersions, appearanceChanged, renamed,
 }: {
   account?: AccountPorts;
   hallVersions?: HallPreferenceVersions;
   appearanceChanged?: (userId: string, tx: Database) => Promise<(() => void) | undefined>;
+  renamed?: (userId: string) => Promise<void>;
   pool: Pool; logger?: import('../../platform/logger.ts').Logger;
   activeTopics?: ActiveTopics;
   config: typeof settings;
@@ -32,7 +33,7 @@ export function createIdentityModule({
   const repo = createAuthRepository(pool);
   const passwords = createPasswords(logger);
   const auth = createAuthService({ logger, repo, tokens: createTokens({ config, ensureRedis }), passwords });
-  const profile = createProfileService(repo);
+  const profile = createProfileService(repo, renamed);
   const onboarding = createOnboardingService(repo, activeTopics);
   const accounts = createAccountService({ repo, passwords, logger, ...account });
   const hallPreferences = hallVersions && createHallPreferences(repo, hallVersions, logger, appearanceChanged);
@@ -59,6 +60,10 @@ export function createIdentityModule({
       const row = await (tx ? repo.within(tx) : repo).entryAccount(userId, lock);
       if (!row) throw new AppError('UNAUTHENTICATED');
       assertUsable(row);
+    },
+    async publicNames(ids: string[], tx?: Database) {
+      const rows = await (tx ? repo.within(tx) : repo).publicNames(ids);
+      return new Map(rows.map(row => [row.user_id, row.display_name]));
     },
     async suspendedIds(ids: string[], tx?: Database) {
       const rows = await (tx ? repo.within(tx) : repo).suspendedIds(ids);

@@ -89,6 +89,13 @@ function methods(db: Database) {
       if (lock) await db.query('SELECT id FROM users WHERE id=$1 FOR SHARE',[userId]);
       return (await db.query<Suspension>(`SELECT ${suspensionFields} FROM users u WHERE id=$1`,[userId])).rows[0];
     },
+    // Names of accounts that chose to be shown, and are not suspended.
+    async publicNames(ids: string[]) {
+      return (await db.query<{ user_id: string; display_name: string }>(
+        `SELECT p.user_id,p.display_name FROM user_profiles p
+         JOIN users u ON u.id=p.user_id JOIN hall_preferences h ON h.user_id=p.user_id
+         WHERE p.user_id=ANY($1) AND h.visibility='public' AND NOT ${suspended}`,[ids])).rows;
+    },
     async suspendedIds(ids: string[]) {
       return (await db.query<{id:string}>(`SELECT id FROM users u WHERE id=ANY($1) AND ${suspended}`,[ids])).rows;
     },

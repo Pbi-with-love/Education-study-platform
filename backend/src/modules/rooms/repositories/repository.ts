@@ -1,5 +1,6 @@
 import { transactional, type Pool, type Database } from '../../../platform/db.ts';
 import { roomMethods } from './rooms.ts';
+import { hallMethods } from './hall.ts';
 import { memberMethods } from './members.ts';
 import { inviteMethods } from './invites.ts';
 import { topicMethods } from './topics.ts';
@@ -10,6 +11,7 @@ export { reportsAbout, adminReports, reportForUpdate, handleReport } from './rep
 function methods(db: Database) {
   return {
     ...roomMethods(db),
+    ...hallMethods(db),
     ...memberMethods(db),
     ...inviteMethods(db),
     ...topicMethods(db),

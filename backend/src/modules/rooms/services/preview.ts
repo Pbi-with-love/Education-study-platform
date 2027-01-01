@@ -16,7 +16,8 @@ function previewState(room: RoomRow, pending: boolean) {
   };
 }
 
-export function createPreviewControl(deps: Pick<RoomDeps, 'repo' | 'hasPass' | 'identity' | 'sessions' | 'groups' | 'media'>) {
+export function createPreviewControl(deps: Pick<RoomDeps,
+  'repo' | 'hasPass' | 'identity' | 'sessions' | 'groups' | 'media' | 'previewChanged'>) {
   const { repo, media } = deps;
   const stateOf = async (room: RoomRow, tx: Database) =>
     previewState(room, await media?.previewPending(room.id, tx) ?? false);
@@ -31,7 +32,8 @@ export function createPreviewControl(deps: Pick<RoomDeps, 'repo' | 'hasPass' | '
   }
 
   async function set(roomId: string, userId: string, enabled: boolean, replay?: PreviewState) {
-    return repo.transaction(async (client, tx) => {
+    let changed = false;
+    const state = await repo.transaction(async (client, tx) => {
       const room = (await client.lockForEntry(roomId)).rows[0];
       if (!isOpen(room)) throw roomClosedError();
       if (!isHost(room, userId)) throw new AppError('NOT_HOST');
@@ -40,8 +42,11 @@ export function createPreviewControl(deps: Pick<RoomDeps, 'repo' | 'hasPass' | '
       const result = enabled === room.preview_enabled ? room : (await client.setPreview(roomId, enabled)).rows[0];
       if (!enabled) await media?.markPreview(tx, roomId);
       const { revision, pending } = await stateOf(result, tx);
+      changed = result !== room;
       return { enabled, revision, pending };
     });
+    if (changed) await deps.previewChanged?.(roomId);
+    return state;
   }
 
   return { inspect, set, silentAccess };

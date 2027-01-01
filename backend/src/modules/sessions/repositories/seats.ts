@@ -38,6 +38,27 @@ export function seatMethods(db: Database) {
       return (await db.query<Hold>(`SELECT ${columns} FROM session_participants p LEFT JOIN room_seat_revisions r USING (room_id) WHERE p.room_id=$1 AND ${live}
         ORDER BY p.seat_number`, [roomId])).rows;
     },
+    async confirmedHolds(roomIds: string[]) {
+      return (await db.query<{ id: string; user_id: string; room_id: string; seat_number: number }>(`
+        SELECT p.id,p.user_id,p.room_id,p.seat_number FROM session_participants p
+        JOIN room_sessions s ON s.id=p.session_id AND s.ended_at IS NULL
+        WHERE p.room_id=ANY($1) AND ${live} AND p.last_seen_at>p.joined_at
+        ORDER BY p.room_id,p.seat_number`, [roomIds])).rows;
+    },
+    async confirmedRooms(userIds: string[]) {
+      return (await db.query<{ room_id: string }>(`SELECT DISTINCT p.room_id FROM session_participants p
+        WHERE p.user_id=ANY($1) AND ${live} AND p.last_seen_at>p.joined_at`, [userIds])).rows.map(row => row.room_id);
+    },
+    async studyTimes(roomIds: string[]) {
+      // Stays from before 0033 have no room of their own.
+      return (await db.query<{ room_id: string; last_stay: Date | null; live: boolean; held: boolean }>(`
+        SELECT s.room_id,
+          max(coalesce(p.left_at,p.last_seen_at)) FILTER (WHERE p.last_seen_at>p.joined_at) AS last_stay,
+          coalesce(bool_or(${live} AND p.last_seen_at>p.joined_at),false) AS live,
+          coalesce(bool_or(${live}),false) AS held
+        FROM room_sessions s JOIN session_participants p ON p.session_id=s.id
+        WHERE s.room_id=ANY($1) GROUP BY s.room_id`, [roomIds])).rows;
+    },
     async seatRevision(roomId: string) {
       return Number((await db.query<{ revision: string }>(
         'SELECT revision FROM room_seat_revisions WHERE room_id=$1', [roomId])).rows[0]?.revision ?? 0);
@@ -80,12 +101,14 @@ export function seatMethods(db: Database) {
   };
 }
 
+export const seatId = (chair: number) => seatIdSchema.parse('s' + String(chair).padStart(2, '0'));
+
 export function asEntry(hold: Hold): RoomEntry {
   return {
     state: hold.confirmed ? 'seated' as const : 'pending' as const,
     roomId: hold.room_id,
     sessionId: hold.session_id,
-    seatId: seatIdSchema.parse('s' + String(hold.seat_number).padStart(2, '0')),
+    seatId: seatId(hold.seat_number),
     seatRevision: Number(hold.seat_revision),
   };
 }
