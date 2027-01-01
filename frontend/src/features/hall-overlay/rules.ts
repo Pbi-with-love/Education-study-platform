@@ -253,6 +253,17 @@ function resolveReadyBanner(
   const joinCode = previewData.join.code;
   const silentCode = previewData.silent.code;
 
+  if (joinCode === 'ALREADY_SEATED' || joinCode === 'INVALID_STATE'
+    || (actionState.status === 'error' && actionState.roomId === previewData.roomId
+      && (actionState.code === 'ALREADY_SEATED' || actionState.code === 'INVALID_STATE'))) {
+    return {
+      tone: 'info',
+      message: 'Leave your current table or Watch visit before entering here. It may be open in another tab.',
+      offerOtherTables: false,
+      offerLeave: false,
+    };
+  }
+
   if (joinCode === 'ROOM_CLOSED' || silentCode === 'ROOM_CLOSED') {
     return {
       tone: 'danger',
@@ -337,21 +348,25 @@ export function resolvePreviewModel(
   const isLastSeatLost =
     actionState.status === 'last_seat_lost' && actionState.roomId === data.roomId;
   const isPrivate = data.visibility === 'private';
-  const isRoomFull = data.join.code === 'ROOM_FULL' || data.join.code === 'LAST_SEAT_TAKEN';
+  const isRoomFull = isLastSeatLost || data.join.code === 'ROOM_FULL' || data.join.code === 'LAST_SEAT_TAKEN';
 
   const showWatchOption =
     !isPrivate &&
+    !data.isGroup &&
     data.previewEnabled &&
     data.silent.allowed &&
     data.silent.code !== 'PREVIEW_DISABLED';
 
-  const sitAllowed = data.join.allowed && !isLastSeatLost;
+  const conflict = data.join.code === 'ALREADY_SEATED' || data.join.code === 'INVALID_STATE'
+    || (actionState.status === 'error' && actionState.roomId === data.roomId
+      && (actionState.code === 'ALREADY_SEATED' || actionState.code === 'INVALID_STATE'));
+  const sitAllowed = data.join.allowed && !isRoomFull && !conflict;
   const requiresLeave = currentSession !== null && (
-    currentSession.roomId !== data.roomId ||
+    conflict || currentSession.roomId !== data.roomId ||
     (currentSession.role === 'seated' ? showWatchOption : sitAllowed)
   );
   const canSit = sitAllowed && currentSession === null && !isPending;
-  const canWatch = showWatchOption && currentSession === null && !isPending;
+  const canWatch = showWatchOption && currentSession === null && !isPending && !conflict;
 
   return {
     status: 'ready',

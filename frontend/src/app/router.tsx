@@ -148,6 +148,9 @@ const ExploreRoute: React.FC = () => {
     setView(true, true);
   }, []);
 
+  const cancelPendingJoin = room.cancelPendingJoin;
+  useEffect(() => cancelPendingJoin, [cancelPendingJoin]);
+
   return (
     <Explore
       currentUser={currentUser}
@@ -175,6 +178,14 @@ const ExploreRoute: React.FC = () => {
           return entered;
         },
         errorMessage: room.errorMessage,
+        entryErrorCode: room.entryErrorCode,
+        currentSession: room.room ? {
+          roomId: room.room.id,
+          roomTitle: room.room.title,
+          role: room.isLurking ? 'watching' : 'seated',
+        } : null,
+        onCancelEntry: cancelPendingJoin,
+        onLeaveCurrentTable: () => room.leaveCurrentRoom({ stayOnPage: true }),
       }}
       onOpenRoom={(slug) => void navigate(`/rooms/${encodeURIComponent(slug)}`)}
       onCreateRoom={() => void navigate('/rooms')}
@@ -183,10 +194,7 @@ const ExploreRoute: React.FC = () => {
         inRoom: Boolean(room.room),
         errorMessage: room.errorMessage,
         enter: async (target) => {
-          const entered = await room.enterRoom(target.id, false, {
-            camera: getPreference('camera', false),
-            microphone: getPreference('microphone', false),
-          });
+          const entered = await room.enterRoom(target.id, false, { camera: false, microphone: false });
           if (entered) void navigate(`/rooms/${encodeURIComponent(target.slug)}`);
           return entered;
         },

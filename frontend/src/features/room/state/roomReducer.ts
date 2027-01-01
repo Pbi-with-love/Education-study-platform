@@ -11,6 +11,7 @@ import type {
   Room,
   RoomPhase,
   RoomSnapshot,
+  RoomSeating,
 } from '@nexus/contracts';
 import { PHASE_DESCRIPTIONS, PHASE_NAMES } from '../constants';
 import type { LiveParticipantWithPresence, ReactionItem } from '../types';
@@ -104,6 +105,7 @@ export type RoomAction =
     }
   | { type: 'JOIN_ATTEMPT_START' }
   | { type: 'CONNECTION_DROPPED' }
+  | { type: 'SEATING_REPLACED'; seating: RoomSeating }
   | { type: 'SNAPSHOT_APPLIED'; snapshot: RoomSnapshot; receivedAt: number; socketId?: string }
   | { type: 'ANNOUNCE'; text: string }
   | {
@@ -176,6 +178,7 @@ export interface RoomState {
   lastOlderAddedCount: number | null;
   controllerUserId: string | null;
   statusText: string;
+  seating: RoomSeating | null;
   // What the live region reads: the last few changes, so that two in one moment are both heard.
   statusLog: { id: number; text: string }[];
   viewerCount: number;
@@ -223,6 +226,7 @@ export const initialRoomState: RoomState = {
   lastOlderAddedCount: null,
   controllerUserId: null,
   statusText: ROOM_MESSAGES.DEFAULT_LOBBY,
+  seating: null,
   statusLog: [],
   viewerCount: 0,
   previewEnabled: true,
@@ -590,6 +594,7 @@ function applyLiveEvent(state: RoomState, action: QueuedRoomEvent): RoomState {
     case 'EVENT_SESSION_ENDED': {
       return {
         ...state,
+        seating: state.seating?.sessionId === action.payload.sessionId ? null : state.seating,
         goalsByUserId: {},
         questions: [],
         askedIds: [],
@@ -793,6 +798,7 @@ function reduce(state: RoomState, action: RoomAction): RoomState {
       return {
         ...state,
         connection: 'reconnecting',
+        seating: null,
         // Old changes are not read again, nor shown inside the reconnect banner.
         statusLog: [],
         eventQueue: [],
@@ -806,6 +812,9 @@ function reduce(state: RoomState, action: RoomAction): RoomState {
             : state.messages.map((m) => m.id),
       };
     }
+
+    case 'SEATING_REPLACED':
+      return { ...state, seating: action.seating };
 
     case 'SNAPSHOT_APPLIED': {
       const { snapshot, receivedAt, socketId } = action;
@@ -854,6 +863,7 @@ function reduce(state: RoomState, action: RoomAction): RoomState {
         sessionId: nextSessionId,
         connection: 'live',
         isLurking: snapshot.isLurker,
+        seating: snapshot.isLurker ? null : snapshot.seating ?? null,
         phase: snapshot.phase,
         timer: snapshot.timer,
         clockOffsetMs: snapshot.serverTime - receivedAt,

@@ -72,6 +72,7 @@ export const HallOverlay: React.FC<HallOverlayProps> = ({
   friends,
   preview,
   actionState,
+  entryControls,
   currentSession = null,
   tableDiscovery = { status: 'idle' },
   friendDiscovery = { status: 'idle' },
@@ -1107,6 +1108,7 @@ export const HallOverlay: React.FC<HallOverlayProps> = ({
         preview={preview}
         previewModel={previewModel}
         actionState={actionState}
+        entryControls={entryControls}
         currentSession={currentSession}
         friendQuery={friendQuery}
         filteredFriends={filteredFriends}

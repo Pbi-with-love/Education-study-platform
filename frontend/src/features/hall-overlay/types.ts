@@ -76,6 +76,8 @@ export interface HallTablePreview {
   join: HallPermission;
   silent: HallPermission;
   previewEnabled: boolean;
+  correlatedEntry?: boolean;
+  isGroup?: boolean;
   viewerCount: number;
   viewerNames?: readonly string[];
   isHost: boolean;
@@ -146,6 +148,14 @@ export interface HallStudyPlanItem {
   done: boolean;
 }
 
+export interface HallEntryControls {
+  visibility: HallVisibility | null;
+  choice: HallVisibility | null;
+  onChoice: (choice: HallVisibility) => void;
+  onCancel: () => void;
+  savingFailed: boolean;
+}
+
 export interface HallOverlayProps {
   view: HallView;
   layout?: HallLayout;
@@ -157,6 +167,7 @@ export interface HallOverlayProps {
   friends: readonly HallFriendItem[];
   preview: HallPreviewState;
   actionState: HallActionState;
+  entryControls?: HallEntryControls;
   currentSession?: HallCurrentSession | null;
   tableDiscovery?: HallDiscoveryState;
   friendDiscovery?: HallDiscoveryState;
@@ -177,7 +188,8 @@ export interface HallOverlayProps {
   onAddStudyPlanItem?: (text: string) => void;
   onSelect: (roomId: string | null) => void;
   onPreview: (roomId: string) => void;
-  onSit: (roomId: string) => void;
+  /** `disclosed` is the visibility choice that was on screen at the click. */
+  onSit: (roomId: string, disclosed?: HallVisibility) => void;
   onWatch: (roomId: string) => void;
   onEditAvatar: () => void;
   onViewChange: (view: HallView) => void;

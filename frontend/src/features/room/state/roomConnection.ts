@@ -6,12 +6,15 @@ import type {
   ParticipantStatus,
   RoomMessagesResponse,
   RoomSnapshot,
+  RoomEntry,
+  RoomSeating,
   ServerToClientEvents,
 } from '@nexus/contracts';
 import type {
   RoomJoinInput,
   StudyPresence,
 } from '../types';
+import { hasConnectedSeat, matchesSnapshot } from './admission';
 import { errorText } from '../../../lib/errors';
 import type { HttpError } from '../../../lib/http';
 import type { TypedSocket } from '../../../lib/socket';
@@ -58,6 +61,7 @@ export type RoomEndReason =
       cause: 'handshake_refused' | 'kicked' | 'banned' | 'closed' | 'join_refused' | 'watch_ended';
       message: string;
       beforeEntry?: boolean;
+      code?: ErrorCode;
     }
   | { kind: 'left' };
 
@@ -77,6 +81,13 @@ type ExtendedClientPayload<E extends keyof ClientToServerEvents> =
     : unknown);
 
 interface RoomConnectionOptions {
+  admission?: {
+    modern: boolean;
+    userId: string;
+    requestId?: string;
+    entry?: RoomEntry;
+    checkOwnedEntry?: () => Promise<boolean>;
+  };
   getSocket: () => TypedSocket;
   refreshSession: () => Promise<{ accessToken: string }>;
   getAccessToken: () => string | null;
@@ -124,10 +135,13 @@ export interface RoomConnection {
   ) => Promise<SendResult>;
   getActiveSocket: () => TypedSocket | null;
   isLive: () => boolean;
+  cancelEntry: (cancel: () => Promise<{ roomId: string; sessionId: string } | null>) => Promise<void>;
+  leave: (roomId: string, sessionId: string | null) => Promise<SendResult>;
 }
 
 export function createRoomConnection(options: RoomConnectionOptions): RoomConnection {
   const {
+    admission,
     getSocket,
     refreshSession,
     getAccessToken,
@@ -149,6 +163,11 @@ export function createRoomConnection(options: RoomConnectionOptions): RoomConnec
   let socket: TypedSocket | null = null;
   let active = false;
   let live = false;
+  let leaving = false;
+  let joinSnapshot: ((result: AckResult<RoomSnapshot>) => void) | null = null;
+  let seating: RoomSeating | null = null;
+  const bufferedSeating = new Map<string, RoomSeating>();
+  let sentInitialJoin = false;
   let hasBeenLive = false;
   let inFlightAttempt = false;
   let refreshedForOutage = false;
@@ -196,7 +215,14 @@ export function createRoomConnection(options: RoomConnectionOptions): RoomConnec
     }
   }
 
+  function clearSeating() {
+    seating = null;
+    bufferedSeating.clear();
+  }
+
   function teardownSocketAndListeners() {
+    joinSnapshot = null;
+    clearSeating();
     cancelReturnWork();
     clearRetryTimer();
     clearAllPending(false);
@@ -224,7 +250,7 @@ export function createRoomConnection(options: RoomConnectionOptions): RoomConnec
   }
 
   function scheduleNextAttempt() {
-    if (!active) return;
+    if (!active || leaving) return;
     clearRetryTimer();
     // shortcut: fixed delay, add backoff when many users reconnect at once
     retryTimer = setTimeout(() => {
@@ -234,7 +260,7 @@ export function createRoomConnection(options: RoomConnectionOptions): RoomConnec
   }
 
   async function runAttempt() {
-    if (!active || live || inFlightAttempt) return;
+    if (!active || leaving || live || inFlightAttempt) return;
     if (quiet()) {
       held.push(() => void runAttempt());
       return;
@@ -281,6 +307,16 @@ export function createRoomConnection(options: RoomConnectionOptions): RoomConnec
       return;
     }
 
+    if (!hasBeenLive && sentInitialJoin && admission?.checkOwnedEntry) {
+      const current = await admission.checkOwnedEntry();
+      if (!active || leaving || myAttempt !== attemptId) return;
+      if (!current) {
+        endStay({ kind: 'lobby', cause: 'join_refused', beforeEntry: true,
+          message: 'Entry could not be confirmed. Try again.' });
+        return;
+      }
+    }
+
     const token = getAccessToken();
     socket.auth = { token };
     if (socket.connected) {
@@ -291,15 +327,18 @@ export function createRoomConnection(options: RoomConnectionOptions): RoomConnec
   }
 
   function handleOnline() {
-    if (!active || live || inFlightAttempt) return;
+    if (!active || leaving || live || inFlightAttempt) return;
     clearRetryTimer();
     void runAttempt();
   }
 
   function emitJoinOnConnect() {
-    if (!active || !socket) return;
+    if (!active || leaving || !socket) return;
     const myAttempt = attemptId;
     const params = getJoinParams();
+    const requestId = hasBeenLive ? undefined : admission?.requestId;
+    sentInitialJoin = true;
+    clearSeating();
 
     onDispatch({ type: 'JOIN_ATTEMPT_START' });
 
@@ -312,9 +351,8 @@ export function createRoomConnection(options: RoomConnectionOptions): RoomConnec
         pendingCommands.delete(cmd);
         if (!active || myAttempt !== attemptId) return;
         inFlightAttempt = false;
-        if (socket?.connected) {
-          socket.disconnect();
-        }
+        joinSnapshot = null;
+        if (!admission?.modern && socket?.connected) socket.disconnect();
         scheduleNextAttempt();
       }, ACK_TIMEOUT_MS),
       settle: () => {
@@ -326,124 +364,171 @@ export function createRoomConnection(options: RoomConnectionOptions): RoomConnec
     const joinPayload: RoomJoinInput = {
       roomId: params.roomId,
       sessionId: params.sessionId,
+      ...(requestId ? { requestId } : {}),
       lurk: params.lurk,
       ...(params.inviteCode ? { inviteCode: params.inviteCode } : {}),
       status: params.status,
       ...(params.studyPresence ? { studyPresence: params.studyPresence } : {}),
     };
-    socket.emit(
-      'room:join',
-      joinPayload,
-      (result: AckResult<RoomSnapshot>) => {
-        if (settled) return;
-        settled = true;
-        pendingCommands.delete(cmd);
-        clearTimeout(cmd.timer);
+    const receive = (result: AckResult<RoomSnapshot>) => {
+      if (settled || !active || leaving || myAttempt !== attemptId || !socket?.connected) return;
+      if (result.ok && result.data && admission && (admission.modern || result.data.seating !== undefined)
+        && !matchesSnapshot(result.data, {
+          ...params, requestId, userId: admission.userId, modern: admission.modern,
+          entry: hasBeenLive ? undefined : admission.entry,
+        })) return;
+      settled = true;
+      pendingCommands.delete(cmd);
+      clearTimeout(cmd.timer);
 
-        if (!active || myAttempt !== attemptId) return;
-        inFlightAttempt = false;
+      joinSnapshot = null;
+      inFlightAttempt = false;
 
-        if (result.ok && result.data) {
-          const wasReconnect = hasBeenLive;
-          const heldMessages = wasReconnect && getHeldMessages ? getHeldMessages() : [];
-          cancelReturnWork();
-          const myGen = returnGen;
+      if (result.ok && result.data) {
+        const wasReconnect = hasBeenLive;
+        const heldMessages = wasReconnect && getHeldMessages ? getHeldMessages() : [];
+        cancelReturnWork();
+        const myGen = returnGen;
 
-          live = true;
-          hasBeenLive = true;
-          refreshedForOutage = false;
-          serverDisconnectCount = 0;
+        live = true;
+        hasBeenLive = true;
+        refreshedForOutage = false;
+        serverDisconnectCount = 0;
 
-          onDispatch({
-            type: 'SNAPSHOT_APPLIED',
-            snapshot: result.data,
-            receivedAt: now(),
-            socketId: socket?.id,
-          });
-          onSnapshotApplied?.(result.data);
+        const snapshot = result.data;
+        seating = params.lurk ? null : snapshot.seating ?? null;
+        const replacement = seating ? bufferedSeating.get(seating.sessionId) : undefined;
+        bufferedSeating.clear();
+        if (seating && replacement && replacement.seatRevision > seating.seatRevision) {
+          if (!admission || !hasConnectedSeat(replacement, params.roomId, snapshot.sessionId, admission.userId)) {
+            live = false;
+            hasBeenLive = wasReconnect;
+            clearSeating();
+            scheduleNextAttempt();
+            return;
+          }
+          seating = replacement;
+        }
+        const accepted = snapshot.seating === undefined ? snapshot : { ...snapshot, seating };
+        onDispatch({
+          type: 'SNAPSHOT_APPLIED',
+          snapshot: accepted,
+          receivedAt: now(),
+          socketId: socket?.id,
+        });
+        onSnapshotApplied?.(accepted);
 
-          const latest = getJoinParams();
+        const latest = getJoinParams();
 
-          if (wasReconnect) {
-            const sendingOutbox = (getOutbox?.() ?? []).filter(
-              (entry) => entry.state === 'sending',
-            );
-            if (sendingOutbox.length > 0) {
-              const sessionId = result.data.sessionId ?? latest.sessionId ?? '';
-              void repeatSendingOutbox({
-                entries: sendingOutbox,
+        if (wasReconnect) {
+          const sendingOutbox = (getOutbox?.() ?? []).filter(
+            (entry) => entry.state === 'sending',
+          );
+          if (sendingOutbox.length > 0) {
+            const sessionId = result.data.sessionId ?? latest.sessionId ?? '';
+            void repeatSendingOutbox({
+              entries: sendingOutbox,
+              roomId: latest.roomId,
+              sessionId,
+              getOutbox,
+              isCurrent: () => active && live && myGen === returnGen,
+              sendChat: (payload) => send('chat:send', payload, { silent: true }),
+              extractChatMessage,
+              mapChatSendFailure,
+              onDispatch,
+            });
+          }
+
+          if (getMessagesPage && result.data.messages.length >= 50 && heldMessages.length > 0) {
+            const snapshotFirst = result.data.messages[0];
+            const oldestHeld = heldMessages[0];
+            const snapshotIds = new Set(result.data.messages.map((m) => m.id));
+            if (
+              !snapshotIds.has(oldestHeld.id) &&
+              oldestHeld.createdAt <= snapshotFirst.createdAt
+            ) {
+              void walkPagesOnReturn({
                 roomId: latest.roomId,
-                sessionId,
-                getOutbox,
-                isCurrent: () => active && live && myGen === returnGen,
-                sendChat: (payload) => send('chat:send', payload, { silent: true }),
-                extractChatMessage,
-                mapChatSendFailure,
+                snapshotFirstId: snapshotFirst.id,
+                oldestHeld,
+                isCurrent: () => active && myGen === returnGen,
+                getMessagesPage,
                 onDispatch,
+                onController: (controller) => {
+                  walkAbortController = controller;
+                },
+                timeoutMs: ACK_TIMEOUT_MS,
+                maxPages: MAX_RETURN_WALK_PAGES,
               });
             }
-
-            if (getMessagesPage && result.data.messages.length >= 50 && heldMessages.length > 0) {
-              const snapshotFirst = result.data.messages[0];
-              const oldestHeld = heldMessages[0];
-              const snapshotIds = new Set(result.data.messages.map((m) => m.id));
-              if (
-                !snapshotIds.has(oldestHeld.id) &&
-                oldestHeld.createdAt <= snapshotFirst.createdAt
-              ) {
-                void walkPagesOnReturn({
-                  roomId: latest.roomId,
-                  snapshotFirstId: snapshotFirst.id,
-                  oldestHeld,
-                  isCurrent: () => active && myGen === returnGen,
-                  getMessagesPage,
-                  onDispatch,
-                  onController: (controller) => {
-                    walkAbortController = controller;
-                  },
-                  timeoutMs: ACK_TIMEOUT_MS,
-                  maxPages: MAX_RETURN_WALK_PAGES,
-                });
-              }
-            }
           }
-          return;
         }
+        return;
+      }
 
-        const failure = result.ok ? {} : result;
-        const code = !result.ok ? result.code : undefined;
+      const failure = result.ok ? {} : result;
+      const code = !result.ok ? result.code : undefined;
 
-        if (!result.ok && result.code === 'SUSPENDED') {
-          stop();
-          onSuspended?.(result.until ?? null);
-          return;
-        }
+      if (!result.ok && result.code === 'SUSPENDED') {
+        stop();
+        onSuspended?.(result.until ?? null);
+        return;
+      }
 
-        if (!hasBeenLive) {
-          endStay({
-            kind: 'lobby',
-            cause: 'join_refused',
-            message: errorText(failure),
-            beforeEntry: true,
-          });
-          return;
-        }
-
-        if (code === 'INTERNAL' || code === 'RATE_LIMITED') {
-          scheduleNextAttempt();
-          return;
-        }
-
+      if (!hasBeenLive) {
         endStay({
           kind: 'lobby',
           cause: 'join_refused',
-          message: getReconnectRefusalMessage(failure, isLoggedVisit),
+          message: errorText(failure),
+          beforeEntry: true,
+          ...(admission?.modern ? { code } : {}),
         });
-      },
-    );
+        return;
+      }
+
+      if (code === 'INTERNAL' || code === 'RATE_LIMITED') {
+        scheduleNextAttempt();
+        return;
+      }
+
+      endStay({
+        kind: 'lobby',
+        cause: 'join_refused',
+        message: getReconnectRefusalMessage(failure, isLoggedVisit),
+      });
+    };
+    if (requestId) joinSnapshot = receive;
+    socket.emit('room:join', joinPayload, receive);
   }
 
   function bindSocketListeners(s: TypedSocket) {
+    const onSnapshot: ServerToClientEvents['room:snapshot'] = (snapshot) => {
+      if (snapshot.entryRequestId) joinSnapshot?.({ ok: true, data: snapshot });
+    };
+
+    const onSeating: ServerToClientEvents['room:seating'] = (replacement) => {
+      if (!active || leaving || !s.connected || !admission) return;
+      const params = getJoinParams();
+      if (params.lurk || replacement.roomId !== params.roomId) return;
+      if (!live) {
+        const previous = bufferedSeating.get(replacement.sessionId);
+        if (!previous || replacement.seatRevision > previous.seatRevision) {
+          bufferedSeating.set(replacement.sessionId, replacement);
+        }
+        return;
+      }
+      if (!seating || replacement.sessionId !== seating.sessionId || replacement.seatRevision <= seating.seatRevision) return;
+      if (!hasConnectedSeat(replacement, params.roomId, seating.sessionId, admission.userId)) {
+        live = false;
+        clearSeating();
+        onDispatch({ type: 'CONNECTION_DROPPED' });
+        void runAttempt();
+        return;
+      }
+      seating = replacement;
+      onDispatch({ type: 'SEATING_REPLACED', seating });
+    };
+
     const onConnect = () => {
       if (!active) return;
       emitJoinOnConnect();
@@ -459,7 +544,10 @@ export function createRoomConnection(options: RoomConnectionOptions): RoomConnec
       inFlightAttempt = false;
       cancelReturnWork();
       clearAllPending(true);
+      joinSnapshot = null;
+      clearSeating();
       onDispatch({ type: 'CONNECTION_DROPPED' });
+      if (leaving) return;
 
       if (reason === 'io server disconnect') {
         serverDisconnectCount += 1;
@@ -608,6 +696,7 @@ export function createRoomConnection(options: RoomConnectionOptions): RoomConnec
 
     const onSessionEnded: ServerToClientEvents['session:ended'] = (payload) => {
       if (!active) return;
+      if (seating?.roomId === payload.roomId && seating.sessionId === payload.sessionId) clearSeating();
       onDispatch({ type: 'EVENT_SESSION_ENDED', payload });
     };
 
@@ -661,6 +750,8 @@ export function createRoomConnection(options: RoomConnectionOptions): RoomConnec
       });
     };
 
+    s.on('room:snapshot', onSnapshot);
+    s.on('room:seating', onSeating);
     s.on('room:viewers', onViewers);
     s.on('message:deleted', onMessageDeleted);
     s.on('question:deleted', onQuestionDeleted);
@@ -690,6 +781,8 @@ export function createRoomConnection(options: RoomConnectionOptions): RoomConnec
     s.on('session:ended', onSessionEnded);
 
     cleanupListeners = () => {
+      s.off('room:snapshot', onSnapshot);
+      s.off('room:seating', onSeating);
       s.off('room:viewers', onViewers);
       s.off('message:deleted', onMessageDeleted);
       s.off('question:deleted', onQuestionDeleted);
@@ -728,6 +821,8 @@ export function createRoomConnection(options: RoomConnectionOptions): RoomConnec
     active = true;
     live = false;
     hasBeenLive = false;
+    leaving = false;
+    sentInitialJoin = false;
     inFlightAttempt = false;
     refreshedForOutage = false;
     serverDisconnectCount = 0;
@@ -844,7 +939,37 @@ export function createRoomConnection(options: RoomConnectionOptions): RoomConnec
     });
   }
 
+  async function leave(roomId: string, sessionId: string | null, confirmedByCancel = false): Promise<SendResult> {
+    leaving = true;
+    clearRetryTimer();
+    clearSeating();
+    if (confirmedByCancel && socket?.connected) live = true;
+    const result = live && socket?.connected
+      ? send('room:leave', { roomId, sessionId }, { silent: true })
+      : Promise.resolve({ ok: false as const, code: 'INTERNAL' as const, message: ROOM_MESSAGES.OFFLINE, local: 'offline' as const });
+    live = false;
+    onDispatch({ type: 'CONNECTION_DROPPED' });
+    try {
+      return await result;
+    } finally {
+      stop();
+    }
+  }
+
+  async function cancelEntry(cancel: () => Promise<{ roomId: string; sessionId: string } | null>): Promise<void> {
+    leaving = true;
+    clearRetryTimer();
+    try {
+      const confirmed = await cancel();
+      if (confirmed && socket?.connected) await leave(confirmed.roomId, confirmed.sessionId, true);
+    } finally {
+      stop();
+    }
+  }
+
   return {
+    cancelEntry,
+    leave,
     start,
     stop,
     resume,

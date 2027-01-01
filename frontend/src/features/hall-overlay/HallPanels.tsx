@@ -26,6 +26,7 @@ import type {
   HallCurrentSession,
   HallDiscoveryState,
   HallFilteredFriend,
+  HallEntryControls,
   HallPanel,
   HallPreviewModel,
   HallPreviewState,
@@ -39,6 +40,7 @@ interface HallPanelsProps {
   preview: HallPreviewState;
   previewModel: HallPreviewModel;
   actionState: HallActionState;
+  entryControls?: HallEntryControls;
   currentSession: HallCurrentSession | null;
   friendQuery: string;
   filteredFriends: readonly HallFilteredFriend[];
@@ -52,7 +54,7 @@ interface HallPanelsProps {
   onClose: () => void;
   onOpenPanel: (panel: HallPanel) => void;
   onCloseAutoFocus: (event: Event) => void;
-  onSit: (roomId: string) => void;
+  onSit: (roomId: string, disclosed?: HallVisibility) => void;
   onWatch: (roomId: string) => void;
   onOtherTables: () => void;
   onLeaveCurrentTable: (roomId: string) => void;
@@ -101,6 +103,7 @@ export const HallPanels: React.FC<HallPanelsProps> = ({
   preview,
   previewModel,
   actionState,
+  entryControls,
   currentSession,
   friendQuery,
   filteredFriends,
@@ -194,6 +197,7 @@ export const HallPanels: React.FC<HallPanelsProps> = ({
             preview={preview}
             previewModel={previewModel}
             actionState={actionState}
+            entryControls={entryControls}
             currentSession={currentSession}
             online={online}
             entryNote={entryNote}
@@ -589,11 +593,12 @@ interface PreviewPanelBodyProps {
   preview: HallPreviewState;
   previewModel: HallPreviewModel;
   actionState: HallActionState;
+  entryControls?: HallEntryControls;
   currentSession: HallCurrentSession | null;
   online: boolean;
   entryNote?: string | null;
   onClose: () => void;
-  onSit: (roomId: string) => void;
+  onSit: (roomId: string, disclosed?: HallVisibility) => void;
   onWatch: (roomId: string) => void;
   onOtherTables: () => void;
   onLeaveCurrentTable: (roomId: string) => void;
@@ -605,6 +610,7 @@ const PreviewPanelBody: React.FC<PreviewPanelBodyProps> = ({
   preview,
   previewModel,
   actionState,
+  entryControls,
   currentSession,
   online,
   entryNote,
@@ -694,6 +700,9 @@ const PreviewPanelBody: React.FC<PreviewPanelBodyProps> = ({
   const isPendingWatch =
     previewModel.isPending && actionState.status === 'pending' && actionState.intent === 'watch';
 
+  // One value decides both what is shown and what a click may save.
+  const shownChoice = previewModel.canSit || previewModel.isPending ? entryControls?.choice ?? undefined : undefined;
+
   return (
     <div className="flex flex-col gap-4">
       <SheetHeader className="flex-row items-start justify-between gap-4">
@@ -778,8 +787,36 @@ const PreviewPanelBody: React.FC<PreviewPanelBodyProps> = ({
         </p>
       )}
 
+      {entryControls && shownChoice && (
+        <fieldset className="space-y-2" disabled={!online || previewModel.isPending}>
+          <legend className="text-sm font-bold">Who can find your table?</legend>
+          <div className="flex flex-wrap gap-2">
+            {(['public', 'private'] as const).map((visibility) => (
+              <label key={visibility} className="flex min-h-11 items-center gap-2 rounded-xl bg-surface-2 px-3 text-sm hover:bg-surface-3">
+                <input
+                  type="radio"
+                  name="first-seat-visibility"
+                  checked={shownChoice === visibility}
+                  onChange={() => entryControls.onChoice(visibility)}
+                  className="accent-primary"
+                />
+                {visibility === 'public' ? 'Public' : 'Private'}
+              </label>
+            ))}
+          </div>
+          <p aria-live="polite" className="text-sm text-fg-muted">
+            {shownChoice === 'public'
+              ? 'Any eligible signed-in learner sees your name on your seat at public tables, and friends who follow you back see your table.'
+              : 'The hall shows your seat without a name, and friends do not see your table.'}
+          </p>
+          <p className="text-sm text-fg-muted">You can change this later under Friends.</p>
+        </fieldset>
+      )}
       <p className="text-sm text-fg-muted">
-        Your name is visible at the table. Mic and camera start off.
+        {entryControls?.savingFailed && 'Hall visibility is unconfirmed. An earlier Public setting may still apply. '}
+        {entryControls?.visibility === 'public' && !entryControls.choice
+          && 'Eligible signed-in learners and your friends can find you at a public table in the hall. '}
+        Everyone in the room, including silent watchers, can see your name when you sit. Mic and camera start off.
       </p>
 
       {!online && (
@@ -793,13 +830,18 @@ const PreviewPanelBody: React.FC<PreviewPanelBodyProps> = ({
       )}
 
       <div className="flex flex-col gap-2">
+        {previewModel.isPending && entryControls && (
+          <Button type="button" variant="secondary" onClick={entryControls.onCancel}>
+            Cancel entry
+          </Button>
+        )}
         <Button
           type="button"
           variant="default"
           size="lg"
           className="w-full"
           disabled={!online || !previewModel.canSit}
-          onClick={() => onSit(data.roomId)}
+          onClick={() => (shownChoice ? onSit(data.roomId, shownChoice) : onSit(data.roomId))}
         >
           {isPendingSit ? 'Joining…' : 'Sit down'}
         </Button>

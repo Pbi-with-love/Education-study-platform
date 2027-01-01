@@ -2,8 +2,11 @@ import type { ReactNode } from 'react';
 import type { HallFriends, HallPrefs, HallTable, Loaded } from '../state/types';
 import type {
   HallActionState,
+  HallCurrentSession,
+  HallEntryControls,
   HallPanel,
   HallPreviewState,
+  HallVisibility,
 } from '../../hall-overlay';
 
 export type { HallFriends, HallPrefs, HallTable, Loaded };
@@ -14,6 +17,9 @@ export type HallStageProps = {
   prefs: HallPrefs;
   preview: HallPreviewState;
   entry: HallActionState;
+  entryControls?: HallEntryControls;
+  currentSession?: HallCurrentSession | null;
+  onLeaveCurrentTable?: () => void;
   roomsStatus: Loaded;
   online: boolean;
   paused: boolean;
@@ -37,7 +43,7 @@ export type HallStageProps = {
   nav: { id: string; label: string }[];
   onNavigate(id: string): void;
   onListView(): void;
-  onSit(roomId: string): void;
+  onSit(roomId: string, disclosed?: HallVisibility): void;
   onWatch(roomId: string): void;
   onOpenProfile(userId: string): void;
   onFriendsWanted(wanted: boolean): void;

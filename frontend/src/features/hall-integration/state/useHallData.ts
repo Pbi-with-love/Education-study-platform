@@ -212,7 +212,7 @@ export const useHallData: UseHallData = ({
   const showPreferences = useCallback((res: HallPreferences) => {
     visibilityRevRef.current = res.visibility.revision;
     lookRevRef.current = res.look.revision;
-    setPrefs({ status: 'ready', visibility: res.visibility.value, look: res.look.appearance });
+    setPrefs({ status: 'ready', visibility: res.visibility.value, visibilityRevision: res.visibility.revision, look: res.look.appearance });
   }, []);
 
   const fetchTables = useCallback(async () => {
@@ -472,9 +472,9 @@ export const useHallData: UseHallData = ({
   );
 
   const saveVisibility = useCallback(
-    async (next: 'public' | 'private'): Promise<void> => {
+    async (next: 'public' | 'private', expectedRevision = visibilityRevRef.current): Promise<void> => {
       await save(() =>
-        updateHallVisibility({ value: next, expectedRevision: visibilityRevRef.current }),
+        updateHallVisibility({ value: next, expectedRevision }),
       );
     },
     [save],

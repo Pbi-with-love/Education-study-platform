@@ -29,6 +29,7 @@ export type {
   HallOverlayProps,
   HallPanel,
   HallPermission,
+  HallEntryControls,
   HallPreviewBanner,
   HallPreviewModel,
   HallPreviewState,
