@@ -9,7 +9,8 @@ import { assertUsable } from './service.ts';
 export type HallPreferenceVersions = {
   capture: (userId: string) => (storedRevision: number) => HallStamp;
   unavailable: (userId: string) => void;
-  committed: (userId: string, storedRevision: number, field: PreferenceChange['field']) => void;
+  /** shown: the stored visibility was public before or after the change, so others can see a difference. */
+  committed: (userId: string, storedRevision: number, field: PreferenceChange['field'], shown: boolean) => void;
 };
 
 export function hallUnavailable() {
@@ -63,12 +64,13 @@ export function createHallPreferences(repo: Pick<AuthRepository, 'transaction'>,
         const row = changePreference(current, change);
         if (row !== current) await client.saveHallPreferences(userId, row);
         const publish = row !== current && change.field === 'appearance' ? await appearanceChanged?.(userId, tx) : undefined;
-      return { row, changed: row !== current, stamp, publish };
+      const shown = current.visibility === 'public' || row.visibility === 'public';
+      return { row, changed: row !== current, shown, stamp, publish };
       }), () => {
         // A failed save or commit leaves the previously verified snapshot unchanged.
         if (!verified) versions.unavailable(userId);
       });
-      if (result.changed) versions.committed(userId, revision(result.row), change.field);
+      if (result.changed) versions.committed(userId, revision(result.row), change.field, result.shown);
       result.publish?.();
       return { ok: true, ...projectPreferences(result.row), stamp: result.stamp(revision(result.row)) };
     },
