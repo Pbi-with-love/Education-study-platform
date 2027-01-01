@@ -20,7 +20,7 @@ import {
   stepCamera,
   stepMovement,
 } from './movement';
-import { pickDrawnSeats } from './drawnSeats';
+import { nearestTableAnchor, pickDrawnSeats } from './drawnSeats';
 import { createHallNavigation } from './navigation';
 import { DEFAULT_HALL_LAYOUT, DEFAULT_LOCAL_AVATAR, HALL_LIGHT } from './sampleLayout';
 import type {
@@ -172,6 +172,7 @@ export async function createHallRuntime(options: CreateHallRuntimeOptions): Prom
   let nearestChangeCb: ((anchorId: string | null) => void) | null = null;
   let currentNearestAnchor: string | null = null;
   let nearestCheckElapsed = 0;
+  let roomAnchors: ReadonlySet<string> | null = null;
   let idleSeconds = 0;
   let idleSkipToggle = false;
   let slowSeconds = 0;
@@ -428,7 +429,10 @@ export async function createHallRuntime(options: CreateHallRuntimeOptions): Prom
       return this.walkToClientPoint(clientX, clientY);
     },
     setTables(tablesMap: Record<string, string | null>) {
-      if (disposed || !places || tablesKey(tablesMap) === paintedTables) return;
+      if (disposed || !places) return;
+      roomAnchors = new Set(Object.keys(tablesMap).filter((id) => tablesMap[id]));
+      checkNearestFn?.();
+      if (tablesKey(tablesMap) === paintedTables) return;
       paintedTables = tablesKey(tablesMap);
       const rev = ++labelRevision;
       const entries = buildLabelEntries(layout.subject, tablesMap, places);
@@ -767,17 +771,7 @@ export async function createHallRuntime(options: CreateHallRuntimeOptions): Prom
 
     const checkNearest = (): void => {
       if (!activePlaces || !activeMovement) return;
-      let bestId: string | null = null;
-      let bestDistSq = 3.5 * 3.5;
-      for (const [anchorId, [tx, ty]] of Object.entries(activePlaces.tables)) {
-        const dx = activeMovement.pos[0] - tx;
-        const dy = activeMovement.pos[1] - ty;
-        const dSq = dx * dx + dy * dy;
-        if (dSq <= bestDistSq) {
-          bestDistSq = dSq;
-          bestId = anchorId;
-        }
-      }
+      const bestId = nearestTableAnchor(activePlaces.tables, activeMovement.pos, roomAnchors, 3.5);
       if (bestId !== currentNearestAnchor) {
         currentNearestAnchor = bestId;
         nearestChangeCb?.(bestId);

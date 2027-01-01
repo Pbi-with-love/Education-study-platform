@@ -668,7 +668,7 @@ export function SkinThumbnail({
       viewBox="0 0 96 108"
       className="h-24 w-full"
       style={{ backgroundColor: STAGE_BG }}
-      preserveAspectRatio="xMidYMid slice"
+      preserveAspectRatio="xMidYMid meet"
       aria-hidden="true"
     >
       <rect width="96" height="108" fill={STAGE_BG} />
@@ -733,7 +733,7 @@ export function HairThumbnail({
       viewBox="0 0 96 96"
       className="h-24 w-full"
       style={{ backgroundColor: STAGE_BG }}
-      preserveAspectRatio="xMidYMid slice"
+      preserveAspectRatio="xMidYMid meet"
       aria-hidden="true"
     >
       <defs>

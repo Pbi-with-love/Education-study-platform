@@ -16,3 +16,23 @@ export function pickDrawnSeats(
     .sort((a, b) => a.distance - b.distance);
   return new Set(ranked.slice(0, max).map((seat) => seat.key));
 }
+
+/** The nearest table within reach that has a room. `withRoom` null: not told yet, so any table. */
+export function nearestTableAnchor(
+  tables: Readonly<Record<string, readonly [number, number]>>,
+  pos: readonly [number, number],
+  withRoom: ReadonlySet<string> | null,
+  radius: number,
+): string | null {
+  let best: string | null = null;
+  let bestSq = radius * radius;
+  for (const [anchorId, [x, y]] of Object.entries(tables)) {
+    if (withRoom && !withRoom.has(anchorId)) continue;
+    const sq = (pos[0] - x) ** 2 + (pos[1] - y) ** 2;
+    if (sq <= bestSq) {
+      bestSq = sq;
+      best = anchorId;
+    }
+  }
+  return best;
+}

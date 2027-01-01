@@ -271,14 +271,16 @@ const Explore: React.FC<ExploreProps> = ({
   const allTopics = allTopicsQuery.data?.topics ?? [];
   const onFilterChange = (change: RoomFilters) =>
     setFilters({ ...filters, ...change, page: undefined });
-  const rejoinCard = showRejoin ? (
-    <RejoinCard
-      room={lastSession}
-      isJoining={isRejoining}
-      errorMessage={rejoinFailed ? rejoin?.errorMessage : undefined}
-      onRejoin={(room) => void handleRejoin(room)}
-    />
-  ) : null;
+  const rejoinCard = (compact: boolean) =>
+    showRejoin ? (
+      <RejoinCard
+        room={lastSession}
+        compact={compact}
+        isJoining={isRejoining}
+        errorMessage={rejoinFailed ? rejoin?.errorMessage : undefined}
+        onRejoin={(room) => void handleRejoin(room)}
+      />
+    ) : null;
 
   const trending = (
     <TrendingTopicsSection
@@ -310,7 +312,7 @@ const Explore: React.FC<ExploreProps> = ({
       )}
 
       <div className="space-y-3 sm:space-y-8 md:space-y-12">
-        {rejoinCard}
+        {rejoinCard(false)}
 
         {showOnboardingCard && (
           <OnboardingCard
@@ -455,7 +457,7 @@ const Explore: React.FC<ExploreProps> = ({
                 />
               ),
               notifications: <NotificationBell />,
-              rejoin: rejoinCard,
+              rejoin: showRejoin ? rejoinCard(true) : null,
             }}
             nav={hall.nav}
             onNavigate={hall.onNavigate}

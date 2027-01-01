@@ -684,7 +684,11 @@ export const HallOverlay: React.FC<HallOverlayProps> = ({
               paddingLeft: 'max(0.75rem, env(safe-area-inset-left))',
               paddingRight: 'max(0.75rem, env(safe-area-inset-right))',
             }}
-            className="pointer-events-none absolute inset-x-0 top-0 z-20 md:p-6 flex flex-col gap-2 @container"
+            className={cn(
+              'pointer-events-none absolute inset-x-0 top-0 z-20 md:p-6 flex flex-col gap-2 @container',
+              // Not while the search list is open: it hangs below this box and must not be clipped.
+              !isDesktop && !searchDropdownOpen && 'max-h-[calc(100%_-_7rem)] overflow-y-auto',
+            )}
           >
             {isDesktop ? (
               <div className="grid grid-cols-[1fr_minmax(320px,440px)_1fr] items-start gap-4">
@@ -966,7 +970,7 @@ export const HallOverlay: React.FC<HallOverlayProps> = ({
                     onClick={() => onViewChange('list')}
                   >
                     <List className="size-4" aria-hidden="true" />
-                    <span className="@max-[18rem]:sr-only">List view</span>
+                    <span>List view</span>
                   </Button>
                 </div>
 
@@ -979,15 +983,15 @@ export const HallOverlay: React.FC<HallOverlayProps> = ({
 
           {/* Bottom HUD */}
           {isDesktop ? (
-            <div data-hall-bottom-hud="true" className="pointer-events-none absolute inset-x-0 bottom-0 z-20 p-6 flex flex-wrap items-end justify-between gap-4 xl:grid xl:grid-cols-[minmax(19rem,1fr)_auto_minmax(min-content,1fr)] xl:items-end">
+            <div data-hall-bottom-hud="true" className="pointer-events-none absolute inset-x-0 bottom-0 z-20 p-6 flex flex-wrap items-end justify-between gap-4 xl:grid xl:grid-cols-[minmax(22rem,1fr)_auto_minmax(min-content,1fr)] xl:items-end">
               {rejoinSlot ? (
-                <div className="pointer-events-auto xl:justify-self-start min-w-[min(19rem,100%)] max-w-[19rem]">
+                <div className="pointer-events-auto xl:justify-self-start min-w-[min(22rem,100%)] max-w-[22rem]">
                   {rejoinSlot}
                 </div>
               ) : quietCard ? (
-                <div className="xl:justify-self-start min-w-[min(19rem,100%)] max-w-[19rem]">{quietCard}</div>
+                <div className="xl:justify-self-start min-w-[min(22rem,100%)] max-w-[22rem]">{quietCard}</div>
               ) : (
-                <div className="pointer-events-auto xl:justify-self-start min-w-[min(19rem,100%)] max-w-[19rem] rounded-2xl border border-line bg-surface-1 px-4 py-3 text-sm">
+                <div className="pointer-events-auto xl:justify-self-start min-w-[min(22rem,100%)] max-w-[22rem] rounded-2xl border border-line bg-surface-1 px-4 py-3 text-sm">
                   <div className="flex items-center gap-2 font-bold text-fg">
                     <MapPin className="size-4 text-fg-muted shrink-0" aria-hidden="true" />
                     <span>Reading Hall</span>
@@ -1016,6 +1020,10 @@ export const HallOverlay: React.FC<HallOverlayProps> = ({
                   <kbd className="rounded-lg border border-line bg-surface-2 px-2 py-1 text-fg">S</kbd>
                   <kbd className="rounded-lg border border-line bg-surface-2 px-2 py-1 text-fg">D</kbd>
                   <span>Move</span>
+                </span>
+                <span className="inline-flex items-center gap-1">
+                  <kbd className="rounded-lg border border-line bg-surface-2 px-2 py-1 text-fg">Click</kbd>
+                  <span>Walk there</span>
                 </span>
                 <span className="hidden lg:inline-flex items-center gap-1">
                   <kbd className="rounded-lg border border-line bg-surface-2 px-2 py-1 text-fg">Shift</kbd>

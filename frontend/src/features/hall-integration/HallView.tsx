@@ -80,11 +80,16 @@ export function HallView({
     if (enteringRef.current) return;
     enteringRef.current = true;
     setEntry({ status: 'pending', intent: watching ? 'watch' : 'sit', roomId });
-    const entered = await onEnter(roomId, slugOf(roomId), watching);
-    enteringRef.current = false;
-    if (entered) return;
-    setEntry({ status: 'error', roomId });
-    data.retry(); // the Preview may show why
+    let entered = false;
+    try {
+      entered = await onEnter(roomId, slugOf(roomId), watching);
+    } finally {
+      enteringRef.current = false;
+      if (!entered) {
+        setEntry({ status: 'error', roomId });
+        data.retry(); // the Preview may show why
+      }
+    }
   }
 
   // The room page helps where the hall cannot let you in, except when the table is only full.
