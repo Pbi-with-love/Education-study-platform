@@ -802,16 +802,17 @@ const PreviewPanelBody: React.FC<PreviewPanelBodyProps> = ({
             ))}
           </div>
           <p className="text-sm text-fg-muted">
-            Public lets any eligible signed-in learner find your name at a public table in the hall.
-            Private hides your name from hall visitors.
+            Public: at public tables, any eligible signed-in learner sees your name on your seat in the hall,
+            and friends who follow you back see which table you are at. Private: the hall shows an unnamed
+            seat, and friends do not see your table. You can change this later under Friends.
           </p>
         </fieldset>
       )}
       <p className="text-sm text-fg-muted">
         {entryControls?.savingFailed && 'Hall visibility is unconfirmed. An unset choice keeps your name private in the hall. '}
         {entryControls?.visibility === 'public' && !entryControls.choice
-          && 'Eligible signed-in learners can find your name at a public table in the hall. '}
-        People studying in the room can see your name when you sit. Mic and camera start off.
+          && 'Eligible signed-in learners and your friends can find you at a public table in the hall. '}
+        Everyone in the room, including silent watchers, can see your name when you sit. Mic and camera start off.
       </p>
 
       {!online && (

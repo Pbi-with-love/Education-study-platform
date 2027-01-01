@@ -334,7 +334,7 @@ export function createRoomConnection(options: RoomConnectionOptions): RoomConnec
 
   function emitJoinOnConnect() {
     if (!active || leaving || !socket) return;
-    const myAttempt = ++attemptId;
+    const myAttempt = attemptId;
     const params = getJoinParams();
     const requestId = hasBeenLive ? undefined : admission?.requestId;
     sentInitialJoin = true;

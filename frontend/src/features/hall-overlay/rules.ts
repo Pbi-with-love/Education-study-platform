@@ -258,7 +258,7 @@ function resolveReadyBanner(
       && (actionState.code === 'ALREADY_SEATED' || actionState.code === 'INVALID_STATE'))) {
     return {
       tone: 'info',
-      message: 'Leave your current table or Watch visit in the other tab before entering here.',
+      message: 'Leave your current table or Watch visit before entering here. It may be open in another tab.',
       offerOtherTables: false,
       offerLeave: false,
     };
