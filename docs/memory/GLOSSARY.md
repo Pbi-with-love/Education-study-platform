@@ -125,5 +125,5 @@ One term per line: `Term` — meaning. Same names in specs, tests and code.
 - `Watch` — ordinary silent attendance (lurker), counted publicly, named only to the current host, optional receive-only call.
 - `Media grant` — server authorization for one account, room session, role and connected tab. A `mediaEpoch` identifies the generation of that session's media room.
 - `Hall` — one 3D space with a fixed set of tables; today only `library` (spec 092).
-- `Anchor` — a fixed place for a table in a hall, `T1` to `T8`. `Placement` — which room holds which anchor (`hall_table_placements`, spec 092).
+- `Anchor` — a fixed place for a table in a hall, `L1` to `L10` (spec 095; `T1` to `T8` before). `Placement` — which room holds which anchor (`hall_table_placements`, spec 092).
 - `Idle room` — a public room without a confirmed stay in the last 7 days and older than 7 days; gives its table to an active room that waits (spec 092).
