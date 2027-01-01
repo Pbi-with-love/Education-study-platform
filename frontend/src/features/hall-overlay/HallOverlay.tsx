@@ -4,6 +4,8 @@ import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
 import { Label } from '../../components/ui/label';
 import { cn } from '../../lib/utils';
+import { SeatOverflow } from '../hall/SeatOverflow';
+import { DRAWN_CHAIRS, overflowSeats, seatIndex } from '../hall/seatIndex';
 import { HallListView } from './HallListView';
 import { HallPanels } from './HallPanels';
 import {
@@ -47,9 +49,10 @@ function formatTagPeople(
 ): string | null {
   if (seats === undefined) return null;
   if (seats === null) return 'Updating…';
-  if (seats.length === 0) return null;
-  const named = seats.map((s) => s.name).filter((n): n is string => Boolean(n && n.trim()));
-  const unnamedCount = seats.length - named.length;
+  const chairs = seats.filter((seat) => seatIndex(seat.seatId) < DRAWN_CHAIRS);
+  if (chairs.length === 0) return null;
+  const named = chairs.map((s) => s.name).filter((n): n is string => Boolean(n && n.trim()));
+  const unnamedCount = chairs.length - named.length;
   if (named.length === 0) {
     return `${unnamedCount} ${unnamedCount === 1 ? 'person' : 'people'}`;
   }
@@ -63,6 +66,7 @@ type PanelTrigger = HTMLElement | 'preview' | 'view';
 
 export const HallOverlay: React.FC<HallOverlayProps> = ({
   view,
+  canSwitchToHall = true,
   layout,
   sceneSlot,
   movementSlot,
@@ -508,6 +512,13 @@ export const HallOverlay: React.FC<HallOverlayProps> = ({
   );
 
   const tagPeopleLine = formatTagPeople(selectedTableSeats);
+  const previewLocked = preview.status === 'ready'
+    ? !preview.data.previewEnabled
+    : preview.status === 'unavailable' && preview.retryable === false;
+  const tagOverflow = previewLocked && preview.roomId === selectedRoomId ? 0 : overflowSeats(selectedTableSeats);
+  const previewOverflow = preview.status === 'ready' && !previewLocked
+    ? overflowSeats(dedupedTables.find((table) => table.roomId === preview.roomId)?.seats)
+    : 0;
 
   const hideBottomForSoftKeyboard = !isDesktop && searchInputFocused;
 
@@ -545,7 +556,7 @@ export const HallOverlay: React.FC<HallOverlayProps> = ({
           onTableQueryChange={setTableQuery}
           onSubjectFilterChange={setSubjectFilter}
           onClearFilters={handleClearTableFilters}
-          onSwitchToHall={() => onViewChange('hall')}
+          onSwitchToHall={canSwitchToHall ? () => onViewChange('hall') : undefined}
           onQuickStudy={onQuickStudy}
           onOpenFriends={(trigger) => openPanel('friends', trigger)}
           onPreviewTable={(roomId, trigger) => handlePreviewRequest(roomId, trigger)}
@@ -625,6 +636,7 @@ export const HallOverlay: React.FC<HallOverlayProps> = ({
                 <p className="mt-1 text-sm text-fg-muted tabular-nums group-data-[compact=true]:hidden">
                   {formatOccupancy(selectedTable.onlineCount, selectedTable.maxCapacity)}
                 </p>
+                <SeatOverflow count={tagOverflow} />
                 {tagPeopleLine && (
                   <p className="mt-1 text-sm text-fg-muted break-words group-data-[compact=true]:hidden">
                     {tagPeopleLine}
@@ -1107,6 +1119,7 @@ export const HallOverlay: React.FC<HallOverlayProps> = ({
         isDesktop={isDesktop}
         preview={preview}
         previewModel={previewModel}
+        previewOverflow={previewOverflow}
         actionState={actionState}
         entryControls={entryControls}
         currentSession={currentSession}

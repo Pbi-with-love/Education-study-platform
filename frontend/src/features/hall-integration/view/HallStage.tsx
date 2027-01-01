@@ -8,7 +8,6 @@ import {
   type HallAvatarAppearance,
   type HallFrameProjection,
   type HallPhase,
-  type HallSampleLayout,
   type HallSceneController,
   type HallSeatedPerson,
 } from '../../hall';
@@ -18,20 +17,11 @@ import {
   type HallSearchScope,
   type HallTableItem,
 } from '../../hall-overlay';
+import { DRAWN_CHAIRS, seatIndex } from '../../hall/seatIndex';
 import { placeTag, type Box } from './placeTag';
 import type { HallStageProps, HallTable } from './types';
 
 const JOYSTICK_RADIUS_PX = 32;
-const BLANK_HALL_LAYOUT: HallSampleLayout = {
-  subject: 'Reading Hall',
-  tables: {},
-  spawn: [-0.1, -6.3, 180],
-  views: {
-    hero: { eye: [0.28, -10.62, 1.9], look: [-0.58, 2.0, 0.6], fov: 45 },
-    heroPhone: { eye: [0.28, -10.62, 2.05], look: [-1.3, 0.0, 0.75], fov: 62 },
-  },
-};
-
 function mapRoomStateToPhase(state: HallTable['state']): HallTableItem['phase'] {
   switch (state) {
     case 'focusing':
@@ -67,6 +57,7 @@ function toHallAvatar(look: HallStageProps['prefs']['look']): HallAvatarAppearan
 
 export const HallStage: React.FC<HallStageProps> = ({
   tables,
+  listOnly = false,
   friends,
   prefs,
   preview,
@@ -273,8 +264,8 @@ export const HallStage: React.FC<HallStageProps> = ({
     for (const table of tables) {
       if (!table.anchorId || !table.seats) continue;
       for (const seat of table.seats) {
-        const chair = Math.max(0, Number.parseInt(seat.seatId.slice(1), 10) - 1);
-        if (Number.isFinite(chair)) {
+        const chair = seatIndex(seat.seatId);
+        if (chair >= 0 && chair < DRAWN_CHAIRS) {
           seated.push({ anchorId: table.anchorId, chair });
         }
       }
@@ -552,6 +543,7 @@ export const HallStage: React.FC<HallStageProps> = ({
         matches: t.matches,
         hostName: t.hostName,
         visibility: 'public',
+        seats: t.seats,
         anchor: t.anchorId ? { xPct: 50, yPct: 50 } : undefined,
       })),
     [tables],
@@ -725,14 +717,14 @@ export const HallStage: React.FC<HallStageProps> = ({
   );
 
   return (
-    <div ref={containerRef} className="relative h-full w-full overflow-hidden bg-surface">
+    <div ref={containerRef} className={`relative h-full w-full bg-surface ${listOnly ? 'overflow-auto' : 'overflow-hidden'}`}>
       <HallOverlay
-        view="hall"
+        view={listOnly ? 'list' : 'hall'}
+        canSwitchToHall={!listOnly}
         stageRef={stageRegionRef}
         sceneSlot={
-          <HallScene
+          !listOnly && <HallScene
             key={sceneRetryKey}
-            layout={BLANK_HALL_LAYOUT}
             avatar={initialLookRef.current}
             reducedMotion={motionReduced}
             hideControls

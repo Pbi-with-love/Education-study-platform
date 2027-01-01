@@ -13,6 +13,7 @@ export type { HallFriends, HallPrefs, HallTable, Loaded };
 
 export type HallStageProps = {
   tables: HallTable[];
+  listOnly?: boolean;
   friends: HallFriends;
   prefs: HallPrefs;
   preview: HallPreviewState;

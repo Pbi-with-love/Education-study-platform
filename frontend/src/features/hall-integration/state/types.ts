@@ -25,6 +25,7 @@ export type UseHallData = (input: {
   active: boolean; userId: string; openRoomId: string | null; friendsWanted: boolean; // not active: no request, no sync
   results: Room[]; firstPage: Room[];                      // current results; first unfiltered page
 }) => {
+  listOnly: boolean;
   tables: HallTable[]; friends: HallFriends; prefs: HallPrefs; preview: HallPreviewState; retry(): void;
   saveLook(next: EditorLook): Promise<AvatarAppearance>; saveVisibility(next: 'public' | 'private', expectedRevision?: number): Promise<void>;
 };
