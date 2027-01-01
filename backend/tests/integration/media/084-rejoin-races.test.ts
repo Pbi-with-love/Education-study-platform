@@ -167,19 +167,18 @@ test('first simultaneous callers share one board and credentials never hold up a
   const otherTab = await connect(otherOwner.token);
   expect(await send(otherTab, 'room:join', { roomId: other.id })).toMatchObject({ ok: true });
   const held = holdCredentials('main', 1);
-  const joining = join(host, roomId);
-  const joiningGuest = join(guest, roomId);
-  let second: MediaJoin;
+  const joins = [join(host, roomId), join(guest, roomId)];
+  // Either socket can reach the credential hold first.
+  const unblocked = Promise.race(joins);
   try {
-    await Promise.race([held.entered, joining.then(() => { throw Error('First caller did not reach provider'); })]);
-    const [guestAck, otherAck] = await Promise.all([joiningGuest, join(otherTab, other.id)]);
-    second = credential(guestAck);
-    expect(target(credential(otherAck)).room).not.toBe(target(second).room);
+    await Promise.race([held.entered, unblocked.then(() => { throw Error('Neither caller reached the credential hold'); })]);
+    const [unblockedAck, otherAck] = await Promise.all([unblocked, join(otherTab, other.id)]);
+    expect(target(credential(otherAck)).room).not.toBe(target(credential(unblockedAck)).room);
   } finally {
     held.release();
-    await Promise.all([joining, joiningGuest]);
+    await Promise.allSettled(joins);
   }
-  const first = credential(await joining);
+  const [first, second] = (await Promise.all(joins)).map(credential);
   expect(first.mediaEpoch).toBe(second.mediaEpoch);
   expect(target(first).room).toBe(target(second).room);
   expect(target(first.screen!).room).toBe(target(second.screen!).room);

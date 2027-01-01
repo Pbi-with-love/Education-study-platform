@@ -1,6 +1,7 @@
-import { act } from '@testing-library/react';
+import { act, waitFor } from '@testing-library/react';
 import type { Notification, NotificationType } from '@nexus/contracts';
-import type { FakeSocket } from './fake-socket';
+import { expect } from 'vitest';
+import type { FakeSocket, FakeSocketPool } from './fake-socket';
 
 export const defaultNotificationSettings: Record<NotificationType, boolean> = {
   mention: true,
@@ -44,6 +45,15 @@ export function makeNotification(overrides: Partial<Notification> = {}): Notific
     noteId: overrides.noteId ?? null,
     boardQuestionId: overrides.boardQuestionId ?? null,
   };
+}
+
+export function waitForNotificationSocket(pool: FakeSocketPool): Promise<FakeSocket> {
+  return waitFor(() => {
+    const socket = pool.live;
+    expect(socket.connected).toBe(true);
+    expect(socket.listenerCount('notification:new')).toBeGreaterThan(0);
+    return socket;
+  });
 }
 
 export async function emitNotificationNew(

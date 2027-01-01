@@ -23,7 +23,7 @@ import {
 } from '../helpers/app';
 import { enterThroughPreview } from '../helpers/entry';
 import { mockMedia } from '../helpers/media';
-import { emitNotificationNew, makeNotification } from '../helpers/notifications';
+import { emitNotificationNew, makeNotification, waitForNotificationSocket } from '../helpers/notifications';
 
 const ROOM = { id: 'room-1', slug: 'dsa-graph-sprint', title: 'DSA Graph Sprint' };
 const GROUP = { id: 'group-1', name: 'Graph Crew', icon: 'book' as const, color: 'teal' as const };
@@ -102,6 +102,7 @@ describe('Notification toasts and privacy (Spec 040)', () => {
 
     renderAt('/explore');
     expect(await screen.findByText('Explore the Network')).toBeInTheDocument();
+    const liveSocket = await waitForNotificationSocket(pool);
 
     const cases = [
       {
@@ -153,7 +154,7 @@ describe('Notification toasts and privacy (Spec 040)', () => {
         expect(screen.queryByRole('button', { name: 'Open' })).not.toBeInTheDocument(),
       );
       unread += 1;
-      await emitNotificationNew(pool.live, item.notification, unread);
+      await emitNotificationNew(liveSocket, item.notification, unread);
       const toastText = await screen.findByText(item.text);
       const toastCard = toastText.closest('div')!;
       expect(within(toastCard).getByRole('button', { name: 'Open' })).toBeInTheDocument();
@@ -175,7 +176,7 @@ describe('Notification toasts and privacy (Spec 040)', () => {
 
     // On target page & visible -> no toast
     await emitNotificationNew(
-      pool.live,
+      await waitForNotificationSocket(pool),
       makeNotification({ id: 'same-visible', type: 'mention', actor: ACTOR, room: ROOM }),
       1,
     );
@@ -224,7 +225,7 @@ describe('Notification toasts and privacy (Spec 040)', () => {
     await sendTimer(pool.room, runningTimer('focus'));
 
     await emitNotificationNew(
-      pool.live,
+      await waitForNotificationSocket(pool),
       makeNotification({
         id: 'focus-held',
         type: 'group_invited',
@@ -272,9 +273,10 @@ describe('Notification toasts and privacy (Spec 040)', () => {
         unread: 2,
       },
     });
-    pool.live.connected = false;
-    pool.live.trigger('disconnect', 'transport close');
-    pool.live.connect();
+    const liveSocket = await waitForNotificationSocket(pool);
+    liveSocket.connected = false;
+    liveSocket.trigger('disconnect', 'transport close');
+    liveSocket.connect();
     expect(await screen.findByRole('button', { name: 'Notifications, 2 unread' })).toBeInTheDocument();
     expect(customSpy).not.toHaveBeenCalled();
   });
@@ -286,7 +288,7 @@ describe('Notification toasts and privacy (Spec 040)', () => {
     renderAt('/explore');
     await screen.findByText('Explore the Network');
     await emitNotificationNew(
-      pool.live,
+      await waitForNotificationSocket(pool),
       makeNotification({
         id: 'priv-unknown',
         type: 'future_unknown_type' as NotificationType,
@@ -305,7 +307,7 @@ describe('Notification toasts and privacy (Spec 040)', () => {
     renderAt('/explore');
     await screen.findByText('Explore the Network');
     await emitNotificationNew(
-      pool.live,
+      await waitForNotificationSocket(pool),
       makeNotification({
         id: 'priv-answered',
         type: 'question_answered',

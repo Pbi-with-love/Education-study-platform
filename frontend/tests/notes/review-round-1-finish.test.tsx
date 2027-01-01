@@ -23,6 +23,7 @@ import { mockMedia } from "../helpers/media";
 import {
   emitNotificationNew,
   makeNotification,
+  waitForNotificationSocket,
 } from "../helpers/notifications";
 
 const person = (u: typeof fixtureUser) => ({
@@ -255,7 +256,7 @@ describe("A6 and A8: live request and focus after No / Take back", () => {
     renderAt("/notes?tab=about-me");
     await screen.findByText("Nobody asked to make your words public.");
     await emitNotificationNew(
-      pool.live,
+      await waitForNotificationSocket(pool),
       makeNotification({ type: "note_public_asked", noteId: "a1" }),
       1,
     );

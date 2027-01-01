@@ -1,5 +1,5 @@
 import React, { StrictMode } from 'react';
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createFakeSocket } from '../helpers/fake-socket';
@@ -260,6 +260,7 @@ describe('app/routing', () => {
       await user.click(screen.getAllByRole('button', { name: /Dashboard/i })[0]);
       expect(screen.queryByText(/Welcome back, Alex Rivera/)).not.toBeInTheDocument();
 
+      await waitFor(() => expect(resolveUser2Profile).toBeTypeOf('function'));
       resolveUser2Profile({
         status: 200,
         body: {
