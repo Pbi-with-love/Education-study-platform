@@ -46,6 +46,7 @@ export function createHall(epoch: string, now: () => number) {
   function subscribe(socket: RoomSocket, scopes: HallScope[]): HallSyncResult {
     if (!socket.connected || socket.data.revoked) throw new AppError('UNAUTHENTICATED');
     const userId = socket.data.user.id;
+    const hadTables = subscriptions.get(userId)?.get(socket)?.has('tables');
     if (scopes.length === 0) remove(socket);
     else {
       const tabs = subscriptions.get(userId) ?? new Map();
@@ -53,6 +54,9 @@ export function createHall(epoch: string, now: () => number) {
       subscriptions.set(userId, tabs);
     }
     const revisions = views(userId);
+    // The watermark below makes a pending flush skip this tab, so send what it still owes now.
+    if (hadTables && scopes.includes('tables') && revisions.tables > (tableWatermarks.get(socket) ?? 0))
+      socket.emit('hall:invalidate', { epoch, scope: 'tables', revision: revisions.tables });
     tableWatermarks.set(socket, revisions.tables);
     return { epoch, revisions: { ...revisions, preferences: preferences.get(userId)?.known ?? 0 } };
   }
