@@ -132,6 +132,12 @@ export const HallStage: React.FC<HallStageProps> = ({
       window.matchMedia('(prefers-reduced-motion: reduce)').matches,
   );
   const motionReduced = motionChoice ?? (reducedMotion || systemReduced);
+  const motionReducedRef = React.useRef(motionReduced);
+  motionReducedRef.current = motionReduced;
+  // The room of the table being walked to.
+  const [walkRoomId, setWalkRoomId] = React.useState<string | null>(null);
+  const walkRoomIdRef = React.useRef(walkRoomId);
+  walkRoomIdRef.current = walkRoomId;
 
   const [controllerReady, setControllerReady] = React.useState(false);
   const [scenePhase, setScenePhase] = React.useState<HallPhase>('loading');
@@ -232,6 +238,20 @@ export const HallStage: React.FC<HallStageProps> = ({
     }
   }, [paused, isTabHidden, panel, isCompact, controllerReady]);
 
+  // Escape, another panel or a hidden hall ends a walk to a table.
+  React.useEffect(() => {
+    if (!walkRoomId) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') controllerRef.current?.clearInput(true);
+    };
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+  }, [walkRoomId]);
+
+  React.useEffect(() => {
+    if ((panel !== null || paused) && walkRoomIdRef.current) controllerRef.current?.clearInput(true);
+  }, [panel, paused]);
+
   // Sync table plates in place.
   React.useEffect(() => {
     const ctrl = controllerRef.current;
@@ -286,12 +306,14 @@ export const HallStage: React.FC<HallStageProps> = ({
   }, [tables, nearestAnchorId]);
 
   const activeTagTable = React.useMemo(() => {
+    const walkedTo = walkRoomId && tables.find((t) => t.roomId === walkRoomId && t.anchorId !== null);
+    if (walkedTo) return walkedTo;
     if (openRoomId) {
       const openPlaced = tables.find((t) => t.roomId === openRoomId && t.anchorId !== null);
       if (openPlaced) return openPlaced;
     }
     return nearestTable;
-  }, [openRoomId, tables, nearestTable]);
+  }, [walkRoomId, openRoomId, tables, nearestTable]);
 
   const hasFilters = React.useMemo(
     () => tableSearch.trim() !== '' || tables.some((t) => !t.matches),
@@ -433,12 +455,30 @@ export const HallStage: React.FC<HallStageProps> = ({
     (ctrl: HallSceneController | null) => {
       controllerRef.current = ctrl;
       setControllerReady(Boolean(ctrl));
+      setWalkRoomId(null);
       if (!ctrl) return;
       ctrl.onTablePick((anchorId) => {
+        // Another table ends the walk, with or without a room of its own.
+        if (walkRoomIdRef.current) ctrl.clearInput(true);
         const hit = tablesRef.current.find((t) => t.anchorId === anchorId);
-        if (hit) {
+        if (!hit) return;
+        const open = () => {
           openRef.current.onOpenRoom(hit.roomId);
           openRef.current.onPanel('preview');
+        };
+        const walking =
+          !motionReducedRef.current &&
+          ctrl.walkToTable?.(anchorId, (arrived) => {
+            walkRoomIdRef.current = null;
+            setWalkRoomId(null);
+            const stillThere = tablesRef.current.some((t) => t.roomId === hit.roomId && t.anchorId === anchorId);
+            if (arrived && stillThere) open();
+          });
+        if (walking) {
+          walkRoomIdRef.current = hit.roomId;
+          setWalkRoomId(hit.roomId);
+        } else {
+          open();
         }
       });
       ctrl.onNearestChange((anchorId) => {
