@@ -28,6 +28,7 @@ import {
   emitNotificationNew,
   emitNotificationRead,
   makeNotification,
+  waitForNotificationSocket,
 } from '../helpers/notifications';
 
 const ROOM = { id: 'room-1', slug: 'dsa-graph-sprint', title: 'DSA Graph Sprint' };
@@ -156,7 +157,7 @@ describe('Spec 040 leftovers: texts, races, chunking, toasts, and user switch', 
     expect(await screen.findByRole('button', { name: 'Notifications, 3 unread' })).toBeInTheDocument();
 
     // notification:read with a number above 0 updates the bell count
-    await emitNotificationRead(pool.live, 2);
+    await emitNotificationRead(await waitForNotificationSocket(pool), 2);
     expect(await screen.findByRole('button', { name: 'Notifications, 2 unread' })).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Notifications, 2 unread' }));
@@ -241,6 +242,7 @@ describe('Spec 040 leftovers: texts, races, chunking, toasts, and user switch', 
     const bell = await screen.findByRole('button', { name: 'Notifications, 2 unread' });
     await user.click(bell);
     const dialog = await screen.findByRole('dialog', { name: 'Notifications' });
+    await waitFor(() => expect(resolveRead).toBeTypeOf('function'));
 
     // Mark-as-read is in flight; click Load more -> must wait for mark-as-read before requesting page 2
     await user.click(within(dialog).getByRole('button', { name: 'Load more' }));
@@ -345,7 +347,7 @@ describe('Spec 040 leftovers: texts, races, chunking, toasts, and user switch', 
     const viewGroups = renderAt('/groups');
     await screen.findByRole('button', { name: 'Notifications' });
     await emitNotificationNew(
-      pool.live,
+      await waitForNotificationSocket(pool),
       makeNotification({ id: 'on-groups', type: 'group_invited', actor: ACTOR, room: null, group: GROUP }),
       1,
     );
@@ -357,7 +359,7 @@ describe('Spec 040 leftovers: texts, races, chunking, toasts, and user switch', 
     const viewGroupDetail = renderAt('/groups/group-1');
     await screen.findByRole('button', { name: 'Notifications' });
     await emitNotificationNew(
-      pool.live,
+      await waitForNotificationSocket(pool),
       makeNotification({ id: 'on-group-1', type: 'mention', actor: ACTOR, room: null, group: GROUP }),
       1,
     );
@@ -369,7 +371,7 @@ describe('Spec 040 leftovers: texts, races, chunking, toasts, and user switch', 
     const viewExplore = renderAt('/explore');
     await screen.findByText('Explore the Network');
     await emitNotificationNew(
-      pool.live,
+      await waitForNotificationSocket(pool),
       makeNotification({ id: 'dismiss-me', type: 'mention', actor: ACTOR, room: ROOM }),
       1,
     );
@@ -392,7 +394,7 @@ describe('Spec 040 leftovers: texts, races, chunking, toasts, and user switch', 
     await sendTimer(pool.room, runningTimer('focus'));
 
     await emitNotificationNew(
-      pool.live,
+      await waitForNotificationSocket(pool),
       makeNotification({
         id: 'focus-read-later',
         type: 'group_invited',
@@ -428,7 +430,7 @@ describe('Spec 040 leftovers: texts, races, chunking, toasts, and user switch', 
 
     // Live toast arrives for user 1
     await emitNotificationNew(
-      pool.live,
+      await waitForNotificationSocket(pool),
       makeNotification({
         id: 'u1-live',
         type: 'group_invited',

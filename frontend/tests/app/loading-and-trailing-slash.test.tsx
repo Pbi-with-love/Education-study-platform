@@ -1,6 +1,6 @@
 import React from 'react';
 import { MemoryRouter } from 'react-router';
-import { render as rtlRender, screen } from '@testing-library/react';
+import { act, render as rtlRender, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createFakeSocket } from '../helpers/fake-socket';
 
@@ -70,10 +70,9 @@ describe('app/loading-and-trailing-slash', () => {
         }),
     );
 
-    render(<Dashboard currentUser={fixtureUser} />);
-
     // Let the fast queries (achievements, profile, skill-tree) settle while metrics is pending
-    await new Promise((r) => setTimeout(r, 20));
+    await act(async () => { render(<Dashboard currentUser={fixtureUser} />); });
+    await waitFor(() => expect(resolveMetrics).toBeTypeOf('function'));
     expect(screen.queryByText('0 min')).not.toBeInTheDocument();
     expect(screen.queryByText('6 h')).not.toBeInTheDocument();
 
@@ -94,10 +93,9 @@ describe('app/loading-and-trailing-slash', () => {
         }),
     );
 
-    render(<Explore />);
-
     // Let topics and knowledge-feed settle while rooms is still pending
-    await new Promise((r) => setTimeout(r, 20));
+    await act(async () => { render(<Explore />); });
+    await waitFor(() => expect(resolveRooms).toBeTypeOf('function'));
     expect(screen.queryByText('Explore the Network')).not.toBeInTheDocument();
 
     resolveRooms({ status: 200, body: fixtureLobby });
@@ -117,10 +115,9 @@ describe('app/loading-and-trailing-slash', () => {
         }),
     );
 
-    render(<Profile currentUser={fixtureUser} />, { wrapper: MemoryRouter });
-
     // Let skills, achievements, feed settle while profile is still pending
-    await new Promise((r) => setTimeout(r, 20));
+    await act(async () => { render(<Profile currentUser={fixtureUser} />, { wrapper: MemoryRouter }); });
+    await waitFor(() => expect(resolveProfile).toBeTypeOf('function'));
     expect(screen.queryByRole('button', { name: /Edit Neural Profile/i })).not.toBeInTheDocument();
 
     resolveProfile({ status: 200, body: fixtureUserProfile });

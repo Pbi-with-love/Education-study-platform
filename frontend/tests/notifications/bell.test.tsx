@@ -16,6 +16,7 @@ import {
   emitNotificationNew,
   emitNotificationRead,
   makeNotification,
+  waitForNotificationSocket,
 } from '../helpers/notifications';
 
 const ROOM = { id: 'room-1', slug: 'dsa-graph-sprint', title: 'DSA Graph Sprint' };
@@ -118,6 +119,7 @@ describe('NotificationBell and list panel (Spec 040)', () => {
 
     renderAt('/explore');
     const bell = await screen.findByRole('button', { name: 'Notifications' });
+    await waitFor(() => expect(resolveLoad).toBeTypeOf('function'));
     expect(bell.textContent?.trim()).toBe('');
 
     // Reject with 500
@@ -245,13 +247,17 @@ describe('NotificationBell and list panel (Spec 040)', () => {
 
     renderAt('/explore');
     const bell = await screen.findByRole('button', { name: 'Notifications' });
+    const liveSocket = await waitForNotificationSocket(pool);
+    await waitFor(() =>
+      expect(stub.calls.some((c) => c.method === 'GET' && c.path === '/api/notifications')).toBe(true),
+    );
     const initialGetCount = stub.calls.filter(
       (c) => c.method === 'GET' && c.path === '/api/notifications',
     ).length;
 
     // Live while closed -> updates count without a GET request
     const live1 = makeNotification({ id: 'live-1', type: 'mention', isRead: false, actor: ACTOR, room: ROOM });
-    await emitNotificationNew(pool.live, live1, 1);
+    await emitNotificationNew(liveSocket, live1, 1);
     expect(await screen.findByRole('button', { name: 'Notifications, 1 unread' })).toBeInTheDocument();
     expect(
       stub.calls.filter((c) => c.method === 'GET' && c.path === '/api/notifications').length,

@@ -262,7 +262,11 @@ describe('Spec 047: Board anonymity, privacy links, delete warning, and silent n
 
     renderAt('/explore');
     await screen.findByText('Explore the Network');
-    const live = sockets[sockets.length - 1];
+    const live = await waitFor(() => {
+      const socket = sockets[sockets.length - 1];
+      expect(socket?.listenerCount('notification:new')).toBeGreaterThan(0);
+      return socket;
+    });
     live.connect();
 
     await emitNotificationNew(live, notif, 1);
