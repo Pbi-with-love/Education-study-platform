@@ -20,6 +20,7 @@ import {
   type HallTableItem,
 } from '../../hall-overlay';
 import { placeTag, type Box } from './placeTag';
+import { useSitDown } from './useSitDown';
 import type { HallStageProps, HallTable } from './types';
 
 const JOYSTICK_RADIUS_PX = 32;
@@ -93,6 +94,7 @@ export const HallStage: React.FC<HallStageProps> = ({
   onRetry,
   onReady,
   onUnsupported,
+  sitRef,
 }) => {
   const containerRef = React.useRef<HTMLDivElement | null>(null);
   const stageRegionRef = React.useRef<HTMLDivElement | null>(null);
@@ -213,18 +215,23 @@ export const HallStage: React.FC<HallStageProps> = ({
     }
   }, [scenePhase, onUnsupported]);
 
+  const sitting = useSitDown(
+    sitRef, controllerRef, tablesRef,
+    controllerReady && scenePhase === 'ready' && !listOnly && !motionReduced,
+  );
+
   // Pause / resume runtime based on props, tab visibility, Edit avatar, or mobile bottom sheet.
   React.useEffect(() => {
     const ctrl = controllerRef.current;
     if (!ctrl) return;
     const shouldPause =
-      paused || isTabHidden || panel === 'avatar' || (panel !== null && isCompact);
+      paused || isTabHidden || panel === 'avatar' || (panel !== null && isCompact && !sitting);
     if (shouldPause) {
       ctrl.pause();
     } else {
       ctrl.resume();
     }
-  }, [paused, isTabHidden, panel, isCompact, controllerReady]);
+  }, [paused, isTabHidden, panel, isCompact, controllerReady, sitting]);
 
   // Escape, another panel or a hidden hall ends a walk to a table.
   React.useEffect(() => {

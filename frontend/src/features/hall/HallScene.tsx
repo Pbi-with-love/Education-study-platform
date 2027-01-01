@@ -323,6 +323,7 @@ export function HallScene({
           setSeated: (seated: readonly HallSeatedPerson[]) => rt.setSeated?.(seated),
           goToTable: (anchorId: string) => rt.goToTable?.(anchorId),
           walkToTable: (anchorId, done) => rt.walkToTable?.(anchorId, done) ?? false,
+          sitDown: (anchorId, chair, done) => rt.sitDown?.(anchorId, chair, done) ?? false,
           onFrame: (cb: ((projection: HallFrameProjection) => void) | null) => rt.onFrame?.(cb),
           onTablePick: (cb: ((anchorId: string) => void) | null) => rt.onTablePick?.(cb),
           onNearestChange: (cb: ((anchorId: string | null) => void) | null) => rt.onNearestChange?.(cb),

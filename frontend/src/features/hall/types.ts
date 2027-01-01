@@ -183,6 +183,8 @@ export interface HallSceneController {
   goToTable(anchorId: string): void;
   /** False: nothing to walk (already beside it, or no route). `done` reports arrival or cancel. */
   walkToTable?(anchorId: string, done: (arrived: boolean) => void): boolean;
+  /** False: this chair cannot be animated. `done` is called once, when seated or cut short. */
+  sitDown?(anchorId: string, chair: number, done: () => void): boolean;
   onFrame(cb: ((projection: HallFrameProjection) => void) | null): void;
   onTablePick(cb: ((anchorId: string) => void) | null): void;
   onNearestChange(cb: ((anchorId: string | null) => void) | null): void;
@@ -205,6 +207,7 @@ export interface HallRuntime {
   setSeated?(seated: readonly HallSeatedPerson[]): void;
   goToTable?(anchorId: string): void;
   walkToTable?(anchorId: string, done: (arrived: boolean) => void): boolean;
+  sitDown?(anchorId: string, chair: number, done: () => void): boolean;
   onFrame?(cb: ((projection: HallFrameProjection) => void) | null): void;
   onTablePick?(cb: ((anchorId: string) => void) | null): void;
   onNearestChange?(cb: ((anchorId: string | null) => void) | null): void;

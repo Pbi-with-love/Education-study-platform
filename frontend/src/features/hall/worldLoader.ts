@@ -107,6 +107,7 @@ class PlacedInstancedSet {
   readonly spheres: THREE.Sphere[];
   readonly probes: Float32Array;
   readonly levels: THREE.InstancedMesh[];
+  readonly ref?: THREE.Matrix4;
   hidden?: Set<number>;
 
   constructor(
@@ -133,6 +134,7 @@ class PlacedInstancedSet {
     this.farAt = farMesh && refMesh ? farAt : Infinity;
     this.tinyAt = tinyMesh && farMesh && refMesh ? tinyAt : Infinity;
     this.matrices = list.map((o) => o.matrixWorld.clone());
+    this.ref = refMesh?.matrixWorld.clone();
     this.spheres = this.matrices.map((m) => (baseGeom.boundingSphere ?? new THREE.Sphere()).clone().applyMatrix4(m));
 
     const levels = refMesh && farMesh ? [farMesh, ...(tinyMesh ? [tinyMesh] : [])] : [];
@@ -191,6 +193,13 @@ class PlacedInstancedSet {
     });
   }
 
+  /** Moves one instance, every detail level with it. Its shadow stays where it was. */
+  place(i: number, matrix: THREE.Matrix4): void {
+    const offset = this.matrices[i].clone().invert();
+    this.transforms.slice(1).forEach((level) => level[i].premultiply(matrix.clone().multiply(offset)));
+    this.matrices[i].copy(matrix);
+  }
+
   cull(frustum: THREE.Frustum, eye: THREE.Vector3, detail: number): void {
     const counts = [0, 0, 0];
     const phone = detail < 0.5;
@@ -240,6 +249,8 @@ export interface LoadedHallWorld {
   setLiveShadow(mesh: THREE.Mesh | null): void;
   refreshShadows(): void;
   hidePlants(list: readonly Vec2[]): void;
+  /** One chair at a seat: `pull` metres back from it; `free` 1 is where it stood. */
+  moveChair?(seat: Vec3, pull: number, free?: number): void;
   dispose(): void;
 }
 
@@ -554,6 +565,42 @@ export async function loadHallWorld(
     lastSeenMatrix.identity();
   };
 
+  const chairs = new Map<string, { set: PlacedInstancedSet; i: number; rest: THREE.Matrix4 }>();
+  const moveChair = ([x, y, rz]: Vec3, pull: number, free = 0): void => {
+    const key = `${x},${y}`;
+    let chair = chairs.get(key);
+    if (!chair) {
+      let best = 1;
+      const at = new THREE.Vector3();
+      for (const set of sets) {
+        if (set.name !== 'Table_Chair' || !set.ref) continue;
+        const unref = set.ref.clone().invert();
+        set.matrices.forEach((matrix, i) => {
+          const rest = matrix.clone().multiply(unref);
+          at.setFromMatrixPosition(rest);
+          const distance = Math.hypot(at.x - x, at.z + y);
+          if (distance < best) {
+            best = distance;
+            chair = { set, i, rest };
+          }
+        });
+      }
+      if (!chair) return;
+      chairs.set(key, chair);
+    }
+    const angle = THREE.MathUtils.degToRad(rz);
+    const position = new THREE.Vector3(x - Math.sin(angle) * pull, 0, -(y + Math.cos(angle) * pull));
+    const turn = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), angle);
+    const restPosition = new THREE.Vector3();
+    const restTurn = new THREE.Quaternion();
+    chair.rest.decompose(restPosition, restTurn, new THREE.Vector3());
+    const placed = new THREE.Matrix4().compose(
+      position.lerp(restPosition, free), turn.slerp(restTurn, free), new THREE.Vector3(1, 1, 1),
+    );
+    chair.set.place(chair.i, placed.multiply(chair.set.ref!));
+    lastSeenMatrix.identity();
+  };
+
   const [nx, ny, , gx, gy, gs] = places.grid;
   const probeValues = places.v;
   const tmpProbe = new THREE.Vector3();
@@ -615,6 +662,7 @@ export async function loadHallWorld(
     probeAt,
     cull,
     hidePlants,
+    moveChair,
     setLiveShadow,
     refreshShadows,
     dispose,
