@@ -1189,7 +1189,7 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
           className={`min-h-0 min-w-0 overflow-y-auto ${
             showStage
               // The scene runs edge to edge; what follows it keeps the usual margin.
-              ? `flex-col gap-4 pb-4 [&>:not([data-phase])]:mx-4 lg:[&>:not([data-phase])]:mx-6 ${activeTab === 'video' ? 'flex' : 'hidden lg:flex'}`
+              ? `flex-col gap-4 [&>:not([data-phase]):last-child]:mb-4 [&>:not([data-phase])]:mx-4 lg:[&>:not([data-phase])]:mx-6 ${activeTab === 'video' ? 'flex' : 'hidden lg:flex'}`
               : `space-y-4 p-4 lg:p-6 ${activeTab === 'video' ? 'block' : 'hidden lg:block'}`
           }`}
         >
