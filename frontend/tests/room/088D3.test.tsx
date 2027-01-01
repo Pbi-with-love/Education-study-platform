@@ -102,7 +102,7 @@ function seatingOf(mine: string, other = 's02'): RoomSeating {
       { seatId: mine, userId: 'user-1', connected: true, look },
       { seatId: other, userId: 'user-2', connected: true, look },
     ],
-  } as RoomSeating;
+  } as unknown as RoomSeating;
 }
 
 function placedAt(anchorId: AnchorId | null) {
