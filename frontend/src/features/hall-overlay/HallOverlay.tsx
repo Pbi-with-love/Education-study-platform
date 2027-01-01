@@ -11,6 +11,7 @@ import {
   filterFriends,
   filterTables,
   formatOccupancy,
+  friendLocationLabel,
   getAvatarInitials,
   getPermittedFriendTable,
   resolvePreviewModel,
@@ -43,11 +44,10 @@ const DEFAULT_STUDY_PLAN: readonly HallStudyPlanItem[] = [];
 
 function formatTagPeople(
   seats: readonly { seatId: string; name: string | null }[] | null | undefined,
-  maxCapacity: number,
 ): string | null {
   if (seats === undefined) return null;
   if (seats === null) return 'Updating…';
-  if (seats.length === 0) return `No one here yet · up to ${maxCapacity}`;
+  if (seats.length === 0) return null;
   const named = seats.map((s) => s.name).filter((n): n is string => Boolean(n && n.trim()));
   const unnamedCount = seats.length - named.length;
   if (named.length === 0) {
@@ -506,9 +506,7 @@ export const HallOverlay: React.FC<HallOverlayProps> = ({
     [stageRef],
   );
 
-  const tagPeopleLine = selectedTable
-    ? formatTagPeople(selectedTableSeats, selectedTable.maxCapacity)
-    : null;
+  const tagPeopleLine = formatTagPeople(selectedTableSeats);
 
   const hideBottomForSoftKeyboard = !isDesktop && searchInputFocused;
 
@@ -1353,7 +1351,7 @@ const HallSearchDropdown: React.FC<HallSearchDropdownProps> = ({
                     {friend.displayName}
                   </span>
                   <span className="text-xs text-fg-muted break-words">
-                    {permittedTable ? permittedTable.title : 'Table not shared'}
+                    {friendLocationLabel(permittedTable, friendsStatus === 'error')}
                   </span>
                 </button>
               </li>

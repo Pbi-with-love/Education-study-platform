@@ -20,7 +20,7 @@ import {
 import { Switch } from '../../components/ui/switch';
 import { cn } from '../../lib/utils';
 import './hall-panels.css';
-import { formatNowLine, formatOccupancy, getAvatarInitials } from './rules';
+import { formatNowLine, formatOccupancy, friendLocationLabel, getAvatarInitials } from './rules';
 import type {
   HallActionState,
   HallCurrentSession,
@@ -285,7 +285,7 @@ export const HallPanels: React.FC<HallPanelsProps> = ({
                         {friend.displayName}
                       </p>
                       <p className="text-xs text-fg-muted break-words">
-                        {permittedTable ? permittedTable.title : 'Table not shared'}
+                        {friendLocationLabel(permittedTable, friendsStatus === 'error')}
                       </p>
                     </div>
                     {permittedTable ? (
@@ -700,7 +700,9 @@ const PreviewPanelBody: React.FC<PreviewPanelBodyProps> = ({
         <div className="min-w-0">
           <SheetTitle className="break-words">{data.title}</SheetTitle>
           <SheetDescription className="break-words">
-            {data.subject} · {data.visibility === 'public' ? 'Public' : 'Private'}
+            {[data.subject.trim(), data.visibility === 'public' ? 'Public' : 'Private']
+              .filter(Boolean)
+              .join(' · ')}
           </SheetDescription>
         </div>
         <Button type="button" variant="ghost" onClick={onClose}>

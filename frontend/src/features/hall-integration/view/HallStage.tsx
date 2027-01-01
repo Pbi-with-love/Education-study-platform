@@ -723,7 +723,7 @@ export const HallStage: React.FC<HallStageProps> = ({
           status:
             friends.status === 'loading'
               ? 'pending'
-              : friends.status === 'error'
+              : friends.status === 'error' && friends.list.length === 0
                 ? 'error'
                 : 'idle',
         }}

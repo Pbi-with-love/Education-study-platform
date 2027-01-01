@@ -333,7 +333,7 @@ export const useHallData: UseHallData = ({
 
   // With no connection nothing can be read: say so instead of showing an empty list.
   const showFriendsUnreachable = useCallback(() => {
-    setFriends((prev) => (prev.list.length > 0 ? prev : { status: 'error', list: [] }));
+    setFriends((prev) => ({ ...prev, status: 'error' }));
   }, []);
 
   // Main lifecycle: register listeners BEFORE sending hall:sync.

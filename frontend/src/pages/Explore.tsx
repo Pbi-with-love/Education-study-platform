@@ -85,7 +85,9 @@ const Explore: React.FC<ExploreProps> = ({
   const search = urlSearch ?? localSearch;
   const changeSearch = (next: string, replace = false) =>
     onSearchChange ? onSearchChange(next, replace) : setLocalSearch(next);
-  const filters = useMemo(() => parse(new URLSearchParams(search)), [search]);
+  const searchParams = useMemo(() => new URLSearchParams(search), [search]);
+  const searchText = searchParams.get('q') ?? '';
+  const filters = useMemo(() => parse(searchParams), [searchParams]);
   const headingRef = useRef<HTMLHeadingElement | null>(null);
 
   // Only a changed q waits, and only the request: the address and the controls are immediate.
@@ -133,7 +135,7 @@ const Explore: React.FC<ExploreProps> = ({
   const isStalePage =
     page > 1 && !typing && !roomsQuery.isPlaceholderData && roomsQuery.data?.publicRooms.length === 0;
   useEffect(() => {
-    if (isStalePage) changeSearch(toSearch({ ...filters, page: undefined }), true);
+    if (isStalePage) changeSearch(toSearch({ ...filters, q: searchText, page: undefined }), true);
   }, [isStalePage]);
 
   const initialDataReady =
@@ -160,7 +162,7 @@ const Explore: React.FC<ExploreProps> = ({
   }
 
   function setFilters(next: RoomFilters): void {
-    changeSearch(toSearch(next));
+    changeSearch(toSearch({ ...next, q: searchText }));
   }
 
   function clearFilters(): void {
@@ -343,7 +345,7 @@ const Explore: React.FC<ExploreProps> = ({
             </p>
           )}
           <FilterBar
-            search={new URLSearchParams(search).get('q') ?? ''}
+            search={searchText}
             filters={filters}
             topics={allTopics}
             showSort={hasChosenTopics}
@@ -426,7 +428,7 @@ const Explore: React.FC<ExploreProps> = ({
               hallRoomsQuery.data ? 'ready' : hallRoomsQuery.isError ? 'error' : 'loading'
             }
             onRefreshRooms={() => void queryClient.invalidateQueries({ queryKey: ['rooms'] })}
-            tableSearch={filters.q ?? ''}
+            tableSearch={searchText}
             onTableSearch={typeSearch}
             onClearFilters={() =>
               changeSearch(toSearch(filters.sort ? { sort: filters.sort } : {}))

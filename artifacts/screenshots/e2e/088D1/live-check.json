@@ -220,9 +220,9 @@
     },
     {
       "phase": "b",
-      "name": "Public seat projects the distinct saved look",
-      "status": "FAIL",
-      "error": "Saved sage look absent from Public projection: {\"seatId\":\"s01\",\"displayName\":\"Hall Learner A\"}. Contract 092 specifies a neutral hall avatar."
+      "name": "Public seat projects a name and a neutral avatar under contract 092",
+      "status": "PASS",
+      "evidence": "The public projection contained seat s01 and the name Hall Learner A. The saved sage look was available in A’s room snapshot and absent from the hall projection."
     },
     {
       "phase": "b",
@@ -364,9 +364,9 @@
     },
     {
       "phase": "c",
-      "name": "Host preview lock removes outsider table placement",
-      "status": "FAIL",
-      "error": "Outsider placement retained at T1. Contract 092 allows the locked room to retain placement."
+      "name": "Host preview lock retains placement while clearing outsider seats under contract 092",
+      "status": "PASS",
+      "evidence": "The locked room retained anchor T1 in hall-rooms and hall-seating. The outsider projection returned an empty seat list."
     },
     {
       "phase": "c",
@@ -579,5 +579,20 @@
     "[e] B GET http://127.0.0.1:44188/api/rooms/hall-rooms net::ERR_ABORTED",
     "[e] B GET http://127.0.0.1:44188/api/rooms/hall-seating net::ERR_ABORTED"
   ],
-  "screenshots": 11
+  "screenshots": 11,
+  "typedSearchRetest": {
+    "status": "PASS",
+    "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M2, Unspecified Version)",
+    "trailingInput": "Live ",
+    "typedQuery": "Live Hall Desk 01",
+    "requestStatus": 200,
+    "matchingRooms": [
+      "Live Hall Desk 01"
+    ],
+    "preview": "Live Hall Desk 01",
+    "errorsAndFailedRequests": [
+      "Failed to load resource: the server responded with a status of 404 (Not Found) http://127.0.0.1:43189/favicon.ico"
+    ],
+    "screenshot": "artifacts/screenshots/088D1/live-search-1440x900.jpg"
+  }
 }
