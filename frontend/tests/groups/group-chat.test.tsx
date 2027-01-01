@@ -141,7 +141,7 @@ describe('Spec 039: Group chat', () => {
     expect(screen.getByRole('tab', { name: 'About' })).toHaveAttribute('aria-selected', 'false');
 
     // Pinned session starts folded at 375px
-    const pinBtn = screen.getByRole('button', { name: /Last session: 24 Dec, 52 min, 3 people/ });
+    const pinBtn = await screen.findByRole('button', { name: /Last session: 24 Dec, 52 min, 3 people/ });
     expect(pinBtn).toHaveAttribute('aria-expanded', 'false');
     await user.click(pinBtn);
     expect(pinBtn).toHaveAttribute('aria-expanded', 'true');
@@ -379,7 +379,7 @@ describe('Spec 039: Group chat', () => {
     // Open Reports dialog as moderator -> sees Delete and Remove from group (for Sam, ordinary member)
     await user.click(screen.getByRole('button', { name: 'Reports' }));
     const dialog = await screen.findByRole('dialog', { name: 'Reports' });
-    expect(within(dialog).getByText('Buy my course')).toBeInTheDocument();
+    expect(await within(dialog).findByText('Buy my course')).toBeInTheDocument();
     expect(within(dialog).getByRole('button', { name: 'Delete' })).toBeInTheDocument();
     expect(within(dialog).getByRole('button', { name: 'Remove from group' })).toBeInTheDocument();
 

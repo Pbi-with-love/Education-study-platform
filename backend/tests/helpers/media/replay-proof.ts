@@ -97,11 +97,24 @@ export async function runRotationReplay(action: Revocation) {
     const racing = Promise.all(racers.map(async ({ room, kind, jwt, page }) =>
       [`racing ${room === av ? 'av' : 'screen'}, ${kind}`, await attemptEntry(page, { jwt })] as const));
     await Promise.all([av.name, screen.name].map((name) => service.deleteRoom(name)));
-    const liveAtRetirement = await Promise.all(callers.map(({ page }) => inboundPayload(page)));
+    // The baseline is the caller's disconnect, not the server's answer: packets sent before removal are
+    // counted late on a slow machine. The test bounds how long after the answer that disconnect may come.
+    const deletedAt = Date.now();
+    const liveAtRetirement = await Promise.all(callers.map(async ({ page }) => {
+      const [atAnswer, disconnectMs] = await Promise.all([
+        inboundPayload(page),
+        page.waitForFunction(() => window.watchProofRoom.state === 'disconnected').then(() => Date.now() - deletedAt),
+      ]);
+      await inboundPayload(page); // drains a sample that may have started before the disconnect
+      const { bytes } = await inboundPayload(page);
+      return { bytes, disconnectMs, bytesInGap: bytes - atAnswer.bytes };
+    }));
     const attempts: Attempts = Object.fromEntries(await racing);
     const retired = await Promise.all(callers.map(async ({ page }, index) => ({
       bytesAfterRetirement: (await inboundPayload(page)).bytes - liveAtRetirement[index].bytes,
       state: await page.evaluate(() => window.watchProofRoom.state as string),
+      disconnectMs: liveAtRetirement[index].disconnectMs,
+      bytesInGap: liveAtRetirement[index].bytesInGap,
     })));
     for (const { room, tokens } of callers) {
       Object.assign(attempts, await replayAll(room, tokens, `between ${room === av ? 'av' : 'screen'}`));

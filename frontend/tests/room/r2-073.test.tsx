@@ -449,7 +449,7 @@ describe('Spec 073: Private study plan in room People panel and shared focus ret
     const openerBeforeBusy = screen.getByRole('button', { name: /My study plan/i });
     await user.keyboard('{Enter}');
     const busyDialog = await screen.findByRole('dialog', { name: /My study plan/i });
-    await user.type(within(busyDialog).getByLabelText(/New task/i), 'Saving task');
+    await user.type(await within(busyDialog).findByLabelText(/New task/i), 'Saving task');
     await user.click(within(busyDialog).getByRole('button', { name: /Add task/i }));
     await user.click(within(busyDialog).getByRole('button', { name: /Save plan/i }));
 

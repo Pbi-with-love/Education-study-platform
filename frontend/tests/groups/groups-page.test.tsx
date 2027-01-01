@@ -190,7 +190,7 @@ describe('the create form', () => {
   const open = async () => {
     const user = userEvent.setup();
     await renderPath('/groups');
-    await user.click(create());
+    await user.click(await screen.findByRole('button', { name: 'Create a group' }));
     const dialog = await screen.findByRole('dialog', { name: 'Create a group' });
     return { user, dialog };
   };

@@ -254,7 +254,7 @@ describe('Spec 039 review round 1 — Group C coverage', () => {
     await renderPath(`/groups/${GROUP_ID}`);
     // 1440px split view has no tabs, both Chat and About visible
     // Desktop shows About beside the column; only the 041 tabs switch it.
-    expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Chat', 'Notes']);
+    expect((await screen.findAllByRole('tab')).map((t) => t.textContent)).toEqual(['Chat', 'Notes']);
     expect(await screen.findByRole('heading', { level: 3, name: 'Study room' })).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Reports' }));
@@ -270,7 +270,7 @@ describe('Spec 039 review round 1 — Group C coverage', () => {
       pool.live.trigger('group:changed', { groupId: GROUP_ID });
     });
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Reports' })).not.toBeInTheDocument());
-    await user.click(screen.getByRole('button', { name: 'Actions for message from Maya Chen' }));
+    await user.click(await screen.findByRole('button', { name: 'Actions for message from Maya Chen' }));
     expect(screen.getAllByRole('menuitem').map((m) => m.textContent)).toEqual([
       'Pin as note',
       'Report',

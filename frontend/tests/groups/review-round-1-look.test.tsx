@@ -128,7 +128,7 @@ describe('Spec 039 review round 1 — Group B (Look and edge cases)', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Reports' });
 
     // Try Delete -> NOT_MODERATOR reloads the group
-    await user.click(within(dialog).getByRole('button', { name: 'Delete' }));
+    await user.click(await within(dialog).findByRole('button', { name: 'Delete' }));
     const delConfirm = await screen.findByRole('dialog', {
       name: 'Delete this message for everyone?',
     });

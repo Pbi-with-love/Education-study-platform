@@ -100,7 +100,7 @@ describe('Spec 058 AC1: Group reports Delete action', () => {
 
     await user.click(screen.getByRole('button', { name: 'Reports' }));
     const dialog = await screen.findByRole('dialog', { name: 'Reports' });
-    const items = within(dialog).getAllByRole('listitem');
+    const items = await within(dialog).findAllByRole('listitem');
     expect(items).toHaveLength(2);
 
     // Report for already-deleted message: no Delete button, keeps Remove from group
@@ -153,7 +153,7 @@ describe('Spec 058 AC1: Group reports Delete action', () => {
 
     await user.click(screen.getByRole('button', { name: 'Reports' }));
     const dialog = await screen.findByRole('dialog', { name: 'Reports' });
-    expect(within(dialog).getByRole('button', { name: 'Delete' })).toBeInTheDocument();
+    expect(await within(dialog).findByRole('button', { name: 'Delete' })).toBeInTheDocument();
 
     act(() => {
       pool.live.trigger('group:message:deleted', {

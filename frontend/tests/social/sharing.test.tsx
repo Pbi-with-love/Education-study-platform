@@ -60,6 +60,18 @@ describe('Spec 046: What I share section in /settings', () => {
     expect(section?.id).toBe('sharing');
 
     const scope = within(section!);
+
+    for (const label of [
+      'Study sessions',
+      'Goals reached',
+      'Achievements',
+      'Public notes and posts',
+      'Suggest me to others',
+      'Ranking among friends',
+    ]) {
+      const sw = await scope.findByRole('switch', { name: label });
+      expect(sw).toHaveAttribute('aria-checked', 'false');
+    }
     expect(
       scope.getByText(
         'Everything is off until you switch it on. Anyone with a Nexus account can follow you without asking. Followers see what you switch on, with your name, from now on and not from before.',
@@ -102,18 +114,6 @@ describe('Spec 046: What I share section in /settings', () => {
         'It works while you share at least one thing above, because otherwise nobody could follow you.',
       ),
     ).toBeInTheDocument();
-
-    for (const label of [
-      'Study sessions',
-      'Goals reached',
-      'Achievements',
-      'Public notes and posts',
-      'Suggest me to others',
-      'Ranking among friends',
-    ]) {
-      const sw = await scope.findByRole('switch', { name: label });
-      expect(sw).toHaveAttribute('aria-checked', 'false');
-    }
   });
 
   it('shows no switch position while loading and shows retry on failure', async () => {
@@ -134,9 +134,12 @@ describe('Spec 046: What I share section in /settings', () => {
     buddiesGate.resolve({ status: 500, body: { ok: false, code: 'INTERNAL', message: 'Boom' } });
     rankingGate.resolve({ status: 500, body: { ok: false, code: 'INTERNAL', message: 'Boom' } });
 
-    expect(await section.findByText(/Could not load this|Something went wrong/i)).toBeInTheDocument();
-    expect(section.queryAllByRole('switch')).toHaveLength(0);
-    expect(section.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
+    // The failures can land apart: a part's own error line is replaced by the one for all three.
+    await waitFor(() => {
+      expect(section.getByText(/Could not load this|Something went wrong/i)).toBeInTheDocument();
+      expect(section.queryAllByRole('switch')).toHaveLength(0);
+      expect(section.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
+    });
   });
 
   it('toggles each sharing switch on and off, ignores double clicks while busy, and reverts on refusal', async () => {
