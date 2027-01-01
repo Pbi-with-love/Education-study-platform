@@ -107,7 +107,10 @@ async function register(label) {
   const email = `hall${label.toLowerCase()}${suffix}@example.test`;
   const name = `Hall Learner ${label}`;
   const account = await call(null, '/api/auth/register', 'POST', {
-    email, password, username: `hall${label.toLowerCase()}${suffix}`, displayName: name,
+    email,
+    password,
+    username: `hall${label.toLowerCase()}${suffix}`,
+    displayName: name,
   });
   await call(account, '/api/users/onboarding', 'PUT', { skip: true });
   return { ...account, email, name, label };
