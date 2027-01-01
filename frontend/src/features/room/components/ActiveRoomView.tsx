@@ -532,6 +532,7 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
   const chatTabRef = useRef<HTMLButtonElement>(null);
   const stageToggleRef = useRef<HTMLButtonElement>(null);
   const goalsAndTimerRef = useRef<HTMLDivElement>(null);
+  const timerRef = useRef<HTMLDivElement>(null);
   const railRefs = useRef<Partial<Record<'chat' | 'questions', HTMLButtonElement | null>>>({});
   const peopleCollapseBtnRef = useRef<HTMLButtonElement | null>(null);
   const peopleExpandBtnRef = useRef<HTMLButtonElement | null>(null);
@@ -1096,7 +1097,8 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
         onSelect: () => onSelectMobileTab('video'),
         onCloseAutoFocus: () => {
           const controls = goalsAndTimerRef.current;
-          controls?.scrollIntoView?.({ block: 'nearest' });
+          // The tiles come first in 3D, so aim at the timer rather than the group's top.
+          (timerRef.current ?? controls)?.scrollIntoView?.({ block: 'nearest' });
           controls?.focus({ preventScroll: true });
         },
       },
@@ -1162,6 +1164,11 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
         </p>
       )}
     </>
+  );
+
+  // Keyed, so the tiles move without remounting: under the scene in 3D, after the timer in 2D.
+  const phoneTiles = (media: React.ReactNode) => media && (
+    <div key="phone-media" className="-mx-4">{media}</div>
   );
 
   const goalStrip = showGoalStrip && (
@@ -1287,10 +1294,14 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
             role="group"
             aria-label="Goals and timer"
             tabIndex={showStage ? -1 : undefined}
-            className="shrink-0 flex flex-col gap-2 lg:gap-4"
+            className={`shrink-0 flex flex-col gap-2 lg:gap-4 ${showStage ? 'max-lg:-mt-4' : ''}`}
           >
+            {showStage && phoneTiles(phoneMedia)}
             {(canControl || roomPhase !== null || pomodoroState !== null) && (
-              <div className="rounded-2xl bg-surface-1 border border-line px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+              <div
+                ref={timerRef}
+                className="rounded-2xl bg-surface-1 border border-line px-4 py-3 flex flex-wrap items-center justify-between gap-3"
+              >
                 <div className="flex flex-wrap items-center gap-2 min-w-0">
                   {roomPhase === null ? (
                     <Badge variant="neutral">Chill room</Badge>
@@ -1403,7 +1414,7 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
                 </div>
               </div>
             )}
-            {phoneMedia && <div className="-mx-4">{phoneMedia}</div>}
+            {!showStage && phoneTiles(phoneMedia)}
             {goalStrip}
           </div>
 

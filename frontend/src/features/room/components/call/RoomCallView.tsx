@@ -758,7 +758,7 @@ export const RoomCallView: React.FC<RoomCallViewProps> = ({
           <SharedScreenCard sharedScreen={sharedScreen} compact />
         </div>
       )}
-      {!pinBanners && phoneBanners}
+      {!pinBanners && !stage?.on && phoneBanners}
 
       <div className="shrink-0 px-3 py-2 space-y-2 bg-surface border-t border-line">
         {!showSharedScreen && (
@@ -817,6 +817,8 @@ export const RoomCallView: React.FC<RoomCallViewProps> = ({
           );
         })()}
       </div>
+
+      {!pinBanners && stage?.on && phoneBanners}
     </>
   );
 
