@@ -27,11 +27,11 @@ export const FIXTURE_TABLES: HallTable[] = [
     state: 'focusing',
     online: 3,
     capacity: 6,
-    anchorId: 'T1',
+    anchorId: 'L1',
     seats: [
-      { seatId: 's01', name: 'Lan' },
-      { seatId: 's02', name: 'Minh' },
-      { seatId: 's03', name: null },
+      { seatId: 's01', name: 'Lan', look: FIXTURE_LOOK },
+      { seatId: 's02', name: 'Minh', look: { ...FIXTURE_LOOK, hair: 'Braids', set: 'Winter' } },
+      { seatId: 's03', name: null, look: null },
     ],
     matches: true,
   },
@@ -44,10 +44,10 @@ export const FIXTURE_TABLES: HallTable[] = [
     state: 'open',
     online: 2,
     capacity: 8,
-    anchorId: 'T2',
+    anchorId: 'L2',
     seats: [
-      { seatId: 's01', name: 'Huy' },
-      { seatId: 's02', name: 'Trang' },
+      { seatId: 's01', name: 'Huy', look: { ...FIXTURE_LOOK, hair: 'Afro', set: 'Academy' } },
+      { seatId: 's02', name: 'Trang', look: { ...FIXTURE_LOOK, hair: 'Wolf', set: 'Raincoat' } },
     ],
     matches: true,
   },
@@ -60,8 +60,30 @@ export const FIXTURE_TABLES: HallTable[] = [
     state: 'break',
     online: 0,
     capacity: 10,
-    anchorId: 'T3',
+    anchorId: 'L3',
     seats: [],
     matches: true,
   },
 ];
+
+const hairs = ['Tousled', 'Curly', 'Bob', 'Bun', 'Long', 'Crop', 'Ponytail', 'Braids', 'Afro', 'TwoBlock', 'Wolf', 'HalfBun'] as const;
+const sets = ['AoDai', 'Academy', 'Scholar', 'Astronaut', 'Cat', 'Raincoat', 'Gardener', 'Winter', undefined] as const;
+const accessories = ['Glasses', 'Beanie', 'Headphones', 'Backpack'] as const;
+
+export const MIXED_TABLES: HallTable[] = Array.from({ length: 10 }, (_, t) => ({
+  ...FIXTURE_TABLES[t % FIXTURE_TABLES.length],
+  roomId: `${t}0000000-1111-4111-8111-111111111111`,
+  anchorId: `L${t + 1}` as HallTable['anchorId'],
+  title: t < FIXTURE_TABLES.length ? FIXTURE_TABLES[t].title : `Reading table ${t + 1}`,
+  online: 10,
+  capacity: 20,
+  seats: Array.from({ length: 10 }, (_, chair) => {
+    const n = t * 10 + chair;
+    const set = sets[n % sets.length];
+    return {
+      seatId: `s${String(chair + 1).padStart(2, '0')}` as NonNullable<HallTable['seats']>[number]['seatId'],
+      name: `Learner ${n + 1}`,
+      look: { ...FIXTURE_LOOK, hair: hairs[n % hairs.length], acc: [accessories[Math.floor(n / 9) % accessories.length]], ...(set && { set }) },
+    };
+  }),
+}));

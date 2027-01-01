@@ -1,10 +1,10 @@
+import { parseHallPlaces } from '../../src/features/hall/places';
+import probes from '../fixtures/096/probes.json';
 import React from 'react';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
-  DEFAULT_HALL_LAYOUT,
   DEFAULT_LOCAL_AVATAR,
-  HALL_LIGHT,
   HallScene,
   MAX_FRAME_DT,
   PACE,
@@ -24,39 +24,11 @@ import {
   type CreateHallRuntimeOptions,
   type HallDebugSnapshot,
   type HallPhase,
-  type HallPlaces,
   type HallRuntime,
   type HallRuntimeModule,
   type MoveKey,
   type Vec2,
 } from '../../src/features/hall';
-
-const SAMPLE_PLACES: Pick<HallPlaces, 'tables' | 'plants'> = {
-  tables: {
-    T1: [-2.85, -5.4],
-    T2: [-2.85, -1.8],
-    T3: [-2.85, 1.8],
-    T4: [-2.85, 5.4],
-    T5: [2.95, -3.9],
-    T6: [2.95, 0.1],
-    T7: [2.95, 4.1],
-    T8: [2.95, 8.0],
-  },
-  plants: [
-    [-2.05, -8.22],
-    [2.2, -7.55],
-    [-4.35, -7.45],
-    [-4.45, -3.55],
-    [-4.45, 0.05],
-    [-4.45, 3.65],
-    [4.35, -6.4],
-    [4.45, -1.75],
-    [4.45, 2.2],
-    [4.45, 6.1],
-    [-2.45, 10.2],
-    [2.45, 10.2],
-  ],
-};
 
 function makeFakeRuntime(
   overrides: Partial<HallRuntime> = {},
@@ -184,11 +156,11 @@ describe('088A approved scene constants and neutral local avatar', () => {
     expect(PACE.walk).toBe(1.6);
     expect(PACE.fast).toBe(2.8);
     expect(MAX_FRAME_DT).toBe(0.1);
-    expect(HALL_LIGHT.exposure).toBeCloseTo(0.64, 3);
-    expect(HALL_LIGHT.sat).toBeCloseTo(0.84, 3);
-    expect(DEFAULT_HALL_LAYOUT.spawn).toEqual([-0.1, -6.3, 180]);
-    expect(DEFAULT_HALL_LAYOUT.views.hero.fov).toBe(45);
-    expect(DEFAULT_HALL_LAYOUT.views.heroPhone.fov).toBe(62);
+    expect(probes.light.exposure).toBeCloseTo(0.64, 3);
+    expect(probes.light.sat).toBeCloseTo(0.84, 3);
+    expect(parseHallPlaces(probes).spawn).toEqual([-0.1, -6.3, 180]);
+    expect(parseHallPlaces(probes).views.hero.fov).toBe(45);
+    expect(parseHallPlaces(probes).views.hero_phone.fov).toBe(62);
     expect(DEFAULT_LOCAL_AVATAR.hair).toBe('Tousled');
     expect(DEFAULT_LOCAL_AVATAR.top).toBe('Sweater');
     expect(DEFAULT_LOCAL_AVATAR.acc).toContain('Backpack');
@@ -196,7 +168,7 @@ describe('088A approved scene constants and neutral local avatar', () => {
 });
 
 describe('088A navigation and obstacle avoidance', () => {
-  const nav = createHallNavigation(SAMPLE_PLACES);
+  const nav = createHallNavigation(parseHallPlaces(probes));
 
   it('distinguishes open aisle floor from tables, plants, columns and outer walls', () => {
     expect(nav.free(-0.1, -6.3)).toBe(true);
@@ -249,10 +221,10 @@ describe('088A navigation and obstacle avoidance', () => {
 });
 
 describe('088A movement, speed easing, joystick and click-to-walk', () => {
-  const nav = createHallNavigation(SAMPLE_PLACES);
+  const nav = createHallNavigation(parseHallPlaces(probes));
 
   it('walks at 1.6 m/s with WASD and eases to 2.8 m/s with Shift without overshooting', () => {
-    const state = createMovementState(DEFAULT_HALL_LAYOUT.spawn);
+    const state = createMovementState(parseHallPlaces(probes).spawn);
     state.keys.add('up');
 
     const first = stepMovement(state, nav, 0.05);
@@ -377,7 +349,7 @@ describe('088A movement, speed easing, joystick and click-to-walk', () => {
 });
 
 describe('088A timing, camera clipping, reduced motion and input guards', () => {
-  const nav = createHallNavigation(SAMPLE_PLACES);
+  const nav = createHallNavigation(parseHallPlaces(probes));
 
   it('clamps frame delta to 0.1s and zeroes paused or invalid deltas', () => {
     expect(clampFrameDelta(0.016, false)).toBeCloseTo(0.016, 5);
@@ -388,11 +360,11 @@ describe('088A timing, camera clipping, reduced motion and input guards', () => 
   });
 
   it('matches approved hero framing at spawn and pulls camera inward near walls', () => {
-    const spawn2d: Vec2 = [DEFAULT_HALL_LAYOUT.spawn[0], DEFAULT_HALL_LAYOUT.spawn[1]];
+    const spawn2d: Vec2 = [parseHallPlaces(probes).spawn[0], parseHallPlaces(probes).spawn[1]];
     const heroPose = computeFollowCamera(
       spawn2d,
       0,
-      DEFAULT_HALL_LAYOUT.views.hero,
+      parseHallPlaces(probes).views.hero,
       spawn2d,
       nav,
     );
@@ -404,7 +376,7 @@ describe('088A timing, camera clipping, reduced motion and input guards', () => 
     const phonePose = computeFollowCamera(
       spawn2d,
       0,
-      DEFAULT_HALL_LAYOUT.views.heroPhone,
+      parseHallPlaces(probes).views.hero_phone,
       spawn2d,
       nav,
     );
@@ -415,7 +387,7 @@ describe('088A timing, camera clipping, reduced motion and input guards', () => 
     const nearWall = computeFollowCamera(
       [-4.2, 0],
       -Math.PI / 2,
-      DEFAULT_HALL_LAYOUT.views.hero,
+      parseHallPlaces(probes).views.hero,
       spawn2d,
       nav,
     );

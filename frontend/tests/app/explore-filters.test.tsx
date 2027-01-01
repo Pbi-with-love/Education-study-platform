@@ -173,7 +173,7 @@ describe('spec 028: Explore filters and Rejoin', () => {
     await open('?page=4');
 
     await waitFor(() => expect(window.location.search).toBe(''));
-    expect(screen.getByRole('heading', { name: 'DSA - Graph Sprint' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'DSA - Graph Sprint' })).toBeInTheDocument();
   });
 
   it('clears every filter and moves focus to the list heading', async () => {

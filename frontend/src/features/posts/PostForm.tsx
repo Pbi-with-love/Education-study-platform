@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import type { Post } from '@nexus/contracts';
 import { toast } from 'sonner';
 import { useNavigate } from 'react-router';
@@ -60,7 +60,14 @@ export function PostForm({ userId, initialIds, post }: { userId: string; initial
   }
 
   // empty() only calls state setters, so the first one serves.
-  useEffect(() => (post ? undefined : onDraftPublished(empty)), []);
+  // A layout effect: a passive one runs after the form is on screen, and an answer in between was lost.
+  useLayoutEffect(() => {
+    if (post) return;
+    const stop = onDraftPublished(empty);
+    // Published between the first render and here, when nobody was listening yet.
+    if (restored && !readPostDraft(userId)) empty();
+    return stop;
+  }, []);
 
   const titleLength = postTextLength(title);
   const bodyLength = postTextLength(body);

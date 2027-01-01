@@ -9,14 +9,20 @@ import { StudyPlanSheet } from './StudyPlanSheet';
 export interface StudyPlanEntryProps {
   currentUser: AuthUser | null;
   layout?: 'inline' | 'stacked';
+  externalTrigger?: {
+    open: boolean;
+    onOpenChange: (open: boolean) => void;
+    ref: React.RefObject<HTMLButtonElement | null>;
+  };
 }
 
 /** Compact entry button and on-demand editor sheet for the user's private study plan. */
 export const StudyPlanEntry: React.FC<StudyPlanEntryProps> = ({
   currentUser,
   layout = 'inline',
+  externalTrigger,
 }) => {
-  const plan = useStudyPlan(currentUser);
+  const plan = useStudyPlan(currentUser, externalTrigger);
   const triggerRef = useRef<HTMLButtonElement | null>(null);
 
   if (!currentUser) {
@@ -27,28 +33,30 @@ export const StudyPlanEntry: React.FC<StudyPlanEntryProps> = ({
 
   return (
     <>
-      <div className={isStacked ? 'space-y-2' : 'flex items-center gap-2'}>
-        <Badge variant="neutral" className={isStacked ? undefined : 'hidden sm:inline-flex'}>
-          Private
-        </Badge>
-        <Button
-          ref={triggerRef}
-          type="button"
-          variant="soft"
-          onClick={plan.openSheet}
-          aria-label="My study plan (Private)"
-          title="Private study plan"
-          className={isStacked ? 'w-full' : undefined}
-        >
-          <Lock size={16} aria-hidden="true" />
-          My study plan
-        </Button>
-      </div>
+      {!externalTrigger && (
+        <div className={isStacked ? 'space-y-2' : 'flex items-center gap-2'}>
+          <Badge variant="neutral" className={isStacked ? undefined : 'hidden sm:inline-flex'}>
+            Private
+          </Badge>
+          <Button
+            ref={triggerRef}
+            type="button"
+            variant="soft"
+            onClick={plan.openSheet}
+            aria-label="My study plan (Private)"
+            title="Private study plan"
+            className={isStacked ? 'w-full' : undefined}
+          >
+            <Lock size={16} aria-hidden="true" />
+            My study plan
+          </Button>
+        </div>
+      )}
 
       <StudyPlanSheet
         open={plan.isOpen}
         onOpenChange={plan.handleOpenChange}
-        triggerRef={triggerRef}
+        triggerRef={externalTrigger?.ref ?? triggerRef}
         draft={plan.draft}
         isDirty={plan.isDirty}
         isLoading={plan.isLoading}

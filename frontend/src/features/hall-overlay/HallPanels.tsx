@@ -1,15 +1,9 @@
+import { SeatOverflow } from '../hall';
 import * as React from 'react';
 import { Check, Plus } from 'lucide-react';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
 import { Label } from '../../components/ui/label';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '../../components/ui/select';
 import {
   Sheet,
   SheetContent,
@@ -31,7 +25,6 @@ import type {
   HallPreviewModel,
   HallPreviewState,
   HallStudyPlanItem,
-  HallVisibility,
 } from './types';
 
 interface HallPanelsProps {
@@ -39,22 +32,20 @@ interface HallPanelsProps {
   isDesktop: boolean;
   preview: HallPreviewState;
   previewModel: HallPreviewModel;
+  previewOverflow?: number;
   actionState: HallActionState;
   entryControls?: HallEntryControls;
   currentSession: HallCurrentSession | null;
   friendQuery: string;
   filteredFriends: readonly HallFilteredFriend[];
   friendDiscovery: HallDiscoveryState;
-  myTableVisibility: HallVisibility | null;
-  myTableVisibilityPending?: boolean;
-  myTableVisibilityError?: string | null;
   selfLabel: string;
   reducedMotion: boolean;
   studyPlanItems: readonly HallStudyPlanItem[];
   onClose: () => void;
   onOpenPanel: (panel: HallPanel) => void;
   onCloseAutoFocus: (event: Event) => void;
-  onSit: (roomId: string, disclosed?: HallVisibility) => void;
+  onSit: (roomId: string) => void;
   onWatch: (roomId: string) => void;
   onOtherTables: () => void;
   onLeaveCurrentTable: (roomId: string) => void;
@@ -64,8 +55,6 @@ interface HallPanelsProps {
   onPreviewFriendTable: (roomId: string) => void;
   onOpenFriendProfile: (userId: string) => void;
   onFindStudyBuddies: () => void;
-  onMyTableVisibilityChange: (visibility: HallVisibility) => void;
-  onRetryMyTableVisibility?: () => void;
   onNavigate: (destination: 'dashboard' | 'rooms' | 'profile') => void;
   onReducedMotionChange: (reduced: boolean) => void;
   onEditAvatar: () => void;
@@ -80,7 +69,6 @@ interface HallPanelsProps {
   sharedWalking?: boolean;
   online?: boolean;
   friendsStatus?: 'idle' | 'loading' | 'ready' | 'error' | 'missing';
-  prefsStatus?: 'idle' | 'loading' | 'ready' | 'error' | 'missing';
   entryNote?: string | null;
   onOpenRoomPage?: (roomId: string) => void;
 }
@@ -102,15 +90,13 @@ export const HallPanels: React.FC<HallPanelsProps> = ({
   isDesktop,
   preview,
   previewModel,
+  previewOverflow = 0,
   actionState,
   entryControls,
   currentSession,
   friendQuery,
   filteredFriends,
   friendDiscovery,
-  myTableVisibility,
-  myTableVisibilityPending,
-  myTableVisibilityError,
   selfLabel,
   reducedMotion,
   studyPlanItems,
@@ -127,8 +113,6 @@ export const HallPanels: React.FC<HallPanelsProps> = ({
   onPreviewFriendTable,
   onOpenFriendProfile,
   onFindStudyBuddies,
-  onMyTableVisibilityChange,
-  onRetryMyTableVisibility,
   onNavigate,
   onReducedMotionChange,
   onEditAvatar,
@@ -143,12 +127,10 @@ export const HallPanels: React.FC<HallPanelsProps> = ({
   sharedWalking = false,
   online = true,
   friendsStatus,
-  prefsStatus,
   entryNote,
   onOpenRoomPage,
 }) => {
   const friendSearchId = React.useId();
-  const visibilityId = React.useId();
   const planInputId = React.useId();
   const [newPlanText, setNewPlanText] = React.useState('');
 
@@ -196,6 +178,7 @@ export const HallPanels: React.FC<HallPanelsProps> = ({
           <PreviewPanelBody
             preview={preview}
             previewModel={previewModel}
+            previewOverflow={previewOverflow}
             actionState={actionState}
             entryControls={entryControls}
             currentSession={currentSession}
@@ -314,43 +297,6 @@ export const HallPanels: React.FC<HallPanelsProps> = ({
                   </li>
                 ))}
               </ul>
-            )}
-
-            {prefsStatus !== 'missing' && (
-              <div className="pt-1">
-                <Label htmlFor={visibilityId} className="mb-2">
-                  My table visibility
-                </Label>
-                <Select
-                  value={myTableVisibility ?? ''}
-                  onValueChange={(v) => onMyTableVisibilityChange(v as HallVisibility)}
-                  disabled={myTableVisibilityPending || !online}
-                >
-                  <SelectTrigger id={visibilityId} aria-label="My table visibility">
-                    <SelectValue placeholder="Not set" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="public">Public</SelectItem>
-                    <SelectItem value="private">Private</SelectItem>
-                  </SelectContent>
-                </Select>
-                <p className="mt-2 text-sm text-fg-muted">
-                  Friends only see your current table when it is public and your visibility is Public.
-                </p>
-                {myTableVisibilityError && (
-                  <div
-                    role="alert"
-                    className="mt-2 flex items-center justify-between gap-2 rounded-xl bg-danger-tint p-3"
-                  >
-                    <span className="text-sm font-bold text-danger">{myTableVisibilityError}</span>
-                    {onRetryMyTableVisibility && (
-                      <Button type="button" variant="secondary" onClick={onRetryMyTableVisibility}>
-                        Retry
-                      </Button>
-                    )}
-                  </div>
-                )}
-              </div>
             )}
 
             <Button type="button" variant="secondary" className="w-full" onClick={onFindStudyBuddies}>
@@ -592,13 +538,14 @@ export const HallPanels: React.FC<HallPanelsProps> = ({
 interface PreviewPanelBodyProps {
   preview: HallPreviewState;
   previewModel: HallPreviewModel;
+  previewOverflow?: number;
   actionState: HallActionState;
   entryControls?: HallEntryControls;
   currentSession: HallCurrentSession | null;
   online: boolean;
   entryNote?: string | null;
   onClose: () => void;
-  onSit: (roomId: string, disclosed?: HallVisibility) => void;
+  onSit: (roomId: string) => void;
   onWatch: (roomId: string) => void;
   onOtherTables: () => void;
   onLeaveCurrentTable: (roomId: string) => void;
@@ -609,6 +556,7 @@ interface PreviewPanelBodyProps {
 const PreviewPanelBody: React.FC<PreviewPanelBodyProps> = ({
   preview,
   previewModel,
+  previewOverflow = 0,
   actionState,
   entryControls,
   currentSession,
@@ -700,8 +648,6 @@ const PreviewPanelBody: React.FC<PreviewPanelBodyProps> = ({
   const isPendingWatch =
     previewModel.isPending && actionState.status === 'pending' && actionState.intent === 'watch';
 
-  // One value decides both what is shown and what a click may save.
-  const shownChoice = previewModel.canSit || previewModel.isPending ? entryControls?.choice ?? undefined : undefined;
 
   return (
     <div className="flex flex-col gap-4">
@@ -724,6 +670,7 @@ const PreviewPanelBody: React.FC<PreviewPanelBodyProps> = ({
           <dt className="text-fg-muted">People</dt>
           <dd className="font-bold text-fg tabular-nums text-right">
             {formatOccupancy(data.onlineCount, data.maxCapacity)}
+            {previewOverflow > 0 && <span className="ml-2"><SeatOverflow count={previewOverflow} /></span>}
           </dd>
         </div>
         <div className="flex items-center justify-between gap-4 py-3 text-sm">
@@ -787,35 +734,12 @@ const PreviewPanelBody: React.FC<PreviewPanelBodyProps> = ({
         </p>
       )}
 
-      {entryControls && shownChoice && (
-        <fieldset className="space-y-2" disabled={!online || previewModel.isPending}>
-          <legend className="text-sm font-bold">Who can find your table?</legend>
-          <div className="flex flex-wrap gap-2">
-            {(['public', 'private'] as const).map((visibility) => (
-              <label key={visibility} className="flex min-h-11 items-center gap-2 rounded-xl bg-surface-2 px-3 text-sm hover:bg-surface-3">
-                <input
-                  type="radio"
-                  name="first-seat-visibility"
-                  checked={shownChoice === visibility}
-                  onChange={() => entryControls.onChoice(visibility)}
-                  className="accent-primary"
-                />
-                {visibility === 'public' ? 'Public' : 'Private'}
-              </label>
-            ))}
-          </div>
-          <p aria-live="polite" className="text-sm text-fg-muted">
-            {shownChoice === 'public'
-              ? 'Any eligible signed-in learner sees your name on your seat at public tables, and friends who follow you back see your table.'
-              : 'The hall shows your seat without a name, and friends do not see your table.'}
-          </p>
-          <p className="text-sm text-fg-muted">You can change this later under Friends.</p>
-        </fieldset>
+      {entryControls?.namedInHall && (
+        <p className="text-sm text-fg-muted">
+          Signed-in learners can see your name and avatar here in the hall, and friends who follow you back can find your table.
+        </p>
       )}
       <p className="text-sm text-fg-muted">
-        {entryControls?.savingFailed && 'Hall visibility is unconfirmed. An earlier Public setting may still apply. '}
-        {entryControls?.visibility === 'public' && !entryControls.choice
-          && 'Eligible signed-in learners and your friends can find you at a public table in the hall. '}
         Everyone in the room, including silent watchers, can see your name when you sit. Mic and camera start off.
       </p>
 
@@ -841,7 +765,7 @@ const PreviewPanelBody: React.FC<PreviewPanelBodyProps> = ({
           size="lg"
           className="w-full"
           disabled={!online || !previewModel.canSit}
-          onClick={() => (shownChoice ? onSit(data.roomId, shownChoice) : onSit(data.roomId))}
+          onClick={() => onSit(data.roomId)}
         >
           {isPendingSit ? 'Joining…' : 'Sit down'}
         </Button>

@@ -8,29 +8,31 @@ const slots = halls.flatMap(({ hall, mapVersion, anchors }) => anchors.map(ancho
 export function createHallView({ repo, sessions, identity, listed }: {
   repo: Pick<RoomRepository, 'transaction'>;
   sessions: Pick<RoomDeps['sessions'], 'seatedHolds' | 'seatedRooms' | 'readyHolds' | 'liveRooms'>;
-  identity: Pick<RoomDeps['identity'], 'publicNames'>;
+  identity: Pick<RoomDeps['identity'], 'publicNames' | 'seatedLooks'>;
   listed: ReturnType<typeof createListed>;
 }) {
   // The one rule of what a viewer may see, for the hall and for friends.
   async function shown(viewerId: string, roomIds: string[]) {
-    const { rooms, holds, names } = await repo.transaction(async (client, tx) => {
+    const { rooms, holds, names, looks } = await repo.transaction(async (client, tx) => {
       const rooms = await client.openToViewer(viewerId, roomIds, slots);
       const holds = await sessions.seatedHolds(rooms.filter(room => room.preview).map(room => room.id), tx);
-      return { rooms, holds, names: await identity.publicNames(holds.map(hold => hold.userId), tx) };
+      const names = await identity.publicNames(holds.map(hold => hold.userId), tx);
+      const looks = await identity.seatedLooks([...names.keys()], tx);
+      return { rooms, holds, names, looks };
     });
     // Read after the last await: a tab that dropped meanwhile is not shown.
     const ready = sessions.readyHolds();
     return rooms.map(room => ({
       roomId: room.id, title: room.title, anchorId: room.anchor as AnchorId | null,
       seats: holds.filter(hold => hold.roomId === room.id && ready.has(hold.holdId))
-        .map(({ userId, seatId }) => ({ userId, seatId, displayName: names.get(userId) ?? null })),
+        .map(({ userId, seatId }) => ({ userId, seatId, displayName: names.get(userId) ?? null, look: looks.get(userId) ?? null })),
     }));
   }
 
   return {
     async seating(viewerId: string, roomIds: string[]) {
       const tables = (await shown(viewerId, roomIds)).map(({ roomId, anchorId, seats }) => ({
-        roomId, anchorId, seats: seats.map(({ seatId, displayName }) => ({ seatId, displayName })),
+        roomId, anchorId, seats: seats.map(({ seatId, displayName, look }) => ({ seatId, displayName, look })),
       }));
       return { mapVersion: halls[0].mapVersion, tables };
     },

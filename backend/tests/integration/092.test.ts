@@ -18,9 +18,8 @@ async function named(displayName: string) {
   await rename(who, displayName);
   return who;
 }
-async function consent(who: Account, value: 'public' | 'private', revision = 0) {
-  await api.put('/api/users/hall-visibility').set(who.auth).send({ value, expectedRevision: revision }).expect(200);
-}
+const lookOf = (hair: string) => ({ skin: 1, face: 'A', hair, top: 'Sweater', topColor: 'rust',
+  bottom: 'Trousers', bottomColor: 'charcoal', acc: [] });
 const join = (who: Account, roomId: string, body: object = {}) =>
   api.post(`/api/rooms/${roomId}/join`).set(who.auth).send(body).expect(200);
 async function sit(who: Account, roomId: string, body: object = {}) {
@@ -61,7 +60,7 @@ async function hallRooms(viewer: Account) {
   return res.body.rooms as { id: string }[];
 }
 const placements = async () => (await db.query<{ room_id: string; hall: string; anchor: string }>(
-  'SELECT room_id,hall,anchor FROM hall_table_placements ORDER BY anchor')).rows;
+  'SELECT room_id,hall,anchor FROM hall_table_placements ORDER BY substr(anchor,2)::int')).rows;
 const anchorOf = async (roomId: string) => (await placements()).find(row => row.room_id === roomId)?.anchor ?? null;
 /** Rooms of earlier tests share the database. */
 async function emptyHall() {
@@ -79,11 +78,11 @@ const studied = (who: Account, roomId: string, days: number) => db.query(`INSERT
 async function newRoom(extra: object = {}) {
   return createAndVacate(await register(), undefined, extra);
 }
-/** Eight tables taken by rooms made 30+n days ago, the first one longest idle. */
+/** Ten tables taken by rooms made 30+n days ago, the first one longest idle. */
 async function fullIdleHall() {
   await emptyHall();
   const rooms = [];
-  for (let i = 0; i < 8; i++) rooms.push(await newRoom());
+  for (let i = 0; i < 10; i++) rooms.push(await newRoom());
   for (const [i, room] of rooms.entries()) await age(room.id, 40 - i);
   expect((await placements()).map(row => row.anchor)).toEqual(anchorIdSchema.options);
   return rooms;
@@ -128,45 +127,35 @@ function hold(match: (sql: string) => boolean, when: 'before' | 'after') {
   return { held: held.promise, release: () => proceed.resolve(), restore: () => { proceed.resolve(); spy.mockRestore(); } };
 }
 
-test('a name is shown only with saved public consent, and a private switch clears it', async () => {
+test('every seated person is named, without any personal choice', async () => {
   await emptyHall();
   const viewer = await named('Viewer');
-  const open = await named('Open Olu'), shy = await named('Shy Sam'), unset = await named('Unset Una');
-  await consent(open, 'public');
-  await consent(shy, 'private');
+  const open = await named('Open Olu'), shy = await named('Shy Sam');
   const room = await createRoom(await register());
-  for (const who of [open, shy, unset]) {
+  for (const who of [open, shy]) {
     await befriend(viewer, who);
     await join(who, room.id);
+    await sit(who, room.id);
   }
-  await sit(open, room.id);
-  await sit(shy, room.id);
-  await sit(unset, room.id);
   const body = await hallSeating(viewer, [room.id]);
   expect(Object.keys(body).sort()).toEqual(['mapVersion', 'ok', 'stamp', 'tables']);
   expect(Object.keys(body.tables[0]).sort()).toEqual(['anchorId', 'roomId', 'seats']);
   expect(body.tables[0].anchorId).toBe(await anchorOf(room.id));
   // The host's seat is still pending.
-  expect(body.tables[0].seats).toEqual([
+  expect(body.tables[0].seats.map(({ seatId, displayName }) => ({ seatId, displayName }))).toEqual([
     { seatId: 's02', displayName: 'Open Olu' },
-    { seatId: 's03', displayName: null },
-    { seatId: 's04', displayName: null },
+    { seatId: 's03', displayName: 'Shy Sam' },
   ]);
   const list = await friendsOf(viewer);
   expect(list.friends).toEqual([
     { userId: open.user.id, displayName: 'Open Olu', table: { roomId: room.id, title: 'Graphs' } },
-    { userId: shy.user.id, displayName: 'Shy Sam', table: null },
-    { userId: unset.user.id, displayName: 'Unset Una', table: null },
+    { userId: shy.user.id, displayName: 'Shy Sam', table: { roomId: room.id, title: 'Graphs' } },
   ]);
-  await consent(open, 'private', 1);
-  expect((await hallSeating(viewer, [room.id])).tables[0].seats.map(seat => seat.displayName)).toEqual([null, null, null]);
-  expect(await tables(viewer, open)).toEqual([null]);
 });
 
 test('private, group, watched, pending, dropped, locked and banned seats show nothing', async () => {
   await emptyHall();
   const viewer = await register(), friend = await named('Fay'), host = await register();
-  await consent(friend, 'public');
   await befriend(viewer, friend);
   const nothing = async (roomId: string, shown: 'omitted' | 'empty') => {
     const body = await hallSeating(viewer, [roomId, crypto.randomUUID()]);
@@ -241,26 +230,26 @@ test('friends are mutual follows only, without suspended accounts and without an
   await api.get('/api/social/friends').expect(401);
 });
 
-test('two rooms get different tables, a ninth waits, a closed table is passed on, a restart moves nobody', async () => {
+test('two rooms get different tables, an eleventh waits, a closed table is passed on, a restart moves nobody', async () => {
   await emptyHall();
   const viewer = await register();
   const pair = await Promise.all([newRoom(), newRoom()]);
-  expect((await placements()).map(row => row.anchor)).toEqual(['T1', 'T2']);
+  expect((await placements()).map(row => row.anchor)).toEqual(['L1', 'L2']);
   const host = await register();
   const first = await createAndVacate(host);
-  for (let i = 0; i < 5; i++) await newRoom();
+  for (let i = 0; i < 7; i++) await newRoom();
   expect((await placements()).map(row => row.anchor)).toEqual(anchorIdSchema.options);
   expect((await placements()).every(row => row.hall === 'library')).toBe(true);
-  const ninth = await newRoom();
-  expect(await anchorOf(ninth.id)).toBeNull();
-  expect((await hallSeating(viewer, [ninth.id])).tables).toEqual([{ roomId: ninth.id, anchorId: null, seats: [] }]);
+  const eleventh = await newRoom();
+  expect(await anchorOf(eleventh.id)).toBeNull();
+  expect((await hallSeating(viewer, [eleventh.id])).tables).toEqual([{ roomId: eleventh.id, anchorId: null, seats: [] }]);
   const freed = await anchorOf(first.id);
   await api.post(`/api/rooms/${first.id}/close`).set(host.auth).send({}).expect(200);
   // Nothing of a closed room shows before the next run.
   expect((await hallSeating(viewer, [first.id])).tables).toEqual([]);
   expect((await hallRooms(viewer)).map(row => row.id)).not.toContain(first.id);
   await runJob('attendance');
-  expect(await anchorOf(ninth.id)).toBe(freed);
+  expect(await anchorOf(eleventh.id)).toBe(freed);
   const before = await placements();
   await restart();
   await runJob('attendance');
@@ -272,19 +261,19 @@ test('an idle room yields only to an active one and gets no table back ahead of 
   const rooms = await fullIdleHall();
   const idle = await newRoom();
   // A new room is active: it takes the longest idle table as it is made.
-  expect(await anchorOf(idle.id)).toBe('T1');
+  expect(await anchorOf(idle.id)).toBe('L1');
   expect(await anchorOf(rooms[0].id)).toBeNull();
   await age(idle.id, 20);
   await runJob('attendance');
   // Only idle rooms wait now.
   expect(await anchorOf(rooms[0].id)).toBeNull();
-  expect(await anchorOf(idle.id)).toBe('T1');
+  expect(await anchorOf(idle.id)).toBe('L1');
   const members = await register();
   for (const room of [...rooms.slice(1), idle]) await studied(members, room.id, 1);
   await studied(members, rooms[0].id, 2);
   await runJob('attendance');
   expect(await anchorOf(rooms[0].id)).toBeNull();
-  expect(await placements()).toHaveLength(8);
+  expect(await placements()).toHaveLength(10);
 });
 
 test('a room someone sits down in while tables are reassigned keeps its table', async () => {
@@ -303,12 +292,12 @@ test('a room someone sits down in while tables are reassigned keeps its table', 
     gate.release();
     await run;
   } finally { gate.restore(); }
-  expect(await anchorOf(rooms[0].id)).toBe('T1');
+  expect(await anchorOf(rooms[0].id)).toBe('L1');
   expect(await anchorOf(waiting.id)).toBeNull();
   await runJob('attendance');
-  expect(await anchorOf(rooms[0].id)).toBe('T1');
+  expect(await anchorOf(rooms[0].id)).toBe('L1');
   expect(await anchorOf(rooms[1].id)).toBeNull();
-  expect(await anchorOf(waiting.id)).toBe('T2');
+  expect(await anchorOf(waiting.id)).toBe('L2');
 });
 
 test('hall-rooms reaches past the first page, keeps the Room shape and a fixed number of queries', async () => {
@@ -324,7 +313,7 @@ test('hall-rooms reaches past the first page, keeps the Room shape and a fixed n
     } finally { spy.mockRestore(); }
   };
   const one = await counted();
-  for (let i = 0; i < 7; i++) await newRoom();
+  for (let i = 0; i < 9; i++) await newRoom();
   for (let i = 0; i < 6; i++) {
     const host = await register();
     await createRoom(host);
@@ -332,12 +321,12 @@ test('hall-rooms reaches past the first page, keeps the Room shape and a fixed n
   }
   const lobby = (await api.get('/api/rooms').set(viewer.auth).expect(200)).body;
   expect(lobby.publicRooms.map((row: { id: string }) => row.id)).not.toContain(quiet.id);
-  const eight = await counted();
-  expect(eight.rooms).toHaveLength(8);
-  expect(eight.rooms[0].id).toBe(quiet.id);
-  expect(eight.rooms.map(row => row.id)).toEqual((await placements()).map(row => row.room_id));
-  expect(eight.queries).toBe(one.queries);
-  expect(Object.keys(eight.rooms[0]).sort()).toEqual(Object.keys(lobby.publicRooms[0]).sort());
+  const ten = await counted();
+  expect(ten.rooms).toHaveLength(10);
+  expect(ten.rooms[0].id).toBe(quiet.id);
+  expect(ten.rooms.map(row => row.id)).toEqual((await placements()).map(row => row.room_id));
+  expect(ten.queries).toBe(one.queries);
+  expect(Object.keys(ten.rooms[0]).sort()).toEqual(Object.keys(lobby.publicRooms[0]).sort());
 });
 
 test('hall seating and friends use a fixed number of queries', async () => {
@@ -345,7 +334,6 @@ test('hall seating and friends use a fixed number of queries', async () => {
   const viewer = await register();
   const seated = async () => {
     const who = await named('Q');
-    await consent(who, 'public');
     await befriend(viewer, who);
     const room = await createRoom(who);
     await sit(who, room.id);
@@ -367,35 +355,31 @@ test('hall seating and friends use a fixed number of queries', async () => {
   expect(await counted(() => friendsOf(viewer))).toBe(friends);
 });
 
-test('a read held across a switch to private keeps the older revision', async () => {
+test('a read held across a rename keeps the older revision', async () => {
   await emptyHall();
   const viewer = await register(), who = await named('Held Hal');
-  await consent(who, 'public');
   await befriend(viewer, who);
   const room = await createRoom(who);
   await sit(who, room.id);
   const observer = await watch(viewer);
-  let revision = 1;
+  let names = 0;
   for (const read of [
     () => hallSeating(viewer, [room.id]),
     () => friendsOf(viewer),
   ] as const) {
     const before = await read();
-    const gate = hold(sql => sql.includes('hall_preferences') && sql.includes('display_name'), 'after');
+    const gate = hold(sql => sql.includes('p.display_name FROM user_profiles'), 'after');
     try {
       const pending = read();
       await gate.held;
       const seen = observer.events.length;
-      await consent(who, 'private', revision++);
+      await rename(who, 'Held ' + ++names);
       await grew(() => observer.events.length, seen);
       gate.release();
       const stale = await pending;
       expect(stale.stamp.revision).toBe(before.stamp.revision);
       expect((await read()).stamp.revision).toBeGreaterThan(stale.stamp.revision);
     } finally { gate.restore(); }
-    const seen = observer.events.length;
-    await consent(who, 'public', revision++);
-    await grew(() => observer.events.length, seen);
   }
 });
 
@@ -403,7 +387,6 @@ test('invalidations reach every subscribed tab, stop on unsubscribe, and late su
   await emptyHall();
   const viewer = await register(), other = await register(), late = await register();
   const who = await named('Ivy');
-  await consent(who, 'public');
   await befriend(viewer, who);
   const hostAccount = await register();
   const room = await createRoom(hostAccount);
@@ -425,14 +408,19 @@ test('invalidations reach every subscribed tab, stop on unsubscribe, and late su
   expect(now.friends).toBe(start.friends + 1);
   expect((await sync((await watch(late)).tab)).revisions.tables).toBe(now.tables);
 
-  // A second tab and a saved look say nothing.
+  // A second tab joining and disconnecting leaves the same seat.
   const second = await sit(who, room.id);
-  await api.put('/api/users/hall-appearance').set(who.auth).send({ catalogVersion: 1, expectedRevision: 0, appearance: {
-    skin: 2, face: 'A', hair: 'Braids', top: 'Hoodie', topColor: 'sage', bottom: 'Wide', bottomColor: 'charcoal', acc: [],
-  } }).expect(200);
   second.disconnect();
   await settle();
   expect(all()).toEqual([[1, 1], [1, 1], [1, 0]]);
+
+  // The look change refreshes tables for every subscriber.
+  await api.put('/api/users/hall-appearance').set(who.auth).send({ catalogVersion: 1, expectedRevision: 0, appearance: {
+    skin: 2, face: 'A', hair: 'Braids', top: 'Hoodie', topColor: 'sage', bottom: 'Wide', bottomColor: 'charcoal', acc: [],
+  } }).expect(200);
+  await grew(() => a.count('tables'), 1);
+  expect(all()).toEqual([[2, 1], [2, 1], [2, 0]]);
+  for (const observer of [a, b, c]) observer.events.pop();
 
   await sync(b.tab, []);
   await leave(tab, room.id);
@@ -443,10 +431,7 @@ test('invalidations reach every subscribed tab, stop on unsubscribe, and late su
 test('a seat tells friends only when it can change what they see', async () => {
   await emptyHall();
   const viewer = await register();
-  const anonymous = await named('Anon'), open = await named('Open');
-  await consent(anonymous, 'private');
-  await consent(open, 'public');
-  await befriend(viewer, anonymous);
+  const open = await named('Open');
   await befriend(viewer, open);
   const [first, second, locked] = [await newRoom(), await newRoom(), await newRoom()];
   await db.query('UPDATE study_rooms SET preview_enabled=false WHERE id=$1', [locked.id]);
@@ -463,12 +448,11 @@ test('a seat tells friends only when it can change what they see', async () => {
     await grew(() => mine.count('tables'), seated);
     expect([mine.count('friends'), again.count('friends')]).toEqual(before.map(n => n + 2 * friends));
   }
-  await visit(anonymous, first.id, 0);
-  await visit(anonymous, second.id, 0);
   await visit(open, first.id, 1);
+  await visit(open, second.id, 1);
   await visit(open, locked.id, 0);
   const before = mine.count('friends');
-  await consent(open, 'private', 1);
+  await rename(open, 'Renamed');
   await grew(() => mine.count('friends'), before);
   expect(mine.count('friends')).toBe(before + 1);
 });
@@ -477,7 +461,6 @@ test('every listed change invalidates exactly the accounts whose view it touches
   await emptyHall();
   const viewer = await register(), stranger = await register();
   const who = await named('Cas');
-  await consent(who, 'public');
   const host = await register();
   const room = await createRoom(host);
   await vacate(host);
@@ -500,8 +483,9 @@ test('every listed change invalidates exactly the accounts whose view it touches
   await change(async () => { tab = await sit(who, room.id); }, both);
   await change(() => rename(who, 'Casey'), both);
   await change(() => rename(who, 'Casey'), none);
-  await change(() => consent(who, 'private', 1), both);
-  await change(() => consent(who, 'public', 2), both);
+  const look = (hair: string) => () => api.put('/api/users/hall-appearance').set(who.auth)
+    .send({ catalogVersion: 1, expectedRevision: 0, appearance: lookOf(hair) }).expect(200);
+  await change(look('Braids'), tablesOnly);
   const command = async (value: boolean) => {
     const hostTab = await sit(host, room.id);
     await settle();
@@ -623,7 +607,6 @@ test('migration 0034 keeps tables with their rooms, and Down restores the trigge
 test('093 a banned friend gets no Friends invalidation or location when a Public friend sits', async () => {
   const viewer = await register(), allowed = await register(), who = await named('Public Friend');
   const room = await newRoom();
-  await consent(who, 'public');
   await befriend(viewer, who);
   await befriend(allowed, who);
   await db.query("INSERT INTO room_members (room_id,user_id,role,member_status) VALUES ($1,$2,'member','banned')",
@@ -642,7 +625,6 @@ test('093 a departure overlapping a preview lock clears the last Friends locatio
   const host = await register(), viewer = await register(), who = await named('Leaving Friend');
   const room = await createRoom(host);
   const hostTab = await sit(host, room.id);
-  await consent(who, 'public');
   await befriend(viewer, who);
   await join(who, room.id);
   const tab = await sit(who, room.id);

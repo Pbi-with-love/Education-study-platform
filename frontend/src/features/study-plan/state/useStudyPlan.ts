@@ -39,11 +39,16 @@ function isConflictError(error: unknown): boolean {
 }
 
 /** Manages on-demand loading, local draft editing, conflict recovery, and account isolation for the private study plan. */
-export function useStudyPlan(currentUser: AuthUser | null) {
+export function useStudyPlan(
+  currentUser: AuthUser | null,
+  visibility?: { open: boolean; onOpenChange: (open: boolean) => void },
+) {
   const userId = currentUser?.id ?? null;
   const queryClient = useQueryClient();
 
-  const [isOpen, setIsOpen] = useState(false);
+  const [localOpen, setLocalOpen] = useState(false);
+  const isOpen = visibility?.open ?? localOpen;
+  const setIsOpen = visibility?.onOpenChange ?? setLocalOpen;
   const [hydratedUserId, setHydratedUserId] = useState<string | null>(null);
   const [hasHydratedSession, setHasHydratedSession] = useState(false);
   const [serverPlan, setServerPlan] = useState<StudyPlan | null>(null);
@@ -241,7 +246,7 @@ export function useStudyPlan(currentUser: AuthUser | null) {
       resetSaveMutation();
       void queryClient.cancelQueries({ queryKey: ['me', 'study-plan'] });
     }
-  }, [queryClient, resetSaveMutation, userId]);
+  }, [queryClient, resetSaveMutation, setIsOpen, userId]);
 
   const isBusy = saveMutation.isPending || isReloading;
 
@@ -264,13 +269,13 @@ export function useStudyPlan(currentUser: AuthUser | null) {
     setEditingId(null);
     setHasHydratedSession(false);
     setIsOpen(true);
-  }, [userId]);
+  }, [setIsOpen, userId]);
 
   const closeSheet = useCallback(() => {
     if (isBusy) return;
     setIsOpen(false);
     resetTransientToBaseline();
-  }, [isBusy, resetTransientToBaseline]);
+  }, [isBusy, resetTransientToBaseline, setIsOpen]);
 
   const handleOpenChange = useCallback(
     (nextOpen: boolean) => {

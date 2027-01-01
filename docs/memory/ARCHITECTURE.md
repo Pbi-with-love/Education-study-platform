@@ -5,6 +5,8 @@ Owner: Opus. `shipper` updates it at Ship.
 
 Rooms allocates tables on room creation and after attendance cleanup. Migration 0034 removes trigger-based placement and makes each room eligible for one placement across halls. Allocation uses a transaction lock and batched study times from Sessions to reclaim idle tables when active rooms are waiting. Rooms serves public hall rooms and seating. Social reads mutual follows and uses the same visibility rules as hall seating to resolve Friends locations. Tables invalidations use a shared revision and Friends invalidations are scoped to affected accounts.
 
+Hall geometry is map version 2 (specs 095, 096): anchors `L1`-`L10` with ten drawn chairs each (`frontend/public/hall/probes.json`); migration 0035 moves `T1`-`T8` to `L1`-`L8`. Discovery hides rooms the viewer is banned from.
+
 ## R3 hall preferences (090)
 
 Identity owns hall_preferences (0032) and returns visibility and appearance together. Authenticated hall:sync uses the existing socket pipeline even before room entry. Failed preference verification invalidates only the owner’s subscribed tabs. Room permissions remain separate.

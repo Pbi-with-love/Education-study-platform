@@ -49,7 +49,12 @@ export interface ExploreHall {
   onNavigate: (destination: string) => void;
   onOpenProfile: (userId: string) => void;
   /** Camera and microphone off. */
-  enter: (roomId: string, slug: string, watching: boolean) => Promise<boolean>;
+  enter: (
+    roomId: string,
+    slug: string,
+    watching: boolean,
+    beforeShow?: (seatId: string | undefined) => Promise<void> | undefined,
+  ) => Promise<boolean>;
   errorMessage: string;
   entryErrorCode?: string;
   currentSession?: HallCurrentSession | null;

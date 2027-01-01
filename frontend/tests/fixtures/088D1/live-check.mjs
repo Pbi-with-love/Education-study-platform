@@ -107,7 +107,10 @@ async function register(label) {
   const email = `hall${label.toLowerCase()}${suffix}@example.test`;
   const name = `Hall Learner ${label}`;
   const account = await call(null, '/api/auth/register', 'POST', {
-    email, password, username: `hall${label.toLowerCase()}${suffix}`, displayName: name,
+    email,
+    password,
+    username: `hall${label.toLowerCase()}${suffix}`,
+    displayName: name,
   });
   await call(account, '/api/users/onboarding', 'PUT', { skip: true });
   return { ...account, email, name, label };
@@ -221,14 +224,6 @@ async function shot(page, name) {
   shotCount += 1;
 }
 
-async function visibility(actor, value) {
-  const current = await call(actor, '/api/users/hall-preferences');
-  const next = await call(actor, '/api/users/hall-visibility', 'PUT', {
-    value, expectedRevision: current.visibility.revision,
-  });
-  assert.equal(next.visibility.value, value);
-  return next.visibility;
-}
 
 async function projection(viewer, room) {
   const [seating, friends] = await Promise.all([
@@ -328,7 +323,6 @@ async function run() {
     appearance: { ...preference.look.appearance, topColor: 'sage' },
   });
   assert.equal(look.look.appearance.topColor, 'sage');
-  await visibility(a, 'private');
   result('fixtures', { accounts: ['A', 'B', 'C', 'Host'], room: main.id, slug: main.slug });
   browser = await chromium.launch({
     channel: 'chromium', headless: true,
@@ -370,41 +364,6 @@ async function run() {
   await showFriends(c.page);
   const bDocument = await b.page.evaluate(() => performance.timeOrigin);
   const cDocument = await c.page.evaluate(() => performance.timeOrigin);
-  await check('Private seat is occupied anonymously in API and browser reads', async () => {
-    const evidence = {};
-    for (const viewer of [b, c]) {
-      const apiState = await projection(viewer, main);
-      const table = apiState.tables[0];
-      assert.deepEqual(table.seats, [{ seatId: 's01', displayName: null }]);
-      assert(apiState.friends.every(friend => friend.table === null));
-      assert.equal(await friendLocation(viewer.page, a.name).count(), 0);
-      const browserState = await until(() => browserProjection(viewer, main),
-        state => state.table?.seats.some(seat => seat.displayName === null));
-      evidence[viewer.label] = { apiState, browserState: browserState.last };
-    }
-    await shot(b.page, '04-private-hall');
-    return evidence;
-  });
-  const prefsPage = await a.context.newPage();
-  const preferenceTab = { ...a, label: 'A preferences', page: prefsPage };
-  track(preferenceTab, prefsPage);
-  await prefsPage.setViewportSize({ width: 1024, height: 768 });
-  await prefsPage.goto(new URL('/explore?view=hall', web).href);
-  await showFriends(prefsPage);
-  const publicAt = performance.now();
-  await saveVisibility('public');
-  async function saveVisibility(value) {
-    await prefsPage.getByRole('combobox', { name: 'My table visibility' }).click();
-    const response = prefsPage.waitForResponse(item =>
-      item.url() === new URL('/api/users/hall-visibility', api).href && item.request().method() === 'PUT');
-    await prefsPage.getByRole('option', { name: value === 'public' ? 'Public' : 'Private', exact: true }).click();
-    const committed = await response;
-    const committedAt = performance.now();
-    const confirmed = await committed.json();
-    assert.equal(committed.status(), 200);
-    assert.equal(confirmed.visibility.value, value);
-    return { committedAt, ...confirmed.visibility };
-  }
   await check('Public name and mutual friend location arrive without reload', async () => {
     const evidence = {};
     for (const viewer of [b, c]) {
@@ -415,13 +374,12 @@ async function run() {
     }
     assert.equal(await b.page.evaluate(() => performance.timeOrigin), bDocument);
     assert.equal(await c.page.evaluate(() => performance.timeOrigin), cDocument);
-    result('Public update delivery', { milliseconds: Math.round(evidence.B.browserState.friendsAt - publicAt) });
     return evidence;
   });
   await check('Public seat projects the distinct saved look', async () => {
     const apiState = await projection(b, main);
     const seat = apiState.tables[0]?.seats.find(item => item.displayName === a.name);
-    assert(seat?.look || seat?.appearance, `Saved sage look absent from Public projection: ${JSON.stringify(seat)}. Contract 092 specifies a neutral hall avatar.`);
+    assert.equal(seat?.look?.appearance.topColor, 'sage');
   });
 
   const strangerTouch = { email: c.email, label: 'C touch observer' };
@@ -448,41 +406,26 @@ async function run() {
   });
 
   phase = 'b';
-  await check('Private revocation clears name and Friends location within 2 seconds', async () => {
-    const write = await saveVisibility('private');
-    const touchClear = strangerTouch.page
-      ? visibleText(strangerTouch.page, a.name).waitFor({ state: 'hidden', timeout: 2000 })
-        .then(() => Math.round(performance.now() - write.committedAt))
-      : Promise.resolve(null);
-    const states = Promise.all([b, c].map(async viewer => {
-      const { last } = await until(() => browserProjection(viewer, main), state =>
-        state.table?.seats.length === 1 && state.table.seats[0].displayName === null &&
-        (viewer === b ? state.friend?.table === null : !state.friend), 2000);
-      await friendLocation(viewer.page, a.name).waitFor({ state: 'hidden', timeout: 2000 });
-      assert(performance.now() - write.committedAt <= 2000, `Late UI revocation for ${viewer.label}`);
-      return {
-        label: viewer.label,
-        updateMs: Math.max(0, Math.round(Math.max(last.seatingAt, viewer === b ? last.friendsAt : 0) - write.committedAt)),
-        browserState: last,
-        apiState: await projection(viewer, main),
-      };
-    }));
-    const [evidence, touchTagMs] = await Promise.all([states, touchClear]);
-    assert(touchTagMs <= 2000);
+  await check('Changing the saved look refreshes the hall without a reload', async () => {
+    const current = await call(a, '/api/users/hall-preferences');
+    const changed = await call(a, '/api/users/hall-appearance', 'PUT', {
+      catalogVersion: 1, expectedRevision: current.look.revision,
+      appearance: { ...current.look.appearance, topColor: 'rust' },
+    });
+    for (const viewer of [b, c]) {
+      await until(() => browserProjection(viewer, main), state =>
+        state.table?.seats.some(seat => seat.displayName === a.name && seat.look?.revision === changed.look.revision));
+    }
     assert.equal(await b.page.evaluate(() => performance.timeOrigin), bDocument);
     assert.equal(await c.page.evaluate(() => performance.timeOrigin), cDocument);
-    return { write, evidence, touchTagMs };
   });
-
   await strangerTouch.context?.close();
-  await prefsPage.close();
 
   phase = 'c';
   await check('Host preview lock clears outsider occupancy and friend location', async () => {
     hostSocket = io(api.origin, { auth: { token: host.accessToken }, transports: ['websocket'] });
     await once(hostSocket, 'connect');
     await hostEvent('room:join', { roomId: main.id });
-    await visibility(a, 'public');
     await hostEvent('room:preview:set', { roomId: main.id, requestId: randomUUID(), enabled: false });
     await until(() => browserProjection(c, main), state => state.table?.seats.length === 0);
     const outside = await projection(c, main);

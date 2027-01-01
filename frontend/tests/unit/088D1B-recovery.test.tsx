@@ -83,15 +83,12 @@ function makeStamp(epoch: string, revision: number, baseMs = Date.parse('2026-12
 function makePrefs(
   epoch: string,
   stampRev: number,
-  visValue: 'public' | 'private' | null,
-  visRev: number,
   look: AvatarAppearance,
   lookRev: number,
 ): HallPreferences {
   return {
     ok: true,
     stamp: makeStamp(epoch, stampRev),
-    visibility: { value: visValue, revision: visRev },
     look: { catalogVersion: 1, revision: lookRev, appearance: look },
   };
 }
@@ -142,13 +139,13 @@ function routes(over: { seating?: () => unknown; friendsRev?: number; prefs404?:
     }),
     'GET /api/users/hall-preferences': over.prefs404
       ? { status: 404, body: { ok: false } }
-      : () => ({ status: 200, body: makePrefs('e1', 1, 'public', 1, DEFAULT_LOOK, 1) }),
+      : () => ({ status: 200, body: makePrefs('e1', 1, DEFAULT_LOOK, 1) }),
   });
 }
 function seatingOk(epoch: string) {
   return {
     status: 200,
-    body: { ok: true, stamp: makeStamp(epoch, 1, Date.now()), mapVersion: 1, tables: [{ roomId: ROOM_IDS[0], anchorId: 'T1', seats: [{ seatId: 's01', displayName: 'Mira' }] }] },
+    body: { ok: true, stamp: makeStamp(epoch, 1, Date.now()), mapVersion: 2, tables: [{ roomId: ROOM_IDS[0], anchorId: 'L1', seats: [{ seatId: 's01', displayName: 'Mira', look: { catalogVersion: 1, revision: 0, appearance: DEFAULT_LOOK } }] }] },
   };
 }
 const syncs = () => pool.all[0].emitted.filter((e) => e.event === 'hall:sync');
@@ -242,7 +239,6 @@ describe('088D1B recovery', () => {
     hook.rerenderInput({ ...base, userId: FRIEND_2 });
     expect(hook.current.friends.list).toEqual([]);
     expect(hook.current.tables[0].anchorId).toBeNull();
-    expect(hook.current.prefs.visibility).toBeNull();
   });
 
   // A replacement read that never answers must not keep old names on screen.
@@ -303,7 +299,7 @@ describe('088D1B recovery', () => {
     const stub = installFetchStub({
       'GET /api/rooms/hall-seating?*': () => seatingOk('e1'),
       'GET /api/social/friends': friends.route,
-      'GET /api/users/hall-preferences': () => ({ status: 200, body: makePrefs('e1', 1, 'public', 1, DEFAULT_LOOK, 1) }),
+      'GET /api/users/hall-preferences': () => ({ status: 200, body: makePrefs('e1', 1, DEFAULT_LOOK, 1) }),
     });
     const hook = renderHallData(base);
     await synced();

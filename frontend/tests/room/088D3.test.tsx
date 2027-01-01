@@ -152,7 +152,7 @@ describe('088D3 seated scene inside the live room', () => {
     mocks.sceneUnmounts = 0;
     mocks.adapters = 0;
     mocks.getHallSeating.mockReset();
-    placedAt('T1');
+    placedAt('L1');
     getUserMedia.mockReset();
     Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: { getUserMedia } });
     stub = installAppStub();
@@ -203,11 +203,11 @@ describe('088D3 seated scene inside the live room', () => {
   });
 
   it('opens in 3D from the hall and gives the scene the authorized seating and its anchor', async () => {
-    placedAt('T3');
+    placedAt('L3');
     await enter(userEvent.setup(), { fromHall: true });
     expect(await screen.findByTestId('table-scene')).toBeInTheDocument();
     expect(mocks.sceneProps.at(-1)).toMatchObject({
-      anchorId: 'T3', title: 'DSA - Graph Sprint', seating: seatingOf('s01'), reducedMotion: false,
+      anchorId: 'L3', title: 'DSA - Graph Sprint', seating: seatingOf('s01'), reducedMotion: false,
     });
     expect(mocks.sceneMounts - mocks.sceneUnmounts).toBe(1);
     expect(mocks.getHallSeating.mock.calls[0][0]).toEqual(['room-1']);
@@ -265,16 +265,15 @@ describe('088D3 seated scene inside the live room', () => {
     expect(screen.getByText('Room insight')).toBeInTheDocument();
   });
 
-  it('stays 2D for a seat beyond the drawn chairs, with the whole roster', async () => {
-    await enter(userEvent.setup(), { fromHall: true, seating: seatingOf('s07') });
-    await act(async () => {});
-    expect(to3d()).not.toBeInTheDocument();
-    expect(scene()).not.toBeInTheDocument();
+  it('shows 3D and counts the learner beyond the tenth chair', async () => {
+    await enter(userEvent.setup(), { fromHall: true, seating: seatingOf('s11') });
+    expect(await screen.findByTestId('table-scene')).toBeInTheDocument();
+    expect(screen.getByText('1 more person')).toBeInTheDocument();
     expect(screen.getAllByText(/Maya Chen/).length).toBeGreaterThan(0);
   });
 
   it('shows 3D to a drawn seat when someone else sits beyond the drawn chairs', async () => {
-    await enter(userEvent.setup(), { fromHall: true, seating: seatingOf('s06', 's07') });
+    await enter(userEvent.setup(), { fromHall: true, seating: seatingOf('s10', 's11') });
     expect(await screen.findByTestId('table-scene')).toBeInTheDocument();
     expect(screen.getAllByText(/Maya Chen/).length).toBeGreaterThan(0);
   });

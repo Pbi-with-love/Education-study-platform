@@ -53,12 +53,12 @@ try {
   console.log('worst every seat taken', JSON.stringify(await worst(seats(48))));
 
   // 20 refreshes with 5 people and the same data.
-  await page.evaluate((list) => { window.__rt.goToTable('T1'); window.__rt.setSeated(list); }, seats(5));
+  await page.evaluate((list) => { window.__rt.goToTable('L1'); window.__rt.setSeated(list); }, seats(5));
   await page.waitForTimeout(1500);
   const before = await snap();
   for (let i = 0; i < 20; i += 1) {
     await page.evaluate((list) => {
-      window.__rt.setTables({ T1: 'Algorithms Practice', T2: 'Linear Algebra Sprint', T3: 'Quiet Reading Corner' });
+      window.__rt.setTables({ L1: 'Algorithms Practice', L2: 'Linear Algebra Sprint', L3: 'Quiet Reading Corner' });
       window.__rt.setSeated([...list]);
     }, seats(5));
     await page.waitForTimeout(120);
@@ -67,7 +67,7 @@ try {
   await page.waitForTimeout(1500);
   const same = await snap();
   for (let i = 0; i < 20; i += 1) {
-    await page.evaluate((list) => window.__rt.setSeated(list), [...seats(4), { anchorId: 'T1', chair: 4 + (i % 2) }]);
+    await page.evaluate((list) => window.__rt.setSeated(list), [...seats(4), { anchorId: 'L1', chair: 4 + (i % 2) }]);
     await page.waitForTimeout(120);
   }
   await page.evaluate((list) => window.__rt.setSeated(list), seats(5));

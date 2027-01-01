@@ -11,7 +11,7 @@ const scene = vi.hoisted(() => ({ title: null as string | null, tap: null as nul
 vi.mock('../../src/features/hall/sceneRuntime', () => ({
   createHallRuntime: async () => new Proxy({
     onTablePick: (cb: (id: string) => void) => { scene.tap = cb; },
-    setTables: (tables: Record<string, string | null>) => { scene.title = tables.T1 ?? null; },
+    setTables: (tables: Record<string, string | null>) => { scene.title = tables.L1 ?? null; },
     getSnapshot: () => ({ phase: 'ready' }),
     walkToClientPoint: () => false,
     projectFloorPoint: () => ({ x: 0, y: 0, visible: false }),
@@ -28,15 +28,19 @@ import { enterThroughPreview } from '../helpers/entry';
 
 const ROOM_ID = '11111111-1111-4111-8111-111111111111';
 const hallRoom = { ...fixturePublicRoom, id: ROOM_ID };
-const stamp = () => ({
-  epoch: 'e1', revision: 1,
-  serverTime: new Date().toISOString(),
-  validUntil: new Date(Date.now() + 30_000).toISOString(),
-});
-const prefs = (value: 'public' | 'private' | null = null) => ({
+const stamp = () => {
+  // Both timestamps must use the same instant to stay within the 30-second contract limit.
+  const now = Date.now();
+  return {
+    epoch: 'e1', revision: 1,
+    serverTime: new Date(now).toISOString(),
+    validUntil: new Date(now + 30_000).toISOString(),
+  };
+};
+const prefs = () => ({
   status: 200,
   body: {
-    ok: true, stamp: stamp(), visibility: { value, revision: 0 },
+    ok: true, stamp: stamp(),
     look: { catalogVersion: 1, revision: 0, appearance: DEFAULT_APPEARANCE },
   },
 });
@@ -51,7 +55,7 @@ socket.emit.mockImplementation((event: string, ...args: unknown[]) => {
   return emit(event, ...args);
 });
 
-describe('088D2 review: a visibility write needs a choice that was on screen', () => {
+describe('088D2 review: entry does not require saving preferences', () => {
   let stub: ReturnType<typeof installAppStub>;
   let user: UserEvent;
 
@@ -68,10 +72,9 @@ describe('088D2 review: a visibility write needs a choice that was on screen', (
     stub.setRoute('GET', '/api/rooms/hall-rooms', { status: 200, body: { ok: true, rooms: [hallRoom] } });
     stub.setRoute('GET', '/api/rooms/hall-seating?*', () => ({
       status: 200,
-      body: { ok: true, stamp: stamp(), mapVersion: 1, tables: [{ roomId: ROOM_ID, anchorId: 'T1', seats: [] }] },
+      body: { ok: true, stamp: stamp(), mapVersion: 2, tables: [{ roomId: ROOM_ID, anchorId: 'L1', seats: [] }] },
     }));
     stub.setRoute('GET', '/api/users/hall-preferences', () => prefs());
-    stub.setRoute('PUT', '/api/users/hall-visibility', () => prefs('public'));
     stub.setRoute('GET', '/api/social/friends', () => ({ status: 200, body: { ok: true, stamp: stamp(), friends: [] } }));
     stub.setRoute('GET', '/api/users/study-plan', { status: 200, body: { ok: true, plan: { version: 0, items: [], currentId: null } } });
     stub.setRoute('GET', `/api/rooms/${ROOM_ID}/preview`, () => ({
@@ -92,7 +95,7 @@ describe('088D2 review: a visibility write needs a choice that was on screen', (
     renderAt('/explore');
     await user.click(await screen.findByRole('button', { name: '3D hall' }));
     await waitFor(() => expect(scene.title).toBe(hallRoom.title));
-    await act(async () => scene.tap!('T1'));
+    await act(async () => scene.tap!('L1'));
     await screen.findByRole('button', { name: 'Sit down' });
   }
 
@@ -104,18 +107,19 @@ describe('088D2 review: a visibility write needs a choice that was on screen', (
     recovered = true;
     await user.click(screen.getByRole('button', { name: first }));
     await screen.findByRole('alert');
-    expect(await screen.findByRole('radio', { name: 'Public' })).toBeChecked();
+    expect(screen.queryByRole('radio', { name: 'Public' })).not.toBeInTheDocument();
     expect(writes()).toHaveLength(0);
     await waitFor(() => expect(sit()).toBeEnabled());
     await user.click(sit());
-    await waitFor(() => expect(writes()).toHaveLength(1));
+    await waitFor(() => expect(joins()).toHaveLength(2));
+    expect(writes()).toHaveLength(0);
   }
 
-  it('shows the radios under the error after a refused Sit, before any write', async () => {
+  it('allows another Sit after a refused Sit', async () => {
     await failThenSit('Sit down');
   });
 
-  it('shows the radios under the error after a failed Watch, before any write', async () => {
+  it('allows Sit after a failed Watch', async () => {
     await failThenSit('Watch silently');
   });
 
@@ -148,22 +152,11 @@ describe('088D2 review: a visibility write needs a choice that was on screen', (
     expect(sent(socket, 'room:join')).toHaveLength(0);
   });
 
-  it('explains only the selected option and announces the change', async () => {
-    await openPreview();
-    const text = await screen.findByText(/eligible signed-in learner/);
-    expect(text).toHaveAttribute('aria-live', 'polite');
-    expect(text).not.toHaveTextContent(/without a name/);
-    await user.click(screen.getByRole('radio', { name: 'Private' }));
-    expect(text).toHaveTextContent(/without a name.*friends do not see your table/);
-    expect(text).not.toHaveTextContent(/eligible/);
-    expect(screen.getByText(/You can change this later under Friends\./)).toBeInTheDocument();
-    expect(screen.getByText(/including silent watchers.*Mic and camera start off/)).toBeInTheDocument();
-  });
-
-  it('says an earlier Public setting may still apply when preferences cannot be read', async () => {
+  it('discloses public naming even when preferences cannot be read', async () => {
     stub.setRoute('GET', '/api/users/hall-preferences', () => fail(503, 'HALL_UNAVAILABLE'));
     await openPreview();
-    expect(await screen.findByText(/earlier Public setting may still apply/)).toBeInTheDocument();
-    expect(screen.queryByText(/keeps your name private/)).not.toBeInTheDocument();
+    expect(await screen.findByText(/Signed-in learners can see your name and avatar/)).toBeInTheDocument();
+    expect(screen.getByText(/including silent watchers.*Mic and camera start off/)).toBeInTheDocument();
+    expect(screen.queryByRole('radio')).not.toBeInTheDocument();
   });
 });

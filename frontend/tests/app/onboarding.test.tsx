@@ -79,6 +79,7 @@ describe('Onboarding flow (spec 030)', () => {
     await user.click(screen.getByRole('button', { name: /Create Account/i }));
 
     expect(await screen.findByText('What do you study?')).toBeInTheDocument();
+    await screen.findByRole('button', { name: 'Security' });
     expect(window.location.pathname).toBe('/onboarding');
 
     const saveBtn = screen.getByRole('button', { name: 'Save' });
@@ -141,6 +142,7 @@ describe('Onboarding flow (spec 030)', () => {
     renderAt('/onboarding');
 
     expect(await screen.findByText('What do you study?')).toBeInTheDocument();
+    await screen.findByRole('button', { name: 'Security' });
     for (const name of ['Algorithms', 'System Design', 'Databases', 'Networking', 'Compilers']) {
       await user.click(screen.getByRole('button', { name }));
     }
@@ -162,6 +164,7 @@ describe('Onboarding flow (spec 030)', () => {
 
     renderAt('/onboarding');
     expect(await screen.findByText('What do you study?')).toBeInTheDocument();
+    await screen.findByRole('button', { name: 'Security' });
 
     await user.click(screen.getByRole('button', { name: 'Skip for now' }));
 
@@ -179,6 +182,7 @@ describe('Onboarding flow (spec 030)', () => {
 
     renderAt('/onboarding');
     expect(await screen.findByText('What do you study?')).toBeInTheDocument();
+    await screen.findByRole('button', { name: 'Security' });
 
     await user.click(screen.getByRole('button', { name: 'Algorithms' }));
     await user.click(screen.getByRole('radio', { name: /Beginner/i }));

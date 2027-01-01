@@ -98,9 +98,9 @@ describe('Explore, Dashboard, and Profile characterization', () => {
     render(<Profile currentUser={fixtureUser} />, { wrapper: MemoryRouter });
 
     expect(await screen.findByText('Alex Rivera')).toBeInTheDocument();
-    expect(screen.getByText('Distributed Systems Learner')).toBeInTheDocument();
-    expect(screen.getByText('Focus Master')).toBeInTheDocument();
-    expect(screen.getByText('Joined DSA - Graph Sprint')).toBeInTheDocument();
+    expect(await screen.findByText('Distributed Systems Learner')).toBeInTheDocument();
+    expect(await screen.findByText('Focus Master')).toBeInTheDocument();
+    expect(await screen.findByText('Joined DSA - Graph Sprint')).toBeInTheDocument();
 
     const paths = stub.calls.map((c) => `${c.method} ${c.path}`);
     expect(paths).toContain('GET /api/users/profile');

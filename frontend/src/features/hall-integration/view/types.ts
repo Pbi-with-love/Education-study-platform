@@ -6,13 +6,16 @@ import type {
   HallEntryControls,
   HallPanel,
   HallPreviewState,
-  HallVisibility,
 } from '../../hall-overlay';
 
 export type { HallFriends, HallPrefs, HallTable, Loaded };
 
+/** Resolves when the learner is seated, or at once where there is nothing to play. */
+export type SitDown = (roomId: string, seatId: string | undefined) => Promise<void>;
+
 export type HallStageProps = {
   tables: HallTable[];
+  listOnly?: boolean;
   friends: HallFriends;
   prefs: HallPrefs;
   preview: HallPreviewState;
@@ -43,13 +46,14 @@ export type HallStageProps = {
   nav: { id: string; label: string }[];
   onNavigate(id: string): void;
   onListView(): void;
-  onSit(roomId: string, disclosed?: HallVisibility): void;
+  onSit(roomId: string): void;
   onWatch(roomId: string): void;
   onOpenProfile(userId: string): void;
   onFriendsWanted(wanted: boolean): void;
-  onVisibility(next: 'public' | 'private'): Promise<void>;
   onEditLook(): void;
   onRetry(): void;
   onReady(): void;
+  /** Filled while the hall can animate a Sit down. */
+  sitRef?: React.MutableRefObject<SitDown | null>;
   onUnsupported(): void;
 };

@@ -16,7 +16,6 @@ export interface MockHallApiOptions {
   epoch?: string;
   tables?: HallSeatingResponse['tables'];
   friends?: HallFriendsResponse['friends'];
-  visibility?: 'public' | 'private' | null;
   look?: AvatarAppearance;
   /** The placed rooms of GET /api/rooms/hall-rooms. Without it the route answers 404. */
   hallRooms?: Room[];
@@ -53,9 +52,7 @@ export async function installMockHallApi(page: Page, options: MockHallApiOptions
   const tablesRev = 1;
   const friendsRev = 1;
   let prefsRev = 1;
-  let visibilityRev = options.visibility ? 1 : 0;
   let lookRev = 0;
-  let visibility: 'public' | 'private' | null = options.visibility ?? null;
   let look: AvatarAppearance = options.look ?? DEFAULT_LOOK;
   const tables: HallSeatingResponse['tables'] = options.tables ?? [];
   const friends: HallFriendsResponse['friends'] = options.friends ?? [];
@@ -69,7 +66,6 @@ export async function installMockHallApi(page: Page, options: MockHallApiOptions
     return hallPreferencesSchema.parse({
       ok: true,
       stamp: makeStamp(epoch, prefsRev),
-      visibility: { value: visibility, revision: visibilityRev },
       look: { catalogVersion: 1, revision: lookRev, appearance: look },
     });
   }
@@ -99,7 +95,7 @@ export async function installMockHallApi(page: Page, options: MockHallApiOptions
     const body = hallSeatingResponseSchema.parse({
       ok: true,
       stamp: makeStamp(epoch, tablesRev),
-      mapVersion: 1,
+      mapVersion: 2,
       tables: tables.filter((t) => requestedIds.has(t.roomId.toLowerCase())),
     });
     return route.fulfill({
@@ -130,31 +126,6 @@ export async function installMockHallApi(page: Page, options: MockHallApiOptions
     const req = route.request();
     if (req.method() === 'OPTIONS') {
       return route.fulfill({ status: 204, headers: corsHeaders });
-    }
-    return route.fulfill({
-      status: 200,
-      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-      body: JSON.stringify(buildPrefs()),
-    });
-  });
-
-  await page.route('**/api/users/hall-visibility', async (route) => {
-    const req = route.request();
-    if (req.method() === 'OPTIONS') {
-      return route.fulfill({ status: 204, headers: corsHeaders });
-    }
-    const payload = req.postDataJSON() as { value: 'public' | 'private'; expectedRevision: number };
-    if (payload.expectedRevision !== visibilityRev) {
-      return route.fulfill({
-        status: 409,
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ok: false, code: 'INVALID_STATE', message: 'Stale revision.' }),
-      });
-    }
-    if (visibility !== payload.value) {
-      visibility = payload.value;
-      visibilityRev += 1;
-      prefsRev += 1;
     }
     return route.fulfill({
       status: 200,

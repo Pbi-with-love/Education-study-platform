@@ -152,7 +152,6 @@ function makeOverlayProps(overrides: Partial<HallOverlayProps> = {}): HallOverla
       data: makePreviewData(),
     },
     actionState: { status: 'idle' },
-    myTableVisibility: 'public',
     selfLabel: 'An',
     onSelect: vi.fn(),
     onPreview: vi.fn(),
@@ -172,7 +171,6 @@ function makeOverlayProps(overrides: Partial<HallOverlayProps> = {}): HallOverla
     onRetryFriends: vi.fn(),
     onRetryPreview: vi.fn(),
     onLeaveCurrentTable: vi.fn(),
-    onMyTableVisibilityChange: vi.fn(),
     onReducedMotionChange: vi.fn(),
     ...overrides,
   };

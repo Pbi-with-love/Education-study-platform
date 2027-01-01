@@ -77,10 +77,9 @@ export function createContainer(config: typeof settings, stream?: DestinationStr
   const identity = createIdentityModule({ logger, pool, config, ensureRedis, renamed: hallChanges.renamed,
     hallVersions: {
       ...hall.preferenceVersions,
-      committed(userId, revision, field, shown) {
+      committed(userId, revision) {
         hall.preferenceVersions.committed(userId, revision);
-        // A signal for a choice nobody can see would point at an anonymous seat.
-        if (field === 'visibility' && shown) void hallChanges.visibility(userId);
+        void hallChanges.look(userId);
       },
     },
     appearanceChanged: (id, tx) => sessions.appearanceChanged(id, tx),

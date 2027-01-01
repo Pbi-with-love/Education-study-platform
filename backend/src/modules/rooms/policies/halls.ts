@@ -2,7 +2,7 @@ import { anchorIdSchema } from '@nexus/contracts';
 
 export type Hall = { hall: string; mapVersion: number; anchors: readonly string[] };
 /** The only place that names a hall and its tables. */
-export const halls = [{ hall: 'library', mapVersion: 1, anchors: anchorIdSchema.options }] as const satisfies Hall[];
+export const halls = [{ hall: 'library', mapVersion: 2, anchors: anchorIdSchema.options }] as const satisfies Hall[];
 
 export type Table = { roomId: string; hall: string; mapVersion: number; anchor: string };
 export type PlacementRoom = {

@@ -29,9 +29,9 @@ export function seatingAt(seatRevision: number, chairs: number[]): RoomSeating {
     seatRevision,
     seats: chairs.map((chair) => ({
       seatId: `s${String(chair).padStart(2, '0')}`,
-      userId: `00000000-0000-4000-8000-00000000001${chair}`,
+      userId: `00000000-0000-4000-8000-0000000000${String(chair).padStart(2, '0')}`,
       connected: true,
-      look: { catalogVersion: 1, revision: 1, appearance: looks[chair - 1] },
+      look: { catalogVersion: 1, revision: 1, appearance: looks[(chair - 1) % looks.length] },
     })),
   });
 }

@@ -15,11 +15,26 @@ export interface CameraViewPreset {
 export interface HallSampleLayout {
   subject: string;
   tables: Record<string, string>;
-  spawn: readonly [number, number, number];
-  views: {
-    hero: CameraViewPreset;
-    heroPhone: CameraViewPreset;
-  };
+}
+
+export type HallBox = [number, number, number, number];
+export type HallSolid = HallBox | Vec3;
+export type HallSeatViews = Record<'desktop' | 'phone', HallBox[]>;
+
+export interface HallLighting {
+  sun: number;
+  sunColor: Vec3;
+  dir: Vec3;
+  lmScale: number;
+  amb: Vec3;
+  garden: number;
+  sat: number;
+  glow: Vec3;
+  exposure: number;
+  sheen: number;
+  sign: string;
+  shadow: HallBox;
+  target: Vec3;
 }
 
 export interface HallPlaces {
@@ -27,7 +42,21 @@ export interface HallPlaces {
   sign: Array<[number, number, number, number]>;
   plants: Vec2[];
   props: Record<string, [number, number, number, number]>;
-  tables: Record<string, Vec2>;
+  tables: Record<string, Vec3>;
+  rooms: HallBox[];
+  solids: HallSolid[];
+  tall: HallSolid[];
+  floor: HallBox;
+  spawn: Vec3;
+  views: { hero: CameraViewPreset; hero_phone: CameraViewPreset };
+  light: HallLighting;
+  farAt: Record<string, number>;
+  tinyAt?: Record<string, number>;
+  seatViews?: Record<string, HallSeatViews>;
+  crowd?: boolean;
+  casts: string;
+  signs: Record<string, Vec3>;
+  signBoard: [number, number, number, number?, number?];
   seats: Record<string, Vec3[]>;
   grid: [number, number, number, number, number, number];
   v: number[];
@@ -112,6 +141,7 @@ export interface HallDebugSnapshot {
 export interface HallSeatedPerson {
   anchorId: string;
   chair: number;
+  look: HallAvatarAppearance | null;
 }
 
 /** A rectangle in stage pixels. */
@@ -153,6 +183,8 @@ export interface HallSceneController {
   goToTable(anchorId: string): void;
   /** False: nothing to walk (already beside it, or no route). `done` reports arrival or cancel. */
   walkToTable?(anchorId: string, done: (arrived: boolean) => void): boolean;
+  /** False: this chair cannot be animated. `done` is called once, when seated or cut short. */
+  sitDown?(anchorId: string, chair: number, done: () => void): boolean;
   onFrame(cb: ((projection: HallFrameProjection) => void) | null): void;
   onTablePick(cb: ((anchorId: string) => void) | null): void;
   onNearestChange(cb: ((anchorId: string | null) => void) | null): void;
@@ -175,6 +207,7 @@ export interface HallRuntime {
   setSeated?(seated: readonly HallSeatedPerson[]): void;
   goToTable?(anchorId: string): void;
   walkToTable?(anchorId: string, done: (arrived: boolean) => void): boolean;
+  sitDown?(anchorId: string, chair: number, done: () => void): boolean;
   onFrame?(cb: ((projection: HallFrameProjection) => void) | null): void;
   onTablePick?(cb: ((anchorId: string) => void) | null): void;
   onNearestChange?(cb: ((anchorId: string | null) => void) | null): void;

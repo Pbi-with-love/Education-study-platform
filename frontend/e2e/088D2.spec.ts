@@ -15,7 +15,7 @@ const sizes = [[1440, 900], [1024, 768], [768, 1024], [375, 812], [320, 568]] as
 async function setup(page: Page) {
   await installMockApi(page);
   await installFakeSocketIo(page);
-  await installMockHallApi(page, { hallRooms: [room], tables: [{ roomId: room.id, anchorId: 'T1', seats: [] }] });
+  await installMockHallApi(page, { hallRooms: [room], tables: [{ roomId: room.id, anchorId: 'L1', seats: [] }] });
   const reply = (body: unknown, status = 200) => ({
     status, json: body,
     headers: { 'access-control-allow-origin': E2E_ORIGIN, 'access-control-allow-credentials': 'true' },
@@ -61,15 +61,14 @@ for (const [width, height] of sizes) {
       await page.screenshot({ path: `../artifacts/screenshots/088D2/${name}-${width}x${height}.png` });
     };
 
-    await expect(preview.getByRole('radio', { name: 'Public', exact: true })).toBeChecked();
-    await expect(preview.getByText(/eligible signed-in learner/)).toBeVisible();
+    await expect(preview.getByRole('radio')).toHaveCount(0);
+    await expect(preview.getByText(/Signed-in learners can see your name and avatar here in the hall/)).toBeVisible();
     expect(harness.visibility()).toBeUndefined();
     await shot('first-seat');
 
-    await preview.getByRole('radio', { name: 'Private', exact: true }).check();
     await preview.getByRole('button', { name: 'Sit down' }).click();
     await expect.poll(harness.joins).toBe(1);
-    expect(harness.visibility()).toEqual({ value: 'private', expectedRevision: 0 });
+    expect(harness.visibility()).toBeUndefined();
     await expect(preview.getByRole('button', { name: 'Cancel entry' })).toBeVisible();
     await shot('waiting');
 

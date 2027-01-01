@@ -61,7 +61,7 @@ export function roomMethods(db: Database) {
       return db.query(`SELECT id,title,description,slug,room_type AS "roomType",visibility,status,created_at AS "createdAt"
         FROM study_rooms WHERE host_user_id=$1 ORDER BY created_at,id`, [userId]);
     },
-    publicRooms(live: LiveRooms, { topic, level, state, q, page }: RoomsQuery, preferred: string[]) {
+    publicRooms(userId: string, live: LiveRooms, { topic, level, state, q, page }: RoomsQuery, preferred: string[]) {
       // shortcut: sends all live rooms to the query, revisit at thousands of live rooms
       const values = [...live.values()];
       return db.query<RoomRow>(
@@ -85,6 +85,8 @@ export function roomMethods(db: Database) {
       LEFT JOIN topics t ON t.id = rt.topic_id
       LEFT JOIN unnest($1::uuid[], $2::int[], $3::text[]) AS live(room_id, online, state) ON live.room_id=sr.id
       WHERE sr.visibility='public' AND sr.status='active'
+        AND NOT EXISTS (SELECT 1 FROM room_members m
+          WHERE m.room_id=sr.id AND m.user_id=$10 AND m.member_status='banned')
         AND ($4::text IS NULL OR t.slug=$4)
         AND ($5::text IS NULL OR sr.difficulty_level=$5)
         AND ($6::text IS NULL OR coalesce(live.state,'open')=$6)
@@ -93,7 +95,7 @@ export function roomMethods(db: Database) {
       ORDER BY coalesce(rt.topic_id=ANY($9::uuid[]),false) DESC, coalesce(live.online,0) DESC, sr.created_at DESC, sr.id
       LIMIT 13 OFFSET $8
     `,
-        [[...live.keys()], values.map(v => v.online), values.map(v => v.state), topic, level, state, q, (page-1)*12, preferred],
+        [[...live.keys()], values.map(v => v.online), values.map(v => v.state), topic, level, state, q, (page-1)*12, preferred, userId],
       );
     },
     allRooms({q,status,page}: import('@nexus/contracts').AdminRoomsQuery) {

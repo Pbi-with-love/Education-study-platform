@@ -1,3 +1,4 @@
+import probes from '../fixtures/096/probes.json';
 import React from 'react';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -53,14 +54,14 @@ const LOOK: AvatarAppearance = {
 const table = (n: number, over: Partial<HallTable> = {}): HallTable => ({
   roomId: `${n}${n}${n}${n}${n}${n}${n}${n}-1111-4111-8111-111111111111`,
   title: `Table ${n}`, topic: 'Algorithms', description: null, hostName: 'Lan', state: 'open',
-  online: 0, capacity: 6, anchorId: `T${n}` as HallTable['anchorId'], seats: [], matches: true, ...over,
+  online: 0, capacity: 6, anchorId: `L${n}` as HallTable['anchorId'], seats: [], matches: true, ...over,
 });
 
 function makeProps(over: Partial<HallStageProps> = {}): HallStageProps {
   return {
     tables: [table(1), table(2)],
     friends: { status: 'ready', list: [] },
-    prefs: { status: 'ready', visibility: 'public', look: LOOK },
+    prefs: { status: 'ready', look: LOOK },
     preview: { status: 'idle', roomId: null, data: null },
     entry: { status: 'idle' },
     roomsStatus: 'ready', online: true, paused: false, reducedMotion: false, selfName: 'An',
@@ -70,7 +71,7 @@ function makeProps(over: Partial<HallStageProps> = {}): HallStageProps {
     slots: { quickStudy: null, studyPlan: null, filters: null, trending: null, pager: null, notifications: null, rejoin: null },
     nav: [{ id: 'explore', label: 'Explore' }],
     onNavigate: vi.fn(), onListView: vi.fn(), onSit: vi.fn(), onWatch: vi.fn(), onOpenProfile: vi.fn(),
-    onFriendsWanted: vi.fn(), onVisibility: vi.fn().mockResolvedValue(undefined), onEditLook: vi.fn(),
+    onFriendsWanted: vi.fn(), onEditLook: vi.fn(),
     onRetry: vi.fn(), onReady: vi.fn(), onUnsupported: vi.fn(),
     ...over,
   };
@@ -108,36 +109,6 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-async function chooseVisibility(user: ReturnType<typeof userEvent.setup>, label: 'Public' | 'Private') {
-  screen.getByRole('combobox', { name: 'My table visibility' }).focus();
-  await user.keyboard('{Enter}');
-  await user.click(await screen.findByRole('option', { name: label }));
-}
-
-describe('088D1A review: visibility', () => {
-  it('retries exactly the value that failed', async () => {
-    const user = userEvent.setup();
-    const onVisibility = vi.fn().mockRejectedValueOnce(new Error('Could not save.')).mockResolvedValue(undefined);
-    render(<HallStage {...makeProps({ panel: 'friends', onVisibility })} />);
-
-    await chooseVisibility(user, 'Private');
-    await user.click(await screen.findByRole('button', { name: 'Retry' }));
-
-    expect(onVisibility.mock.calls).toEqual([['private'], ['private']]);
-  });
-
-  it.each(['Public', 'Private'] as const)('shows an unset visibility as unset and saves only a chosen %s', async (choice) => {
-    const user = userEvent.setup();
-    const onVisibility = vi.fn().mockResolvedValue(undefined);
-    render(<HallStage {...makeProps({ panel: 'friends', onVisibility, prefs: { status: 'ready', visibility: null, look: LOOK } })} />);
-
-    expect(screen.getByRole('combobox', { name: 'My table visibility' })).toHaveTextContent('Not set');
-    expect(onVisibility).not.toHaveBeenCalled();
-    await chooseVisibility(user, choice);
-    expect(onVisibility.mock.calls).toEqual([[choice.toLowerCase()]]);
-  });
-});
-
 describe('088D1A review: table tap and focus', () => {
   it('calls the current onOpenRoom and onPanel on a tap', () => {
     const stale = { onOpenRoom: vi.fn(), onPanel: vi.fn() };
@@ -145,7 +116,7 @@ describe('088D1A review: table tap and focus', () => {
     const { rerender } = render(<HallStage {...makeProps(stale)} />);
     rerender(<HallStage {...makeProps(current)} />);
 
-    act(() => scene.tablePick!('T2'));
+    act(() => scene.tablePick!('L2'));
 
     expect(current.onOpenRoom).toHaveBeenCalledWith(table(2).roomId);
     expect(current.onPanel).toHaveBeenCalledWith('preview');
@@ -164,9 +135,9 @@ describe('088D1A review: table tap and focus', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
 
     stage.focus();
-    if (how === 'tap') act(() => scene.tablePick!('T1'));
+    if (how === 'tap') act(() => scene.tablePick!('L1'));
     else {
-      act(() => scene.nearest!('T1'));
+      act(() => scene.nearest!('L1'));
       fireEvent.keyDown(stage, { key: 'e' });
     }
     await user.click(await screen.findByRole('button', { name: 'Close' }));
@@ -298,11 +269,12 @@ async function startRuntime() {
   vi.doMock('../../src/features/hall/worldLoader', () => ({
     ensureCustomToneMapping: () => {},
     loadHallWorld: async () => ({
-      places: {
+      places: { ...probes,
         lamps: [], sign: [], plants: [], props: {}, grid: [1, 1, 1, 0, 0, 1], v: [1, 1, 1],
-        // T1 is at the spawn, T8 far down the hall.
-        tables: { T1: [0, -6], T8: [0, 30] },
-        seats: { T1: [seat(0, -6), seat(1, -6)], T8: [seat(0, 30)] },
+        // L1 is at the spawn, L8 far down the hall.
+        tables: { L1: [0, -6], L8: [0, 30] },
+        solids: [[0, -6, 1.24, 0.6], [0, 30, 1.24, 0.6]],
+        seats: { L1: [seat(0, -6), seat(1, -6)], L8: [seat(0, 30)] },
       },
       probeAt: () => ({}), cull: () => {}, hidePlants: () => {}, dispose: () => {},
     }),
@@ -344,11 +316,11 @@ describe('088D1A review: seated people', () => {
     }
   });
 
-  const a = { anchorId: 'T1', chair: 0 };
-  const b = { anchorId: 'T1', chair: 1 };
-  const far = { anchorId: 'T8', chair: 0 };
+  const a = { anchorId: 'L1', chair: 0, look: null };
+  const b = { anchorId: 'L1', chair: 1, look: null };
+  const far = { anchorId: 'L8', chair: 0, look: null };
 
-  it('keeps unchanged seats, builds only new ones and disposes the ones that left, skeleton included', async () => {
+  it('keeps unchanged seats, reuses a matching spare and disposes all skeletons at teardown', async () => {
     const { runtime, seated } = await startRuntime();
     runtime.setSeated!([a, b]);
     for (let i = 0; i < 20; i += 1) runtime.setSeated!([{ ...a }, { ...b }]);
@@ -356,11 +328,13 @@ describe('088D1A review: seated people', () => {
     expect(seated().map((s) => s.dispose.mock.calls.length)).toEqual([0, 0]);
 
     runtime.setSeated!([a, far]);
-    expect(seated()).toHaveLength(3);
+    expect(seated()).toHaveLength(2);
     const [first, second] = seated();
     expect(first.dispose).not.toHaveBeenCalled();
-    expect(second.dispose).toHaveBeenCalledTimes(1);
-    expect(second.mesh.skeleton.dispose).toHaveBeenCalledTimes(1);
+    expect(second.dispose).not.toHaveBeenCalled();
+    expect(second.mesh.skeleton.dispose).not.toHaveBeenCalled();
+    runtime.setSeated!([a, b]);
+    expect(seated()).toHaveLength(2);
 
     runtime.dispose();
     for (const s of seated()) expect(s.mesh.skeleton.dispose).toHaveBeenCalledTimes(1);

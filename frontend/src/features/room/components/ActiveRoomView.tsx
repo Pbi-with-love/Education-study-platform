@@ -454,6 +454,7 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
   const deepFocusDescriptionId = useId();
   const [deepFocusConfirmOpen, setDeepFocusConfirmOpen] = useState(false);
   const [isPlanDialogOpen, setIsPlanDialogOpen] = useState(false);
+  const planOpenerRef = useRef<HTMLButtonElement | null>(null);
   const [isCallColumnFolded, setIsCallColumnFolded] = useState(false);
   const [flatPeopleFolded, setFlatPeopleFolded] = useState(false);
   const [stagePeopleFolded, setStagePeopleFolded] = useState(true);
@@ -1436,6 +1437,7 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
                 anchorId={anchorId}
                 title={room.title}
                 seating={seating}
+                selfId={currentUser.id}
                 onFail={(failure) => {
                   setStageFailure(failure);
                   onStageViewChange?.('2d');
@@ -1751,7 +1753,10 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
                   void exitDeepFocus?.();
                 }
               },
-              onOpenPlan: () => setIsPlanDialogOpen(true),
+              onOpenPlan: (opener) => {
+                planOpenerRef.current = opener;
+                setIsPlanDialogOpen(true);
+              },
               onOpenChat: () => {
                 openChat();
                 setRightTab('chat');
@@ -1804,20 +1809,21 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
       </Dialog>
 
       <Dialog open={isInsightOpen} onOpenChange={setIsInsightOpen}>
-        <DialogContent>
+        <DialogContent aria-describedby={undefined}>
           <DialogTitle className="text-xl font-bold text-fg">Room insight</DialogTitle>
           {insight}
-        </DialogContent>
-      </Dialog>
-
-      <Dialog open={isPlanDialogOpen} onOpenChange={setIsPlanDialogOpen}>
-        <DialogContent>
-          <div className="space-y-4">
-            <DialogTitle className="text-xl font-bold text-fg">My study plan</DialogTitle>
-            <StudyPlanEntry currentUser={currentUser} layout="stacked" />
+          <div className="flex justify-end">
+            <Button type="button" variant="secondary" onClick={() => setIsInsightOpen(false)}>
+              Close
+            </Button>
           </div>
         </DialogContent>
       </Dialog>
+
+      <StudyPlanEntry
+        currentUser={currentUser}
+        externalTrigger={{ open: isPlanDialogOpen, onOpenChange: setIsPlanDialogOpen, ref: planOpenerRef }}
+      />
 
       <RoomDialogs
         isActive={isActive}

@@ -87,7 +87,7 @@ async function installSeatedSocket(page: Page, cycleType: 'focus' | 'short_break
 
 async function setup(page: Page, cycleType: 'focus' | 'short_break' = 'short_break') {
   await installMockApi(page);
-  await installMockHallApi(page, { hallRooms: [room], tables: [{ roomId: room.id, anchorId: 'T1', seats: [] }] });
+  await installMockHallApi(page, { hallRooms: [room], tables: [{ roomId: room.id, anchorId: 'L1', seats: [] }] });
   const socket = await installSeatedSocket(page, cycleType);
   const reply = (body: unknown) => ({
     json: body,

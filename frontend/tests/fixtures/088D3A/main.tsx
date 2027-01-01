@@ -29,7 +29,7 @@ function Fixture() {
       <div id="stage" className={compact ? 'h-2/3 w-3/4' : 'size-full'}>
         <HallTableScene
           key={mount}
-          anchorId="T1"
+          anchorId="L1"
           title={title}
           seating={seating}
           reducedMotion={reducedMotion}

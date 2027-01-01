@@ -18,7 +18,7 @@ vi.mock('../../src/features/room/components/SeatedStage.tsx?retry', () => ({
 }));
 vi.mock('../../src/services/hallService', async (importOriginal) => ({
   ...await importOriginal<typeof import('../../src/services/hallService')>(),
-  getHallSeating: async () => ({ ok: true, tables: [{ roomId: 'room-1', anchorId: 'T1', seats: [] }] }),
+  getHallSeating: async () => ({ ok: true, tables: [{ roomId: 'room-1', anchorId: 'L1', seats: [] }] }),
 }));
 
 it('tries loading the seated stage again only when 3D is pressed after a failed import', async () => {

@@ -4,8 +4,8 @@ import {
   getHallFriends,
   getHallPreferences,
   getHallSeating,
+  HALL_MAP_VERSION,
   updateHallAppearance,
-  updateHallVisibility,
 } from '../../../services/hallService';
 import { getRoomPreview } from '../../../services/roomService';
 import { DEFAULT_APPEARANCE, type AvatarAppearance as EditorLook } from '../../hall-avatar';
@@ -28,7 +28,6 @@ const DEFAULT_CONTRACT_APPEARANCE: AvatarAppearance = toContractAppearance(DEFAU
 const INITIAL_FRIENDS: HallFriends = { status: 'idle', list: [] };
 const INITIAL_PREFS: HallPrefs = {
   status: 'idle',
-  visibility: null,
   look: DEFAULT_CONTRACT_APPEARANCE,
 };
 const IDLE_PREVIEW: HallPreviewState = { status: 'idle', roomId: null, data: null };
@@ -44,6 +43,8 @@ export const useHallData: UseHallData = ({
   const connection = useLiveConnection();
 
   const [seatingMap, setSeatingMap] = useState<Map<string, TableSeatingEntry> | null>(null);
+  const unsupportedMap = useRef(false);
+  const [listOnly, setListOnly] = useState(false);
   const [seatingMissing, setSeatingMissing] = useState(false);
   const [friends, setFriends] = useState<HallFriends>(INITIAL_FRIENDS);
   const [prefs, setPrefs] = useState<HallPrefs>(INITIAL_PREFS);
@@ -80,7 +81,6 @@ export const useHallData: UseHallData = ({
     preview: 0,
     sync: 0,
   });
-  const visibilityRevRef = useRef(0);
   const lookRevRef = useRef(0);
   const timersRef = useRef<Partial<Record<HallScope, ReturnType<typeof setTimeout>>>>({});
   const abortsRef = useRef<Partial<Record<HallScope, AbortController>>>({});
@@ -142,7 +142,7 @@ export const useHallData: UseHallData = ({
       } else if (scope === 'friends') {
         setFriends({ status, list: [] });
       } else {
-        setPrefs({ status, visibility: null, look: DEFAULT_CONTRACT_APPEARANCE });
+        setPrefs({ status, look: DEFAULT_CONTRACT_APPEARANCE });
       }
     },
     [clearProtectedScope, revalidateTables, startTimer],
@@ -210,18 +210,23 @@ export const useHallData: UseHallData = ({
   );
 
   const showPreferences = useCallback((res: HallPreferences) => {
-    visibilityRevRef.current = res.visibility.revision;
     lookRevRef.current = res.look.revision;
-    setPrefs({ status: 'ready', visibility: res.visibility.value, visibilityRevision: res.visibility.revision, look: res.look.appearance });
+    setPrefs({ status: 'ready', look: res.look.appearance });
   }, []);
 
   const fetchTables = useCallback(async () => {
     const ids = seatingRoomIdsRef.current;
-    if (ids.length === 0) return;
+    if (unsupportedMap.current || ids.length === 0) return;
     await readScope(
       'tables',
       (signal) => getHallSeating(ids, signal),
       (res) => {
+        if (res.mapVersion !== HALL_MAP_VERSION) {
+          unsupportedMap.current = true;
+          setListOnly(true);
+          setSeatingMap(null);
+          return;
+        }
         setSeatingMissing(false);
         setSeatingMap(
           new Map(
@@ -229,7 +234,7 @@ export const useHallData: UseHallData = ({
               table.roomId.toLowerCase(),
               {
                 anchorId: table.anchorId,
-                seats: table.seats.map((s) => ({ seatId: s.seatId, name: s.displayName })),
+                seats: table.seats.map((s) => ({ seatId: s.seatId, name: s.displayName, look: s.look?.appearance ?? null })),
               },
             ]),
           ),
@@ -390,7 +395,6 @@ export const useHallData: UseHallData = ({
       epochRef.current = null;
       resyncedEpochRef.current = null;
       watermarkRef.current = { tables: 0, friends: 0, preferences: 0 };
-      visibilityRevRef.current = 0;
       lookRevRef.current = 0;
       genRef.current.sync += 1;
       genRef.current.preview += 1;
@@ -399,6 +403,8 @@ export const useHallData: UseHallData = ({
       voidScope('preferences');
       setSeatingMap(null);
       setSeatingMissing(false);
+      unsupportedMap.current = false;
+      setListOnly(false);
       setFriends(INITIAL_FRIENDS);
       setPrefs(INITIAL_PREFS);
       setPreview(IDLE_PREVIEW);
@@ -471,15 +477,6 @@ export const useHallData: UseHallData = ({
     [fetchPrefs, freshMs, scheduleExpiry, showPreferences, voidScope],
   );
 
-  const saveVisibility = useCallback(
-    async (next: 'public' | 'private', expectedRevision = visibilityRevRef.current): Promise<void> => {
-      await save(() =>
-        updateHallVisibility({ value: next, expectedRevision }),
-      );
-    },
-    [save],
-  );
-
   const saveLook = useCallback(
     async (next: EditorLook): Promise<AvatarAppearance> => {
       const res = await save(async () =>
@@ -500,12 +497,12 @@ export const useHallData: UseHallData = ({
   );
 
   return {
+    listOnly,
     tables,
     friends,
     prefs,
     preview,
     retry,
     saveLook,
-    saveVisibility,
   };
 };

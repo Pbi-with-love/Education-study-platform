@@ -37,6 +37,7 @@ describe('lib/http refreshSession', () => {
     const p2 = refreshSession();
     const p3 = refreshSession();
 
+    await vi.waitFor(() => expect(resolveFetch).toBeTypeOf('function'));
     resolveFetch({
       status: 200,
       body: { ok: true, accessToken: 'shared-tok', user: fixtureUser },

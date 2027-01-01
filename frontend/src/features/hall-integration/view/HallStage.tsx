@@ -3,12 +3,13 @@ import { AlertTriangle } from 'lucide-react';
 import { Button } from '../../../components/ui/button';
 import { Card, CardTitle } from '../../../components/ui/card';
 import {
+  DRAWN_CHAIRS,
   HallScene,
   computeJoystickVector,
+  seatIndex,
   type HallAvatarAppearance,
   type HallFrameProjection,
   type HallPhase,
-  type HallSampleLayout,
   type HallSceneController,
   type HallSeatedPerson,
 } from '../../hall';
@@ -19,19 +20,10 @@ import {
   type HallTableItem,
 } from '../../hall-overlay';
 import { placeTag, type Box } from './placeTag';
+import { useSitDown } from './useSitDown';
 import type { HallStageProps, HallTable } from './types';
 
 const JOYSTICK_RADIUS_PX = 32;
-const BLANK_HALL_LAYOUT: HallSampleLayout = {
-  subject: 'Reading Hall',
-  tables: {},
-  spawn: [-0.1, -6.3, 180],
-  views: {
-    hero: { eye: [0.28, -10.62, 1.9], look: [-0.58, 2.0, 0.6], fov: 45 },
-    heroPhone: { eye: [0.28, -10.62, 2.05], look: [-1.3, 0.0, 0.75], fov: 62 },
-  },
-};
-
 function mapRoomStateToPhase(state: HallTable['state']): HallTableItem['phase'] {
   switch (state) {
     case 'focusing':
@@ -67,6 +59,7 @@ function toHallAvatar(look: HallStageProps['prefs']['look']): HallAvatarAppearan
 
 export const HallStage: React.FC<HallStageProps> = ({
   tables,
+  listOnly = false,
   friends,
   prefs,
   preview,
@@ -97,11 +90,11 @@ export const HallStage: React.FC<HallStageProps> = ({
   onWatch,
   onOpenProfile,
   onFriendsWanted,
-  onVisibility,
   onEditLook,
   onRetry,
   onReady,
   onUnsupported,
+  sitRef,
 }) => {
   const containerRef = React.useRef<HTMLDivElement | null>(null);
   const stageRegionRef = React.useRef<HTMLDivElement | null>(null);
@@ -121,7 +114,6 @@ export const HallStage: React.FC<HallStageProps> = ({
   // The scene keeps the callbacks it is given once, so they read the current props from here.
   const openRef = React.useRef({ onOpenRoom, onPanel });
   openRef.current = { onOpenRoom, onPanel };
-  const attemptedVisibilityRef = React.useRef<'public' | 'private'>('private');
 
   // Reduce motion: the system setting until the switch is used, for this visit only.
   const [motionChoice, setMotionChoice] = React.useState<boolean | null>(null);
@@ -147,8 +139,6 @@ export const HallStage: React.FC<HallStageProps> = ({
   const [slowDeviceNotice, setSlowDeviceNotice] = React.useState(false);
   const [searchDropdownOpen, setSearchDropdownOpen] = React.useState(false);
   const [friendQuery, setFriendQuery] = React.useState('');
-  const [visibilityPending, setVisibilityPending] = React.useState(false);
-  const [visibilityError, setVisibilityError] = React.useState<string | null>(null);
   const [thumbOffset, setThumbOffset] = React.useState({ x: 0, y: 0 });
   const [isCompact, setIsCompact] = React.useState(() =>
     typeof window !== 'undefined' && typeof window.matchMedia === 'function'
@@ -225,18 +215,23 @@ export const HallStage: React.FC<HallStageProps> = ({
     }
   }, [scenePhase, onUnsupported]);
 
+  const sitting = useSitDown(
+    sitRef, controllerRef, tablesRef,
+    controllerReady && scenePhase === 'ready' && !listOnly && !motionReduced,
+  );
+
   // Pause / resume runtime based on props, tab visibility, Edit avatar, or mobile bottom sheet.
   React.useEffect(() => {
     const ctrl = controllerRef.current;
     if (!ctrl) return;
     const shouldPause =
-      paused || isTabHidden || panel === 'avatar' || (panel !== null && isCompact);
+      paused || isTabHidden || panel === 'avatar' || (panel !== null && isCompact && !sitting);
     if (shouldPause) {
       ctrl.pause();
     } else {
       ctrl.resume();
     }
-  }, [paused, isTabHidden, panel, isCompact, controllerReady]);
+  }, [paused, isTabHidden, panel, isCompact, controllerReady, sitting]);
 
   // Escape, another panel or a hidden hall ends a walk to a table.
   React.useEffect(() => {
@@ -273,9 +268,9 @@ export const HallStage: React.FC<HallStageProps> = ({
     for (const table of tables) {
       if (!table.anchorId || !table.seats) continue;
       for (const seat of table.seats) {
-        const chair = Math.max(0, Number.parseInt(seat.seatId.slice(1), 10) - 1);
-        if (Number.isFinite(chair)) {
-          seated.push({ anchorId: table.anchorId, chair });
+        const chair = seatIndex(seat.seatId);
+        if (chair >= 0 && chair < DRAWN_CHAIRS) {
+          seated.push({ anchorId: table.anchorId, chair, look: seat.look ? toHallAvatar(seat.look) : null });
         }
       }
     }
@@ -552,6 +547,7 @@ export const HallStage: React.FC<HallStageProps> = ({
         matches: t.matches,
         hostName: t.hostName,
         visibility: 'public',
+        seats: t.seats,
         anchor: t.anchorId ? { xPct: 50, yPct: 50 } : undefined,
       })),
     [tables],
@@ -602,22 +598,6 @@ export const HallStage: React.FC<HallStageProps> = ({
       onPanel(next);
     },
     [onFriendsWanted, onPanel],
-  );
-
-  const handleVisibilityChange = React.useCallback(
-    async (next: 'public' | 'private') => {
-      attemptedVisibilityRef.current = next;
-      setVisibilityPending(true);
-      setVisibilityError(null);
-      try {
-        await onVisibility(next);
-      } catch (err) {
-        setVisibilityError(err instanceof Error ? err.message : 'Could not update visibility.');
-      } finally {
-        setVisibilityPending(false);
-      }
-    },
-    [onVisibility],
   );
 
   const handleSceneRetry = React.useCallback(() => {
@@ -725,14 +705,14 @@ export const HallStage: React.FC<HallStageProps> = ({
   );
 
   return (
-    <div ref={containerRef} className="relative h-full w-full overflow-hidden bg-surface">
+    <div ref={containerRef} className={`relative h-full w-full bg-surface ${listOnly ? 'overflow-auto' : 'overflow-hidden'}`}>
       <HallOverlay
-        view="hall"
+        view={listOnly ? 'list' : 'hall'}
+        canSwitchToHall={!listOnly}
         stageRef={stageRegionRef}
         sceneSlot={
-          <HallScene
+          !listOnly && <HallScene
             key={sceneRetryKey}
-            layout={BLANK_HALL_LAYOUT}
             avatar={initialLookRef.current}
             reducedMotion={motionReduced}
             hideControls
@@ -775,10 +755,6 @@ export const HallStage: React.FC<HallStageProps> = ({
         tableQuery={tableSearch}
         friendQuery={friendQuery}
         activePanel={panel}
-        myTableVisibility={prefs.visibility}
-        myTableVisibilityPending={visibilityPending}
-        myTableVisibilityError={visibilityError}
-        onRetryMyTableVisibility={() => void handleVisibilityChange(attemptedVisibilityRef.current)}
         selfLabel={selfName}
         reducedMotion={motionReduced}
         keyboard="stage"
@@ -829,7 +805,6 @@ export const HallStage: React.FC<HallStageProps> = ({
         onRetryFriends={onRetry}
         onRetryPreview={onRetry}
         onLeaveCurrentTable={() => onLeaveCurrentTable?.()}
-        onMyTableVisibilityChange={(next) => void handleVisibilityChange(next)}
         onReducedMotionChange={setMotionChoice}
         onTableQueryChange={onTableSearch}
         onFriendQueryChange={setFriendQuery}

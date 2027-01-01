@@ -6,3 +6,12 @@
 [data-slot='sheet-overlay']:has(+ [data-hall-no-scrim]) {
   background-color: transparent;
 }
+
+/* Spec 100: the Preview sheet stays in the page, out of sight, while the learner sits down. */
+html[data-hall-sitting] :is([data-slot='sheet-overlay'], [data-slot='sheet-content']) {
+  opacity: 0 !important;
+}
+
+html[data-hall-sitting] [aria-label='Active study room bar'] {
+  display: none;
+}

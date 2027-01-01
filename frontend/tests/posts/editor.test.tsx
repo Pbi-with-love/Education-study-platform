@@ -6,6 +6,8 @@ import { createFakeSocketPool } from '../helpers/fake-socket';
 import { installAppStub, renderAt } from '../helpers/app';
 import { makeNote, makePost, noteId, postId } from '../helpers/posts';
 import { disconnectSocket } from '../../src/lib/socket';
+import { clearPostDraft, writePostDraft } from '../../src/features/posts/draft';
+import { fixtureUser } from '../helpers/fixtures';
 
 const pool = createFakeSocketPool();
 vi.mock('socket.io-client', () => ({ io: () => pool.io() }));
@@ -155,20 +157,65 @@ it('drops a chosen note that was deleted while the form was open', async () => {
   expect(screen.getByRole('button', { name: 'Publish' })).toBeEnabled();
 });
 
-it('empties a form opened again while the publish was still running', async () => {
+async function startPendingPublish() {
   let answer!: (value: { body: unknown }) => void;
   stub.setRoute('POST', '/api/posts', () => new Promise((resolve) => { answer = resolve; }));
+  writePostDraft(fixtureUser.id, { title: 'My title', body: 'My words', noteIds: [noteId] });
   const user = userEvent.setup();
   renderAt('/posts/new');
-  await fill(user);
-  await user.click(await screen.findByRole('checkbox'));
-  await user.click(screen.getByRole('button', { name: 'Publish' }));
+  const publish = await screen.findByRole('button', { name: 'Publish' });
+  await waitFor(() => expect(publish).toBeEnabled());
+  await user.click(publish);
+  await waitFor(() => expect(posted()).toHaveLength(1));
   cleanup();
+  return () => answer({ body: { ok: true, post: makePost({ notes: [] }) } });
+}
+
+it('empties a form opened again while the publish was still running', async () => {
+  const answer = await startPendingPublish();
   renderAt('/posts/new');
   expect(await screen.findByRole('textbox', { name: 'Title' })).toHaveValue('My title');
   // The first app is gone, so only the draft can carry the answer to the second.
-  await act(async () => answer({ body: { ok: true, post: makePost({ notes: [] }) } }));
+  await act(async () => answer());
   expect(screen.getByRole('textbox', { name: 'Title' })).toHaveValue('');
+  expect(screen.getByRole('textbox', { name: 'Text' })).toHaveValue('');
+  expect(Object.values(window.sessionStorage).join('')).not.toContain('My title');
+});
+
+it('empties a reopened form when the answer lands as soon as it is on screen', async () => {
+  const answer = await startPendingPublish();
+  // A MutationObserver runs between React's commit and its passive effects.
+  const observer = new MutationObserver(() => {
+    if (!screen.queryByRole('textbox', { name: 'Title' })) return;
+    observer.disconnect();
+    answer();
+  });
+  observer.observe(document.body, { childList: true, subtree: true });
+  try {
+    renderAt('/posts/new');
+    expect(await screen.findByText('Published.')).toBeInTheDocument();
+  } finally {
+    observer.disconnect();
+  }
+  expect(screen.getByRole('textbox', { name: 'Title' })).toHaveValue('');
+  expect(screen.getByRole('textbox', { name: 'Text' })).toHaveValue('');
+  expect(Object.values(window.sessionStorage).join('')).not.toContain('My title');
+});
+
+it('empties a reopened form when the publish lands between reading the draft and showing it', async () => {
+  const draft = { title: 'My title', body: 'My words', noteIds: [noteId] };
+  writePostDraft(fixtureUser.id, draft);
+  const read = Storage.prototype.getItem;
+  const spy = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(function (this: Storage, key) {
+    const value = read.call(this, key);
+    if (key.startsWith('nexus.post-draft.')) {
+      spy.mockRestore();
+      clearPostDraft(fixtureUser.id, draft);
+    }
+    return value;
+  });
+  renderAt('/posts/new');
+  expect(await screen.findByRole('textbox', { name: 'Title' })).toHaveValue('');
   expect(screen.getByRole('textbox', { name: 'Text' })).toHaveValue('');
   expect(Object.values(window.sessionStorage).join('')).not.toContain('My title');
 });

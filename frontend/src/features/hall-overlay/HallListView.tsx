@@ -20,7 +20,7 @@ interface HallListViewProps {
   onTableQueryChange: (query: string) => void;
   onSubjectFilterChange: (subject: string) => void;
   onClearFilters: () => void;
-  onSwitchToHall: () => void;
+  onSwitchToHall?: () => void;
   onQuickStudy: () => void;
   onOpenFriends: (trigger: HTMLElement) => void;
   onPreviewTable: (roomId: string, trigger: HTMLElement) => void;
@@ -63,10 +63,12 @@ export const HallListView: React.FC<HallListViewProps> = ({
               The same tables as the 3D hall, as a list.
             </p>
           </div>
-          <Button type="button" variant="secondary" onClick={onSwitchToHall}>
-            <Box className="size-4" aria-hidden="true" />
-            <span>3D hall</span>
-          </Button>
+          {onSwitchToHall && (
+            <Button type="button" variant="secondary" onClick={onSwitchToHall}>
+              <Box className="size-4" aria-hidden="true" />
+              <span>3D hall</span>
+            </Button>
+          )}
         </header>
 
         <div className="mt-4 md:mt-6 flex flex-col gap-3 md:flex-row md:items-end md:gap-4">

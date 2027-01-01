@@ -16,8 +16,6 @@ const oldLook = { ...fallback, top: 'Vest' };
 const newLook = { ...fallback, hair: 'Braids', acc: ['Backpack', 'Glasses'], set: 'Academy', cut: 1 };
 const get = (me: Account) => api.get(base + 'preferences').set(me.auth);
 const put = (me: Account, field: string, input: object) => api.put(base + field).set(me.auth).send(input);
-const visible = (me: Account, expectedRevision: number, value = 'private') =>
-  put(me, 'visibility', { value, expectedRevision });
 const appearance = (me: Account, expectedRevision: number, look: object = newLook) =>
   put(me, 'appearance', { expectedRevision, catalogVersion: 1, appearance: look });
 const ack = (tab: Socket, event: string, payload: object) => tab.timeout(2200).emitWithAck(event, payload);
@@ -37,13 +35,12 @@ function confirmed(response: { body: unknown; headers: Record<string, unknown> }
   expect(Date.parse(data.stamp.validUntil) - Date.parse(data.stamp.serverTime)).toBe(30_000);
   return data;
 }
-const fields = ({ visibility, look, stamp }: HallPreferences) => ({ visibility, look, revision: stamp.revision });
+const fields = ({ look, stamp }: HallPreferences) => ({ look, revision: stamp.revision });
 
 test('defaults, strict catalog and stale writes, canonical no-op, export and deletion', async () => {
   const me = await register(), other = await register();
   await api.get(base + 'preferences').expect(401);
   const initial = confirmed(await get(me).expect(200));
-  expect(initial.visibility).toEqual({ value: null, revision: 0 });
   expect(initial.look).toEqual({ catalogVersion: 1, revision: 0, appearance: avatarAppearanceSchema.parse(fallback) });
   expect(initial.stamp.revision).toBe(0);
   const stored = async () => (await db.query('SELECT * FROM hall_preferences WHERE user_id=$1', [me.user.id])).rows;
@@ -54,56 +51,43 @@ test('defaults, strict catalog and stale writes, canonical no-op, export and del
   ];
   for (const draft of invalid)
     expect((await appearance(me, 0, draft).expect(400)).body.code).toBe('INVALID_INPUT');
-  expect((await put(me, 'visibility', { value: 'public', expectedRevision: 0, userId: other.user.id }).expect(400)).body.code)
-    .toBe('INVALID_INPUT');
+  expect((await put(me, 'appearance', { catalogVersion: 1, expectedRevision: 0, appearance: newLook,
+    userId: other.user.id }).expect(400)).body.code).toBe('INVALID_INPUT');
   expect((await put(me, 'appearance', { catalogVersion: 2, expectedRevision: 0, appearance: newLook }).expect(409)).body.code)
     .toBe('INVALID_STATE');
   expect(await stored()).toEqual([]);
   const result = confirmed(await appearance(me, 0).expect(200));
   expect(result.look.appearance).toEqual(avatarAppearanceSchema.parse(newLook));
-  expect(result.visibility).toEqual(initial.visibility);
   const again = confirmed(await appearance(me, 1, { ...newLook, acc: ['Glasses', 'Backpack'] }).expect(200));
   expect(fields(again)).toEqual(fields(result));
   expect((await appearance(me, 0).expect(409)).body.code).toBe('INVALID_STATE');
-  const saved = confirmed(await visible(me, 0, 'public').expect(200));
-  expect(fields(confirmed(await visible(me, 1, 'public').expect(200)))).toEqual(fields(saved));
-  expect((await visible(me, 0, 'public').expect(409)).body.code).toBe('INVALID_STATE');
   expect((await stored()).length).toBe(1);
   expect(fields(confirmed(await get(other).expect(200)))).toEqual(fields(initial));
   const ownerExport = (await api.get('/api/users/me/export').set(me.auth).expect(200)).body;
-  expect(ownerExport.identity.hallPreferences).toEqual({ visibility: saved.visibility, look: saved.look });
+  expect(ownerExport.identity.hallPreferences).toEqual({ look: result.look });
   const foreignExport = (await api.get('/api/users/me/export').set(other.auth).expect(200)).body;
-  expect(foreignExport.identity.hallPreferences).toEqual({ visibility: initial.visibility, look: initial.look });
+  expect(foreignExport.identity.hallPreferences).toEqual({ look: initial.look });
   await api.delete('/api/users/me').set(me.auth).send({ password: me.credentials.password }).expect(200);
   expect(await stored()).toEqual([]);
   await get(me).expect(401);
 });
 
-test.each(['visibility', 'appearance'] as const)('complete revisions 11 and 12 when %s commits first', async first => {
+test('complete revisions 11 and 12 across delayed deliveries', async () => {
   const me = await register();
-  for (let revision = 0; revision < 5; revision++) {
-    await visible(me, revision, revision % 2 ? 'private' : 'public').expect(200);
+  for (let revision = 0; revision < 10; revision++)
     await appearance(me, revision, revision % 2 ? newLook : oldLook).expect(200);
-  }
   const tab = await connect(me.token);
   const invalidated = changes(tab);
   const initial = confirmed(await get(me).expect(200));
   expect(initial.stamp.revision).toBe(10);
   expect((await sync(tab, ['preferences'])).revisions.preferences).toBe(10);
-  const changeVisibility = () => visible(me, 5).expect(200);
-  const changeLook = () => appearance(me, 5).expect(200);
-  const firstSave = first === 'visibility' ? changeVisibility : changeLook;
-  const secondSave = first === 'visibility' ? changeLook : changeVisibility;
-  const [reply11, event11] = await Promise.all([firstSave(), waitFor<HallInvalidate>(tab, 'hall:invalidate')]);
-  const [reply12] = await Promise.all([secondSave(), waitFor<HallInvalidate>(tab, 'hall:invalidate')]);
+  const [reply11, event11] = await Promise.all([appearance(me, 10, oldLook).expect(200), waitFor<HallInvalidate>(tab, 'hall:invalidate')]);
+  const [reply12] = await Promise.all([appearance(me, 11).expect(200), waitFor<HallInvalidate>(tab, 'hall:invalidate')]);
   const eleven = confirmed(reply11), twelve = confirmed(reply12);
   expect(eleven.stamp.revision).toBe(11);
-  expect(eleven.visibility).toEqual(first === 'visibility' ? { value: 'private', revision: 6 } : initial.visibility);
-  expect(eleven.look).toEqual(first === 'appearance'
-    ? { catalogVersion: 1, revision: 6, appearance: avatarAppearanceSchema.parse(newLook) } : initial.look);
+  expect(eleven.look).toEqual({ catalogVersion: 1, revision: 11, appearance: avatarAppearanceSchema.parse(oldLook) });
   expect(fields(twelve)).toEqual({
-    revision: 12, visibility: { value: 'private', revision: 6 },
-    look: { catalogVersion: 1, revision: 6, appearance: avatarAppearanceSchema.parse(newLook) },
+    revision: 12, look: { catalogVersion: 1, revision: 12, appearance: avatarAppearanceSchema.parse(newLook) },
   });
   const event12 = { epoch: initial.stamp.epoch, scope: 'preferences', revision: 12 };
   expect(invalidated).toEqual([{ ...event12, revision: 11 }, event12]);
@@ -139,7 +123,7 @@ test('same-field conflict waits on the account lock and only the winning value i
   try {
     await lock.query('BEGIN');
     await lock.query('SELECT id FROM users WHERE id=$1 FOR UPDATE', [me.user.id]);
-    writes = Promise.all([visible(me, 0), visible(me, 0, 'public')]);
+    writes = Promise.all([appearance(me, 0, oldLook), appearance(me, 0)]);
     await vi.waitFor(async () => {
       const result = await db.query(`SELECT pid FROM pg_stat_activity WHERE datname=current_database()
         AND wait_event_type='Lock' AND query LIKE '%UPDATE%' AND pid<>pg_backend_pid()`);
@@ -156,8 +140,7 @@ test('same-field conflict waits on the account lock and only the winning value i
   expect(replies.find(response => response.status === 409)?.body.code).toBe('INVALID_STATE');
   const winner = confirmed(replies.find(response => response.status === 200)!);
   expect(fields(confirmed(await get(me).expect(200)))).toEqual(fields(winner));
-  expect(winner.visibility.revision).toBe(1);
-  expect(winner.look).toEqual(before.look);
+  expect(winner.look.revision).toBe(before.look.revision + 1);
   expect((await sync(tab, ['preferences'])).revisions.preferences).toBe(1);
   expect(events).toEqual([{ epoch: before.stamp.epoch, scope: 'preferences', revision: 1 }]);
 });
@@ -172,14 +155,14 @@ test('commit failure rolls back both state and notification', async () => {
     CREATE CONSTRAINT TRIGGER refuse_090_commit AFTER UPDATE ON hall_preferences
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION refuse_090_commit()`);
   try {
-    await visible(me, 0, 'public').expect(503);
+    await appearance(me, 1, oldLook).expect(503);
     expect(fields(confirmed(await get(me).expect(200)))).toEqual(fields(before));
     expect((await sync(tab, ['preferences'])).revisions.preferences).toBe(before.stamp.revision);
     expect(events).toEqual([]);
   } finally {
     await db.query('DROP TRIGGER refuse_090_commit ON hall_preferences; DROP FUNCTION refuse_090_commit()');
   }
-  await visible(me, 0, 'public').expect(200);
+  await appearance(me, 1, oldLook).expect(200);
 });
 
 test('an unrecognized persisted appearance falls back without changing its revision', async () => {
@@ -220,11 +203,11 @@ test('subscription replacement, account isolation, disconnect and new process ep
   expect(initial.revisions).toEqual({ tables: 0, friends: 0, preferences: 0 });
   expect((await ack(tab, 'hall:sync', { scopes: ['preferences', 'preferences'] })).code).toBe('INVALID_INPUT');
   expect((await ack(tab, 'hall:sync', { scopes: [], roomId: crypto.randomUUID() })).code).toBe('INVALID_INPUT');
-  await visible(me, 0, 'public').expect(200);
-  expect((await sync(tab, ['friends'])).revisions).toEqual({ tables: 0, friends: 0, preferences: 1 });
   await appearance(me, 0).expect(200);
+  expect((await sync(tab, ['friends'])).revisions).toEqual({ tables: 0, friends: 0, preferences: 1 });
+  await appearance(me, 1, oldLook).expect(200);
   await sync(peer, []);
-  await visible(me, 1).expect(200);
+  await appearance(me, 2).expect(200);
   const snapshot = (revision: number) => ({ epoch: initial.epoch, scope: 'preferences', revision });
   expect(events).toEqual([snapshot(1)]);
   expect(peerEvents).toEqual([snapshot(1), snapshot(2)]);
@@ -233,7 +216,7 @@ test('subscription replacement, account isolation, disconnect and new process ep
   await sync(tab, ['preferences']);
   tab.disconnect();
   const replacement = await connect(me.token), replacementEvents = changes(replacement);
-  await visible(me, 2, 'public').expect(200);
+  await appearance(me, 3, oldLook).expect(200);
   expect((await sync(replacement, ['preferences'])).revisions.preferences).toBe(4);
   expect(replacementEvents).toEqual([]);
   await restart();
@@ -241,7 +224,7 @@ test('subscription replacement, account isolation, disconnect and new process ep
   expect(restarted.epoch).not.toBe(initial.epoch);
   const data = confirmed(await get(me).expect(200));
   expect(data.stamp).toMatchObject({ epoch: restarted.epoch, revision: restarted.revisions.preferences });
-  expect(data.visibility).toEqual({ value: 'public', revision: 3 });
+  expect(data.look.revision).toBe(4);
 });
 
 test('hall sync is authenticated, queued, rate limited and independent of room and Watch role gates', async () => {
