@@ -15,11 +15,11 @@ Migration 0033 makes open attendance (`session_participants`, owned by sessions)
 
 ## R3 seated table scene (088D3A)
 
-`features/hall/table/HallTableScene` loads its Three.js runtime on mount and uses the hall's existing world and avatar loaders. It reconciles visible avatars from `RoomSeating` in the same renderer. In the live room (088D3), `pages/StudyRoom.tsx` mounts it through `features/room/components/SeatedStage.tsx` (rules in `stageRules.ts`, table anchor from `hall-integration/state/useTableAnchor.ts`), with a toggle between 2D and 3D.
+`features/hall/table/HallTableScene` loads its Three.js runtime on mount and uses the hall's existing world and avatar loaders. It reconciles visible avatars from `RoomSeating` in the same renderer. In the live room, `ActiveRoomView` lazy-loads `SeatedStage` for the 3D view. The room components own the stage rules and resolve the table anchor when a seat becomes available during the stay.
 
 ## R3 hall discovery (088D1)
 
-`frontend/src/features/hall-integration/` has two halves: `view/` (HallStage: the 3D scene with table tags, fed by props) and `state/` (useHallData: tables, friends, preferences and preview from HallService, REST and the live connection's `syncHall`, which sends `hall:sync`). The overlay, scene and avatar editor carry the matching look changes. Explore mounts the hall as a second view, shares the public room query state and Quick study timer across both views, and sends Sit and Watch through the existing room entry flow.
+`frontend/src/features/hall-integration/` has two halves: `view/` (HallStage: the 3D scene with table tags, fed by props) and `state/` (useHallData: tables, friends, preferences and preview from HallService, REST and the live connection's `syncHall`, which sends `hall:sync`). The overlay, scene and avatar editor carry the matching look changes. Explore mounts the hall as a second view, shares the public room query state and Quick study timer across both views, and sends Sit and Watch through the existing room entry flow. In 088G, clicking a placed table in the 3D scene starts a walk and opens Preview on arrival if that room still occupies the table. Reduced motion opens Preview immediately.
 
 ## R3 hall entry (088D2)
 
