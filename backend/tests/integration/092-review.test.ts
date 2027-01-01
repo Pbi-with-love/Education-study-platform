@@ -6,8 +6,10 @@ import { api, createRoom, register } from '../helpers/fixtures.ts';
 import { connect } from '../helpers/socket.ts';
 
 type Account = Awaited<ReturnType<typeof register>>;
-const consent = (who: Account, value: 'public' | 'private', revision: number) =>
-  api.put('/api/users/hall-visibility').set(who.auth).send({ value, expectedRevision: revision }).expect(200);
+const save = (who: Account, hair: string) => api.put('/api/users/hall-appearance').set(who.auth).send({
+  catalogVersion: 1, expectedRevision: 0, appearance: { skin: 1, face: 'A', hair, top: 'Sweater', topColor: 'rust',
+    bottom: 'Trousers', bottomColor: 'charcoal', acc: ['Headphones'] },
+}).expect(200);
 const settle = () => new Promise(resolve => setTimeout(resolve, 400));
 async function befriend(a: Account, b: Account) {
   for (const [who, whom] of [[a, b], [b, a]]) {
@@ -37,29 +39,19 @@ async function people(seated: boolean) {
   return { who, friend: await watch(friend), stranger: await watch(stranger) };
 }
 
-test.each([['a seated', true], ['an unseated', false]])(
-  '%s person choosing Private first tells nobody', async (_, seated) => {
+test.each([['a seated', true, 'Tousled'], ['an unseated', false, 'Braids']])(
+  '%s person saving a look nobody can see a change in tells nobody', async (_, seated, hair) => {
     const { who, friend, stranger } = await people(seated);
-    await consent(who, 'private', 0);
-    await consent(who, 'private', 1);
+    await save(who, hair);
     await settle();
     expect(scopes(friend)).toEqual([]);
     expect(scopes(stranger)).toEqual([]);
   });
 
-test('a seated person going from Public to Private reaches friend and stranger', async () => {
+test('a seated person changing their look reaches the tables of friend and stranger, not Friends', async () => {
   const { who, friend, stranger } = await people(true);
-  await consent(who, 'public', 0);
-  await vi.waitFor(() => expect(scopes(friend)).toEqual(['friends', 'tables']));
+  await save(who, 'Braids');
   await vi.waitFor(() => expect(scopes(stranger)).toEqual(['tables']));
   await settle();
-  friend.length = stranger.length = 0;
-  await consent(who, 'private', 1);
-  await vi.waitFor(() => expect(scopes(friend)).toEqual(['friends', 'tables']));
-  await vi.waitFor(() => expect(scopes(stranger)).toEqual(['tables']));
-  await settle();
-  friend.length = stranger.length = 0;
-  await consent(who, 'private', 2);
-  await settle();
-  expect([...friend, ...stranger]).toEqual([]);
+  expect(scopes(friend)).toEqual(['tables']);
 });

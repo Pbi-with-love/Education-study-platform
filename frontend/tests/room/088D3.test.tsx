@@ -268,7 +268,7 @@ describe('088D3 seated scene inside the live room', () => {
   it('shows 3D and counts the learner beyond the tenth chair', async () => {
     await enter(userEvent.setup(), { fromHall: true, seating: seatingOf('s11') });
     expect(await screen.findByTestId('table-scene')).toBeInTheDocument();
-    expect(screen.getByText('1 more people')).toBeInTheDocument();
+    expect(screen.getByText('1 more person')).toBeInTheDocument();
     expect(screen.getAllByText(/Maya Chen/).length).toBeGreaterThan(0);
   });
 

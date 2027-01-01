@@ -9,16 +9,11 @@ import { assertUsable } from './service.ts';
 export type HallPreferenceVersions = {
   capture: (userId: string) => (storedRevision: number) => HallStamp;
   unavailable: (userId: string) => void;
-  /** shown: the stored visibility was public before or after the change, so others can see a difference. */
-  committed: (userId: string, storedRevision: number, field: PreferenceChange['field'], shown: boolean) => void;
+  committed: (userId: string, storedRevision: number) => void;
 };
 
 export function hallUnavailable() {
   return new AppError('HALL_UNAVAILABLE', 'Hall preferences could not be verified.', 503);
-}
-
-function revision(row: { visibilityRevision: number; appearanceRevision: number }) {
-  return row.visibilityRevision + row.appearanceRevision;
 }
 
 export function createHallPreferences(repo: Pick<AuthRepository, 'transaction'>, versions: HallPreferenceVersions, logger?: Logger,
@@ -47,7 +42,7 @@ export function createHallPreferences(repo: Pick<AuthRepository, 'transaction'>,
       await requireAccount(client, userId, 'share');
       const stamp = versions.capture(userId);
       const row = await client.hallPreferences(userId);
-      return use({ ok: true, ...projectPreferences(row), stamp: stamp(revision(row)) });
+      return use({ ok: true, ...projectPreferences(row), stamp: stamp(row.appearanceRevision) });
     }), () => versions.unavailable(userId));
   }
 
@@ -63,16 +58,15 @@ export function createHallPreferences(repo: Pick<AuthRepository, 'transaction'>,
         verified = true;
         const row = changePreference(current, change);
         if (row !== current) await client.saveHallPreferences(userId, row);
-        const publish = row !== current && change.field === 'appearance' ? await appearanceChanged?.(userId, tx) : undefined;
-      const shown = current.visibility === 'public' || row.visibility === 'public';
-      return { row, changed: row !== current, shown, stamp, publish };
+        const publish = row !== current ? await appearanceChanged?.(userId, tx) : undefined;
+        return { row, changed: row !== current, stamp, publish };
       }), () => {
         // A failed save or commit leaves the previously verified snapshot unchanged.
         if (!verified) versions.unavailable(userId);
       });
-      if (result.changed) versions.committed(userId, revision(result.row), change.field, result.shown);
+      if (result.changed) versions.committed(userId, result.row.appearanceRevision);
       result.publish?.();
-      return { ok: true, ...projectPreferences(result.row), stamp: result.stamp(revision(result.row)) };
+      return { ok: true, ...projectPreferences(result.row), stamp: result.stamp(result.row.appearanceRevision) };
     },
   };
 }

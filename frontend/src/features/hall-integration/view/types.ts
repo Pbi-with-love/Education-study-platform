@@ -6,7 +6,6 @@ import type {
   HallEntryControls,
   HallPanel,
   HallPreviewState,
-  HallVisibility,
 } from '../../hall-overlay';
 
 export type { HallFriends, HallPrefs, HallTable, Loaded };
@@ -44,11 +43,10 @@ export type HallStageProps = {
   nav: { id: string; label: string }[];
   onNavigate(id: string): void;
   onListView(): void;
-  onSit(roomId: string, disclosed?: HallVisibility): void;
+  onSit(roomId: string): void;
   onWatch(roomId: string): void;
   onOpenProfile(userId: string): void;
   onFriendsWanted(wanted: boolean): void;
-  onVisibility(next: 'public' | 'private'): Promise<void>;
   onEditLook(): void;
   onRetry(): void;
   onReady(): void;

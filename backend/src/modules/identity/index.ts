@@ -44,7 +44,7 @@ export function createIdentityModule({
       return new Map(ids.map(id => {
         const row = rows.get(id);
         return [id, projectPreferences({
-          visibility: null, visibilityRevision: 0, catalogVersion: row?.catalog_version ?? 1,
+          catalogVersion: row?.catalog_version ?? 1,
           appearance: row?.appearance, appearanceRevision: Number(row?.appearance_revision ?? 0),
         }).look];
       }));

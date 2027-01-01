@@ -3,7 +3,7 @@ export function SeatOverflow({ count }: { count: number }) {
   return (
     <span className="font-bold tabular-nums">
       <span aria-hidden="true">+{count}</span>
-      <span className="sr-only">{count} more people</span>
+      <span className="sr-only">{count} more {count === 1 ? 'person' : 'people'}</span>
     </span>
   );
 }

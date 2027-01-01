@@ -25,7 +25,7 @@ async function setup(page: import('@playwright/test').Page) {
   );
   await installMockHallApi(page, {
     hallRooms: [room],
-    tables: [{ roomId: room.id, anchorId: 'L1', seats: [{ seatId: 's11', displayName: null }, { seatId: 's20', displayName: null }] }],
+    tables: [{ roomId: room.id, anchorId: 'L1', seats: [{ seatId: 's11', displayName: null, look: null }, { seatId: 's20', displayName: null, look: null }] }],
   });
 }
 

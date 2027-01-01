@@ -85,10 +85,6 @@ export const HallOverlay: React.FC<HallOverlayProps> = ({
   friendQuery: controlledFriendQuery,
   activePanel: controlledActivePanel,
   initialPanel = null,
-  myTableVisibility,
-  myTableVisibilityPending,
-  myTableVisibilityError,
-  onRetryMyTableVisibility,
   selfLabel,
   reducedMotion = false,
   hasWalked = false,
@@ -114,7 +110,6 @@ export const HallOverlay: React.FC<HallOverlayProps> = ({
   onRetryFriends,
   onRetryPreview,
   onLeaveCurrentTable,
-  onMyTableVisibilityChange,
   onReducedMotionChange,
   onTableQueryChange,
   onSubjectFilterChange,
@@ -1126,10 +1121,6 @@ export const HallOverlay: React.FC<HallOverlayProps> = ({
         friendQuery={friendQuery}
         filteredFriends={filteredFriends}
         friendDiscovery={friendDiscovery}
-        myTableVisibility={myTableVisibility}
-        myTableVisibilityPending={myTableVisibilityPending}
-        myTableVisibilityError={myTableVisibilityError}
-        onRetryMyTableVisibility={onRetryMyTableVisibility}
         selfLabel={selfLabel}
         reducedMotion={reducedMotion}
         studyPlanItems={studyPlanItems}
@@ -1149,7 +1140,6 @@ export const HallOverlay: React.FC<HallOverlayProps> = ({
         onPreviewFriendTable={(roomId) => handlePreviewRequest(roomId)}
         onOpenFriendProfile={onOpenFriendProfile}
         onFindStudyBuddies={onFindStudyBuddies}
-        onMyTableVisibilityChange={onMyTableVisibilityChange}
         onNavigate={onNavigate}
         onReducedMotionChange={onReducedMotionChange}
         onEditAvatar={onEditAvatar}
@@ -1164,7 +1154,6 @@ export const HallOverlay: React.FC<HallOverlayProps> = ({
         sharedWalking={sharedWalking}
         online={online}
         friendsStatus={friendsStatus}
-        prefsStatus={prefsStatus}
         entryNote={entryNote}
         onOpenRoomPage={onOpenRoomPage}
       />

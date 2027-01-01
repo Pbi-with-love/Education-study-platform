@@ -20,7 +20,7 @@ import {
   stepCamera,
   stepMovement,
 } from './movement';
-import { isHallPhone, rankSeatedDraws } from './drawnSeats';
+import { isHallPhone, rankSeatedDraws, seatedDrawLimits } from './drawnSeats';
 import { createHallNavigation } from './navigation';
 import { DEFAULT_HALL_LAYOUT, DEFAULT_LOCAL_AVATAR } from './sampleLayout';
 import type {
@@ -141,7 +141,8 @@ export async function createHallRuntime(options: CreateHallRuntimeOptions): Prom
   let world: LoadedHallWorld | null = null;
   let avatarFactory: LoadedAvatarFactory | null = null;
   let localAvatar: HallAvatarInstance | null = null;
-  const seatedPeople = new Map<string, { anchorId: string; avatar: HallAvatarInstance; detailed: boolean }>();
+  const seatedPeople = new Map<string, { anchorId: string; avatar: HallAvatarInstance; detailed: boolean; lookKey: string }>();
+  const spareAvatars: { avatar: HallAvatarInstance; lookKey: string }[] = [];
   let paintedTables = tablesKey(layout.tables);
   let skippedSeconds = 0;
   let requestedSeated: readonly HallSeatedPerson[] = [];
@@ -281,6 +282,7 @@ export async function createHallRuntime(options: CreateHallRuntimeOptions): Prom
     if (ringMesh) disposeMeshResources(ringMesh);
     for (const s of seatedPeople.values()) disposeAvatar(s.avatar);
     seatedPeople.clear();
+    for (const { avatar } of spareAvatars.splice(0)) disposeAvatar(avatar);
     if (localAvatar) disposeAvatar(localAvatar);
     avatarFactory?.dispose();
     world?.dispose();
@@ -805,28 +807,43 @@ export async function createHallRuntime(options: CreateHallRuntimeOptions): Prom
     const seatedFrustum = new THREE.Frustum();
     const seatedMatrix = new THREE.Matrix4();
     const seatedBounds = new THREE.Sphere(new THREE.Vector3(), 0.65);
-    let occupied = new Map<string, { anchorId: string; pose: Vec3 }>();
+    type OccupiedSeat = { anchorId: string; pose: Vec3; appearance: HallAvatarAppearance; lookKey: string };
+    let occupied = new Map<string, OccupiedSeat>();
     let crowdKey: string | undefined;
 
-    function syncDrawnAvatars(wanted: ReadonlyMap<string, { anchorId: string; pose: Vec3 }>) {
+    function syncDrawnAvatars(wanted: ReadonlyMap<string, OccupiedSeat>, limit: number) {
       if (!avatarFactory) return;
-      for (const [key, person] of seatedPeople) {
-        if (wanted.has(key)) continue;
-        disposeAvatar(person.avatar);
+      for (const [key, { avatar, lookKey }] of seatedPeople) {
+        if (wanted.get(key)?.lookKey === lookKey) continue;
+        avatar.root.visible = false;
+        spareAvatars.push({ avatar, lookKey });
         seatedPeople.delete(key);
       }
-      for (const [key, { anchorId, pose: [x, y, yaw] }] of wanted) {
-        if (seatedPeople.has(key)) continue;
-        const avatar = avatarFactory.createAvatar(DEFAULT_LOCAL_AVATAR);
+
+      function place(key: string, seat: OccupiedSeat, avatar: HallAvatarInstance) {
+        const { anchorId, lookKey, pose: [x, y, yaw] } = seat;
         avatar.root.position.copy(blenderToThree(x, y, floorElevation(x)));
         avatar.root.rotation.y = THREE.MathUtils.degToRad(yaw);
+        avatar.light();
+        avatar.lod(false);
+        seatedPeople.set(key, { anchorId, avatar, detailed: false, lookKey });
+      }
+
+      for (const [key, seat] of wanted) {
+        if (seatedPeople.has(key)) continue;
+        const spare = spareAvatars.findIndex(person => person.lookKey === seat.lookKey);
+        if (spare >= 0) place(key, seat, spareAvatars.splice(spare, 1)[0].avatar);
+      }
+
+      while (wanted.size + spareAvatars.length > limit) disposeAvatar(spareAvatars.shift()!.avatar);
+      for (const [key, seat] of wanted) {
+        if (seatedPeople.has(key)) continue;
+        const avatar = avatarFactory.createAvatar(seat.appearance);
         avatar.play('SitRead', { fade: 0 });
         avatar.mixer.update(0);
-        avatar.light();
         avatar.mesh.castShadow = false;
-        avatar.lod(false);
         scene.add(avatar.root);
-        seatedPeople.set(key, { anchorId, avatar, detailed: false });
+        place(key, seat, avatar);
       }
     }
 
@@ -844,9 +861,13 @@ export async function createHallRuntime(options: CreateHallRuntimeOptions): Prom
           visible: seatedFrustum.intersectsSphere(seatedBounds),
         };
       });
-      const { detailed, simple } = rankSeatedDraws(candidates, Math.min(width, height), 'hall', Boolean(crowd));
-      const drawn = new Set([...detailed, ...simple].slice(0, maxSeated));
-      syncDrawnAvatars(crowd ? new Map([...occupied].filter(([key]) => drawn.has(key))) : occupied);
+      const shortSide = Math.min(width, height);
+      const { detailed, simple } = rankSeatedDraws(candidates, shortSide, 'hall', Boolean(crowd));
+      const limits = seatedDrawLimits(shortSide, 'hall', Boolean(crowd));
+      const limit = Math.min(limits.detail + limits.simple, maxSeated);
+      const drawn = new Set([...detailed, ...simple].slice(0, limit));
+      const wanted = crowd ? drawn : new Set([...new Set([...drawn, ...occupied.keys()])].slice(0, limit));
+      syncDrawnAvatars(new Map([...occupied].filter(([key]) => wanted.has(key))), limit);
       for (const [key, person] of seatedPeople) {
         const near = detailed.includes(key);
         if (person.detailed !== near) {
@@ -856,10 +877,11 @@ export async function createHallRuntime(options: CreateHallRuntimeOptions): Prom
         person.avatar.root.visible = drawn.has(key);
       }
       if (!crowd) return;
-      const figures = candidates.filter(({ key, visible }) => visible && !drawn.has(key)).map(({ key, distance }) => ({
-        key, pose: occupied.get(key)!.pose, appearance: DEFAULT_LOCAL_AVATAR, tiny: distance > (phone ? 7 : 12),
-      }));
-      const nextKey = figures.map(({ key, tiny }) => `${key}:${Number(tiny)}`).join();
+      const figures = candidates.filter(({ key, visible }) => visible && !drawn.has(key)).map(({ key, distance }) => {
+        const { pose, appearance, lookKey } = occupied.get(key)!;
+        return { key, pose, appearance, lookKey, tiny: distance > (phone ? 7 : 12) };
+      });
+      const nextKey = figures.map(({ key, tiny, lookKey }) => `${key}:${Number(tiny)}:${lookKey}`).join();
       if (nextKey !== crowdKey) {
         crowd.show(figures);
         crowdKey = nextKey;
@@ -868,12 +890,13 @@ export async function createHallRuntime(options: CreateHallRuntimeOptions): Prom
 
     const rebuildSeated = (): void => {
       if (disposed || !avatarFactory) return;
-      const next = new Map(requestedSeated.flatMap(({ anchorId, chair }) => {
+      const next = new Map(requestedSeated.flatMap(({ anchorId, chair, look }) => {
         const pose = chair >= 0 && chair < DRAWN_CHAIRS ? activePlaces.seats[anchorId]?.[chair] : undefined;
-        return pose ? [[`${anchorId}:${chair}`, { anchorId, pose }] as const] : [];
+        const appearance = look ?? DEFAULT_LOCAL_AVATAR;
+        return pose ? [[`${anchorId}:${chair}`, { anchorId, pose, appearance, lookKey: JSON.stringify(appearance) }] as const] : [];
       }));
-      if (next.size !== occupied.size || [...next.keys()].some((key) => !occupied.has(key))) {
-        world?.crowd?.setCasters([...next.values()].map(({ pose }) => ({ pose, appearance: DEFAULT_LOCAL_AVATAR })));
+      if (next.size !== occupied.size || [...next].some(([key, seat]) => occupied.get(key)?.lookKey !== seat.lookKey)) {
+        world?.crowd?.setCasters([...next.values()].map(({ pose, appearance }) => ({ pose, appearance })));
         world?.refreshShadows?.();
       }
       occupied = next;

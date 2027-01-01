@@ -93,8 +93,8 @@ function methods(db: Database) {
     async publicNames(ids: string[]) {
       return (await db.query<{ user_id: string; display_name: string }>(
         `SELECT p.user_id,p.display_name FROM user_profiles p
-         JOIN users u ON u.id=p.user_id JOIN hall_preferences h ON h.user_id=p.user_id
-         WHERE p.user_id=ANY($1) AND h.visibility='public' AND NOT ${suspended}`,[ids])).rows;
+         JOIN users u ON u.id=p.user_id
+         WHERE p.user_id=ANY($1) AND NOT ${suspended}`,[ids])).rows;
     },
     async suspendedIds(ids: string[]) {
       return (await db.query<{id:string}>(`SELECT id FROM users u WHERE id=ANY($1) AND ${suspended}`,[ids])).rows;

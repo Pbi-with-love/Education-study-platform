@@ -103,6 +103,7 @@ async function setup(page: Page, cycleType: 'focus' | 'short_break' = 'short_bre
       seats: seating.seats.slice(0, id === room.id ? 14 : 10).map(({ seatId }) => ({
         seatId: seatId as import('@nexus/contracts').SeatId,
         displayName: null,
+        look: null,
       })),
     })),
   });

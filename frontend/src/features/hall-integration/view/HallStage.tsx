@@ -88,7 +88,6 @@ export const HallStage: React.FC<HallStageProps> = ({
   onWatch,
   onOpenProfile,
   onFriendsWanted,
-  onVisibility,
   onEditLook,
   onRetry,
   onReady,
@@ -112,7 +111,6 @@ export const HallStage: React.FC<HallStageProps> = ({
   // The scene keeps the callbacks it is given once, so they read the current props from here.
   const openRef = React.useRef({ onOpenRoom, onPanel });
   openRef.current = { onOpenRoom, onPanel };
-  const attemptedVisibilityRef = React.useRef<'public' | 'private'>('private');
 
   // Reduce motion: the system setting until the switch is used, for this visit only.
   const [motionChoice, setMotionChoice] = React.useState<boolean | null>(null);
@@ -138,8 +136,6 @@ export const HallStage: React.FC<HallStageProps> = ({
   const [slowDeviceNotice, setSlowDeviceNotice] = React.useState(false);
   const [searchDropdownOpen, setSearchDropdownOpen] = React.useState(false);
   const [friendQuery, setFriendQuery] = React.useState('');
-  const [visibilityPending, setVisibilityPending] = React.useState(false);
-  const [visibilityError, setVisibilityError] = React.useState<string | null>(null);
   const [thumbOffset, setThumbOffset] = React.useState({ x: 0, y: 0 });
   const [isCompact, setIsCompact] = React.useState(() =>
     typeof window !== 'undefined' && typeof window.matchMedia === 'function'
@@ -266,7 +262,7 @@ export const HallStage: React.FC<HallStageProps> = ({
       for (const seat of table.seats) {
         const chair = seatIndex(seat.seatId);
         if (chair >= 0 && chair < DRAWN_CHAIRS) {
-          seated.push({ anchorId: table.anchorId, chair });
+          seated.push({ anchorId: table.anchorId, chair, look: seat.look ? toHallAvatar(seat.look) : null });
         }
       }
     }
@@ -596,22 +592,6 @@ export const HallStage: React.FC<HallStageProps> = ({
     [onFriendsWanted, onPanel],
   );
 
-  const handleVisibilityChange = React.useCallback(
-    async (next: 'public' | 'private') => {
-      attemptedVisibilityRef.current = next;
-      setVisibilityPending(true);
-      setVisibilityError(null);
-      try {
-        await onVisibility(next);
-      } catch (err) {
-        setVisibilityError(err instanceof Error ? err.message : 'Could not update visibility.');
-      } finally {
-        setVisibilityPending(false);
-      }
-    },
-    [onVisibility],
-  );
-
   const handleSceneRetry = React.useCallback(() => {
     setScenePhase('loading');
     setSceneRetryKey((k) => k + 1);
@@ -767,10 +747,6 @@ export const HallStage: React.FC<HallStageProps> = ({
         tableQuery={tableSearch}
         friendQuery={friendQuery}
         activePanel={panel}
-        myTableVisibility={prefs.visibility}
-        myTableVisibilityPending={visibilityPending}
-        myTableVisibilityError={visibilityError}
-        onRetryMyTableVisibility={() => void handleVisibilityChange(attemptedVisibilityRef.current)}
         selfLabel={selfName}
         reducedMotion={motionReduced}
         keyboard="stage"
@@ -821,7 +797,6 @@ export const HallStage: React.FC<HallStageProps> = ({
         onRetryFriends={onRetry}
         onRetryPreview={onRetry}
         onLeaveCurrentTable={() => onLeaveCurrentTable?.()}
-        onMyTableVisibilityChange={(next) => void handleVisibilityChange(next)}
         onReducedMotionChange={setMotionChoice}
         onTableQueryChange={onTableSearch}
         onFriendQueryChange={setFriendQuery}

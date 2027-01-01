@@ -10,19 +10,10 @@ const pool = createFakeSocketPool();
 vi.mock('socket.io-client', () => ({ io: () => pool.io() }));
 
 import { LiveProvider } from '../../src/features/live';
-import { nearestTableAnchor } from '../../src/features/hall/drawnSeats';
 import { useHallData } from '../../src/features/hall-integration/state';
 import { HallOverlay } from '../../src/features/hall-overlay';
 
 describe('088D1 review faults', () => {
-  it('takes the nearest table that has a room, not a nearer blank one', () => {
-    const tables: Record<string, [number, number]> = { L1: [-2.85, -5.4], L2: [-2.85, -1.8], L5: [2.95, -3.9] };
-    const at: [number, number] = [0, -3.5];
-    expect(nearestTableAnchor(tables, at, null, 3.5)).toBe('L5');
-    expect(nearestTableAnchor(tables, at, new Set(['L1', 'L2']), 3.5)).toBe('L2');
-    expect(nearestTableAnchor(tables, at, new Set(), 3.5)).toBeNull();
-  });
-
   it('says friends cannot be loaded when they are opened while the socket is down', () => {
     pool.reset();
     installFetchStub({});

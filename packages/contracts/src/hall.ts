@@ -63,10 +63,7 @@ export const avatarAppearanceSchema = z.strictObject({
 export type AvatarAppearance = z.infer<typeof avatarAppearanceSchema>;
 
 const catalogVersion = z.literal(1);
-const visibilityValue = z.enum(['public', 'private']);
 export const avatarLookSchema = z.strictObject({ catalogVersion, revision, appearance: avatarAppearanceSchema });
-export const hallVisibilitySchema = z.strictObject({ value: visibilityValue.nullable(), revision });
-export const hallVisibilityUpdateSchema = z.strictObject({ value: visibilityValue, expectedRevision: revision });
 export const hallAppearanceUpdateSchema = z.strictObject({
   catalogVersion,
   expectedRevision: revision,
@@ -75,12 +72,9 @@ export const hallAppearanceUpdateSchema = z.strictObject({
 export const hallPreferencesSchema = z.strictObject({
   ok: z.literal(true),
   stamp: hallStampSchema,
-  visibility: hallVisibilitySchema,
   look: avatarLookSchema,
 });
 export type AvatarLook = z.infer<typeof avatarLookSchema>;
-export type HallVisibility = z.infer<typeof hallVisibilitySchema>;
-export type HallVisibilityUpdate = z.input<typeof hallVisibilityUpdateSchema>;
 export type HallAppearanceUpdate = z.input<typeof hallAppearanceUpdateSchema>;
 export type HallPreferences = z.infer<typeof hallPreferencesSchema>;
 
@@ -116,7 +110,9 @@ export const hallSeatingQuerySchema = z.strictObject({
 });
 export type HallSeatingQuery = z.infer<typeof hallSeatingQuerySchema>;
 
-const hallSeatSchema = z.strictObject({ seatId: seatIdSchema, displayName: z.string().nullable() });
+const hallSeatSchema = z.strictObject({
+  seatId: seatIdSchema, displayName: z.string().nullable(), look: avatarLookSchema.nullable(),
+}).refine(seat => (seat.displayName === null) === (seat.look === null), 'Seat name and look must be shown together.');
 const hallTableSchema = z.strictObject({
   roomId: entityId,
   anchorId: anchorIdSchema.nullable(),

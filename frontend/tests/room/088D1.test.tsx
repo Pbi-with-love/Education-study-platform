@@ -52,7 +52,6 @@ vi.mock('../../src/features/hall/sceneRuntime', () => ({
 }));
 
 import { loadAvatarFactory } from '../../src/features/hall/avatarLoader';
-import { pickDrawnSeats } from '../../src/features/hall/drawnSeats';
 import type { LoadedHallWorld } from '../../src/features/hall/worldLoader';
 import { DEFAULT_APPEARANCE, resolveDressPlan } from '../../src/features/hall-avatar';
 import { HallOverlay, type HallOverlayProps } from '../../src/features/hall-overlay';
@@ -132,7 +131,6 @@ describe('spec 088D1: Explore in 2D and 3D', () => {
       body: {
         ok: true,
         stamp: stamp(),
-        visibility: { value: null, revision: 0 },
         look: { catalogVersion: 1, revision: 0, appearance: DEFAULT_APPEARANCE },
       },
     }));
@@ -392,7 +390,7 @@ describe('spec 088D1: Explore in 2D and 3D', () => {
     const { createPortal } = await import('react-dom');
     const props = {
       view: 'hall', layout: 'desktop', sceneSlot: null, selectedRoomId: null, tables: [], friends: [],
-      preview: { status: 'idle' }, actionState: { status: 'idle' }, myTableVisibility: null, selfLabel: 'An',
+      preview: { status: 'idle' }, actionState: { status: 'idle' }, selfLabel: 'An',
       onActivePanelChange,
       studyPlanSlot: (
         <>
@@ -403,29 +401,12 @@ describe('spec 088D1: Explore in 2D and 3D', () => {
       onSelect: noop, onPreview: noop, onSit: noop, onWatch: noop, onEditAvatar: noop, onViewChange: noop,
       onPanelChange: noop, onQuickStudy: noop, onRecenter: noop, onTurnCamera: noop, onNavigate: noop,
       onOpenFriendProfile: noop, onFindStudyBuddies: noop, onOtherTables: noop, onRetryTables: noop,
-      onRetryFriends: noop, onRetryPreview: noop, onLeaveCurrentTable: noop, onMyTableVisibilityChange: noop,
+      onRetryFriends: noop, onRetryPreview: noop, onLeaveCurrentTable: noop,
       onReducedMotionChange: noop,
     } as unknown as HallOverlayProps;
     render(<HallOverlay {...props} />);
     await user.click(screen.getByText('Inside the sheet'));
     expect(onActivePanelChange).not.toHaveBeenCalled();
-  });
-});
-
-describe('spec 088D1: the drawn people follow the learner', () => {
-  const seats = Array.from({ length: 30 }, (_, i) => ({ key: `s${i}`, x: i, y: 0 }));
-
-  it('draws the nearest and changes them as the learner walks', () => {
-    const near = pickDrawnSeats(seats, [0, 0], 24, new Set());
-    expect([...near].sort()).toEqual(seats.slice(0, 24).map((s) => s.key).sort());
-    const far = pickDrawnSeats(seats, [29, 0], 24, near);
-    expect([...far].sort()).toEqual(seats.slice(6).map((s) => s.key).sort());
-  });
-
-  it('keeps who is drawn when someone else is only barely nearer', () => {
-    const two = [{ key: 'a', x: -5, y: 0 }, { key: 'b', x: 5, y: 0 }];
-    expect([...pickDrawnSeats(two, [0.2, 0], 1, new Set(['a']))]).toEqual(['a']);
-    expect([...pickDrawnSeats(two, [1, 0], 1, new Set(['a']))]).toEqual(['b']);
   });
 });
 

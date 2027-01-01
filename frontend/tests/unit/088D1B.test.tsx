@@ -26,7 +26,6 @@ import {
   getHallPreferences,
   getHallSeating,
   updateHallAppearance,
-  updateHallVisibility,
 } from '../../src/services/hallService';
 import {
   useHallData,
@@ -105,15 +104,12 @@ function makeStamp(epoch: string, revision: number, baseMs = Date.parse('2026-12
 function makePrefs(
   epoch: string,
   stampRev: number,
-  visValue: 'public' | 'private' | null,
-  visRev: number,
   look: AvatarAppearance,
   lookRev: number,
 ): HallPreferences {
   return {
     ok: true,
     stamp: makeStamp(epoch, stampRev),
-    visibility: { value: visValue, revision: visRev },
     look: { catalogVersion: 1, revision: lookRev, appearance: look },
   };
 }
@@ -182,22 +178,18 @@ describe('088D1B hallService & liveConnection', () => {
       ok: true,
       stamp: makeStamp('e1', 1),
       mapVersion: 2,
-      tables: [{ roomId: ROOM_IDS[0], anchorId: 'L1', seats: [{ seatId: 's01', displayName: 'Mira' }] }],
+      tables: [{ roomId: ROOM_IDS[0], anchorId: 'L1', seats: [{ seatId: 's01', displayName: 'Mira', look: { catalogVersion: 1, revision: 0, appearance: DEFAULT_LOOK } }] }],
     };
     const stub = installFetchStub({
       'GET /api/rooms/hall-seating?*': { status: 200, body: validSeating },
       'GET /api/social/friends': { status: 200, body: { ok: true, stamp: makeStamp('e1', 1), friends: [] } },
       'GET /api/users/hall-preferences': {
         status: 200,
-        body: makePrefs('e1', 1, null, 0, DEFAULT_LOOK, 0),
-      },
-      'PUT /api/users/hall-visibility': {
-        status: 200,
-        body: makePrefs('e1', 2, 'public', 1, DEFAULT_LOOK, 0),
+        body: makePrefs('e1', 1, DEFAULT_LOOK, 0),
       },
       'PUT /api/users/hall-appearance': {
         status: 200,
-        body: makePrefs('e1', 3, 'public', 1, ALT_LOOK, 1),
+        body: makePrefs('e1', 3, ALT_LOOK, 1),
       },
     });
 
@@ -210,11 +202,8 @@ describe('088D1B hallService & liveConnection', () => {
     const friends = await getHallFriends();
     expect(friends.friends).toEqual([]);
 
-    const prefs = await getHallPreferences();
-    expect(prefs.visibility.value).toBeNull();
+    expect((await getHallPreferences()).look.appearance).toEqual(DEFAULT_LOOK);
 
-    const visUpdated = await updateHallVisibility({ value: 'public', expectedRevision: 0 });
-    expect(visUpdated.visibility.value).toBe('public');
 
     const lookUpdated = await updateHallAppearance({
       catalogVersion: 1,
@@ -274,7 +263,7 @@ describe('088D1B useHallData', () => {
           stamp: makeStamp('e1', 1),
           mapVersion: 2,
           tables: [
-            { roomId: ROOM_IDS[2], anchorId: 'L3', seats: [{ seatId: 's01', displayName: 'Ada' }] },
+            { roomId: ROOM_IDS[2], anchorId: 'L3', seats: [{ seatId: 's01', displayName: 'Ada', look: { catalogVersion: 1, revision: 0, appearance: DEFAULT_LOOK } }] },
             { roomId: ROOM_IDS[15], anchorId: 'L4', seats: [] },
             { roomId: ROOM_IDS[0], anchorId: 'L1', seats: [] },
           ],
@@ -282,7 +271,7 @@ describe('088D1B useHallData', () => {
       },
       'GET /api/users/hall-preferences': {
         status: 200,
-        body: makePrefs('e1', 1, null, 0, DEFAULT_LOOK, 0),
+        body: makePrefs('e1', 1, DEFAULT_LOOK, 0),
       },
       'GET /api/social/friends': {
         status: 200,
@@ -350,8 +339,6 @@ describe('088D1B useHallData', () => {
     expect(hook.current.tables[1].matches).toBe(true);
     expect(hook.current.tables[2].roomId).toBe(ROOM_IDS[0]);
     expect(hook.current.tables[2].matches).toBe(false);
-    // Unset visibility stays null
-    expect(hook.current.prefs.visibility).toBeNull();
   });
 
   it('clears names, seats, and friend tables on expired stamp (30s), dropped socket, or hall:invalidate and ignores late/older answers', async () => {
@@ -373,7 +360,7 @@ describe('088D1B useHallData', () => {
             ok: true,
             stamp: makeStamp('e1', seatingRev, Date.now()),
             mapVersion: 2,
-            tables: [{ roomId: ROOM_IDS[0], anchorId: 'L1', seats: [{ seatId: 's01', displayName: `Mira-${seatingRev}` }] }],
+            tables: [{ roomId: ROOM_IDS[0], anchorId: 'L1', seats: [{ seatId: 's01', displayName: `Mira-${seatingRev}`, look: { catalogVersion: 1, revision: 0, appearance: DEFAULT_LOOK } }] }],
           },
         };
       },
@@ -387,7 +374,7 @@ describe('088D1B useHallData', () => {
       }),
       'GET /api/users/hall-preferences': {
         status: 200,
-        body: makePrefs('e1', 1, 'public', 1, DEFAULT_LOOK, 1),
+        body: makePrefs('e1', 1, DEFAULT_LOOK, 1),
       },
     });
 
@@ -439,7 +426,7 @@ describe('088D1B useHallData', () => {
           ok: true,
           stamp: makeStamp('e1', 2, Date.now()),
           mapVersion: 2,
-          tables: [{ roomId: ROOM_IDS[0], anchorId: 'L1', seats: [{ seatId: 's01', displayName: 'StaleMira' }] }],
+          tables: [{ roomId: ROOM_IDS[0], anchorId: 'L1', seats: [{ seatId: 's01', displayName: 'StaleMira', look: { catalogVersion: 1, revision: 0, appearance: DEFAULT_LOOK } }] }],
         },
       });
     });
@@ -492,7 +479,7 @@ describe('088D1B useHallData', () => {
 
   it('handles both 11/12 preference delivery orders and refreshes on failed/conflicting save', async () => {
     const r1 = makeRoom(ROOM_IDS[0], 'Room 1');
-    let serverPrefs = makePrefs('e1', 10, 'public', 10, DEFAULT_LOOK, 10);
+    let serverPrefs = makePrefs('e1', 10, DEFAULT_LOOK, 10);
 
     installFetchStub({
       'GET /api/rooms/hall-seating?*': {
@@ -500,7 +487,7 @@ describe('088D1B useHallData', () => {
         body: { ok: true, stamp: makeStamp('e1', 1), mapVersion: 2, tables: [] },
       },
       'GET /api/users/hall-preferences': () => ({ status: 200, body: serverPrefs }),
-      'PUT /api/users/hall-visibility': () => ({
+      'PUT /api/users/hall-appearance': () => ({
         status: 409,
         body: { ok: false, code: 'INVALID_STATE', message: 'Stale revision' },
       }),
@@ -525,42 +512,37 @@ describe('088D1B useHallData', () => {
 
     await waitFor(() => {
       expect(hook.current.prefs.status).toBe('ready');
-      expect(hook.current.prefs.visibility).toBe('public');
     });
 
-    // Order A: full reply 12 (Private + ALT_LOOK) arrives, then invalidation 11 -> both applied, inv 11 ignored
-    serverPrefs = makePrefs('e1', 12, 'private', 11, ALT_LOOK, 12);
+    // Order A: full reply 12 arrives, then invalidation 11 -> look applied, inv 11 ignored
+    serverPrefs = makePrefs('e1', 12, ALT_LOOK, 12);
     await act(async () => {
       hook.current.retry();
     });
     await waitFor(() => {
-      expect(hook.current.prefs.visibility).toBe('private');
       expect(hook.current.prefs.look.hair).toBe('Curly');
     });
     act(() => {
       sock.trigger('hall:invalidate', { epoch: 'e1', scope: 'preferences', revision: 11 });
     });
     expect(hook.current.prefs.status).toBe('ready');
-    expect(hook.current.prefs.visibility).toBe('private');
     expect(hook.current.prefs.look.hair).toBe('Curly');
 
-    // Order B: invalidation 13 arrives first (clears confirmation), then reply 14 confirms both
-    serverPrefs = makePrefs('e1', 14, 'public', 13, DEFAULT_LOOK, 14);
+    // Order B: invalidation 13 arrives first (clears confirmation), then reply 14 confirms the look
+    serverPrefs = makePrefs('e1', 14, DEFAULT_LOOK, 14);
     act(() => {
       sock.trigger('hall:invalidate', { epoch: 'e1', scope: 'preferences', revision: 13 });
     });
     expect(hook.current.prefs.status).toBe('loading');
     await waitFor(() => {
       expect(hook.current.prefs.status).toBe('ready');
-      expect(hook.current.prefs.visibility).toBe('public');
       expect(hook.current.prefs.look.hair).toBe('Tousled');
     });
 
     // Conflicting save reads preferences again and rejects
-    serverPrefs = makePrefs('e1', 15, 'private', 15, ALT_LOOK, 15);
-    await expect(hook.current.saveVisibility('private')).rejects.toThrow();
+    serverPrefs = makePrefs('e1', 15, ALT_LOOK, 15);
+    await expect(hook.current.saveLook(ALT_LOOK)).rejects.toThrow();
     await waitFor(() => {
-      expect(hook.current.prefs.visibility).toBe('private');
       expect(hook.current.prefs.look.hair).toBe('Curly');
     });
   });
@@ -649,7 +631,7 @@ describe('088D1B useHallData', () => {
       },
       'GET /api/users/hall-preferences': {
         status: 200,
-        body: makePrefs('e1', 1, null, 0, DEFAULT_LOOK, 0),
+        body: makePrefs('e1', 1, DEFAULT_LOOK, 0),
       },
     });
 

@@ -1,40 +1,10 @@
-/** How much nearer someone must be before they replace a person already drawn (metres). */
-const KEEP_M = 1;
-
-/** Which seated people to draw: the nearest, without swapping two who are about as far. */
-export function pickDrawnSeats(
-  seats: readonly { key: string; x: number; y: number }[],
-  from: readonly [number, number],
-  max: number,
-  drawn: ReadonlySet<string>,
-): Set<string> {
-  const ranked = seats
-    .map((seat) => ({
-      key: seat.key,
-      distance: Math.hypot(seat.x - from[0], seat.y - from[1]) - (drawn.has(seat.key) ? KEEP_M : 0),
-    }))
-    .sort((a, b) => a.distance - b.distance);
-  return new Set(ranked.slice(0, max).map((seat) => seat.key));
-}
-
-/** The nearest table within reach that has a room. `withRoom` null: not told yet, so any table. */
-export function nearestTableAnchor(
-  tables: Readonly<Record<string, readonly [number, number]>>,
-  pos: readonly [number, number],
-  withRoom: ReadonlySet<string> | null,
-  radius: number,
-): string | null {
-  let best: string | null = null;
-  let bestSq = radius * radius;
-  for (const [anchorId, [x, y]] of Object.entries(tables)) {
-    if (withRoom && !withRoom.has(anchorId)) continue;
-    const sq = (pos[0] - x) ** 2 + (pos[1] - y) ** 2;
-    if (sq <= bestSq) {
-      bestSq = sq;
-      best = anchorId;
-    }
-  }
-  return best;
+export function seatedDrawLimits(width: number, mode: 'hall' | 'seated', withCrowd: boolean) {
+  const phone = width < 600;
+  const detail = withCrowd
+    ? (mode === 'hall' ? (phone ? 5 : 9) : (phone ? 6 : 10))
+    : (mode === 'hall' ? (phone ? 3 : 5) : (phone ? 8 : 10));
+  const simple = withCrowd ? (phone ? 4 : 12) : (phone ? 2 : 8);
+  return { detail, simple };
 }
 
 export function rankSeatedDraws(
@@ -44,10 +14,7 @@ export function rankSeatedDraws(
   withCrowd = false,
 ): { detailed: string[]; simple: string[]; crowd: string[] } {
   const phone = width < 600;
-  const detailLimit = withCrowd
-    ? (mode === 'hall' ? (phone ? 5 : 9) : (phone ? 6 : 10))
-    : (mode === 'hall' ? (phone ? 3 : 5) : (phone ? 8 : 10));
-  const simpleLimit = withCrowd ? (phone ? 4 : 12) : (phone ? 2 : 8);
+  const { detail: detailLimit, simple: simpleLimit } = seatedDrawLimits(width, mode, withCrowd);
   const simpleDistance = phone ? 12 : 16;
   const detailed: string[] = [];
   const simple: string[] = [];

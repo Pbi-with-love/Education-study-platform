@@ -10,7 +10,6 @@ import {
   type HallPanel,
   type HallTableItem,
   type HallView,
-  type HallVisibility,
 } from '../../../src/features/hall-overlay';
 import { HallBackdrop } from './HallBackdrop';
 import {
@@ -58,7 +57,6 @@ export const HallOverlayHarness: React.FC = () => {
   const [scenario, setScenario] = React.useState<FixtureScenario>(initial.scenario);
   const [reducedMotion, setReducedMotion] = React.useState(initial.reduced);
   const [minhVisible, setMinhVisible] = React.useState(true);
-  const [myTableVisibility, setMyTableVisibility] = React.useState<HallVisibility>('public');
   const [selectedRoomId, setSelectedRoomId] = React.useState<string | null>('room-english-club');
   const [selectedFriendId, setSelectedFriendId] = React.useState<string | null>(
     initial.initialFriendId,
@@ -156,7 +154,6 @@ export const HallOverlayHarness: React.FC = () => {
         subjectFilter={subjectFilter}
         friendQuery={friendQuery}
         activePanel={activePanel}
-        myTableVisibility={myTableVisibility}
         selfLabel="An"
         reducedMotion={reducedMotion}
         hasWalked={hasWalked}
@@ -205,10 +202,6 @@ export const HallOverlayHarness: React.FC = () => {
         onLeaveCurrentTable={(roomId) => {
           setScenario('default');
           pushEvent(`onLeaveCurrentTable(${roomId})`);
-        }}
-        onMyTableVisibilityChange={(next) => {
-          setMyTableVisibility(next);
-          pushEvent(`onMyTableVisibilityChange(${next})`);
         }}
         onReducedMotionChange={(next) => {
           setReducedMotion(next);

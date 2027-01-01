@@ -37,10 +37,10 @@ const stamp = () => {
     validUntil: new Date(now + 30_000).toISOString(),
   };
 };
-const prefs = (value: 'public' | 'private' | null = null) => ({
+const prefs = () => ({
   status: 200,
   body: {
-    ok: true, stamp: stamp(), visibility: { value, revision: 0 },
+    ok: true, stamp: stamp(),
     look: { catalogVersion: 1, revision: 0, appearance: DEFAULT_APPEARANCE },
   },
 });
@@ -55,7 +55,7 @@ socket.emit.mockImplementation((event: string, ...args: unknown[]) => {
   return emit(event, ...args);
 });
 
-describe('088D2 review: a visibility write needs a choice that was on screen', () => {
+describe('088D2 review: entry does not require saving preferences', () => {
   let stub: ReturnType<typeof installAppStub>;
   let user: UserEvent;
 
@@ -75,7 +75,6 @@ describe('088D2 review: a visibility write needs a choice that was on screen', (
       body: { ok: true, stamp: stamp(), mapVersion: 2, tables: [{ roomId: ROOM_ID, anchorId: 'L1', seats: [] }] },
     }));
     stub.setRoute('GET', '/api/users/hall-preferences', () => prefs());
-    stub.setRoute('PUT', '/api/users/hall-visibility', () => prefs('public'));
     stub.setRoute('GET', '/api/social/friends', () => ({ status: 200, body: { ok: true, stamp: stamp(), friends: [] } }));
     stub.setRoute('GET', '/api/users/study-plan', { status: 200, body: { ok: true, plan: { version: 0, items: [], currentId: null } } });
     stub.setRoute('GET', `/api/rooms/${ROOM_ID}/preview`, () => ({
@@ -108,18 +107,19 @@ describe('088D2 review: a visibility write needs a choice that was on screen', (
     recovered = true;
     await user.click(screen.getByRole('button', { name: first }));
     await screen.findByRole('alert');
-    expect(await screen.findByRole('radio', { name: 'Public' })).toBeChecked();
+    expect(screen.queryByRole('radio', { name: 'Public' })).not.toBeInTheDocument();
     expect(writes()).toHaveLength(0);
     await waitFor(() => expect(sit()).toBeEnabled());
     await user.click(sit());
-    await waitFor(() => expect(writes()).toHaveLength(1));
+    await waitFor(() => expect(joins()).toHaveLength(2));
+    expect(writes()).toHaveLength(0);
   }
 
-  it('shows the radios under the error after a refused Sit, before any write', async () => {
+  it('allows another Sit after a refused Sit', async () => {
     await failThenSit('Sit down');
   });
 
-  it('shows the radios under the error after a failed Watch, before any write', async () => {
+  it('allows Sit after a failed Watch', async () => {
     await failThenSit('Watch silently');
   });
 
@@ -152,22 +152,11 @@ describe('088D2 review: a visibility write needs a choice that was on screen', (
     expect(sent(socket, 'room:join')).toHaveLength(0);
   });
 
-  it('explains only the selected option and announces the change', async () => {
-    await openPreview();
-    const text = await screen.findByText(/eligible signed-in learner/);
-    expect(text).toHaveAttribute('aria-live', 'polite');
-    expect(text).not.toHaveTextContent(/without a name/);
-    await user.click(screen.getByRole('radio', { name: 'Private' }));
-    expect(text).toHaveTextContent(/without a name.*friends do not see your table/);
-    expect(text).not.toHaveTextContent(/eligible/);
-    expect(screen.getByText(/You can change this later under Friends\./)).toBeInTheDocument();
-    expect(screen.getByText(/including silent watchers.*Mic and camera start off/)).toBeInTheDocument();
-  });
-
-  it('says an earlier Public setting may still apply when preferences cannot be read', async () => {
+  it('discloses public naming even when preferences cannot be read', async () => {
     stub.setRoute('GET', '/api/users/hall-preferences', () => fail(503, 'HALL_UNAVAILABLE'));
     await openPreview();
-    expect(await screen.findByText(/earlier Public setting may still apply/)).toBeInTheDocument();
-    expect(screen.queryByText(/keeps your name private/)).not.toBeInTheDocument();
+    expect(await screen.findByText(/Signed-in learners can see your name and avatar/)).toBeInTheDocument();
+    expect(screen.getByText(/including silent watchers.*Mic and camera start off/)).toBeInTheDocument();
+    expect(screen.queryByRole('radio')).not.toBeInTheDocument();
   });
 });
