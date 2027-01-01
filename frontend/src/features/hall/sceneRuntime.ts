@@ -717,7 +717,7 @@ export async function createHallRuntime(options: CreateHallRuntimeOptions): Prom
         if (visible && distance > 0.2) {
           occludeDir.subVectors(targetPos, camera.position).normalize();
           raycaster.set(camera.position, occludeDir);
-          const blocksRay = (solid: HallBox, height: number) => {
+          const blocksRay = (solid: HallSolid, height: number) => {
             setSolidBox(occluderBox, solid, height);
             const hit = raycaster.ray.intersectBox(occluderBox, hitPoint);
             return Boolean(hit && hit.distanceTo(camera.position) < distance - 0.1);
