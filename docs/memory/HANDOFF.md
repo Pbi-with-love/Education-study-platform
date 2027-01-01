@@ -8,8 +8,8 @@
 - On phones, video shows only on the Video tab. The repository stays public and Public stays preselected on the first seat. Clicking a table walks there before opening Preview in the app and design previews.
 ## Active work at 2027-01-01 15:20
 - PR #3 (`r3-integration` to `main`, approved by the user) is merged only if its CI is green: `~/orca/nexus-test-stores/merge-when-green.sh <pr> <sha>`. 094 and 097 repair CI.
-- 095 (`47aef48a`) and 096 (`3603fe94`, forked at `7e059209`, merges without conflict) have reviewer PASS and are NOT merged: they wait for the user's approval of the new library (preview `http://127.0.0.1:4190/preview/?hall=library2`).
-- After approval: merge both in one go, run full suites once, stop the old server, run migration 0035, start the new server, update the demo. Putting it into `main` needs a separate yes.
+- 095 (`47aef48a`) and 096 (`3603fe94`, forked at `7e059209`, merges without conflict) have reviewer PASS and are NOT merged: the user APPROVED the new library on 2027-01-01 (preview `http://127.0.0.1:4190/preview/?hall=library2`) but said not to go on yet: start when the user says so.
+- Then, without asking for the design again: merge both in one go, run full suites once, stop the old server, run migration 0035, start the new server, update the demo. Putting it into `main` needs a separate yes. The original library stays in `~/Documents/Anh_Tai/nexus-r3-design` and in git (`frontend/public/hall` before 096).
 - The designer's task is finished. Glasshouse, observatory and café stay design only.
 - Codex is out until 2027-01-01 19:18 EET. Claude is at 44% weekly; all work stops at 45% by the user's rule. No worker is running.
 ## Integration status
