@@ -21,7 +21,7 @@ export function createSessionsModule({
 }: SessionPorts & QuestionPorts & Pick<PresencePorts, 'publicProfiles' | 'messagesWithReactions'> & { groups: Pick<Groups, 'requireMember'>; pool: Pool; rooms: { previewControl: Rooms['previewControl'] };
   looks: import('../identity/index.ts').Identity['seatedLooks']; media?: Pick<MediaAccess, 'onTabLeft' | 'userLeft' | 'preview' | 'previewPending' | 'markPreview' | 'close' | 'flags' | 'replay' | 'markClosed' | 'markUser'>;
   watchRevoked?: (roomId: string, revision: number) => void | Promise<void>;
-  seatChanged?: (roomId: string, userId: string) => void; logger: import('../../platform/logger.ts').Logger; io: RoomServer }) {
+  seatChanged?: (roomId: string, userId: string, leftPreviewOpen?: boolean) => void; logger: import('../../platform/logger.ts').Logger; io: RoomServer }) {
   const repo = createSessionRepository(pool);
   const claim = createAdmission();
   const service = createSessionService({

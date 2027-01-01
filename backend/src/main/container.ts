@@ -167,7 +167,7 @@ export function createContainer(config: typeof settings, stream?: DestinationStr
     groups,
     publicProfiles: identity.publicProfiles,
     looks: identity.seatedLooks,
-    seatChanged: (roomId, userId) => void hallChanges.seat(roomId, userId),
+    seatChanged: (roomId, userId, leftPreviewOpen) => void hallChanges.seat(roomId, userId, leftPreviewOpen),
     suspendedIds: identity.suspendedIds,
     roomQuestions: (id, userId) => discussion.roomQuestions(id, userId),
     questionCounts: (id) => discussion.questionCounts(id),
