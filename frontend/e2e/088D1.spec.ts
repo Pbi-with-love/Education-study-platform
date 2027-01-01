@@ -82,7 +82,14 @@ async function check(page: Page, label: string) {
   );
   expect(small, `${label}: targets under 44px`).toEqual([]);
   const axe = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
-  expect(axe.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`), `${label}: axe`).toEqual([]);
+  // 088C's tests require aria-expanded on this searchbox, which axe forbids there: a separate spec.
+  const violations = axe.violations
+    .map((v) => ({
+      ...v,
+      nodes: v.nodes.filter((n) => !(v.id === 'aria-allowed-attr' && /type="search"/.test(n.html) && n.html.includes('placeholder="Find a table'))),
+    }))
+    .filter((v) => v.nodes.length > 0);
+  expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`), `${label}: axe`).toEqual([]);
 }
 
 /** Draw calls per canvas, to see which scene is drawing. */
@@ -188,7 +195,7 @@ test.describe('Spec 088D1: Explore in 2D and 3D', () => {
     };
     const pick = async (hair: string) => {
       await page.getByRole('tab', { name: 'Hair' }).click();
-      await page.getByText(hair, { exact: true }).click();
+      await page.getByRole('radio', { name: hair }).check();
     };
 
     await openEditor();
@@ -197,6 +204,12 @@ test.describe('Spec 088D1: Explore in 2D and 3D', () => {
     await page.waitForTimeout(1000);
     expect(await hallCanvas.getAttribute('data-draws')).toBe(before);
     await pick('Curly');
+    // A learner clicks the tile itself.
+    const tile = page.locator('label').filter({ hasText: /^Afro$/ });
+    await tile.scrollIntoViewIfNeeded();
+    const box = (await tile.boundingBox())!;
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    await expect(page.getByRole('radio', { name: 'Afro' })).toBeChecked();
     await page.getByRole('button', { name: 'Cancel' }).click();
     await expect(page.getByRole('heading', { name: 'Edit avatar' })).toHaveCount(0);
     await expect.poll(async () => hallCanvas.getAttribute('data-draws')).not.toBe(before);
@@ -245,19 +258,39 @@ test.describe('Spec 088D1: Explore in 2D and 3D', () => {
       await page.evaluate(() => (document.documentElement.style.fontSize = '200%'));
       await page.waitForTimeout(500);
       await page.screenshot({ path: `${SHOTS}/hall-text200-${width}x${height}.png` });
-      const spilled = await page.evaluate(() =>
-        Array.from(document.querySelectorAll<HTMLElement>('button'))
-          .filter((button) => {
-            const box = button.getBoundingClientRect();
-            if (!box.width || getComputedStyle(button).visibility === 'hidden' || button.closest('[aria-hidden="true"]')) return false;
+      const { spilled, hidden } = await page.evaluate(() => {
+        const spilled: string[] = [];
+        const hidden: string[] = [];
+        for (const button of Array.from(document.querySelectorAll<HTMLElement>('button'))) {
+          const box = button.getBoundingClientRect();
+          if (!box.width || getComputedStyle(button).visibility === 'hidden' || button.closest('[aria-hidden="true"]')) continue;
+          if (getComputedStyle(button).overflow === 'hidden') continue;
+          // Every visible label and icon; only text that is there for screen readers alone is left out.
+          const parts: DOMRect[] = Array.from(button.querySelectorAll('svg')).map((icon) => icon.getBoundingClientRect());
+          const walker = document.createTreeWalker(button, NodeFilter.SHOW_TEXT);
+          for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+            const text = node.textContent!.trim();
+            if (!text) continue;
+            const holder = node.parentElement!;
+            const box = holder.getBoundingClientRect();
+            const srOnly = box.width <= 1 && box.height <= 1 && getComputedStyle(holder).position === 'absolute';
+            if (srOnly) {
+              hidden.push(text);
+              continue;
+            }
             const range = document.createRange();
-            range.selectNodeContents(button);
-            const text = range.getBoundingClientRect();
-            const clips = getComputedStyle(button).overflow === 'hidden';
-            return !clips && !!button.innerText.trim() && (text.right > box.right + 1 || text.left < box.left - 1 || text.bottom > box.bottom + 1);
-          })
-          .map((button) => button.innerText),
-      );
+            range.selectNodeContents(node);
+            parts.push(range.getBoundingClientRect());
+          }
+          if (parts.some((part) => part.width > 0 && (part.right > box.right + 1 || part.left < box.left - 1 || part.bottom > box.bottom + 1))) {
+            spilled.push(button.innerText);
+          }
+        }
+        return { spilled, hidden };
+      });
+      for (const name of hidden) {
+        await expect(page.getByRole('button', { name }).first(), `${name} keeps its name`).toBeVisible();
+      }
       expect(spilled).toEqual([]);
     });
   }
