@@ -140,7 +140,6 @@ function overlayProps(): HallOverlayProps {
     selectedRoomId: table.roomId,
     tables: [table],
     friends: [],
-    myTableVisibility: 'public',
     selfLabel: 'An',
     onSelect: vi.fn(),
     onPreview: vi.fn(),
@@ -160,7 +159,6 @@ function overlayProps(): HallOverlayProps {
     onRetryFriends: vi.fn(),
     onRetryPreview: vi.fn(),
     onLeaveCurrentTable: vi.fn(),
-    onMyTableVisibilityChange: vi.fn(),
     onReducedMotionChange: vi.fn(),
   };
 }

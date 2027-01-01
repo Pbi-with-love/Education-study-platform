@@ -3,7 +3,12 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { expect, test, vi } from 'vitest';
 import { HallStage, type HallStageProps, type HallTable } from '../../src/features/hall-integration/view';
 import { SeatOverflow } from '../../src/features/hall/SeatOverflow';
-import { DEFAULT_APPEARANCE } from '../../src/features/hall-avatar';
+import { avatarAppearanceSchema } from '@nexus/contracts';
+
+const DEFAULT_APPEARANCE = avatarAppearanceSchema.parse({
+  skin: 1, face: 'A', hair: 'Tousled', top: 'Sweater', topColor: 'rust',
+  bottom: 'Trousers', bottomColor: 'charcoal', acc: ['Headphones'],
+});
 
 const setSeated = vi.hoisted(() => vi.fn());
 vi.mock('../../src/features/hall', async (importOriginal) => {

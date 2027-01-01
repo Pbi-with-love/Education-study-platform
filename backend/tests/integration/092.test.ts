@@ -408,14 +408,19 @@ test('invalidations reach every subscribed tab, stop on unsubscribe, and late su
   expect(now.friends).toBe(start.friends + 1);
   expect((await sync((await watch(late)).tab)).revisions.tables).toBe(now.tables);
 
-  // A second tab and a saved look say nothing.
+  // A second tab joining and disconnecting leaves the same seat.
   const second = await sit(who, room.id);
-  await api.put('/api/users/hall-appearance').set(who.auth).send({ catalogVersion: 1, expectedRevision: 0, appearance: {
-    skin: 2, face: 'A', hair: 'Braids', top: 'Hoodie', topColor: 'sage', bottom: 'Wide', bottomColor: 'charcoal', acc: [],
-  } }).expect(200);
   second.disconnect();
   await settle();
   expect(all()).toEqual([[1, 1], [1, 1], [1, 0]]);
+
+  // The look change refreshes tables for every subscriber.
+  await api.put('/api/users/hall-appearance').set(who.auth).send({ catalogVersion: 1, expectedRevision: 0, appearance: {
+    skin: 2, face: 'A', hair: 'Braids', top: 'Hoodie', topColor: 'sage', bottom: 'Wide', bottomColor: 'charcoal', acc: [],
+  } }).expect(200);
+  await grew(() => a.count('tables'), 1);
+  expect(all()).toEqual([[2, 1], [2, 1], [2, 0]]);
+  for (const observer of [a, b, c]) observer.events.pop();
 
   await sync(b.tab, []);
   await leave(tab, room.id);

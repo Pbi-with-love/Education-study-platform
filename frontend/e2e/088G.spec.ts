@@ -1,11 +1,20 @@
 import { expect, test, type Page } from '@playwright/test';
-import type { Room } from '@nexus/contracts';
+import { avatarAppearanceSchema, type Room } from '@nexus/contracts';
 import * as THREE from 'three';
 import { fixtureLobby, fixturePreview, fixturePublicRoom, fixtureUser } from '../tests/helpers/fixtures';
 import { installFakeSocketIo } from './helpers/fake-socket-io';
 import { installMockApi } from './helpers/mock-api';
 import { installMockHallApi } from './helpers/mock-hall-api';
 import { E2E_ORIGIN } from './helpers/origin';
+
+const seatLook = {
+  catalogVersion: 1 as const,
+  revision: 0,
+  appearance: avatarAppearanceSchema.parse({
+    skin: 1, face: 'A', hair: 'Tousled', top: 'Sweater', topColor: 'rust',
+    bottom: 'Trousers', bottomColor: 'charcoal', acc: ['Headphones'],
+  }),
+};
 
 const API = 'http://127.0.0.1:4999/api';
 const CORS = { 'access-control-allow-origin': E2E_ORIGIN, 'access-control-allow-credentials': 'true' };
@@ -36,11 +45,10 @@ async function setup(page: Page) {
   });
   await installMockHallApi(page, {
     hallRooms: ROOMS,
-    visibility: 'public',
     tables: ROOMS.map((room, i) => ({
       roomId: room.id,
       anchorId: (['L1', 'L2', 'L3'] as const)[i],
-      seats: i === 0 ? [{ seatId: 's01', displayName: 'Lan' }] : [],
+      seats: i === 0 ? [{ seatId: 's01', displayName: 'Lan', look: seatLook }] : [],
     })),
   });
 }

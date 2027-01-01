@@ -10,7 +10,6 @@ import {
   type HallPanel,
   type HallTableItem,
   type HallView,
-  type HallVisibility,
 } from '../../../src/features/hall-overlay';
 import { HallBackdrop } from './HallBackdrop';
 import {

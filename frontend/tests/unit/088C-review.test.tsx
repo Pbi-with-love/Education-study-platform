@@ -19,7 +19,6 @@ function overlayProps(overrides: Partial<HallOverlayProps> = {}): HallOverlayPro
     tables: SYNTHETIC_TABLES,
     friends: [],
     currentSession: null,
-    myTableVisibility: 'public',
     selfLabel: 'An',
     onSelect: vi.fn(),
     onPreview: vi.fn(),
@@ -39,7 +38,6 @@ function overlayProps(overrides: Partial<HallOverlayProps> = {}): HallOverlayPro
     onRetryFriends: vi.fn(),
     onRetryPreview: vi.fn(),
     onLeaveCurrentTable: vi.fn(),
-    onMyTableVisibilityChange: vi.fn(),
     onReducedMotionChange: vi.fn(),
     ...overrides,
   };

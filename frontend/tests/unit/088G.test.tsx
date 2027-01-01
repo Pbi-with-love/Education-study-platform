@@ -121,7 +121,7 @@ function Host(over: Partial<HallStageProps>) {
     <HallStage
       tables={[table(1), table(3)]}
       friends={{ status: 'ready', list: [] }}
-      prefs={{ status: 'ready', visibility: 'public', look: LOOK }}
+      prefs={{ status: 'ready', look: LOOK }}
       preview={{ status: 'idle', roomId: null, data: null }}
       entry={{ status: 'idle' }}
       roomsStatus="ready" online paused={false} reducedMotion={false} selfName="An"
@@ -130,7 +130,7 @@ function Host(over: Partial<HallStageProps>) {
       slots={{ quickStudy: null, studyPlan: null, filters: null, trending: null, pager: null, notifications: null, rejoin: null }}
       nav={[{ id: 'explore', label: 'Explore' }]}
       onNavigate={vi.fn()} onListView={vi.fn()} onWatch={vi.fn()} onOpenProfile={vi.fn()}
-      onFriendsWanted={vi.fn()} onVisibility={vi.fn().mockResolvedValue(undefined)} onEditLook={vi.fn()}
+      onFriendsWanted={vi.fn()} onEditLook={vi.fn()}
       onRetry={vi.fn()} onReady={vi.fn()} onUnsupported={vi.fn()}
       {...over}
       onSit={spies.onSit}
