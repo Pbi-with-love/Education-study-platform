@@ -18,6 +18,8 @@ export interface HallSampleLayout {
 }
 
 export type HallBox = [number, number, number, number];
+export type HallSolid = HallBox | Vec3;
+export type HallSeatViews = Record<'desktop' | 'phone', HallBox[]>;
 
 export interface HallLighting {
   sun: number;
@@ -42,13 +44,16 @@ export interface HallPlaces {
   props: Record<string, [number, number, number, number]>;
   tables: Record<string, Vec3>;
   rooms: HallBox[];
-  solids: HallBox[];
-  tall: HallBox[];
+  solids: HallSolid[];
+  tall: HallSolid[];
   floor: HallBox;
   spawn: Vec3;
   views: { hero: CameraViewPreset; hero_phone: CameraViewPreset };
   light: HallLighting;
   farAt: Record<string, number>;
+  tinyAt?: Record<string, number>;
+  seatViews?: Record<string, HallSeatViews>;
+  crowd?: boolean;
   casts: string;
   signs: Record<string, Vec3>;
   signBoard: [number, number, number, number?, number?];

@@ -1,7 +1,7 @@
 import type { HallNavigation, HallPlaces, Vec2 } from './types';
 
 import { distanceToSolid } from './tableGeometry';
-import type { HallBox } from './types';
+import type { HallSolid } from './types';
 
 const DEFAULT_RADIUS = 0.24;
 const CELL_SIZE = 0.2;
@@ -12,7 +12,7 @@ export function createHallNavigation(places: Pick<HallPlaces, 'rooms' | 'solids'
   const GRID_W = Math.ceil((maxX - GRID_X0) / CELL_SIZE);
   const GRID_H = Math.ceil((maxY - GRID_Y0) / CELL_SIZE);
 
-  const clearOf = (boxes: readonly HallBox[], x: number, y: number, radius: number) =>
+  const clearOf = (boxes: readonly HallSolid[], x: number, y: number, radius: number) =>
     places.rooms.some(([x0, y0, x1, y1]) => x > x0 && x < x1 && y > y0 && y < y1) &&
     boxes.every((box) => distanceToSolid(x, y, box) > radius);
 

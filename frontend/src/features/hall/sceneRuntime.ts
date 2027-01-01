@@ -20,7 +20,7 @@ import {
   stepCamera,
   stepMovement,
 } from './movement';
-import { rankSeatedDraws } from './drawnSeats';
+import { isHallPhone, rankSeatedDraws } from './drawnSeats';
 import { createHallNavigation } from './navigation';
 import { DEFAULT_HALL_LAYOUT, DEFAULT_LOCAL_AVATAR } from './sampleLayout';
 import type {
@@ -29,6 +29,7 @@ import type {
   HallAvatarAppearance,
   HallDebugSnapshot,
   HallBox,
+  HallSolid,
   HallFrameProjection,
   HallPhase,
   HallPlaces,
@@ -39,6 +40,7 @@ import type {
   MoveKey,
   MovementState,
   Vec2,
+  Vec3,
 } from './types';
 import { DRAWN_CHAIRS } from './seatIndex';
 import { tableSignEntries } from './signs';
@@ -71,7 +73,7 @@ function normalizeBaseUrl(url: string): string {
   return url.endsWith('/') ? url : `${url}/`;
 }
 
-function setSolidBox(box: THREE.Box3, [x, y, hx, hy]: HallBox, height: number): void {
+function setSolidBox(box: THREE.Box3, [x, y, hx, hy = hx]: HallSolid, height: number): void {
   box.min.set(x - hx, 0, -y - hy);
   box.max.set(x + hx, height, -y + hy);
 }
@@ -475,7 +477,7 @@ export async function createHallRuntime(options: CreateHallRuntimeOptions): Prom
         disposeAvatar(localAvatar);
       }
       localAvatar = nextAvatar;
-      world?.setLiveShadow?.(nextAvatar.mesh);
+      world?.setLiveShadow?.(isHallPhone(width, height) ? null : nextAvatar.mesh);
       scene.add(localAvatar.root);
       idleSeconds = 0;
     },
@@ -635,7 +637,7 @@ export async function createHallRuntime(options: CreateHallRuntimeOptions): Prom
     localAvatar.mixer.update(0);
     localAvatar.light();
     scene.add(localAvatar.root);
-    world.setLiveShadow?.(localAvatar.mesh);
+    world.setLiveShadow?.(isHallPhone(width, height) ? null : localAvatar.mesh);
 
     contactsMesh = createContactShadow(1);
     scene.add(contactsMesh);
@@ -667,7 +669,7 @@ export async function createHallRuntime(options: CreateHallRuntimeOptions): Prom
     const activeNav = nav;
     const activeMovement = movement;
     const spawn2d: Vec2 = [places.spawn[0], places.spawn[1]];
-    const currentViewPreset = () => (width < 600 ? activePlaces.views.hero_phone : activePlaces.views.hero);
+    const currentViewPreset = () => (isHallPhone(width, height) ? activePlaces.views.hero_phone : activePlaces.views.hero);
 
     let currentCam: CameraPose = computeFollowCamera(
       activeMovement.pos,
@@ -687,7 +689,8 @@ export async function createHallRuntime(options: CreateHallRuntimeOptions): Prom
     const syncSize = (): void => {
       width = Math.max(1, stage.clientWidth || window.innerWidth || 1);
       height = Math.max(1, stage.clientHeight || window.innerHeight || 1);
-      const phone = width < 600;
+      const phone = isHallPhone(width, height);
+      if (localAvatar) world?.setLiveShadow?.(phone ? null : localAvatar.mesh);
       const dpr = slowStep1Applied ? 1 : Math.min(window.devicePixelRatio || 1, phone ? 1.75 : 2);
       renderer.setPixelRatio(dpr);
       renderer.setSize(width, height, false);
@@ -795,75 +798,85 @@ export async function createHallRuntime(options: CreateHallRuntimeOptions): Prom
         currentNearestAnchor = bestId;
         nearestChangeCb?.(bestId);
       }
-      // With more people than are drawn, who is drawn follows the learner.
+
     };
     checkNearestFn = checkNearest;
 
     const seatedFrustum = new THREE.Frustum();
     const seatedMatrix = new THREE.Matrix4();
     const seatedBounds = new THREE.Sphere(new THREE.Vector3(), 0.65);
+    let occupied = new Map<string, { anchorId: string; pose: Vec3 }>();
+    let crowdKey: string | undefined;
+
+    function syncDrawnAvatars(wanted: ReadonlyMap<string, { anchorId: string; pose: Vec3 }>) {
+      if (!avatarFactory) return;
+      for (const [key, person] of seatedPeople) {
+        if (wanted.has(key)) continue;
+        disposeAvatar(person.avatar);
+        seatedPeople.delete(key);
+      }
+      for (const [key, { anchorId, pose: [x, y, yaw] }] of wanted) {
+        if (seatedPeople.has(key)) continue;
+        const avatar = avatarFactory.createAvatar(DEFAULT_LOCAL_AVATAR);
+        avatar.root.position.copy(blenderToThree(x, y, floorElevation(x)));
+        avatar.root.rotation.y = THREE.MathUtils.degToRad(yaw);
+        avatar.play('SitRead', { fade: 0 });
+        avatar.mixer.update(0);
+        avatar.light();
+        avatar.mesh.castShadow = false;
+        avatar.lod(false);
+        scene.add(avatar.root);
+        seatedPeople.set(key, { anchorId, avatar, detailed: false });
+      }
+    }
+
     const updateDraws = (): void => {
       camera.updateMatrixWorld();
       seatedMatrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
       seatedFrustum.setFromProjectionMatrix(seatedMatrix);
-      const candidates = Array.from(seatedPeople, ([key, { avatar }]) => {
-        seatedBounds.center.copy(avatar.root.position);
-        seatedBounds.center.y += 0.66;
+      const phone = isHallPhone(width, height);
+      const crowd = world?.crowd;
+      const candidates = Array.from(occupied, ([key, { pose: [x, y] }]) => {
+        seatedBounds.center.set(x, 0.66, -y);
         return {
           key,
-          distance: camera.position.distanceTo(avatar.root.position),
+          distance: camera.position.distanceTo(seatedBounds.center),
           visible: seatedFrustum.intersectsSphere(seatedBounds),
         };
       });
-      const { detailed, simple } = rankSeatedDraws(candidates, width, 'hall');
-      const avatars = new Set([...detailed, ...simple].slice(0, maxSeated));
+      const { detailed, simple } = rankSeatedDraws(candidates, Math.min(width, height), 'hall', Boolean(crowd));
+      const drawn = new Set([...detailed, ...simple].slice(0, maxSeated));
+      syncDrawnAvatars(crowd ? new Map([...occupied].filter(([key]) => drawn.has(key))) : occupied);
       for (const [key, person] of seatedPeople) {
         const near = detailed.includes(key);
-        if (person.detailed !== near || person.avatar.mesh.castShadow !== near) {
+        if (person.detailed !== near) {
           person.detailed = near;
           person.avatar.lod(near);
-          person.avatar.mesh.castShadow = near;
-          world?.refreshShadows?.();
         }
-        person.avatar.root.visible = avatars.has(key);
+        person.avatar.root.visible = drawn.has(key);
+      }
+      if (!crowd) return;
+      const figures = candidates.filter(({ key, visible }) => visible && !drawn.has(key)).map(({ key, distance }) => ({
+        key, pose: occupied.get(key)!.pose, appearance: DEFAULT_LOCAL_AVATAR, tiny: distance > (phone ? 7 : 12),
+      }));
+      const nextKey = figures.map(({ key, tiny }) => `${key}:${Number(tiny)}`).join();
+      if (nextKey !== crowdKey) {
+        crowd.show(figures);
+        crowdKey = nextKey;
       }
     };
 
     const rebuildSeated = (): void => {
-      if (disposed || !avatarFactory || !activePlaces || !activeMovement) return;
-      const wanted = new Map(requestedSeated
-        .filter(({ anchorId, chair }) => chair >= 0 && chair < DRAWN_CHAIRS && activePlaces.seats[anchorId]?.[chair])
-        .map((item) => [`${item.anchorId}:${item.chair}`, item]));
-
-      // Only changed seats are touched: who stays keeps its avatar.
-      for (const [key, person] of seatedPeople) {
-        if (wanted.has(key)) continue;
-        scene.remove(person.avatar.root);
-        disposeAvatar(person.avatar);
-        if (person.detailed) world?.refreshShadows?.();
-        seatedPeople.delete(key);
+      if (disposed || !avatarFactory) return;
+      const next = new Map(requestedSeated.flatMap(({ anchorId, chair }) => {
+        const pose = chair >= 0 && chair < DRAWN_CHAIRS ? activePlaces.seats[anchorId]?.[chair] : undefined;
+        return pose ? [[`${anchorId}:${chair}`, { anchorId, pose }] as const] : [];
+      }));
+      if (next.size !== occupied.size || [...next.keys()].some((key) => !occupied.has(key))) {
+        world?.crowd?.setCasters([...next.values()].map(({ pose }) => ({ pose, appearance: DEFAULT_LOCAL_AVATAR })));
+        world?.refreshShadows?.();
       }
-
-      for (const [key, item] of wanted) {
-        if (seatedPeople.has(key)) continue;
-        const [sx, sy, sYawDeg] = activePlaces.seats[item.anchorId][item.chair];
-        const avatar = avatarFactory.createAvatar(DEFAULT_LOCAL_AVATAR);
-        avatar.root.position.copy(blenderToThree(sx, sy, floorElevation(sx)));
-        avatar.root.rotation.y = (sYawDeg * Math.PI) / 180;
-        avatar.play('SitRead', { fade: 0 });
-        avatar.mixer.update(0);
-        avatar.light();
-        scene.add(avatar.root);
-        // A seated pose barely moves, so bounds taken once let the renderer skip who is out of view.
-        avatar.root.updateMatrixWorld(true);
-        avatar.mesh.computeBoundingSphere?.();
-        if (avatar.mesh.boundingSphere) avatar.mesh.boundingSphere.radius *= 1.15;
-        avatar.mesh.frustumCulled = true;
-        avatar.mesh.layers?.enable(1);
-        avatar.mesh.castShadow = false;
-        avatar.lod(false);
-        seatedPeople.set(key, { anchorId: item.anchorId, avatar, detailed: false });
-      }
+      occupied = next;
       updateDraws();
       emitProjection(false);
     };
@@ -878,7 +891,7 @@ export async function createHallRuntime(options: CreateHallRuntimeOptions): Prom
         activeNav,
       );
       applyCameraPose(currentCam);
-      world?.cull(camera, width < 600 ? 0.5 : 0.55);
+      world?.cull(camera, isHallPhone(width, height) ? 0.34 : 0.55);
       updateDraws();
       emitProjection(true);
     };
@@ -1000,7 +1013,7 @@ export async function createHallRuntime(options: CreateHallRuntimeOptions): Prom
         world.hidePlants(cutList);
       }
 
-      world.cull(camera, width < 600 ? 0.5 : 0.55);
+      world.cull(camera, isHallPhone(width, height) ? 0.34 : 0.55);
       renderer.info.reset();
       renderer.render(scene, camera);
       frameCount += 1;

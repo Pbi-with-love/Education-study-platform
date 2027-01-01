@@ -1,12 +1,15 @@
-import type { HallBox, HallPlaces, Vec2 } from './types';
+import type { HallBox, HallPlaces, HallSolid, Vec2 } from './types';
 
 export function tableSolids(places: HallPlaces, anchorId: string): HallBox[] {
   const [tx, ty] = places.tables[anchorId];
-  return places.solids.filter(([x, y]) => x === tx && y === ty);
+  return places.solids.filter((solid): solid is HallBox => solid.length === 4 && solid[0] === tx && solid[1] === ty);
 }
 
-export function distanceToSolid(px: number, py: number, [x, y, hx, hy]: HallBox): number {
-  return Math.hypot(Math.max(0, Math.abs(px - x) - hx), Math.max(0, Math.abs(py - y) - hy));
+export function distanceToSolid(px: number, py: number, [x, y, hx, hy]: HallSolid): number {
+  const dx = Math.abs(px - x);
+  const dy = Math.abs(py - y);
+  if (hy === undefined) return Math.max(0, Math.hypot(dx, dy) - hx);
+  return Math.hypot(Math.max(0, dx - hx), Math.max(0, dy - hy));
 }
 
 export function tableApproaches(solids: readonly HallBox[]): Vec2[] {

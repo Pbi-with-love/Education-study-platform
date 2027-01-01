@@ -3,6 +3,7 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
 
+import { createHallCrowd, type HallCrowd } from './crowdLoader';
 import { parseHallPlaces } from './places';
 import { HALL_ASSET_PATHS } from './sampleLayout';
 import type { HallLighting, HallPlaces, Vec2, Vec3 } from './types';
@@ -100,7 +101,9 @@ class PlacedInstancedSet {
   readonly count: number;
   readonly farAt: number;
   readonly matrices: THREE.Matrix4[];
-  readonly farMatrices?: THREE.Matrix4[];
+  readonly transforms: THREE.Matrix4[][];
+  readonly tinyAt: number;
+  readonly shadowLevels: THREE.InstancedMesh[] = [];
   readonly spheres: THREE.Sphere[];
   readonly probes: Float32Array;
   readonly levels: THREE.InstancedMesh[];
@@ -112,9 +115,11 @@ class PlacedInstancedSet {
     mat: THREE.Material,
     casts: boolean,
     farAt: number,
+    tinyAt: number,
     avg: readonly [number, number, number],
     refMesh: THREE.Mesh | undefined,
     farMesh: THREE.Mesh | undefined,
+    tinyMesh: THREE.Mesh | undefined,
     root: THREE.Group,
     disposables: { geometries: THREE.BufferGeometry[]; materials: THREE.Material[] },
   ) {
@@ -125,14 +130,16 @@ class PlacedInstancedSet {
     this.name = name;
     this.casts = casts;
     this.count = n;
-    this.farAt = farMesh ? farAt : Infinity;
+    this.farAt = farMesh && refMesh ? farAt : Infinity;
+    this.tinyAt = tinyMesh && farMesh && refMesh ? tinyAt : Infinity;
     this.matrices = list.map((o) => o.matrixWorld.clone());
     this.spheres = this.matrices.map((m) => (baseGeom.boundingSphere ?? new THREE.Sphere()).clone().applyMatrix4(m));
 
-    if (farMesh && refMesh) {
-      const offset = refMesh.matrixWorld.clone().invert().multiply(farMesh.matrixWorld);
-      this.farMatrices = this.matrices.map((m) => m.clone().multiply(offset));
-    }
+    const levels = refMesh && farMesh ? [farMesh, ...(tinyMesh ? [tinyMesh] : [])] : [];
+    this.transforms = [this.matrices, ...levels.map((level) => {
+      const offset = refMesh!.matrixWorld.clone().invert().multiply(level.matrixWorld);
+      return this.matrices.map((matrix) => matrix.clone().multiply(offset));
+    })];
 
     this.probes = new Float32Array(n * 3);
     list.forEach((o, i) => {
@@ -142,9 +149,7 @@ class PlacedInstancedSet {
       }
     });
 
-    const levelGeoms = [baseGeom, farMesh?.geometry].filter(
-      (geo): geo is THREE.BufferGeometry => Boolean(geo),
-    );
+    const levelGeoms = [baseGeom, ...levels.map((level) => level.geometry)];
     const receivesShadow = mat instanceof THREE.MeshStandardMaterial;
 
     this.levels = levelGeoms.map((geo, levelIdx) => {
@@ -155,8 +160,8 @@ class PlacedInstancedSet {
         new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3),
       );
       const mesh = new THREE.InstancedMesh(clonedGeo, mat, n);
-      mesh.name = `${name}${levelIdx ? '_Far' : ''}`;
-      mesh.castShadow = casts;
+      mesh.name = `${name}${['', '_Far', '_Tiny'][levelIdx]}`;
+      mesh.castShadow = false;
       mesh.receiveShadow = receivesShadow;
       mesh.frustumCulled = false;
       mesh.matrixAutoUpdate = false;
@@ -170,29 +175,41 @@ class PlacedInstancedSet {
         mesh.customDepthMaterial = depthMat;
         disposables.materials.push(depthMat);
       }
+      if (casts && levelIdx < 2) {
+        const shadow = new THREE.InstancedMesh(clonedGeo, mat, n);
+        shadow.name = `${mesh.name}_Shadow`;
+        shadow.layers.set(1);
+        shadow.frustumCulled = false;
+        shadow.castShadow = true;
+        shadow.customDepthMaterial = mesh.customDepthMaterial;
+        this.transforms[levelIdx].forEach((matrix, i) => shadow.setMatrixAt(i, matrix));
+        root.add(shadow);
+        this.shadowLevels.push(shadow);
+      }
       root.add(mesh);
       return mesh;
     });
   }
 
   cull(frustum: THREE.Frustum, eye: THREE.Vector3, detail: number): void {
-    const counts = [0, 0];
-    const testSphere = new THREE.Sphere();
+    const counts = [0, 0, 0];
+    const phone = detail < 0.5;
+    const shadowLevel = phone && this.shadowLevels.length > 1 ? 1 : 0;
+    this.shadowLevels.forEach((mesh, i) => { mesh.visible = i === shadowLevel; });
+    const dropDistance = /^Prop_(Mug|Book(?!Row)|Laptop|Notebook|Herb|Carafe|Cup|Cake|Koi)/.test(this.name)
+      ? (phone ? 9.3 : 15) : Infinity;
 
     for (let i = 0; i < this.count; i++) {
       if (this.hidden?.has(i)) continue;
-      testSphere.copy(this.spheres[i]);
-      if (this.casts) testSphere.radius += 2.2;
-      if (!frustum.intersectsSphere(testSphere)) continue;
+      const bounds = this.spheres[i];
+      const distance = eye.distanceTo(bounds.center);
+      if (!frustum.intersectsSphere(bounds) || distance > dropDistance) continue;
 
-      const useFar =
-        this.farMatrices &&
-        this.levels.length > 1 &&
-        eye.distanceTo(this.spheres[i].center) - this.spheres[i].radius * 0.5 > this.farAt * detail;
-      const levelIdx = useFar ? 1 : 0;
+      const edge = distance - bounds.radius * 0.5;
+      const levelIdx = edge > this.tinyAt * detail ? 2 : edge > this.farAt * detail ? 1 : 0;
       const mesh = this.levels[levelIdx];
       const slot = counts[levelIdx]++;
-      mesh.setMatrixAt(slot, useFar && this.farMatrices ? this.farMatrices[i] : this.matrices[i]);
+      mesh.setMatrixAt(slot, this.transforms[levelIdx][i]);
 
       const attr = mesh.geometry.attributes.aProbe as THREE.InstancedBufferAttribute;
       const arr = attr.array as Float32Array;
@@ -217,9 +234,10 @@ export interface LoadedHallWorld {
   env: THREE.Texture;
   places: HallPlaces;
   palette: THREE.Material;
+  crowd?: HallCrowd;
   probeAt(x: number, z: number, h?: number, out?: THREE.Vector3): THREE.Vector3;
   cull(camera: THREE.Camera, detail?: number): void;
-  setLiveShadow(mesh: THREE.Mesh): void;
+  setLiveShadow(mesh: THREE.Mesh | null): void;
   refreshShadows(): void;
   hidePlants(list: readonly Vec2[]): void;
   dispose(): void;
@@ -270,16 +288,22 @@ export async function loadHallWorld(
   const places = parseHallPlaces(await response.json());
   const light = places.light;
   const castPattern = new RegExp(`^(?:${places.casts})`);
-  const [gltf, lightMap, hdr] = await Promise.all([
+  const [gltf, lightMap, hdr, crowdFile, crowdPalette] = await Promise.all([
     gltfLoader.loadAsync(baseUrl + HALL_ASSET_PATHS.hall),
     texLoader.loadAsync(baseUrl + HALL_ASSET_PATHS.lightmap),
     hdrLoader.loadAsync(baseUrl + HALL_ASSET_PATHS.env),
+    places.crowd ? gltfLoader.loadAsync(baseUrl + 'crowd.glb') : undefined,
+    places.crowd ? fetch(baseUrl + HALL_ASSET_PATHS.palette, { signal }).then(async (res) => {
+      if (!res.ok) throw new Error(`Failed to fetch crowd palette (${res.status})`);
+      return (await res.json()) as Record<string, number>;
+    }) : undefined,
   ]);
 
   if (signal?.aborted) {
     lightMap.dispose();
     hdr.dispose();
     disposeObjectSubtree(gltf.scene);
+    if (crowdFile) disposeObjectSubtree(crowdFile.scene);
     throw new DOMException('Aborted', 'AbortError');
   }
 
@@ -376,7 +400,7 @@ export async function loadHallWorld(
     const mat = Array.isArray(obj.material) ? obj.material[0] : obj.material;
     if (!mat) return;
     const name = nameOfObject(obj);
-    if (/_(Far|Ref)$/.test(name)) {
+    if (/_(Far|Tiny|Ref)$/.test(name)) {
       refs.set(name + mat.name, obj);
     } else {
       const k = obj.geometry.uuid;
@@ -427,10 +451,12 @@ export async function loadHallWorld(
           list,
           matFor(origMat, false),
           casts,
-          places.farAt[name] ?? Infinity,
+          places.farAt[name] ?? 8,
+          places.tinyAt?.[name] ?? 16,
           avg,
           refs.get(`${name}_Ref${origMat.name}`),
           refs.get(`${name}_Far${origMat.name}`),
+          refs.get(`${name}_Tiny${origMat.name}`),
           root,
           disposables,
         ),
@@ -458,24 +484,32 @@ export async function loadHallWorld(
   };
   const sun = makeSun(light.sun, 2048);
   sun.shadow.camera.layers.set(1);
-  root.traverse((object) => object.layers.enable(1));
+  root.traverse((object) => { if (!object.name.endsWith('_Shadow')) object.layers.enable(1); });
   sun.shadow.autoUpdate = false;
   sun.shadow.needsUpdate = true;
 
   let liveSun: THREE.DirectionalLight | undefined;
   let liveMesh: THREE.Mesh | undefined;
   const liveTarget = new THREE.Vector3();
-  const setLiveShadow = (mesh: THREE.Mesh): void => {
+  const setLiveShadow = (mesh: THREE.Mesh | null): void => {
+    if (mesh === liveMesh) return;
+    if (!mesh) {
+      liveMesh?.layers.disable(2);
+      liveMesh = undefined;
+      if (liveSun) liveSun.visible = false;
+      sun.intensity = light.sun;
+      return;
+    }
     // Layer zero stays visible to the scene camera. The two shadow cameras
     // use separate layers so the live shadow never redraws seated people.
     if (!liveSun) {
       liveSun = makeSun(light.sun * 0.3, 1024);
-      sun.intensity = light.sun * 0.7;
       liveSun.shadow.camera.layers.set(2);
       Object.assign(liveSun.shadow.camera, { left: -3.2, right: 3.2, top: 3.2, bottom: -3.2 });
       liveSun.shadow.camera.updateProjectionMatrix();
-      sun.shadow.needsUpdate = true;
     }
+    liveSun.visible = true;
+    sun.intensity = light.sun * 0.7;
     liveMesh?.layers.disable(2);
     liveMesh = mesh;
     mesh.layers.disable(1);
@@ -548,8 +582,17 @@ export async function loadHallWorld(
     Object.values(mats)[0] ??
     new THREE.MeshStandardMaterial();
 
+  const crowd = crowdFile && crowdPalette
+    ? createHallCrowd(
+      crowdFile, createProbedMaterial(palette, light.amb), crowdPalette, probeAt,
+      Object.values(places.seats).reduce((total, seats) => total + seats.length, 0),
+    ) : undefined;
+  if (crowd) scene.add(crowd.root);
+
   const dispose = (): void => {
     root.removeFromParent();
+    crowd?.dispose();
+    for (const set of sets) for (const mesh of [...set.levels, ...set.shadowLevels]) mesh.dispose();
     for (const source of [sun, liveSun]) {
       source?.removeFromParent();
       source?.target.removeFromParent();
@@ -568,6 +611,7 @@ export async function loadHallWorld(
     env,
     places,
     palette,
+    crowd,
     probeAt,
     cull,
     hidePlants,

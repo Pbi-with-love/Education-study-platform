@@ -17,8 +17,12 @@ export function parseHallPlaces(value: unknown): HallPlaces {
   }
 
   requireField(record(value), 'probes');
-  for (const [key, size] of Object.entries({ lamps: 3, sign: 4, plants: 2, rooms: 4, solids: 4, tall: 4 })) {
+  for (const [key, size] of Object.entries({ lamps: 3, sign: 4, plants: 2, rooms: 4 })) {
     requireField(tuples(value[key], size), key);
+  }
+  for (const key of ['solids', 'tall']) {
+    const field = value[key];
+    requireField(Array.isArray(field) && field.every((item) => numbers(item, 3) || numbers(item, 4)), key);
   }
   for (const [key, size] of Object.entries({ props: 4, tables: 3, signs: 3 })) {
     const field = value[key];
@@ -42,6 +46,17 @@ export function parseHallPlaces(value: unknown): HallPlaces {
   requireField(record(seats) && Object.values(seats).every((item) => tuples(item, 3)), 'seats');
   requireField(record(tables) && record(signs) && Object.keys(tables).every((key) =>
     Object.hasOwn(seats, key) && Object.hasOwn(signs, key)), 'table seats and signs');
+  if (value.crowd === true) {
+    const { tinyAt, seatViews } = value;
+    requireField(record(tinyAt) && numbers(Object.values(tinyAt)), 'tinyAt');
+    requireField(record(seatViews) && Object.keys(tables).every((key) => {
+      const presets = seatViews[key];
+      return record(presets) && ['desktop', 'phone'].every((side) => {
+        const cameras = presets[side];
+        return Array.isArray(cameras) && cameras.length === 10 && tuples(cameras, 4);
+      });
+    }), 'seatViews');
+  }
   requireField(numbers(grid, 6) && numbers(v), 'grid / v');
   return value as unknown as HallPlaces;
 }
