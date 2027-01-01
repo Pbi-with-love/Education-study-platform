@@ -324,6 +324,7 @@ export function createSocketHandlers(
       else watchTraces.delete(socket);
       const repeated = socket.data.ready;
       const existing = visits.get(socket);
+      const previousHoldId = existing?.holdId;
       const visit: RoomVisit = existing ?? { release: () => {} };
       const acquire = () => {
         if (!socket.connected || socket.data.revoked) throw new AppError('NOT_IN_ROOM');
@@ -470,7 +471,8 @@ export function createSocketHandlers(
                 roster.sessionId,
               );
             }
-            const appeared = !lurk && !repeated && entry.holdId && !readyTab(roomId, entry.holdId, socket);
+            const appeared = !lurk && entry.holdId && (!repeated || entry.holdId !== previousHoldId) &&
+              !readyTab(roomId, entry.holdId, socket);
             visit.previewEnabled = previewEnabled;
             socket.data.ready = true;
             if (appeared) watchDeps?.seatChanged?.(roomId, user.id);
