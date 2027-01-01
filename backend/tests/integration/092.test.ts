@@ -619,3 +619,98 @@ test('migration 0034 keeps tables with their rooms, and Down restores the trigge
     await db.query('DROP DATABASE ' + name);
   }
 }, 30_000);
+
+test('093 a banned friend gets no Friends invalidation or location when a Public friend sits', async () => {
+  const viewer = await register(), allowed = await register(), who = await named('Public Friend');
+  const room = await newRoom();
+  await consent(who, 'public');
+  await befriend(viewer, who);
+  await befriend(allowed, who);
+  await db.query("INSERT INTO room_members (room_id,user_id,role,member_status) VALUES ($1,$2,'member','banned')",
+    [room.id, viewer.user.id]);
+  const banned = await watch(viewer, ['friends']), permitted = await watch(allowed, ['friends']);
+  await join(who, room.id);
+  await sit(who, room.id);
+  await grew(() => permitted.count('friends'), 0);
+  expect(await tables(allowed, who)).toEqual([{ roomId: room.id, title: room.title }]);
+  expect(await tables(viewer, who)).toEqual([null]);
+  expect((await hallSeating(viewer, [room.id])).tables).toEqual([]);
+  expect(banned.count('friends')).toBe(0);
+});
+
+test('093 a departure overlapping a preview lock clears the last Friends location', async () => {
+  const host = await register(), viewer = await register(), who = await named('Leaving Friend');
+  const room = await createRoom(host);
+  const hostTab = await sit(host, room.id);
+  await consent(who, 'public');
+  await befriend(viewer, who);
+  await join(who, room.id);
+  const tab = await sit(who, room.id);
+  await settle();
+  const observer = await watch(viewer, ['friends']);
+  expect(await tables(viewer, who)).toEqual([{ roomId: room.id, title: room.title }]);
+
+  const gate = hold(sql => sql.includes('SELECT * FROM study_rooms WHERE id = $1 LIMIT 1'), 'before');
+  try {
+    const leaving = leave(tab, room.id);
+    await gate.held;
+    expect(await leaving).toMatchObject({ ok: true });
+    const locking = hostTab.timeout(5000).emitWithAck('room:preview:set',
+      { roomId: room.id, requestId: crypto.randomUUID(), enabled: false });
+    await vi.waitFor(async () => {
+      const roomState = await db.query('SELECT preview_enabled FROM study_rooms WHERE id=$1', [room.id]);
+      expect(roomState.rows[0].preview_enabled).toBe(false);
+    });
+    gate.release();
+    expect(await locking).toMatchObject({ ok: true });
+    await grew(() => observer.count('friends'), 0);
+    expect(await tables(viewer, who)).toEqual([null]);
+  } finally { gate.restore(); }
+});
+
+test('093 an already-ready tab joining with a different hold sends one tables invalidation', async () => {
+  const host = await register(), viewer = await register(), who = await register();
+  const room = await createRoom(host);
+  await sit(host, room.id);
+  await join(who, room.id);
+  const tab = await sit(who, room.id);
+  const old = await db.query('UPDATE session_participants SET left_at=now() WHERE user_id=$1 AND left_at IS NULL RETURNING id',
+    [who.user.id]);
+  expect(old.rowCount).toBe(1);
+
+  const observer = await watch(viewer, ['tables']);
+  const result = await tab.timeout(5000).emitWithAck('room:join', { roomId: room.id, requestId: crypto.randomUUID() });
+  expect(result).toMatchObject({ ok: true });
+  const current = await db.query('SELECT id FROM session_participants WHERE user_id=$1 AND left_at IS NULL', [who.user.id]);
+  expect(current.rows[0].id).not.toBe(old.rows[0].id);
+  await grew(() => observer.count('tables'), 0);
+  expect(observer.count('tables')).toBe(1);
+});
+
+test('093 a replacement hold whose first rejoin fails is signalled once the retry succeeds', async () => {
+  const host = await register(), viewer = await register(), who = await register();
+  const room = await createRoom(host);
+  await sit(host, room.id);
+  await join(who, room.id);
+  const tab = await sit(who, room.id);
+  await db.query('UPDATE session_participants SET left_at=now() WHERE user_id=$1 AND left_at IS NULL', [who.user.id]);
+  const observer = await watch(viewer, ['tables']);
+  const rejoin = () => tab.timeout(5000).emitWithAck('room:join', { roomId: room.id, requestId: crypto.randomUUID() });
+
+  const original = pg.Client.prototype.query as (...args: unknown[]) => Promise<unknown>;
+  let confirms = 0;
+  const spy = vi.spyOn(pg.Client.prototype, 'query').mockImplementation(function (this: pg.Client, ...args: unknown[]) {
+    if (String(args[0]).includes('SET last_seen_at=greatest(clock_timestamp(),joined_at') && ++confirms === 1)
+      return Promise.reject(new Error('confirm failed')) as never;
+    return original.apply(this, args) as never;
+  });
+  try {
+    expect(await rejoin()).toMatchObject({ ok: false });
+  } finally { spy.mockRestore(); }
+  // The failed rejoin detaches the tab, which is a departure of its own.
+  await grew(() => observer.count('tables'), 0);
+  expect(observer.count('tables')).toBe(1);
+  expect(await rejoin()).toMatchObject({ ok: true });
+  await grew(() => observer.count('tables'), 1);
+  expect(observer.count('tables')).toBe(2);
+});

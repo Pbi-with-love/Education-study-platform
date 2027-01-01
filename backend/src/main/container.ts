@@ -39,6 +39,7 @@ export function createContainer(config: typeof settings, stream?: DestinationStr
     seatedRooms: (id) => sessions.seatedRooms([id]),
     publicNames: (ids) => identity.publicNames(ids),
     mutualIds: (ids, tx) => social.mutualIds(ids, tx),
+    bannedAmong: (id, ids) => rooms.bannedAmong(id, ids, pool),
   });
   const checkMediaAccess: CheckMediaAccess = async (socket, roomId, tx) => {
     const { user, isLurker, sessionId } = socket.data;
@@ -166,7 +167,7 @@ export function createContainer(config: typeof settings, stream?: DestinationStr
     groups,
     publicProfiles: identity.publicProfiles,
     looks: identity.seatedLooks,
-    seatChanged: (roomId, userId) => void hallChanges.seat(roomId, userId),
+    seatChanged: (roomId, userId, leftPreviewOpen) => void hallChanges.seat(roomId, userId, leftPreviewOpen),
     suspendedIds: identity.suspendedIds,
     roomQuestions: (id, userId) => discussion.roomQuestions(id, userId),
     questionCounts: (id) => discussion.questionCounts(id),

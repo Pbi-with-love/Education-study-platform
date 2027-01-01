@@ -153,9 +153,11 @@ export function setupBrowserInbound(createLedger: typeof createInboundLedger,
         return transceiver;
       };
       connection.addEventListener('track', ({ receiver, track, streams }) => {
+        // An offered receive slot can acquire stream metadata before it carries RTP.
+        const hasStream = streams.length > 0 && !offeredPlaceholders.has(receiver);
         const existing = receivers.get(track);
         if (existing) {
-          if (streams.length > 0) {
+          if (hasStream) {
             existing.observation.receivingObserved = true;
             existing.observation.idleProven = false;
           }
@@ -165,7 +167,7 @@ export function setupBrowserInbound(createLedger: typeof createInboundLedger,
         const initial = ledger.read(id);
         const observation = {
           track, id, retiring: false, retired: false, finalMissing: false, last: initial, history: { ...initial },
-          idleProven: false, receivingObserved: streams.length > 0 || !track.muted,
+          idleProven: false, receivingObserved: hasStream || !track.muted,
         };
         receivers.set(track, { connection, receiver, observation });
         void sample().then(() => sample());

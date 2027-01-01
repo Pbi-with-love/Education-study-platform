@@ -11,11 +11,13 @@ type Ports = {
   seatedRooms: (userId: string) => Promise<string[]>;
   publicNames: (userIds: string[]) => Promise<Map<string, string>>;
   mutualIds: (userIds: string[], tx?: Database) => Promise<string[]>;
+  bannedAmong: (roomId: string, userIds: string[]) => Promise<Set<string>>;
 };
 
 /** Who has to read the hall again after a change. Nothing here may fail the change itself. */
-export function createHallChanges({ hall, logger, publicRoom, seatedUsers, seatedRooms, publicNames, mutualIds }: Ports) {
+export function createHallChanges({ hall, logger, publicRoom, seatedUsers, seatedRooms, publicNames, mutualIds, bannedAmong }: Ports) {
   const running = new Set<Promise<void>>();
+  const departures = new Map<string, Set<Promise<void>>>();
   function run(work: () => Promise<void>) {
     const done: Promise<void> = work().catch(error => {
       logger.error({ err: describeError(error) }, '[hall changes]');
@@ -26,6 +28,12 @@ export function createHallChanges({ hall, logger, publicRoom, seatedUsers, seate
     return done;
   }
   const friendsOf = async (userIds: string[]) => hall.invalidate('friends', await mutualIds(userIds));
+  async function friendsAtRoom(roomId: string, userIds: string[]) {
+    const friends = await mutualIds(userIds);
+    if (!friends.length) return;
+    const banned = await bannedAmong(roomId, friends);
+    hall.invalidate('friends', friends.filter(id => !banned.has(id)));
+  }
   const seatedInPublic = async (userId: string) =>
     (await Promise.all((await seatedRooms(userId)).map(publicRoom))).some(Boolean);
 
@@ -34,19 +42,33 @@ export function createHallChanges({ hall, logger, publicRoom, seatedUsers, seate
       await Promise.all(running);
     },
     /** A seat appeared or went away. */
-    seat: (roomId: string, userId: string) => run(async () => {
-      const room = await publicRoom(roomId);
-      if (!room) return;
-      hall.invalidateTables();
-      // Friends hear of it only if they could see it: else the signal would point at an anonymous seat.
-      if (room.preview && (await publicNames([userId])).has(userId)) await friendsOf([userId]);
-    }),
+    seat(roomId: string, userId: string, leftPreviewOpen = false) {
+      const done = run(async () => {
+        const room = await publicRoom(roomId);
+        if (!room) return;
+        hall.invalidateTables();
+        if ((room.preview || leftPreviewOpen) && (await publicNames([userId])).has(userId))
+          await friendsAtRoom(roomId, [userId]);
+      });
+      if (leftPreviewOpen) {
+        const pending = departures.get(roomId) ?? new Set();
+        departures.set(roomId, pending);
+        pending.add(done);
+        void done.then(() => {
+          pending.delete(done);
+          if (!pending.size) departures.delete(roomId);
+        });
+      }
+      return done;
+    },
     /** A public room was made or closed, or its preview locked or unlocked. */
     room: (roomId: string) => run(async () => {
       if (!await publicRoom(roomId)) return;
       hall.invalidateTables();
       const named = await publicNames(await seatedUsers(roomId));
-      if (named.size) await friendsOf([...named.keys()]);
+      if (named.size) await friendsAtRoom(roomId, [...named.keys()]);
+      // A departing seat can already be absent from the roster when preview is locked.
+      await Promise.all(departures.get(roomId) ?? []);
     }),
     visibility: (userId: string) => run(async () => {
       if (await seatedInPublic(userId)) hall.invalidateTables();

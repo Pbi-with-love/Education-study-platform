@@ -1,5 +1,6 @@
-import { expect, test } from 'vitest';
-import { unresolvedReceiverIds } from '../../helpers/media/browser-inbound.ts';
+import { expect, test, vi } from 'vitest';
+import { setupBrowserInbound, unresolvedReceiverIds } from '../../helpers/media/browser-inbound.ts';
+import { createInboundLedger } from '../../helpers/media/inbound-ledger.ts';
 
 const microphone = { trackId: 'mic', retired: false, idleProven: false };
 const camera = { trackId: 'cam', retired: false, idleProven: false };
@@ -28,4 +29,31 @@ test('a fully accounted inventory permits zero, but unexpected inbound RTP inval
   const idle = { trackId: 'idle', retired: false, idleProven: true };
   expect(unresolvedReceiverIds([microphone, camera, idle], attributed, normalRtp)).toEqual([]);
   expect(unresolvedReceiverIds([microphone, camera, idle], attributed, [...normalRtp, idle.trackId])).toEqual(['idle']);
+});
+
+test('stream negotiation alone does not count as media on a muted preallocated receiver', async () => {
+  const track = Object.assign(new EventTarget(), { id: 'placeholder', kind: 'video', muted: true, readyState: 'live' });
+  const receiver = {
+    getStats: async () => new Map(),
+    getSynchronizationSources: () => [],
+    getContributingSources: () => [],
+  };
+  class Peer extends EventTarget {
+    connectionState = 'connected';
+    addTransceiver = () => ({ receiver });
+    getStats = async () => new Map();
+  }
+  vi.stubGlobal('window', { RTCPeerConnection: Peer, setInterval: vi.fn() });
+  try {
+    setupBrowserInbound(createInboundLedger, unresolvedReceiverIds);
+    const connection = new window.RTCPeerConnection();
+    connection.addTransceiver('video', { direction: 'recvonly' });
+    connection.dispatchEvent(Object.assign(new Event('track'), { receiver, track, streams: [{}] }));
+    const first = await window.fixtureInbound.sample();
+    expect(first.receivers).toMatchObject([{ idleProven: true, receivingObserved: false }]);
+
+    track.dispatchEvent(new Event('unmute'));
+    const afterMedia = await window.fixtureInbound.sample();
+    expect(afterMedia.receivers).toMatchObject([{ idleProven: false, receivingObserved: true }]);
+  } finally { vi.unstubAllGlobals(); }
 });

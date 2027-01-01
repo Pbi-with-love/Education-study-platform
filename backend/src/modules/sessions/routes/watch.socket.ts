@@ -11,7 +11,7 @@ type Preview = Rooms['previewControl'];
 type RoomState = Parameters<Parameters<Preview['inspect']>[1]>[0];
 type Watcher = Parameters<ServerToClientEvents['room:watchers']>[0]['watchers'][number];
 export type RoomVisit = { release: () => void; revision?: number; inviteCode?: string; mayAttach?: boolean;
-  holdId?: string; seatRevision?: number; watchedPublic?: boolean };
+  holdId?: string; seatRevision?: number; previewEnabled?: boolean; watchedPublic?: boolean };
 type Retry = { socketId: string; visit: RoomVisit; roomId: string; enabled: boolean;
   expires: number; result?: PreviewState };
 
@@ -52,9 +52,12 @@ export function createWatchHandlers({ io, preview, profiles, members, pending, v
     const before = viewers(roomId);
     let ended = false;
     for (const tab of tabs) {
-      if (!tab.data.isLurker) continue;
       const visit = visits.get(tab);
       if (!visit) continue;
+      if (!tab.data.isLurker) {
+        visit.previewEnabled = enabled;
+        continue;
+      }
       // Private invite and audited access can end independently of the preview switch.
       if ((enabled && visit.revision === revision) || tab.data.passViewer) {
         if (state.isPublic && !tab.data.passViewer) continue;

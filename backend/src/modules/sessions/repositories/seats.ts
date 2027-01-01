@@ -50,14 +50,29 @@ export function seatMethods(db: Database) {
         WHERE p.user_id=ANY($1) AND ${live} AND p.last_seen_at>p.joined_at`, [userIds])).rows.map(row => row.room_id);
     },
     async studyTimes(roomIds: string[]) {
-      // Stays from before 0033 have no room of their own.
+      // Search sessions newest first. Even legacy stays without room_id have a session.
+      const lastConfirmed = `SELECT max(coalesce(p.left_at,p.last_seen_at)) AS last_stay
+        FROM session_participants p WHERE p.session_id=s.id AND p.last_seen_at>p.joined_at`;
       return (await db.query<{ room_id: string; last_stay: Date | null; live: boolean; held: boolean }>(`
-        SELECT s.room_id,
-          max(coalesce(p.left_at,p.last_seen_at)) FILTER (WHERE p.last_seen_at>p.joined_at) AS last_stay,
-          coalesce(bool_or(${live} AND p.last_seen_at>p.joined_at),false) AS live,
-          coalesce(bool_or(${live}),false) AS held
-        FROM room_sessions s JOIN session_participants p ON p.session_id=s.id
-        WHERE s.room_id=ANY($1) GROUP BY s.room_id`, [roomIds])).rows;
+        SELECT room.id AS room_id, greatest(recent.last_stay, overlapping.last_stay) AS last_stay,
+          holds.live, holds.held
+        FROM unnest($1::uuid[]) room(id)
+        LEFT JOIN LATERAL (
+          SELECT s.id,s.started_at,stay.last_stay
+          FROM room_sessions s CROSS JOIN LATERAL (${lastConfirmed}) stay
+          WHERE s.room_id=room.id AND stay.last_stay IS NOT NULL
+          ORDER BY s.started_at DESC LIMIT 1
+        ) recent ON true
+        LEFT JOIN LATERAL (
+          SELECT max(stay.last_stay) AS last_stay
+          FROM room_sessions s CROSS JOIN LATERAL (${lastConfirmed}) stay
+          WHERE s.room_id=room.id AND s.id<>recent.id AND s.started_at<=recent.started_at
+            AND (s.ended_at IS NULL OR s.ended_at>recent.last_stay)
+        ) overlapping ON true
+        CROSS JOIN LATERAL (
+          SELECT coalesce(bool_or(p.last_seen_at>p.joined_at),false) AS live, count(*)>0 AS held
+          FROM session_participants p WHERE p.room_id=room.id AND ${live}
+        ) holds`, [roomIds])).rows;
     },
     async seatRevision(roomId: string) {
       return Number((await db.query<{ revision: string }>(
