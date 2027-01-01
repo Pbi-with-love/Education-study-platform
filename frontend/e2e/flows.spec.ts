@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { joinFromLobby } from './helpers/entry';
+import { joinFromLobby, leaveRoomButton } from './helpers/entry';
 import { installFakeSocketIo } from './helpers/fake-socket-io';
 import { installMockApi } from './helpers/mock-api';
 
@@ -99,7 +99,7 @@ test.describe('Frontend E2E characterization flows', () => {
     });
 
     // Leave -> summary -> back to lobby
-    await page.getByRole('button', { name: /^Leave$/i }).click();
+    await leaveRoomButton(page).click();
     await expect(page).toHaveURL(/\/sessions\/session-1\/summary$/);
     await page.getByRole('button', { name: /Back to rooms/i }).click();
     await expect(page.getByText('Create a new room')).toBeVisible();

@@ -24,6 +24,7 @@ export interface FakeSocketIoOptions {
   controllerUserId?: string | null;
   isLurker?: boolean;
   messages?: RoomSnapshot['messages'];
+  seating?: RoomSnapshot['seating'];
   sessionId?: string | null;
   goals?: { userId: string; goals: Goal[] }[];
   questions?: Question[];
@@ -190,7 +191,17 @@ export async function installFakeSocketIo(
     activeSockets.add(ws);
     socketKinds.set(ws, initialKind);
     socketNsSids.set(ws, nsSid);
+    // The server pings in Engine.IO v4; without it the client drops the socket after 45 s.
+    const ping = setInterval(() => {
+      try {
+        ws.send('2');
+      } catch {
+        clearInterval(ping);
+      }
+    }, 25_000);
+    ping.unref();
     ws.onClose(() => {
+      clearInterval(ping);
       activeSockets.delete(ws);
       socketKinds.delete(ws);
       socketNsSids.delete(ws);
@@ -250,6 +261,7 @@ export async function installFakeSocketIo(
             options.sessionId !== undefined
               ? options.sessionId
               : (payload.sessionId as string) || fixtureSnapshot.sessionId,
+          ...(options.seating ? { seating: options.seating, entryRequestId: payload.requestId as string } : {}),
           isLurker: options.isLurker ?? Boolean(payload.lurk),
           phase: currentPhase,
           timer: currentTimer,

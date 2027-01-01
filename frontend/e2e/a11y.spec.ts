@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
-import { joinFromLobby } from './helpers/entry';
+import { joinFromLobby, leaveRoomButton, roomViews } from './helpers/entry';
 import { waitForFiniteAnimations } from './helpers/animations';
 import { installFakeSocketIo, type FakeSocketIoController } from './helpers/fake-socket-io';
 import { installMockApi } from './helpers/mock-api';
@@ -291,13 +291,13 @@ test.describe('Frontend accessibility and responsive audit (Spec 003)', () => {
 
     // Exercise mobile People / Video / Chat nav tabs
     for (const label of ['People', 'Chat', 'Video']) {
-      await page.getByRole('button', { name: new RegExp(`^${label}$`, 'i') }).click();
+      await roomViews(page).getByRole('button', { name: label, exact: true }).click();
       await assertNoHorizontalOverflow(page);
     }
 
     // Leave opens summary with no dialog, then Back to rooms returns to lobby
     await page.setViewportSize(DESKTOP);
-    await page.getByRole('button', { name: /^Leave$/i }).click();
+    await leaveRoomButton(page).click();
     await expect(page).toHaveURL(/\/sessions\/session-1\/summary$/);
     await page.getByRole('button', { name: /Back to rooms/i }).click();
     await expect(page.getByText('Create a new room')).toBeVisible();

@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
-import { joinFromLobby } from './helpers/entry';
+import { joinFromLobby, leaveRoomButton } from './helpers/entry';
 import { installFakeSocketIo } from './helpers/fake-socket-io';
 import { installMockApi } from './helpers/mock-api';
 
@@ -30,7 +30,7 @@ async function loginAndEnterRoom(page: Page) {
   await page.goto('/rooms');
   await expect(page.getByText('DSA - Graph Sprint')).toBeVisible();
   await joinFromLobby(page);
-  await expect(page.getByRole('button', { name: /^Leave$/i })).toBeVisible();
+  await expect(leaveRoomButton(page)).toBeVisible();
 }
 
 test.describe('Spec 072: Exam sprint timers', () => {
@@ -75,9 +75,12 @@ test.describe('Spec 072: Exam sprint timers', () => {
     // Pick Study sprint (50m) via keyboard
     await page.keyboard.press('Enter');
     await expect(menu).toBeVisible();
-    await page.keyboard.press('ArrowDown');
-    await page.keyboard.press('ArrowDown');
-    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('Home');
+    await expect(menu.getByRole('menuitem', { name: 'Focus (25m)', exact: true })).toBeFocused();
+    for (const name of ['Short break (5m)', 'Long break (15m)', 'Study sprint (50m)']) {
+      await page.keyboard.press('ArrowDown');
+      await expect(menu.getByRole('menuitem', { name, exact: true })).toBeFocused();
+    }
     await page.keyboard.press('Enter');
 
     await expect(page.getByText(/50:00|49:59/).first()).toBeVisible();

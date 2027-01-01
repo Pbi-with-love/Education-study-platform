@@ -1,7 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { E2E_ORIGIN } from './helpers/origin';
-import { joinFromLobby } from './helpers/entry';
+import { joinFromLobby, leaveRoomButton } from './helpers/entry';
 import { installFakeSocketIo } from './helpers/fake-socket-io';
 import { installMockApi } from './helpers/mock-api';
 
@@ -130,7 +130,7 @@ test.describe('Spec 073: Private study plan inside room People and focus return'
     await page.getByRole('button', { name: /Study Room/i }).first().click();
     await expect(page.getByText('Open study rooms')).toBeVisible();
     await joinFromLobby(page);
-    await expect(page.getByRole('button', { name: /^Leave$/i })).toBeVisible();
+    await expect(leaveRoomButton(page)).toBeVisible();
 
     const peoplePanel = page.locator('#room-people-panel');
     await expect(peoplePanel).toBeVisible();

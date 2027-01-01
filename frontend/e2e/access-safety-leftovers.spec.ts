@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { expect, test } from '@playwright/test';
+import { openManageRoom } from './helpers/entry';
 import { installFakeSocketIo } from './helpers/fake-socket-io';
 import { installMockApi } from './helpers/mock-api';
 
@@ -106,8 +107,7 @@ test.describe('Spec 029 leftovers: keyboard flow, 375 dialog overflow, second pe
     await page.getByRole('button', { name: /^Join room$/i }).click();
     await expect(page.getByRole('button', { name: 'Leave' })).toBeVisible();
 
-    await page.getByRole('button', { name: 'Room menu' }).click();
-    await page.getByRole('menuitem', { name: 'Manage room' }).click();
+    await openManageRoom(page);
     const manage = page.getByRole('dialog', { name: 'Manage room' });
     await expect(manage).toBeVisible();
 

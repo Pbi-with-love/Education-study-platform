@@ -7,7 +7,7 @@ import {
   fixtureSnapshot,
   fixtureUser,
 } from '../tests/helpers/fixtures';
-import { joinFromLobby } from './helpers/entry';
+import { joinFromLobby, leaveRoomButton } from './helpers/entry';
 import { installMockApi } from './helpers/mock-api';
 
 const CORS_HEADERS = {
@@ -130,7 +130,7 @@ async function enterRoom(page: Page) {
   await page.goto('/rooms');
   await expect(page.getByRole('button', { name: 'Join room', exact: true })).toBeVisible();
   await joinFromLobby(page);
-  await expect(page.getByRole('button', { name: /^Leave$/i })).toBeVisible();
+  await expect(leaveRoomButton(page)).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
 }
 
@@ -202,24 +202,35 @@ test.describe('Spec 031c Review Round 1 fixes', () => {
         await page.setViewportSize(vp);
         await expect(page.getByRole('button', { name: 'Cancel Pomodoro' })).toBeVisible();
 
-        const failures = await page.evaluate(() => {
-          const leaveBtn = Array.from(document.querySelectorAll('button')).find(
-            (b) => b.textContent?.trim() === 'Leave',
+        const roomTitle = page.getByRole('heading', { name: fixturePublicRoom.title, exact: true });
+        const header = page.locator('header').filter({ has: roomTitle });
+        if (vp.width === 375) {
+          await expect(header.getByRole('button', { name: 'Leave room', exact: true })).toBeVisible();
+        }
+        const failures = await header.evaluate((header) => {
+          const main = header.closest('main, [role="main"]');
+          if (!main) return ['Room header detached during resize'];
+          const controls = Array.from(main.querySelectorAll<HTMLButtonElement>('button'));
+          const moreButton = controls.find(
+            (button) => button.getAttribute('aria-haspopup') === 'menu' && button.textContent?.trim() === 'More',
           );
-          const headerRoot = leaveBtn?.closest('.shrink-0.bg-surface-1') as HTMLElement | null;
-          if (!headerRoot) return ['Header root not found'];
+          if (!moreButton?.parentElement) return ['Room controls not found'];
 
-          const buttons = Array.from(headerRoot.querySelectorAll<HTMLButtonElement>('button')).filter(
-            (btn) => {
-              const s = window.getComputedStyle(btn);
-              const r = btn.getBoundingClientRect();
-              return s.display !== 'none' && s.visibility !== 'hidden' && r.width > 0 && r.height > 0;
-            },
-          );
+          const buttons = new Set([
+            ...header.querySelectorAll<HTMLButtonElement>('button'),
+            ...moreButton.parentElement.querySelectorAll<HTMLButtonElement>('button'),
+            ...controls.filter((button) =>
+              ['Pause Pomodoro', 'Resume Pomodoro', 'Cancel Pomodoro'].includes(
+                button.getAttribute('aria-label') ?? '',
+              ),
+            ),
+          ]);
 
           const bad: string[] = [];
           for (const btn of buttons) {
             const r = btn.getBoundingClientRect();
+            const style = window.getComputedStyle(btn);
+            if (style.display === 'none' || style.visibility === 'hidden' || r.width === 0 || r.height === 0) continue;
             const cx = r.left + r.width / 2;
             const cy = r.top + r.height / 2;
             const hit = document.elementFromPoint(cx, cy);
@@ -329,32 +340,14 @@ test.describe('Spec 031c Review Round 1 fixes', () => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await enterRoom(page);
 
-    const phaseDisplay = await page.evaluate(() => {
-      const leaveBtn = Array.from(document.querySelectorAll('button')).find(
-        (b) => b.textContent?.trim() === 'Leave',
-      );
-      const headerRoot = leaveBtn?.closest('.shrink-0.bg-surface-1') as HTMLElement | null;
-      if (!headerRoot) return null;
-
-      // Find the innermost element whose direct text is DISCUSSION
-      const walker = document.createTreeWalker(headerRoot, NodeFilter.SHOW_TEXT);
-      let node: Node | null = walker.nextNode();
-      while (node) {
-        if ((node.textContent || '').trim() === 'DISCUSSION' && node.parentElement) {
-          const el = node.parentElement;
-          const s = window.getComputedStyle(el);
-          const fl = window.getComputedStyle(el, '::first-letter');
-          return {
-            tag: el.tagName,
-            display: s.display,
-            textTransform: s.textTransform,
-            firstLetterTransform: fl.textTransform,
-          };
-        }
-        node = walker.nextNode();
-      }
-      return null;
-    });
+    const phase = page
+      .getByRole('region', { name: 'Room video and insights', exact: true })
+      .getByText('DISCUSSION', { exact: true });
+    const phaseDisplay = await phase.evaluate((el) => ({
+      display: window.getComputedStyle(el).display,
+      textTransform: window.getComputedStyle(el).textTransform,
+      firstLetterTransform: window.getComputedStyle(el, '::first-letter').textTransform,
+    }));
 
     expect(phaseDisplay).not.toBeNull();
     expect(['block', 'inline-block', 'list-item', 'table-cell', 'table-caption']).toContain(

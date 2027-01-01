@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
-import { joinFromLobby } from './helpers/entry';
+import { joinFromLobby, leaveRoomButton, roomMoreButton } from './helpers/entry';
 import { installFakeSocketIo } from './helpers/fake-socket-io';
 import { installMockApi } from './helpers/mock-api';
 import { fixtureUser } from '../tests/helpers/fixtures';
@@ -31,7 +31,7 @@ async function loginAndEnterRoom(page: Page) {
   await page.goto('/rooms');
   await expect(page.getByText('DSA - Graph Sprint')).toBeVisible();
   await joinFromLobby(page);
-  await expect(page.getByRole('button', { name: /^Leave$/i })).toBeVisible();
+  await expect(leaveRoomButton(page)).toBeVisible();
 }
 
 test.describe('Spec 070: Collapsible people sidebar on desktop', () => {
@@ -86,11 +86,17 @@ test.describe('Spec 070: Collapsible people sidebar on desktop', () => {
     );
 
     // Call & moderation controls stay reachable
-    await expect(page.getByRole('button', { name: /^Unmute microphone/i })).toBeVisible();
-    await expect(page.getByRole('button', { name: /^Manage room$/i })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Mic off', exact: true })).toBeVisible();
+    const more = roomMoreButton(page);
+    await more.click();
+    await expect(page.getByRole('menuitem', { name: 'Manage room', exact: true })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('menu')).toBeHidden();
+    await expect(more).toBeFocused();
     await assertClean(page, '1440 people collapsed');
 
     // Restore via keyboard Space and confirm drafts preserved
+    await showBtn.focus();
     await page.keyboard.press('Space');
     await expect(peoplePanel).toBeVisible();
     await expect(hideBtn).toBeFocused();

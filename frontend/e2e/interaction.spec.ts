@@ -4,7 +4,7 @@ import path from 'node:path';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { fixtureJoinResponse } from '../tests/helpers/fixtures';
-import { PREVIEW_MARKER, joinFromLobby } from './helpers/entry';
+import { PREVIEW_MARKER, joinFromLobby, leaveRoomButton, roomViews } from './helpers/entry';
 import { waitForFiniteAnimations } from './helpers/animations';
 import { installFakeSocketIo } from './helpers/fake-socket-io';
 import { installMockApi } from './helpers/mock-api';
@@ -543,7 +543,7 @@ async function runStudyRoomSweep(page: Page, viewport: { width: number; height: 
 
   // Active room as host
   await page.getByRole('button', { name: 'Join room', exact: true }).click();
-  await expect(page.getByRole('button', { name: /^Leave$/i })).toBeVisible();
+  await expect(leaveRoomButton(page)).toBeVisible();
   await waitForTransition(page);
 
   if (viewport.width < 1024) {
@@ -552,12 +552,16 @@ async function runStudyRoomSweep(page: Page, viewport: { width: number; height: 
     await page.getByRole('button', { name: /^People$/i }).click();
     await expect(page.getByText('Participants', { exact: true })).toBeVisible();
     await auditScreen(page, `room-people@${tag}`);
-    await page.getByRole('button', { name: /^Chat$/i }).click();
+    await roomViews(page).getByRole('button', { name: 'Chat', exact: true }).click();
     await expect(page.locator('#room-chat-input')).toBeVisible();
     await auditScreen(page, `room-chat@${tag}`);
   } else {
     await auditScreen(page, `room-host@${tag}`);
   }
+
+  // The timer lives on the Video tab; a menu closed by the last sweep may still be leaving.
+  if (viewport.width < 1024) await roomViews(page).getByRole('button', { name: 'Video', exact: true }).click();
+  await expect(page.getByRole('menu')).toHaveCount(0);
 
   // Pomodoro menu
   await page.getByTitle('Start Pomodoro').click();
@@ -750,7 +754,7 @@ test.describe('Interaction feedback: cursor, hover, press, states (Spec 031d)', 
     await page.getByRole('button', { name: 'Join room', exact: true }).tap();
     await expect(page.getByText(PREVIEW_MARKER)).toBeVisible();
     await page.getByRole('button', { name: 'Join room', exact: true }).tap();
-    await expect(page.getByRole('button', { name: /^Leave$/i })).toBeVisible();
+    await expect(leaveRoomButton(page)).toBeVisible();
     const peopleBtn = page.getByRole('button', { name: /^People$/i });
     await peopleBtn.tap();
     await expect(page.getByText('Participants', { exact: true })).toBeVisible();
@@ -826,7 +830,7 @@ test.describe('Interaction feedback: cursor, hover, press, states (Spec 031d)', 
 
     // Release join and confirm room opens
     releaseJoin();
-    await expect(page.getByRole('button', { name: /^Leave$/i })).toBeVisible();
+    await expect(leaveRoomButton(page)).toBeVisible();
   });
 
   test('8. axe color-contrast on hovered & pressed controls, and focus ring on hovered button', async ({
@@ -905,9 +909,9 @@ test.describe('Interaction feedback: cursor, hover, press, states (Spec 031d)', 
     await page.getByRole('button', { name: /Study Room/i }).first().click();
     await expect(page.getByText('Create a new room')).toBeVisible();
     await joinFromLobby(page);
-    await expect(page.getByRole('button', { name: /^Leave$/i })).toBeVisible();
+    await expect(leaveRoomButton(page)).toBeVisible();
     await waitForTransition(page);
-    await checkContrastHoverAndPress(page.getByRole('button', { name: /^Leave$/i }), 'Button destructive');
+    await checkContrastHoverAndPress(leaveRoomButton(page), 'Button destructive');
     await checkContrastHoverAndPress(page.getByRole('button', { name: /^Available$/i }), 'Room toggle');
 
     await page.getByTitle('Start Pomodoro').click();
@@ -982,8 +986,8 @@ test.describe('Interaction feedback: cursor, hover, press, states (Spec 031d)', 
 
     // active room -> button-destructive
     await joinFromLobby(page);
-    await expect(page.getByRole('button', { name: /^Leave$/i })).toBeVisible();
+    await expect(leaveRoomButton(page)).toBeVisible();
     await waitForTransition(page);
-    await captureControl('button-destructive', page.getByRole('button', { name: /^Leave$/i }));
+    await captureControl('button-destructive', leaveRoomButton(page));
   });
 });

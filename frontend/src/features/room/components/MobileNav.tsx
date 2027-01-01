@@ -1,5 +1,6 @@
 import React from 'react';
 import { HelpCircle, MessageSquare, Users, Video } from 'lucide-react';
+import { ChatUnreadMark } from './ChatUnreadMark';
 import type { MobileTab } from '../types';
 
 interface MobileNavProps {
@@ -54,12 +55,7 @@ export const MobileNav: React.FC<MobileNavProps> = ({
       >
         <MessageSquare size={16} aria-hidden="true" />
         <span>Chat</span>
-        {unreadChat && (
-          <>
-            <span className="size-2 shrink-0 rounded-full bg-primary" aria-hidden="true" />
-            <span className="sr-only">, unread messages</span>
-          </>
-        )}
+        {unreadChat && <ChatUnreadMark />}
       </button>
       <button
         type="button"

@@ -364,7 +364,7 @@ export function AvatarEditor({
         style={isStaticMode ? { backgroundColor: STAGE_BG } : undefined}
       >
         {/* On phones the turntable buttons stand in a column beside the avatar, never on it. */}
-        <div className={`relative min-h-0 w-full flex-1 ${isStaticMode ? '' : 'max-lg:pr-14'}`}>
+        <div className={`relative min-h-0 w-full flex-1 ${isStaticMode ? '' : 'max-lg:pr-16'}`}>
           {isStaticMode ? (
             <AvatarStaticPreview appearance={draft} pose={pose} className="h-full w-full" />
           ) : (
@@ -397,7 +397,7 @@ export function AvatarEditor({
             <div
               role="group"
               aria-label="Turntable view controls"
-              className="pointer-events-auto absolute right-1 top-1 flex flex-col gap-1 rounded-2xl border border-line bg-surface-1 px-0.5 lg:static lg:flex-row lg:gap-2 lg:px-1 lg:py-1"
+              className="pointer-events-auto absolute right-1 top-1 flex flex-col gap-1 rounded-2xl border border-line bg-surface-1 px-1 lg:static lg:flex-row lg:gap-2 lg:py-1"
             >
               <Button
                 type="button"
