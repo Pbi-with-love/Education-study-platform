@@ -7,7 +7,7 @@ import {
   fixtureSnapshot,
   fixtureUser,
 } from '../tests/helpers/fixtures';
-import { joinFromLobby } from './helpers/entry';
+import { joinFromLobby, leaveRoomButton } from './helpers/entry';
 import { installMockApi } from './helpers/mock-api';
 
 const CORS_HEADERS = {
@@ -130,7 +130,7 @@ async function enterRoom(page: Page) {
   await page.goto('/rooms');
   await expect(page.getByRole('button', { name: 'Join room', exact: true })).toBeVisible();
   await joinFromLobby(page);
-  await expect(page.getByRole('button', { name: /^Leave$/i })).toBeVisible();
+  await expect(leaveRoomButton(page)).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
 }
 

@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { joinFromLobby } from './helpers/entry';
+import { joinFromLobby, leaveRoomButton } from './helpers/entry';
 import { installFakeSocketIo } from './helpers/fake-socket-io';
 import { installMockApi } from './helpers/mock-api';
 import { E2E_ORIGIN } from './helpers/origin';
@@ -145,7 +145,7 @@ async function loginAndEnterLongRoom(page: Page) {
   await page.goto('/rooms');
   await expect(page.getByText(LONG_TITLE)).toBeVisible();
   await joinFromLobby(page);
-  await expect(page.getByRole('button', { name: /^Leave$/i })).toBeVisible();
+  await expect(leaveRoomButton(page)).toBeVisible();
 }
 
 async function assertUnobstructedTargets(
@@ -210,7 +210,7 @@ test.describe('Spec 081: Narrow-width pointer hit-testing and unobstructed contr
     const camBtn = page.getByRole('button', { name: 'Turn camera on' });
     const closeBtn = page.getByRole('button', { name: /^Close$/i });
     const menuBtn = page.getByRole('button', { name: /^Room menu$/i });
-    const leaveBtn = page.getByRole('button', { name: /^Leave$/i });
+    const leaveBtn = leaveRoomButton(page);
 
     await assertUnobstructedTargets(
       page,
@@ -288,7 +288,7 @@ test.describe('Spec 081: Narrow-width pointer hit-testing and unobstructed contr
         { name: 'Turn camera on', locator: page.getByRole('button', { name: 'Turn camera on' }) },
         { name: 'Close', locator: page.getByRole('button', { name: /^Close$/i }) },
         { name: 'Room menu', locator: page.getByRole('button', { name: /^Room menu$/i }) },
-        { name: 'Leave', locator: page.getByRole('button', { name: /^Leave$/i }) },
+        { name: 'Leave', locator: leaveRoomButton(page) },
       ],
       '375 host active timer',
     );

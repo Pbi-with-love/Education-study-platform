@@ -1,7 +1,7 @@
 import { E2E_ORIGIN } from './helpers/origin';
 import { expect, test, type Browser, type Page, type WebSocketRoute } from '@playwright/test';
 import type { LiveParticipant } from '@nexus/contracts';
-import { joinFromLobby } from './helpers/entry';
+import { joinFromLobby, leaveRoomButton } from './helpers/entry';
 import { installMockApi } from './helpers/mock-api';
 import {
   fixtureOtherLiveParticipant,
@@ -168,7 +168,7 @@ async function openTab(browser: Browser, relay: Relay, user: User, { silent = fa
   await expect(page.getByText('Explore the Network')).toBeVisible();
   await page.getByRole('button', { name: /Study Room/i }).first().click();
   await joinFromLobby(page, { silent });
-  await expect(page.getByRole('button', { name: /^Leave$/i })).toBeVisible();
+  await expect(leaveRoomButton(page)).toBeVisible();
   return page;
 }
 

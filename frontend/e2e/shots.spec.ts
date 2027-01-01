@@ -20,7 +20,7 @@ import {
   fixtureUserFeed,
   fixtureUserProfile,
 } from '../tests/helpers/fixtures';
-import { PREVIEW_MARKER, joinFromLobby } from './helpers/entry';
+import { PREVIEW_MARKER, joinFromLobby, leaveRoomButton } from './helpers/entry';
 import { emptyBoardState, filledBoardState, installBoardMock, longBoardState } from './helpers/board';
 import { installAdminApi } from './helpers/admin';
 import { installFakeSocketIo } from './helpers/fake-socket-io';
@@ -765,7 +765,7 @@ test.describe('Screenshots capture (Spec 031b)', () => {
     await installShotSocket(page, { participants: makeShotParticipants(1), phase: 'DISCUSSION' });
     await page.goto('/rooms');
     await joinFromLobby(page);
-    await expect(page.getByRole('button', { name: /^Leave$/i })).toBeVisible();
+    await expect(leaveRoomButton(page)).toBeVisible();
     await captureSizes(page, 'room-guest', false, (w) => selectPaneUnder1024(page, w, 'Video'));
   });
 
@@ -858,7 +858,7 @@ test.describe('Screenshots capture (Spec 031b)', () => {
     });
     await page.goto('/rooms');
     await joinFromLobby(page);
-    await expect(page.getByRole('button', { name: /^Leave$/i })).toBeVisible();
+    await expect(leaveRoomButton(page)).toBeVisible();
     await captureSizes(page, 'chat-empty', false, (w) => selectPaneUnder1024(page, w, 'Chat'));
   });
 
@@ -906,7 +906,7 @@ test.describe('Screenshots capture (Spec 031b)', () => {
     });
     await page.goto('/rooms');
     await joinFromLobby(page);
-    await expect(page.getByRole('button', { name: /^Leave$/i })).toBeVisible();
+    await expect(leaveRoomButton(page)).toBeVisible();
     await captureSizes(page, 'chat-long', false, (w) => selectPaneUnder1024(page, w, 'Chat'));
   });
 

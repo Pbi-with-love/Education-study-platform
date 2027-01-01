@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
-import { joinFromLobby } from './helpers/entry';
+import { joinFromLobby, leaveRoomButton } from './helpers/entry';
 import { installFakeSocketIo } from './helpers/fake-socket-io';
 import { installMockApi } from './helpers/mock-api';
 import { E2E_ORIGIN } from './helpers/origin';
@@ -75,7 +75,7 @@ async function loginAndEnterLongRoom(page: Page) {
   await page.goto('/rooms');
   await expect(page.getByText(LONG_TITLE)).toBeVisible();
   await joinFromLobby(page);
-  await expect(page.getByRole('button', { name: /^Leave$/i })).toBeVisible();
+  await expect(leaveRoomButton(page)).toBeVisible();
 }
 
 async function assertPhoneMetadataLayout(
@@ -84,7 +84,7 @@ async function assertPhoneMetadataLayout(
   label: string,
 ) {
   const inviteBtn = page.getByRole('button', { name: /^(Invite|Room menu)$/i });
-  const leaveBtn = page.getByRole('button', { name: /^Leave$/i });
+  const leaveBtn = leaveRoomButton(page);
   await expect(inviteBtn).toBeVisible();
   await expect(leaveBtn).toBeVisible();
 
@@ -260,7 +260,7 @@ test.describe('Spec 081: Responsive room header', () => {
       /camera/i,
       /^Close$/i,
       /^Room menu$/i,
-      /^Leave$/i,
+      /^Leave room$/i,
     ]) {
       const box = await page.getByRole('button', { name: btnName }).boundingBox();
       expect(box?.width ?? 0, `375 target width for ${String(btnName)}`).toBeGreaterThanOrEqual(44);

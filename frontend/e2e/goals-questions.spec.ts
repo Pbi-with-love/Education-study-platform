@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
-import { joinFromLobby } from './helpers/entry';
+import { joinFromLobby, leaveRoomButton } from './helpers/entry';
 import { installFakeSocketIo } from './helpers/fake-socket-io';
 import { installMockApi } from './helpers/mock-api';
 import { fixtureOtherUser } from '../tests/helpers/fixtures';
@@ -35,7 +35,7 @@ async function loginAndEnterRoom(page: Page) {
   await page.goto('/rooms');
   await expect(page.getByText('DSA - Graph Sprint')).toBeVisible();
   await joinFromLobby(page);
-  await expect(page.getByRole('button', { name: /^Leave$/i })).toBeVisible();
+  await expect(leaveRoomButton(page)).toBeVisible();
 }
 
 test.describe('Spec 027: Goals, Questions, and Session Summary', () => {
@@ -136,7 +136,7 @@ test.describe('Spec 027: Goals, Questions, and Session Summary', () => {
 
     // 5. Leave -> Summary under reduced motion
     await page.emulateMedia({ reducedMotion: 'reduce' });
-    await page.getByRole('button', { name: /^Leave$/i }).focus();
+    await leaveRoomButton(page).focus();
     await page.keyboard.press('Enter');
     await expect(page).toHaveURL(/\/sessions\/session-1\/summary$/);
     await expect(page.getByText('DSA - Graph Sprint')).toBeVisible();
@@ -172,7 +172,7 @@ test.describe('Spec 027: Goals, Questions, and Session Summary', () => {
     await assertClean(page, '375 questions');
 
     // Leave -> Summary
-    await page.getByRole('button', { name: /^Leave$/i }).click();
+    await leaveRoomButton(page).click();
     await expect(page).toHaveURL(/\/sessions\/session-1\/summary$/);
     await expect(page.getByText('Finish Dijkstra notes')).toBeVisible();
     await page.screenshot({ path: path.join(SHOT_DIR, '375-summary.png'), animations: 'disabled' });

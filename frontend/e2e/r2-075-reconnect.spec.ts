@@ -1,6 +1,6 @@
 import { expect, test, type Page, type WebSocketRoute } from '@playwright/test';
 import type { Question, RoomSnapshot } from '@nexus/contracts';
-import { joinFromLobby } from './helpers/entry';
+import { joinFromLobby, leaveRoomButton } from './helpers/entry';
 import { installMockApi } from './helpers/mock-api';
 import {
   fixtureOtherUser,
@@ -193,7 +193,7 @@ test.describe('Spec 075: Reconnect session scoping via ActiveRoomView', () => {
     await page.goto('/rooms');
     await expect(page.getByText('DSA - Graph Sprint')).toBeVisible();
     await joinFromLobby(page);
-    await expect(page.getByRole('button', { name: /^Leave$/i })).toBeVisible();
+    await expect(leaveRoomButton(page)).toBeVisible();
     expect(socket.getRoomJoinCount()).toBe(1);
 
     // Open mobile Questions view

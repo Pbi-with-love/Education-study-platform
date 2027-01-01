@@ -3,7 +3,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import type { PomodoroState, RoomPreviewResponse } from '@nexus/contracts';
 import { waitForFiniteAnimations } from './helpers/animations';
-import { enterThroughPreview, PREVIEW_MARKER } from './helpers/entry';
+import { enterThroughPreview, PREVIEW_MARKER, leaveRoomButton } from './helpers/entry';
 import { installFakeSocketIo, type FakeSocketIoOptions } from './helpers/fake-socket-io';
 import { installMockApi } from './helpers/mock-api';
 import { fixturePreview } from '../tests/helpers/fixtures';
@@ -84,7 +84,7 @@ test.describe('Spec 028: Explore, preview, focus and break', () => {
     await check(page, 'open preview');
 
     await pressByKeyboard(page, page.getByRole('button', { name: 'Join room', exact: true }));
-    await expect(page.getByRole('button', { name: /^Leave$/i })).toBeVisible();
+    await expect(leaveRoomButton(page)).toBeVisible();
     const chat = page.getByPlaceholder('Send a message...');
     await expect(chat).toBeHidden();
 
@@ -106,7 +106,7 @@ test.describe('Spec 028: Explore, preview, focus and break', () => {
     await page.keyboard.press('Enter');
     await expect(page.getByText('See you after the break')).toBeVisible();
 
-    await pressByKeyboard(page, page.getByRole('button', { name: /^Leave$/i }));
+    await pressByKeyboard(page, leaveRoomButton(page));
     await expect(page).toHaveURL(/\/sessions\/session-1\/summary$/);
   });
 
@@ -141,7 +141,7 @@ test.describe('Spec 028: Explore, preview, focus and break', () => {
     ]);
     await check(page, 'open preview');
     await enterThroughPreview(page);
-    await expect(page.getByRole('button', { name: /^Leave$/i })).toBeVisible();
+    await expect(leaveRoomButton(page)).toBeVisible();
 
     const chatTab = page.getByRole('button', { name: 'Chat', exact: true });
     await chatTab.click();
@@ -158,7 +158,7 @@ test.describe('Spec 028: Explore, preview, focus and break', () => {
     await expect(page.getByPlaceholder('Send a message...')).toBeVisible();
     await check(page, 'room in a break');
 
-    await page.getByRole('button', { name: /^Leave$/i }).click();
+    await leaveRoomButton(page).click();
     await expect(page).toHaveURL(/\/sessions\/session-1\/summary$/);
   });
 
@@ -205,7 +205,7 @@ test.describe('Spec 028: Explore, preview, focus and break', () => {
     const socket = await logIn(page);
     await page.getByRole('button', { name: /^View room/ }).first().click();
     await enterThroughPreview(page);
-    await expect(page.getByRole('button', { name: /^Leave$/i })).toBeVisible();
+    await expect(leaveRoomButton(page)).toBeVisible();
 
     socket.emit('pomodoro:sync', timer('focus'));
     await expect(page.getByRole('group', { name: 'Chat and questions' })).toBeVisible();

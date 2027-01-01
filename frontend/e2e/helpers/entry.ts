@@ -15,3 +15,7 @@ export async function joinFromLobby(page: Page, options: { silent?: boolean } = 
   await page.getByRole('button', { name: 'Join room', exact: true }).click();
   await enterThroughPreview(page, options);
 }
+
+export function leaveRoomButton(page: Page) {
+  return page.getByRole('button', { name: 'Leave room', exact: true });
+}

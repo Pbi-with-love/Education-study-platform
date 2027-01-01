@@ -13,7 +13,7 @@ import {
   fixtureSnapshot,
   fixtureUser,
 } from '../tests/helpers/fixtures';
-import { joinFromLobby } from './helpers/entry';
+import { joinFromLobby, leaveRoomButton } from './helpers/entry';
 import { installMockApi } from './helpers/mock-api';
 
 const WCAG_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
@@ -217,7 +217,7 @@ async function enterDefaultRoom(page: Page) {
   await page.goto('/rooms');
   await expect(page.getByRole('button', { name: 'Join room', exact: true })).toBeVisible();
   await joinFromLobby(page);
-  await expect(page.getByRole('button', { name: /^Leave$/i })).toBeVisible();
+  await expect(leaveRoomButton(page)).toBeVisible();
   await waitForPageReady(page);
 }
 
@@ -727,7 +727,7 @@ test.describe('Spec 031c: Study Room layout, look, and accessibility', () => {
 
     // Trigger second toast by leaving and rejoining
     await page.setViewportSize({ width: 1440, height: 900 });
-    await page.getByRole('button', { name: /^Leave$/i }).click();
+    await leaveRoomButton(page).click();
     await expect(page).toHaveURL(/\/sessions\/session-1\/summary$/);
     await page.getByRole('button', { name: /Back to rooms/i }).click();
     await expect(page.getByRole('button', { name: 'Join room', exact: true })).toBeVisible();
@@ -760,7 +760,7 @@ test.describe('Spec 031c: Study Room layout, look, and accessibility', () => {
         .getByRole('heading', { name: fixturePublicRoom.title })
         .first()
         .boundingBox();
-      const leaveBox = await page.getByRole('button', { name: /^Leave$/i }).boundingBox();
+      const leaveBox = await leaveRoomButton(page).boundingBox();
       const composerBox = await page.locator('#room-chat-input').boundingBox();
 
       for (let i = 0; i < 2; i++) {

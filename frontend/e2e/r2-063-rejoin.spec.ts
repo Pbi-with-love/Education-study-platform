@@ -5,7 +5,7 @@ import {
   fixtureSnapshot,
   fixtureUser,
 } from '../tests/helpers/fixtures';
-import { joinFromLobby } from './helpers/entry';
+import { joinFromLobby, leaveRoomButton } from './helpers/entry';
 import { installMockApi } from './helpers/mock-api';
 
 type StudyAvailability = 'focusing' | 'available' | 'need_help' | 'break' | 'away';
@@ -217,7 +217,7 @@ async function loginAndJoinRoom(page: Page) {
   await page.getByRole('button', { name: /Study Room/i }).first().click();
   await expect(page.getByText('Open study rooms')).toBeVisible();
   await joinFromLobby(page);
-  await expect(page.getByRole('button', { name: /^Leave$/i })).toBeVisible();
+  await expect(leaveRoomButton(page)).toBeVisible();
 }
 
 test.describe('Spec 063: two-tab rejoin presence & solo recovery regression', () => {

@@ -1,3 +1,4 @@
+import { leaveRoomButton } from './helpers/entry';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import type { RoomPreviewResponse } from '@nexus/contracts';
@@ -106,12 +107,12 @@ test.describe('Spec 074: Quiet member entry from RoomPreview', () => {
     await expect(quietBtn).toBeFocused();
     await page.keyboard.press('Enter');
 
-    await expect(page.getByRole('button', { name: /^Leave$/i })).toBeVisible();
+    await expect(leaveRoomButton(page)).toBeVisible();
     await expect(page.getByPlaceholder('Send a message...')).toBeVisible();
     expect(await getMediaRequests(page)).toHaveLength(0);
 
     // Leave room and return to preview: saved preferences must still be on
-    await page.getByRole('button', { name: /^Leave$/i }).click();
+    await leaveRoomButton(page).click();
     await expect(page).toHaveURL(/\/sessions\/session-1\/summary/);
 
     await page.goto('/rooms/dsa-graph-sprint');
@@ -126,15 +127,15 @@ test.describe('Spec 074: Quiet member entry from RoomPreview', () => {
 
     // Ordinary Join room still works
     await page.getByRole('button', { name: 'Join room', exact: true }).click();
-    await expect(page.getByRole('button', { name: /^Leave$/i })).toBeVisible();
+    await expect(leaveRoomButton(page)).toBeVisible();
 
     // Leave and test Watch silently
-    await page.getByRole('button', { name: /^Leave$/i }).click();
+    await leaveRoomButton(page).click();
     await expect(page).toHaveURL(/\/sessions\/session-1\/summary/);
 
     await page.goto('/rooms/dsa-graph-sprint');
     await page.getByRole('button', { name: 'Watch silently' }).click();
-    await expect(page.getByRole('button', { name: /^Leave$/i })).toBeVisible();
+    await expect(leaveRoomButton(page)).toBeVisible();
     await expect(page.getByPlaceholder('Send a message...')).toHaveCount(0);
   });
 
@@ -208,7 +209,7 @@ test.describe('Spec 074: Quiet member entry from RoomPreview', () => {
 
     // Retry succeeds with no device acquisition
     await quietBtn.click();
-    await expect(page.getByRole('button', { name: /^Leave$/i })).toBeVisible();
+    await expect(leaveRoomButton(page)).toBeVisible();
     expect(await getMediaRequests(page)).toHaveLength(0);
   });
 });
