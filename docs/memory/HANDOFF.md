@@ -16,6 +16,8 @@
 3. 088D3A may start as soon as a builder is free (it waited only for performance numbers, which the user dropped).
 4. CI on `main` is red (run 53067740512): 43 of 1626 backend tests fail only because the runner has no `livekit-server`; frontend and secrets pass. Small Sol task: install a pinned, checksum-checked LiveKit server in `.github/workflows/ci.yml`, the version the media tests expect. It runs on GitHub only after the user asks for a push.
 
+Halls preview (design only): clicks, 7 doors, interrupts and cameras retested by the lead on 2027-01-01 and working; `node preview/serve.mjs`, port 4190. Waits for the user: layout and style, smoother hair and leaves, which hall first. Known: after cafe to library a guest may stand in front of the camera; the library has no arch to the cafe.
+
 ## Operating rules
 - Follow `CLAUDE.md`. Serialize heavy commands with `HEAVY_ALONE=1 bash scripts/heavy.sh`. Use isolated local stores only.
 - No push, Cloud, remote DB, .env, preview edits or new dependencies. Restore locked dependencies only where needed.
