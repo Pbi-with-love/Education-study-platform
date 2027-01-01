@@ -1,6 +1,7 @@
 import React, { useState, useSyncExternalStore } from 'react';
 import type { AnchorId, RoomSeating } from '@nexus/contracts';
 import { HallTableScene, type HallPhase } from '../../hall';
+import { STAGE_FRAME_CLASS, type StageFailure } from './stageRules';
 
 const REDUCED_MOTION = '(prefers-reduced-motion: reduce)';
 
@@ -11,14 +12,6 @@ function subscribeMotion(onChange: () => void): () => void {
 }
 
 const prefersReducedMotion = () => window.matchMedia?.(REDUCED_MOTION).matches ?? false;
-
-export type StageFailure = 'context-lost' | 'error' | 'unsupported';
-
-export const STAGE_FAILURE_TEXT: Record<StageFailure, string> = {
-  'context-lost': 'The 3D view stopped, so this is the 2D view.',
-  error: "Couldn't load the 3D view, so this is the 2D view.",
-  unsupported: "3D isn't available on this device.",
-};
 
 export const SeatedStage: React.FC<{
   anchorId: AnchorId;
@@ -35,7 +28,7 @@ export const SeatedStage: React.FC<{
       role="img"
       aria-label="Your table in 3D"
       data-phase={phase}
-      className="relative order-first h-full min-h-48 shrink-0 overflow-hidden bg-surface-2"
+      className={STAGE_FRAME_CLASS}
     >
       <div className="absolute inset-0">
         <HallTableScene

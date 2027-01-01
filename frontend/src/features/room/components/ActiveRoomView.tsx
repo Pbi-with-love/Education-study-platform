@@ -57,7 +57,6 @@ import {
   type MemberAction,
   type Role,
 } from '../state/moderation';
-import { useTableAnchor } from '../../hall-integration';
 import { buildGroupStatusSummary } from '../state/presence';
 import { openCount } from '../state/questions';
 import { isBreakLive, timerName } from '../state/rhythm';
@@ -69,8 +68,8 @@ import { advanceChatReadMarker, isNewChatMessage } from './chatReadMarker';
 import { MobileNav } from './MobileNav';
 import { ParticipantsSidebar } from './ParticipantsSidebar';
 import { RoomDialogs, type RoomDialogState } from './RoomDialogs';
-import { SeatedStage, STAGE_FAILURE_TEXT, type StageFailure } from './SeatedStage';
-import { hasDrawnSeat } from './stageRules';
+import { hasDrawnSeat, STAGE_FAILURE_TEXT, STAGE_FRAME_CLASS, type StageFailure } from './stageRules';
+import { useTableAnchor } from './useTableAnchor';
 import {
   RoomCallView,
   type CallErrorView,
@@ -222,6 +221,21 @@ const RemoteAudioTrack: React.FC<{
 
   return <audio ref={audioRef} className="hidden" />;
 };
+
+const PHASE_PRESS_COLORS: Record<RoomPhase, string> = {
+  PROBLEM: 'hover:bg-warning-tint-hover active:bg-warning-tint-active',
+  DISCUSSION: 'hover:bg-info-tint-hover active:bg-info-tint-active',
+  SOLUTION: 'hover:bg-success-tint-hover active:bg-success-tint-active',
+  SUMMARY: 'hover:bg-info-tint-hover active:bg-info-tint-active',
+};
+
+const stageLoading = (
+  <div role="img" aria-label="Your table in 3D" data-phase="loading" className={STAGE_FRAME_CLASS}>
+    <p className="absolute inset-0 flex items-center justify-center text-sm text-fg-muted">
+      Setting the table…
+    </p>
+  </div>
+);
 
 const DESKTOP = '(min-width: 1024px)';
 
@@ -410,6 +424,24 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
   const anchorId = useTableAnchor(room.id, sessionId, drawnSeat, isActive && connection === 'live');
   const [stageFailure, setStageFailure] = useState<StageFailure | null>(null);
   const showStage = Boolean(anchorId) && stageView === '3d';
+  const [Stage, setStage] = useState<typeof import('./SeatedStage').SeatedStage | 'unavailable'>();
+  useEffect(() => {
+    // Defer the scene until the live room confirms it can offer a seated view.
+    if (!anchorId || Stage) return;
+    let current = true;
+    void import('./SeatedStage').then(
+      ({ SeatedStage }) => { if (current) setStage(() => SeatedStage); },
+      () => { if (current) setStage('unavailable'); },
+    );
+    return () => { current = false; };
+  }, [anchorId, Stage]);
+
+  useEffect(() => {
+    if (showStage && Stage === 'unavailable') {
+      setStageFailure('error');
+      onStageViewChange?.('2d');
+    }
+  }, [showStage, Stage, onStageViewChange]);
 
   const isAdminVisit = isAdminVisitProp ?? contextAdminVisit;
   const isStaff = myRole === 'host' || myRole === 'moderator';
@@ -1132,7 +1164,14 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
     </>
   );
 
-  const studyArea = (
+  const goalStrip = showGoalStrip && (
+    <GoalStrip
+      onSetGoals={handleOpenGoalForm}
+      onDismiss={() => setDismissedSessionId(sessionId)}
+    />
+  );
+
+  const studyArea = (phoneMedia?: React.ReactNode) => (
     <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
       {isLoggedVisit && (
         <p className="shrink-0 bg-surface-2 border-b border-line px-4 lg:px-6 py-2 text-xs text-fg-muted">
@@ -1248,15 +1287,8 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
             role="group"
             aria-label="Goals and timer"
             tabIndex={showStage ? -1 : undefined}
-            className="shrink-0 space-y-4"
+            className="shrink-0 flex flex-col gap-2 lg:gap-4"
           >
-            {showGoalStrip && (
-              <GoalStrip
-                onSetGoals={handleOpenGoalForm}
-                onDismiss={() => setDismissedSessionId(sessionId)}
-              />
-            )}
-
             {(canControl || roomPhase !== null || pomodoroState !== null) && (
               <div className="rounded-2xl bg-surface-1 border border-line px-4 py-3 flex flex-wrap items-center justify-between gap-3">
                 <div className="flex flex-wrap items-center gap-2 min-w-0">
@@ -1271,10 +1303,10 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
                           aria-label={PHASE_NAMES[ph]}
                           aria-pressed={roomPhase === ph}
                           onClick={() => onSetPhase(ph)}
-                          className={`min-h-11 px-3 rounded-lg text-xs font-bold ${
+                          className={`min-h-11 min-w-11 px-1 lg:px-3 rounded-lg text-xs font-bold ${
                             roomPhase === ph
-                              ? PHASE_COLORS[ph]
-                              : 'text-fg-muted hover:text-fg hover:bg-surface-3'
+                              ? `${PHASE_COLORS[ph]} ${PHASE_PRESS_COLORS[ph]}`
+                              : 'text-fg-muted hover:text-fg hover:bg-surface-3 active:bg-surface-1'
                           }`}
                         >
                           <span className="inline-block lowercase first-letter:uppercase">{ph}</span>
@@ -1371,6 +1403,8 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
                 </div>
               </div>
             )}
+            {phoneMedia && <div className="-mx-4">{phoneMedia}</div>}
+            {goalStrip}
           </div>
 
           {stageFailure && (
@@ -1381,8 +1415,8 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
 
           {showStage && anchorId ? (
             // Only while this page shows, so the app never draws two scenes.
-            isActive && (
-              <SeatedStage
+            isActive && (typeof Stage === 'function' ? (
+              <Stage
                 anchorId={anchorId}
                 title={room.title}
                 seating={seating}
@@ -1391,7 +1425,7 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
                   onStageViewChange?.('2d');
                 }}
               />
-            )
+            ) : stageLoading)
           ) : (
             <Card>
               <CardTitle>Room insight</CardTitle>
@@ -1442,7 +1476,7 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
             >
               <ChatPanel
                 isActive={isActive}
-                isVisible={rightTab === 'chat'}
+                isVisible={chatInView}
                 activeTab={activeTab}
                 chatLocked={chatLocked}
                 isLurking={isLurking}
@@ -1655,7 +1689,6 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
             stage={anchorId ? {
               on: showStage,
               toggleRef: stageToggleRef,
-              first: showStage && activeTab === 'video',
               onToggle: () => {
                 setStageFailure(null);
                 onStageViewChange?.(showStage ? '2d' : '3d');
