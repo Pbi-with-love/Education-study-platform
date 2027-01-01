@@ -121,6 +121,9 @@ const ready = (page: Page) => expect(stage(page)).toHaveAttribute('data-phase', 
 const leave = (page: Page) => page.getByRole('button', { name: 'Leave room' });
 const draft = (page: Page) => page.getByLabel('Chat message', { exact: true });
 
+/** Chat starts folded beside the scene on desktop. */
+const openChat = (page: Page) => page.getByRole('group', { name: 'Chat and questions' }).getByRole('button', { name: /Chat/ }).click();
+
 async function shot(page: Page, name: string, width: number, height: number) {
   await waitForFiniteAnimations(page);
   await page.screenshot({ path: `../artifacts/screenshots/088D3/${name}-${width}x${height}.png` });
@@ -142,6 +145,7 @@ for (const [width, height] of sizes) {
 
     const phone = width < 1024;
     if (phone) await page.getByRole('navigation', { name: 'Study room views' }).getByRole('button', { name: /Chat/ }).click();
+    else await openChat(page);
     await draft(page).fill('half a thought');
     if (phone) await page.getByRole('navigation', { name: 'Study room views' }).getByRole('button', { name: /Video/ }).click();
 
@@ -178,6 +182,7 @@ test('during a focus timer the draft survives the folded chat and the timer runs
   const focusMode = page.getByRole('switch', { name: 'Focus Mode' });
   await expect(draft(page)).toBeHidden();
   await focusMode.click();
+  await openChat(page);
   await draft(page).fill('written before folding');
   await focusMode.click();
   await expect(draft(page)).toBeHidden();
@@ -201,6 +206,7 @@ test('a lost graphics context returns to 2D in place and keeps focus', async ({ 
   const socket = await setup(page);
   await joinFromHall(page);
   await ready(page);
+  await openChat(page);
   await draft(page).fill('keep me');
   await draft(page).focus();
   await stage(page).locator('canvas').evaluate((canvas: HTMLCanvasElement) => {
