@@ -20,6 +20,7 @@ interface AttemptOptions {
   requestedRoom?: string;
   explicitTracks?: { participantSid: string; trackSids: string[] };
   observeMs?: number;
+  requireScreenEvidence?: boolean;
 }
 
 interface SdkInternals {
@@ -56,7 +57,7 @@ export async function inboundPayload(page: Page) {
 
 export async function attemptEntry(page: Page, options: AttemptOptions): Promise<ReplayEvidence> {
   const url = options.requestedRoom ? `${sfuUrl}/?room=${encodeURIComponent(options.requestedRoom)}` : sfuUrl;
-  const outcome = await page.evaluate(async ({ url, jwt, explicitTracks, observeMs }) => {
+  const outcome = await page.evaluate(async ({ url, jwt, explicitTracks, observeMs, requireScreenEvidence }) => {
     const { RoomEvent, DisconnectReason, ConnectionError, ConnectionErrorReason } = window.LivekitClient;
     const room = window.watchProofRoom;
     let subscriptions = 0;
@@ -100,12 +101,24 @@ export async function attemptEntry(page: Page, options: AttemptOptions): Promise
         new Promise((resolve) => { setTimeout(resolve, observeMs); }),
       ]);
     }
-    const { bytes, frames, subscriptions: screenSubscriptions } = (await window.sampleWatchProof()).screen;
+    let { screen } = await window.sampleWatchProof();
+    const deadline = performance.now() + observeMs;
+    // The observation window can end before the browser has enough A/V statistics to prove absence.
+    while (requireScreenEvidence && refusal === null && screen.subscriptions === 0
+      && (screen.bytes ?? 0) === 0 && (screen.frames ?? 0) === 0
+      && (screen.bytes === null || screen.frames === null) && performance.now() < deadline) {
+      await new Promise(resolve => setTimeout(resolve, 50));
+      ({ screen } = await window.sampleWatchProof());
+    }
+    const { bytes, frames, subscriptions: screenSubscriptions } = screen;
     return {
       admitted: refusal === null, room: enteredRoom, refusal, disconnect, subscriptions,
       screen: { bytes, frames, subscriptions: screenSubscriptions }, published, publishAttempts,
     };
-  }, { url, jwt: options.jwt, explicitTracks: options.explicitTracks, observeMs: options.observeMs ?? 2000 });
+  }, {
+    url, jwt: options.jwt, explicitTracks: options.explicitTracks, observeMs: options.observeMs ?? 2000,
+    requireScreenEvidence: options.requireScreenEvidence,
+  });
   const inbound = await inboundPayload(page);
   return { ...outcome, bytes: inbound.bytes, uncountedReceivers: inbound.uncounted };
 }

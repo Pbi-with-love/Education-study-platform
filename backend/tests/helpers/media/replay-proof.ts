@@ -169,11 +169,11 @@ export async function runScreenRoomDenial(prepareRefreshedPage?: (page: Page) =>
     try {
       for (const [kind, jwt] of Object.entries({ ...tokens, forged })) {
         const namedRoom = await av.openClient();
-        if (kind === 'refreshed') await prepareRefreshedPage?.(namedRoom);
-        attempts[`${kind}, naming the screen room`] = await attemptEntry(namedRoom, {
-          jwt, requestedRoom: screen.name, explicitTracks,
-        });
-        attempts[`${kind}, explicit screen track`] = await attemptEntry(await av.openClient(), { jwt, explicitTracks });
+        const requireScreenEvidence = kind === 'refreshed';
+        if (requireScreenEvidence) await prepareRefreshedPage?.(namedRoom);
+        const options = { jwt, explicitTracks, requireScreenEvidence };
+        attempts[`${kind}, naming the screen room`] = await attemptEntry(namedRoom, { ...options, requestedRoom: screen.name });
+        attempts[`${kind}, explicit screen track`] = await attemptEntry(await av.openClient(), options);
       }
     } finally {
       sampling.abort();
