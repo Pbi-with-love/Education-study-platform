@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type { FormEvent } from 'react';
 import { flushSync } from 'react-dom';
 import {
@@ -57,6 +57,7 @@ import {
   type MemberAction,
   type Role,
 } from '../state/moderation';
+import { useTableAnchor } from '../../hall-integration';
 import { buildGroupStatusSummary } from '../state/presence';
 import { openCount } from '../state/questions';
 import { isBreakLive, timerName } from '../state/rhythm';
@@ -67,6 +68,8 @@ import { ChatPanel } from './ChatPanel';
 import { MobileNav } from './MobileNav';
 import { ParticipantsSidebar } from './ParticipantsSidebar';
 import { RoomDialogs, type RoomDialogState } from './RoomDialogs';
+import { SeatedStage, STAGE_FAILURE_TEXT, type StageFailure } from './SeatedStage';
+import { hasDrawnSeat } from './stageRules';
 import {
   RoomCallView,
   type CallErrorView,
@@ -148,6 +151,8 @@ interface ActiveRoomViewProps {
   onDeleteMessage: (localId: string) => void;
   autoOpenInvite?: boolean;
   onConsumeAutoOpenInvite?: () => void;
+  stageView?: '2d' | '3d';
+  onStageViewChange?: (next: '2d' | '3d') => void;
 }
 
 const MediaTrackVideo: React.FC<{
@@ -216,6 +221,16 @@ const RemoteAudioTrack: React.FC<{
 
   return <audio ref={audioRef} className="hidden" />;
 };
+
+const DESKTOP = '(min-width: 1024px)';
+
+function subscribeDesktop(onChange: () => void): () => void {
+  const query = window.matchMedia?.(DESKTOP);
+  query?.addEventListener('change', onChange);
+  return () => query?.removeEventListener('change', onChange);
+}
+
+const matchesDesktop = () => window.matchMedia?.(DESKTOP).matches ?? true;
 
 function mapCallError(errorCode: string | null | undefined): CallErrorView | null {
   if (!errorCode || errorCode === 'MEDIA_IN_USE') return null;
@@ -342,6 +357,8 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
   onDeleteMessage,
   autoOpenInvite = false,
   onConsumeAutoOpenInvite,
+  stageView = '2d',
+  onStageViewChange,
 }) => {
   const {
     hasOlder,
@@ -385,7 +402,13 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
     enterDeepFocus,
     exitDeepFocus,
     setVisibleRemoteUsers,
+    seating,
   } = useRoom();
+
+  const drawnSeat = !isLurking && hasDrawnSeat(seating, currentUser.id);
+  const anchorId = useTableAnchor(room.id, sessionId, drawnSeat, `${connection}:${isActive}:${stageView}`);
+  const [stageFailure, setStageFailure] = useState<StageFailure | null>(null);
+  const showStage = Boolean(anchorId) && stageView === '3d';
 
   const isAdminVisit = isAdminVisitProp ?? contextAdminVisit;
   const isStaff = myRole === 'host' || myRole === 'moderator';
@@ -394,7 +417,10 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
   const [deepFocusConfirmOpen, setDeepFocusConfirmOpen] = useState(false);
   const [isPlanDialogOpen, setIsPlanDialogOpen] = useState(false);
   const [isCallColumnFolded, setIsCallColumnFolded] = useState(false);
-  const [peopleFolded, setPeopleFolded] = useState(false);
+  const [flatPeopleFolded, setFlatPeopleFolded] = useState(false);
+  const [stagePeopleFolded, setStagePeopleFolded] = useState(true);
+  const [stageChatOpen, setStageChatOpen] = useState(false);
+  const [isInsightOpen, setIsInsightOpen] = useState(false);
   const [rightTab, setRightTab] = useState<'chat' | 'questions'>(() =>
     activeTab === 'questions' ? 'questions' : 'chat',
   );
@@ -479,7 +505,9 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
   viewRef.current = { activeTab, rightTab, onSelectMobileTab };
 
   useEffect(() => {
-    setPeopleFolded(false);
+    setFlatPeopleFolded(false);
+    setStagePeopleFolded(true);
+    setStageChatOpen(false);
   }, [room.id]);
 
   useEffect(() => {
@@ -525,6 +553,26 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
       onConsumeAutoOpenInvite?.();
     }
   }, [autoOpenInvite, isStaff, onConsumeAutoOpenInvite, room.visibility]);
+
+  const peopleFolded = showStage ? stagePeopleFolded : flatPeopleFolded;
+  const setPeopleFolded = showStage ? setStagePeopleFolded : setFlatPeopleFolded;
+  // Focus mode folds chat in either view.
+  const chatFolded = focusFolded || (showStage && !stageChatOpen);
+
+  function openChat(): void {
+    openPanel();
+    setStageChatOpen(true);
+  }
+
+  // Below lg the tabs decide what shows; the folds are desktop classes only.
+  const isDesktop = useSyncExternalStore(subscribeDesktop, matchesDesktop);
+  const chatInView = isDesktop ? !chatFolded && rightTab === 'chat' : activeTab === 'chat';
+  const latestMessageId = messages.at(-1)?.id;
+  const [seenMessageId, setSeenMessageId] = useState(latestMessageId);
+  if ((chatInView || !showStage) && seenMessageId !== latestMessageId) setSeenMessageId(latestMessageId);
+  const unreadChat =
+    showStage && !chatInView && latestMessageId !== seenMessageId &&
+    messages.at(-1)?.senderUserId !== currentUser.id;
 
   function restoreDialogFocus(useFallback = false) {
     if (!useFallback && dialogOpenerRef.current?.isConnected) {
@@ -739,7 +787,7 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
   const openQuestionCount = focusHolding ? 0 : openCount(questions);
 
   function handleSelectMobileTab(tab: MobileTab): void {
-    if (tab === 'chat' || tab === 'questions') openPanel();
+    if (tab === 'chat' || tab === 'questions') openChat();
     if (tab === 'people') setPeopleFolded(false);
     onSelectMobileTab(tab);
   }
@@ -761,7 +809,7 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
 
   function handleOpenFromRail(tab: 'chat' | 'questions'): void {
     flushSync(() => {
-      openPanel();
+      openChat();
       setRightTab(tab);
     });
     panelRef.current?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')?.focus();
@@ -976,12 +1024,15 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
       id: 'questions',
       label: openQuestionCount > 0 ? `Questions (${openQuestionCount})` : 'Questions',
       onSelect: () => {
-        openPanel();
+        openChat();
         setRightTab('questions');
         onSelectMobileTab('questions');
       },
     },
   ];
+  if (showStage) {
+    extraMoreItems.push({ id: 'insight', label: 'Room insight', onSelect: () => setIsInsightOpen(true) });
+  }
   if (isStaff || room.visibility === 'public') {
     extraMoreItems.push({
       id: 'invite',
@@ -1030,6 +1081,19 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
       ? PHASE_DESCRIPTIONS[roomPhase]
       : null;
 
+  const insight = (
+    <>
+      <p className="mt-2 text-sm text-fg-muted">
+        {buildGroupStatusSummary(participants)}
+      </p>
+      {!isLurking && myPresence?.activity && (
+        <p className="mt-2 text-xs text-fg">
+          Your activity: <span className="font-bold">{myPresence.activity}</span>
+        </p>
+      )}
+    </>
+  );
+
   const studyArea = (
     <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
       {isLoggedVisit && (
@@ -1064,10 +1128,10 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
       <div
         className={`flex-1 min-h-0 grid grid-cols-1 grid-rows-[minmax(0,1fr)] overflow-hidden ${
           peopleFolded
-            ? focusFolded
+            ? chatFolded
               ? 'lg:grid-cols-[72px_minmax(0,1fr)_72px] xl:grid-cols-[88px_minmax(0,1fr)_88px]'
               : 'lg:grid-cols-[72px_minmax(0,1fr)_320px] xl:grid-cols-[88px_minmax(0,1fr)_344px]'
-            : focusFolded
+            : chatFolded
               ? 'lg:grid-cols-[216px_minmax(0,1fr)_72px] xl:grid-cols-[240px_minmax(0,1fr)_88px]'
               : 'lg:grid-cols-[216px_minmax(0,1fr)_320px] xl:grid-cols-[240px_minmax(0,1fr)_344px]'
         }`}
@@ -1122,14 +1186,19 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
         <section
           tabIndex={0}
           aria-label="Room video and insights"
-          className={`min-h-0 min-w-0 overflow-y-auto p-4 lg:p-6 space-y-4 ${
-            activeTab === 'video' ? 'block' : 'hidden lg:block'
+          className={`min-h-0 min-w-0 overflow-y-auto ${
+            showStage
+              // The scene runs edge to edge; what follows it keeps the usual margin.
+              ? `flex-col gap-4 [&>:not([data-phase]):last-child]:mb-4 [&>:not([data-phase])]:mx-4 lg:[&>:not([data-phase])]:mx-6 ${activeTab === 'video' ? 'flex' : 'hidden lg:flex'}`
+              : `space-y-4 p-4 lg:p-6 ${activeTab === 'video' ? 'block' : 'hidden lg:block'}`
           }`}
         >
           {isOlderTab && (
             <p
               id="older-tab-line"
-              className="rounded-xl bg-surface-2 px-4 py-3 text-sm text-fg-muted flex items-center gap-3"
+              className={`rounded-xl bg-surface-2 px-4 py-3 text-sm text-fg-muted flex items-center gap-3 ${
+                showStage ? 'order-first mt-4 shrink-0' : ''
+              }`}
             >
               <MonitorSmartphone size={20} className="shrink-0" aria-hidden="true" />
               Sound, mic and camera work in your other tab.
@@ -1258,17 +1327,31 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
             </div>
           )}
 
-          <Card>
-            <CardTitle>Room insight</CardTitle>
-            <p className="mt-2 text-sm text-fg-muted">
-              {buildGroupStatusSummary(participants)}
+          {stageFailure && (
+            <p role="status" className="rounded-xl bg-surface-2 px-4 py-3 text-sm text-fg-muted">
+              {STAGE_FAILURE_TEXT[stageFailure]}
             </p>
-            {!isLurking && myPresence?.activity && (
-              <p className="mt-2 text-xs text-fg">
-                Your activity: <span className="font-bold">{myPresence.activity}</span>
-              </p>
-            )}
-          </Card>
+          )}
+
+          {showStage && anchorId ? (
+            // Only while this page shows, so the app never draws two scenes.
+            isActive && (
+              <SeatedStage
+                anchorId={anchorId}
+                title={room.title}
+                seating={seating}
+                onFail={(failure) => {
+                  setStageFailure(failure);
+                  onStageViewChange?.('2d');
+                }}
+              />
+            )
+          ) : (
+            <Card>
+              <CardTitle>Room insight</CardTitle>
+              {insight}
+            </Card>
+          )}
         </section>
 
         {/* Folded with classes only: unmounting would lose the drafts. */}
@@ -1277,7 +1360,7 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
           id="room-side-panel"
           className={`bg-surface-1 lg:border-l border-line flex-col min-h-0 min-w-0 overflow-hidden ${
             activeTab === 'chat' || activeTab === 'questions' ? 'flex' : 'hidden'
-          } ${focusFolded ? 'lg:hidden' : 'lg:flex'}`}
+          } ${chatFolded ? 'lg:hidden' : 'lg:flex'}`}
         >
           <Tabs
             value={rightTab}
@@ -1403,8 +1486,9 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
           </Tabs>
         </div>
 
-        {focusFolded && (
+        {chatFolded && (
           <SideRail
+            unreadChat={unreadChat}
             openQuestionCount={openQuestionCount}
             panelId="room-side-panel"
             onOpen={handleOpenFromRail}
@@ -1419,6 +1503,7 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
         activeTab={activeTab}
         onSelectMobileTab={handleSelectMobileTab}
         questionOpenCount={openQuestionCount}
+        unreadChat={unreadChat}
       />
     </div>
   );
@@ -1520,6 +1605,15 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
               shareScreen: isOlderTab,
             }}
             studyArea={studyArea}
+            unreadChat={unreadChat}
+            stage={anchorId ? {
+              on: showStage,
+              first: showStage && activeTab === 'video',
+              onToggle: () => {
+                setStageFailure(null);
+                onStageViewChange?.(showStage ? '2d' : '3d');
+              },
+            } : undefined}
             extraMoreItems={extraMoreItems}
             titleRef={roomTitleRef}
             moreTriggerRef={moreButtonRef}
@@ -1562,7 +1656,7 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
               },
               onOpenPlan: () => setIsPlanDialogOpen(true),
               onOpenChat: () => {
-                openPanel();
+                openChat();
                 setRightTab('chat');
                 onSelectMobileTab('chat');
               },
@@ -1609,6 +1703,13 @@ export const ActiveRoomView: React.FC<ActiveRoomViewProps> = ({
               Leave call and focus
             </Button>
           </div>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={isInsightOpen} onOpenChange={setIsInsightOpen}>
+        <DialogContent>
+          <DialogTitle className="text-xl font-bold text-fg">Room insight</DialogTitle>
+          {insight}
         </DialogContent>
       </Dialog>
 

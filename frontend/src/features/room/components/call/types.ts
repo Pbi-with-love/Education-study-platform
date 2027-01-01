@@ -154,6 +154,9 @@ export interface PhoneTileWindow {
 }
 
 export interface RoomCallViewProps {
+  /** The 2D/3D switch of the study stage; absent when 3D is not possible. `first`: above the tiles on phones. */
+  unreadChat?: boolean;
+  stage?: { on: boolean; first: boolean; onToggle: () => void };
   role: CallRole;
   room: CallRoomSummary;
   timer?: CallTimerView | null;

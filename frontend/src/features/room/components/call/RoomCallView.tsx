@@ -184,6 +184,8 @@ export const RoomCallView: React.FC<RoomCallViewProps> = ({
   isCallColumnFolded = false,
   disabledControls,
   studyArea,
+  stage,
+  unreadChat = false,
   extraMoreItems,
   callbacks,
   layout = 'auto',
@@ -382,6 +384,24 @@ export const RoomCallView: React.FC<RoomCallViewProps> = ({
     );
   };
 
+  const stageToggle = stage && (
+    <Button
+      type="button"
+      variant="secondary"
+      aria-label={`Switch to ${stage.on ? '2D' : '3D'} view`}
+      onClick={stage.onToggle}
+    >
+      {stage.on ? '2D' : '3D'}
+    </Button>
+  );
+
+  const unreadMark = unreadChat && (
+    <>
+      <span className="size-2 shrink-0 rounded-full bg-primary" aria-hidden="true" />
+      <span className="sr-only">, unread messages</span>
+    </>
+  );
+
   const progressPercent = timer ? getClampedProgressPercent(timer.progress) : null;
   const hasAlert =
     call.status === 'error' ||
@@ -436,6 +456,7 @@ export const RoomCallView: React.FC<RoomCallViewProps> = ({
 
       <div className="justify-self-end flex items-center gap-2">
         {role === 'watch' && <Badge variant="neutral">Watching</Badge>}
+        {stageToggle}
       </div>
     </header>
   );
@@ -534,6 +555,7 @@ export const RoomCallView: React.FC<RoomCallViewProps> = ({
             >
               <MessageSquare size={16} aria-hidden="true" />
               Chat
+              {unreadMark}
             </Button>
           )}
 
@@ -711,7 +733,10 @@ export const RoomCallView: React.FC<RoomCallViewProps> = ({
             </>
           )}
         </div>
-        <div className="shrink-0">{renderCallLifecycleAction()}</div>
+        <div className="shrink-0 flex items-center gap-2">
+          {stageToggle}
+          {renderCallLifecycleAction()}
+        </div>
       </div>
     </header>
   );
@@ -858,6 +883,7 @@ export const RoomCallView: React.FC<RoomCallViewProps> = ({
           >
             <MessageSquare size={16} aria-hidden="true" />
             <span className="truncate max-w-full">Chat</span>
+            {unreadMark}
           </button>
 
           {renderMoreDropdown(
@@ -932,7 +958,9 @@ export const RoomCallView: React.FC<RoomCallViewProps> = ({
             isDesktop ? 'overflow-hidden max-lg:min-h-46' : 'overflow-y-auto'
           }`}>
             {!isDesktop && phoneMedia}
-            <div className={`flex min-h-46 flex-1 flex-col ${isDesktop ? 'lg:min-h-0' : ''}`}>
+            <div className={`flex flex-1 flex-col ${
+              isDesktop ? 'min-h-46 lg:min-h-0' : stage?.first ? 'order-first min-h-80' : 'min-h-46'
+            }`}>
               {studyArea}
             </div>
           </div>
