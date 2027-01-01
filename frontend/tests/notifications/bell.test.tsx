@@ -349,7 +349,7 @@ describe('NotificationBell and list panel (Spec 040)', () => {
 
     const dialog = await screen.findByRole('dialog', { name: 'Notifications' });
     expect(
-      within(dialog).getByRole('link', { name: /Sam Rivera mentioned you in DSA Graph Sprint\./ }),
+      await within(dialog).findByRole('link', { name: /Sam Rivera mentioned you in DSA Graph Sprint\./ }),
     ).toHaveAttribute('href', '/rooms/dsa-graph-sprint');
     expect(
       within(dialog).getByRole('link', { name: /Sam Rivera mentioned you in Graph Crew\./ }),

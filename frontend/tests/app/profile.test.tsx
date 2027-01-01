@@ -74,9 +74,9 @@ describe('Profile and Topbar (spec 030)', () => {
     );
 
     expect(await screen.findByText('Alex Rivera')).toBeInTheDocument();
-    expect(screen.getByText('Distributed Systems Learner')).toBeInTheDocument();
+    expect(await screen.findByText('Distributed Systems Learner')).toBeInTheDocument();
     expect(
-      screen.getByText('Exploring graph theory and distributed consensus.'),
+      await screen.findByText('Exploring graph theory and distributed consensus.'),
     ).toBeInTheDocument();
 
     // Measured stats
@@ -91,12 +91,12 @@ describe('Profile and Topbar (spec 030)', () => {
     expect(container.textContent).not.toMatch(/\d+%/);
 
     // Topics from TopicMinutes
-    expect(screen.getByText('Algorithms')).toBeInTheDocument();
+    expect(await screen.findByText('Algorithms')).toBeInTheDocument();
     expect(screen.getByText('3 h 30 min')).toBeInTheDocument();
     expect(screen.getByText('6 sessions')).toBeInTheDocument();
 
     // Achievements: visible description + earned date
-    expect(screen.getByText('First Room')).toBeInTheDocument();
+    expect(await screen.findByText('First Room')).toBeInTheDocument();
     expect(screen.getByText('Joined your first study room.')).toBeInTheDocument();
     expect(screen.getByText(/Earned 15 Dec 2026/)).toBeInTheDocument();
     expect(screen.getByText('Focus Master')).toBeInTheDocument();

@@ -255,7 +255,7 @@ describe('app/queries', () => {
     render(<Profile currentUser={fixtureUser} />, { wrapper: MemoryRouter });
     expect(await screen.findByText('Distributed Systems Learner')).toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: /Edit Neural Profile/i }));
+    await user.click(await screen.findByRole('button', { name: /Edit Neural Profile/i }));
     const headlineInput = screen.getByPlaceholderText('Your headline');
     await user.clear(headlineInput);
     await user.type(headlineInput, 'Staff Systems Engineer');

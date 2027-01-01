@@ -113,7 +113,7 @@ it.each([
   renderAt(path);
   await user.click(await screen.findByRole('button', { name: 'Helpful' }));
   expect(await screen.findByText(message)).toBeInTheDocument();
-  expect(screen.queryByRole('button', { name: 'Helpful' })).not.toBeInTheDocument();
+  await waitFor(() => expect(screen.queryByRole('button', { name: 'Helpful' })).not.toBeInTheDocument());
   expect(stub.calls.filter((call) => call.path === api)).toHaveLength(2);
 });
 

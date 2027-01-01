@@ -43,7 +43,7 @@ describe('Notification settings on /settings (Spec 040)', () => {
       ),
     ).toBeInTheDocument();
 
-    expect(screen.getByRole('switch', { name: 'Someone mentions me' })).toHaveAttribute(
+    expect(await screen.findByRole('switch', { name: 'Someone mentions me' })).toHaveAttribute(
       'aria-checked',
       'false',
     );
