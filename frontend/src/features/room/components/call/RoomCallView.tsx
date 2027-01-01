@@ -736,6 +736,21 @@ export const RoomCallView: React.FC<RoomCallViewProps> = ({
     </header>
   );
 
+  const phoneBanners = hasBanners && (
+    <div className="shrink-0 px-3 pt-2 space-y-2">
+      <CallStatusBanners
+        role={role}
+        call={call}
+        media={media}
+        watch={watch}
+        disabledControls={disabledControls}
+        callbacks={callbacks}
+      />
+    </div>
+  );
+  // An alert must not scroll behind the scene or hide with the Video tab.
+  const pinBanners = typeof studyArea === 'function' && hasAlert;
+
   const phoneMedia = (
     <>
       {showSharedScreen && sharedScreen && (
@@ -743,18 +758,7 @@ export const RoomCallView: React.FC<RoomCallViewProps> = ({
           <SharedScreenCard sharedScreen={sharedScreen} compact />
         </div>
       )}
-      {hasBanners && (
-        <div className="shrink-0 px-3 pt-2 space-y-2">
-          <CallStatusBanners
-            role={role}
-            call={call}
-            media={media}
-            watch={watch}
-            disabledControls={disabledControls}
-            callbacks={callbacks}
-          />
-        </div>
-      )}
+      {!pinBanners && phoneBanners}
 
       <div className="shrink-0 px-3 py-2 space-y-2 bg-surface border-t border-line">
         {!showSharedScreen && (
@@ -829,8 +833,8 @@ export const RoomCallView: React.FC<RoomCallViewProps> = ({
             onClick={handleMicClick}
             className={`min-h-11 min-w-0 rounded-xl px-1 py-1 flex flex-col items-center justify-center gap-1 text-xs font-bold disabled:cursor-not-allowed ${
               media.isMicOn
-                ? 'bg-surface-3 text-fg enabled:hover:bg-surface-3-hover disabled:bg-surface-2 disabled:text-fg-subtle'
-                : 'text-fg-muted enabled:hover:bg-surface-2 enabled:hover:text-fg disabled:text-fg-subtle'
+                ? 'bg-surface-3 text-fg enabled:hover:bg-surface-3-hover enabled:active:bg-surface-3-active disabled:bg-surface-2 disabled:text-fg-subtle'
+                : 'text-fg-muted enabled:hover:bg-surface-2 enabled:hover:text-fg enabled:active:bg-surface-3 disabled:text-fg-subtle'
             }`}
           >
             {media.isMicOn ? (
@@ -848,8 +852,8 @@ export const RoomCallView: React.FC<RoomCallViewProps> = ({
             onClick={handleCamClick}
             className={`min-h-11 min-w-0 rounded-xl px-1 py-1 flex flex-col items-center justify-center gap-1 text-xs font-bold disabled:cursor-not-allowed ${
               media.isCameraOn
-                ? 'bg-surface-3 text-fg enabled:hover:bg-surface-3-hover disabled:bg-surface-2 disabled:text-fg-subtle'
-                : 'text-fg-muted enabled:hover:bg-surface-2 enabled:hover:text-fg disabled:text-fg-subtle'
+                ? 'bg-surface-3 text-fg enabled:hover:bg-surface-3-hover enabled:active:bg-surface-3-active disabled:bg-surface-2 disabled:text-fg-subtle'
+                : 'text-fg-muted enabled:hover:bg-surface-2 enabled:hover:text-fg enabled:active:bg-surface-3 disabled:text-fg-subtle'
             }`}
           >
             {media.isCameraOn ? (
@@ -864,7 +868,7 @@ export const RoomCallView: React.FC<RoomCallViewProps> = ({
             type="button"
             disabled={Boolean(disabledControls?.plan)}
             onClick={() => callbacks.onOpenPlan?.()}
-            className="min-h-11 min-w-0 rounded-xl px-1 py-1 flex flex-col items-center justify-center gap-1 text-xs font-bold text-fg-muted enabled:hover:bg-surface-2 enabled:hover:text-fg disabled:text-fg-subtle disabled:cursor-not-allowed"
+            className="min-h-11 min-w-0 rounded-xl px-1 py-1 flex flex-col items-center justify-center gap-1 text-xs font-bold text-fg-muted enabled:hover:bg-surface-2 enabled:hover:text-fg enabled:active:bg-surface-3 disabled:text-fg-subtle disabled:cursor-not-allowed"
           >
             <FileText size={16} aria-hidden="true" />
             <span className="truncate max-w-full">Plan</span>
@@ -874,7 +878,7 @@ export const RoomCallView: React.FC<RoomCallViewProps> = ({
             type="button"
             disabled={Boolean(disabledControls?.chat)}
             onClick={() => callbacks.onOpenChat?.()}
-            className="min-h-11 min-w-0 rounded-xl px-1 py-1 flex flex-col items-center justify-center gap-1 text-xs font-bold text-fg-muted enabled:hover:bg-surface-2 enabled:hover:text-fg disabled:text-fg-subtle disabled:cursor-not-allowed"
+            className="min-h-11 min-w-0 rounded-xl px-1 py-1 flex flex-col items-center justify-center gap-1 text-xs font-bold text-fg-muted enabled:hover:bg-surface-2 enabled:hover:text-fg enabled:active:bg-surface-3 disabled:text-fg-subtle disabled:cursor-not-allowed"
           >
             <MessageSquare size={16} aria-hidden="true" />
             <span className="truncate max-w-full">Chat</span>
@@ -887,7 +891,7 @@ export const RoomCallView: React.FC<RoomCallViewProps> = ({
               ref={moreTriggerRef}
               type="button"
               disabled={Boolean(disabledControls?.more)}
-              className="min-h-11 min-w-0 rounded-xl px-1 py-1 flex flex-col items-center justify-center gap-1 text-xs font-bold text-fg-muted enabled:hover:bg-surface-2 enabled:hover:text-fg disabled:text-fg-subtle disabled:cursor-not-allowed"
+              className="min-h-11 min-w-0 rounded-xl px-1 py-1 flex flex-col items-center justify-center gap-1 text-xs font-bold text-fg-muted enabled:hover:bg-surface-2 enabled:hover:text-fg enabled:active:bg-surface-3 disabled:text-fg-subtle disabled:cursor-not-allowed"
             >
               <MoreHorizontal size={16} aria-hidden="true" />
               <span className="truncate max-w-full">More</span>
@@ -934,7 +938,7 @@ export const RoomCallView: React.FC<RoomCallViewProps> = ({
   const isDesktop = activeLayout === 'desktop';
   // Keep the outgoing layout out of the way while the media-query change commits.
   const breakpointClass = layout === 'auto'
-    ? (isDesktop ? 'max-[1024px]:hidden' : 'min-[1024px]:hidden')
+    ? (isDesktop ? 'max-[1024px]:invisible' : 'min-[1024px]:invisible')
     : '';
   const hasStudyMediaSlot = typeof studyArea === 'function';
   const studyContent = hasStudyMediaSlot
@@ -960,6 +964,7 @@ export const RoomCallView: React.FC<RoomCallViewProps> = ({
           <div className={`flex min-h-0 flex-1 flex-col ${
             isDesktop ? 'overflow-hidden max-lg:min-h-46' : hasStudyMediaSlot ? 'overflow-hidden' : 'overflow-y-auto'
           }`}>
+            {!isDesktop && pinBanners && phoneBanners}
             {!isDesktop && !hasStudyMediaSlot && phoneMedia}
             <div className={`flex flex-1 flex-col ${isDesktop ? 'min-h-46 lg:min-h-0' : hasStudyMediaSlot ? 'min-h-0' : 'min-h-46'}`}>
               {studyContent}
