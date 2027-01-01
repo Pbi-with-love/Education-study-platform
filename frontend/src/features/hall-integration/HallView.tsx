@@ -103,16 +103,17 @@ export function HallView({
     [...results, ...firstPage].find((room) => room.id === roomId)?.slug ?? roomId;
 
   /** The one way into a table: Sit down and Watch silently. */
-  async function enter(roomId: string, watching: boolean): Promise<void> {
+  async function enter(roomId: string, watching: boolean, disclosed?: HallVisibility): Promise<void> {
     if (actionRef.current) return;
     const action = {};
     actionRef.current = action;
     setVisibilityUnconfirmed(false);
     setEntry({ status: 'pending', intent: watching ? 'watch' : 'sit', roomId });
     try {
-      if (!watching && disclosure) {
+      // Never save a choice the learner did not have on screen at this click.
+      if (!watching && disclosure && disclosed) {
         try {
-          await data.saveVisibility(visibility, data.prefs.visibilityRevision);
+          await data.saveVisibility(disclosed, data.prefs.visibilityRevision);
         } catch (error) {
           if (actionRef.current !== action) return;
           if (error && typeof error === 'object' && 'code' in error && error.code === 'INVALID_STATE') throw error;
@@ -184,7 +185,7 @@ export function HallView({
             choice: disclosure ? visibility : null,
             onChoice: setVisibility,
             onCancel: cancelEntry,
-            savingFailed: visibilityUnconfirmed,
+            savingFailed: visibilityUnconfirmed || (publicTable && data.prefs.status === 'error'),
           }}
           currentSession={currentSession}
           onLeaveCurrentTable={() => { if (openRoomId) void leave(openRoomId); }}
@@ -208,7 +209,7 @@ export function HallView({
               setOpenRoomId(null);
             }
           }}
-          onSit={(roomId) => void enter(roomId, false)}
+          onSit={(roomId, disclosed) => void enter(roomId, false, disclosed)}
           onWatch={(roomId) => void enter(roomId, true)}
           onFriendsWanted={setFriendsWanted}
           onVisibility={data.saveVisibility}

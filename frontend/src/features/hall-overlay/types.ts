@@ -188,7 +188,8 @@ export interface HallOverlayProps {
   onAddStudyPlanItem?: (text: string) => void;
   onSelect: (roomId: string | null) => void;
   onPreview: (roomId: string) => void;
-  onSit: (roomId: string) => void;
+  /** `disclosed` is the visibility choice that was on screen at the click. */
+  onSit: (roomId: string, disclosed?: HallVisibility) => void;
   onWatch: (roomId: string) => void;
   onEditAvatar: () => void;
   onViewChange: (view: HallView) => void;

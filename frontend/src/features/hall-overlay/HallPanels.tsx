@@ -54,7 +54,7 @@ interface HallPanelsProps {
   onClose: () => void;
   onOpenPanel: (panel: HallPanel) => void;
   onCloseAutoFocus: (event: Event) => void;
-  onSit: (roomId: string) => void;
+  onSit: (roomId: string, disclosed?: HallVisibility) => void;
   onWatch: (roomId: string) => void;
   onOtherTables: () => void;
   onLeaveCurrentTable: (roomId: string) => void;
@@ -598,7 +598,7 @@ interface PreviewPanelBodyProps {
   online: boolean;
   entryNote?: string | null;
   onClose: () => void;
-  onSit: (roomId: string) => void;
+  onSit: (roomId: string, disclosed?: HallVisibility) => void;
   onWatch: (roomId: string) => void;
   onOtherTables: () => void;
   onLeaveCurrentTable: (roomId: string) => void;
@@ -700,6 +700,9 @@ const PreviewPanelBody: React.FC<PreviewPanelBodyProps> = ({
   const isPendingWatch =
     previewModel.isPending && actionState.status === 'pending' && actionState.intent === 'watch';
 
+  // One value decides both what is shown and what a click may save.
+  const shownChoice = previewModel.canSit || previewModel.isPending ? entryControls?.choice ?? undefined : undefined;
+
   return (
     <div className="flex flex-col gap-4">
       <SheetHeader className="flex-row items-start justify-between gap-4">
@@ -784,7 +787,7 @@ const PreviewPanelBody: React.FC<PreviewPanelBodyProps> = ({
         </p>
       )}
 
-      {entryControls?.choice && !previewModel.isRoomFull && !previewModel.banner && (
+      {entryControls && shownChoice && (
         <fieldset className="space-y-2" disabled={!online || previewModel.isPending}>
           <legend className="text-sm font-bold">Who can find your table?</legend>
           <div className="flex flex-wrap gap-2">
@@ -793,7 +796,7 @@ const PreviewPanelBody: React.FC<PreviewPanelBodyProps> = ({
                 <input
                   type="radio"
                   name="first-seat-visibility"
-                  checked={entryControls.choice === visibility}
+                  checked={shownChoice === visibility}
                   onChange={() => entryControls.onChoice(visibility)}
                   className="accent-primary"
                 />
@@ -801,15 +804,16 @@ const PreviewPanelBody: React.FC<PreviewPanelBodyProps> = ({
               </label>
             ))}
           </div>
-          <p className="text-sm text-fg-muted">
-            Public: at public tables, any eligible signed-in learner sees your name on your seat in the hall,
-            and friends who follow you back see which table you are at. Private: the hall shows an unnamed
-            seat, and friends do not see your table. You can change this later under Friends.
+          <p aria-live="polite" className="text-sm text-fg-muted">
+            {shownChoice === 'public'
+              ? 'Any eligible signed-in learner sees your name on your seat at public tables, and friends who follow you back see your table.'
+              : 'The hall shows your seat without a name, and friends do not see your table.'}
           </p>
+          <p className="text-sm text-fg-muted">You can change this later under Friends.</p>
         </fieldset>
       )}
       <p className="text-sm text-fg-muted">
-        {entryControls?.savingFailed && 'Hall visibility is unconfirmed. An unset choice keeps your name private in the hall. '}
+        {entryControls?.savingFailed && 'Hall visibility is unconfirmed. An earlier Public setting may still apply. '}
         {entryControls?.visibility === 'public' && !entryControls.choice
           && 'Eligible signed-in learners and your friends can find you at a public table in the hall. '}
         Everyone in the room, including silent watchers, can see your name when you sit. Mic and camera start off.
@@ -837,7 +841,7 @@ const PreviewPanelBody: React.FC<PreviewPanelBodyProps> = ({
           size="lg"
           className="w-full"
           disabled={!online || !previewModel.canSit}
-          onClick={() => onSit(data.roomId)}
+          onClick={() => (shownChoice ? onSit(data.roomId, shownChoice) : onSit(data.roomId))}
         >
           {isPendingSit ? 'Joining…' : 'Sit down'}
         </Button>
