@@ -1,4 +1,4 @@
-import { SeatOverflow } from '../hall/SeatOverflow';
+import { SeatOverflow } from '../hall';
 import * as React from 'react';
 import { Check, Plus } from 'lucide-react';
 import { Button } from '../../components/ui/button';

@@ -217,7 +217,7 @@ export async function createHallLabels(
   const v = new THREE.Vector3();
 
   if (ctx) {
-    ctx.fillStyle = options.color ?? '#f6e7c4';
+    ctx.fillStyle = options.color ?? new THREE.Color(0xf6e7c4).getStyle();
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.font = '700 84px "Bricolage Grotesque"';

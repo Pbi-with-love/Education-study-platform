@@ -3,8 +3,10 @@ import { AlertTriangle } from 'lucide-react';
 import { Button } from '../../../components/ui/button';
 import { Card, CardTitle } from '../../../components/ui/card';
 import {
+  DRAWN_CHAIRS,
   HallScene,
   computeJoystickVector,
+  seatIndex,
   type HallAvatarAppearance,
   type HallFrameProjection,
   type HallPhase,
@@ -17,7 +19,6 @@ import {
   type HallSearchScope,
   type HallTableItem,
 } from '../../hall-overlay';
-import { DRAWN_CHAIRS, seatIndex } from '../../hall/seatIndex';
 import { placeTag, type Box } from './placeTag';
 import type { HallStageProps, HallTable } from './types';
 

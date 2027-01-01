@@ -1,9 +1,6 @@
 import React, { useState, useSyncExternalStore } from 'react';
 import type { AnchorId, RoomSeating } from '@nexus/contracts';
-import { HallTableScene, type HallPhase } from '../../hall';
-import { useSession } from '../../../app/session';
-import { SeatOverflow } from '../../hall/SeatOverflow';
-import { overflowSeats } from '../../hall/seatIndex';
+import { HallTableScene, SeatOverflow, overflowSeats, type HallPhase } from '../../hall';
 import { useRoom } from '../state/RoomProvider';
 import { STAGE_FRAME_CLASS, type StageFailure } from './stageRules';
 
@@ -21,9 +18,9 @@ export const SeatedStage: React.FC<{
   anchorId: AnchorId;
   title: string;
   seating: RoomSeating | null;
+  selfId: string;
   onFail: (failure: StageFailure) => void;
-}> = ({ anchorId, title, seating, onFail }) => {
-  const { currentUser } = useSession();
+}> = ({ anchorId, title, seating, selfId, onFail }) => {
   const { previewEnabled } = useRoom();
   const overflow = previewEnabled ? overflowSeats(seating?.seats) : 0;
   const [phase, setPhase] = useState<HallPhase>('loading');
@@ -37,7 +34,7 @@ export const SeatedStage: React.FC<{
           anchorId={anchorId}
           title={title}
           seating={seating}
-          selfId={currentUser?.id}
+          selfId={selfId}
           reducedMotion={reducedMotion}
           onPhaseChange={(next) => {
             setPhase(next);
