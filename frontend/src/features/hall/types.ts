@@ -15,11 +15,24 @@ export interface CameraViewPreset {
 export interface HallSampleLayout {
   subject: string;
   tables: Record<string, string>;
-  spawn: readonly [number, number, number];
-  views: {
-    hero: CameraViewPreset;
-    heroPhone: CameraViewPreset;
-  };
+}
+
+export type HallBox = [number, number, number, number];
+
+export interface HallLighting {
+  sun: number;
+  sunColor: Vec3;
+  dir: Vec3;
+  lmScale: number;
+  amb: Vec3;
+  garden: number;
+  sat: number;
+  glow: Vec3;
+  exposure: number;
+  sheen: number;
+  sign: string;
+  shadow: HallBox;
+  target: Vec3;
 }
 
 export interface HallPlaces {
@@ -27,7 +40,18 @@ export interface HallPlaces {
   sign: Array<[number, number, number, number]>;
   plants: Vec2[];
   props: Record<string, [number, number, number, number]>;
-  tables: Record<string, Vec2>;
+  tables: Record<string, Vec3>;
+  rooms: HallBox[];
+  solids: HallBox[];
+  tall: HallBox[];
+  floor: HallBox;
+  spawn: Vec3;
+  views: { hero: CameraViewPreset; hero_phone: CameraViewPreset };
+  light: HallLighting;
+  farAt: Record<string, number>;
+  casts: string;
+  signs: Record<string, Vec3>;
+  signBoard: [number, number, number, number?, number?];
   seats: Record<string, Vec3[]>;
   grid: [number, number, number, number, number, number];
   v: number[];

@@ -3,10 +3,12 @@ import * as THREE from 'three';
 import { loadAvatarFactory, type HallAvatarInstance, type LoadedAvatarFactory } from '../avatarLoader';
 import { createHallLabels } from '../effects';
 import { createSceneLifecycle } from '../lifecycle';
-import { clampFrameDelta } from '../movement';
-import { HALL_LIGHT } from '../sampleLayout';
-import type { Vec2, Vec3 } from '../types';
-import { ensureCustomToneMapping, loadHallWorld, type LoadedHallWorld } from '../worldLoader';
+import { clampFrameDelta, findCutawayPlants } from '../movement';
+import { rankSeatedDraws } from '../drawnSeats';
+import { tableSignEntries } from '../signs';
+import { tableSolids } from '../tableGeometry';
+import type { Vec3 } from '../types';
+import { loadHallWorld, type LoadedHallWorld } from '../worldLoader';
 import { acceptSeating, occupantsAtChairs, tableCamera, type HallTableSceneProps } from './tableState';
 
 const ASSET_BASE = '/hall/';
@@ -31,16 +33,6 @@ function placeAvatar(avatar: HallAvatarInstance, [x, y, yaw]: Vec3): void {
   avatar.light();
 }
 
-function plateMatrix([x, y]: Vec2): THREE.Matrix4 {
-  const aisle = x < 0 ? 1 : -1;
-  return new THREE.Matrix4()
-    .makeRotationY(aisle * Math.PI / 2)
-    .setPosition(x + aisle * 1.1, 0.64, -y)
-    .multiply(new THREE.Matrix4().makeTranslation(0, 0.044, 0))
-    .multiply(new THREE.Matrix4().makeRotationX(-0.21))
-    .multiply(new THREE.Matrix4().makeTranslation(0, 0, 0.0052));
-}
-
 type SeatedPerson = {
   avatar: HallAvatarInstance;
   chair: Vec3;
@@ -63,9 +55,6 @@ export function createTableRuntime(
     return;
   }
 
-  ensureCustomToneMapping();
-  renderer.toneMapping = THREE.CustomToneMapping;
-  renderer.toneMappingExposure = HALL_LIGHT.exposure;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
 
@@ -82,7 +71,12 @@ export function createTableRuntime(
   let title = '';
   let plate: THREE.Mesh | undefined;
   let plateVersion = 0;
-  let table: Vec2 | undefined;
+  let table: Vec3 | undefined;
+  let selfId: string | undefined;
+  let detailedCasters = '';
+  const frustum = new THREE.Frustum();
+  const projection = new THREE.Matrix4();
+  const bodyBounds = new THREE.Sphere(new THREE.Vector3(), 0.65);
   let reducedMotion = false;
   let needsRender = true;
   let previousFrame: number | undefined;
@@ -101,18 +95,20 @@ export function createTableRuntime(
   let loadToken = lifecycle.beginLoad();
 
   function resize() {
-    if (!table || !lifecycle.getState().running) return;
+    if (!table || !world || !anchor || !lifecycle.getState().running) return;
     const width = Math.max(1, stage.clientWidth);
     const height = Math.max(1, stage.clientHeight);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, width < 600 ? 1.75 : 2));
     renderer.setSize(width, height, false);
     camera.aspect = width / height;
-    const pose = tableCamera(table, camera.aspect);
+    const pose = tableCamera(table, tableSolids(world.places, anchor), camera.aspect);
     camera.position.set(...pose.pos);
     camera.lookAt(...pose.look);
     camera.fov = pose.fov;
     camera.updateProjectionMatrix();
-    world?.cull(camera);
+    world.hidePlants?.(findCutawayPlants([pose.pos[0], -pose.pos[2]], [table[0], table[1]], world.places.plants));
+    world.cull(camera);
+    updateDraws();
     needsRender = true;
   }
 
@@ -121,7 +117,7 @@ export function createTableRuntime(
     const dt = clampFrameDelta(previousFrame === undefined ? 0 : (time - previousFrame) / 1000, false);
     previousFrame = time;
     for (const person of people.values()) {
-      if (!reducedMotion) {
+      if (person.avatar.root.visible && !reducedMotion) {
         person.avatar.mixer.update(dt);
         needsRender = true;
       }
@@ -132,6 +128,7 @@ export function createTableRuntime(
       }
     }
     if (needsRender) {
+      world?.cull(camera);
       renderer.render(scene, camera);
       needsRender = false;
     }
@@ -142,10 +139,10 @@ export function createTableRuntime(
     disposePlate(plate);
     plate = undefined;
     needsRender = true;
-    if (!title || !table) return;
+    if (!title || !world || !anchor) return;
 
-    const entry = { text: title, width: 0.165, matrix: plateMatrix(table) };
-    void createHallLabels([entry], { rows: 1, cols: 1 }).then((mesh) => {
+    const entries = tableSignEntries(world.places, { [anchor]: title });
+    void createHallLabels(entries, { color: world.places.light.sign }).then((mesh) => {
       if (version !== plateVersion || !lifecycle.isCurrent(loadToken)) {
         disposePlate(mesh);
         return;
@@ -172,6 +169,7 @@ export function createTableRuntime(
         if (current.chair !== chair) {
           placeAvatar(current.avatar, chair);
           current.chair = chair;
+          world?.refreshShadows?.();
           needsRender = true;
         }
         continue;
@@ -181,8 +179,37 @@ export function createTableRuntime(
       const action = avatar.play('SitRead', { fade: 0 });
       avatar.mixer.update(0);
       scene.add(avatar.root);
+      avatar.mesh.layers?.enable(1);
       people.set(userId, { avatar, chair, lookRevision: look.revision, geometry: avatar.mesh.geometry, action });
       needsRender = true;
+    }
+  }
+
+  function updateDraws() {
+    camera.updateMatrixWorld();
+    frustum.setFromProjectionMatrix(projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+    const candidates = Array.from(people, ([key, { avatar }]) => {
+      bodyBounds.center.copy(avatar.root.position);
+      bodyBounds.center.y += 0.66;
+      return {
+        key,
+        distance: key === selfId ? 0 : camera.position.distanceTo(avatar.root.position),
+        visible: frustum.intersectsSphere(bodyBounds),
+      };
+    });
+    const { detailed, simple } = rankSeatedDraws(candidates, stage.clientWidth || window.innerWidth, 'seated');
+    const visible = new Set([...detailed, ...simple]);
+    for (const [key, { avatar }] of people) {
+      const near = detailed.includes(key);
+      avatar.root.visible = visible.has(key);
+      avatar.lod?.(near);
+      avatar.mesh.castShadow = near;
+      if (key === selfId && near) world?.setLiveShadow?.(avatar.mesh);
+    }
+    const casters = detailed.filter((key) => key !== selfId).sort().join();
+    if (casters !== detailedCasters) {
+      detailedCasters = casters;
+      world?.refreshShadows?.();
     }
   }
 
@@ -200,6 +227,7 @@ export function createTableRuntime(
     table = nextTable;
     anchor = props.anchorId;
     reducedMotion = props.reducedMotion;
+    selfId = props.selfId;
     if (movedTable) resize();
     if (movedTable || title !== nextTitle) {
       title = nextTitle;
@@ -208,6 +236,7 @@ export function createTableRuntime(
     if (movedTable || seating !== nextSeating) {
       seating = nextSeating;
       syncPeople(factory, world.places.seats[anchor] ?? []);
+      if (lifecycle.getState().running) updateDraws();
     }
     if (freezePose) {
       for (const { action, avatar } of people.values()) {
@@ -253,6 +282,7 @@ export function createTableRuntime(
     plate = undefined;
     for (const { avatar } of people.values()) disposeAvatar(avatar);
     people.clear();
+    detailedCasters = '';
     factory?.dispose();
     factory = undefined;
     world?.dispose();

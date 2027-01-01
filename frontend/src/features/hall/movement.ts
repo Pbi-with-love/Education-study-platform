@@ -1,4 +1,3 @@
-import { DEFAULT_HALL_LAYOUT } from './sampleLayout';
 import type {
   CameraPose,
   CameraViewPreset,
@@ -49,7 +48,7 @@ function remainingRouteLength(pos: Vec2, route: readonly Vec2[]): number {
  * Initializes movement state at the given Blender spawn `[x, y, headingDeg]`.
  */
 export function createMovementState(
-  spawn: readonly [number, number, number] = DEFAULT_HALL_LAYOUT.spawn,
+  spawn: readonly [number, number, number],
 ): MovementState {
   return {
     keys: new Set(),

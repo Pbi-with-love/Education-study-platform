@@ -335,7 +335,7 @@ export async function loadAvatarFactory(
     const clonedRig = cloneRig(bareRig);
     root.add(clonedRig);
 
-    const material = createProbedMaterial(world.palette, 0.45) as THREE.MeshStandardMaterial;
+    const material = createProbedMaterial(world.palette, world.places?.light.amb, 0.45) as THREE.MeshStandardMaterial;
     material.side = THREE.DoubleSide;
     material.vertexColors = true; // baked shading and dyed hair tips
 

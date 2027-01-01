@@ -36,3 +36,24 @@ export function nearestTableAnchor(
   }
   return best;
 }
+
+export function rankSeatedDraws(
+  people: readonly { key: string; distance: number; visible: boolean }[],
+  width: number,
+  mode: 'hall' | 'seated',
+): { detailed: string[]; simple: string[]; crowd: string[] } {
+  const phone = width < 600;
+  const detailLimit = mode === 'hall' ? (phone ? 3 : 5) : (phone ? 8 : 10);
+  const simpleLimit = phone ? 2 : 8;
+  const simpleDistance = phone ? 12 : 16;
+  const detailed: string[] = [];
+  const simple: string[] = [];
+  const crowd: string[] = [];
+  const visible = people.filter((person) => person.visible).sort((a, b) => a.distance - b.distance);
+  for (const { key, distance } of visible) {
+    if (detailed.length < detailLimit && (mode === 'seated' || distance <= 9)) detailed.push(key);
+    else if (simple.length < simpleLimit && distance <= simpleDistance) simple.push(key);
+    else crowd.push(key);
+  }
+  return { detailed, simple, crowd };
+}
